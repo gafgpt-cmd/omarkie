@@ -177,7 +177,7 @@ export function FoldEstudio({ title, study, projection, saved, note, canWrite, r
         <header className="fold-estudio-head">
           <h2>{title}</h2>
           <div className="fold-estudio-tools">
-            {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? "Payload"} · {record.meta.model}
+            {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}
               {sheet && <> · {sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓"} {sheet.checks.lines}</>}</span>}
             {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={startExam}>{t("Quiz cells")}</button>}
             <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
@@ -202,7 +202,7 @@ export function FoldEstudio({ title, study, projection, saved, note, canWrite, r
                 <Fact id={`case-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
               </li>)}</ul></Block>}
               {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} />)}
-              {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never")}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
+              {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
                 <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong> · {item.why}</Fact>
               </li>)}</ul></Block></div>}
               {sheet.bloques.map((block, index) => <Block key={index} heading={t(blockTitle[block.kind])}><ul>{block.bullets.map((item, at) => <li key={at}>
@@ -210,7 +210,7 @@ export function FoldEstudio({ title, study, projection, saved, note, canWrite, r
               </li>)}</ul></Block>)}
             </div>
             <div className="fold-estudio-column">
-              {sheet.vs.map((table, index) => <Block key={index} heading={`${table.title} (vs)`}><div className="fold-estudio-table"><table aria-label={table.title}>
+              {sheet.vs.map((table, index) => <Block key={index} heading={t("{{title}} (vs)", { title: table.title })}><div className="fold-estudio-table"><table aria-label={table.title}>
                 <thead><tr><th scope="col">{table.title}</th>{table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
                 <tbody>{table.rows.map((row, at) => <tr key={at}>
                   <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
