@@ -176,6 +176,8 @@ try {
   await expect(back).toHaveCount(0);
   // The peek's button and the pill do the same.
   await page.keyboard.press("Enter");
+  // The peek opens with a glide; mid-glide a word can sit over its button and Playwright would scroll the page to click it.
+  await settle(page);
   await unit(page, ASSESSMENT).getByRole("button", { name: t("Open in editor"), exact: true }).click();
   await expect(view).toBeHidden();
   await expect(rich(page).locator(".fold-reveal-flash")).toContainText("Assess perfusion and congestion");
