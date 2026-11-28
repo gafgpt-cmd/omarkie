@@ -28,7 +28,7 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type Stop } from "./fold/stops";
-import { emptyFoldMarks, type FoldMark, type FoldMarks } from "./fold/fold-marks";
+import { emptyFoldMarks, quoteOccurrence, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { glassMarks } from "./fold/glass-marks";
 import type { GlassMagnet } from "../glass/glass-model";
@@ -428,7 +428,8 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     if (!foldOpen) return;
     const marks: FoldMark[] = [];
     for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet))
-      marks.push({ id: entry.id, kind: "highlight", line: locations.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote });
+      marks.push({ id: entry.id, kind: "highlight", line: locations.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote,
+        occurrence: quoteOccurrence(entry.anchor.block, entry.anchor.quote, entry.start) });
     marks.push(...glassList);
     const signature = JSON.stringify([marks, !!undo, uncarded]);
     if (signature === published.current) return;

@@ -147,6 +147,15 @@ export function applyStop(unit: FoldUnitView, stop: number) {
   for (let i = 0; i < blocks.length; i++) if (shows(blockBits[i], from) !== shows(blockBits[i], stop)) blocks[i].classList.toggle("fold-off", !shows(blockBits[i], stop));
 }
 
+// Same units on the same source lines with the same pins and lines at every stop: the built page still fits.
+export function sameLadder(last: FoldDocumentLadder, next: FoldDocumentLadder) {
+  return last.byUnit.length === next.byUnit.length && last.byUnit.every((entry, at) => {
+    const other = next.byUnit[at];
+    return entry.unit.line === other.unit.line && entry.unit.endLine === other.unit.endLine && entry.pinned.join() === other.pinned.join()
+      && STOPS.every(level => entry.stops[level] === other.stops[level]);
+  });
+}
+
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Fold motion: discrete stop switches glide survivors (FLIP), a scrub interpolates between two stops.
@@ -262,6 +271,7 @@ export class FoldEngine {
   // Open straight at a stop, no motion.
   jump(stop: number) {
     this.endSegment();
+    if (this.cutting) { this.recut(stop); return; }
     this.overrides.clear(); this.stop = stop; this.value = stop;
     this.commit(stop);
   }

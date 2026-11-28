@@ -20,7 +20,7 @@ import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type Ed
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
 import type { FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
-import { FoldEngine, type FoldUnitView, type WordUnit } from "./morph";
+import { FoldEngine, sameLadder, type FoldUnitView, type WordUnit } from "./morph";
 import { PreFoldStrip } from "./PreFoldStrip";
 import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rails";
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
@@ -87,9 +87,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const ladder = useMemo(() => {
     const next = foldDocumentLadder(content, { pins, units }), last = previous.current;
     // Same lines at every stop: keep the built page (and the reader's place) as it is.
-    const same = last && last.byUnit.length === next.byUnit.length && last.byUnit.every((entry, at) =>
-      entry.pinned.join() === next.byUnit[at].pinned.join() && STOPS.every(level => entry.stops[level] === next.byUnit[at].stops[level]));
-    return previous.current = same ? last : next;
+    return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
   // Post-fold hints: ★ for the reader's own pins (and what they keep), ⚑ for suggested red flags, Keep for marks let fold.

@@ -51,13 +51,14 @@ export function markKind(mark: FoldMark) {
 }
 
 // Author token indexes a quote covers, compared letters and digits only.
-function tokenRun(unit: WordUnit, quote: string) {
+function tokenRun(unit: WordUnit, quote: string, occurrence = 0) {
   const needle = squash(quote);
   if (!needle) return;
   const ids: number[] = [], starts: number[] = [];
   let joined = "";
   unit.tokens.forEach((token, index) => { if (isAuthor(token)) { ids.push(index); starts.push(joined.length); joined += squash(token.textContent ?? ""); } });
-  const at = joined.indexOf(needle);
+  let at = joined.indexOf(needle);
+  for (let n = 0; n < occurrence && at >= 0; n++) at = joined.indexOf(needle, at + needle.length);
   if (at < 0) return;
   const end = at + needle.length, run: number[] = [];
   for (let k = 0; k < ids.length; k++) {
@@ -141,7 +142,7 @@ export class FoldRails implements Riders {
       const unit = this.engine.units[unitAtLine(this.lines, mark.line)];
       if (!unit) return mark;
       if (unit.kind === "words") {
-        const run = tokenRun(unit, mark.quote);
+        const run = tokenRun(unit, mark.quote, mark.occurrence);
         if (run) { this.runs.set(mark.id, run); return mark; }
       } else if (squash((unit.root.querySelector(".fold-variant") ?? unit.root).textContent).includes(squash(mark.quote))) return mark;
       return { ...mark, line: null };

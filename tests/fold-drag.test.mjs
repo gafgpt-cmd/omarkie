@@ -49,3 +49,15 @@ test("an evidence scrap keeps the quoted author words through the journal", () =
     question: "Glomerular filtration rate falls when the afferent arteriole constricts.", stackOf: null, folded: false };
   assert.equal(core.validate({ action: "put", item }).item.question, item.question);
 });
+
+test("a wiki link that would not parse back to its note is left off the fold card", async () => {
+  const { foldWikiLink } = await import("../src/components/fold/drag.ts");
+  const { cardFields, parseCardLink } = await import("../shared/glass-cards.mjs");
+  const linkOf = note => foldWikiLink({ ...line(), note });
+  assert.equal(linkOf("Physiology/Renal.md"), "[[Physiology/Renal#Filtration]]");
+  assert.deepEqual(parseCardLink(linkOf("Physiology/Renal.md")), { target: "Physiology/Renal", section: "Filtration" });
+  for (const note of ["Papers/Trial [2024].md", "Notes/C# for clinicians.md", "Notes/A|B.md"]) {
+    assert.equal(linkOf(note), "", note);
+    assert.equal(cardFields({ kind: "card", card: "fold", question: "q", answer: "a", link: linkOf(note), stop: "key" }).link, "", note);
+  }
+});

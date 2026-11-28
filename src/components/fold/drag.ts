@@ -1,6 +1,7 @@
 // Drag-out contract for a fold line (D8, §9.5): one payload, four types on the DataTransfer.
 // Shape adapted from TextFold `docs/drag-format.md` (Apache-2.0, Xia Chen) at 7dedb2d; see third-party/textfold/PORTED.md.
 import { isLevelId } from "../../../shared/fold-format.mjs";
+import { parseCardLink } from "../../../shared/glass-cards.mjs";
 
 export const foldDragType = "application/x-omarkie-fold+json";
 export const foldDragFormat = "omarkie/fold-drag";
@@ -65,7 +66,8 @@ export function foldWikiLink(payload: FoldPayload) {
   if (!payload.note) return "";
   const name = payload.note.replace(/\.(?:md|markdown|mdown)$/i, "");
   const heading = payload.headings.at(-1)?.replace(/[[\]|#^]+/g, " ").replace(/\s+/g, " ").trim();
-  return `[[${name}${heading ? `#${heading}` : ""}]]`;
+  const link = `[[${name}${heading ? `#${heading}` : ""}]]`, parsed = parseCardLink(link);
+  return parsed?.target === name && parsed.section === (heading ?? "") ? link : "";
 }
 
 // Opens the note at the line in Omarkie from another app.

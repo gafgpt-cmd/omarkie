@@ -2,6 +2,7 @@
 // Learning mode publishes them; the fold never copies or writes a mark itself, it asks the publisher.
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import type { InkTool } from "../../../shared/ink-core.mjs";
+import { squash } from "../../../shared/fold-project.mjs";
 import type { InkPart } from "../../glass/ink-model";
 import type { StudyMark } from "../learning-overlays";
 
@@ -19,9 +20,19 @@ export interface FoldMark {
   check?: boolean;
   colour?: SheetColour;
   quote?: string;
+  // Which repeat of `quote` in its block (0-based), as the page tells repeats apart.
+  occurrence?: number;
   text?: string;
   type?: MagnetType;
   ink?: FoldInk;
+}
+
+// Matches of `quote` before `start` in `block`, compared letters and digits only as the fold's tokens are.
+export function quoteOccurrence(block: string, quote: string, start: number) {
+  const needle = squash(quote), before = squash(block.slice(0, start)).length, text = squash(block);
+  let count = 0;
+  if (needle) for (let at = text.indexOf(needle); at >= 0 && at < before; at = text.indexOf(needle, at + needle.length)) count++;
+  return count;
 }
 
 export interface FoldMarksState {
