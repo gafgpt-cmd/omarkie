@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent } from "react";
+import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { GripVertical } from "lucide-react";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
@@ -419,7 +419,9 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     if (short && !edition) return;
     setHint(false);
     if (next === index && !edition) engine.current?.switchTo(next);
-    setStop(STOPS[next]);
+    // Nueva edición re-projects every card at the new stop: render it after the key, not inside the handler.
+    if (edition) startTransition(() => setStop(STOPS[next]));
+    else setStop(STOPS[next]);
   }
   function openAt(unit: string, top: number, time: number | null) {
     landing.current = { unit, top };
@@ -447,7 +449,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     if (!editions) return;
     if (cut) toggleCut();
     setPicking(null); setDeck(null); setTray(false);
-    if (choosing) closePicker(); else setChoosing(true);
+    if (choosing) closePicker(); else startTransition(() => setChoosing(true));
   }
   function closePicker() {
     setChoosing(false);
@@ -457,8 +459,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     setEdition(null);
   }
   async function chooseEdition(source: EditionSource) {
-    setChoosing(false);
-    setEdition({ source, old: null, status: { state: "loading" } });
+    startTransition(() => { setChoosing(false); setEdition({ source, old: null, status: { state: "loading" } }); });
     const old = await editions!.read(source.key).catch(() => null);
     setEdition(current => current?.source.key !== source.key ? current : old === null ? { ...current, status: { state: "error" } } : { ...current, old });
   }
