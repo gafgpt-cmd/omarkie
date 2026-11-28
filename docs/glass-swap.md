@@ -15,6 +15,7 @@ Every candidate shows its source and licence before you can use it.
 - Replace previews the old and new lines plus the footnote; `Accept` writes.
 - A stale preview never writes: the note hash must still match.
 - Undo is a journal op, not a toast timer.
+- Covers and cover restores keep the note text and any pending Merge Undo intact.
 
 ## Candidates
 
