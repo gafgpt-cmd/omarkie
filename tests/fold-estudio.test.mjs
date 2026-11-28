@@ -294,3 +294,29 @@ test("Estudio over the agent route: the job shows the Estudio task and cells; a 
   assert.deepEqual(await pending, good);
   bridge.close();
 });
+
+test("Estudio merge: numbers that differ never fold together, and a folded duplicate stays in checks.dropped (ES, EN)", async () => {
+  const cases = [
+    { md: "# Metformina en ERC\n\nDosis máxima de metformina: 2000 mg/día si FG ≥ 45 y 1000 mg/día si FG 30-44.\n",
+      quote: "Dosis máxima de metformina: 2000 mg/día si FG ≥ 45 y 1000 mg/día si FG 30-44", label: "Metformina", unit: "mg/día",
+      tiers: [["2000", "dosis máxima si FG ≥ 45"], ["1000", "dosis máxima si FG 30-44"]] },
+    { md: "# Metformin in CKD\n\nMetformin maximum dose: 2000 mg/day if eGFR ≥ 45 and 1000 mg/day if eGFR 30-44.\n",
+      quote: "Metformin maximum dose: 2000 mg/day if eGFR ≥ 45 and 1000 mg/day if eGFR 30-44", label: "Metformin", unit: "mg/day",
+      tiers: [["2000", "maximum dose if eGFR ≥ 45"], ["1000", "maximum dose if eGFR 30-44"]] },
+  ];
+  for (const { md, quote, label, unit, tiers } of cases) {
+    const units = extractUnits(md);
+    const paragraph = units.find(item => item.kind !== "heading");
+    const evidence = [{ elementId: paragraph.elementId, quote }];
+    const numero = ([value, consequence]) => ({ label, value, unit, consequence, decisive: true, stars: 2, evidence });
+    const reply = { ...Object.fromEntries(ESTUDIO_BLOCKS.map(block => [block, []])), oneLiner: null, numeros: tiers.map(numero) };
+    assert.deepEqual(estudioReplyProblems(reply, units), []);
+    const { estudio } = await checkEstudioChunk(async retry => (retry ? null : reply), { units });
+    assert.deepEqual(estudio.numeros.map(item => item.value), ["2000", "1000"], label);
+
+    const same = { ...reply, numeros: [numero(tiers[0]), { ...numero(tiers[0]), stars: 1 }] };
+    const merged = (await checkEstudioChunk(async retry => (retry ? null : same), { units })).estudio;
+    assert.equal(merged.numeros.length, 1, label);
+    assert.deepEqual(merged.checks.dropped.map(entry => [entry.block, entry.evidence.map(item => item.elementId)]), [["numeros", [paragraph.elementId]]], label);
+  }
+});

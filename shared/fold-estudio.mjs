@@ -55,8 +55,9 @@ export function dice(a, b) {
   return total ? (2 * shared) / total : 1;
 }
 
-/** Two items say the same thing: they quote overlapping words of one element and their words nearly match. */
-export const sameItem = (a, b) => evidenceOf(a).some(entry => evidenceOf(b).some(other => overlaps(entry, other))) && dice(textOf(a), textOf(b)) > DUPLICATE;
+const numbersOf = value => (textOf(value).match(/\d+(?:[.,]\d+)?/g) ?? []).sort().join("|");
+/** Two items say the same thing: same numbers, overlapping quotes of one element, and their words nearly match. */
+export const sameItem = (a, b) => numbersOf(a) === numbersOf(b) && evidenceOf(a).some(entry => evidenceOf(b).some(other => overlaps(entry, other))) && dice(textOf(a), textOf(b)) > DUPLICATE;
 
 // --- the chunk check ---
 
@@ -257,11 +258,12 @@ export async function checkEstudioChunk(ask, { units, pins = [] }) {
 
 const starsOf = value => Math.max(value.stars ?? 0, ...(value.rows ?? value.bullets ?? []).map(starsOf), 0);
 
-// Folds later items into the first that says the same thing: higher stars win, evidence joins.
-function dedupe(list, same) {
+// Folds later items into the first that says the same thing: higher stars win, evidence joins; `merged` sees each folded item.
+function dedupe(list, same, merged = () => {}) {
   const kept = [];
   for (const item of list) {
     const at = kept.findIndex(other => same(other, item));
+    if (at >= 0) merged(item);
     if (at < 0) kept.push(item);
     else if ("evidence" in item) kept[at] = { ...kept[at], ...("stars" in item ? { stars: Math.max(kept[at].stars, item.stars) } : {}), evidence: unionEvidence(kept[at].evidence, item.evidence) };
     else if ("stars" in item) kept[at] = { ...kept[at], stars: Math.max(kept[at].stars, item.stars) };
@@ -311,6 +313,7 @@ export function mergeEstudio(sheets, { elements } = {}) {
   const all = block => ordered(parts.flatMap(part => part[block] ?? []));
   const dropped = [...parts.flatMap(part => part.checks?.dropped ?? [])];
   const sameWords = (a, b) => folded(a) === folded(b);
+  const merged = block => item => dropped.push({ block, evidence: unionEvidence(evidenceOf(item)) });
 
   const tables = [];
   for (const table of all("vs")) {
@@ -320,7 +323,7 @@ export function mergeEstudio(sheets, { elements } = {}) {
   }
   const vs = [];
   for (const table of tables) {
-    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label)), L.vsRows);
+    const rows = capped(dedupe(table.rows, (a, b) => sameWords(a.label, b.label), merged("vs")), L.vsRows);
     if (rows.length >= 2) vs.push({ ...table, rows });
     else dropped.push({ block: "vs", evidence: unionEvidence(evidenceOf(rows)) });
   }
@@ -331,16 +334,16 @@ export function mergeEstudio(sheets, { elements } = {}) {
     format: ESTUDIO_FORMAT,
     version: ESTUDIO_VERSION,
     oneLiner: ordered(parts.map(part => part.oneLiner).filter(Boolean)).reduce((best, item) => (!best || item.stars > best.stars ? item : best), null),
-    caso: capped(dedupe(all("caso"), (a, b) => sameWords(a.entity, b.entity) || sameItem(a, b)), L.caso),
+    caso: capped(dedupe(all("caso"), (a, b) => sameWords(a.entity, b.entity) || sameItem(a, b), merged("caso")), L.caso),
     vs: capped(vs, L.vs),
-    numeros: capped(dedupe(all("numeros"), sameItem), L.numeros),
-    flujo: capped(dedupe(all("flujo"), sameItem), L.flujo),
-    bloques: [...kinds].map(([kind, bullets]) => ({ kind, bullets: capped(dedupe(ordered(bullets), sameItem), L.bullets) })),
-    nunca: capped(dedupe(all("nunca"), sameItem), L.nunca),
-    buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b)), L.buzzwords),
-    mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word)), L.mnemonics),
-    cards: capped(dedupe(all("cards"), sameItem), L.cards),
-    gaps: capped(dedupe(all("gaps"), sameItem), L.gaps),
+    numeros: capped(dedupe(all("numeros"), sameItem, merged("numeros")), L.numeros),
+    flujo: capped(dedupe(all("flujo"), sameItem, merged("flujo")), L.flujo),
+    bloques: [...kinds].map(([kind, bullets]) => ({ kind, bullets: capped(dedupe(ordered(bullets), sameItem, merged("bloques")), L.bullets) })),
+    nunca: capped(dedupe(all("nunca"), sameItem, merged("nunca")), L.nunca),
+    buzzwords: capped(dedupe(all("buzzwords"), (a, b) => sameWords(a.term, b.term) || sameItem(a, b), merged("buzzwords")), L.buzzwords),
+    mnemonics: capped(dedupe(all("mnemonics"), (a, b) => sameWords(a.word, b.word), merged("mnemonics")), L.mnemonics),
+    cards: capped(dedupe(all("cards"), sameItem, merged("cards")), L.cards),
+    gaps: capped(dedupe(all("gaps"), sameItem, merged("gaps")), L.gaps),
   };
   const lines = sheetLines(sheet);
   sheet.checks = {

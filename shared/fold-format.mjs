@@ -201,7 +201,7 @@ export function jsonSchemaProblems(schema, value, path, problems = []) {
   if (isObject(value)) {
     for (const key of schema.required ?? []) if (!(key in value)) problems.push(`${path}.${key}: required`);
     for (const [key, item] of Object.entries(value)) {
-      if (schema.properties?.[key]) jsonSchemaProblems(schema.properties[key], item, `${path}.${key}`, problems);
+      if (schema.properties && Object.hasOwn(schema.properties, key)) jsonSchemaProblems(schema.properties[key], item, `${path}.${key}`, problems);
       else if (schema.additionalProperties === false) problems.push(`${path}.${key}: unknown field`);
     }
   }
@@ -280,8 +280,9 @@ const sentenceIndex = (text, start) => (text.slice(0, start).match(sentenceEnd) 
  */
 export function anchorQuote(entry, text) {
   if (typeof text !== "string" || !isObject(entry) || typeof entry.quote !== "string" || !entry.quote) return entry;
-  if (Number.isSafeInteger(entry.start) && text.slice(entry.start, entry.end) === entry.quote) {
-    return { elementId: entry.elementId, quote: entry.quote, sentence: sentenceIndex(text, entry.start), start: entry.start, end: entry.end };
+  const end = entry.start + entry.quote.length;
+  if (Number.isSafeInteger(entry.start) && text.slice(entry.start, end) === entry.quote) {
+    return { elementId: entry.elementId, quote: entry.quote, sentence: sentenceIndex(text, entry.start), start: entry.start, end };
   }
   // The checker accepts a quote at the same offsets in the exact, NFC or NFD text.
   for (const form of [null, "NFC", "NFD"]) {

@@ -79,22 +79,29 @@ function settingsProblems(settings) {
   return problems;
 }
 
-/** `sha256(schemaVersion, promptVersion, slot, route, agent, model, outLang, unitHashes[], pins[])` as canonical JSON. */
-export function chunkKey(settings, hashes, pins = []) {
+/**
+ * `sha256(schemaVersion, promptVersion, slot, route, agent, model, outLang, unitHashes[], pins[][, cellIds[]])` as
+ * canonical JSON; table cell ids join only when the chunk has cells, so table-free keys stay as they were.
+ */
+export function chunkKey(settings, hashes, pins = [], cellIds = []) {
   const problems = settingsProblems(settings);
   if (problems.length) throw new TypeError(`Fold chunk key needs ${problems.join(", ")}.`);
   return sha256(JSON.stringify([
     KEY_TAG, CHUNK_KEY_VERSION,
     ...KEY_FIELDS.map(field => settings[field] ?? null),
     [...hashes], pins,
+    ...(cellIds.length ? [[...cellIds]] : []),
   ]));
 }
 
 /** Chunks with their cache keys for one note version, settings and pin set. */
 export function planChunks(units, settings, pins = [], limit = CHUNK_LIMIT) {
+  const cellsOf = new Map(units.map(unit => [unit.elementId, (unit.cells ?? []).map(cell => cell.elementId)]));
   return chunkUnits(units, limit).map(chunk => {
     const chunkPinList = chunkPins(chunk, pins);
-    return { ...chunk, pins: chunkPinList, key: chunkKey(settings, chunk.hashes, chunkPinList) };
+    // Cell ids carry document-wide ordinals that unit hashes miss; a cached sheet quotes them as they were.
+    const cellIds = chunk.unitIds.flatMap(id => cellsOf.get(id));
+    return { ...chunk, pins: chunkPinList, key: chunkKey(settings, chunk.hashes, chunkPinList, cellIds) };
   });
 }
 
@@ -192,7 +199,7 @@ export function assembleEstudio(meta, units, chunks, records, previous = null) {
   for (const chunk of chunks) {
     const record = records.get(chunk.key);
     if (!record?.estudio) { chunk.unitIds.forEach(id => staleUnits.add(id)); continue; }
-    // Unit ids map by position (the key pins the hash sequence); cell ids follow their table's content.
+    // Unit ids map by position (the key pins the hash sequence); the key pins cell ids as they are.
     const ids = new Map(record.units.map((unit, index) => [unit.elementId, chunk.unitIds[index]]));
     sheets.push(remapEvidence(record.estudio, id => ids.get(id) ?? id));
   }
