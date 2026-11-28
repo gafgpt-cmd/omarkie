@@ -95,6 +95,8 @@ if (debugLogFile) {
 }
 // Tests hold Glass startup back after the bridge binds to model a slow machine.
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;
+// Tests hold app Glass replies to model slow IPC: with this set, a test installs globalThis.omarkieTestGlassHold in the main process.
+const testGlassHold = process.env.OMARKIE_TEST_GLASS_HOLD === "1";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const development = process.env.OMARKIE_DEV_URL;
 let tutorSessions, tutorLoading;
@@ -551,6 +553,7 @@ const handlers = {
   },
   canvas: async (_, request) => (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
   glass: async (_, request) => {
+    if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
     if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
     await syncGlass(store?.folder ?? null);
