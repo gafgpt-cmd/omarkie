@@ -89,7 +89,7 @@ const NEGATION_PLAIN_RE = new RegExp(
 );
 const NEGATION_EXCEPTION_RE = wordRegex(NEGATION_EXCEPTION);
 const CONTRAINDICATION_RE = new RegExp(
-  `${BOUND_L}(?:contraindicad[\\p{L}]*|contraindicaci[oó]n(?:es)?|contraindicat[\\p{L}]*)${BOUND_R}`,
+  `${BOUND_L}(?:contra-?indicad[\\p{L}]*|contra-?indicaci[oó]n(?:es)?|contra-?indicat[\\p{L}]*|contraindican?)${BOUND_R}`,
   "giu",
 );
 
@@ -394,8 +394,11 @@ const LATEX_COMMANDS = new Map([
 ]);
 const LATEX_KEEP_SPACE = new Set(["pm", "mp", "times", "cdot", "le", "leq", "leqslant", "ge", "geq", "geqslant", "lt", "gt", "quad", "qquad"]);
 // A rate preposition right after a number (optionally with its unit or one counted noun) becomes "/".
+// Not before a time point: "an hour before incision", "al día siguiente", "a la semana del inicio".
+const TIME_WORD_ALT = UNIT_KEYS_SORTED.filter(u => ["s", "min", "h", "d", "wk", "mo", "yr"].includes(UNIT_CANONICAL.get(u))).map(escapeRe).join("|");
+const TIME_POINT_TAIL = `(?!(?:${TIME_WORD_ALT})\\s+(?:de|del|siguiente|antes|después|despues|previo|previa|posterior|before|after|prior|later|ago|earlier)${BOUND_R})`;
 const RATE_PHRASE_RE = new RegExp(
-  `(?<=\\d(?:\\s*[\\p{L}µμ%°][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R}))`,
+  `(?<=\\d(?:\\s*[\\p{L}µμ%°][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
   "giu",
 );
 const PERCENT_PHRASE_RE = new RegExp(`(?<=\\d)\\s*(?:por\\s+ciento|per\\s*cent|percent)${BOUND_R}`, "giu");
@@ -624,10 +627,13 @@ const SPELLED_UNIT_RE = new RegExp(
   "giu",
 );
 
-// "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator;
-// a single number of years keeps it (ages: "over 65 years").
-const DURATION_UNITS = new Set(["ms", "s", "min", "h", "d", "wk", "mo"]);
-const isOverDuration = (key, unit, high) => key === "over" && (DURATION_UNITS.has(unit) || (unit === "yr" && high !== undefined));
+// "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator:
+// always for a range, for a single number only after a giving verb or a dose. Thresholds ("QRS over 120 ms",
+// "fever over 5 days") and single ages ("over 65 years") keep it.
+const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
+const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
+const isOverDuration = (key, unit, high, before) => key === "over"
+  && (high !== undefined ? DURATION_UNITS.has(unit) || unit === "yr" : DURATION_UNITS.has(unit) && SPAN_LEAD_RE.test(before));
 
 function verbalDirection(text, start, unit, high) {
   const beforeStart = Math.max(0, start - 48);
@@ -635,8 +641,9 @@ function verbalDirection(text, start, unit, high) {
   if (!verbal) return null;
   const key = verbal[1].toLowerCase().replace(/\s+/g, " ");
   const direction = VERBAL_DIR_MAP.get(key) ?? null;
-  if (!direction || isOverDuration(key, unit, high)) return null;
-  return { direction, start: beforeStart + verbal.index };
+  const at = beforeStart + verbal.index;
+  if (!direction || isOverDuration(key, unit, high, text.slice(Math.max(0, at - 64), at))) return null;
+  return { direction, start: at };
 }
 
 function extractNumbers(source, { includeSpelled = false } = {}) {
@@ -999,12 +1006,13 @@ export function extractPolarity(text) {
 // unless they forbid an action ("no administrar", "not be given"); "do not" only as a command.
 const RED_FLAG_WORDS = new Set(["must not", "should not", "shall not", "mustn't", "shouldn't", "never", "avoid", "prohibited", "forbidden",
   "nunca", "jamás", "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas"]);
-const RED_FLAG_COMMAND = /^[\s>*_\-+•\d.)]*(?:do\s+not|don't|don’t)(?![\p{L}])/iu;
-const RED_FLAG_FORBIDS = /(?:^|[^\p{L}])(?:no\s+(?:se\s+)?(?:deb|administr|utiliz|usa|use|combin|suspend|retir|inici|recomiend|recomend|dar(?![\p{L}])|dé(?![\p{L}]))|not\s+(?:be\s+)?(?:given|used|recommended|administered|combined)(?![\p{L}]))/iu;
+const RED_FLAG_COMMAND = /^[\s>*_\-+•\d.)]*(?:do\s+not|don't|don’t)(?![\p{L}])(?!\s+(?:worry|panic|hesitate)(?![\p{L}]))/iu;
+const RED_FLAG_FORBIDS = /(?:^|[^\p{L}])(?:no\s+(?:se\s+)?(?:deb(?:e|en|es|ería|erían|erá|erán)(?![\p{L}])(?!\s+a(?![\p{L}]))|(?:administr|utiliz|us|combin|retir|inici|emple|asoci|mezcl)(?:ar|e|en)(?:se)?|suspend(?:er|a|an)(?:se)?|prescrib(?:ir|a|an)(?:se)?|recomiend\p{L}*|recomend\p{L}*|dar|dé)(?![\p{L}])|not\s+(?:be\s+)?(?:given|used|recommended|administered|combined)(?![\p{L}]))/iu;
 // Dose limits, do-not-use and boxed warnings anywhere in the sentence; "early warning" names a score, not a warning.
-const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|max(?:imum)?\s+(?:daily\s+)?doses?|dosis\s+m[aá]ximas?|(?:not|never)\s+(?:to\s+)?exceed|(?:no|sin)\s+(?:se\s+deben?\s+)?(?:superar|exceder|sobrepasar)|black[\s-]+box|boxed\s+warning|recuadro\s+negro|(?<!early\s)warnings?|advertencias?)(?![\p{L}])/iu;
-// "No contraindications", "not contraindicated", "sin contraindicaciones": descriptive, not a flag.
-const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|ningun[ao]?|ningún|never|nunca)(?:\s+\p{L}+){0,2}\s*$/iu;
+const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+(?:to\s+be\s+used|for\s+use)|max(?:imum)?\s+(?:daily\s+)?doses?|dosis\s+m[aá]ximas?|m[aá]x(?:\.|imo|ima|imum)?\s*(?:(?:daily\s+)?doses?\s+|de\s+)?\d|(?:not|never)\s+(?:to\s+)?exceed|(?:no|sin)\s+(?:se\s+deben?\s+)?(?:superar|exceder|sobrepasar)|black[\s-]+box|boxed\s+warning|recuadro\s+negro|(?<!early\s)warnings?|advertencias?)(?![\p{L}])/iu;
+// "No contraindications", "not contraindicated", "sin contraindicaciones": descriptive, not a flag. Only function
+// words may sit between: "no cardioselectivos contraindicados" is a contraindication.
+const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|ningun[ao]?|ningún|never|nunca)(?:\s+(?:hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
 
 /** Whether a sentence carries a red flag: a contraindication, dose limit, warning, never, avoid, must not, or a command not to act. */
 export function isRedFlag(text) {

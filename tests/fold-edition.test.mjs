@@ -76,10 +76,23 @@ test("a symbol edit is an edit: > becomes ≥", () => {
   assert.deepEqual(fact(edition.changes[0], "number"), { class: "number", change: "changed", old: "> 2 mmol/L", new: "≥ 2 mmol/L" });
 });
 
+test("ASCII comparators and ~ are edits: >= becomes >, ~10 becomes 10", () => {
+  const base = "# Potasio\n\nIntro line one.\n\n";
+  for (const [a, b] of [["Dar potasio si K >= 5 mmol/L.", "Dar potasio si K > 5 mmol/L."], ["Dar potasio si K <= 3 mmol/L.", "Dar potasio si K < 3 mmol/L."], ["Dosis ~10 mg/kg.", "Dosis 10 mg/kg."]])
+    assert.equal(foldEdition(`${base}${a}\n`, `${base}${b}\n`).counts.changed, 1, `${a} → ${b}`);
+});
+
 test("lifted never-do and changed hedge read as such", () => {
   assert.deepEqual(factsOf("Give it daily. Do not restart the drug before day 5.", "Give it daily. Restart the drug on day 5.").find(item => item.class === "negation"),
     { class: "negation", change: "removed", old: "Do not restart the drug before day 5.", new: null });
   assert.deepEqual(factsOf("This may help.", "This probably helps.").find(item => item.class === "uncertainty"), { class: "uncertainty", change: "changed", old: "may", new: "probably" });
+});
+
+test("a lifted never-do shows even when the new line has another negator (ES + EN)", () => {
+  assert.deepEqual(factsOf("Do not give aspirin in children.", "Give aspirin in children without delay.").find(item => item.class === "negation" && item.change === "removed"),
+    { class: "negation", change: "removed", old: "Do not give aspirin in children.", new: null });
+  assert.deepEqual(factsOf("No usar betabloqueantes en asma.", "Usar betabloqueantes en asma sin restricción.").find(item => item.class === "negation" && item.change === "removed"),
+    { class: "negation", change: "removed", old: "No usar betabloqueantes en asma.", new: null });
 });
 
 test("reader pins on the new edition hold through Takeaway", () => {

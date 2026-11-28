@@ -19,6 +19,7 @@ import {
   checkWrittenUnit,
   countWords,
   extractPayload,
+  isRedFlag,
   validateEvidence,
 } from "../shared/fold-check.mjs";
 
@@ -683,6 +684,21 @@ test("rate phrases (ES + EN): 'por minuto' / 'per minute' read as /min, and the 
   assert.equal(checkLine("Dar 10 mg por hora.", "Dar 10 mg/min.").text, "Dar —?.");
 });
 
+test("rate phrases (ES + EN): a time point after the dose is not a rate", () => {
+  for (const [line, evidence] of [
+    ["Give cefazolin 2 g/h.", "Give cefazolin 2 g an hour before incision."],
+    ["Give 500 mg/h.", "Give 500 mg an hour before the procedure."],
+    ["Tomar 1 comprimido/h.", "Tomar 1 comprimido a la hora de acostarse."],
+    ["Repetir 10 mg/día.", "Repetir 10 mg al día siguiente."],
+    ["Aumentar a 50 mg/semana.", "Aumentar a 50 mg a la semana del inicio."],
+    ["Dar 1 dosis/mes.", "Dar 1 dosis al mes de la primera."],
+    ["Give 2 g an hour before incision.", "Give 2 g/h."],
+  ]) assert.equal(checkLine(line, evidence).checks.number, "fail", `${line} <= ${evidence}`);
+  assert.equal(checkLine("Dar 2 g/h.", "Dar 2 g por hora.").ok, true);
+  assert.equal(checkLine("Give 10 mg/day.", "Give 10 mg per day.").ok, true);
+  assert.equal(checkLine("Dar 10 mg/kg.", "Dar 10 mg por kg de peso.").ok, true);
+});
+
 test("LaTeX units (ES + EN): \\text{}, \\mathrm{} and math delimiters keep the unit", () => {
   assert.equal(checkLine("PaCO2 esperada 1,5 × HCO3 + 8 ± 2 mmHg.", "1,5 \\times [\\text{HCO}_3^-] + 8 \\pm 2\\text{ mmHg}").ok, true);
   assert.equal(checkLine("Give 5 mg IV.", "Give $5\\,\\mathrm{mg}$ IV.").ok, true);
@@ -706,6 +722,16 @@ test("durations (ES + EN): 'over 1 to 2 weeks' / 'durante 1 a 2 semanas' are spa
   assert.equal(checkLine("Avoid in patients 65 years.", "Avoid in patients over 65 years.").checks.number, "fail");
   assert.equal(checkLine("Give 40 mg.", "Give over 40 mg.").checks.number, "fail");
   assert.equal(checkLine("Taper 1-3 weeks.", "Taper over 1 to 2 weeks.").checks.number, "fail");
+  assert.equal(checkLine("over 1 to 2 weeks", "Abrupt withdrawal causes rebound tachycardia and angina due to beta-receptor upregulation: taper over 1 to 2 weeks").ok, true);
+
+  // A threshold is not a span: "over" keeps ">" for ms, s, and days with no giving verb before it.
+  assert.equal(checkLine("Give bicarbonate if QRS >120 ms.", "Give bicarbonate if QRS over 120 ms.").ok, true);
+  assert.equal(checkLine("Give bicarbonate if QRS 120 ms.", "Give bicarbonate if QRS over 120 ms.").checks.number, "fail");
+  assert.equal(checkLine("Capillary refill >2 s is abnormal.", "Capillary refill over 2 seconds is abnormal.").ok, true);
+  assert.equal(checkLine("Capillary refill 2 s is abnormal.", "Capillary refill over 2 seconds is abnormal.").checks.number, "fail");
+  assert.equal(checkLine("Kawasaki: fever 5 days.", "Kawasaki: fever over 5 days.").checks.number, "fail");
+  assert.equal(checkLine("Avoid if QTc 500 ms.", "Avoid if QTc over 500 ms.").checks.number, "fail");
+  assert.equal(checkLine("Give antipyretics if fever 5 days.", "Give antipyretics if fever over 5 days.").checks.number, "fail");
 });
 
 test("condition (ES + EN): a 'cuando' / 'when' the evidence never set is added content", () => {
@@ -873,4 +899,17 @@ test("checkWrittenUnit treats blank brief and full options as omitted rather tha
   assert.equal(blankStopRes.stops.key.ok, false);
   assert.equal(blankStopRes.warning, true);
   assert.equal(blankStopRes.ok, false);
+});
+
+test("red flags (ES + EN): contraindication verbs, do-not-use and max limits flag; descriptive negation does not", () => {
+  for (const text of ["Los AINE no selectivos están contraindicados en ERC.", "Betabloqueantes no cardioselectivos contraindicados en asma.",
+    "La HTA grave contraindica la trombólisis.", "Not to be used in children under 12.", "Not for use in children.",
+    "Contra-indicated in pregnancy.", "Paracetamol: dosis máx. 4 g/día.", "Paracetamol max 4 g/day.", "Max. dose 4 g.",
+    "No asociar con IECA.", "No emplear en embarazo.", "No se debe administrar en niños.", "Do not give NSAIDs in asthma."])
+    assert.equal(isRedFlag(text), true, text);
+  for (const text of ["La fiebre no se debe a infección.", "El tratamiento no se inició a tiempo.", "El paciente no usaba gafas.",
+    "Do not worry if mild nausea appears.", "Don't panic: the rash fades.", "Do not hesitate to call.",
+    "There are no known contraindications.", "No hay contraindicaciones absolutas.", "No está contraindicado en la insuficiencia renal."])
+    assert.equal(isRedFlag(text), false, text);
+  assert.equal(checkLine("La HTA grave indica la trombólisis.", "La HTA grave contraindica la trombólisis.").checks.negation, "fail");
 });

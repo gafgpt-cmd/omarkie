@@ -21,7 +21,7 @@ export const FACT_CLASSES = Object.freeze(["number", "negation", "condition", "r
 
 /** Comparable text: Markdown emphasis and link targets gone, spaces folded, lower case. Symbols stay: `>` vs `≥` is an edit. */
 export function sentenceKey(text) {
-  return String(text ?? "").normalize("NFC").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~=]+/g, "")
+  return String(text ?? "").normalize("NFC").replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*?|__?|~~|==|`+/g, "")
     .replace(/\s+/g, " ").trim().toLowerCase();
 }
 
@@ -179,11 +179,12 @@ export function factsOf(before, after) {
     unmatched.splice(at, 1);
   }
   for (const item of unmatched) facts.push({ class: "number", change: "added", old: null, new: item.raw });
-  // A never-do is about how many prohibitions the line holds, not their wording.
+  // A never-do is the prohibition itself: "Do not give" → "give … without delay" lifts one, whatever the count.
   const never = payload => payload.negation.filter(item => item.kind !== "exception");
-  const lostNever = never(old).length - never(next).length;
-  if (lostNever < 0) facts.push({ class: "negation", change: "added", old: null, new: clauses(after, never(next)) });
-  else if (lostNever > 0) facts.push({ class: "negation", change: "removed", old: clauses(before, never(old)), new: null });
+  const neverKey = item => item.raw.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replace(/\s+/g, " ");
+  const { removed: lifted, added: imposed } = tokenDiff(never(old), never(next), neverKey);
+  if (imposed.length) facts.push({ class: "negation", change: "added", old: null, new: clauses(after, imposed) });
+  if (lifted.length) facts.push({ class: "negation", change: "removed", old: clauses(before, lifted), new: null });
   const lists = {
     condition: payload => [...payload.condition, ...payload.negation.filter(item => item.kind === "exception")].map(plain),
     restriction: payload => payload.restriction.map(plain),
