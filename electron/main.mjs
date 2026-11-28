@@ -225,10 +225,15 @@ async function syncEngine() {
   return glassRuntime.syncEngine;
 }
 function announceGlass(request, result, folder) {
-  if (["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
-    "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
-    "srs-card", "srs-answer", "srs-review", "study-set"].includes(request?.action) && folder === store?.folder)
-    window?.webContents.send("glass:changed", { note: result?.note ?? request.note, action: request.action, vault: folder });
+  if (folder !== store?.folder) return;
+  const action = request.action;
+  const changed = action === "swap-apply" ? result?.applied === true
+    : action === "swap-restore" ? result?.restored === true
+    : action === "swap-propose" ? result?.proposals?.length > 0
+    : action === "swap-dismiss" ? Boolean(result?.dismissed)
+    : ["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
+      "srs-card", "srs-answer", "srs-review", "study-set"].includes(action);
+  if (changed) window?.webContents.send("glass:changed", { note: result?.note ?? request.note, action, vault: folder });
 }
 
 let glassQueue = Promise.resolve();
