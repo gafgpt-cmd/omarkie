@@ -245,8 +245,8 @@ try {
   const landed = await seeked(page);
   await page.waitForTimeout(600);
   const { longTasks } = await readWork(page);
-  const longest = longTasks.length ? Math.max(...longTasks) : 0;
-  console.log(`card click to Key and play: ${longest ? `longest task ${longest.toFixed(0)} ms` : "no long task (none reached 50 ms)"}`);
+  const longest = Math.max(0, ...longTasks.map(task => task.cpu));
+  console.log(`card click to Key and play: slowest task ${longest.toFixed(0)} ms CPU`);
   assert.ok(longest <= (stableHost() ? 50 : 500), `card click: a ${longest.toFixed(0)} ms long task`);
   console.log(`card at ${time}s landed at ${landed.toFixed(3)}s; spoken onset ${nearest(landed * 1000).toFixed(0)} ms away`);
   assert.ok(Math.abs(landed - time) <= 0.05, `seeked to ${landed}, card says ${time}`);

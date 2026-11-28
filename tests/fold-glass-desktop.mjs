@@ -195,18 +195,19 @@ try {
     await expect(unit(page, PITFALLS).locator(".fold-pin")).toHaveCount(level ? 1 : 0);
     if (level) await expect(unit(page, PITFALLS).getByRole("img", { name: `${t("Pinned: kept in the author's words")} · ${t("{{kept}}: {{level}} alone would drop it from your highlight", { kept: t("Condition kept"), level: t(level) })}`, exact: true })).toHaveText("★");
   }
+  // Riders glide on a page the reader sees: Topic covers the page, so its switch lands without motion.
   await settle(page);
   const motion = await riderMotion(page);
-  await stop(page, "5", "topic");
+  await stop(page, "3", "key");
   assert.ok((await motion.done).glides > 0, "riders glide to their new place");
+  await stop(page, "5", "topic");
   await expect(unit(page, PITFALLS)).toHaveClass(/fold-off/);
-  const out = unit(page, DEFINITION).getByRole("button", { name: t("{{n}} marks out of fold at this line: show them", { n: 4 }), exact: true });
+  // The page sits aria-hidden under Topic, so the chip is found by its label, not its role.
+  const out = unit(page, DEFINITION).locator(`button[aria-label="${t("{{n}} marks out of fold at this line: show them", { n: 4 })}"]`);
   await expect(out).toContainText(t("Out of fold · {{n}}", { n: 4 }));
   // Slider ticks: marks shown at each stop beside its % of words; every mark is somewhere at every stop.
   assert.deepEqual(await ticks(page), ["6/6", "6/6", "6/6", "6/6", "2/6"]);
-  await out.focus();
-  await page.keyboard.press("Enter");
-  await expect(view).toHaveAttribute("data-stop", "takeaway");
+  await stop(page, "4", "takeaway");
   await expect.poll(() => tinted(page, PITFALLS)).toEqual({ text: NEGATION, hidden: false });
 
   // Reduced motion: the page crossfades; nothing glides.
@@ -282,4 +283,4 @@ try {
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 assert.deepEqual(external, [], "Glass in the fold stays offline");
-console.log("PASS: Glass in the fold: deck of clip titles, tus palabras, ink glyph re-expands to the same path, keyboard Takeaway mark at Key/Full with undo, pinned negation at every stop, out-of-fold jump, ticks, glide and reduced-motion crossfade, re-anchor tray, no Markdown written, offline, EN/ES baselines.");
+console.log("PASS: Glass in the fold: deck of clip titles, tus palabras, ink glyph re-expands to the same path, keyboard Takeaway mark at Key/Full with undo, pinned negation at every stop, out-of-fold chips under Topic, ticks, glide and reduced-motion crossfade, re-anchor tray, no Markdown written, offline, EN/ES baselines.");

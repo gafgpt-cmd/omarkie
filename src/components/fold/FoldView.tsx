@@ -716,9 +716,10 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
       {grip && grip.unit.root.isConnected && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
         onDragStart={event => dragStart(event, grip.unit)} onDragEnd={dragEnd} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
+      {/* Portaled into the page but rendered here, so focus reaching it under Topic passes on like the page's own. */}
+      {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
+        uncarded={feed.uncarded} makeCards={feed.makeCards} />, strip)}
     </div>
-    {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
-      uncarded={feed.uncarded} makeCards={feed.makeCards} />, strip)}
     {edition && <FoldEdition status={edition.status} name={edition.source.name} documentId={id} stop={STOPS[index]} marks={feed.marks} reveal={reveal} leave={leaveEdition} />}
     {choosing && editions && <EditionPicker sources={editions} current={name} pick={source => void chooseEdition(source)} close={closePicker} />}
     {peek && engine.current && createPortal(<FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line}

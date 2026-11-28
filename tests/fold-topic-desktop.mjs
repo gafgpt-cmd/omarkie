@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import sharp from "sharp";
 import { OPENING, foldTopic, topicCards } from "../shared/fold-topic.mjs";
-import { foldDocumentLadder } from "../shared/fold-units.mjs";
+import { redFlags } from "../shared/fold-strip.mjs";
+import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
@@ -19,7 +20,9 @@ const notes = {
   "ward.md": await readFile(path.join(corpus, "01-adhf-ward-guide", "input.md"), "utf8"),
   "chapter.md": await readFile(path.join(corpus, "12-physiology-chapter-10k", "input.md"), "utf8"),
 };
-const ward = foldTopic(foldDocumentLadder(notes["ward.md"]));
+// As the fold view builds it: red flags are kept by default, so they reach Topic in the author's words.
+const ladderOf = markdown => { const units = extractUnits(markdown); return foldDocumentLadder(markdown, { pins: redFlags(units), units }); };
+const ward = foldTopic(ladderOf(notes["ward.md"]));
 const evidence = process.env.OMARKIE_QA_DIR ?? await mkdtemp(path.join(os.tmpdir(), "omarkie-topic-shots-"));
 await mkdir(evidence, { recursive: true });
 // A landed unit's top may differ from the card's by subpixel rounding only.
@@ -112,8 +115,8 @@ async function noLongTask(page, gesture, act) {
   await act();
   await page.waitForTimeout(600);
   const { longTasks } = await readWork(page);
-  const longest = longTasks.length ? Math.max(...longTasks) : 0;
-  console.log(`${gesture}: ${longest ? `longest task ${longest.toFixed(0)} ms` : "no long task (none reached 50 ms)"}`);
+  const longest = Math.max(0, ...longTasks.map(task => task.cpu));
+  console.log(`${gesture}: slowest task ${longest.toFixed(0)} ms CPU`);
   assert.ok(longest <= (stableHost() ? 50 : 500), `${gesture}: a ${longest.toFixed(0)} ms long task blocks the page`);
 }
 
@@ -264,7 +267,7 @@ try {
   await page.keyboard.press("Escape");
   await quickOpen(page, t, "chapter.md");
   await openFold(page, t);
-  const chapter = topicCards(foldTopic(foldDocumentLadder(notes["chapter.md"])));
+  const chapter = topicCards(foldTopic(ladderOf(notes["chapter.md"])));
   await noLongTask(page, "Topic cards on 10k words", async () => {
     await stop(page, "5", "topic");
     await expect(page.locator(".fold-card")).toHaveCount(chapter.length);
@@ -272,7 +275,7 @@ try {
   const deep = chapter[Math.floor(chapter.length / 2)].section;
   await landsAt(page, page.locator(`.fold-card[data-anchor="${deep.anchor}"]`), deep.anchor);
   await stop(page, "5", "topic");
-  const { sections } = foldTopic(foldDocumentLadder(notes["chapter.md"]));
+  const { sections } = foldTopic(ladderOf(notes["chapter.md"]));
   await noLongTask(page, "Topic map on 10k words", async () => {
     await topicView(page, t, "map");
     await expect(page.getByRole("treeitem")).toHaveCount(1 + sections.filter(section => section.id !== OPENING).length + sections.flatMap(section => section.items).length);

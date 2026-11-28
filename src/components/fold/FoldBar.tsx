@@ -4,7 +4,7 @@ import { STOPS, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
-// Floating level bar: five local stops on one slider, the model stop apart and off, the Corte divider toggle, then Nueva edición, and a lecture note's player.
+// Floating level bar: five local stops on one slider, the model stop apart and off, a lecture note's player, the Corte divider toggle, then Nueva edición.
 // With marks on the note, each stop also says how many of them it shows.
 export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, cut, toggleCut, edition, toggleEdition, player }: {
   index: number;
@@ -74,6 +74,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       <button type="button" className="fold-stop fold-estudio" disabled title={t("Estudio needs a model; local stops only for now")}>
         <span>{t("Estudio")}</span><small>{t("off")}</small>
       </button>
+      {player && <><span className="fold-gap" aria-hidden="true" />{player}</>}
       <span className="fold-gap" aria-hidden="true" />
       <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
@@ -82,7 +83,6 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
         <span>{t("New edition")}</span><small aria-hidden="true">E</small>
       </button>
-      {player && <><span className="fold-gap" aria-hidden="true" />{player}</>}
     </div>
   </div>;
 }
