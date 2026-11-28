@@ -347,7 +347,7 @@ try {
   }
 
   // Agent parity: the CLI creates, moves, edits, trashes and restores; the open glass follows.
-  const holdGlassReply = action => app.evaluate(({ ipcMain }, { action, id }) => {
+  const holdGlassReply = (action, color = "blue", beforeWrite = false) => app.evaluate(({ ipcMain }, { action, id, color, beforeWrite }) => {
     const channel = "document:glass";
     const original = ipcMain._invokeHandlers.get(channel);
     let release;
@@ -368,15 +368,24 @@ try {
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel, async (event, request) => {
       globalThis.glassRequests.push({ action: request.action, note: request.note, color: request.fields?.color });
-      const result = await original(event, request);
-      if (request.action === action && (action !== "set" || request.magnet === id && request.fields?.color === "blue")) {
+      const held = request.action === action && (action !== "set" || request.magnet === id && request.fields?.color === color);
+      const wait = async () => {
         globalThis.stickyWriteHeld = true;
         await gate;
-        returned();
+      };
+      try {
+        if (held && beforeWrite) await wait();
+        const result = await original(event, request);
+        if (held && !beforeWrite) await wait();
+        return result;
+      } finally {
+        if (held) {
+          globalThis.glassRequests.push({ action: "held-completed" });
+          returned();
+        }
       }
-      return result;
     });
-  }, { action, id: firstId });
+  }, { action, id: firstId, color, beforeWrite });
   await holdGlassReply("set");
   await page.evaluate(() => {
     globalThis.agentStickyAdded = false;
@@ -405,27 +414,39 @@ try {
   await expect(paper).toHaveAttribute("data-colour", "rose");
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "rose");
 
-  await holdGlassReply("set");
+  await holdGlassReply("set", "green", true);
   try {
-    await paper.getByRole("button", { name: "blue note", exact: true }).click();
-    await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
     await paper.getByRole("button", { name: "green note", exact: true }).click();
+    await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
     await expect(paper).toHaveAttribute("data-colour", "green");
+    assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "rose");
     await richOf(page).click({ position: { x: 4, y: 4 } });
     await page.keyboard.press("g");
     await expect(glassOf(page)).toHaveCount(0);
     await page.keyboard.press("g");
     await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await learning(page, false);
+    await learning(page, true);
+    await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
     await page.evaluate(() => window.desktop.glass({ action: "status" }));
     const whileHeld = await app.evaluate(() => globalThis.glassRequests);
-    assert.ok(!whileHeld.some(request => request.action === "list"), JSON.stringify(whileHeld));
+    const greenWrite = whileHeld.findIndex(request => request.action === "set" && request.color === "green");
+    assert.ok(greenWrite >= 0 && !whileHeld.slice(greenWrite + 1).some(request =>
+      request.action === "list" || request.action === "layers"), JSON.stringify(whileHeld));
   } finally {
     await app.evaluate(() => globalThis.releaseStickyWrite());
   }
   await expect(paper).toHaveAttribute("data-colour", "green");
+  await expect.poll(() => app.evaluate(() => {
+    const requests = globalThis.glassRequests;
+    const completed = requests.findIndex(request => request.action === "held-completed");
+    return completed >= 0 && requests.slice(completed + 1).some(request => request.action === "layers");
+  })).toBe(true);
   const remountRequests = await app.evaluate(() => globalThis.restoreGlassHandler());
   const greenWrite = remountRequests.findIndex(request => request.action === "set" && request.color === "green");
-  assert.ok(greenWrite >= 0 && remountRequests.findIndex(request => request.action === "list") > greenWrite, JSON.stringify(remountRequests));
+  const completed = remountRequests.findIndex(request => request.action === "held-completed");
+  assert.ok(greenWrite >= 0 && completed > greenWrite && ["list", "layers"].every(action =>
+    remountRequests.findIndex((request, index) => index > greenWrite && request.action === action) > completed), JSON.stringify(remountRequests));
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "green");
   await paper.getByRole("button", { name: "rose note", exact: true }).click();
   await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color).toBe("rose");

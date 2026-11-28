@@ -414,10 +414,13 @@ export class DocumentStore {
         Buffer.byteLength(document.content) > 20 * 1024 * 1024
       )
         throw new Error(t("草稿内容无效。"));
+      const hasBaseline = typeof document.savedContent === "string" &&
+        (document.diskHash === null || typeof document.diskHash === "string");
       return {
         ...record,
         content: document.content,
-        savedContent: record.savedContent,
+        savedContent: hasBaseline ? document.savedContent : record.savedContent,
+        diskHash: hasBaseline ? document.diskHash : record.diskHash,
       };
     });
     const bytes = JSON.stringify({

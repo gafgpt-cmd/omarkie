@@ -407,10 +407,12 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     try {
       const reloaded = await host.reload(record.id);
       if (!target) { update(record.id, { ...reloaded, conflict: false }); return; }
+      const composing = target.id === current.current.activeId && !prepareEditor.current();
       setDocuments(records => {
         if (current.current.folder !== target.folder) return records;
+        const defer = composing || (target.id === current.current.activeId && !prepareEditor.current());
         return records.map(item => item.id !== target.id || item.path !== target.path ? item :
-          item.content !== record.content || item.savedContent !== record.savedContent
+          defer || item.content !== record.content || item.savedContent !== record.savedContent || item.diskHash !== record.diskHash
             ? item.diskHash === reloaded.diskHash ? item : { ...item, conflict: true }
             : { ...item, ...reloaded, conflict: false });
       });
