@@ -50,6 +50,8 @@ npm run verify
 Includes the production build, unit tests, browser startup, Electron compatibility suites and strict timing (`test:perf`).
 Desktop checks cover shared undo, photo previews, reading tools, document workflows, packaged citations and collision-safe file operations.
 Timing fails any exceeded budget; see [performance targets](README.md#performance-targets).
+Every step runs even after a failure; the run ends with `VERIFY PASS` or `VERIFY FAIL` and lists each failing step with its first error.
+Steps: `verify:steps` in package.json.
 
 [CI](.github/workflows/ci.yml) runs the Linux checks on pull requests and pushes to `main`.
 Pull requests also run the two macOS suites below, with Pandoc installed. They do not build or test the installer.
