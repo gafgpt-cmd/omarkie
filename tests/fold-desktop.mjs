@@ -119,7 +119,8 @@ export function shooter(evidence, baselines) {
     if (reset) await page.evaluate(() => { const scroller = document.querySelector(".fold-scroller"); if (scroller) scroller.scrollTop = 0; document.querySelector(".fold-document")?.focus({ preventScroll: true }); });
     await settle(page);
     const shot = path.join(evidence, `${name}.png`);
-    await page.locator(".fold-view").screenshot({ path: shot });
+    // The "Highlight added" toast lives 6 s after a mark; whether it is still up at the shot is timing, not layout.
+    await page.locator(".fold-view").screenshot({ path: shot, style: ".fold-toast { visibility: hidden !important; }" });
     if (baseline) await checkShot(shot, baselines, name);
   };
 }
