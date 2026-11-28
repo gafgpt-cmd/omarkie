@@ -692,7 +692,7 @@ const handlers = {
         for (const mark of marks || []) console.log(`[startup] ${mark.name.slice(8)} ${(mark.origin + mark.startTime - performance.timeOrigin).toFixed(1)}ms`);
       }, () => {});
     }
-    rendererReady = true; revealWindow(); openFiles(pendingPdfs.splice(0)); for (const file of pending.splice(0)) {
+    rendererReady = true; revealWindow(); openFiles(pendingPdfs.splice(0)); openLinks(pendingLinks.splice(0)); for (const file of pending.splice(0)) {
     if (isPdf(file)) { openFiles([file]); continue; }
     try { send({ action: "opened", document: await store.open(file) }); }
     catch (error) { showError(error); }
