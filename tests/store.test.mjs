@@ -50,6 +50,22 @@ test("external edits and deletion are never overwritten by ordinary save", async
   });
   assert.equal(await readFile(file, "utf-8"), "外部修改");
 });
+test("a host reload cannot authorize a draft based on older Markdown", async () => {
+  const { store, file, record } = await setup("# Original\n");
+  const merged = "# Original\n\nMerged from Glass\n";
+  await writeFile(file, merged);
+  const reloaded = await store.reload(record.id);
+  const stale = { expectedHash: record.diskHash };
+  await assert.rejects(store.save(record.id, "# Draft based on original\n", undefined, false, stale), {
+    code: "EXTERNAL_CHANGE",
+  });
+  assert.equal(await readFile(file, "utf8"), merged);
+  assert.equal((await store.check(record.id, record.diskHash)).content, merged);
+  assert.equal(await store.check(record.id, reloaded.diskHash), null);
+  const edited = merged + "\nDraft based on merged text\n";
+  await store.save(record.id, edited, undefined, false, { expectedHash: reloaded.diskHash });
+  assert.equal(await readFile(file, "utf8"), edited);
+});
 test("accepting an external encoding change updates BOM and line-ending metadata", async () => {
   const { store, file, record } = await setup();
   await writeFile(file, "\uFEFF# 外部内容\r\n");

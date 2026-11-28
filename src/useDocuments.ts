@@ -114,7 +114,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     const snapshot = record;
     setSaving(true);
     const promise = host
-      .save(id, snapshot.content, saveAs, force)
+      .save(id, snapshot.content, saveAs, force, { expectedHash: snapshot.diskHash })
       .then((result) => {
         if (result)
           update(id, {
@@ -161,7 +161,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       try {
         for (const record of current.current.documents) {
           if (!record.path || inFlight.current.has(record.id)) continue;
-          const change = await host.check(record.id);
+          const change = await host.check(record.id, record.diskHash);
           if (!prepareEditor.current()) continue;
           const latest = current.current.documents.find(
             (item) => item.id === record.id,
@@ -313,7 +313,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
         const answer = await host.confirmClose(record.name);
         if (answer === "cancel") return false;
         if (answer === "save") {
-          const saved = await host.save(record.id, record.content); if (!saved) return false;
+          const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return false;
           current.current.documents = current.current.documents.map(item => item.id === saved.id ? saved : item);
           setDocuments(current.current.documents);
         }
@@ -367,7 +367,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (record.content !== record.savedContent) {
       const answer = await host.confirmClose(record.name);
       if (answer === "cancel") return;
-      if (answer === "save") { const saved = await host.save(id, record.content); if (!saved) return; update(id, saved); }
+      if (answer === "save") { const saved = await host.save(id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return; update(id, saved); }
       // A discard must close even when the file vanished from disk.
       else if (record.path) await host.reload(id).catch(() => {});
     }
@@ -406,9 +406,14 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       return;
     try {
       const reloaded = await host.reload(record.id);
-      if (target && (current.current.folder !== target.folder || !current.current.documents.some(item =>
-        item.id === target.id && item.path === target.path && item.content === record.content))) return;
-      update(record.id, { ...reloaded, conflict: false });
+      if (!target) { update(record.id, { ...reloaded, conflict: false }); return; }
+      setDocuments(records => {
+        if (current.current.folder !== target.folder) return records;
+        return records.map(item => item.id !== target.id || item.path !== target.path ? item :
+          item.content !== record.content || item.savedContent !== record.savedContent
+            ? item.diskHash === reloaded.diskHash ? item : { ...item, conflict: true }
+            : { ...item, ...reloaded, conflict: false });
+      });
     } catch (error) {
       notify(error);
     }
@@ -439,7 +444,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       const record = current.current.documents.find(item => item.id === id);
       if (!record) return false;
       if (mode === "reopen" && record.content !== record.savedContent && !await host.confirmDiscard(record.name)) return false;
-      const result = mode === "reopen" ? await host.reload(id, encoding) : await host.save(id, record.content, false, false, { encoding, bom });
+      const result = mode === "reopen" ? await host.reload(id, encoding) : await host.save(id, record.content, false, false, { encoding, bom, expectedHash: record.diskHash });
       if (!result) return false;
       update(id, result);
       await host.persist(current.current);
@@ -474,7 +479,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           return;
         }
         if (decision === "save") {
-          const saved = await host.save(record.id, record.content);
+          const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash });
           if (!saved) {
             closing.current = false;
             setDocuments((records) => [...records]);

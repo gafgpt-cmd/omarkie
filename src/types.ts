@@ -177,10 +177,10 @@ export interface Host {
     text: string,
     saveAs?: boolean,
     force?: boolean,
-    options?: { encoding: string; bom: boolean },
+    options?: { encoding?: string; bom?: boolean; expectedHash?: string | null },
   ): Promise<DocumentRecord | null>;
   persist(session: SessionSnapshot): Promise<unknown>;
-  check(id: string): Promise<DiskChange | null>;
+  check(id: string, expectedHash?: string | null): Promise<DiskChange | null>;
   reload(id: string, encoding?: string): Promise<DocumentRecord>;
   acceptDisk(
     id: string,

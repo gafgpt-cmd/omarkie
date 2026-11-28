@@ -542,7 +542,11 @@ const handlers = {
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.
   glassConsent: async (_, request) => {
-    await syncGlass(store?.folder ?? null);
+    const folder = store?.folder ?? null;
+    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
+    await syncGlass(folder);
+    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
+      throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     if (typeof request?.note !== "string" || typeof request?.element !== "string") throw new Error("Consent needs a note and an element.");
     return glassRuntime.service.grantSwapConsent({ note: request.note, element: request.element });
@@ -856,10 +860,10 @@ const handlers = {
     }
   },
   persist: (_, value) => store.persist(value),
-  check: (_, id) => store.check(id),
+  check: (_, id, expectedHash) => store.check(id, expectedHash),
   reload: (_, id, encoding) => store.reload(id, encoding),
   acceptDisk: async (_, id, content, hash) => {
-    const disk = await store.check(id);
+    const disk = await store.check(id, null);
     if (!disk || disk.content !== content || disk.diskHash !== hash)
       throw new Error(t("磁盘内容已再次变化。"));
     return store.acceptDisk(id, content, hash, disk.bom, disk.encoding);

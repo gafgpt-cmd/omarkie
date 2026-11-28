@@ -48,7 +48,7 @@ import GlassTimeline from "./GlassTimeline";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { glassScope, lastGlassWrite, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
+import { glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
@@ -824,8 +824,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         void load();
       }
     });
-    // A focus reload must not clobber a click that just started writing; the journal echo is authoritative.
-    const onFocus = () => { if (loaded.current && Date.now() - lastGlassWrite(scope) > 500) void load(); };
+    const onFocus = () => { if (loaded.current) void load(); };
     window.addEventListener("focus", onFocus);
     return () => { owner.current = undefined; loadSeq.current += 1; stop?.(); window.removeEventListener("focus", onFocus); };
   }, [load, scope]);
@@ -2357,6 +2356,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       await load();
       setNotice("Lifted onto the glass. The page is unchanged.");
     } catch (error) { setNotice(message(error)); }
+    finally { performance.mark("omarkie:glass-lift-settled"); }
   }, [documentSaved, glassCall, load, scope]);
 
   useEffect(() => {
@@ -3106,7 +3106,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onIndex={setExamIndex} onReveal={revealItem} onMarkedOnly={setExamMarkedOnly} onGrade={previewGrade}
       onClose={() => { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); }} />}
     {!scrub && createPortal(panel, document.body)}
-    {swapTarget && note && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} element={swapTarget} live={live}
+    {swapTarget && note && vault && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} vault={vault} element={swapTarget} live={live}
       onClose={() => setSwapTarget(undefined)}
       onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await load(); }} />}
     {chip && createPortal(<div className="glass-chip" role="status" data-glass-gesture={chip.kind} data-glass-low={chip.low || undefined}

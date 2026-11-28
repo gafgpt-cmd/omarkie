@@ -416,6 +416,9 @@ try {
     await expect(glassOf(page)).toHaveCount(0);
     await page.keyboard.press("g");
     await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await page.evaluate(() => window.desktop.glass({ action: "status" }));
+    const whileHeld = await app.evaluate(() => globalThis.glassRequests);
+    assert.ok(!whileHeld.some(request => request.action === "list"), JSON.stringify(whileHeld));
   } finally {
     await app.evaluate(() => globalThis.releaseStickyWrite());
   }
@@ -608,7 +611,10 @@ try {
   assert.ok(elements[0]?.id);
   await holdGlassReply("lift-up");
   try {
-    await page.evaluate(id => window.dispatchEvent(new CustomEvent("omarkie:element-action", { detail: { action: "lift", id } })), elements[0].id);
+    await page.evaluate(id => {
+      performance.clearMarks("omarkie:glass-lift-settled");
+      window.dispatchEvent(new CustomEvent("omarkie:element-action", { detail: { action: "lift", id } }));
+    }, elements[0].id);
     await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
     await app.evaluate(({ BrowserWindow, dialog }, file) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
@@ -622,11 +628,8 @@ try {
   } finally {
     await app.evaluate(() => globalThis.releaseStickyWrite());
   }
-  const disposedRequests = await app.evaluate(async ({ BrowserWindow }) => {
-    await BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('window.desktop.glass({ action: "status" })');
-    return globalThis.restoreGlassHandler();
-  });
-  assert.ok(disposedRequests.some(request => request.action === "status"));
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-lift-settled").length === 1);
+  const disposedRequests = await app.evaluate(() => globalThis.restoreGlassHandler());
   assert.ok(!disposedRequests.some(request => request.note === doc && request.action === "list"), JSON.stringify(disposedRequests));
   const stale = await page.evaluate(({ note, vault }) => window.desktop.glass({
     action: "layer", note, vault, layer: "notes", visible: true,

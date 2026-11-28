@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Mic, RefreshCw, Search, Sparkles, Square, Wand2, X } from "lucide-react";
 import { t } from "../i18n";
 import type { LiveTutor } from "./tutor-live";
@@ -27,7 +27,7 @@ type State = { swaps: SwapRecord[]; proposals: Proposal[]; neverOnline: boolean;
 const actionLabels: Record<string, string> = {
   enhance: "Enhance", find: "Find better", generate: "Generate", rewrite: "Rewrite", redraw: "Redraw",
 };
-async function glassCall(request: Record<string, unknown>) {
+async function requestGlass(request: Record<string, unknown>) {
   const call = window.desktop?.glass;
   if (!call) throw new Error(t("Glass storage is not available here."));
   const reply = await call(request);
@@ -58,6 +58,7 @@ function MermaidPreview({ source }: { source: string }) {
 
 interface Props {
   note: string;
+  vault: string;
   element: { id: string; kind: string; line: number };
   live?: LiveTutor;
   onClose(): void;
@@ -66,7 +67,7 @@ interface Props {
 
 // G22: one panel drives pick → complaint → candidates → compare → cover or replace → undo.
 // It never writes the page on its own; every apply is an explicit button.
-export default function GlassSwapPanel({ note, element, live, onClose, onApplied }: Props) {
+export default function GlassSwapPanel({ note, vault, element, live, onClose, onApplied }: Props) {
   const [options, setOptions] = useState<Options>();
   const [state, setState] = useState<State>();
   const [kind, setKind] = useState<string>();
@@ -81,12 +82,22 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
   const chunks = useRef<Blob[]>([]);
+  const owner = useRef(false);
+  useLayoutEffect(() => {
+    owner.current = true;
+    return () => { owner.current = false; };
+  }, []);
+  const glassCall = useCallback((request: Record<string, unknown>) => {
+    if (!owner.current) return Promise.reject(new Error(t("Glass storage is not available here.")));
+    return requestGlass({ ...request, note, vault });
+  }, [note, vault]);
 
   const loadState = useCallback(async () => {
+    if (!owner.current) return;
     const value = await glassCall({ note, action: "swap-state" }) as State;
-    setState(value);
+    if (owner.current) setState(value);
     return value;
-  }, [note]);
+  }, [glassCall, note]);
 
   // A switch the reader just flipped must be on disk before a search reads it, or the search runs
   // against the old setting: the toggle's write is the barrier every dependent call awaits.
@@ -94,10 +105,11 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
   const loadOptions = useCallback(async (nextKind?: string, nextComplaint = complaint, nextOnline = online) => {
     setBusy(true); setPreview(undefined); setNotice("");
     await settingsWrite.current.catch(() => undefined);
+    if (!owner.current) return;
     try {
       // The search's "person clicked" half: a one-shot token minted for this window, this note and
       // this element. An agent calling the bridge cannot produce one.
-      const granted = nextOnline ? await window.desktop?.glassConsent?.({ note, element: element.id }) as { token?: string; value?: { token?: string } } | undefined : undefined;
+      const granted = nextOnline ? await window.desktop?.glassConsent?.({ note, vault, element: element.id }) as { token?: string; value?: { token?: string } } | undefined : undefined;
       const consent = granted?.value?.token ?? granted?.token;
       const value = await glassCall({ note, action: "swap-options", element: element.id,
         ...(nextKind ? { kind: nextKind } : {}), ...(nextComplaint.trim() ? { complaint: nextComplaint } : {}),
@@ -110,7 +122,7 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
       void loadState().catch(() => undefined);
     } catch (error) { setNotice(message(error)); }
     finally { setBusy(false); }
-  }, [complaint, element.id, note, online]);
+  }, [complaint, element.id, glassCall, loadState, note, online, vault]);
 
   useEffect(() => {
     void loadOptions();
@@ -124,10 +136,10 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
   // An agent's proposal, dismiss or undo arrives as a journal write; the open panel follows it.
   useEffect(() => {
     const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string }) => {
-      if (/^swap-/u.test(String(event?.action ?? ""))) void loadState().catch(() => undefined);
+      if (event?.note === note && /^swap-/u.test(String(event.action ?? ""))) void loadState().catch(() => undefined);
     });
     return () => stop?.();
-  }, [loadState]);
+  }, [loadState, note]);
 
   const candidate = options?.candidates.find(row => row.id === selected);
   const current = options?.candidates.find(row => row.current);
