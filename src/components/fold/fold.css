@@ -588,4 +588,28 @@
 .estudio-exam .exam-grades { margin-bottom: 8px; }
 .estudio-exam .exam-grades button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
+.fold-recall-toggle { border: 0; background: none; font: inherit; cursor: pointer; align-content: center; }
+.fold-recall-toggle:hover { color: var(--ink); }
+.fold-recall-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-recall-toggle svg { display: none; }
+@media (max-width: 820px) {
+  .fold-recall-toggle > span { display: none; }
+  .fold-recall-toggle svg { display: block; }
+}
+.exam-panel.fold-recall { inset-block: clamp(12px, 12dvh, 120px) auto; width: min(560px, calc(100vw - 24px)); max-height: 82dvh; }
+.fold-recall-cue { margin-block: 12px 8px; white-space: pre-wrap; }
+.fold-recall textarea { box-sizing: border-box; width: 100%; display: block; resize: vertical; padding: 6px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; }
+.fold-recall-input-actions[aria-hidden="true"] { visibility: hidden; }
+.fold-recall-cover { display: grid; margin-block: 8px; }
+.fold-recall-cover > * { grid-area: 1 / 1; margin: 0; }
+.fold-recall-cover > .exam-answer { white-space: pre-wrap; max-height: 28dvh; overflow: auto; }
+.fold-recall-cover > [aria-hidden="true"] { visibility: hidden; }
+.fold-recall-mask { display: grid; place-items: center; border: 1px dashed var(--accent); border-radius: 5px; background: var(--sidebar); }
+.fold-recall-mask b { inline-size: 18px; text-align: center; border: 1px dashed var(--accent); border-radius: 50%; background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
+.fold-recall [data-grade="pass"] { --recall-grade: var(--success, #458249); }
+.fold-recall [data-grade="partial"] { --recall-grade: var(--warning, #c88730); }
+.fold-recall [data-grade="miss"] { --recall-grade: var(--error, #bf566f); }
+.fold-recall-cover[data-grade] .exam-answer { border-color: var(--recall-grade); background: color-mix(in srgb, var(--recall-grade) 13%, var(--paper)); }
+.fold-recall-grade { border-inline-start: 2px solid var(--recall-grade); padding-inline-start: 6px; }
+
 @media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }

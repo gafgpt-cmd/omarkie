@@ -2,6 +2,7 @@ import i18next from "i18next";
 import { resolveLanguage } from "../shared/languages.mjs";
 export { languages } from "../shared/languages.mjs";
 import { estudioCopy } from "./components/fold/estudio-copy";
+import { recallCopy } from "./components/fold/recall-copy";
 
 export const languageKey = "omarkie-language";
 // Node test runs pin the language through the environment.
@@ -18,7 +19,7 @@ const catalogs: Record<string, () => Promise<{ default: Record<string, string> }
 // Chinese source keys need no entries; its small catalog translates English-keyed controls.
 const [translation, english] = await Promise.all([catalogs[language] ? catalogs[language]().then(module => module.default) : {}, language !== "zh" && language !== "en" ? catalogs.en().then(module => module.default) : undefined]);
 const instance = i18next.createInstance();
-instance.init({ lng: language, fallbackLng: english ? "en" : false, resources: { [language]: { translation: { ...translation, ...estudioCopy[language] } }, ...(english ? { en: { translation: english } } : {}) }, initAsync: false,
+instance.init({ lng: language, fallbackLng: english ? "en" : false, resources: { [language]: { translation: { ...translation, ...estudioCopy[language], ...recallCopy[language] } }, ...(english ? { en: { translation: english } } : {}) }, initAsync: false,
   keySeparator: false, nsSeparator: false, returnEmptyString: false,
   interpolation: { escapeValue: false, nestingPrefix: `\u0000$t(`, nestingSuffix: `)\u0000` },
 });

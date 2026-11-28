@@ -27,6 +27,14 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
 Space reveals, arrows move, `1`-`4` preview the next interval.
 Preview grades write nothing, so a mock exam never moves a due date. **Quiz only what I marked** filters to ★ items.
 
+## Memory fold
+
+- Open **Memory fold** in the Fold bar. Recall hidden author text from Topic, then Takeaway, then Key.
+- Type and press Enter, or dictate with the configured local GlassVoice hook. Edit the transcript before grading.
+- **I don’t know** reveals the source as a miss. Local grading names missing qualifiers and values.
+- **Ask AI to grade** sends the cue, source and response to the Tutor only when requested. It never changes the local result.
+- **Make card → Accept** adds a source-linked FSRS card due now. Practice does not change any schedule.
+
 ## Commands
 
 ```sh

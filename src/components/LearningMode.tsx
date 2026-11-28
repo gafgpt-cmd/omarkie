@@ -19,7 +19,7 @@ import { readingBlocks, readingSelection, type StudySelection } from "./reading-
 import type { Preferences } from "../preferences";
 import { safeProposal } from "../editor/markdown";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
-import { useLiveTutor } from "./tutor-live";
+import { useLiveTutor, type LiveTutor } from "./tutor-live";
 import LearningSearch from "./LearningSearch";
 import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch } from "../types";
@@ -58,7 +58,7 @@ const defaultSheets: Sheet[] = [
 const emptyStudy: ReadingResults["study"] = { entries: [], locations: [] };
 const pageScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
 
-export default function LearningMode({ id, content, editor, note, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, cards, boardEnabled, boardRequest, openBoard, tutorRequest }: {
+export default function LearningMode({ id, content, editor, note, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, cards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
   openStudySource(card: SrsCard): Promise<void>;
@@ -67,6 +67,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null> }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
   openBoard?(clips?: CanvasNode[]): void; tutorRequest?: { text: string; at: number };
+  recallTutor: RefObject<LiveTutor["send"] | null>;
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
 }) {
   const store = host.readingStore!;
@@ -93,6 +94,11 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   }, [canWrite]);
   const [tutorRoute, setTutorRoute] = useState<"local" | "payload">("local");
   const live = useLiveTutor(id, saved && !!tutor, () => invalidate(value => value + 1), receiveTutor);
+  const sendTutor = live?.send;
+  useLayoutEffect(() => {
+    recallTutor.current = sendTutor ?? null;
+    return () => { recallTutor.current = null; };
+  }, [recallTutor, sendTutor]);
   const getContext = useEffectEvent(editor);
   const context = useMemo(() => ready ? editor()?.readingContext() : undefined, [ready, rendered, content]);
   const paragraphs = useMemo(() => {

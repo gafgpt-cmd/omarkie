@@ -249,11 +249,13 @@ const UNIT_CANONICAL = new Map([
   ["μg", "mcg"],
   ["ug", "mcg"],
   ["mg", "mg"],
+  ["milligram", "mg"], ["milligrams", "mg"], ["miligramo", "mg"], ["miligramos", "mg"],
   ["kg", "kg"],
   ["ng", "ng"],
   ["pg", "pg"],
   ["g", "g"],
   ["ml", "mL"],
+  ["milliliter", "mL"], ["milliliters", "mL"], ["millilitre", "mL"], ["millilitres", "mL"], ["mililitro", "mL"], ["mililitros", "mL"],
   ["dl", "dL"],
   ["µl", "mcL"],
   ["μl", "mcL"],
@@ -615,14 +617,16 @@ const BETWEEN_RANGE_RE = new RegExp(
 const SPELLED_NUMBERS = new Map([
   ["un", 1], ["una", 1], ["uno", 1], ["primer", 1], ["primero", 1], ["primera", 1],
   ["dos", 2], ["tres", 3], ["cuatro", 4], ["cinco", 5], ["seis", 6], ["siete", 7], ["ocho", 8], ["nueve", 9], ["diez", 10],
-  ["once", 11], ["doce", 12], ["quince", 15], ["veinte", 20], ["treinta", 30],
+  ["once", 11], ["doce", 12], ["quince", 15], ["veinte", 20], ["treinta", 30], ["cuarenta", 40],
   ["one", 1], ["first", 1], ["two", 2], ["three", 3], ["four", 4], ["five", 5], ["six", 6], ["seven", 7], ["eight", 8], ["nine", 9], ["ten", 10],
-  ["eleven", 11], ["twelve", 12], ["fifteen", 15], ["twenty", 20], ["thirty", 30],
+  ["eleven", 11], ["twelve", 12], ["fifteen", 15], ["twenty", 20], ["thirty", 30], ["forty", 40],
 ]);
 const SPELLED_UNIT_RE = new RegExp(
-  `${BOUND_L}(${phraseAlt([...SPELLED_NUMBERS.keys()])})\\s+(${UNIT_ALT})`,
+  `(?<!-)${BOUND_L}(${phraseAlt([...SPELLED_NUMBERS.keys()])})\\s+(${UNIT_ALT})`,
   "giu",
 );
+// Do not read just the tail of an unsupported spoken number ("forty five mg" is not five mg).
+const SPELLED_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|ciento|cientos|mil)(?:\s+(?:and|y))?\s+$/iu;
 
 // "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator;
 // a single number of years keeps it (ages: "over 65 years").
@@ -768,6 +772,7 @@ function extractNumbers(source, { includeSpelled = false } = {}) {
 
   if (includeSpelled) {
     for (const m of collectMatches(text, SPELLED_UNIT_RE)) {
+      if (SPELLED_PREFIX_RE.test(text.slice(Math.max(0, m.index - 32), m.index))) continue;
       const val = SPELLED_NUMBERS.get(m.groups[1].toLowerCase());
       if (val === undefined) continue;
       const rawUnit = m.groups[2];

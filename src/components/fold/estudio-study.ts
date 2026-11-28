@@ -7,14 +7,20 @@ import type { ExamItem } from "../ExamPanel";
 const prefix = "estudio:";
 const fact = (text: string) => !!text.trim() && !text.includes(NUMBER_GAP);
 
+export interface FoldStudyCard { magnet: string; source: string; front: string; back: string }
+
+export function foldStudyCard(kind: "estudio" | "recall", elementId: string, front: string, back: string): FoldStudyCard {
+  const source = prefix + elementId;
+  const magnet = `${kind}-${sha256(JSON.stringify([source, front, back])).slice(0, 32)}`;
+  return { magnet, source, front, back };
+}
+
 export function estudioCard(card: EstudioSheet["cards"][number], grounded: (entry: Evidence) => boolean) {
   if (!fact(card.q) || !fact(card.a) || !card.evidence.length || !card.evidence.every(grounded)) return null;
   const answer = card.a.normalize("NFC").trim();
   const evidence = card.evidence.find(entry => entry.quote.normalize("NFC").trim() === answer)
     ?? card.evidence.find(entry => entry.quote.normalize("NFC").includes(answer)) ?? card.evidence[0];
-  const source = prefix + evidence.elementId;
-  const magnet = `estudio-${sha256(JSON.stringify([source, card.q, card.a])).slice(0, 32)}`;
-  return { magnet, source, front: card.q, back: card.a };
+  return foldStudyCard("estudio", evidence.elementId, card.q, card.a);
 }
 
 export function estudioSourceId(source: string) {

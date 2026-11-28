@@ -6,7 +6,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Floating Fold slider: five local stops, then the separate model stop.
 // With marks on the note, each stop also says how many of them it shows.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, player }: {
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, player, recall }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -22,6 +22,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   edition: boolean;
   toggleEdition?(): void;
   player?: ReactNode;
+  recall?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
@@ -87,6 +88,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
         <span>{t("New edition")}</span><small aria-hidden="true">E</small>
       </button>
+      {recall && <><span className="fold-gap" aria-hidden="true" />{recall}</>}
       {player && <><span className="fold-gap" aria-hidden="true" />{player}</>}
     </div>
   </div>;
