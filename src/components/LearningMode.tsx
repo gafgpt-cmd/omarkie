@@ -50,8 +50,8 @@ const defaultSheets: Sheet[] = [
 const emptyStudy: ReadingResults["study"] = { entries: [], locations: [] };
 const pageScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
 
-export default function LearningMode({ id, content, editor, note, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, cards, boardEnabled, boardRequest, openBoard, tutorRequest }: {
-  id: string; content: string; editor(): EditorHandle | undefined; note?: string; saved: boolean; ready: boolean; rendered: boolean;
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, cards, boardEnabled, boardRequest, openBoard, tutorRequest }: {
+  id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
@@ -584,7 +584,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   return <>
     {sheetsRoot && createPortal(<aside className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
-      <GlassLayers note={note} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
+      <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
       {baseLayer}{previewButton}{cleanButton}
       <section className="fold-rail" aria-label={t("Fold", { context: "rail" })}>
         <h3 className="study-sheet-heading">{t("Fold", { context: "rail" })}</h3>
@@ -599,14 +599,14 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     </aside>, sheetsRoot)}
     <div className="study-chips" role="group" aria-label={t("Layers")}>
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{saved && <ul>{sheetButtons}</ul>}</div>
-      <GlassLayers note={note} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
+      <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{understanding}</>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </div>
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
-      ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} saved={glassSaved}
+      ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
           live={live} reloadNote={reloadNote} boardEnabled={boardEnabled} boardRequest={boardRequest} />
         <ElementHalo key={`halo:${id}`} root={root} editor={editor} /></>
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}

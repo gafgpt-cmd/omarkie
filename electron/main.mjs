@@ -529,8 +529,12 @@ const handlers = {
   canvas: async (_, request) => (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
   glass: async (_, request) => {
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
+    const folder = store?.folder ?? null;
+    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
     if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
-    await syncGlass(store?.folder ?? null);
+    await syncGlass(folder);
+    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
+      throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     const result = await glassRuntime.service.request(request);
     if (request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment") announceGlass(request);

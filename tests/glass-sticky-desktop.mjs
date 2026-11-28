@@ -347,7 +347,7 @@ try {
   }
 
   // Agent parity: the CLI creates, moves, edits, trashes and restores; the open glass follows.
-  await app.evaluate(({ ipcMain }, id) => {
+  const holdGlassReply = action => app.evaluate(({ ipcMain }, { action, id }) => {
     const channel = "document:glass";
     const original = ipcMain._invokeHandlers.get(channel);
     let release;
@@ -361,13 +361,14 @@ try {
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel, async (event, request) => {
       const result = await original(event, request);
-      if (request.action === "set" && request.magnet === id && request.fields?.color === "blue") {
+      if (request.action === action && (action !== "set" || request.magnet === id && request.fields?.color === "blue")) {
         globalThis.stickyWriteHeld = true;
         await gate;
       }
       return result;
     });
-  }, firstId);
+  }, { action, id: firstId });
+  await holdGlassReply("set");
   await page.evaluate(() => {
     globalThis.agentStickyAdded = false;
     const stop = window.desktop.onGlassChanged(event => {
@@ -394,6 +395,26 @@ try {
   await expect(agentNote.locator(".glass-note-text")).toHaveValue("Agent note");
   await expect(paper).toHaveAttribute("data-colour", "rose");
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "rose");
+
+  await holdGlassReply("set");
+  try {
+    await paper.getByRole("button", { name: "blue note", exact: true }).click();
+    await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
+    await paper.getByRole("button", { name: "green note", exact: true }).click();
+    await expect(paper).toHaveAttribute("data-colour", "green");
+    await richOf(page).click({ position: { x: 4, y: 4 } });
+    await page.keyboard.press("g");
+    await expect(glassOf(page)).toHaveCount(0);
+    await page.keyboard.press("g");
+    await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await expect(paper).toHaveCount(0);
+  } finally {
+    await app.evaluate(() => globalThis.releaseStickyWrite());
+  }
+  await expect(paper).toHaveAttribute("data-colour", "green");
+  assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "green");
+  await paper.getByRole("button", { name: "rose note", exact: true }).click();
+  await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color).toBe("rose");
   await expect(notes).toHaveCount(3);
   await axi("glass", "move", "--note", doc, "--magnet", "m-agent", "--x", "144", "--y", "72", "--w", "264", "--h", "176");
   await expect.poll(async () => {
@@ -569,6 +590,36 @@ try {
     }
   }
 
+  const other = "other.md";
+  await writeFile(path.join(vault, other), "# Other note\n", "utf8");
+  await axi("glass", "layers", "hide", "--note", other, "notes");
+  const { elements } = await axi("element", "list", "--note", doc, "--kind", "paragraph");
+  assert.ok(elements[0]?.id);
+  await holdGlassReply("lift-up");
+  try {
+    await page.evaluate(id => window.dispatchEvent(new CustomEvent("omarkie:element-action", { detail: { action: "lift", id } })), elements[0].id);
+    await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
+    await app.evaluate(({ BrowserWindow, dialog }, file) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] });
+      BrowserWindow.getAllWindows()[0].webContents.send("app:command", { action: "open" });
+    }, path.join(vault, other));
+    await expect(richOf(page).getByRole("heading", { name: "Other note", exact: true })).toBeVisible();
+    await learning(page, true);
+    await glassMenu(page, true);
+    await expect(page.locator("html")).toHaveCSS("--glass-layer-notes-visibility", "hidden");
+  } finally {
+    await app.evaluate(() => globalThis.releaseStickyWrite());
+  }
+  await page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await window.desktop.glass({ action: "status" });
+  });
+  const stale = await page.evaluate(({ note, vault }) => window.desktop.glass({
+    action: "layer", note, vault, layer: "notes", visible: true,
+  }), { note: other, vault: home });
+  assert.equal(stale.ok, false);
+  assert.match(stale.error, /workspace changed/);
+  await expect(page.locator("html")).toHaveCSS("--glass-layer-notes-visibility", "hidden");
   assert.deepEqual(errors, []);
   console.log("PASS: sticky controls, paragraph reflow, restart, CLI parity and a 203-magnet layout");
 } finally { await app.close(); }

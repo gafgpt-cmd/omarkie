@@ -16,6 +16,8 @@ const listeners = new Set<() => void>();
 
 const noteQueues = new Map<string, { tail: Promise<unknown>; revision: number; writtenAt: number }>();
 
+export const glassScope = (vault: string | null, note?: string) => vault && note ? JSON.stringify([vault, note]) : undefined;
+
 function noteQueue(note: string) {
   let queue = noteQueues.get(note);
   if (!queue) {
@@ -35,6 +37,7 @@ export function queueGlassWrite<T>(note: string, write: () => Promise<T>) {
 }
 
 export async function queueGlassRead(note: string, current: () => boolean, read: (fresh: () => boolean) => Promise<void>) {
+  if (!current()) return;
   const queue = noteQueue(note);
   while (current()) {
     const revision = queue.revision;
