@@ -4,7 +4,6 @@ import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
 
 const grades = ["again", "hard", "good", "easy"] as const;
-const gradeLabels = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" } as const;
 
 export interface ExamItem {
   id: string;
@@ -66,31 +65,31 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   }, [modal]);
 
   const name = modal ? t("Estudio exam") : "Exam mode";
-  const copy = (text: string) => modal ? t(text) : text;
+  const gradeLabels = modal && item ? { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") } : null;
   const body = !item ? <>
     <p>{modal ? t("No marked cells.") : markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet."}</p>
     {modal && <button type="button" onClick={() => onMarkedOnly(false)}>{t("Show all cells")}</button>}
-    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{copy("Close")}</button></div>
+    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{modal ? t("Close") : "Close"}</button></div>
   </> : <>
     <header className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
       <span className="exam-cue" data-exam-cue>{item.kind === "label" ? "Name the pinned structure" : item.kind === "bubble" ? item.cue || "Comment" : item.cue}</span>
-      <button type="button" className="exam-close" data-exam-close aria-label={copy("Leave exam mode")} onClick={onClose}>×</button>
+      <button type="button" className="exam-close" data-exam-close aria-label={modal ? t("Leave exam mode") : "Leave exam mode"} onClick={onClose}>×</button>
     </header>
     {isRevealed
       ? <p className="exam-answer" data-exam-answer>{item.answer || "No answer stored."}</p>
-      : <p className="exam-wait" data-exam-wait>{copy("Press Space to reveal")}</p>}
+      : <p className="exam-wait" data-exam-wait>{modal ? t("Press Space to reveal") : "Press Space to reveal"}</p>}
     <div className="exam-actions">
-      <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{copy("Reveal")}</button>
-      <button type="button" data-exam-previous disabled={position === 0} onClick={() => onIndex(position - 1)}>{copy("Previous")}</button>
-      <button type="button" data-exam-next disabled={position >= shown.length - 1} onClick={() => onIndex(position + 1)}>{copy("Next")}</button>
+      <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{modal ? t("Reveal") : "Reveal"}</button>
+      <button type="button" data-exam-previous disabled={position === 0} onClick={() => onIndex(position - 1)}>{modal ? t("Previous") : "Previous"}</button>
+      <button type="button" data-exam-next disabled={position >= shown.length - 1} onClick={() => onIndex(position + 1)}>{modal ? t("Next") : "Next"}</button>
       <label className="exam-filter"><input type="checkbox" data-exam-marked checked={markedOnly} onChange={event => onMarkedOnly(event.target.checked)} />
-        {copy("Quiz only what I marked")}</label>
+        {modal ? t("Quiz only what I marked") : "Quiz only what I marked"}</label>
     </div>
-    <div className="exam-grades" role="group" aria-label={copy("Preview grades; due dates do not move")}>
+    <div className="exam-grades" role="group" aria-label={modal ? t("Preview grades; due dates do not move") : "Preview grades; due dates do not move"}>
       {grades.map((grade, order) => <button type="button" key={grade} data-exam-grade={grade}
         aria-pressed={cellGrades && cellGrades.get(item.id) === grade} disabled={!isRevealed}
-        onClick={() => onGrade(grade, item)}>{order + 1} {modal ? t(gradeLabels[grade]) : grade}</button>)}
+        onClick={() => onGrade(grade, item)}>{order + 1} {gradeLabels?.[grade] ?? grade}</button>)}
     </div>
     {modal && <small className="exam-wait">{t("Practice only · no due dates change")}</small>}
   </>;
