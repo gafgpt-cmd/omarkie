@@ -14,6 +14,40 @@ const noCounts = (): Record<string, number> => Object.fromEntries(glassLayerIds.
 let snapshot: GlassLayerSnapshot = { note: null, layers: empty(), counts: noCounts() };
 const listeners = new Set<() => void>();
 
+const noteQueues = new Map<string, { tail: Promise<unknown>; revision: number; writtenAt: number }>();
+
+function noteQueue(note: string) {
+  let queue = noteQueues.get(note);
+  if (!queue) {
+    queue = { tail: Promise.resolve(), revision: 0, writtenAt: 0 };
+    noteQueues.set(note, queue);
+  }
+  return queue;
+}
+
+export function queueGlassWrite<T>(note: string, write: () => Promise<T>) {
+  const queue = noteQueue(note);
+  queue.writtenAt = Date.now();
+  queue.revision += 1;
+  const run = queue.tail.then(write);
+  queue.tail = run.catch(() => undefined);
+  return run;
+}
+
+export async function queueGlassRead(note: string, current: () => boolean, read: (fresh: () => boolean) => Promise<void>) {
+  const queue = noteQueue(note);
+  while (current()) {
+    const revision = queue.revision;
+    const fresh = () => current() && queue.revision === revision;
+    const run = queue.tail.then(() => { if (fresh()) return read(fresh); });
+    queue.tail = run.catch(() => undefined);
+    await run;
+    if (fresh()) return;
+  }
+}
+
+export const lastGlassWrite = (note?: string) => note ? noteQueues.get(note)?.writtenAt ?? 0 : 0;
+
 function stateOf(value: Partial<GlassLayerState> | undefined): GlassLayerState {
   const visible = typeof value?.visible === "boolean" ? value.visible : glassLayerDefaults.visible;
   const locked = typeof value?.locked === "boolean" ? value.locked : glassLayerDefaults.locked;

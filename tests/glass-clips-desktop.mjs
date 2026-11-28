@@ -141,7 +141,43 @@ try {
   await page.locator(".glass-clip[data-folded] [data-clip-pill]").first().click();
   await expect(clip).toBeVisible();
   const beforeSave = await markdown(vault);
-  await clip.locator("[data-clip-save]").click();
+  const savedClipId = await clip.getAttribute("data-magnet");
+  const foldedClip = page.locator(`.glass-clip[data-magnet="${savedClipId}"][data-folded]`);
+  await app.app.evaluate(({ ipcMain }) => {
+    const channel = "document:glass";
+    const original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.clipExportHeld = false;
+    globalThis.releaseClipExport = () => {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, original);
+      release();
+    };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, request) => {
+      const result = await original(event, request);
+      if (request.action === "clip-save") {
+        globalThis.clipExportHeld = true;
+        await gate;
+      }
+      return result;
+    });
+  });
+  try {
+    await clip.locator("[data-clip-save]").click();
+    await expect.poll(() => app.app.evaluate(() => globalThis.clipExportHeld)).toBe(true);
+    await clip.locator("[data-clip-fold]").click();
+    await expect(foldedClip).toBeVisible();
+  } finally {
+    await app.app.evaluate(() => globalThis.releaseClipExport());
+  }
+  await expect.poll(async () => {
+    const { magnet } = await axi("glass", "show", "--note", doc, "--magnet", savedClipId);
+    return [magnet?.fields.folded, magnet?.fields.notePath];
+  }).toEqual([true, "Slope.md"]);
+  await expect(foldedClip).toBeVisible();
+  await foldedClip.locator("[data-clip-pill]").click();
   await expect(clip.locator("[data-sheet-saved]")).toContainText("Slope.md");
   const afterSave = await markdown(vault);
   assert.deepEqual([...afterSave.keys()].filter(name => !beforeSave.has(name)), ["Slope.md"]);
