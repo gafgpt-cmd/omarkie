@@ -135,11 +135,12 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
 
   // An agent's proposal, dismiss or undo arrives as a journal write; the open panel follows it.
   useEffect(() => {
-    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string }) => {
-      if (event?.note === note && /^swap-/u.test(String(event.action ?? ""))) void loadState().catch(() => undefined);
+    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string; vault?: string }) => {
+      if (event?.vault === vault && event.note?.normalize("NFC") === note.normalize("NFC") &&
+          /^swap-/u.test(String(event.action ?? ""))) void loadState().catch(() => undefined);
     });
     return () => stop?.();
-  }, [loadState, note]);
+  }, [loadState, note, vault]);
 
   const candidate = options?.candidates.find(row => row.id === selected);
   const current = options?.candidates.find(row => row.current);

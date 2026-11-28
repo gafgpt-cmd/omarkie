@@ -96,7 +96,8 @@ async function resize(app, page, width) {
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
 }
 
-const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
+const launchApp = () => launch.launch({ args: [process.cwd(), ...headlessArguments], env });
+let app = await launchApp();
 try {
   const page = await app.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
@@ -253,6 +254,53 @@ try {
   await dialog.locator(".glass-merge-actions [data-glass-merge-cancel]").click();
   await expect(dialog).toHaveCount(0);
   await resize(app, page, 1440);
+  await app.evaluate(({ ipcMain }) => {
+    const reload = ipcMain._invokeHandlers.get("document:reload");
+    const gate = Promise.withResolvers();
+    globalThis.releaseGlassReload = gate.resolve;
+    ipcMain.removeHandler("document:reload");
+    ipcMain.handle("document:reload", async (event, ...args) => {
+      const reply = await reload(event, ...args);
+      globalThis.glassReloadHeld = reply.ok;
+      await gate.promise;
+      return reply;
+    });
+    ipcMain.removeHandler("document:check");
+    ipcMain.handle("document:check", () => new Promise(() => {}));
+  });
+  await page.locator('[data-glass-merge="m-dark"]').evaluate(button => button.click());
+  await dialog.locator(".glass-merge-accept").click();
+  await expect.poll(() => app.evaluate(() => globalThis.glassReloadHeld)).toBe(true);
+  const mergedOnDisk = await text();
+  assert.match(mergedOnDisk, /Dark preview\./);
+  const draftMarker = "中文草稿";
+  try {
+    await learning(page, false);
+    const currentHeading = richOf(page).getByRole("heading", { name: new RegExp(`^${heading}`) });
+    await currentHeading.click();
+    await page.keyboard.press("End");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.imeSetComposition", { text: "zhong", selectionStart: 5, selectionEnd: 5 });
+    await app.evaluate(() => globalThis.releaseGlassReload());
+    await expect(page.getByRole("alert").filter({ hasText: /changed on disk/i })).toBeVisible();
+    await cdp.send("Input.insertText", { text: draftMarker });
+    await expect(currentHeading).toContainText(draftMarker);
+    await expect.poll(async () => {
+      const state = JSON.parse(await readFile(path.join(home, "session.json"), "utf8"));
+      const recovered = state.documents.find(item => item.id === record.id);
+      return [recovered?.content.includes(draftMarker), recovered?.savedContent.includes("Dark preview.")];
+    }).toEqual([true, false]);
+    assert.equal(await text(), mergedOnDisk);
+  } finally {
+    await app.evaluate(() => globalThis.releaseGlassReload());
+  }
+  await app.evaluate(({ app }) => app.exit(0));
+  await app.close().catch(() => {});
+  app = await launchApp();
+  const recoveredPage = await app.firstWindow();
+  await expect(richOf(recoveredPage).getByRole("heading", { name: new RegExp(draftMarker) })).toBeVisible();
+  await expect(recoveredPage.getByRole("alert").filter({ hasText: /changed on disk/i })).toBeVisible();
+  assert.equal(await text(), mergedOnDisk);
   assert.deepEqual(errors, []);
   console.log("PASS: merge preview/cancel/accept for sticky, picture, ink and cards; stale choice, undo, lift paragraph and picture");
 } finally { await app.close(); }

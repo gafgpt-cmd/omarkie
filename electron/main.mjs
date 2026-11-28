@@ -48,7 +48,6 @@ const traceStartup = process.env.OMARKIE_TRACE_STARTUP === "1";
 // Epoch-stamped stages for tests/perf-desktop.mjs; process start is performance.timeOrigin.
 const startupTrace = traceStartup ? (globalThis.omarkieStartupTrace = []) : null;
 function startupMark(name, detail) {
-  debugLog("startup", name, `${Math.round(performance.now())}ms`, detail ? JSON.stringify(detail) : "");
   if (!traceStartup || startupTrace.length > 200) return;
   performance.mark(`omarkie:${name}`);
   startupTrace.push({ name, at: performance.timeOrigin + performance.now(), ...detail });
@@ -225,10 +224,11 @@ async function syncEngine() {
   glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, tokenStore: tokens });
   return glassRuntime.syncEngine;
 }
-function announceGlass(request) {
+function announceGlass(request, result, folder) {
   if (["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
     "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
-    "srs-card", "srs-answer", "srs-review", "study-set"].includes(request?.action)) window?.webContents.send("glass:changed", { note: request.note, action: request.action });
+    "srs-card", "srs-answer", "srs-review", "study-set"].includes(request?.action) && folder === store?.folder)
+    window?.webContents.send("glass:changed", { note: result?.note ?? request.note, action: request.action, vault: folder });
 }
 
 let glassQueue = Promise.resolve();
@@ -352,7 +352,8 @@ function serveGlassBridge(request, send) {
     return;
   }
   if (!glassRuntime.service) return send({ error: glassRuntime.error?.message ?? "Glass storage is not open." });
-  Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload); send(result); }, error => send({ error: error.message }));
+  const folder = glassRuntime.folder;
+  Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
 }
 async function bindGlassBridge(folder, root = glassRuntime.root) {
   const ready = glassRuntime.started;
@@ -537,7 +538,8 @@ const handlers = {
       throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     const result = await glassRuntime.service.request(request);
-    if (request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment") announceGlass(request);
+    if (request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
+        request.action.startsWith("swap-")) announceGlass(request, result, folder);
     return result;
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.
@@ -1034,7 +1036,7 @@ app
     let tracedAssets = 0;
     protocol.handle("omarkie-asset", async (request) => {
       try {
-        const traced = (traceStartup || debugLogFile) && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
+        const traced = traceStartup && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
         mark("photo-request");
         const url = new URL(request.url), width = Number(url.searchParams.get("preview"));
         const [id, ...rest] = url.pathname.slice(1).split("/");

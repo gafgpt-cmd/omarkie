@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -16,7 +16,7 @@ if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g22-"));
 const shots = process.env.OMARKIE_G22_SHOTS || path.join(home, "screens");
 await mkdir(shots, { recursive: true });
-const vault = path.join(home, "vault"), doc = "swap.md", file = path.join(vault, doc);
+const vault = path.join(home, "vault"), doc = "cafe\u0301 swap.md", file = path.join(vault, doc);
 await mkdir(vault);
 const heading = "Swap anything";
 const first = "Kerma is the kinetic energy released per unit mass of tissue.";
@@ -233,14 +233,20 @@ try {
   assert.equal(agentView.element.id, paragraph.id);
   assert.deepEqual(agentView.actions, ["rewrite"]);
   assert.equal(agentView.candidates[0].current, true);
-  const proposed = await page.evaluate(async ({ note, element }) => {
-    const proposal = { id: "p-1", kind: "rewrite", title: "Proposed cue", source: "tutor", sourceLabel: "the Tutor",
-      licence: { code: "tutor", attribution: "Tutor", required: false }, text: "Proposed: kerma is energy per mass." };
-    return window.desktop.glass({ note, action: "swap-propose", element, candidates: [proposal] });
-  }, { note: doc, element: paragraph.id });
-  assert.equal(proposed.ok, true);
   await select(rich.locator('img[alt="Badge"]'));
-  await page.evaluate(async note => window.desktop.glass({ note, action: "swap-state" }), doc);
+  await page.evaluate(() => {
+    const stop = window.desktop.onGlassChanged(event => {
+      if (event?.action !== "swap-propose") return;
+      window.swapProposalEvent = event;
+      stop();
+    });
+  });
+  const proposal = { id: "p-1", kind: "rewrite", title: "Proposed cue", source: "tutor", sourceLabel: "the Tutor",
+    licence: { code: "tutor", attribution: "Tutor", required: false }, text: "Proposed: kerma is energy per mass." };
+  await axi("element", "swap", "--note", doc.normalize("NFC"), "--element", paragraph.id, "--candidates", JSON.stringify([proposal]), "--accept");
+  await expect.poll(() => page.evaluate(() => window.swapProposalEvent)).toEqual({
+    action: "swap-propose", note: (await realpath(file)).split(path.sep).at(-1), vault: await realpath(vault),
+  });
   await expect(panel.locator("[data-swap-proposals] [data-swap-proposal]").first()).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: path.join(shots, "g22-proposals-light-1440.png") });
   await panel.locator("[data-swap-proposals] [data-swap-proposal]").first().getByRole("button", { name: "Dismiss" }).click();

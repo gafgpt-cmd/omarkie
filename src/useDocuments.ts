@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { host } from "./host";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
@@ -184,12 +185,13 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
               change.diskHash,
             );
             if (!prepareEditor.current()) { update(record.id, { conflict: true }); continue; }
-            setDocuments((records) =>
+            flushSync(() => setDocuments((records) =>
               records.map((latestRecord) =>
-                latestRecord.id !== record.id
+                latestRecord.id !== record.id || latestRecord.path !== record.path
                   ? latestRecord
-                  : latestRecord.content === record.content &&
-                      latestRecord.savedContent === record.savedContent
+                  : latestRecord.diskHash === accepted.diskHash ? latestRecord
+                  : prepareEditor.current() && latestRecord.content === record.content &&
+                      latestRecord.savedContent === record.savedContent && latestRecord.diskHash === record.diskHash
                     ? {
                         ...latestRecord,
                         content: accepted.content,
@@ -202,7 +204,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
                       }
                     : { ...latestRecord, conflict: true },
               ),
-            );
+            ));
           }
         }
       } catch (error) {
@@ -408,14 +410,14 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       const reloaded = await host.reload(record.id);
       if (!target) { update(record.id, { ...reloaded, conflict: false }); return; }
       const composing = target.id === current.current.activeId && !prepareEditor.current();
-      setDocuments(records => {
+      flushSync(() => setDocuments(records => {
         if (current.current.folder !== target.folder) return records;
         const defer = composing || (target.id === current.current.activeId && !prepareEditor.current());
         return records.map(item => item.id !== target.id || item.path !== target.path ? item :
           defer || item.content !== record.content || item.savedContent !== record.savedContent || item.diskHash !== record.diskHash
             ? item.diskHash === reloaded.diskHash ? item : { ...item, conflict: true }
             : { ...item, ...reloaded, conflict: false });
-      });
+      }));
     } catch (error) {
       notify(error);
     }
