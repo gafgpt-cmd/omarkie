@@ -92,6 +92,7 @@ Plugins are CommonJS modules compiled without `eval`. The host provides lifecycl
 - `npm run test:kernel-desktop`, `test:features`, `test:alignment`, `test:encoding`: desktop interaction suites (scope per suite: CONTRIBUTING.md).
 - `node tests/menu-desktop.mjs --font-restart-only`: repeat just the strict quit/relaunch font and size regression.
 - `npm run test:native`, `npm run test:webkit`: Swift file layer and WebKit integration on macOS.
+- `node tests/glass-visual-desktop.mjs`: rapid sheet creation, tracing and persistence. Older Glass refreshes must not overwrite edits queued after them.
 
 **Speed checks.** After `npm run build`, use the [timing command and release policy](../README.md#performance-targets).
 - `tests/perf-desktop.mjs` creates fresh synthetic fixtures and isolated profiles under `test-results/` each run.

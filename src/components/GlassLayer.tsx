@@ -790,11 +790,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     const path = latest.current.note;
     if (!path) return;
     const mine = ++loadSeq.current;
+    const startedAt = revision.current;
     const run = queue.current.then(async () => {
       try {
-        const startedAt = revision.current;
         const value = await glassCall({ note: path, action: "list" });
-        // A write that landed while this list was in flight wins; its optimistic state is newer.
+        // A write queued after this read may already be visible, even if it has not reached disk.
         if (revision.current !== startedAt || mine !== loadSeq.current) return;
         loaded.current = true;
         applyMagnets(value.magnets ?? []);
