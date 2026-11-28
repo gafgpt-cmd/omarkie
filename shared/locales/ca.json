@@ -1766,6 +1766,7 @@
   "off": "desactivat",
   "Fold level": "Nivell de plec",
   "Too short to fold": "Massa curta per plegar",
+  "Export {{level}} as Markdown": "Exporta {{level}} com a Markdown",
   "Local fold · model lines when you choose": "Plec local · línies del model quan triïs",
   "{{level}}, {{percent}}% of words": "{{level}}, {{percent}} % de les paraules",
   "Estudio needs a model; local stops only for now": "Estudi necessita un model; de moment només nivells locals",

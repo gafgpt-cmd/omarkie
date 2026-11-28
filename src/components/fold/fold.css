@@ -324,6 +324,8 @@
 .fold-cut-toggle:disabled, .fold-edition-toggle:disabled { opacity: 0.55; cursor: default; }
 .fold-play { border: 0; background: none; font: inherit; cursor: pointer; }
 .fold-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-export { place-items: center; }
+.fold-export:disabled { opacity: 0.55; cursor: default; }
 .fold-play[data-playing] { color: var(--accent); }
 .fold-bar[data-disabled] .fold-track { cursor: default; opacity: 0.45; }
 .fold-bar[data-disabled] .fold-stop[data-current] { background: none; color: var(--muted); }

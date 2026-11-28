@@ -1749,6 +1749,7 @@
   "off": "off",
   "Fold level": "Fold level",
   "Too short to fold": "Too short to fold",
+  "Export {{level}} as Markdown": "Export {{level}} as Markdown",
   "Local fold · model lines when you choose": "Local fold · model lines when you choose",
   "{{level}}, {{percent}}% of words": "{{level}}, {{percent}}% of words",
   "Estudio needs a model; local stops only for now": "Estudio needs a model; local stops only for now",

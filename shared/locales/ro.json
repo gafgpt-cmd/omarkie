@@ -1766,6 +1766,7 @@
   "off": "oprit",
   "Fold level": "Nivel de pliere",
   "Too short to fold": "Prea scurtă pentru pliere",
+  "Export {{level}} as Markdown": "Exportă {{level}} ca Markdown",
   "Local fold · model lines when you choose": "Pliere locală · rânduri de model când alegi tu",
   "{{level}}, {{percent}}% of words": "{{level}}, {{percent}}% din cuvinte",
   "Estudio needs a model; local stops only for now": "Studiul are nevoie de un model; deocamdată doar niveluri locale",

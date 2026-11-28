@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { createServer } from "node:http";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, resize, rich, shooter, slider, theme } from "./fold-desktop.mjs";
@@ -87,6 +88,8 @@ try {
       await page.keyboard.press("6");
       await expect(study).toBeFocused();
       assert.equal(requests.length, before, "opening Estudio must not call the model");
+      const exportButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Markdown", { level: t("Estudio") }), exact: true });
+      await expect(exportButton).toBeDisabled();
       await study.getByRole("button", { name: d.write, exact: true }).press("Enter");
       const table = study.getByRole("table", { name: d.table, exact: true });
       await expect(table).toBeVisible();
@@ -127,6 +130,13 @@ try {
           await capture(page, `om115-${language}-${shade}-${width}`, { reset: false, baseline: false });
         }
       }
+      const exported = path.join(await app.evaluate(({ app }) => app.getPath("userData")), "estudio.md");
+      await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, exported);
+      await exportButton.press("Enter");
+      await expect(fold(page, t).getByRole("status").filter({ hasText: t("{{format}} 已导出。", { format: "Markdown" }) })).toBeVisible();
+      const markdown = await readFile(exported, "utf8");
+      assert.ok(markdown.includes(d.lead) && markdown.includes("```mermaid"));
+      assert.equal(requests.length, before + 1, "export does not regenerate the sheet");
       await cell.press("Shift+Enter");
       await expect(study).toHaveCount(0);
       await expect(rich(page).locator(".fold-reveal-flash")).toContainText(d.rightAction);

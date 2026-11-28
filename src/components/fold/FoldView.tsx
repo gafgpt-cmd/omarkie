@@ -9,6 +9,7 @@ import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import { embedURL } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
+import { host } from "../../host";
 import { t } from "../../i18n";
 import type { Preferences } from "../../preferences";
 import CompareSlider from "../CompareSlider";
@@ -130,6 +131,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const focusAfter = useRef<FoldMark | null>(null);
   cutRef.current = cutValue;
   const [grip, setGrip] = useState<Grip | null>(null), [menu, setMenu] = useState<Menu | null>(null), [notice, setNotice] = useState<FoldNotice | null>(null);
+  const [exporting, setExporting] = useState(false);
   const dragged = useRef<FoldUnitView | null>(null), copying = useRef<FoldPayload | null>(null);
   const player = useRef<HTMLAudioElement>(null);
   const lecture = topic.audio;
@@ -602,6 +604,15 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     unit.root.scrollIntoView({ block: "center" });
   }
   useEffect(() => { if (deck) section.current?.querySelector<HTMLElement>(".fold-deck-pop button")?.focus(); }, [deck]);
+  async function exportStop() {
+    if (exporting || !host.exportGlass) return;
+    setExporting(true);
+    try {
+      const saved = await host.exportGlass({ note, mode: "fold", stop: estudioShown ? "estudio" : STOPS[index] });
+      if (saved) setNotice({ message: t("{{format}} 已导出。", { format: "Markdown" }) });
+    } catch (error) { setNotice({ message: t(failure(error)), error: true }); }
+    finally { setExporting(false); }
+  }
   // The line as it reads at its stop, and the unit's Full author words behind it.
   function payloadOf(unit: FoldUnitView) {
     const view = engine.current!, entry = ladder.byUnit[view.units.indexOf(unit)], at = STOPS[view.stopOf(unit)];
@@ -780,6 +791,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: feed.marks.length - estudioProjection.missing.length, total: feed.marks.length }}
       cut={cut} toggleCut={toggleCut} edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
+      exportFold={window.desktop?.exportGlass ? { disabled: exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines), run: () => void exportStop() } : undefined}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         if (!edition) engine.current?.release();

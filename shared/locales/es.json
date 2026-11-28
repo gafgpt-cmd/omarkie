@@ -1764,6 +1764,7 @@
   "off": "desactivado",
   "Fold level": "Nivel de pliegue",
   "Too short to fold": "Demasiado corta para plegar",
+  "Export {{level}} as Markdown": "Exportar {{level}} como Markdown",
   "Local fold · model lines when you choose": "Pliegue local · líneas del modelo cuando elijas",
   "{{level}}, {{percent}}% of words": "{{level}}, {{percent}} % de las palabras",
   "Estudio needs a model; local stops only for now": "Estudio necesita un modelo; por ahora solo niveles locales",

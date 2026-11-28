@@ -907,6 +907,7 @@
   "off": "关闭",
   "Fold level": "折叠层级",
   "Too short to fold": "太短，无法折叠",
+  "Export {{level}} as Markdown": "将{{level}}导出为 Markdown",
   "Local fold · model lines when you choose": "本地折叠 · 需要时再加模型句子",
   "{{level}}, {{percent}}% of words": "{{level}}，{{percent}}% 的字词",
   "Estudio needs a model; local stops only for now": "学习版需要模型；目前仅本地层级",
