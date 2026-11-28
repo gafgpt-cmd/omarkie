@@ -45,7 +45,7 @@ try {
   const cdp=await page.context().newCDPSession(page);
   await page.evaluate(()=>{window.imeEvents=[]; for(const type of ['compositionstart','compositionend','beforeinput','input']) document.addEventListener(type,event=>window.imeEvents.push({type,data:event.data,inputType:event.inputType,source:!!event.target.closest('.source-surface')}),true);});
   const mod=process.platform==='darwin'?'Meta':'Control';
-  const saved=text=>savedFile(app,file,text);
+  const saved=(text,trigger)=>savedFile(app,file,text,trigger);
   const point=async label=>root.evaluate((root,label)=>{const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walk.nextNode()){if(!node.parentElement.closest('.md-meta,.md-view,.md-ui')&&node.data.includes(label)){root.focus();getSelection().collapse(node,node.data.indexOf(label)+label.length);document.dispatchEvent(new Event('selectionchange'));return;}}throw Error('Missing '+label);},label);
   const mark=async text=>cdp.send('Input.imeSetComposition',{text,selectionStart:text.length,selectionEnd:text.length});
   for (const label of ['输入区：','列表：','单元格：']) {
@@ -53,18 +53,16 @@ try {
     await point(label); await mark('ni'); await mark('nihao');
     await page.waitForTimeout(100); assert.equal(await readFile(file,'utf8'),original);
     await expect(root).not.toContainText('UNWANTED');
-    await cdp.send('Input.insertText',{text:'你好，中国'});
-    const edited=original.replace(label,label+'你好，中国'); await saved(edited);
-    await page.keyboard.press(`${mod}+z`); await saved(original); await page.keyboard.press(`${mod}+Shift+z`); await saved(edited); await page.keyboard.press(`${mod}+z`); await saved(original);
+    const edited=original.replace(label,label+'你好，中国'); await saved(edited, () => cdp.send('Input.insertText',{text:'你好，中国'}));
+    await saved(original, () => page.keyboard.press(`${mod}+z`)); await saved(edited, () => page.keyboard.press(`${mod}+Shift+z`)); await saved(original, () => page.keyboard.press(`${mod}+z`));
     checks.push(label+' browser IME composition, candidate replacement, commit, single undo/redo and plugin-write protection');
   }
-  await point('输入区：'); await mark('quxiao'); await mark(''); await saved(original);
+  await point('输入区：'); await saved(original, async () => { await mark('quxiao'); await mark(''); });
   checks.push('Cancelling marked text leaves the document unchanged');
   await root.locator('.fence-body').click();
   const code=root.locator('.fence-editing .cm-content'); await expect(code).toBeVisible();
   await code.press(mod==='Meta'?'Meta+ArrowLeft':'Home'); await code.press('ArrowRight'); await code.press('ArrowRight'); await code.press('ArrowRight');
-  await mark('zhong'); await mark('zhongwen'); await page.waitForTimeout(50); await cdp.send('Input.insertText',{text:'中文'});
-  await saved(original.replace('代码：end','代码：中文end')); await page.keyboard.press(`${mod}+z`); await saved(original);
+  await mark('zhong'); await mark('zhongwen'); await page.waitForTimeout(50); await saved(original.replace('代码：end','代码：中文end'), () => cdp.send('Input.insertText',{text:'中文'})); await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Local CodeMirror composition updates form one undo transaction');
   await root.getByRole('heading',{name:'IME acceptance',exact:true}).click(); await page.getByRole('button',{name:'源码',exact:true}).click();
   const source=surface.locator('.source-surface .cm-content'); await expect(source).toBeVisible();
@@ -77,18 +75,18 @@ try {
   await expect(source).toBeVisible();
   await page.waitForTimeout(60);
   assert.equal(await source.evaluate(element=>element.contains(getSelection()?.anchorNode)),true,'Hidden documents must not steal the active composition selection');
-  await cdp.send('Input.insertText',{text:'中文'});
-  await expect(root).toBeVisible(); await saved(original.replace('# IME acceptance','# IME acceptance中文'));
-  await page.keyboard.press(`${mod}+z`); await saved(original);
+  await saved(original.replace('# IME acceptance','# IME acceptance中文'), () => cdp.send('Input.insertText',{text:'中文'}));
+  await expect(root).toBeVisible();
+  await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Source composition delays mode switching until commit and remains one undo transaction');
   await page.getByRole('button',{name:'源码',exact:true}).click();
   await expect(source).toBeVisible(); await expect(source).toBeFocused();
   await source.press(mod==='Meta'?'Meta+ArrowUp':'Control+Home');
   await page.waitForTimeout(60);
   assert.equal(await source.evaluate(element=>element.contains(getSelection()?.anchorNode)),true,'An older mode transition must not steal the new source selection');
-  await page.keyboard.insertText('redo'); await saved('redo'+original); await page.keyboard.press(`${mod}+z`); await saved(original);
-  await mark('quxiao'); await mark(''); await page.waitForTimeout(50); await saved(original);
-  await page.keyboard.press(`${mod}+Shift+z`); await saved('redo'+original); await page.keyboard.press(`${mod}+z`); await saved(original);
+  await saved('redo'+original, () => page.keyboard.insertText('redo')); await saved(original, () => page.keyboard.press(`${mod}+z`));
+  await saved(original, async () => { await mark('quxiao'); await mark(''); await page.waitForTimeout(50); });
+  await saved('redo'+original, () => page.keyboard.press(`${mod}+Shift+z`)); await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Cancelling source composition preserves the existing redo stack');
   await expect.poll(()=>page.evaluate(()=>window.imeProbe.edits)).toBeGreaterThan(0);
   await expect.poll(fixtureLoads).toEqual([file]);
@@ -100,8 +98,8 @@ try {
   for(const candidate of ['同','同同','中文😀']) {
     await root.evaluate(root=>{const nodes=root.querySelectorAll(':scope > p');root.focus();getSelection().setBaseAndExtent(nodes[0].firstChild,0,nodes[1].firstChild,1);document.dispatchEvent(new Event('selectionchange'));});
     await mark('tong');await page.waitForTimeout(100);assert.equal(await readFile(repeatFile,'utf8'),repeatSource);
-    await cdp.send('Input.insertText',{text:candidate});await savedFile(app,repeatFile,prefix+candidate+'\n');
-    await page.keyboard.press(`${mod}+z`);await savedFile(app,repeatFile,repeatSource);
+    await savedFile(app,repeatFile,prefix+candidate+'\n', () => cdp.send('Input.insertText',{text:candidate}));
+    await savedFile(app,repeatFile,repeatSource, () => page.keyboard.press(`${mod}+z`));
   }
   await expect.poll(fixtureLoads).toEqual([file,repeatFile]);
   checks.push('Repeated Chinese and emoji replace the selected paragraphs, preserve the surrounding Markdown and undo once');

@@ -31,8 +31,9 @@ export async function appReady(application, page) {
 
 // The file matches `expected` (exact text or a predicate) once the app's save reached disk; returns the file text.
 // A save failure while waiting fails at once with its error.
-export async function saved(application, file, expected) {
+export async function saved(application, file, expected, trigger) {
   const start = await snapshot(application), matches = typeof expected === "function" ? expected : text => text === expected;
+  await trigger();
   let disk, readError;
   try {
     await until(application, `save of ${path.basename(file)}`, async state => {

@@ -61,7 +61,7 @@ interface Props {
   element: { id: string; kind: string; line: number };
   live?: LiveTutor;
   onClose(): void;
-  onApplied(): void | Promise<void>;
+  onApplied(markdownChanged: boolean): void | Promise<void>;
 }
 
 // G22: one panel drives pick → complaint → candidates → compare → cover or replace → undo.
@@ -204,7 +204,7 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
         ...(proposal ? { swapId: proposal } : {}) });
       setNotice(t("Covered on your glass. The note is untouched."));
       await loadState().catch(() => undefined);
-      await onApplied();
+      await onApplied(false);
     } catch (error) { setNotice(message(error)); }
     finally { setBusy(false); }
   }
@@ -218,8 +218,8 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
       if (value?.stale) { setNotice(value.message ?? t("The note changed; preview again.")); setPreview(undefined); return; }
       setPreview(undefined);
       setNotice(t("Replaced in the page."));
+      await onApplied(true);
       await loadState().catch(() => undefined);
-      await onApplied();
     } catch (error) { setNotice(message(error)); }
     finally { setBusy(false); }
   }
@@ -231,8 +231,8 @@ export default function GlassSwapPanel({ note, element, live, onClose, onApplied
       if (value?.undoStale) { setStaleSwap(swap); setNotice(value.message ?? t("Undo again to restore it anyway.")); return; }
       setStaleSwap(undefined);
       setNotice(t("Restored the original."));
+      await onApplied(value.noteUnchanged !== true);
       await loadState().catch(() => undefined);
-      await onApplied();
     } catch (error) { setNotice(message(error)); }
     finally { setBusy(false); }
   }

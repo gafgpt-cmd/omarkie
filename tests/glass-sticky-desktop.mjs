@@ -352,18 +352,27 @@ try {
     const original = ipcMain._invokeHandlers.get(channel);
     let release;
     const gate = new Promise(resolve => { release = resolve; });
+    let returned;
+    const returning = new Promise(resolve => { returned = resolve; });
     globalThis.stickyWriteHeld = false;
-    globalThis.releaseStickyWrite = () => {
+    globalThis.glassRequests = [];
+    globalThis.releaseStickyWrite = async () => {
+      release();
+      if (globalThis.stickyWriteHeld) await returning;
+    };
+    globalThis.restoreGlassHandler = () => {
       ipcMain.removeHandler(channel);
       ipcMain.handle(channel, original);
-      release();
+      return globalThis.glassRequests;
     };
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel, async (event, request) => {
+      globalThis.glassRequests.push({ action: request.action, note: request.note, color: request.fields?.color });
       const result = await original(event, request);
       if (request.action === action && (action !== "set" || request.magnet === id && request.fields?.color === "blue")) {
         globalThis.stickyWriteHeld = true;
         await gate;
+        returned();
       }
       return result;
     });
@@ -386,7 +395,7 @@ try {
     await paper.getByRole("button", { name: "rose note", exact: true }).click();
     await expect(paper).toHaveAttribute("data-colour", "rose");
   } finally {
-    await app.evaluate(() => globalThis.releaseStickyWrite());
+    await app.evaluate(async () => { await globalThis.releaseStickyWrite(); globalThis.restoreGlassHandler(); });
   }
   assert.equal(added.magnet.fields.kind, "sticky");
   const agentNote = noteOf(page, "m-agent");
@@ -407,11 +416,13 @@ try {
     await expect(glassOf(page)).toHaveCount(0);
     await page.keyboard.press("g");
     await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
-    await expect(paper).toHaveCount(0);
   } finally {
     await app.evaluate(() => globalThis.releaseStickyWrite());
   }
   await expect(paper).toHaveAttribute("data-colour", "green");
+  const remountRequests = await app.evaluate(() => globalThis.restoreGlassHandler());
+  const greenWrite = remountRequests.findIndex(request => request.action === "set" && request.color === "green");
+  assert.ok(greenWrite >= 0 && remountRequests.findIndex(request => request.action === "list") > greenWrite, JSON.stringify(remountRequests));
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "green");
   await paper.getByRole("button", { name: "rose note", exact: true }).click();
   await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color).toBe("rose");
@@ -607,13 +618,16 @@ try {
     await learning(page, true);
     await glassMenu(page, true);
     await expect(page.locator("html")).toHaveCSS("--glass-layer-notes-visibility", "hidden");
+    await app.evaluate(() => { globalThis.glassRequests.length = 0; });
   } finally {
     await app.evaluate(() => globalThis.releaseStickyWrite());
   }
-  await page.evaluate(async () => {
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await window.desktop.glass({ action: "status" });
+  const disposedRequests = await app.evaluate(async ({ BrowserWindow }) => {
+    await BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('window.desktop.glass({ action: "status" })');
+    return globalThis.restoreGlassHandler();
   });
+  assert.ok(disposedRequests.some(request => request.action === "status"));
+  assert.ok(!disposedRequests.some(request => request.note === doc && request.action === "list"), JSON.stringify(disposedRequests));
   const stale = await page.evaluate(({ note, vault }) => window.desktop.glass({
     action: "layer", note, vault, layer: "notes", visible: true,
   }), { note: other, vault: home });

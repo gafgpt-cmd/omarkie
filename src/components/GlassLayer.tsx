@@ -2307,6 +2307,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     try {
       const value = await queueGlassWrite(scope, () => glassCall({ note: path, action: "merge-accept", magnet: preview.magnet,
         expectedHash: preview.baseHash, approved: true }));
+      if (value?.merged) await reloadNote?.();
       if (owner.current !== scope) return;
       if (value?.stale && value.preview) { setMergeStale(value.preview); return; }
       if (!value?.merged) return;
@@ -2314,7 +2315,6 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setMergeStale(undefined);
       setMergeDone(Array.isArray(value.history) ? value.history.find(entry => !entry.undone) : undefined);
       setMergeHistory(Array.isArray(value.history) ? value.history : []);
-      await reloadNote?.();
       await load();
     } catch (error) { setNotice(message(error)); }
     finally { setMergeBusy(false); }
@@ -2327,6 +2327,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const force = undoPending === key;
     try {
       const value = await queueGlassWrite(scope, () => glassCall({ note: path, action: "merge-undo", ...(id ? { merge: id } : {}), ...(force ? { force: true } : {}) }));
+      if (value?.undone) await reloadNote?.();
       if (owner.current !== scope) return;
       if (value?.undoStale) {
         setUndoPending(key);
@@ -2338,7 +2339,6 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setMergeDone(undefined);
       setUndoPending(undefined);
       setMergeHistory(Array.isArray(value.history) ? value.history : []);
-      await reloadNote?.();
       await load();
     } catch (error) { setNotice(message(error)); }
   }, [glassCall, load, reloadNote, scope, undoPending]);
@@ -3108,7 +3108,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {!scrub && createPortal(panel, document.body)}
     {swapTarget && note && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} element={swapTarget} live={live}
       onClose={() => setSwapTarget(undefined)}
-      onApplied={async () => { if (scope && owner.current === scope) { await reloadNote?.(); await load(); } }} />}
+      onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await load(); }} />}
     {chip && createPortal(<div className="glass-chip" role="status" data-glass-gesture={chip.kind} data-glass-low={chip.low || undefined}
       style={{ left: `${chip.at.x}px`, top: `${chip.at.y}px` }}>
       <span>{chip.low ? `Possible ${chip.kind}` : chip.kind === "bubble" ? "Bubble on the circled words" : chip.kind === "highlight" ? "Underline became a highlight" : "Connector made"}</span>

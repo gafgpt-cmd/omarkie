@@ -391,19 +391,24 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     closed.current.pop();
     try { await add(await host.reopen(item.id)); } catch (error) { notify(error); }
   }
-  async function reload() {
-    if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再重新打开。")); return; }
+  async function reload(target?: { id: string; path: string | null; folder: string | null }) {
+    if (target && current.current.folder !== target.folder) return;
+    if ((!target || target.id === current.current.activeId) && !prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再重新打开。")); return; }
     const record = current.current.documents.find(
-      (item) => item.id === current.current.activeId,
+      (item) => target ? item.id === target.id && item.path === target.path : item.id === current.current.activeId,
     );
     if (!record) return;
+    if (target && record.content !== record.savedContent) return;
     if (
       record.content !== record.savedContent &&
       !(await host.confirmDiscard(record.name))
     )
       return;
     try {
-      update(record.id, { ...(await host.reload(record.id)), conflict: false });
+      const reloaded = await host.reload(record.id);
+      if (target && (current.current.folder !== target.folder || !current.current.documents.some(item =>
+        item.id === target.id && item.path === target.path && item.content === record.content))) return;
+      update(record.id, { ...reloaded, conflict: false });
     } catch (error) {
       notify(error);
     }
