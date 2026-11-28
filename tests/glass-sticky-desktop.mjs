@@ -347,12 +347,53 @@ try {
   }
 
   // Agent parity: the CLI creates, moves, edits, trashes and restores; the open glass follows.
-  const added = await axi("glass", "add", "--note", doc, "--kind", "sticky", "--near", "Leave a day", "--text", "Agent note", "--color", "blue", "--magnet", "m-agent");
+  await app.evaluate(({ ipcMain }, id) => {
+    const channel = "document:glass";
+    const original = ipcMain._invokeHandlers.get(channel);
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    globalThis.stickyWriteHeld = false;
+    globalThis.releaseStickyWrite = () => {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, original);
+      release();
+    };
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, request) => {
+      const result = await original(event, request);
+      if (request.action === "set" && request.magnet === id && request.fields?.color === "blue") {
+        globalThis.stickyWriteHeld = true;
+        await gate;
+      }
+      return result;
+    });
+  }, firstId);
+  await page.evaluate(() => {
+    globalThis.agentStickyAdded = false;
+    const stop = window.desktop.onGlassChanged(event => {
+      if (event?.action !== "add") return;
+      globalThis.agentStickyAdded = true;
+      stop();
+    });
+  });
+  let added;
+  try {
+    await paper.getByRole("button", { name: "blue note", exact: true }).click();
+    await expect.poll(() => app.evaluate(() => globalThis.stickyWriteHeld)).toBe(true);
+    added = await axi("glass", "add", "--note", doc, "--kind", "sticky", "--near", "Leave a day", "--text", "Agent note", "--color", "blue", "--magnet", "m-agent");
+    await page.waitForFunction(() => globalThis.agentStickyAdded);
+    await paper.getByRole("button", { name: "rose note", exact: true }).click();
+    await expect(paper).toHaveAttribute("data-colour", "rose");
+  } finally {
+    await app.evaluate(() => globalThis.releaseStickyWrite());
+  }
   assert.equal(added.magnet.fields.kind, "sticky");
   const agentNote = noteOf(page, "m-agent");
   await expect(agentNote).toHaveCount(1, { timeout: 15_000 });
   await expect(agentNote).toHaveAttribute("data-colour", "blue");
   await expect(agentNote.locator(".glass-note-text")).toHaveValue("Agent note");
+  await expect(paper).toHaveAttribute("data-colour", "rose");
+  assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).color, "rose");
   await expect(notes).toHaveCount(3);
   await axi("glass", "move", "--note", doc, "--magnet", "m-agent", "--x", "144", "--y", "72", "--w", "264", "--h", "176");
   await expect.poll(async () => {

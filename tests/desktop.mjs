@@ -11,6 +11,8 @@ const root = process.cwd(),
 await mkdir(qa, { recursive: true });
 const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-desktop-")));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: dataDir, OMARKIE_LANGUAGE: "zh" });
+const installedWindows = process.platform === "win32" && process.env.OMARKIE_EXECUTABLE;
+if (installedWindows) env.OMARKIE_DEBUG_LOG ??= path.join(qa, "desktop-app.log");
 delete env.OMARKIE_DEV_URL;
 delete env.ELECTRON_RUN_AS_NODE;
 const errors = [],
@@ -64,7 +66,28 @@ try {
   await page.screenshot({ path: path.join(qa, "desktop.png") });
   passed.push("First launch opens all five illustrated introductions and decodes the first photo");
   const welcome = path.join(dataDir, "Showcase/travel-journal.md");
-  const original = await readFile(welcome, "utf-8");
+  if (installedWindows) {
+    const readiness = await appReady(application, page);
+    assert.equal(readiness.glass, "ready", JSON.stringify(readiness));
+    const glass = request => page.evaluate(async request => {
+      const response = await window.desktop.glass(request);
+      if (!response.ok) throw new Error(response.error);
+      return response.value;
+    }, request);
+    await expect.poll(async () => (await glass({ action: "map" })).scanComplete, { timeout: 30_000 }).toBe(true);
+    assert.equal((await glass({ action: "map" })).watcher, "parcel");
+    const log = await readFile(env.OMARKIE_DEBUG_LOG, "utf8");
+    const watcherMs = Number(log.match(/\bglass watcher (\d+)ms\b/)?.[1]);
+    assert.ok(watcherMs < 4500, `Expected watcher startup below 4500 ms, got ${watcherMs} ms`);
+    const watchedNote = "watcher-check.md", query = "quartzcanary";
+    const indexed = async () => (await glass({ action: "find", query })).results.some(result => result.path === watchedNote);
+    assert.equal(await indexed(), false);
+    await writeFile(path.join(path.dirname(welcome), watchedNote), `# ${query}\n`, "utf8");
+    await expect.poll(indexed, { timeout: 15_000 }).toBe(true);
+    passed.push("Installed Windows watcher starts within budget and indexes a new note");
+  }
+  const originalBytes = await readFile(welcome);
+  const original = originalBytes.toString("utf8");
   await mode(page, false);
   const editor = page.locator(".document-editor:not([hidden]) .cm-content");
   await expect(editor).toContainText("# Seven Days on the Lighthouse Coast");
@@ -81,7 +104,8 @@ try {
   await saved(application, welcome, (text) => text.includes("中文输入验收：你好，世界。"));
   passed.push("Chinese text input persists through Electron-host automatic save");
   await editor.press("ControlOrMeta+z");
-  await saved(application, welcome, (text) => !text.includes("中文输入验收"));
+  await saved(application, welcome, original);
+  assert.deepEqual(await readFile(welcome), originalBytes);
   await editor.press("ControlOrMeta+Shift+z");
   await saved(application, welcome, (text) => text.includes("中文输入验收"));
   passed.push("Undo and redo persist correct file contents");

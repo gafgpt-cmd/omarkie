@@ -786,35 +786,43 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       bubbles: nextComments.length };
   }, []);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     const path = latest.current.note;
     if (!path) return;
     const mine = ++loadSeq.current;
-    const startedAt = revision.current;
-    const run = queue.current.then(async () => {
-      try {
-        const value = await glassCall({ note: path, action: "list" });
-        // A write queued after this read may already be visible, even if it has not reached disk.
-        if (revision.current !== startedAt || mine !== loadSeq.current) return;
-        loaded.current = true;
-        applyMagnets(value.magnets ?? []);
-        setTrash(value.trash ?? []);
-        publishGlassLayers(path, value.layers, layerCounts(value.magnets ?? []));
-        setSaved("saved");
-        const studyState = await glassCall({ note: path, action: "study-state" }).catch(() => undefined);
-        if (studyState && typeof studyState === "object") {
-          const state = studyState as { exam?: unknown; labelsHidden?: unknown };
-          setStudy(previous => ({
-            exam: state.exam === true,
-            labelsHidden: state.labelsHidden === true || (state.exam === true && previous.labelsHidden),
-          }));
+    const current = () => mine === loadSeq.current && path === latest.current.note;
+    while (current()) {
+      const startedAt = revision.current;
+      const fresh = () => current() && revision.current === startedAt;
+      const run = queue.current.then(async () => {
+        if (!fresh()) return;
+        try {
+          const value = await glassCall({ note: path, action: "list" });
+          if (!fresh()) return;
+          loaded.current = true;
+          applyMagnets(value.magnets ?? []);
+          setTrash(value.trash ?? []);
+          publishGlassLayers(path, value.layers, layerCounts(value.magnets ?? []));
+          setSaved("saved");
+          const studyState = await glassCall({ note: path, action: "study-state" }).catch(() => undefined);
+          if (!fresh()) return;
+          if (studyState && typeof studyState === "object") {
+            const state = studyState as { exam?: unknown; labelsHidden?: unknown };
+            setStudy(previous => ({
+              exam: state.exam === true,
+              labelsHidden: state.labelsHidden === true || (state.exam === true && previous.labelsHidden),
+            }));
+          }
+          const history = await glassCall({ note: path, action: "merge-history" }).catch(() => undefined);
+          if (fresh() && Array.isArray(history?.merges)) setMergeHistory(history.merges);
+        } catch (error) {
+          if (fresh()) { setSaved("error"); setNotice(message(error)); }
         }
-        const history = await glassCall({ note: path, action: "merge-history" }).catch(() => undefined);
-        if (Array.isArray(history?.merges)) setMergeHistory(history.merges);
-      } catch (error) { setSaved("error"); setNotice(message(error)); }
-    });
-    queue.current = run;
-    return run;
+      });
+      queue.current = run;
+      await run;
+      if (fresh()) return;
+    }
   }, [applyMagnets]);
 
   useLayoutEffect(() => {
@@ -829,8 +837,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     // A focus reload must not clobber a click that just started writing; the journal echo is authoritative.
     const onFocus = () => { if (loaded.current && Date.now() - localAt.current > 500) void load(); };
     window.addEventListener("focus", onFocus);
-    return () => { stop?.(); window.removeEventListener("focus", onFocus); };
-  }, [load]);
+    return () => { loadSeq.current += 1; stop?.(); window.removeEventListener("focus", onFocus); };
+  }, [load, note]);
 
   useEffect(() => {
     const request = boardRequest;

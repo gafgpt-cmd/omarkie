@@ -33,15 +33,21 @@ export async function appReady(application, page) {
 // A save failure while waiting fails at once with its error.
 export async function saved(application, file, expected) {
   const start = await snapshot(application), matches = typeof expected === "function" ? expected : text => text === expected;
-  let disk;
+  let disk, readError;
   try {
     await until(application, `save of ${path.basename(file)}`, async state => {
       if (state.saveFailures > start.saveFailures) throw new Error(`Save failed: ${state.lastSaveError}`);
-      disk = await readFile(file, "utf8").catch(error => `<${error.code}>`);
+      try {
+        disk = await readFile(file, "utf8");
+        readError = undefined;
+      } catch (error) {
+        readError = error;
+        return false;
+      }
       return matches(disk);
     });
   } catch (error) {
-    error.message += `\nexpected ${typeof expected === "function" ? expected.toString() : JSON.stringify(expected)}\non disk  ${JSON.stringify(disk)}`;
+    error.message += `\nexpected ${typeof expected === "function" ? expected.toString() : JSON.stringify(expected)}\non disk  ${readError?.message ?? JSON.stringify(disk)}`;
     throw error;
   }
   return disk;
