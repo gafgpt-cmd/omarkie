@@ -105,5 +105,5 @@ export function writeFoldTransfer(data: DataTransfer, payload: FoldPayload) {
 }
 
 export function readFoldTransfer(data: DataTransfer | null | undefined) {
-  return data?.types.includes(foldDragType) ? readFoldPayload(data.getData(foldDragType)) : null;
+  return data?.types?.includes(foldDragType) ? readFoldPayload(data.getData(foldDragType)) : null;
 }
