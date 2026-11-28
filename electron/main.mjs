@@ -702,11 +702,14 @@ const handlers = {
     // A restored session that never paints (a window launched minimized throttles its frames) still brings Glass up
     // for omarkie-axi; the bound leaves a slow machine's first render time to finish before startup competes with it.
     setTimeout(documentPainted, glassPaintFallback).unref?.();
-    rendererReady = true; revealWindow(); openFiles(pendingPdfs.splice(0)); openLinks(pendingLinks.splice(0)); for (const file of pending.splice(0)) {
-    if (isPdf(file)) { openFiles([file]); continue; }
-    try { send({ action: "opened", document: await store.open(file) }); }
-    catch (error) { showError(error); }
-  } return true; },
+    rendererReady = true; revealWindow(); openFiles(pendingPdfs.splice(0)); for (const file of pending.splice(0)) {
+      if (isPdf(file)) { openFiles([file]); continue; }
+      try { send({ action: "opened", document: await store.open(file) }); }
+      catch (error) { showError(error); }
+    }
+    openLinks(pendingLinks.splice(0));
+    return true;
+  },
   painted: () => { debugLog("painted"); documentPainted(); },
   cancelClose: () => { closing = false; },
   recent: () => workspace.recent(),
