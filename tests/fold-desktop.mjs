@@ -1,8 +1,8 @@
-import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -89,6 +89,29 @@ export async function stop(page, key, name, value) {
 async function grade(file) {
   return sharp(file).resize({ width: 320, kernel: "mitchell" }).grayscale().raw().toBuffer({ resolveWithObject: true });
 }
+// Every shot is graded; a drift keeps its actual image under test-results/fold-drift/<baselines folder>/ and the
+// run fails once at exit, so one run reports (and CI uploads) every drifted shot, not only the first.
+const drifts = [], driftRoot = fileURLToPath(new URL("../test-results/fold-drift/", import.meta.url));
+export async function checkShot(shot, baselines, name) {
+  const expected = path.join(baselines, `${name}.png`);
+  if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, expected); return; }
+  const [fresh, old] = await Promise.all([grade(shot), grade(expected)]);
+  let problem = fresh.info.height === old.info.height ? "" : `baseline size differs (${fresh.info.height} vs ${old.info.height} graded rows)`;
+  if (!problem) {
+    let sum = 0, changed = 0;
+    for (let index = 0; index < fresh.data.length; index++) { const delta = Math.abs(fresh.data[index] - old.data[index]); sum += delta; if (delta > 32) changed += 1; }
+    const mean = sum / fresh.data.length, fraction = changed / fresh.data.length;
+    console.log(`${name}: mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%`);
+    if (!(mean <= 6 && fraction <= 0.08)) problem = `drifted from baseline (mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%)`;
+  }
+  if (!problem) return;
+  const kept = path.join(driftRoot, path.basename(baselines), `${name}.png`);
+  await mkdir(path.dirname(kept), { recursive: true });
+  await copyFile(shot, kept);
+  console.error(`DRIFT ${name}: ${problem}; actual image at ${kept}`);
+  if (!drifts.length) process.once("exit", () => { console.error(`FAIL: ${drifts.length} screenshot drift(s): ${drifts.join("; ")}`); process.exitCode = 1; });
+  drifts.push(`${name}: ${problem}`);
+}
 // Screenshot of the fold into `evidence`, graded against `baselines` (OMARKIE_UPDATE_BASELINES=1 rewrites them).
 // `reset` scrolls to the top and focuses the page first; `baseline: false` only keeps the evidence.
 export function shooter(evidence, baselines) {
@@ -97,15 +120,6 @@ export function shooter(evidence, baselines) {
     await settle(page);
     const shot = path.join(evidence, `${name}.png`);
     await page.locator(".fold-view").screenshot({ path: shot });
-    if (!baseline) return;
-    const expected = path.join(baselines, `${name}.png`);
-    if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, expected); return; }
-    const [fresh, old] = await Promise.all([grade(shot), grade(expected)]);
-    assert.equal(fresh.info.height, old.info.height, `${name}: baseline size differs`);
-    let sum = 0, changed = 0;
-    for (let index = 0; index < fresh.data.length; index++) { const delta = Math.abs(fresh.data[index] - old.data[index]); sum += delta; if (delta > 32) changed += 1; }
-    const mean = sum / fresh.data.length, fraction = changed / fresh.data.length;
-    console.log(`${name}: mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%`);
-    assert.ok(mean <= 6 && fraction <= 0.08, `${name}: drifted from baseline (mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%)`);
+    if (baseline) await checkShot(shot, baselines, name);
   };
 }

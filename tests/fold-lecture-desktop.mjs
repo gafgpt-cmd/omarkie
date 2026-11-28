@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import sharp from "sharp";
+import { checkShot } from "./fold-desktop.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { lectureNote, transcriptStamp } from "../shared/voice.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -142,22 +142,11 @@ const nextSeek = page => page.evaluate(() => {
 const seeked = page => page.evaluate(() => window.__seek);
 const audioState = page => page.evaluate(() => { const audio = document.querySelector(".fold-view > audio"); return { paused: audio.paused, time: audio.currentTime }; });
 
-async function grade(file) {
-  return sharp(file).resize({ width: 320, kernel: "mitchell" }).grayscale().raw().toBuffer({ resolveWithObject: true });
-}
 async function capture(page, name) {
   await settle(page);
   const shot = path.join(evidence, `${name}.png`);
   await page.locator(".fold-view").screenshot({ path: shot });
-  const baseline = path.join(baselines, `${name}.png`);
-  if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, baseline); return; }
-  const [fresh, expected] = await Promise.all([grade(shot), grade(baseline)]);
-  assert.equal(fresh.info.height, expected.info.height, `${name}: baseline size differs`);
-  let sum = 0, changed = 0;
-  for (let index = 0; index < fresh.data.length; index++) { const delta = Math.abs(fresh.data[index] - expected.data[index]); sum += delta; if (delta > 32) changed += 1; }
-  const mean = sum / fresh.data.length, fraction = changed / fresh.data.length;
-  console.log(`${name}: mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%`);
-  assert.ok(mean <= 6 && fraction <= 0.08, `${name}: drifted from baseline (mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%)`);
+  await checkShot(shot, baselines, name);
 }
 // The demo lecture as Topic cards, and at Key paused on its second paragraph with the follow-along mark.
 async function shots(app, page, t, language) {

@@ -48,6 +48,13 @@ jobs:
           name: perf-results
           path: test-results/perf/perf-results.json
           if-no-files-found: ignore
+      # Fold screenshot drifts keep the actual image: the CI render is what a new baseline is taken from.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fold-drift
+          path: test-results/fold-drift/
+          if-no-files-found: ignore
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).

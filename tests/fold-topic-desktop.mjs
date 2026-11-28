@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import sharp from "sharp";
+import { checkShot } from "./fold-desktop.mjs";
 import { OPENING, foldTopic, topicCards } from "../shared/fold-topic.mjs";
 import { redFlags } from "../shared/fold-strip.mjs";
 import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
@@ -120,9 +120,6 @@ async function noLongTask(page, gesture, act) {
   assert.ok(longest <= (stableHost() ? 50 : 500), `${gesture}: a ${longest.toFixed(0)} ms long task blocks the page`);
 }
 
-async function grade(file) {
-  return sharp(file).resize({ width: 320, kernel: "mitchell" }).grayscale().raw().toBuffer({ resolveWithObject: true });
-}
 async function capture(page, name) {
   await page.evaluate(() => {
     const topic = document.querySelector(".fold-topic");
@@ -132,15 +129,7 @@ async function capture(page, name) {
   await settle(page);
   const shot = path.join(evidence, `${name}.png`);
   await page.locator(".fold-view").screenshot({ path: shot });
-  const baseline = path.join(baselines, `${name}.png`);
-  if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, baseline); return; }
-  const [fresh, expected] = await Promise.all([grade(shot), grade(baseline)]);
-  assert.equal(fresh.info.height, expected.info.height, `${name}: baseline size differs`);
-  let sum = 0, changed = 0;
-  for (let index = 0; index < fresh.data.length; index++) { const delta = Math.abs(fresh.data[index] - expected.data[index]); sum += delta; if (delta > 32) changed += 1; }
-  const mean = sum / fresh.data.length, fraction = changed / fresh.data.length;
-  console.log(`${name}: mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%`);
-  assert.ok(mean <= 6 && fraction <= 0.08, `${name}: drifted from baseline (mean ${mean.toFixed(2)}, changed ${(fraction * 100).toFixed(1)}%)`);
+  await checkShot(shot, baselines, name);
 }
 async function shots(app, page, t, language) {
   for (const width of [1440, 720]) {
