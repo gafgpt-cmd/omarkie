@@ -112,12 +112,6 @@ export async function checkShot(shot, baselines, name) {
   if (!drifts.length) process.once("exit", () => { console.error(`FAIL: ${drifts.length} screenshot drift(s): ${drifts.join("; ")}`); process.exitCode = 1; });
   drifts.push(`${name}: ${problem}`);
 }
-// The fold as a picture, once every font is in: a first shot right after launch can beat the interface font and
-// lay out in the fallback (CI: ES strip reason wrapped a line, fold-es-light-1440 moved 12%).
-export async function shootFold(page, shot) {
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await page.locator(".fold-view").screenshot({ path: shot });
-}
 // Screenshot of the fold into `evidence`, graded against `baselines` (OMARKIE_UPDATE_BASELINES=1 rewrites them).
 // `reset` scrolls to the top and focuses the page first; `baseline: false` only keeps the evidence.
 export function shooter(evidence, baselines) {
@@ -125,7 +119,7 @@ export function shooter(evidence, baselines) {
     if (reset) await page.evaluate(() => { const scroller = document.querySelector(".fold-scroller"); if (scroller) scroller.scrollTop = 0; document.querySelector(".fold-document")?.focus({ preventScroll: true }); });
     await settle(page);
     const shot = path.join(evidence, `${name}.png`);
-    await shootFold(page, shot);
+    await page.locator(".fold-view").screenshot({ path: shot });
     if (baseline) await checkShot(shot, baselines, name);
   };
 }

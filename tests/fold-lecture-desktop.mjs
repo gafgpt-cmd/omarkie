@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import { checkShot, shootFold } from "./fold-desktop.mjs";
+import { checkShot } from "./fold-desktop.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { lectureNote, transcriptStamp } from "../shared/voice.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -145,7 +145,7 @@ const audioState = page => page.evaluate(() => { const audio = document.querySel
 async function capture(page, name) {
   await settle(page);
   const shot = path.join(evidence, `${name}.png`);
-  await shootFold(page, shot);
+  await page.locator(".fold-view").screenshot({ path: shot });
   await checkShot(shot, baselines, name);
 }
 // The demo lecture as Topic cards, and at Key paused on its second paragraph with the follow-along mark.

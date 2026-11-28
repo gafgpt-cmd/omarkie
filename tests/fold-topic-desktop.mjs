@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import { checkShot, shootFold } from "./fold-desktop.mjs";
+import { checkShot } from "./fold-desktop.mjs";
 import { OPENING, foldTopic, topicCards } from "../shared/fold-topic.mjs";
 import { redFlags } from "../shared/fold-strip.mjs";
 import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
@@ -128,7 +128,7 @@ async function capture(page, name) {
   });
   await settle(page);
   const shot = path.join(evidence, `${name}.png`);
-  await shootFold(page, shot);
+  await page.locator(".fold-view").screenshot({ path: shot });
   await checkShot(shot, baselines, name);
 }
 async function shots(app, page, t, language) {
