@@ -106,8 +106,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Drag the picture or its grip to move it. Drag the resize handle on the inner edge. **Peel off** removes the scrap; **Undo** restores it.
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
-- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold of the note's own words and turns Learning mode on. Stops: Full, Brief, Key, Takeaway, Topic; opens at Key. Stop is session-only.
-  - Keys: `[` `]` step, `1`-`5` jump, `↑` `↓` move between lines, `Esc` closes peek → Corte → fold (leaves at the fold's top line).
+- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic. Estudio is model-written. Opens at Key; stop is session-only.
+  - Keys: `[` `]` step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Corte → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
   - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
@@ -127,7 +127,11 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Stops fold each card locally, no model. Keys: `↑` `↓` cards, `Enter` Full, `Shift+Enter` opens the line in the editor, `Esc` folds the card back, then leaves.
     - Folding runs in a worker; a 50 kB pair stays under 50 ms per main-thread task.
   - Lecture notes (a `![[x.m4a]]` embed plus `mm:ss.t` paragraphs): Topic lines and cards show `▶ mm:ss`; click or `Enter` opens at Key and plays from that second. The bar gets a play/pause button (`Tab` to it; `Space`/`Enter`). The playing paragraph is marked as it goes.
-  - Estudio is disabled: it needs a model; local stops only for now. Short notes show **Too short to fold**.
+  - **Estudio** (`6`): source-linked study sheet. Choose its model in **Preferences → Fold**. **Write study sheet** starts the run; opening the stop does not.
+    - **Wide** fits two columns at ≥1100 px when the reading area has room. Smaller windows stay in one column.
+    - Hover a fact, table cell or flow arrow for the quote. Click or `Enter` unfolds it; `Shift+Enter` opens the source. Coloured dots are projected Glass marks.
+    - Tarjetas preview the questions and answers. Nothing is added to the card queue.
+    - Cached sheets open offline. Short notes show **Too short to fold**.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
 - Back up `.omarkie` with the vault. Image bytes live in `.omarkie/scraps/`; image placements and other study items live in `.omarkie/store.jsonl`.

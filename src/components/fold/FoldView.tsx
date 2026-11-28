@@ -10,6 +10,7 @@ import type { SheetColour } from "../../../shared/reading-store.ts";
 import { embedURL } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
 import { t } from "../../i18n";
+import type { Preferences } from "../../preferences";
 import CompareSlider from "../CompareSlider";
 import type { StudyMark } from "../learning-overlays";
 import { compareEditions } from "./edition";
@@ -17,6 +18,7 @@ import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
 import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldPayload, type FoldTarget } from "./drag";
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
+import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
 import type { FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
@@ -24,7 +26,8 @@ import { FoldEngine, type FoldUnitView, type WordUnit } from "./morph";
 import { PreFoldStrip } from "./PreFoldStrip";
 import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rails";
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
-import { STOPS, stopLabel, type FoldStart, type Stop } from "./stops";
+import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./stops";
+import { useEstudio } from "./useEstudio";
 import "./fold.css";
 
 const WHEEL_STEP = 60;
@@ -48,8 +51,8 @@ interface Grip { unit: FoldUnitView; top: number; left: number }
 interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[] }
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-// Fold view: the note's own words at a chosen local stop, read-only, in place of the rendered page.
-export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, out, editions }: {
+// Fold replaces the rendered page with local author words or the grounded Estudio sheet.
+export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, savedContent, preferences, out, editions }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -58,8 +61,8 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   // The note's file name: the edition picker ranks look-alike names first.
   name: string;
   content: string;
-  stop: Stop;
-  setStop(stop: Stop): void;
+  stop: FoldStop;
+  setStop(stop: FoldStop): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
@@ -69,6 +72,8 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   marks: FoldMarks;
   // Vault-relative path ("" while unsaved): the way back a dragged line carries, with the title.
   note: string;
+  savedContent: string;
+  preferences: Preferences;
   // Where a line can go: study sheets, the loose tray, a card on the page. Null while Learning mode is not ready.
   out(): FoldOut | null;
   // Notes that can stand as this note's earlier edition.
@@ -99,10 +104,17 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     keepable: mark => { const group = mark.line === null ? null : markGroup(mark); return !!group && !keeps(choice, group); },
   }), [ladder, ownPins, choice]);
   const [edition, setEdition] = useState<EditionMode | null>(null), [choosing, setChoosing] = useState(false);
-  const folded = edition?.status.state === "ready" ? edition.status.edition : null, editionScrub = useRef(0);
+  const folded = edition?.status.state === "ready" ? edition.status.edition : null;
   const short = useMemo(() => !worthFolding(content, ladder.stops.topic.text), [content, ladder]);
   // The edition view folds only what changed, so even a short note has stops there.
-  const index = short && !edition ? 0 : STOPS.indexOf(stop);
+  const estudio = useEstudio(note, savedContent, preferences), sheet = estudio.state?.fold?.estudio ?? null;
+  const estudioShown = stop === "estudio" && !edition && !short, localLast = STOPS.length - 1;
+  const estudioAvailable = !edition && !short && (estudioShown || !!(sheet || estudio.state?.route.ready || estudio.busy));
+  const studyRoute = estudio.state?.route;
+  const estudioReason = !estudio.supported ? t("Save the note to write a study sheet")
+    : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
+  const estudioProjection = useMemo(() => projectEstudio(sheet, units, estudioAvailable ? feed.marks : []), [sheet, units, feed.marks, estudioAvailable]);
+  const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
   const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
     : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
   const section = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), article = useRef<HTMLElement>(null), engine = useRef<FoldEngine | null>(null);
@@ -124,7 +136,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const [view, setView] = useState<TopicView>(savedTopicView);
   // Topic shows as cards or a map; while the reader scrubs, the morphing page shows through instead.
   const [scrubbing, setScrubbing] = useState(false);
-  const topicShown = !short && STOPS[index] === "topic" && !scrubbing && !edition;
+  const topicShown = !short && STOPS[index] === "topic" && !scrubbing && !edition && !estudioShown;
   // A Topic card or map node opened at Key: the unit to land on and the viewport y it was clicked at.
   const landing = useRef<{ unit: string; top: number } | null>(null);
   const latest = useRef({ index, start, leave, togglePeek, feed, hints });
@@ -185,7 +197,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const editing = !!edition, wasEditing = useRef(false);
   useEffect(() => {
     // Edition mode has its own page: the fold page waits, then lands straight on the stop picked there.
-    if (editing) { wasEditing.current = true; return; }
+    if (editing || estudioShown) { wasEditing.current = true; return; }
     const view = engine.current, target = landing.current, mark = focusAfter.current;
     landing.current = null; focusAfter.current = null;
     if (!view) return;
@@ -195,7 +207,11 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
       const open = peekRef.current;
       if (open?.unit.root.classList.contains("fold-off")) { open.host.remove(); view.peek = null; setPeek(null); }
     };
-    if (wasEditing.current) { wasEditing.current = false; view.jump(index); dropHiddenPeek(); article.current?.focus({ preventScroll: true }); return; }
+    if (wasEditing.current) {
+      wasEditing.current = false;
+      view.jump(index);
+      if (!target && !mark) { dropHiddenPeek(); article.current?.focus({ preventScroll: true }); return; }
+    }
     if (!target && topicShown) {
       // Topic covers the page: fold it underneath once Topic has painted, in a task of its own.
       let timer = 0;
@@ -215,7 +231,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     landed.focus({ preventScroll: true });
     landed.classList.add("fold-landed");
     landed.addEventListener("animationend", () => landed.classList.remove("fold-landed"), { once: true });
-  }, [index, editing]);
+  }, [index, editing, estudioShown]);
   useEffect(() => short ? undefined : warmTopic(topic, id), [topic, id, short]);
   // Follow-along: the paragraph being heard carries data-speaking, found by its start second.
   useEffect(() => {
@@ -270,7 +286,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     let pending = 0, target: FoldUnitView | null = null, timer = 0;
     // Pinch (Ctrl+wheel): on a unit it folds that unit only; on the page margin or Topic cards it drives the slider.
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || short) return;
+      if (!event.ctrlKey || short || estudioShown) return;
       event.preventDefault();
       const view = engine.current;
       if (!view || view.cutting) return;
@@ -292,7 +308,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
-  }, [short, setStop]);
+  }, [short, estudioShown, setStop]);
   // Rayos X: hold Alt (pointer line, else the focused line) or press-and-hold the pen.
   useEffect(() => {
     const element = scroller.current!;
@@ -420,7 +436,16 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   function pick(next: number) {
     if (short && !edition) return;
     setHint(false);
-    if (next === index && !edition) engine.current?.switchTo(next);
+    if (next === STOPS.length) {
+      if (estudioAvailable) {
+        if (cut) toggleCut();
+        if (peekRef.current) closePeek(false);
+        setLens(null); setPicking(null); setDeck(null); setTray(false); setGrip(null); setMenu(null);
+        setStop("estudio");
+      }
+      return;
+    }
+    if (next === index && !edition && !estudioShown) engine.current?.switchTo(next);
     setStop(STOPS[next]);
   }
   function openAt(unit: string, top: number, time: number | null) {
@@ -660,7 +685,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const level = stopLabel(STOPS[index]);
   const orphans = rails.current?.projection?.orphans ?? [], checks = feed.marks.filter(mark => mark.check), trayCount = orphans.length + checks.length;
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
-  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={STOPS[index]} data-cut={cut || undefined}
+  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined}
     style={cut ? { "--cut-at": `${cutValue}%` } as React.CSSProperties : undefined}
     onDragOver={event => { if (!pageTarget(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
     onDrop={event => {
@@ -694,20 +719,21 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     else if (key === "Enter" && event.shiftKey && unit) reveal(unit.unit.line, unit.root.getBoundingClientRect().top);
     else if (key === "Enter" && !event.shiftKey && unit && target === unit.root) togglePeek(unit);
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut) selectLine(unit);
-    else if ((key === "e" || key === "E") && editions) toggleEdition();
-    else if ((key === "c" || key === "C") && !edition && !target.closest("button:not([data-compare-handle])")) toggleCut();
-    else if (key === "[") pick(Math.max(0, index - 1));
-    else if (key === "]") pick(Math.min(STOPS.length - 1, index + 1));
-    else if (/^[1-5]$/.test(key)) pick(Number(key) - 1);
-    else if (key === "6") setHint(true);
+    else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
+    else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle])")) toggleCut();
+    else if (key === "[") pick(estudioShown ? localLast : Math.max(0, index - 1));
+    else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), index + 1));
+    else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
     else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit);
-    else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !target.closest('[role="slider"],.fold-topic')) moveFocus(key === "ArrowDown" ? 1 : -1);
+    else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic')) moveFocus(key === "ArrowDown" ? 1 : -1);
     else handled = false;
     if (handled) { event.preventDefault(); event.stopPropagation(); }
   }}>
     {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
       reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} />}
-    <div ref={scroller} className="fold-scroller" hidden={editing} aria-hidden={topicShown || undefined} onFocus={topicShown ? passPage : undefined}
+    {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent} reason={estudioReason} reveal={reveal}
+      openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
+    <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || undefined} aria-hidden={topicShown || undefined} onFocus={topicShown ? passPage : undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
         const chip = (event.target as Element).closest<HTMLElement>("button[data-action]");
         if (chip && article.current?.contains(chip)) railAction(chip); else setDeck(null);
@@ -740,7 +766,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
       style={{ right: `calc(100% - ${deck.x}px)`, top: deck.y }}>
       <ul>{deck.marks.map(mark => <li key={mark.id}><button type="button" onClick={() => jumpTo(mark)}>{markLine(mark)}</button></li>)}</ul>
     </div>}
-    {trayCount > 0 && !cut && !edition && <div className="fold-tray">
+    {trayCount > 0 && !cut && !edition && !estudioShown && <div className="fold-tray">
       <button type="button" className="fold-tray-chip" aria-expanded={tray} onClick={() => { setDeck(null); setTray(!tray); }}>{t("Re-anchor tray · {{n}}", { n: trayCount })}</button>
       {tray && <div className="fold-pop fold-tray-pop" role="dialog" aria-label={t("Re-anchor tray")}>
         {orphans.length > 0 && <><p className="fold-pop-head">{t("Without a line")}</p><ul>{orphans.map(mark => <li key={mark.id}>{markLine(mark)}</li>)}</ul></>}
@@ -751,14 +777,13 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     </div>}
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
       {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
-    <FoldBar index={index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+      study={{ available: estudioAvailable, reason: estudioReason, shown: feed.marks.length - estudioProjection.missing.length, total: feed.marks.length }}
       cut={cut} toggleCut={toggleCut} edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
-      scrub={value => { if (edition) editionScrub.current = value; else { setScrubbing(true); engine.current?.scrub(value); } }}
-      release={() => {
-        if (edition) { setHint(false); setStop(STOPS[Math.round(editionScrub.current)]); return; }
-        const settled = engine.current?.release();
-        setHint(false);
-        if (settled !== undefined) setStop(STOPS[settled]);
+      scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
+      release={value => {
+        if (!edition) engine.current?.release();
+        pick(Math.round(value));
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }} />

@@ -1,0 +1,202 @@
+import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
+import { unitAtLine } from "../../../shared/fold-project.mjs";
+import type { DocumentUnit } from "../../../shared/fold-units.mjs";
+import { t } from "../../i18n";
+import type { FoldMark } from "./fold-marks";
+import { markKind } from "./rails";
+import type { EstudioState } from "./useEstudio";
+interface Source { line: number; text: string; unit: number }
+interface Projection { sources: Map<Evidence, Source>; marks: Map<Evidence, FoldMark[]>; missing: FoldMark[] }
+
+export function projectEstudio(sheet: EstudioSheet | null, units: readonly DocumentUnit[], marks: readonly FoldMark[]): Projection {
+  const sources = new Map<Evidence, Source>(), decorations = new Map<Evidence, FoldMark[]>();
+  if (!sheet) return { sources, marks: decorations, missing: [...marks] };
+  const byId = new Map<string, Source>(), byUnit = new Map<number, FoldMark[]>();
+  units.forEach((unit, at) => {
+    byId.set(unit.elementId, { line: unit.line, text: unit.text, unit: at });
+    for (const cell of unit.cells ?? []) byId.set(cell.elementId, { line: cell.row, text: cell.text, unit: at });
+  });
+  for (const mark of marks) {
+    if (mark.line === null) continue;
+    const at = unitAtLine(units, mark.line);
+    const list = byUnit.get(at);
+    if (list) list.push(mark); else byUnit.set(at, [mark]);
+  }
+  const seen = new Set<FoldMark>();
+  for (const [, entries] of estudioEvidence(sheet)) for (const entry of entries) {
+    const source = byId.get(entry.elementId), quote = entry.quote.normalize("NFC");
+    if (!source?.text.normalize("NFC").includes(quote)) continue;
+    sources.set(entry, source);
+    const projected = byUnit.get(source.unit)?.filter(mark => {
+      if (units[source.unit].raw === "table" && mark.line !== source.line) return false;
+      const selected = mark.quote?.normalize("NFC");
+      return !selected || selected.includes(quote) || quote.includes(selected);
+    });
+    if (!projected?.length) continue;
+    decorations.set(entry, projected);
+    for (const mark of projected) seen.add(mark);
+  }
+  return { sources, marks: decorations, missing: marks.filter(mark => !seen.has(mark)) };
+}
+
+interface EvidenceControls {
+  projection: Projection;
+  opened: string | null;
+  setOpened(id: string | null): void;
+  reveal(line: number, y: number): void;
+}
+const Controls = createContext<EvidenceControls | null>(null);
+
+function Fact({ id, evidence, stars = 0, label, quote, children }: {
+  id: string; evidence: readonly Evidence[]; stars?: number; label?: string; quote?: string; children: ReactNode;
+}) {
+  const { opened, setOpened, projection, reveal } = useContext(Controls)!;
+  const open = opened === id;
+  const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const marks = new Set(evidence.flatMap(entry => projection.marks.get(entry) ?? []));
+  function show(entry: Evidence) {
+    const source = projection.sources.get(entry);
+    if (source && trigger.current) reveal(source.line, trigger.current.getBoundingClientRect().top);
+  }
+  return <div className="fold-estudio-fact" onKeyDown={event => {
+    if (event.key === "Escape" && open) { event.stopPropagation(); event.preventDefault(); setOpened(null); trigger.current?.focus(); }
+    else if (event.key === "Enter" && event.shiftKey && event.target === trigger.current) {
+      event.stopPropagation(); event.preventDefault(); if (first) show(first);
+    }
+  }}>
+    <button ref={trigger} type="button" className="fold-estudio-trigger" aria-label={label} aria-expanded={open}
+      title={evidence.map(entry => entry.quote).join("\n")} onClick={() => setOpened(open ? null : id)}>
+      {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+      {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
+        className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
+    </button>
+    {open && <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
+      {evidence.map((entry, index) => {
+        const source = projection.sources.get(entry);
+        return <div key={index}><q>{entry.quote}</q>
+          {source ? <button type="button" title={t("Open in editor")} onClick={() => show(entry)}>{t("Source · line {{line}}", { line: source.line })} <span aria-hidden="true">⇧↵</span></button>
+            : <small>{t("Source changed")}</small>}
+        </div>;
+      })}
+    </div>}
+  </div>;
+}
+
+function Block({ heading, children }: { heading: string; children: ReactNode }) {
+  return <section className="fold-estudio-block"><h3>{heading}</h3>{children}</section>;
+}
+
+function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: number }) {
+  const nodes = new Map(flow.nodes.map((node, at) => [node.id, { ...node, at }]));
+  const outgoing = new Map<string, typeof flow.edges>();
+  for (const edge of flow.edges) {
+    const list = outgoing.get(edge.from);
+    if (list) list.push(edge); else outgoing.set(edge.from, [edge]);
+  }
+  return <Block heading={`${t("Flow")} · ${flow.title}`}>
+    <ol className="fold-estudio-flow">
+      {flow.nodes.map((node, at) => <li key={node.id}>
+        <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node">{at + 1}</span>{node.text}</Fact>
+        {outgoing.get(node.id)?.map(edge => {
+          const to = nodes.get(edge.to)!;
+          return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${to.at}`} evidence={[...new Set([...node.evidence, ...to.evidence])]}
+            label={`${node.text} → ${to.text}${edge.label ? ` · ${edge.label}` : ""}`}>
+            <span className="fold-estudio-arrow"><svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true"><path d="M1 7h21m-6-5 6 5-6 5" /></svg>
+              {edge.label && <span>{edge.label}</span>}{to.at !== at + 1 && <span className="fold-estudio-node">{to.at + 1}</span>}</span>
+          </Fact>;
+        })}
+      </li>)}
+    </ol>
+  </Block>;
+}
+
+const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
+
+export function FoldEstudio({ title, study, projection, saved, reason, openFull, reveal }: {
+  title: string; study: EstudioState; projection: Projection; saved: boolean;
+  openFull(mark?: FoldMark): void; reveal(line: number, y: number): void;
+  reason: string;
+}) {
+  const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
+  const pane = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
+  const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
+  const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
+  const stale = !!state?.stale || !saved;
+  const ready = saved && state?.route.ready;
+  return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
+    <article className="fold-estudio-page">
+      <Controls.Provider value={{ projection, opened, setOpened, reveal }}>
+        <header className="fold-estudio-head">
+          <h2>{title}</h2>
+          <div className="fold-estudio-tools">
+            {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? "Payload"} · {record.meta.model}
+              {sheet && <> · {sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓"} {sheet.checks.lines}</>}</span>}
+            <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
+          </div>
+          {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}
+        </header>
+        <div className="fold-estudio-state">
+          {busy ? <><span role="status">{t("Writing · {{done}}/{{total}}", { done, total: state?.chunks.length ?? 0 })}</span>
+            <button type="button" disabled={!state?.running} onClick={() => void study.cancel()}>{t("Cancel")}</button></>
+            : ready && (!sheet || stale || error || !sheet.checks.lines) && <button type="button" onClick={() => void study.run()}>{t(error ? "Try again" : sheet && stale ? "Update study sheet" : "Write study sheet")}</button>}
+          {stale && sheet && <small>{t("Some sections changed")}</small>}
+          {!saved ? <small>{t("Save the note to write a study sheet")}</small> : state && !state.route.ready && <small>{reason}</small>}
+          {error && <span role="alert">{error}</span>}
+          {!busy && !error && !sheet?.checks.lines && <small>{t("No study facts yet")}</small>}
+          {projection.missing.length > 0 && <button type="button" onClick={() => openFull(projection.missing.find(mark => mark.line !== null))}>
+            {t("Out of fold · {{n}}", { n: projection.missing.length })}</button>}
+        </div>
+        {sheet && <>
+          <div className="fold-estudio-grid">
+            <div className="fold-estudio-column">
+              {sheet.caso.length > 0 && <Block heading={t("Typical case")}><ul>{sheet.caso.map((item, index) => <li key={index}>
+                <Fact id={`case-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
+              </li>)}</ul></Block>}
+              {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} />)}
+              {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never")}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
+                <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong> · {item.why}</Fact>
+              </li>)}</ul></Block></div>}
+              {sheet.bloques.map((block, index) => <Block key={index} heading={t(blockTitle[block.kind])}><ul>{block.bullets.map((item, at) => <li key={at}>
+                <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
+              </li>)}</ul></Block>)}
+            </div>
+            <div className="fold-estudio-column">
+              {sheet.vs.map((table, index) => <Block key={index} heading={`${table.title} (vs)`}><div className="fold-estudio-table"><table aria-label={table.title}>
+                <thead><tr><th scope="col">{table.title}</th>{table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+                <tbody>{table.rows.map((row, at) => <tr key={at}>
+                  <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
+                  {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
+                </tr>)}</tbody>
+              </table></div></Block>)}
+              {sheet.numeros.length > 0 && <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
+                <thead><tr><th scope="col">{t("Numbers")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
+                <tbody>{sheet.numeros.map((item, index) => {
+                  const value = [item.value, item.unit].filter(Boolean).join(" ");
+                  return <tr key={index}><th scope="row"><Fact id={`number-${index}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
+                    <td><Fact id={`number-${index}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
+                    <td><Fact id={`number-${index}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
+                })}</tbody>
+              </table></div></Block>}
+              {sheet.mnemonics.map((item, index) => <Block key={index} heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>
+                {item.items.map((part, at) => <li key={at}><Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact></li>)}
+              </ul></Block>)}
+            </div>
+          </div>
+          {sheet.buzzwords.length > 0 && <Block heading={t("Buzzwords")}><ul>{sheet.buzzwords.map((item, index) => <li key={index}>
+            <Fact id={`buzz-${index}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
+          </li>)}</ul></Block>}
+          {(sheet.gaps.length > 0 || sheet.checks.dropped.length > 0) && <Block heading={t("Source gaps")}><ul>
+            {sheet.gaps.map((item, index) => <li key={`gap-${index}`}><Fact id={`gap-${index}`} evidence={item.evidence}>{item.text}</Fact></li>)}
+            {sheet.checks.dropped.map((item, index) => <li key={`dropped-${index}`}><Fact id={`dropped-${index}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact></li>)}
+          </ul></Block>}
+          {sheet.cards.length > 0 && <Block heading={`${t("Study cards")} (${sheet.cards.length})`}><ul>{sheet.cards.map((card, index) => <li key={index}>
+            <Fact id={`card-${index}`} evidence={card.evidence}><strong>{card.q}</strong> → {card.a}</Fact>
+          </li>)}</ul></Block>}
+        </>}
+      </Controls.Provider>
+    </article>
+  </div>;
+}

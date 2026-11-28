@@ -316,8 +316,7 @@
 .fold-stop .fold-ticks { font-size: 10px; opacity: 0.7; }
 .fold-stop[data-current] { background: var(--accent); color: var(--paper); }
 .fold-gap { width: 1px; margin: 4px 6px; border-inline-start: 1px dashed var(--border); }
-.fold-estudio { border: 0; background: none; font: inherit; }
-.fold-estudio:disabled { opacity: 0.55; cursor: default; }
+.fold-estudio[data-unavailable] { opacity: 0.55; cursor: default; }
 .fold-cut-toggle, .fold-edition-toggle { border: 0; background: none; font: inherit; cursor: pointer; }
 .fold-cut-toggle:hover:not(:disabled), .fold-edition-toggle:hover:not(:disabled) { color: var(--ink); }
 .fold-cut-toggle[aria-pressed="true"], .fold-edition-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
@@ -475,4 +474,101 @@
 .fold-edition-pick li small { color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
 .fold-edition-pick li[aria-selected="true"] { background: var(--sidebar); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .fold-edition-hint { margin: 2px 6px 4px; color: var(--muted); font-size: 12px; }
+.fold-estudio-pane {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  container-type: inline-size;
+  outline: none;
+}
+.fold-estudio-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--editor-columns, 80ch);
+  margin-inline: auto;
+  padding: 24px clamp(14px, 4cqi, 44px) 140px;
+  font-size: 0.92em;
+  line-height: 1.45;
+}
+.fold-estudio-pane[data-wide] .fold-estudio-page { max-width: 1440px; }
+.fold-estudio-head, .fold-estudio-tools, .fold-estudio-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.fold-estudio-head { justify-content: space-between; margin-bottom: 8px; }
+.fold-estudio-head h2 { margin: 0; font-size: 1.45em; }
+.fold-estudio-tools, .fold-estudio-state, .fold-estudio-evidence { color: var(--muted); font-size: 0.87em; }
+.fold-estudio-badge { font-variant-numeric: tabular-nums; }
+.fold-estudio-state:not(:empty) { margin-bottom: 10px; }
+.fold-estudio-state [role="alert"] { flex-basis: 100%; color: var(--error, var(--ink)); }
+.fold-estudio-lead { flex-basis: 100%; border-inline-start: 3px solid var(--accent); padding-inline: 6px; font-weight: 600; }
+.fold-estudio-grid { display: grid; gap: 10px; }
+.fold-estudio-column { min-width: 0; }
+.fold-estudio-column:empty { display: none; }
+@media (min-width: 1100px) {
+  @container (min-width: 740px) {
+    .fold-estudio-pane[data-wide] .fold-estudio-grid:has(> :first-child:not(:empty)):has(> :last-child:not(:empty)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+.fold-estudio-block {
+  margin-block: 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--sidebar) 44%, var(--paper));
+}
+.fold-estudio-block h3 { margin: 0 0 4px; font-size: 0.95em; }
+.fold-estudio-block ul, .fold-estudio-block ol { margin: 0; padding: 0; list-style: none; }
+.fold-estudio-warning .fold-estudio-block { border-inline-start: 3px solid var(--warning, var(--accent)); }
+.fold-estudio-pane button { color: inherit; font: inherit; cursor: pointer; }
+.fold-estudio-pane button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-estudio-tools button, .fold-estudio-state button, .fold-estudio-evidence button {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--paper);
+}
+.fold-estudio-tools button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+.fold-estudio-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.fold-estudio-trigger:hover, .fold-estudio-trigger[aria-expanded="true"] { background: var(--sidebar); }
+.fold-estudio-evidence { padding: 4px 6px; border-inline-start: 2px solid var(--accent); }
+.fold-estudio-evidence > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.fold-estudio-stars { margin-inline-start: 0.3em; color: var(--accent); white-space: nowrap; }
+.fold-estudio-marks { display: inline-flex; gap: 2px; position: absolute; top: 1px; inset-inline-end: 1px; }
+.fold-estudio-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--fold-mark, var(--accent)); }
+.fold-estudio-mark[data-mark="amber"] { --fold-mark: var(--warning, #c88730); }
+.fold-estudio-mark[data-mark="blue"] { --fold-mark: var(--accent); }
+.fold-estudio-mark[data-mark="rose"] { --fold-mark: var(--error, #bf566f); }
+.fold-estudio-mark[data-mark="green"] { --fold-mark: var(--success, #458249); }
+.fold-estudio-table { overflow-x: auto; }
+.fold-estudio-table table { width: 100%; border-collapse: collapse; font-size: 0.94em; text-align: start; }
+.fold-estudio-table th, .fold-estudio-table td { border-bottom: 1px solid var(--border); vertical-align: top; text-align: start; }
+.fold-estudio-table thead th { padding: 2px 6px; color: var(--muted); }
+.fold-estudio-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
+.fold-estudio-table mark { padding-inline: 3px; background: color-mix(in srgb, var(--warning, var(--accent)) 28%, var(--paper)); color: var(--ink); font-weight: 650; }
+.fold-estudio-flow, .fold-estudio-flow li { display: flex; flex-wrap: wrap; align-items: start; gap: 2px; }
+.fold-estudio-flow li { max-width: 100%; }
+.fold-estudio-node {
+  padding: 0 0.36em;
+  margin-inline-end: 0.35em;
+  border-radius: 4px;
+  background: var(--sidebar);
+  font-size: 0.82em;
+  font-variant-numeric: tabular-nums;
+}
+.fold-estudio-arrow { display: inline-flex; gap: 4px; align-items: center; font-size: 0.84em; }
+.fold-estudio-arrow svg { fill: none; stroke: currentColor; stroke-width: 1.5; color: var(--accent); flex: none; }
+
 @media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }

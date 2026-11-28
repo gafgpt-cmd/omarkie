@@ -1,0 +1,144 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdir } from "node:fs/promises";
+import { createServer } from "node:http";
+import { expect } from "playwright/test";
+import { fold, launch, learning, openFold, resize, rich, shooter, slider, theme } from "./fold-desktop.mjs";
+
+const examples = {
+  en: { title: "Canal lock", lead: "Close the upstream gate before opening the downstream gate.", typical: "A vessel waits in the lock chamber.",
+    first: "Close the upstream gate.", next: "Open the downstream gate.", never: "Never move both gates together.", why: "Water levels must stay separate.",
+    measure: "Wait 5 min for the water to settle.", result: "for the water to settle", unit: "Wait", table: "Gate directions", column: "Action",
+    left: "Upstream", right: "Downstream", leftAction: "Turn clockwise.", rightAction: "Turn counterclockwise.",
+    background: "The keeper logs the water level at the start of watch. The chart by the door shows the normal range through the year. After a storm, the visible tide mark often sits above that range. Fallen branches can lodge against a gate during the night. Check the walkway for loose timber and ask the deck crew to clear it before any boat enters. Record the time and direction of each crossing in the shift log. The next keeper reads the notes before taking the post.",
+    wide: "Wide", write: "Write study sheet", numbers: "Numbers", cards: "Study cards" },
+  es: { title: "Esclusa del canal", lead: "Cierra la compuerta superior antes de abrir la inferior.", typical: "Una barca espera en la cámara.",
+    first: "Cierra la compuerta superior.", next: "Abre la compuerta inferior.", never: "Nunca muevas ambas compuertas a la vez.", why: "Los niveles de agua deben quedar separados.",
+    measure: "Espera 5 min para que se asiente el agua.", result: "para que se asiente el agua", unit: "Espera", table: "Sentidos de giro", column: "Acción",
+    left: "Superior", right: "Inferior", leftAction: "Gira a la derecha.", rightAction: "Gira a la izquierda.",
+    background: "El guardián anota el nivel del agua al comenzar el turno. El gráfico junto a la puerta muestra el intervalo habitual durante el año. Después de una tormenta, la marca de la marea puede quedar por encima de ese intervalo. Las ramas caídas pueden atascar una compuerta por la noche. Revisa la pasarela y pide a la tripulación que retire la madera suelta antes de que entre una barca. Anota la hora y el sentido de cada cruce. El siguiente guardián lee las notas antes de ocupar el puesto.",
+    wide: "Ancho", write: "Crear ficha de estudio", numbers: "Números", cards: "Tarjetas" },
+};
+
+const requests = [], errors = [];
+const server = createServer(async (request, response) => {
+  try {
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const { messages } = JSON.parse(body), { outLang, units, slot } = JSON.parse(messages[1].content);
+    requests.push({ slot, outLang });
+    const fixture = examples[outLang];
+    const evidence = quote => {
+      const sources = units.flatMap(unit => unit.cells ?? [unit]);
+      const source = sources.find(entry => entry.text.includes(quote));
+      assert.ok(source, `Fixture quote is missing: ${quote}`);
+      return [{ elementId: source.elementId, quote }];
+    };
+    const fact = (text, stars = 0) => ({ text, stars, evidence: evidence(text) });
+    const cell = text => ({ text, evidence: evidence(text) });
+    const reply = {
+      oneLiner: fact(fixture.lead, 2),
+      caso: [{ ...fact(fixture.typical), entity: fixture.title }],
+      vs: [{ title: fixture.table, columns: [fixture.column], rows: [[fixture.left, fixture.leftAction], [fixture.right, fixture.rightAction]].map(([label, action]) => ({
+        label, stars: 0, cells: [{ text: action, evidence: [...evidence(action), ...evidence(label), ...evidence(fixture.column), ...evidence(fixture.table)] }],
+      })) }],
+      numeros: [{ label: fixture.unit, value: "5", unit: "min", consequence: fixture.result, decisive: true, stars: 1, evidence: evidence(fixture.measure) }],
+      flujo: [{ title: fixture.title, nodes: [{ ...cell(fixture.first), id: "close" }, { ...cell(fixture.next), id: "open" }], edges: [{ from: "close", to: "open" }] }],
+      bloques: [], nunca: [{ ...fact(fixture.never), why: fixture.why, evidence: evidence(`${fixture.never} ${fixture.why}`) }], buzzwords: [], mnemonics: [],
+      cards: [{ q: fixture.left, a: fixture.leftAction, evidence: [...evidence(fixture.left), ...evidence(fixture.leftAction)] }], gaps: [],
+    };
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+  } catch (error) { errors.push(error.message); response.writeHead(500).end(); }
+});
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const origin = `http://127.0.0.1:${server.address().port}/v1`;
+const evidenceDir = process.env.OMARKIE_QA_DIR;
+if (evidenceDir) await mkdir(evidenceDir, { recursive: true });
+const capture = evidenceDir && shooter(evidenceDir, evidenceDir);
+
+try {
+  for (const [language, d] of Object.entries(examples)) {
+    const source = `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}\n\n${d.background}\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
+    const file = `${d.title}.md`, { app, page, t, errors: pageErrors } = await launch(language, { [file]: source });
+    const before = requests.length;
+    try {
+      await learning(page, t);
+      await page.keyboard.press("ControlOrMeta+,");
+      const prefs = page.getByRole("dialog", { name: t("偏好设置"), exact: true });
+      await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
+      await prefs.getByLabel(t("Payload model"), { exact: true }).fill("fixture");
+      await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(origin);
+      await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
+      await prefs.getByRole("button", { name: t("完成"), exact: true }).click();
+
+      await openFold(page, t);
+      const level = slider(page, t), study = fold(page, t).getByRole("region", { name: t("Estudio"), exact: true });
+      await expect(level).toHaveAttribute("aria-valuemax", "6");
+      const leadLine = source.split("\n").findIndex(text => text.includes(d.lead)) + 1;
+      const unit = page.locator(`.fold-unit[data-line="${leadLine}"]`);
+      await unit.press("h");
+      const colour = page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true });
+      await expect(colour).toBeFocused();
+      await colour.press("Enter");
+      await expect(fold(page, t).getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
+      await unit.focus();
+      await page.keyboard.press("6");
+      await expect(study).toBeFocused();
+      assert.equal(requests.length, before, "opening Estudio must not call the model");
+      await study.getByRole("button", { name: d.write, exact: true }).press("Enter");
+      const table = study.getByRole("table", { name: d.table, exact: true });
+      await expect(table).toBeVisible();
+      await expect(study.locator(".fold-estudio-lead").getByRole("img", { name: t("高亮"), exact: true })).toBeVisible();
+      assert.deepEqual(requests.slice(before), [{ slot: "estudio", outLang: language }]);
+      const count = study.getByRole("table", { name: d.numbers, exact: true });
+      await expect(count.locator("mark")).toHaveText("5 min");
+      await expect(study.getByRole("heading", { name: `${d.cards} (1)`, exact: true })).toBeVisible();
+
+      const arrow = study.getByRole("button", { name: `${d.first} → ${d.next}`, exact: true });
+      await arrow.press("Enter");
+      const peek = study.getByRole("group", { name: t("Evidence"), exact: true });
+      await expect(peek.locator("q")).toHaveText([d.first, d.next]);
+      await arrow.press("Escape");
+      await expect(peek).toHaveCount(0);
+      const cell = table.getByRole("button", { name: d.rightAction, exact: true });
+      await cell.press("Enter");
+      const line = source.split("\n").findIndex(text => text.includes(d.rightAction)) + 1;
+      await expect(peek.getByRole("button", { name: t("Source · line {{line}}", { line }), exact: true }).first()).toBeVisible();
+      await cell.press("Escape");
+
+      const wide = study.getByRole("button", { name: d.wide, exact: true });
+      const columns = () => study.locator(".fold-estudio-column").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
+      const narrow = await columns();
+      assert.equal(narrow[0], narrow[1]);
+      await wide.press("Space");
+      await expect(wide).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(async () => { const [left, right] = await columns(); return left < right; }).toBe(true);
+      for (const width of [1440, 720]) {
+        if (width === 720) {
+          await resize(app, page, width);
+          const [left, right] = await columns();
+          assert.equal(left, right, "Wide collapses to one column at 720px");
+        }
+        if (capture) for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
+          await theme(page, t, name);
+          await wide.focus();
+          await capture(page, `om115-${language}-${shade}-${width}`, { reset: false, baseline: false });
+        }
+      }
+      await cell.press("Shift+Enter");
+      await expect(study).toHaveCount(0);
+      await expect(rich(page).locator(".fold-reveal-flash")).toContainText(d.rightAction);
+      await expect(page.getByRole("button", { name: t("Back to fold · Esc"), exact: true })).toBeVisible();
+      await page.getByRole("button", { name: t("Back to fold · Esc"), exact: true }).press("Enter");
+      await expect(table).toBeVisible();
+      assert.equal(requests.length, before + 1, "reopening the cached sheet makes no call");
+      await wide.press("[");
+      await expect(level).toHaveAttribute("aria-valuenow", "5");
+      assert.deepEqual(pageErrors, []);
+    } finally { await app.close(); }
+  }
+  assert.deepEqual(errors, []);
+} finally { server.close(); await once(server, "close"); }
+console.log("PASS: Estudio opt-in, cached sheet, grounded table cells and SVG transitions, keyboard navigation, EN/ES Wide layout.");
