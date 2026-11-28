@@ -56,7 +56,7 @@ jobs:
           printf '#!/usr/bin/bash\nprintf "%%s\\n" "$@"\n' > "$probe/$electron"
           chmod +x "$probe/$electron"
           test "$(PATH="$probe:$PATH" omarkie)" = /usr/lib/omarkie/app.asar
-          grep -qx 'Exec=omarkie %F' /usr/share/applications/omarkie.desktop
+          grep -qx 'Exec=omarkie %U' /usr/share/applications/omarkie.desktop
       - name: Start the installed package on Obsidian's Electron
         run: |
           su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
