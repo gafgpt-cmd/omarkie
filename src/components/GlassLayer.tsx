@@ -818,9 +818,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     owner.current = scope;
     void load();
     const subscribe = window.desktop?.onGlassChanged;
-    const stop = subscribe?.((event: { note?: string; action?: string } | undefined) => {
+    const stop = subscribe?.((event: { note?: string; action?: string; markdownChanged?: boolean } | undefined) => {
       if (event && (event.note === latest.current.note || event.action === "bring" && !event.note)) {
-        setMergeDone(undefined);
+        if (!event.action?.startsWith("swap-") || event.markdownChanged) setMergeDone(undefined);
         void load();
       }
     });

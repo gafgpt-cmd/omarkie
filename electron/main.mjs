@@ -227,13 +227,12 @@ async function syncEngine() {
 function announceGlass(request, result, folder) {
   if (folder !== store?.folder) return;
   const action = request.action;
-  const changed = action === "swap-apply" ? result?.applied === true
-    : action === "swap-restore" ? result?.restored === true
-    : action === "swap-propose" ? result?.proposals?.length > 0
-    : action === "swap-dismiss" ? Boolean(result?.dismissed)
-    : ["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
-      "srs-card", "srs-answer", "srs-review", "study-set"].includes(action);
-  if (changed) window?.webContents.send("glass:changed", { note: result?.note ?? request.note, action, vault: folder });
+  if (!["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
+    "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
+    "srs-card", "srs-answer", "srs-review", "study-set"].includes(action)) return;
+  const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
+    action === "swap-restore" && result?.restored === true && result.noteUnchanged === false;
+  window?.webContents.send("glass:changed", { note: request.note, action, ...(markdownChanged ? { markdownChanged } : {}) });
 }
 
 let glassQueue = Promise.resolve();
@@ -543,8 +542,8 @@ const handlers = {
       throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     const result = await glassRuntime.service.request(request);
-    if (request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
-        request.action.startsWith("swap-")) announceGlass(request, result, folder);
+    if (request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment")
+      announceGlass(request, result, folder);
     return result;
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.
