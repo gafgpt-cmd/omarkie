@@ -56,6 +56,7 @@ async function waitForFile(file, predicate, timeout = 6000) {
   throw new Error(`File did not reach expected state: ${file}`);
 }
 try {
+  if (installedWindows) await writeFile(env.OMARKIE_DEBUG_LOG, "", "utf8");
   let page = await launch();
   await expect(page.locator(".document-editor:not([hidden])").getByRole("heading", { name: "Seven Days on the Lighthouse Coast 🌄", exact: true })).toBeVisible();
   for (const name of ["travel-journal.md", "recipe-card.md", "space-explainer.md", "launch-plan.md", "poetry-and-type.md"])

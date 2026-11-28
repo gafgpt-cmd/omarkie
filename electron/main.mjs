@@ -37,7 +37,7 @@ const resources = () => import("./resources.mjs");
 const backgrounds = () => import("./background.mjs");
 const glassExports = () => import("./glass-export.mjs");
 // OMARKIE_DEBUG_LOG=<file>: startup marks, Glass startup steps, dirty/save timings, photo requests and
-// main/renderer stalls, one line each; off by default.
+// main-process stalls, one line each; off by default.
 const debugLogFile = process.env.OMARKIE_DEBUG_LOG?.trim();
 function debugLog(...parts) {
   if (!debugLogFile) return;
@@ -80,15 +80,6 @@ const readiness = globalThis.omarkieReadiness = {
 if (debugLogFile) {
   let tick = performance.now();
   setInterval(() => { const now = performance.now(), late = now - tick - 100; if (late > 250) debugLog("main-stall", `${Math.round(late)}ms`); tick = now; }, 100).unref();
-  // A busy renderer main thread delays input handling and the autosave timer alike.
-  let probing = false;
-  setInterval(() => {
-    const contents = window?.webContents;
-    if (probing || !contents || contents.isDestroyed() || contents.isLoading()) return;
-    probing = true;
-    const began = performance.now();
-    contents.executeJavaScript("0").then(() => { const late = performance.now() - began; if (late > 250) debugLog("renderer-stall", `${Math.round(late)}ms`); }, () => {}).finally(() => { probing = false; });
-  }, 250).unref();
 }
 // Tests hold Glass startup back after the bridge binds to model a slow machine.
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;

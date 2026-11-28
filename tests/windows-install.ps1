@@ -8,11 +8,11 @@ $process = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$destina
 if ($process.ExitCode -ne 0) { throw "Installer failed: $($process.ExitCode)" }
 $env:OMARKIE_EXECUTABLE = Join-Path $destination 'Omarkie.exe'
 if (!(Test-Path $env:OMARKIE_EXECUTABLE)) { throw 'Installer did not produce the application executable' }
-# Each test runs with its own app debug log (startup steps, Glass, saves, dirty flips, main/renderer stalls).
+# Each test runs with its own app debug log (startup steps, Glass, saves, dirty flips, main-process stalls).
 # The log prints after every test: open on failure, folded on success so green runs still show Windows timings.
 # Output goes to Out-Host/Write-Host so the function's return value is only the exit code.
 function Invoke-AppTest([string]$name, [string]$script) {
-  $log = Join-Path $env:OMARKIE_QA_DIR "$name-app.log"
+  $log = Join-Path $env:OMARKIE_QA_DIR "$name-app-$([guid]::NewGuid()).log"
   $env:OMARKIE_DEBUG_LOG = $log
   node $script | Out-Host
   $exit = $LASTEXITCODE

@@ -675,13 +675,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     if (layout.loaded && !ready.current) { ready.current = true; performance.mark("omarkie:glass-ready"); }
   }, [layout.loaded]);
 
+  const enqueueWrite = useCallback(<T,>(write: () => Promise<T>) => {
+    localAt.current = Date.now();
+    revision.current += 1;
+    const run = queue.current.then(write);
+    queue.current = run.catch(() => undefined);
+    return run;
+  }, []);
+
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
   const send = useCallback((request: Record<string, unknown>) => {
     const path = latest.current.note;
     if (!path) return Promise.resolve(undefined);
-    localAt.current = Date.now();
-    revision.current += 1;
-    const run = queue.current.then(async () => {
+    return enqueueWrite(async () => {
       setSaved("saving");
       try {
         const value = await glassCall({ note: path, ...request });
@@ -694,9 +700,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
         return undefined;
       }
     });
-    queue.current = run;
-    return run;
-  }, []);
+  }, [enqueueWrite]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1418,18 +1422,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
 
   // One new note per clip; a second press returns the same file, never a duplicate.
   const saveClip = useCallback(async (id: string) => {
-    if (!latest.current.note) return;
+    const path = latest.current.note;
+    if (!path) return;
     try {
-      // The textarea flushes on blur; let that write land before the note is written.
-      await queue.current;
-      const value = await glassCall({ note: latest.current.note, action: "clip-save", magnet: id });
+      const value = await enqueueWrite(() => glassCall({ note: path, action: "clip-save", magnet: id }));
       const saved = typeof value.path === "string" ? value.path : "";
       const stored = value.magnet ? clipFromMagnet(value.magnet) : undefined;
       setClips(current => current.map(item => item.id === id
         ? { ...(stored ?? item), ...(saved ? { notePath: saved } : {}) } : item));
       setNotice(saved ? `Saved as ${saved}` : "Saved as a note.");
     } catch (error) { setNotice(message(error)); }
-  }, []);
+  }, [enqueueWrite]);
 
   const anchorLine = (anchor: ClipPage["anchor"]) => {
     for (const landmark of anchor.landmarks) if (landmark.kind === "block" && landmark.line) return landmark.line;
@@ -1591,9 +1594,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
 
   // Exam grades are previews only: no review record, so due dates do not move.
   const previewGrade = useCallback((grade: SrsGrade, item: ExamItem) => {
-    if (!latest.current.note) return;
-    void glassCall({ note: latest.current.note, action: "srs-answer", magnet: item.id, grade, preview: true, create: false }).catch(() => undefined);
-  }, []);
+    const path = latest.current.note;
+    if (!path) return;
+    void enqueueWrite(() => glassCall({ note: path, action: "srs-answer", magnet: item.id, grade, preview: true, create: false })).catch(() => undefined);
+  }, [enqueueWrite]);
 
   // Timeline: attach to the first audio or video on the page, keep the transcript lines that follow it.
   const createTimeline = useCallback(async () => {
@@ -2311,11 +2315,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   }, [documentSaved]);
 
   const acceptMerge = useCallback(async (preview: MergePreview) => {
-    if (!latest.current.note) return;
+    const path = latest.current.note;
+    if (!path) return;
     setMergeBusy(true);
     try {
-      const value = await glassCall({ note: latest.current.note, action: "merge-accept", magnet: preview.magnet,
-        expectedHash: preview.baseHash, approved: true });
+      const value = await enqueueWrite(() => glassCall({ note: path, action: "merge-accept", magnet: preview.magnet,
+        expectedHash: preview.baseHash, approved: true }));
       if (value?.stale && value.preview) { setMergeStale(value.preview); return; }
       if (!value?.merged) return;
       setMergeOpen(undefined);
@@ -2326,14 +2331,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       await load();
     } catch (error) { setNotice(message(error)); }
     finally { setMergeBusy(false); }
-  }, [load, reloadNote]);
+  }, [enqueueWrite, load, reloadNote]);
 
   const undoMerge = useCallback(async (id?: string) => {
-    if (!latest.current.note) return;
+    const path = latest.current.note;
+    if (!path) return;
     const key = id ?? "latest";
     const force = undoPending === key;
     try {
-      const value = await glassCall({ note: latest.current.note, action: "merge-undo", ...(id ? { merge: id } : {}), ...(force ? { force: true } : {}) });
+      const value = await enqueueWrite(() => glassCall({ note: path, action: "merge-undo", ...(id ? { merge: id } : {}), ...(force ? { force: true } : {}) }));
       if (value?.undoStale) {
         setUndoPending(key);
         setNotice("The note changed after the merge. Press Undo again to restore it anyway.");
@@ -2347,22 +2353,23 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       await reloadNote?.();
       await load();
     } catch (error) { setNotice(message(error)); }
-  }, [load, reloadNote, undoPending]);
+  }, [enqueueWrite, load, reloadNote, undoPending]);
 
   const jumpToSource = useCallback((source: { line: number }) => {
     editor()?.jump(source.line);
   }, [editor]);
 
   const liftUp = useCallback(async (detail: { id?: string }) => {
-    if (!latest.current.note || !detail.id) return;
+    const path = latest.current.note;
+    if (!path || !detail.id) return;
     if (!documentSaved) { setNotice("Save the note before lifting an element."); return; }
     try {
-      const value = await glassCall({ note: latest.current.note, action: "lift-up", element: detail.id });
+      const value = await enqueueWrite(() => glassCall({ note: path, action: "lift-up", element: detail.id }));
       if (!value?.magnet) return;
       await load();
       setNotice("Lifted onto the glass. The page is unchanged.");
     } catch (error) { setNotice(message(error)); }
-  }, [documentSaved, load]);
+  }, [documentSaved, enqueueWrite, load]);
 
   useEffect(() => {
     const onAction = (event: Event) => {
