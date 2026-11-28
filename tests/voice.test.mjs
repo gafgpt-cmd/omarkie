@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { archiveLag, clockLabel, encodeVoiceWav, energyFrames, lectureNote, transcriptStamp, UtteranceSegmenter, validVoiceLanguage, validVoiceWav, voiceKeyMatches, wavInfo } from "../shared/voice.mjs";
+import { archiveLag, clockLabel, encodeVoiceWav, energyFrames, lectureDefaults, lectureNote, transcriptStamp, UtteranceSegmenter, validSpeakerSegments, validVoiceLanguage, validVoiceWav, voiceKeyMatches, wavInfo } from "../shared/voice.mjs";
 import { runStt, sttArgv, sttConfigured } from "../electron/stt.mjs";
 import { Voice } from "../electron/voice.mjs";
 import { GlassService, voiceFields } from "../electron/glass-service.mjs";
@@ -295,5 +295,31 @@ test("Save writes one lecture note and its audio beside the source note, never o
     const bare = await service.request({ ...request, audio: null });
     assert.equal(bare.audio, null);
     assert.doesNotMatch(await readFile(path.join(vault, bare.note), "utf8"), /!\[\[/);
+  } finally { await service.close(); }
+});
+
+test("a lecture that runs past the four-hour cap keeps its transcript, marks and audio up to the cap", async () => {
+  const root = await area(), vault = path.join(root, "vault");
+  await mkdir(path.join(vault, "class"), { recursive: true });
+  await writeFile(path.join(vault, "class", "source.md"), "# Source\n\nNotes.\n");
+  const service = await new GlassService({ root: vault, appData: path.join(root, "app") }).open({ passive: false });
+  try {
+    const cap = lectureDefaults.seconds * 1000, audio = Buffer.from("synthetic m4a bytes");
+    const transcript = [
+      { startMs: 60_020, endMs: 70_020, text: "Before the cap." },
+      { startMs: cap - 500, endMs: cap + 300, text: "Right at the cap." },
+      { startMs: cap + 120, endMs: cap + 440, text: "After the cap." },
+    ];
+    assert.deepEqual(validSpeakerSegments(transcript, { maxMs: cap }).map(segment => segment.text), ["Before the cap.", "Right at the cap."]);
+    assert.equal(validSpeakerSegments([...transcript, { startMs: cap + 600, endMs: cap, text: "x" }], { maxMs: cap }), null, "later items are still validated");
+    const saved = await service.request({ action: "voice-lecture", note: "class/source.md", transcript,
+      marks: [{ atMs: 65_000 }, { atMs: cap + 200 }], audio: { mime: "audio/mp4", base64: audio.toString("base64") } });
+    assert.equal(saved.segments, 2);
+    assert.equal(saved.audio, `${saved.title}.m4a`);
+    assert.deepEqual(await readFile(path.join(vault, "class", saved.audio)), audio);
+    const markdown = await readFile(path.join(vault, saved.note), "utf8");
+    assert.match(markdown, /Before the cap\./);
+    assert.match(markdown, /Right at the cap\./);
+    assert.doesNotMatch(markdown, /After the cap/);
   } finally { await service.close(); }
 });

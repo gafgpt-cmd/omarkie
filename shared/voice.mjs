@@ -157,11 +157,13 @@ export function validSpeakerSegments(value, { maxMs = voiceDefaults.maxSeconds *
   for (const item of value) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
     const { startMs, endMs, text } = item;
-    if (typeof startMs !== "number" || !Number.isFinite(startMs) || startMs < 0 || startMs > maxMs) return null;
+    if (typeof startMs !== "number" || !Number.isFinite(startMs) || startMs < 0) return null;
     if (typeof endMs !== "number" || !Number.isFinite(endMs) || endMs < startMs) return null;
     if (typeof text !== "string" || text.length > 4_000) return null;
     if (startMs < previous) return null;
     previous = startMs;
+    // Words that start past the cap are dropped, not the whole transcript.
+    if (startMs > maxMs) continue;
     segments.push({ startMs: Math.round(startMs), endMs: Math.round(endMs), text: cleanTranscript(text) });
   }
   return segments;
