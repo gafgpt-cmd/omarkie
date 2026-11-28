@@ -187,6 +187,12 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - To save a Markdown copy, see [Learning mode](#learning-mode).
 - [Obsidian Spaced Repetition](https://stephenmwangi.com/obsidian-spaced-repetition/flashcards/reviewing/) (MIT): review UI ideas only; no code copied.
 
+### Estudio cards and exam
+
+- **Fold → Estudio → Accept** (or **Accept all**) sends proposals to the FSRS **Review** queue, not the SM-2 deck.
+- In **Review**, **Jump to source** selects the evidence, down to the original table cell. Changed source? No guess.
+- **Quiz cells** hides comparison and number answers until revealed. Practice grades add no cards and change no due dates.
+
 ## Reading images
 
 - Unsized standalone images fill the reading column, up to 2× their natural width by default.

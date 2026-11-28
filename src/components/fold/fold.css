@@ -522,15 +522,21 @@
 .fold-estudio-block h3 { margin: 0 0 4px; font-size: 0.95em; }
 .fold-estudio-block ul, .fold-estudio-block ol { margin: 0; padding: 0; list-style: none; }
 .fold-estudio-warning .fold-estudio-block { border-inline-start: 3px solid var(--warning, var(--accent)); }
+.fold-estudio-card-actions, .fold-estudio-card { display: flex; align-items: center; gap: 6px 10px; }
+.fold-estudio-card-actions { flex-wrap: wrap; margin-block: 5px; }
+.fold-estudio-card > .fold-estudio-fact { flex: 1; min-width: 0; }
+.fold-estudio-card > small, .fold-estudio-card-actions > small { color: var(--muted); }
+.fold-estudio-card-actions > [role="alert"] { color: var(--error, var(--ink)); }
 .fold-estudio-pane button { color: inherit; font: inherit; cursor: pointer; }
 .fold-estudio-pane button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fold-estudio-tools button, .fold-estudio-state button, .fold-estudio-evidence button {
+.fold-estudio-tools button, .fold-estudio-state button, .fold-estudio-evidence button, .fold-estudio-card-actions button, .fold-estudio-card > button {
   padding: 2px 8px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--paper);
 }
 .fold-estudio-tools button[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+.fold-estudio-pane button:disabled { opacity: 0.55; cursor: default; }
 .fold-estudio-trigger {
   position: relative;
   display: block;
@@ -570,5 +576,16 @@
 }
 .fold-estudio-arrow { display: inline-flex; gap: 4px; align-items: center; font-size: 0.84em; }
 .fold-estudio-arrow svg { fill: none; stroke: currentColor; stroke-width: 1.5; color: var(--accent); flex: none; }
+.exam-panel.estudio-exam {
+  inset: 0;
+  margin: auto;
+  transform: none;
+  width: min(430px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-wrap: anywhere;
+}
+.estudio-exam::backdrop { background: var(--paper); }
+.estudio-exam .exam-grades { margin-bottom: 8px; }
+.estudio-exam .exam-grades button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 
 @media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }

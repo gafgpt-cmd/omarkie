@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import SrsPanel from "./SrsPanel";
 import { t } from "../i18n";
+import type { SrsCard } from "../glass/srs-model";
 
 // The rail entry: due count for this vault, and the review sheet behind it.
-export default function StudyQueue({ note }: { note?: string }) {
+export default function StudyQueue({ note, openSource }: { note?: string; openSource(card: SrsCard): Promise<void> }) {
   const [count, setCount] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
@@ -43,6 +44,6 @@ export default function StudyQueue({ note }: { note?: string }) {
       title={t("Spaced repetition: due cards in this vault")} onClick={() => setOpen(true)}>
       {t("Review")} <strong>{count}</strong> {t("due")}{total ? <small> / {total}</small> : null}
     </button>
-    {open && <SrsPanel close={() => { setOpen(false); void refresh(); }} />}
+    {open && <SrsPanel openSource={openSource} close={() => { setOpen(false); void refresh(); }} />}
   </>;
 }

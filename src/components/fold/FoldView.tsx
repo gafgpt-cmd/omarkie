@@ -52,7 +52,7 @@ interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[]
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, savedContent, preferences, out, editions }: {
+export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, savedContent, canWrite, preferences, out, editions }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -73,6 +73,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   // Vault-relative path ("" while unsaved): the way back a dragged line carries, with the title.
   note: string;
   savedContent: string;
+  canWrite: boolean;
   preferences: Preferences;
   // Where a line can go: study sheets, the loose tray, a card on the page. Null while Learning mode is not ready.
   out(): FoldOut | null;
@@ -731,7 +732,8 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   }}>
     {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
       reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} />}
-    {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent} reason={estudioReason} reveal={reveal}
+    {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
+      note={note} canWrite={canWrite} reason={estudioReason} reveal={reveal}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || undefined} aria-hidden={topicShown || undefined} onFocus={topicShown ? passPage : undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
