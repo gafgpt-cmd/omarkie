@@ -140,6 +140,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
   - **Estudio** (`6`): source-linked study sheet. Choose its model in **Preferences → Fold**. **Write study sheet** starts the run; opening the stop does not.
     - **Wide** fits two columns at ≥1100 px when the reading area has room. Smaller windows stay in one column.
     - Hover a fact, table cell or flow arrow for the quote. Click or `Enter` unfolds it; `Shift+Enter` opens the source. Coloured dots are projected Glass marks.
+    - **Verify this sheet** checks the numbers on a current, saved sheet with the allowed Estudio agent. It sends numeric cells and their context, not the note. Plain Payload does not retrieve sources.
+    - Cells the agent cannot support stay flagged. Open a checked cell for its reported passages, PMID/DOI and retrieval dates. Decisive values need two papers. This is an AI check, not independent validation. Results stay in the active Fold session and never change the note.
     - Tarjetas preview the questions and answers. Nothing is added to the card queue.
     - Cached sheets open offline. Short notes show **Too short to fold**.
   - **Export [stop] as Markdown** in the Fold bar: saves the current stop to a new file. Uses the saved note, not the personal marks or temporary peeks. Estudio includes cached facts, source quotes and Mermaid flows; no model call.

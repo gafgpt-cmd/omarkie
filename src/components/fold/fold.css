@@ -635,6 +635,21 @@
 .fold-estudio-trigger:hover, .fold-estudio-trigger[aria-expanded="true"] { background: var(--sidebar); }
 .fold-estudio-evidence { padding: 4px 6px; border-inline-start: 2px solid var(--accent); }
 .fold-estudio-evidence > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.fold-estudio-check {
+  display: inline-block;
+  margin-inline-start: 0.35em;
+  padding-inline: 0.35em;
+  border-inline-start: 2px solid var(--warning, var(--accent));
+  color: var(--ink);
+  font-size: 0.82em;
+}
+.fold-estudio-check[data-supported="true"] { border-inline-start-color: var(--success, var(--accent)); }
+.fold-estudio-heading-check summary { cursor: pointer; }
+.fold-estudio-heading-check summary:focus-visible { outline: 2px solid var(--accent); }
+.fold-estudio-checked-sources { overflow-wrap: anywhere; font-weight: normal; }
+.fold-estudio-evidence > .fold-estudio-checked-sources { display: block; }
+.fold-estudio-checked-sources > div { margin-block: 0.3em; padding-inline-start: 0.5em; border-inline-start: 1px solid var(--border); }
+.fold-estudio-checked-sources small, .fold-estudio-checked-sources q { display: block; }
 .fold-estudio-stars { margin-inline-start: 0.3em; color: var(--accent); white-space: nowrap; }
 .fold-estudio-weak { margin-inline-start: 0.3em; color: var(--error, #bf566f); }
 .fold-estudio-weak-list > li { flex-wrap: wrap; }

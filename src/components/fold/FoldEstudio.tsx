@@ -1,5 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
+import type { SheetVerificationCell } from "../../../shared/fold-verify.mjs";
 import { weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
@@ -93,13 +94,43 @@ interface EvidenceControls {
   reveal(line: number, y: number): void;
   // Element ids under a ⚡ weak spot.
   weak: ReadonlySet<string>;
+  checks: ReadonlyMap<string, SheetVerificationCell> | undefined;
 }
 const Controls = createContext<EvidenceControls | null>(null);
+
+function CheckBadge({ cell }: { cell: SheetVerificationCell }) {
+  return <span className="fold-estudio-check" data-supported={cell.supported}>
+    <span aria-hidden="true">{cell.supported ? "✓ " : "⚠ "}</span>{t(cell.supported ? "AI reports support" : "Unverified")}
+  </span>;
+}
+
+function CheckSources({ cell }: { cell: SheetVerificationCell }) {
+  if (!cell.sources.length) return null;
+  return <div className="fold-estudio-checked-sources">
+    <small>{t("Published sources reported by AI")}</small>
+    {cell.sources.map(({ pmid, doi, title, quote, retrieved }) => <div key={pmid ?? doi}>
+      <strong>{title}</strong>
+      <small>{[pmid && `PMID ${pmid}`, doi && `DOI ${doi}`, retrieved].filter(Boolean).join(" · ")}</small>
+      <q>{quote}</q>
+    </div>)}
+  </div>;
+}
+
+function HeaderCheck({ id }: { id: string }) {
+  const cell = useContext(Controls)?.checks?.get(id);
+  if (!cell) return null;
+  if (!cell.sources.length) return <CheckBadge cell={cell} />;
+  return <details className="fold-estudio-heading-check">
+    <summary><CheckBadge cell={cell} /></summary>
+    <CheckSources cell={cell} />
+  </details>;
+}
 
 function Fact({ id, evidence, stars = 0, label, quote, children }: {
   id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; children: ReactNode;
 }) {
-  const { opened, setOpened, projection, reveal, weak } = useContext(Controls)!;
+  const { opened, setOpened, projection, reveal, weak, checks } = useContext(Controls)!;
+  const check = checks?.get(id);
   const forgot = evidence.some(entry => weak.has(entry.elementId));
   const open = opened === id;
   const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
@@ -116,11 +147,13 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
     }
   }}>
     <button ref={trigger} type="button" className="fold-estudio-trigger" aria-label={label} aria-expanded={open}
+      aria-description={label && check ? t(check.supported ? "AI reports support" : "Unverified") : undefined}
       title={evidence.map(entry => entry.quote).join("\n")} onClick={() => setOpened(open ? null : id)}>
       {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
       {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
         className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
+      {check && <CheckBadge cell={check} />}
     </button>
     {open && <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
       {evidence.map((entry, index) => {
@@ -130,12 +163,13 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
             : <small>{t("Source changed")}</small>}
         </div>;
       })}
+      {check && <CheckSources cell={check} />}
     </div>}
   </div>;
 }
 
-function Block({ heading, children }: { heading: ReactNode; children: ReactNode }) {
-  return <section className="fold-estudio-block"><h3>{heading}</h3>{children}</section>;
+function Block({ heading, checkId, children }: { heading: ReactNode; checkId?: string; children: ReactNode }) {
+  return <section className="fold-estudio-block"><h3>{heading}</h3>{checkId && <HeaderCheck id={checkId} />}{children}</section>;
 }
 
 function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: number }) {
@@ -145,7 +179,7 @@ function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: num
     const list = outgoing.get(edge.from);
     if (list) list.push(edge); else outgoing.set(edge.from, [edge]);
   }
-  return <Block heading={`${t("Flow")} · ${flow.title}`}>
+  return <Block heading={`${t("Flow")} · ${flow.title}`} checkId={`flow-${index}-title`}>
     <ol className="fold-estudio-flow">
       {flow.nodes.map((node, at) => <li key={node.id}>
         <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node">{at + 1}</span>{node.text}</Fact>
@@ -179,9 +213,13 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const [grades, setGrades] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
   const examButton = useRef<HTMLButtonElement>(null);
+  const verifyButton = useRef<HTMLButtonElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
+  const check = study.verification;
+  const checks = useMemo(() => check?.cells && new Map(check.cells.map(cell => [cell.id, cell])), [check?.cells]);
+  const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
   const stale = !!state?.stale || !saved;
   const ready = saved && state?.route.ready;
@@ -228,12 +266,14 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
-      <Controls.Provider value={{ projection, opened, setOpened, reveal, weak }}>
+      <Controls.Provider value={{ projection, opened, setOpened, reveal, weak, checks }}>
         <header className="fold-estudio-head">
           <h2>{title}</h2>
           <div className="fold-estudio-tools">
             {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}
               {sheet && <> · {sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓"} {sheet.checks.lines}</>}</span>}
+            {sheet?.checks.lines ? <button ref={verifyButton} type="button" disabled={stale || busy || !state?.sheetRevision || !!state.verificationUnavailable}
+              aria-disabled={check?.busy || undefined} onClick={() => void study.verify()}>{t("Verify this sheet")}</button> : null}
             {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={startExam}>{t("Quiz cells")}</button>}
             <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
           </div>
@@ -247,6 +287,18 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           {!saved ? <small>{t("Save the note to write a study sheet")}</small> : state && !state.route.ready && <small>{reason}</small>}
           {error && <span role="alert">{error}</span>}
           {!busy && !error && !sheet?.checks.lines && <small>{t("No study facts yet")}</small>}
+          {sheet?.checks.lines && state?.verificationUnavailable && <small>{state.verificationUnavailable}</small>}
+          {sheet?.checks.lines && !state?.verificationUnavailable && state?.route.egress.destination && <small>
+            {t("Sends numeric cells and their context to {{destination}}.", { destination: state.route.egress.destination })}
+          </small>}
+          {check?.busy && <>
+            <span role="status">{t("Checking numbers against published sources…")}</span>
+            <button type="button" onClick={() => { study.cancelVerification(); verifyButton.current?.focus(); }}>{t("Cancel check")}</button>
+          </>}
+          {check?.error && <span role="alert">{check.error}</span>}
+          {!check?.busy && check?.cells && <span role="status">{check.cells.length
+            ? t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported, unverified: check.cells.length - supported })
+            : t("No numeric claims to check")}</span>}
           {projection.missing.length > 0 && <button type="button" onClick={() => openFull(projection.missing.find(mark => mark.line !== null))}>
             {t("Out of fold · {{n}}", { n: projection.missing.length })}</button>}
         </div>
@@ -287,7 +339,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             </div>
             <div className="fold-estudio-column">
               {sheet.vs.map((table, index) => <Block key={index} heading={t("{{title}} (vs)", { title: table.title })}><div className="fold-estudio-table"><table aria-label={table.title}>
-                <thead><tr><th scope="col">{table.title}</th>{table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+                <thead><tr><th scope="col">{table.title}<HeaderCheck id={`vs-${index}-title`} /></th>
+                  {table.columns.map((column, at) => <th key={at} scope="col">{column}<HeaderCheck id={`vs-${index}-column-${at}`} /></th>)}</tr></thead>
                 <tbody>{table.rows.map((row, at) => <tr key={at}>
                   <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
                   {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
@@ -302,7 +355,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                     <td><Fact id={`number-${index}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
                 })}</tbody>
               </table></div></Block>}
-              {sheet.mnemonics.map((item, index) => <Block key={index} heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>
+              {sheet.mnemonics.map((item, index) => <Block key={index} heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`} checkId={`mnemonic-${index}-title`}><ul>
                 {item.items.map((part, at) => <li key={at}><Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact></li>)}
               </ul></Block>)}
             </div>

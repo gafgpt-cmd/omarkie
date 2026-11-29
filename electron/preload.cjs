@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld("desktop", {
   foldRun: request => ipcRenderer.invoke("fold:run", request),
   foldCancel: request => ipcRenderer.invoke("fold:cancel", request),
   foldAsk: request => ipcRenderer.invoke("fold:ask", request),
+  foldVerify: request => ipcRenderer.invoke("fold:verify", request),
   onFoldProgress: callback => {
     const listener = (_, event) => callback(event);
     ipcRenderer.on("fold:progress", listener);

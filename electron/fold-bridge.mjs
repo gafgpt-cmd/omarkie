@@ -7,6 +7,7 @@ import {
   askInstruction, askJob, askReplyObject, FOLD_REPLY_BYTES, estudioInstruction, estudioJob, estudioReplyProblems, foldInstruction, foldJob, foldReplyObject,
   ladderReplyProblems,
 } from "../shared/fold-prompt.mjs";
+import { checkSheetVerification, sheetVerificationInstruction } from "../shared/fold-verify.mjs";
 
 const abortError = () => Object.assign(new Error("Fold run cancelled."), { name: "AbortError", code: "FOLD_CANCELLED" });
 const idPattern = /^[a-f0-9]{12}$/;
@@ -70,6 +71,13 @@ export class FoldBridge {
       job.finish(null, reply);
       return send({ id: job.id, status: "done" });
     }
+    if (job.request.task === "verify-sheet") {
+      let report;
+      try { report = checkSheetVerification(request.reply, job.request.verificationClaims); }
+      catch (error) { return send({ error: error.message, code: "FOLD_REPLY_INVALID" }); }
+      job.finish(null, report);
+      return send({ id: job.id, status: "done" });
+    }
     // A reply outside the contract goes back to the agent, which can fix it: the job stays claimed until a valid
     // reply or its reply timeout.
     const estudio = job.request.slot === "estudio";
@@ -122,12 +130,16 @@ export class FoldBridge {
 
 function summary(job) {
   const { request } = job;
-  return { id: job.id, task: request.task === "ask" ? "ask" : "fold", slot: request.slot, agent: job.agent, units: request.task === "ask" ? 1 : request.chunk.units.length, state: job.state };
+  const task = request.task ?? "fold";
+  return { id: job.id, task, slot: request.slot, agent: job.agent, units: task === "verify-sheet" ? request.claims.length : task === "ask" ? 1 : request.chunk.units.length, state: job.state };
 }
 
 // An ask job (OM-125) carries one line and its fold facts; a fold job carries a chunk of units.
 function wire(job) {
   const { request } = job, ask = request.task === "ask";
+  if (request.task === "verify-sheet")
+    return { id: job.id, task: request.task, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang,
+      state: job.state, instruction: sheetVerificationInstruction, claims: request.claims };
   const estudio = !ask && request.slot === "estudio";
   return { id: job.id, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang, state: job.state,
     instruction: (ask ? askInstruction : estudio ? estudioInstruction : foldInstruction)(request), ...(ask ? askJob : estudio ? estudioJob : foldJob)(request) };
