@@ -59,6 +59,7 @@ test("the Glass resolver agrees with the shared reading-core resolver", () => {
   ];
   for (const [text, headings] of cases) assert.equal(matchBlock(anchor(text, headings), blocks), resolve(text, headings), text);
   assert.equal(normalizeText("  two\twords \n"), "two words");
+  assert.equal(normalizeText("  diagno\u0301stico\t \u00a0 de\nasma  "), "diagnóstico de asma");
   assert.equal(sectionKey([" Memory ", "Planning"]), JSON.stringify(["Memory", "Planning"]));
   assert.notEqual(core.readingAnchor({ block: "Space the reviews over days.", headings: ["Memory"], line: 5, quote: "" }).hash,
     core.readingAnchor({ block: "Space the reviews over days.", headings: ["Afterword"], line: 5, quote: "" }).hash);

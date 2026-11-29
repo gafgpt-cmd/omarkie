@@ -24,5 +24,6 @@ export interface PageElement {
   landmarks: Anchor;
 }
 
-export function markdownElements(markdown: string, options?: { parser?: unknown }): PageElement[];
+export function markdownElements(markdown: string, options: { parser?: unknown; landmarks: false }): Omit<PageElement, "landmarks">[];
+export function markdownElements(markdown: string, options?: { parser?: unknown; landmarks?: true }): PageElement[];
 export function elementById(elements: PageElement[], id: string): PageElement | undefined;

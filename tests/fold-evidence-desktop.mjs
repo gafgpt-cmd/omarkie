@@ -134,7 +134,7 @@ try {
   await focusUnit(page, DEFINITION);
   const calm = watchMotion(page);
   await page.keyboard.press("Enter");
-  assert.deepEqual(await calm, { words: 0, page: 1 }, "reduced motion: crossfade, no word glides");
+  assert.deepEqual(await calm, { words: 0, page: 1, glide: 0 }, "reduced motion: crossfade, no word glides");
   await page.keyboard.press("Escape");
   await expect(page.locator(".fold-peek-card")).toHaveCount(0);
   await page.emulateMedia({ reducedMotion: "no-preference" });

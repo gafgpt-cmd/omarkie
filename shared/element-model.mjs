@@ -15,7 +15,11 @@ const idLength = 8;
 let parser;
 
 export function elementId(kind, markdown, ordinal = 0) {
-  const hash = textHash(`${kind}\u0001${normalizeText(markdown)}`).slice(0, idLength);
+  return idFromKey(kind, `${kind}\u0001${normalizeText(markdown)}`, ordinal);
+}
+
+function idFromKey(kind, key, ordinal) {
+  const hash = textHash(key).slice(0, idLength);
   return ordinal > 1 ? `${kind}-${hash}-${ordinal}` : `${kind}-${hash}`;
 }
 
@@ -126,7 +130,7 @@ export function markdownElements(markdown, options = {}) {
         if (map && !token.nesting && !token.type.endsWith("_close")) push({ kind: "paragraph", ...span(map) });
     }
   }
-  return finish(markdown, drafts, headings);
+  return finish(markdown, drafts, headings, options.landmarks !== false);
 }
 
 // Heading path of a line. Lines come in reading order, so one sweep serves them all; a step back restarts it.
@@ -152,13 +156,14 @@ function startingBy(list, at) {
   return low;
 }
 
-function finish(markdown, drafts, headings) {
+function finish(markdown, drafts, headings, landmarks) {
   drafts.sort((left, right) => left.from - right.from || left.to - right.to);
   const paths = headingPaths(headings), ordinals = new Map();
   for (const draft of drafts) {
-    const key = `${draft.kind}\u0001${normalizeText(draft.markdown)}`, ordinal = (ordinals.get(key) ?? 0) + 1;
+    draft.text = normalizeText(draft.markdown);
+    const key = `${draft.kind}\u0001${draft.text}`, ordinal = (ordinals.get(key) ?? 0) + 1;
     ordinals.set(key, ordinal);
-    draft.id = elementId(draft.kind, draft.markdown, ordinal);
+    draft.id = idFromKey(draft.kind, key, ordinal);
     draft.headings = paths(draft.line);
   }
   const byId = new Map(drafts.map(draft => [draft.id, draft]));
@@ -189,6 +194,7 @@ function finish(markdown, drafts, headings) {
     }
     if (parent) draft.parent = parent.id;
   }
+  if (!landmarks) return drafts;
   const blocks = drafts.map(draft => ({ block: draft.markdown, headings: draft.headings, line: draft.line }));
   // captureAnchor finds a block by its line in `blocks`: hand it that block and its two neighbours only.
   const firstOnLine = new Map();
@@ -199,7 +205,6 @@ function finish(markdown, drafts, headings) {
     const suffix = markdown.slice(element.to, element.to + contextWidth);
     element.landmarks = captureAnchor({ block: element.markdown, headings: element.headings, line: element.line, kind: element.kind,
       from: element.from, to: element.to, prefix, suffix }, blocks.slice(Math.max(0, at - 1), at + 2));
-    element.text = normalizeText(element.markdown);
     return element;
   });
 }

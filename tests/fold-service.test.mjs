@@ -164,19 +164,28 @@ test("cancel keeps finished chunks, writes nothing for answers that land after i
   assert.equal(model.calls.length - before, kept.chunks.length - 1);
 });
 
-test("a new run for the same note supersedes the running one", async () => {
+test("saving new text mid-run supersedes the old run; its late reply never becomes current", async () => {
   const root = await store();
-  const { markdown } = fixture("01-");
-  const hold = deferred();
-  const model = runner(async (request, call) => { if (call <= 2) await hold.promise; return faithful(request); });
+  const original = "# Circuit test\n\nThe relay opens after five cycles. Check the indicator before logging the result.\n";
+  const edited = original.replace("five cycles", "ten cycles");
+  const started = deferred(), hold = deferred(), delivered = deferred();
+  const model = runner(async (request, call) => {
+    if (call === 1) { started.resolve(); await hold.promise; delivered.resolve(); }
+    return faithful(request);
+  });
   const { fold, events } = service(root, model);
-  const first = fold.run({ noteId: NOTE, title: "A", markdown, ...ROUTE });
-  await new Promise(resolve => setTimeout(resolve, 10));
-  const second = fold.run({ noteId: NOTE, title: "A", markdown, ...ROUTE });
+  const note = { noteId: NOTE, title: "Circuit test" };
+  const first = fold.run({ ...note, markdown: original, ...ROUTE });
+  await started.promise;
+  const second = fold.run({ ...note, markdown: edited, ...ROUTE });
   assert.equal((await first.done).state, "cancelled");
+  assert.equal((await second.done).errors, 0);
   hold.resolve();
-  assert.equal((await second.done).state, "done");
-  assert.ok(events.findIndex(event => event.runId === second.runId) > events.findIndex(event => event.runId === first.runId && event.phase === "cancelled"));
+  await delivered.promise;
+  const view = await fold.get({ ...note, markdown: edited });
+  assert.deepEqual(view.fold.written.map(entry => entry.key.text), ["The relay opens after ten cycles."]);
+  assert.deepEqual(view.chunks.map(chunk => chunk.state), ["written"]);
+  assert.deepEqual(events.filter(event => event.phase === "chunk").map(event => event.runId), [second.runId]);
 });
 
 test("a crash in the middle of a cache write leaves no entry and the previous fold.json intact", async () => {

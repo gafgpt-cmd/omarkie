@@ -1,4 +1,4 @@
-import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent } from "react";
+import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Brain, GripVertical } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
@@ -591,13 +591,6 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     saveTopicView(next);
     setView(next);
   }
-  // Topic covers the page; Tab that lands on it moves past it, as inert would, without restyling every word.
-  function passPage(event: ReactFocusEvent<HTMLElement>) {
-    const from = event.relatedTarget, page = scroller.current;
-    const back = from instanceof Node && !!page && !!(page.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const stops = section.current?.querySelectorAll<HTMLElement>(back ? '.fold-topic [tabindex="0"]' : '.fold-bar [role="slider"]');
-    stops?.[stops.length - 1]?.focus();
-  }
   // E: the picker opens; the picked note is the earlier edition and this one the new.
   function toggleEdition() {
     if (edition) { leaveEdition(); return; }
@@ -911,7 +904,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
       note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
-    <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || undefined} aria-hidden={topicShown || undefined} onFocus={topicShown ? passPage : undefined}
+    <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
         const chip = (event.target as Element).closest<HTMLElement>("button[data-action]");
         if (chip && article.current?.contains(chip)) railAction(chip); else setDeck(null);
@@ -920,7 +913,6 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       {grip && grip.unit.root.isConnected && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
         onDragStart={event => dragStart(event, grip.unit)} onDragEnd={dragEnd} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
-      {/* Portaled into the page but rendered here, so focus reaching it under Topic passes on like the page's own. */}
       {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
         uncarded={feed.uncarded} makeCards={feed.makeCards}
         personal={{ weak: personal.spots.length, doubts: personal.doubts.length, study: () => pick(STOPS.length) }} />, strip)}

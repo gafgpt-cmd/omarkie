@@ -483,7 +483,7 @@ export const isHiddenUnit = unit => unit?.kind === "html" && typeof unit.markdow
 /** Extracts ordered, non-overlapping top-level Fold units from `markdownElements()`. */
 export function extractUnits(markdown, options = {}) {
   if (typeof markdown !== "string" || !markdown) return [];
-  const elements = markdownElements(markdown, options);
+  const elements = markdownElements(markdown, { parser: options.parser, landmarks: false });
   const inlineMediaByParent = new Map();
   const cellsByTable = new Map();
   const mediaOrdinals = new Map();
@@ -740,7 +740,7 @@ function isArtParagraph(lines) {
 
 function isProseUnit(unit) {
   if (unit.kind === "heading" || unit.raw !== null || !PROSE_KINDS.has(unit.kind)) return false;
-  if (unit.kind === "paragraph") return !isArtParagraph(splitLines(unit.markdown));
+  if (unit.kind === "paragraph") return !unit.markdown.startsWith("`") || !isArtParagraph(splitLines(unit.markdown));
   if (unit.kind === "html") return !isHtmlComment(unit.markdown);
   if (unit.kind === "list") return parseListItems(unit.markdown).some(item => item.text.trim().length > 0);
   if (unit.kind === "quote") return parseQuotedBody(splitLines(unit.markdown)).proseLines.length > 0;
@@ -750,7 +750,14 @@ function isProseUnit(unit) {
 // The first `n` sentences when `lead`, plus every sentence a pin covers, in source order; a gap reads "… ".
 // `skipped` says the kept text starts after the run's first sentence.
 function keepSentences(text, n, pin, lead) {
-  if (!pin) return lead ? { ...sentences(text, n), skipped: false } : { text: "", more: true, skipped: false };
+  if (!pin) {
+    if (!lead) return { text: "", more: true, skipped: false };
+    if (n === 1) {
+      const { head, more } = firstSentence(text.trim());
+      return { text: head, more, skipped: false };
+    }
+    return { ...sentences(text, n), skipped: false };
+  }
   const list = splitSentences(text);
   const keep = new Set();
   if (lead) for (let index = 0; index < Math.min(n, list.length); index++) keep.add(index);
@@ -889,12 +896,13 @@ function foldProseUnit(unit, effectiveDepth, ctx) {
   }
 
   // Paragraph (default prose block).
-  const lines = splitLines(unit.markdown);
-  if (isArtParagraph(lines)) {
-    return effectiveDepth <= 3 ? unit.markdown : preserveInlineMedia("", unit.inlineMedia);
-  }
   if (!keepAtHighStop && !pin) return preserveInlineMedia("", unit.inlineMedia);
-  const raw = lines.map(l => l.trim()).filter(Boolean).join(" ");
+  const markdown = unit.markdown;
+  const lines = /[\r\n]/.test(markdown) ? splitLines(markdown) : null;
+  if (lines && isArtParagraph(lines)) {
+    return effectiveDepth <= 3 ? markdown : preserveInlineMedia("", unit.inlineMedia);
+  }
+  const raw = lines ? lines.map(l => l.trim()).filter(Boolean).join(" ") : markdown.trim();
   const s = keepSentences(raw, effectiveDepth === 2 ? 2 : 1, pin, keepAtHighStop);
   if (!s.text) return preserveInlineMedia("", unit.inlineMedia);
   const more = s.more || (effectiveDepth === 4 && ctx.hasMoreProseInSection) || (effectiveDepth === 5 && ctx.hasMoreProseAfter);
@@ -945,6 +953,10 @@ function cloneStopValue(value) {
  * Whenever a stop exceeds the previous stop, it falls back to that previous stop's text/line.
  */
 export function enforceMonotonic(stops) {
+  return guardStops(stops);
+}
+
+function guardStops(stops, counts) {
   const out = {};
   const violations = [];
   let prevId = null;
@@ -954,7 +966,8 @@ export function enforceMonotonic(stops) {
   for (const stopId of LOCAL_STOP_IDS) {
     if (!Object.prototype.hasOwnProperty.call(stops, stopId) || stops[stopId] === undefined) continue;
     const rawValue = stops[stopId];
-    const count = words(stopText(rawValue));
+    const count = prevId !== null && rawValue === prevValue ? prevWords : words(stopText(rawValue));
+    if (counts) counts[stopId] = Math.min(count, prevWords);
     if (prevId !== null && count > prevWords) {
       violations.push({ stop: stopId, previous: prevId, words: count, limit: prevWords });
       out[stopId] = cloneStopValue(prevValue);
@@ -1057,14 +1070,8 @@ export function foldDocumentLadder(markdown, options = {}) {
       topic: foldUnit(unit, "topic", context),
     });
     const rawStops = ladderOf(pin ? { ...ctx, pin } : ctx);
-    const guarded = enforceMonotonic(rawStops);
-    const wordCounts = {
-      full: words(guarded.stops.full),
-      brief: words(guarded.stops.brief),
-      key: words(guarded.stops.key),
-      takeaway: words(guarded.stops.takeaway),
-      topic: words(guarded.stops.topic),
-    };
+    const wordCounts = {};
+    const guarded = guardStops(rawStops, wordCounts);
     if (!pin) return { unit, stops: guarded.stops, words: wordCounts, violations: guarded.violations, pinned: [] };
     const plain = enforceMonotonic(ladderOf(ctx)).stops;
     const pinned = LOCAL_STOP_IDS.filter(stopId => plain[stopId] !== guarded.stops[stopId]);
