@@ -6,3 +6,7 @@
 # Shared public workflow rules and required gate wiring named by the manifest.
 ^MANIFEST\.axi\.md:agentic-dotfiles$
 ^MANIFEST\.axi\.md:\.no-mistakes/
+# Synthetic path-leak and folder-detection fixtures; one documented LAN example.
+^tests/fold-fixtures\.test\.mjs:(?:/home/alice/|/Users/alice/)$
+^tests/folder-sync\.test\.mjs:/home/me/$
+^docs/folder-sync\.md:192\.168\.1\.20$
