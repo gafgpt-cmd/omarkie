@@ -73,6 +73,7 @@
     "node tests/fold-edition-desktop.mjs": 15,
     "node tests/fold-estudio-desktop.mjs": 6,
     "node tests/fold-personal-desktop.mjs": 24,
+    "node tests/study-cockpit-desktop.mjs": 18,
     "node tests/fold-ask-desktop.mjs": 14,
     "node tests/fold-growth-desktop.mjs": 26,
     "node tests/glass-unpainted-desktop.mjs": 1,

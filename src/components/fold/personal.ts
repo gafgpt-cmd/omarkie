@@ -32,7 +32,10 @@ export interface Personal {
 /** Records sections as opened for a note; true when any was new. */
 export function markRead(memory: string, keys: readonly string[]) {
   const raw = addRead(readKeys(localStorage.getItem(READ_STORE + memory)), keys);
-  if (raw) localStorage.setItem(READ_STORE + memory, raw);
+  if (raw) {
+    localStorage.setItem(READ_STORE + memory, raw);
+    window.dispatchEvent(new Event("omarkie:study-progress"));
+  }
   return !!raw;
 }
 
@@ -84,6 +87,7 @@ export function usePersonal({ note, memory, content, units, topic, feed }: {
       if (!next) return;
       localStorage.setItem(MISS_STORE + memory, JSON.stringify(next));
       setMisses(next);
+      window.dispatchEvent(new Event("omarkie:study-progress"));
     },
   };
 }

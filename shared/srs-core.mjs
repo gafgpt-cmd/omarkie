@@ -94,9 +94,14 @@ function reviewsFor(reviews, id) {
 }
 
 export function scheduleOf(card, reviews) {
+  return replaySchedule(card, reviewsFor(reviews, card.id));
+}
+
+function replaySchedule(card, ordered) {
   let state = emptySchedule(card.created);
+  if (!ordered.length) return state;
   const fsrs = scheduler();
-  for (const review of reviewsFor(reviews, card.id)) {
+  for (const review of ordered) {
     const log = fsrs.repeat(state, new Date(review.at));
     const next = log[ratings[review.rating]]?.card;
     if (next) state = next;
@@ -171,6 +176,33 @@ export function noteRecall(study, noteId) {
       last: last?.rating ?? null, at: last?.at ?? null });
   }
   return cards.sort((left, right) => left.id.localeCompare(right.id));
+}
+
+/** Compact queue and weak spots: replay each card once; never calculate answer previews here. */
+export function cockpitCards(study, now = Date.now()) {
+  const byCard = new Map();
+  for (const review of study.reviews) {
+    if (review.preview || !study.cards.has(review.id)) continue;
+    const reviews = byCard.get(review.id);
+    if (reviews) reviews.push(review);
+    else byCard.set(review.id, [review]);
+  }
+  const due = [], weak = [];
+  let nextDue = null;
+  for (const card of study.cards.values()) {
+    const { id, noteId, note, front, source } = card;
+    const reviews = byCard.get(id) ?? [];
+    if (reviews.length > 1) reviews.sort((left, right) => left.at.localeCompare(right.at));
+    const schedule = replaySchedule(card, reviews), at = schedule.due.getTime();
+    if (at <= now) due.push({ id, noteId, note, front, at });
+    else if (nextDue === null || at < nextDue) nextDue = at;
+    if (schedule.lapses || reviews.at(-1)?.rating === "again") {
+      const again = reviews.reduce((count, review) => count + Number(review.rating === "again"), 0);
+      weak.push({ id, noteId, note, front, source, weight: Math.max(1, again, schedule.lapses) });
+    }
+  }
+  due.sort((left, right) => left.at - right.at || left.id.localeCompare(right.id));
+  return { due, weak, nextDue };
 }
 
 // Exam previews fold the same items to a cue and never schedule; the filter is pure on purpose.

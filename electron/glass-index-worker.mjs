@@ -3,8 +3,10 @@ import { parentPort } from "node:worker_threads";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { studySections } from "../shared/study-sections.mjs";
+import { cockpitCards, parseStudyText } from "../shared/srs-core.mjs";
 
-const schemaVersion = 2;
+const schemaVersion = 3;
 let db = null;
 
 const schema = `
@@ -18,6 +20,7 @@ CREATE TABLE IF NOT EXISTS files (
   hash TEXT,
   note_id TEXT
 );
+CREATE TABLE IF NOT EXISTS study_sections (path TEXT PRIMARY KEY, sections TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS files_note ON files(note_id);
 CREATE INDEX IF NOT EXISTS files_kind ON files(kind);
 CREATE TABLE IF NOT EXISTS notes (
@@ -56,7 +59,7 @@ function open(dbPath) {
   db = new DatabaseSync(dbPath);
   const version = db.prepare("PRAGMA user_version").get()?.user_version ?? 0;
   if (version !== schemaVersion) {
-    for (const table of ["search_fts", "search_docs", "magnets", "notes", "files"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
+    for (const table of ["search_fts", "search_docs", "magnets", "notes", "files", "study_sections"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
     db.exec(schema);
     db.exec(`PRAGMA user_version = ${schemaVersion}`);
   } else db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE INDEX IF NOT EXISTS files_note ON files(note_id); CREATE INDEX IF NOT EXISTS files_kind ON files(kind); CREATE INDEX IF NOT EXISTS notes_path ON notes(path); CREATE INDEX IF NOT EXISTS magnets_note ON magnets(note_id); CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);");
@@ -78,11 +81,13 @@ function indexFiles(files) {
     const findDoc = db.prepare("SELECT id FROM search_docs WHERE kind = 'note' AND item_id = ?");
     const insertDoc = db.prepare("INSERT INTO search_docs(kind, item_id, note_id, title, body) VALUES ('note', ?, ?, ?, ?)");
     const updateDoc = db.prepare("UPDATE search_docs SET note_id = ?, title = ?, body = ? WHERE id = ?");
+    const putSections = db.prepare("INSERT OR REPLACE INTO study_sections(path, sections) VALUES (?, ?)");
     const insertSearch = db.prepare("INSERT INTO search_fts(rowid, title, body) VALUES (?, ?, ?)");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
     for (const file of files) {
       upsert.run(file.path, file.kind ?? "other", file.size ?? 0, file.mtime ?? 0, file.hash ?? null, file.noteId ?? null);
       if (file.text === undefined) continue;
+      putSections.run(file.path, JSON.stringify(studySections(file.text)));
       const title = file.title ?? "", body = file.text.slice(0, 512 * 1024), existing = findDoc.get(file.path);
       if (existing) {
         dropSearch.run(existing.id);
@@ -101,11 +106,13 @@ function removeFiles(paths) {
   if (!paths?.length) return 0;
   return transaction(() => {
     const remove = db.prepare("DELETE FROM files WHERE path = ?");
+    const removeSections = db.prepare("DELETE FROM study_sections WHERE path = ?");
     const findDoc = db.prepare("SELECT id FROM search_docs WHERE kind = 'note' AND item_id = ?");
     const removeDoc = db.prepare("DELETE FROM search_docs WHERE id = ?");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
     for (const file of paths) {
       remove.run(file);
+      removeSections.run(file);
       const doc = findDoc.get(file);
       if (!doc) continue;
       dropSearch.run(doc.id);
@@ -192,6 +199,14 @@ function locate({ target }) {
     ORDER BY length(path), path LIMIT 8`).all(`${clean}.md`, `%/${escaped}.md`).map(row => row.path);
 }
 
+function sectionsAfter(after = "") {
+  const pageSize = 64;
+  const rows = db.prepare("SELECT path, sections FROM study_sections WHERE path > ? ORDER BY path LIMIT ?").all(after, pageSize + 1);
+  const more = rows.length > pageSize;
+  if (more) rows.pop();
+  return { notes: rows.map(row => ({ note: row.path, sections: JSON.parse(row.sections) })), next: more ? rows.at(-1).path : null };
+}
+
 function close() {
   db?.close();
   db = null;
@@ -205,6 +220,8 @@ const operations = {
   magnets: ({ magnets }) => putMagnets(magnets),
   map: () => map(),
   find: ({ query, limit }) => find(query, limit),
+  "study-sections": ({ after }) => sectionsAfter(after),
+  "study-cards": ({ text, now }) => cockpitCards(parseStudyText(text), now),
   locate: ({ target }) => locate({ target }),
   file: ({ path: pathName }) => file(pathName),
   snapshot: () => snapshot(),

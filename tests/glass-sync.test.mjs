@@ -29,6 +29,7 @@ const watcher = async () => ({ close() {} });
 async function open(environment) {
   const service = await new GlassService({ root: environment.vault, appData: environment.data, device: "test-device" }).open();
   const sync = new GlassSync({ service, cacheDir: environment.cache, appData: environment.data, watcherFactory: watcher });
+  service.sync = sync;
   await sync.start();
   await sync.whenIdle();
   return { service, sync };
@@ -68,6 +69,37 @@ test("indexing and scan leave the vault byte-for-byte identical and add no glass
     assert.ok(!await readdir(path.join(environment.vault, ".omarkie")).catch(() => null));
   } finally { await sync.close(); await service.close(); }
   assert.deepEqual(await contents(environment), before);
+});
+
+test("cockpit pages cover unopened notes and update with unclaimed file changes", async () => {
+  const environment = await fixture(Object.fromEntries(Array.from({ length: 65 }, (_, i) => [
+    `note-${String(i).padStart(2, "0")}.md`, `# Note ${i}\n\nBody.\n`,
+  ])));
+  const { service, sync } = await open(environment);
+  const page = (after = "") => service.request({ action: "study-sections", after });
+  try {
+    assert.deepEqual(await service.request({ action: "study-cards" }), { due: [], weak: [], nextDue: null });
+    const first = await page(), second = await page(first.next);
+    assert.deepEqual(first.notes[0], { note: "note-00.md", sections: [{ key: "note0#0", text: "Note 0", line: 1 }] });
+    assert.equal(first.notes.length, 64);
+    assert.deepEqual(second.notes.map(row => row.note), ["note-64.md"]);
+    assert.equal(second.next, null);
+    const revision = sync.status().studyRevision;
+    await writeFile(path.join(environment.vault, "note-00.md"), "Prelude.\n\n## Changed\n");
+    await rename(path.join(environment.vault, "note-64.md"), path.join(environment.vault, "new.md"));
+    await sync.handleBatch([{ type: "update", path: "note-00.md" }, { type: "delete", path: "note-64.md" }, { type: "create", path: "new.md" }]);
+    await sync.whenIdle();
+    assert.ok(sync.status().studyRevision > revision);
+    const updated = await page();
+    assert.deepEqual(updated.notes.slice(0, 2).map(row => [row.note, row.sections.map(section => section.key)]),
+      [["new.md", ["note64#0"]], ["note-00.md", ["opening", "changed#0"]]]);
+    assert.equal((await page(updated.next)).notes[0].note, "note-63.md");
+    assert.ok(!await readdir(path.join(environment.vault, ".omarkie")).catch(() => null));
+    const { card } = await service.request({ action: "srs-card", note: "new.md", magnet: "route", front: "Where next?", back: "Waypoint" });
+    await sync.whenIdle();
+    assert.deepEqual((await service.request({ action: "study-cards" })).due.map(row => [row.id, row.note]), [[card.id, "new.md"]]);
+    assert.equal(await readFile(path.join(environment.vault, "new.md"), "utf8"), "# Note 64\n\nBody.\n");
+  } finally { await sync.close(); await service.close(); }
 });
 
 test("a 500-note folder rename while open is one line and every magnet follows", async () => {

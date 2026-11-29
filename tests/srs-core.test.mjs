@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  cardId, cardView, dueStudyCards, emptySchedule, filterExamItems, normalizeGrade, noteRecall, parseStudyText, previewGrade, studySummary,
+  cardId, cardView, cockpitCards, dueStudyCards, emptySchedule, filterExamItems, normalizeGrade, noteRecall, parseStudyText, previewGrade, studySummary,
 } from "../shared/srs-core.mjs";
 
 const at = Date.parse("2026-11-25T09:00:00.000Z");
@@ -92,4 +92,18 @@ test("note recall counts Again answers and lapses per card of that note only, sk
   assert.deepEqual(rest, []);
   assert.deepEqual({ ...recall }, { id: card.id, magnet: "l-1", front: card.front, back: card.back, source: "label", lapses: 1, again: 1, last: "again", at: day(10) });
   assert.deepEqual(noteRecall(state, "missing"), []);
+});
+
+test("cockpit queues the exact FSRS due boundary and ignores practice misses", () => {
+  const newCard = { ...card, id: "fresh", magnet: "menu", noteId: "note2", note: "atlas.md" };
+  const records = [{ op: "card", ...card }, { op: "card", ...newCard },
+    { op: "review", id: card.id, rating: "again", at: new Date(at).toISOString() },
+    { op: "review", id: newCard.id, rating: "again", at: new Date(at).toISOString(), preview: true }];
+  const parsed = study(records), first = cockpitCards(parsed, at);
+  const boundary = Date.parse(cardView(card, parsed.reviews, at).due);
+  assert.equal(first.nextDue, boundary);
+  assert.deepEqual(first.weak.map(row => [row.note, row.weight]), [[card.note, 1]]);
+  assert.deepEqual(first.due, [{ id: newCard.id, noteId: newCard.noteId, note: newCard.note, front: newCard.front, at: Date.parse(newCard.created) }]);
+  assert.deepEqual(cockpitCards(parsed, boundary).due.map(row => row.id), dueStudyCards(parsed, boundary).map(row => row.id));
+  assert.equal(cockpitCards(parsed, boundary).nextDue, null);
 });

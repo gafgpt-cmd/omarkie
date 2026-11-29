@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, type KeyboardEvent as Reac
 import { createPortal } from "react-dom";
 import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
+import "./study-review.css";
 
 const grades = ["again", "hard", "good", "easy"] as const;
 

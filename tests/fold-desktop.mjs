@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Shared driver for the Fold view desktop tests: a vault of `notes`, the first one active.
 export async function launch(language, notes, { preferences } = {}) {
-  const home = await mkdtemp(path.join(os.tmpdir(), `omarkie-fold-${language}-`)), folder = path.join(home, "vault");
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-fold-${language}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
   for (const [name, content] of Object.entries(notes)) {
