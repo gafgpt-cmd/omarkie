@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-verify-desktop.mjs",
+  "seconds": 26
+}

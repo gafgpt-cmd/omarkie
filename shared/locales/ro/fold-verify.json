@@ -1,0 +1,15 @@
+{
+  "Verify this sheet": "Verifică această fișă",
+  "Choose an allowed agent for Estudio to check published sources.": "Alege pentru Studiu un agent autorizat să consulte surse publicate.",
+  "Sends numeric cells and their context to {{destination}}.": "Trimite celulele numerice și contextul lor către {{destination}}.",
+  "Checking numbers against published sources…": "Se verifică valorile în surse publicate…",
+  "Cancel check": "Anulează verificarea",
+  "AI source check: {{supported}} supported · {{unverified}} unverified": "Verificare cu IA: {{supported}} susținute · {{unverified}} neverificate",
+  "No numeric claims to check": "Nu sunt valori de verificat",
+  "AI reports support": "Susținut conform IA",
+  "Unverified": "Neverificat",
+  "Published sources reported by AI": "Surse publicate raportate de IA",
+  "The study sheet changed. Update it, then check again.": "Fișa de studiu s-a modificat. Actualizeaz-o și verifică din nou.",
+  "No agent picked up the check. Start it with omarkie-axi fold poll --wait.": "Niciun agent nu a preluat verificarea. Pornește-l cu omarkie-axi fold poll --wait.",
+  "The agent did not finish checking the sheet. Try again.": "Agentul nu a terminat verificarea fișei. Încearcă din nou."
+}

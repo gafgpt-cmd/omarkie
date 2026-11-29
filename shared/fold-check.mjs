@@ -650,7 +650,7 @@ function verbalDirection(text, start, unit, high) {
   return { direction, start: at };
 }
 
-function extractNumbers(source, { includeSpelled = false } = {}) {
+export function extractNumbers(source, { includeSpelled = false } = {}) {
   const src = numberSource(source);
   const text = src.text;
   const tokens = [];

@@ -1163,7 +1163,7 @@ app
         }
       });
     // Fold routes (design §4.1): the route, egress and never-online checks run in main, never in the renderer.
-    for (const name of ["get", "run", "cancel", "ask"])
+    for (const name of ["get", "run", "cancel", "ask", "verify"])
       ipcMain.handle(`fold:${name}`, async (event, request) => {
         if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) return { ok: false, error: t("来源无效。") };
         try {

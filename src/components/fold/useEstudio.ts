@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { SheetVerificationCell } from "../../../shared/fold-verify.mjs";
 import { host } from "../../host";
 import type { Preferences } from "../../preferences";
 import type { FoldState } from "../../types";
 
 const slot = "estudio";
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
+
+type Verification = {
+  revision: string;
+  busy: boolean;
+  cells?: SheetVerificationCell[];
+  error?: string;
+};
 
 export interface EstudioState {
   state: FoldState | null;
@@ -13,13 +21,19 @@ export interface EstudioState {
   supported: boolean;
   run(): Promise<void>;
   cancel(): Promise<void>;
+  verification: Verification | null;
+  verify(): Promise<void>;
+  cancelVerification(): void;
 }
 
-export function useEstudio(note: string, savedContent: string, preferences: Preferences): EstudioState {
+export function useEstudio(note: string, savedContent: string, preferences: Preferences, saved: boolean, vault: string | null): EstudioState {
   const connection = useRef<{ noteId: string | null; load(): void } | null>(null);
   const [state, setState] = useState<FoldState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [check, setCheck] = useState<Verification | null>(null);
+  const checking = useRef<string | null>(null);
+  const revision = saved ? state?.sheetRevision : null;
   const supported = !!(note && host.foldGet && host.foldRun);
   useEffect(() => {
     setState(null);
@@ -45,10 +59,44 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
       current.load();
     });
     return () => { connection.current = null; unsubscribe?.(); };
-  }, [supported, note]);
+  }, [supported, note, vault]);
   useEffect(() => {
     connection.current?.load();
-  }, [supported, note, savedContent, preferences]);
+  }, [supported, note, vault, savedContent, preferences]);
+
+  useLayoutEffect(() => {
+    setCheck(null);
+    return () => {
+      const id = checking.current;
+      checking.current = null;
+      if (id) void host.foldVerify?.({ id, action: "cancel" }).catch(() => {});
+    };
+  }, [note, vault, savedContent, revision]);
+
+  async function verify() {
+    if (!host.foldVerify || !revision || state?.verificationUnavailable || checking.current) return;
+    const id = crypto.randomUUID(), old = check?.revision === revision ? check.cells : undefined;
+    checking.current = id;
+    setCheck({ revision, busy: true, cells: old });
+    try {
+      const result = await host.foldVerify({ id, note, revision });
+      if (checking.current === id && "cells" in result && result.revision === revision)
+        setCheck({ revision, busy: false, cells: result.cells });
+    } catch (error) {
+      if (checking.current === id) {
+        setCheck({ revision, busy: false, cells: old, error: message(error) });
+        connection.current?.load();
+      }
+    } finally { if (checking.current === id) checking.current = null; }
+  }
+
+  function cancelVerification() {
+    const id = checking.current;
+    if (!id) return;
+    checking.current = null;
+    setCheck(current => current && { ...current, busy: false });
+    void host.foldVerify?.({ id, action: "cancel" }).catch(() => {});
+  }
 
   async function run() {
     const current = connection.current;
@@ -73,5 +121,6 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
     finally { if (connection.current === current) current.load(); }
   }
 
-  return { state, busy: busy || !!state?.running, error, supported, run, cancel };
+  return { state, busy: busy || !!state?.running, error, supported, run, cancel, verify, cancelVerification,
+    verification: check && check.revision === revision ? check : null };
 }

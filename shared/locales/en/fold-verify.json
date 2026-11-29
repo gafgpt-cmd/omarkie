@@ -1,0 +1,15 @@
+{
+  "Verify this sheet": "Verify this sheet",
+  "Choose an allowed agent for Estudio to check published sources.": "Choose an allowed agent for Estudio to check published sources.",
+  "Sends numeric cells and their context to {{destination}}.": "Sends numeric cells and their context to {{destination}}.",
+  "Checking numbers against published sources…": "Checking numbers against published sources…",
+  "Cancel check": "Cancel check",
+  "AI source check: {{supported}} supported · {{unverified}} unverified": "AI source check: {{supported}} supported · {{unverified}} unverified",
+  "No numeric claims to check": "No numeric claims to check",
+  "AI reports support": "AI reports support",
+  "Unverified": "Unverified",
+  "Published sources reported by AI": "Published sources reported by AI",
+  "The study sheet changed. Update it, then check again.": "The study sheet changed. Update it, then check again.",
+  "No agent picked up the check. Start it with omarkie-axi fold poll --wait.": "No agent picked up the check. Start it with omarkie-axi fold poll --wait.",
+  "The agent did not finish checking the sheet. Try again.": "The agent did not finish checking the sheet. Try again."
+}
