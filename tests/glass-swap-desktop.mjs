@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g22-"));
@@ -73,7 +73,7 @@ try {
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
 
@@ -87,7 +87,7 @@ try {
       await page.keyboard.press("Escape");
     }
     await rich.click({ position: { x: 4, y: 4 } });
-    if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+    await openGlassFromSaved(page);
     await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 });
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   }

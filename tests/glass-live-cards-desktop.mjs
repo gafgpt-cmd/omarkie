@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 // Synthetic dosing only; no real protocol, drug or dose table is involved.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g16-"));
@@ -80,7 +80,7 @@ async function openGlass(page, name = heading) {
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   return rich;

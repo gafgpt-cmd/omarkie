@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 // Slow Glass replies must not erase tracing sheets added meanwhile:
 // 1. an image add echo landing after sheets were added; 2. a focus reload queued between two sheet saves.
@@ -56,7 +56,7 @@ try {
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
 

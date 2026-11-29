@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-landmarks-"));
@@ -103,10 +103,6 @@ async function open() {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
   }
-  async function pressG() {
-    await rich.click({ position: { x: 4, y: 4 } });
-    await page.keyboard.press("g");
-  }
   await resize(1440);
   if (process.platform === "linux") await display("Learning mode", true);
   else {
@@ -115,8 +111,8 @@ async function open() {
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
-  const persistedGlass = await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true);
-  if (!persistedGlass) await pressG();
+  await rich.click({ position: { x: 4, y: 4 } });
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   return { app, page, rich, errors };
 }
