@@ -82,7 +82,7 @@ try {
   await dialog.getByRole("button", { name: "OKF", exact: true }).click();
   await application.evaluate(({ dialog }, directory) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [directory] }); }, output);
   await dialog.getByRole("button", { name: "Export copied OKF bundle", exact: true }).click(); await expect(dialog.getByText(/Copied bundle exported:/)).toBeVisible(); await page.screenshot({ path: path.join(qa, "writing-export.png") });
-  await close(); await page.getByRole("button", { name: "mixed.md", exact: true }).click();
+  await close(); await page.getByRole("button", { name: "mixed.md", exact: true }).click(); await expect(rich.getByRole("heading", { name: "Mixed", exact: true })).toBeVisible();
   await menu("Properties…"); await dialog.getByRole("button", { name: "Preview property change", exact: true }).click(); await dialog.getByRole("button", { name: "Apply previewed changes", exact: true }).click();
   await expect(dialog.getByText("Changes applied to drafts", { exact: true })).toBeVisible(); await close();
   const mixedPath = path.join(vault, "mixed.md"), mixedBody = mixedSource.slice(mixedSource.indexOf("\r\n---\r\n") + 7);
@@ -93,7 +93,7 @@ try {
   await page.screenshot({ path: path.join(qa, "mixed-properties.png") });
   await rich.click(); await page.keyboard.press("ControlOrMeta+z"); await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => readFile(mixedPath, "utf8"), { timeout: 20000 }).toBe(mixedSource);
-  await page.getByRole("button", { name: "cyclic.md", exact: true }).click(); await menu("Properties…");
+  await page.getByRole("button", { name: "cyclic.md", exact: true }).click(); await expect(rich.getByRole("heading", { name: "Cyclic", exact: true })).toBeVisible(); await menu("Properties…");
   await expect(dialog.getByText("Edit this YAML alias in source mode.", { exact: true })).toBeVisible();
   assert.equal(await readFile(path.join(vault, "cyclic.md"), "utf8"), cyclicSource);
   await close();
