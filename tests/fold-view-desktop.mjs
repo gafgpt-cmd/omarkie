@@ -136,6 +136,8 @@ try {
   await expect.poll(() => page.locator(".document-editor:not([hidden]) .rich-scroller").evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   await openFold(page, t);
   await expect(view).toHaveAttribute("data-stop", "key");
+  // Opening paints its rails and glides them in; let that land so only the next stop's motion is watched.
+  await settle(page);
 
   // Reduced motion: no word travels; the page only fades.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -193,6 +195,9 @@ try {
   await page.evaluate(() => performance.clearMeasures("omarkie:fold-commit"));
   const centre = async stop => { const box = await page.locator(`.fold-stop[data-stop='${stop}']`).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
   const [x0, y] = await centre("key"), [xm] = await centre("takeaway"), [x1] = await centre("topic");
+  // Role queries and failed expect polls (an aria snapshot of the page) walk every token: the gate times the page's
+  // tasks, so the region resolves before the trace and the release waits with waitForFunction.
+  const region = await view.elementHandle();
   await watchWork(page);
   await page.evaluate(() => {
     window.__gaps = []; window.__frames = true;
@@ -211,7 +216,7 @@ try {
   assert.ok(mid.moved > 0 && mid.faded > 0, `mid-scrub survivors move and dropped words fade: ${JSON.stringify(mid)}`);
   for (let step = 1; step <= 30; step++) { await page.mouse.move((x0 + xm) / 2 + (x1 - (x0 + xm) / 2) * step / 30, y); await cost(); }
   await page.mouse.up();
-  await expect(view).toHaveAttribute("data-stop", "topic");
+  await page.waitForFunction(element => element.dataset.stop === "topic", region);
   const gaps = await page.evaluate(() => { window.__frames = false; return window.__gaps.slice(1); });
   const work = await readWork(page);
   assertFrameCadence(gaps, "fold scrub");
