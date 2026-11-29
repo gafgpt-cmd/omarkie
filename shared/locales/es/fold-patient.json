@@ -1,0 +1,21 @@
+{
+  "Patient handout": "Hoja para el paciente",
+  "Patient handout · P": "Hoja para el paciente · P",
+  "What you need to know": "Qué debe saber",
+  "What to expect": "Qué puede esperar",
+  "Home care": "Cuidados en casa",
+  "Medicines": "Medicamentos",
+  "When to get help": "Cuándo pedir ayuda",
+  "Contact and follow-up": "Contacto y seguimiento",
+  "Local draft. Check the original, add missing instructions, and remove private details before sharing.": "Borrador local. Revise la nota original, añada las indicaciones que falten y quite los datos privados antes de compartirlo.",
+  "The note changed. Rebuild the draft from the current note before sharing.": "La nota ha cambiado. Genere un borrador con la nota actual antes de compartirlo.",
+  "Replace draft from note": "Reemplazar borrador con la nota",
+  "View original note": "Ver nota original",
+  "No matching sections. Use the original note to fill in the handout.": "No se han encontrado secciones para esta hoja. Use la nota original para completarla.",
+  "Preview handout": "Vista previa de la hoja",
+  "Edit handout": "Editar hoja",
+  "I checked the wording, instructions, and private details.": "He revisado el texto, las indicaciones y los datos privados.",
+  "Save printable handout": "Guardar hoja para imprimir",
+  "Handout saved as printable HTML.": "Hoja guardada en HTML para imprimir.",
+  "Could not save the handout. Try again.": "No se ha podido guardar la hoja. Inténtelo de nuevo."
+}

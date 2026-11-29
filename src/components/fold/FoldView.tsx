@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Brain, GripVertical, Square, Volume2 } from "lucide-react";
+import { Brain, FileText, GripVertical, Square, Volume2 } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
 import { unitKeys } from "../../../shared/fold-personal.mjs";
@@ -30,6 +30,7 @@ import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type Ed
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
 import { FoldGrowth, type GrowthScrub, type GrowthView } from "./FoldGrowth";
+import { FoldPatient } from "./FoldPatient";
 import { FoldRecall } from "./FoldRecall";
 import type { FoldGrowth as GrowthData, FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
@@ -145,6 +146,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const [hint, setHint] = useState(true), [stripOpen, setStripOpen] = useState(false);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
   const recallButton = useRef<HTMLButtonElement>(null);
+  const [patient, setPatient] = useState(false), patientButton = useRef<HTMLButtonElement>(null);
+  const openPatient = () => { player.current?.pause(); setPatient(true); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
   const showStrip = !short && (groups.length > 0 || feed.uncarded > 0 || signals);
@@ -913,6 +916,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if (key === "Enter" && !event.shiftKey && unit && target === unit.root) togglePeek(unit);
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut && !growth) selectLine(unit);
     else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
+    else if ((key === "p" || key === "P") && !edition && !choosing && !target.closest("input,textarea,select,button")) openPatient();
     else if (key === "?" && !estudioShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
     else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle])")) toggleCut();
     else if ((key === "t" || key === "T") && !edition && !estudioShown && !target.closest("button")) void toggleGrowth();
@@ -995,6 +999,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       recall={!edition && !choosing && !short && <button ref={recallButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
         aria-label={t("Memory fold")} title={t("Memory fold")} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
         <Brain size={15} aria-hidden="true" /><span>{t("Memory fold")}</span></button>}
+      patient={!edition && !choosing && <button ref={patientButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
+        aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
+        <FileText size={15} aria-hidden="true" /><span>{t("Patient handout")}</span></button>}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         if (!edition) engine.current?.release();
@@ -1007,6 +1014,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
+    {patient && <FoldPatient content={content} units={units}
+      close={() => { setPatient(false); requestAnimationFrame(() => patientButton.current?.focus({ preventScroll: true })); }} />}
     {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} onPlay={event => {
       if (!event.currentTarget.paused) stopKeySpeech.current?.();
     }} />}

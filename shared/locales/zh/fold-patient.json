@@ -1,0 +1,21 @@
+{
+  "Patient handout": "患者须知",
+  "Patient handout · P": "患者须知 · P",
+  "What you need to know": "您需要了解的情况",
+  "What to expect": "恢复期间会怎样",
+  "Home care": "居家护理",
+  "Medicines": "用药",
+  "When to get help": "何时求助",
+  "Contact and follow-up": "联系方式和复诊",
+  "Local draft. Check the original, add missing instructions, and remove private details before sharing.": "本地草稿。共享前请核对原笔记、补全缺少的说明，并删除隐私信息。",
+  "The note changed. Rebuild the draft from the current note before sharing.": "笔记已更改。共享前请根据当前笔记重新生成草稿。",
+  "Replace draft from note": "用当前笔记替换草稿",
+  "View original note": "查看原笔记",
+  "No matching sections. Use the original note to fill in the handout.": "没有找到匹配的小节。请参照原笔记填写患者须知。",
+  "Preview handout": "预览患者须知",
+  "Edit handout": "编辑患者须知",
+  "I checked the wording, instructions, and private details.": "我已核对措辞、说明和隐私信息。",
+  "Save printable handout": "保存可打印的患者须知",
+  "Handout saved as printable HTML.": "已将患者须知保存为可打印的 HTML。",
+  "Could not save the handout. Try again.": "未能保存患者须知，请重试。"
+}
