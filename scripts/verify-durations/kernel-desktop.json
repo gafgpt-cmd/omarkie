@@ -1,0 +1,4 @@
+{
+  "command": "node tests/kernel-desktop.mjs",
+  "seconds": 4
+}

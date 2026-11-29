@@ -1,0 +1,4 @@
+{
+  "command": "node tests/alignment-desktop.mjs",
+  "seconds": 5
+}

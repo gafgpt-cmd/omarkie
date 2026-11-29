@@ -1,0 +1,4 @@
+{
+  "command": "node tests/learning-locales-desktop.mjs",
+  "seconds": 29
+}

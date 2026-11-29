@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-live-cards-desktop.mjs",
+  "seconds": 18
+}

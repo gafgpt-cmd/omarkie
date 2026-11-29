@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-strip-desktop.mjs",
+  "seconds": 13
+}

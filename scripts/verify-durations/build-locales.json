@@ -1,0 +1,4 @@
+{
+  "command": "node scripts/locales.mjs",
+  "seconds": 1
+}

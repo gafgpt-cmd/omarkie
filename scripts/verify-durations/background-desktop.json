@@ -1,0 +1,4 @@
+{
+  "command": "node tests/background-desktop.mjs",
+  "seconds": 6
+}

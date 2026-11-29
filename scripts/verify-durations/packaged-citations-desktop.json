@@ -1,0 +1,4 @@
+{
+  "command": "node tests/packaged-citations-desktop.mjs",
+  "seconds": 4
+}

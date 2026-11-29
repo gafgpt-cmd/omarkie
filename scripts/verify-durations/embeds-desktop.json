@@ -1,0 +1,4 @@
+{
+  "command": "node tests/embeds-desktop.mjs",
+  "seconds": 2
+}

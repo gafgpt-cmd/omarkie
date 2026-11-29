@@ -1,0 +1,4 @@
+{
+  "command": "node tests/folder-sync-desktop.mjs",
+  "seconds": 17
+}

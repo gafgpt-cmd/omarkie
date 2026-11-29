@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   checks-shard:
-    # verify split into balanced shards (scripts/verify-durations.json); `checks` below is the required check.
+    # Per-suite manifests/weights in scripts/verify-durations/; `checks` is the required check.
     # Runner per shard: repository variable CI_SHARD_RUNS_ON, a JSON object of shard number -> runs-on
     # (e.g. {"1":"ubuntu-22.04"}); a shard it does not name takes the ci-router route CI_ROUTE_M.
     strategy:

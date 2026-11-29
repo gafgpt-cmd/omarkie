@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-bridge-retry-desktop.mjs",
+  "seconds": 4
+}

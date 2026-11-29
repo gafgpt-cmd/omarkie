@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-visual-desktop.mjs",
+  "seconds": 11
+}

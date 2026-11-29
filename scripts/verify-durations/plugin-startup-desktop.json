@@ -1,0 +1,4 @@
+{
+  "command": "node tests/plugin-startup-desktop.mjs",
+  "seconds": 7
+}

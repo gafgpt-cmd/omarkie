@@ -1,0 +1,4 @@
+{
+  "command": "node tests/learning-images-desktop.mjs",
+  "seconds": 5
+}

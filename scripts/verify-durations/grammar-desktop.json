@@ -1,0 +1,4 @@
+{
+  "command": "node tests/grammar-desktop.mjs",
+  "seconds": 3
+}

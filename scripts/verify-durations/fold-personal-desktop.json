@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-personal-desktop.mjs",
+  "seconds": 24
+}

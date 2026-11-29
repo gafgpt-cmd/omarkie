@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-lecture-desktop.mjs",
+  "seconds": 31
+}

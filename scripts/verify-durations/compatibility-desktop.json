@@ -1,0 +1,4 @@
+{
+  "command": "node tests/compatibility-desktop.mjs",
+  "seconds": 12
+}

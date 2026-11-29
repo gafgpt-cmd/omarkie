@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-images-desktop.mjs",
+  "seconds": 22
+}

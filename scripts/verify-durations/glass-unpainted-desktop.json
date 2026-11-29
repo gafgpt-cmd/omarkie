@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-unpainted-desktop.mjs",
+  "seconds": 1
+}

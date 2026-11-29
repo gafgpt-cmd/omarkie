@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-evidence-desktop.mjs",
+  "seconds": 20
+}
