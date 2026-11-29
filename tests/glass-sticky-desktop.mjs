@@ -237,11 +237,12 @@ try {
   assert.equal(moved.x, journal.magnets[0].fields.x + 80);
   assert.equal(moved.y, journal.magnets[0].fields.y + 40);
 
-  // Stretch: the right grip resizes the paper and the journal keeps the size.
+  // Stretch: the right grip resizes the paper and the journal keeps the size. The journal stores whole
+  // pixels while the painted box can be subpixel, so the journal is compared with its own earlier width.
   const before = await paper.boundingBox();
   await drag(page, paper.locator(".glass-note-grip-right"), 64, 0);
   await expect.poll(async () => Math.round((await paper.boundingBox()).width - before.width)).toBe(64);
-  assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).w, before.width + 64);
+  await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId)).w).toBe(moved.w + 64);
 
   // Delete goes to the glass trash; undo brings it back.
   await paper.getByRole("button", { name: "Move note to trash", exact: true }).click();
