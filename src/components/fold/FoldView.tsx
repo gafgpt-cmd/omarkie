@@ -87,7 +87,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   start: FoldStart;
   leave(line: number, focused: boolean): void;
   // Open the source in the editor with this line at viewport y.
-  reveal(line: number, y: number): void;
+  reveal(line: number, y: number, estudioCase?: FoldStart["estudioCase"]): void;
   // Study marks and Glass magnets, projected here, never copied; writes go through the publisher.
   marks: FoldMarks;
   // Vault-relative path ("" while unsaved): the way back a dragged line carries, with the title.
@@ -127,6 +127,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // The edition view folds only what changed, so even a short note has stops there.
   const estudio = useEstudio(note, savedContent, preferences), sheet = estudio.state?.fold?.estudio ?? null;
   const estudioShown = stop === "estudio" && !edition && !short, localLast = STOPS.length - 1;
+  const caseResume = useRef(start.estudioCase);
+  useLayoutEffect(() => { if (estudioShown) caseResume.current = undefined; }, [estudioShown]);
   const estudioAvailable = !edition && !short && (estudioShown || signals || !!(sheet || estudio.state?.route.ready || estudio.busy));
   const studyRoute = estudio.state?.route;
   const estudioReason = !estudio.supported ? t("Save the note to write a study sheet")
@@ -903,6 +905,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread} />}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
       note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal}
+      resumeCase={caseResume.current}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
