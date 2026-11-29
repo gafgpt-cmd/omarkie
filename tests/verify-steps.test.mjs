@@ -25,8 +25,10 @@ test("suite manifests retain their measured weights and include build/unit steps
   assert.equal(seconds["node tests/menu-file-desktop.mjs"], 210);
 });
 
-test("the 10 CI shards (ci.yml matrix) each stay within 3.5 measured minutes", () => {
-  for (const shard of shardPlan(all, 10, seconds)) assert.ok(shard.seconds <= 210, `${shard.seconds} s: ${shard.steps.join(", ")}`);
+test("the CI shards (ci.yml matrix) each stay within 3.5 measured minutes", () => {
+  const matrix = /^ +shard: \[([\d, ]+)\]$/m.exec(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  assert.ok(matrix, "ci.yml shard matrix");
+  for (const shard of shardPlan(all, matrix[1].split(",").length, seconds)) assert.ok(shard.seconds <= 210, `${shard.seconds} s: ${shard.steps.join(", ")}`);
 });
 
 test("a step missing from the measured durations still lands in exactly one shard", () => {
