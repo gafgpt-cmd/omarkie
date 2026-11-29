@@ -1767,6 +1767,8 @@
   "Fold level": "Nivel de pliere",
   "Too short to fold": "Prea scurtă pentru pliere",
   "Export {{level}} as Markdown": "Exportă {{level}} ca Markdown",
+  "Export {{level}} as Marp slides": "Exportă {{level}} ca diapozitive Marp",
+  "Marp slides exported.": "Diapozitivele Marp au fost exportate.",
   "This note is not UTF-8; export leaves it untouched.": "Această notă nu este în format UTF-8; exportul nu o modifică.",
   "Too short to fold.": "Prea scurtă pentru pliere.",
   "No cached Estudio facts for this note.": "Nu există informații de studiu salvate pentru această notă.",

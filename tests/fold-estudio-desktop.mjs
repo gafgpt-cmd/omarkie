@@ -69,6 +69,11 @@ const origin = `http://127.0.0.1:${server.address().port}/v1`;
 const evidenceDir = process.env.OMARKIE_QA_DIR;
 if (evidenceDir) await mkdir(evidenceDir, { recursive: true });
 const capture = evidenceDir && shooter(evidenceDir, evidenceDir);
+const slidesDir = process.env.OMARKIE_SLIDES_QA_DIR;
+if (slidesDir) await mkdir(slidesDir, { recursive: true });
+const captureSlides = slidesDir && ((page, name) => page.locator(".fold-view").screenshot({
+  path: path.join(slidesDir, `${name}.png`), animations: "disabled",
+}));
 
 try {
   for (const [language, d] of Object.entries(examples)) {
@@ -104,7 +109,17 @@ try {
       await expect(study).toBeFocused();
       assert.equal(requests.length, before, "opening Estudio must not call the model");
       const exportButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Markdown", { level: t("Estudio") }), exact: true });
+      const slidesButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Marp slides", { level: t("Estudio") }), exact: true });
       await expect(exportButton).toBeDisabled();
+      await expect(slidesButton).toBeDisabled();
+      if (captureSlides && (language === "en" || language === "es")) {
+        await zoom(app, page, 1);
+        for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
+          await theme(page, t, name);
+          await captureSlides(page, `om140-${language}-${shade}-estudio-empty`);
+        }
+        await zoom(app, page, 2);
+      }
       const write = study.getByRole("button", { name: d.write, exact: true });
       await onScreen(write);
       await write.press("Enter");
@@ -119,6 +134,7 @@ try {
       await expect(table).toBeVisible();
       await expect(study.locator(".fold-estudio-lead").getByRole("img", { name: t("高亮"), exact: true })).toBeVisible();
       const call = { slot: "estudio", outLang: language };
+      await expect(slidesButton).toBeEnabled();
       assert.deepEqual(requests.slice(before), [call, call], "only explicit retry calls after a disconnect");
       await onScreen(study.getByRole("button", { name: d.wide, exact: true }));
       await audit?.("Grounded Estudio at 200%");
@@ -201,6 +217,24 @@ try {
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("{{format}} 已导出。", { format: "Markdown" }) })).toBeVisible();
       const markdown = await readFile(exported, "utf8");
       assert.ok(markdown.includes(d.lead) && markdown.includes("```mermaid"));
+      if (language === "en" || language === "es") {
+        for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
+          await theme(page, t, name);
+          await slidesButton.focus();
+          await captureSlides?.(page, `om140-${language}-${shade}-estudio-ready`);
+          const file = path.join(path.dirname(exported), `estudio-${shade}.marp.md`);
+          await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, file);
+          await page.context().setOffline(true);
+          await slidesButton.press("Enter");
+          await expect(fold(page, t).getByRole("status").filter({ hasText: t("Marp slides exported.") })).toBeVisible();
+          await expect(slidesButton).toBeEnabled();
+          const slides = await readFile(file, "utf8");
+          assert.match(slides, /footer: 'AI · Estudio'/);
+          assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes("## Evidence") && slides.includes(d.lead));
+          await captureSlides?.(page, `om140-${language}-${shade}-estudio-saved`);
+          await page.context().setOffline(false);
+        }
+      }
       assert.equal(requests.length, before + 2, "export does not regenerate the sheet");
       await cell.press("Shift+Enter");
       await expect(study).toHaveCount(0);

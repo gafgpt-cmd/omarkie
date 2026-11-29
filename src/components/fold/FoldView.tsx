@@ -758,12 +758,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     unit.root.scrollIntoView({ block: "center" });
   }
   useEffect(() => { if (deck) section.current?.querySelector<HTMLElement>(".fold-deck-pop button")?.focus(); }, [deck]);
-  async function exportStop() {
+  const exportLevel = estudioShown ? "estudio" : STOPS[index];
+  const exportDisabled = exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines);
+  async function exportStop(mode: "fold" | "slides") {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
     try {
-      const saved = await host.exportGlass({ note, mode: "fold", stop: estudioShown ? "estudio" : STOPS[index] });
-      if (saved) setNotice({ message: t("{{format}} 已导出。", { format: "Markdown" }) });
+      const saved = await host.exportGlass({ note, mode, stop: exportLevel });
+      if (saved) setNotice({ message: mode === "slides" ? t("Marp slides exported.") : t("{{format}} 已导出。", { format: "Markdown" }) });
     } catch (error) { setNotice({ message: t(failure(error)), error: true }); }
     finally { setExporting(false); }
   }
@@ -957,7 +959,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
       edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
-      exportFold={window.desktop?.exportGlass ? { disabled: exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines), run: () => void exportStop() } : undefined}
+      exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, run: () => void exportStop("fold") } : undefined}
+      exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
+        ? { disabled: exportDisabled || short, run: () => void exportStop("slides") } : undefined}
       recall={!edition && !choosing && !short && <button ref={recallButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
         aria-label={t("Memory fold")} title={t("Memory fold")} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
         <Brain size={15} aria-hidden="true" /><span>{t("Memory fold")}</span></button>}

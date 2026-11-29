@@ -909,6 +909,8 @@
   "Fold level": "折叠层级",
   "Too short to fold": "太短，无法折叠",
   "Export {{level}} as Markdown": "将{{level}}导出为 Markdown",
+  "Export {{level}} as Marp slides": "将{{level}}导出为 Marp 幻灯片",
+  "Marp slides exported.": "已导出 Marp 幻灯片。",
   "This note is not UTF-8; export leaves it untouched.": "此笔记未使用 UTF-8 编码，导出不会修改它。",
   "Too short to fold.": "笔记太短，无法折叠。",
   "No cached Estudio facts for this note.": "此笔记没有已保存的学习要点。",

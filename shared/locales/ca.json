@@ -1767,6 +1767,8 @@
   "Fold level": "Nivell de plec",
   "Too short to fold": "Massa curta per plegar",
   "Export {{level}} as Markdown": "Exporta {{level}} com a Markdown",
+  "Export {{level}} as Marp slides": "Exporta {{level}} com a diapositives Marp",
+  "Marp slides exported.": "S'han exportat les diapositives Marp.",
   "This note is not UTF-8; export leaves it untouched.": "Aquesta nota no està en UTF-8; l’exportació no la modifica.",
   "Too short to fold.": "Massa curta per plegar.",
   "No cached Estudio facts for this note.": "No hi ha punts clau d’Estudi desats per a aquesta nota.",

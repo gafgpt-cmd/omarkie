@@ -95,7 +95,7 @@ const specs = {
   "board open": ["--note <note.md> --magnet <id> [--vault <dir>]", "Ask the open Omarkie window to show a board."],
   glass: ["[--vault <dir>] [--on | --off]", "Read or set the Glass overlay state for a vault."],
   "glass shared": ["[--vault <dir>] [--on | --off]", "Read or set the other person's read-only glass layer for a vault."],
-  export: [`--note <note.md> --mode <page|flat|handout|cheatsheet|bundle|fold> --out <path> [--stop <${stopUsage}>] [--order <ids>] [--target <github|obsidian>] [--vault <dir>]`, "Export Glass or a Fold stop. --stop is required for mode fold. Fold writes a new Markdown file without personal marks."],
+  export: [`--note <note.md> --mode <page|flat|handout|cheatsheet|bundle|fold|slides> --out <path> [--stop <${stopUsage}>] [--order <ids>] [--target <github|obsidian>] [--vault <dir>]`, "Export Glass, Fold Markdown, or Marp slides without editing the note. Mode fold requires --stop; mode slides takes --stop key or estudio."],
   import: ["--bundle <folder> [--vault <dir>]", "Re-import a glass bundle folder; existing notes and journals are kept."],
   "element list": ["--note <note.md> [--kind <kind>] [--vault <dir>] [--full]", "List the page element boxes of a note: id, kind, line, heading path, source box."],
   "element show": ["<id> --note <note.md> [--vault <dir>] [--full]", "Show one element: kind, Markdown, heading path, landmarks and source box."],
@@ -394,11 +394,13 @@ export async function main(argv = process.argv.slice(2)) {
     if (command === "fold poll" && opts.agent !== undefined) requireArgument(["claude", "codex", "opencode"].includes(opts.agent), "--agent must be claude, codex or opencode.");
     if (command === "fold view" || command === "fold reply") requireArgument(/^[a-f0-9]{12}$/.test(args[0]), "A Fold job id is 12 hex characters, as `fold poll` prints it.");
     if (command === "fold reply") requireArgument((opts.file !== undefined) !== (opts.json !== undefined), "Supply either --file or --json.");
-    if (command === "fold show" || (command === "export" && opts.mode?.trim() === "fold")) {
+    if (command === "fold show" || (command === "export" && ["fold", "slides"].includes(opts.mode?.trim()))) {
       requireArgument(Boolean(opts.note?.trim()), "--note is required.");
-      requireArgument(isLevelId(opts.stop), `--stop must be one of ${LEVEL_IDS.join(", ")}.`);
+      if (command === "export" && opts.mode?.trim() === "slides") {
+        requireArgument(opts.stop === "key" || opts.stop === "estudio", "Slides require --stop key or estudio.");
+      } else requireArgument(isLevelId(opts.stop), `--stop must be one of ${LEVEL_IDS.join(", ")}.`);
       if (command === "export") requireArgument(opts.order === undefined && opts.target === undefined, "Fold export does not take --order or --target.");
-    } else if (command === "export") requireArgument(opts.stop === undefined, "--stop requires --mode fold.");
+    } else if (command === "export") requireArgument(opts.stop === undefined, "--stop requires --mode fold or slides.");
     const root = await folder(opts.vault, process.cwd());
     if (command === "fold show") {
       const { showFoldNote } = await import("./glass-export.mjs");
@@ -973,7 +975,7 @@ export async function main(argv = process.argv.slice(2)) {
       requireArgument(Boolean(opts.note?.trim()) && Boolean(opts.mode?.trim()) && Boolean(opts.out?.trim()), "--note, --mode and --out are required.");
       const { exportGlassNote } = await import("./glass-export.mjs");
       const mode = opts.mode.trim();
-      requireArgument(["page", "flat", "handout", "cheatsheet", "bundle", "fold"].includes(mode), "Unknown --mode.");
+      requireArgument(["page", "flat", "handout", "cheatsheet", "bundle", "fold", "slides"].includes(mode), "Unknown --mode.");
       const target = opts.target === "obsidian" ? "obsidian" : "github";
       const order = typeof opts.order === "string" ? opts.order.split(",").map(id => id.trim()).filter(Boolean) : [];
       const result = await exportGlassNote({ root, note: opts.note.trim(), mode, stop: opts.stop, out: path.resolve(opts.out.trim()), target, order });

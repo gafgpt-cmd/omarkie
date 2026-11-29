@@ -1765,6 +1765,8 @@
   "Fold level": "Nivel de pliegue",
   "Too short to fold": "Demasiado corta para plegar",
   "Export {{level}} as Markdown": "Exportar {{level}} como Markdown",
+  "Export {{level}} as Marp slides": "Exportar {{level}} como diapositivas Marp",
+  "Marp slides exported.": "Diapositivas Marp exportadas.",
   "This note is not UTF-8; export leaves it untouched.": "Esta nota no está en UTF-8; la exportación no la modifica.",
   "Too short to fold.": "Demasiado corta para plegar.",
   "No cached Estudio facts for this note.": "No hay puntos clave de Estudio guardados para esta nota.",
