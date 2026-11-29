@@ -83,7 +83,8 @@ export function parseStudyText(value) {
         || replacements[0]?.id !== original.id || new Set(replacements.map(card => card?.id)).size !== replacements.length
         || replacements.some((card, index) => !validStudyCard(card) || card.noteId !== original.noteId
           || card.source !== original.source || (index > 0 && cards.has(card.id)))) { invalid += 1; continue; }
-      for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0 });
+      for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0,
+        ...(card.id === original.id ? { preRescue: { front: original.front, back: original.back } } : {}) });
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);
       if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }

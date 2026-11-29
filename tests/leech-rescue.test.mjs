@@ -115,3 +115,18 @@ for (const kind of ["split", "rewrite", "mnemonic"]) test(`re-sent card and answ
   assert.equal(study.cards.size, result.cards.length);
   assert.equal(study.reviews.length, parseStudyText(journal).reviews.length + 1, "answer still grades; history retained");
 });
+
+test("an intentional source edit after rescue applies and keeps FSRS history", async t => {
+  const { service, card } = await fixture(t);
+  const preview = await service.request({ action: "srs-rescue", id: card.id });
+  await service.request({ action: "srs-rescue", id: card.id, kind: "rewrite", confirmed: true, version: preview.version, expectedVault: preview.vault });
+  const before = await service.readStudy(), edit = { front: "How do the gates really move?", back: "Upper gate turns clockwise" };
+  await service.request({ action: "srs-card", note: "gates.md", magnet: "gates", source: "estudio:paragraph-12345678:1234567890abcdef", ...edit });
+  const after = await service.readStudy(), kept = after.cards.get(card.id);
+  assert.deepEqual({ front: kept.front, back: kept.back }, edit);
+  assert.equal(kept.rescueLapses, 3);
+  assert.deepEqual(after.reviews, before.reviews);
+  const later = { front: "Gate motion?", back: "Upper clockwise" };
+  await service.request({ action: "srs-card", note: "gates.md", magnet: "gates", source: "estudio:paragraph-12345678:1234567890abcdef", ...later });
+  assert.equal((await service.readStudy()).cards.get(card.id).front, later.front, "edit is the new truth; later text applies");
+});
