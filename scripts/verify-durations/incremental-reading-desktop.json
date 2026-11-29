@@ -1,0 +1,4 @@
+{
+  "command": "node tests/incremental-reading-desktop.mjs",
+  "seconds": 3
+}
