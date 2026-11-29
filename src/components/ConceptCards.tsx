@@ -11,15 +11,20 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
   const [card, setCard] = useState<Card | null>(null);
   const callbacks = useRef({ open, error }); callbacks.current = { open, error };
   const popup = useRef<HTMLElement>(null);
-  const dismiss = useRef<() => void>(() => {});
+  const dismiss = useRef<(restore?: boolean) => void>(() => {});
   const keyboard = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => { if (card && keyboard.current) { popup.current?.focus(); keyboard.current = false; } }, [card]);
   useEffect(() => {
     let alive = true, revision = 0, current = "";
     let timer: number | undefined;
     let catalog: Promise<ConceptMatcher> | undefined;
     const cancel = () => { clearTimeout(timer); };
-    const close = () => { cancel(); revision++; current = ""; setCard(null); };
+    const close = (restore = false) => {
+      cancel(); revision++; current = ""; setCard(null);
+      const back = opener.current; opener.current = null;
+      if (restore) back?.focus();
+    };
     dismiss.current = close;
     setCard(null);
     function accepts(node: Node) {
@@ -42,6 +47,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
         const value = await host.glass!({ action: "concepts", term: match });
         if (!alive || turn !== revision || !value.definitions.length) return;
         current = match; keyboard.current = focus;
+        opener.current = focus && document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setCard({ term: match, ...value, x: Math.max(8, Math.min(x, innerWidth - 368)), y: Math.max(8, Math.min(y + 18, innerHeight - 320)) });
       } catch (failure) {
         catalog = undefined;
@@ -53,13 +59,13 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       cancel(); revision++;
       const range = document.caretRangeFromPoint(event.clientX, event.clientY);
       if (!range || !range.startContainer.parentElement?.closest(".rich-document, .cm-content, .fold-view, .clean-layer")) {
-        timer = window.setTimeout(close, 220); return;
+        timer = window.setTimeout(() => close(), 220); return;
       }
       timer = window.setTimeout(() => void show(range.startContainer, range.startOffset, event.clientX, event.clientY), 250);
     }
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
-      if (event.altKey && event.key === "Enter") {
+      if (event.key === "Escape") close(true);
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyD") {
         const selection = window.getSelection();
         if (!selection?.anchorNode || !selection.rangeCount || !accepts(selection.anchorNode)) return;
         const rect = selection.getRangeAt(0).getBoundingClientRect();
@@ -77,7 +83,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
   if (!card) return null;
   async function navigate(source: Source) { dismiss.current(); try { await callbacks.current.open(source); } catch (failure) { callbacks.current.error(String(failure)); } }
   return <aside ref={popup} tabIndex={-1} className="concept-card" role="dialog" aria-label={t("Concept card")} style={{ left: card.x, top: card.y }}>
-    <header><strong>{card.term}</strong><button type="button" aria-label={t("关闭")} onClick={() => dismiss.current()}>×</button></header>
+    <header><strong>{card.term}</strong><button type="button" aria-label={t("关闭")} onClick={() => dismiss.current(true)}>×</button></header>
     {card.definitions.map(source => <section key={`${source.path}:${source.element}`}>
       <p className="concept-definition">{source.definition}</p>
       <button type="button" className="concept-source" onClick={() => void navigate(source)}>{source.path}:{source.line}</button>

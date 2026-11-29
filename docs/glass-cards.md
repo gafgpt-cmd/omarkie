@@ -22,7 +22,7 @@ The page text never moves: cards live on the `ai-cards` glass layer, not in the 
 ## Concept cards
 
 - Open a vault folder. Hover a term in any note to read its definition and backlinks.
-- Keyboard: place the caret in the term, Alt+Enter. Escape closes the card.
+- Keyboard: place the caret in the term, Alt+D. Escape or × closes the card and returns focus to the editor. Alt+Enter stays Learning Mode capture.
 - Click a source or backlink to open its line. Markdown is never changed by hovering.
 - Define an element with ordinary Markdown: `**Kerma**: Energy transferred per unit mass.`
 - Or make one concept note:

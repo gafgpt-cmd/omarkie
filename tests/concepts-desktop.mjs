@@ -55,6 +55,13 @@ for (const language of ["en", "es"]) {
       await expect(card).not.toBeVisible();
       await term.click();
       await page.keyboard.press("Alt+Enter");
+      await expect(card).not.toBeVisible();
+      await page.keyboard.press("Alt+D");
+      await expect(card).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(card).not.toBeVisible();
+      assert.equal(await rich.evaluate(element => element.contains(document.activeElement)), true);
+      await page.keyboard.press("Alt+D");
       await expect(card).toBeFocused();
       await card.getByRole("button", { name: "Course.md:3", exact: true }).click();
       await expect(rich.getByRole("heading", { name: "Course", exact: true })).toBeVisible();
