@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download, Presentation } from "lucide-react";
 import { t } from "../../i18n";
 import { STOPS, stopLabel as labelOf } from "./stops";
 
@@ -7,7 +7,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio, the lecture player, Corte, Cómo creció, and Nueva edición.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, player, recall, children }: {
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, children }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -25,6 +25,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   edition: boolean;
   toggleEdition?(): void;
   exportFold?: { disabled: boolean; run(): void };
+  exportSlides?: { disabled: boolean; run(): void };
   player?: ReactNode;
   recall?: ReactNode;
   children?: ReactNode;
@@ -101,6 +102,10 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       {exportFold && <button type="button" className="fold-stop fold-export" disabled={exportFold.disabled}
         aria-label={t("Export {{level}} as Markdown", { level: label })} title={t("Export {{level}} as Markdown", { level: label })} onClick={exportFold.run}>
         <Download size={16} aria-hidden="true" />
+      </button>}
+      {exportSlides && <button type="button" className="fold-stop fold-export" disabled={exportSlides.disabled}
+        aria-label={t("Export {{level}} as Marp slides", { level: label })} title={t("Export {{level}} as Marp slides", { level: label })} onClick={exportSlides.run}>
+        <Presentation size={16} aria-hidden="true" />
       </button>}
       {recall && <><span className="fold-gap" aria-hidden="true" />{recall}</>}
     </div>

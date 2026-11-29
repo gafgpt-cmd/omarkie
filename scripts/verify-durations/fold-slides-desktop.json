@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-slides-desktop.mjs",
+  "seconds": 33
+}

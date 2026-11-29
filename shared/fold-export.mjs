@@ -25,13 +25,14 @@ export function topicMarkdown(title, ladder) {
   return `${blocks.filter(Boolean).join("\n\n")}\n`;
 }
 
-export function estudioMarkdown(title, { estudio: sheet, meta }, stale) {
+export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false } = {}) {
   const blocks = [`# ${inline(title)} · Estudio`, `> AI · ${inline(meta.agent ?? "Payload")} · ${inline(meta.model)}${stale ? " · Some sections changed" : ""}`];
   const notes = new Map();
   const sources = entries => entries.map(({ elementId, start, end, quote }) => {
     const key = JSON.stringify([elementId, start, end, quote]);
     if (!notes.has(key)) notes.set(key, { id: `e${notes.size + 1}`, quote });
-    return `[^${notes.get(key).id}]`;
+    const id = notes.get(key).id;
+    return slides ? ` (${id})` : `[^${id}]`;
   }).join("");
   const fact = (text, item) => `${text}${item.stars ? ` ${"★".repeat(item.stars)}` : ""}${sources(item.evidence)}`;
   const list = (heading, items, itemLine) => {
@@ -45,15 +46,22 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale) {
   if (sheet.oneLiner) blocks.push(fact(inline(sheet.oneLiner.text), sheet.oneLiner));
   list("Typical case", sheet.caso, item => fact(`**${inline(item.entity)}:** ${inline(item.text)}`, item));
   for (const flow of sheet.flujo) {
-    const ids = new Map(flow.nodes.map((node, index) => [node.id, `n${index + 1}`]));
-    const code = ["```mermaid", "flowchart TD"];
-    for (const node of flow.nodes) code.push(`  ${ids.get(node.id)}["${mermaidLabel(node.text)}"]`);
-    for (const edge of flow.edges) {
-      const label = edge.label ? `|"${mermaidLabel(edge.label)}"|` : "";
-      code.push(`  ${ids.get(edge.from)} -->${label} ${ids.get(edge.to)}`);
+    blocks.push(`## Flow · ${inline(flow.title)}`);
+    if (slides) {
+      const labels = new Map(flow.nodes.map(node => [node.id, inline(node.text)]));
+      if (flow.edges.length) blocks.push(flow.edges.map(edge =>
+        `- ${labels.get(edge.from)} → ${edge.label ? `**${inline(edge.label)}** → ` : ""}${labels.get(edge.to)}`).join("\n"));
+    } else {
+      const ids = new Map(flow.nodes.map((node, index) => [node.id, `n${index + 1}`]));
+      const code = ["```mermaid", "flowchart TD"];
+      for (const node of flow.nodes) code.push(`  ${ids.get(node.id)}["${mermaidLabel(node.text)}"]`);
+      for (const edge of flow.edges) {
+        const label = edge.label ? `|"${mermaidLabel(edge.label)}"|` : "";
+        code.push(`  ${ids.get(edge.from)} -->${label} ${ids.get(edge.to)}`);
+      }
+      code.push("```");
+      blocks.push(code.join("\n"));
     }
-    code.push("```");
-    blocks.push(`## Flow · ${inline(flow.title)}`, code.join("\n"));
     list("Flow evidence", flow.nodes, node => fact(inline(node.text), node));
   }
   list("⚠ Never", sheet.nunca, item => fact(`**${inline(item.text)}** · ${inline(item.why)}`, item));
@@ -76,6 +84,10 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale) {
   list("Buzzwords", sheet.buzzwords, item => fact(`**${inline(item.term)}** → ${inline(item.concept)}`, item));
   list("Source gaps", [...sheet.gaps, ...sheet.checks.dropped], item => fact(inline(item.text ?? "Not shown by checks"), item));
   list("Study cards", sheet.cards, item => fact(`**${inline(item.q)}** → ${inline(item.a)}`, item));
-  if (notes.size) blocks.push([...notes.values()].map(({ id, quote }) => `[^${id}]: ${inline(quote)}`).join("\n"));
+  if (notes.size) {
+    if (slides) blocks.push("## Evidence");
+    blocks.push([...notes.values()].map(({ id, quote }) =>
+      slides ? `- **${id}:** ${inline(quote)}` : `[^${id}]: ${inline(quote)}`).join("\n"));
+  }
   return `${blocks.join("\n\n")}\n`;
 }
