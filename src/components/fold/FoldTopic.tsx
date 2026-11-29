@@ -15,7 +15,7 @@ export const saveTopicView = (view: TopicView) => localStorage.setItem(VIEW_KEY,
 const MAP_PAD = 16, MAP_GAP_X = 40, MAP_GAP_LEAF = 6, MAP_GAP_BRANCH = 14;
 const RAW_GLYPH = { table: "▦", code: "{ }", math: "∑", image: "▣" } as const;
 // Cards (map nodes four times as many) mounted per frame, so entering Topic never blocks for long.
-const SLICE = 6;
+const SLICE = 3;
 // Rendered lines per topic, kept across Topic visits.
 const rendered = new WeakMap<Topic, { documentId: string; cache: Map<string, string> }>();
 
