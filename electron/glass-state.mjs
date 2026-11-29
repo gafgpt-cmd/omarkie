@@ -59,7 +59,20 @@ export async function readGlassSettings(root, { appData } = {}) {
   return off();
 }
 
-export async function writeGlassSettings(root, patch, { appData } = {}) {
+// Writes and the watcher's read take turns: a read that started before a write finished must not
+// broadcast after the write's reply, or the window flips back to the state it just left.
+let turn = Promise.resolve();
+function inTurn(work) {
+  const run = turn.then(work);
+  turn = run.catch(() => {});
+  return run;
+}
+
+export function writeGlassSettings(root, patch, options) {
+  return inTurn(() => saveGlassSettings(root, patch, options));
+}
+
+async function saveGlassSettings(root, patch, { appData } = {}) {
   const current = await readGlassSettings(root, { appData });
   const next = {
     version: 1,
@@ -106,6 +119,10 @@ export async function writeShared(root, shared, options) {
 export function watchGlass(root, notify) {
   let watcher, timer, closed = false;
   const glass = glassDirectory(root);
+  const report = () => inTurn(async () => {
+    const settings = await readGlassSettings(root);
+    notify(settings.visible, settings);
+  });
   async function arm() {
     for (const target of [glass, path.join(root, ".omarkie"), root]) {
       if (closed || !(await directory(target))) continue;
@@ -113,12 +130,13 @@ export function watchGlass(root, notify) {
         clearTimeout(timer);
         timer = setTimeout(async () => {
           if (closed) return;
-          const settings = await readGlassSettings(root);
-          notify(settings.visible, settings);
+          await report();
           if (watcher && target !== glass && await directory(glass)) {
             watcher.close();
             watcher = undefined;
             await arm();
+            // A write between closing the parent watcher and arming the glass one has no event.
+            if (!closed) await report();
           }
         }, 80);
       }); } catch { watcher = undefined; return; }

@@ -1,0 +1,96 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Mic, Square } from "lucide-react";
+import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
+import { t } from "../../i18n";
+import { teachBackSections, type TeachBackGrade } from "./recall";
+import { stopLabel } from "./stops";
+import { useFoldDictation } from "./useFoldDictation";
+
+const answerLimit = 4000;
+
+export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; title: string }) {
+  const sections = useMemo(() => teachBackSections(ladder, title), [ladder, title]);
+  const [topic, setTopic] = useState(0), [answer, setAnswer] = useState("");
+  const [result, setResult] = useState<TeachBackGrade>(), [error, setError] = useState(""), [checking, setChecking] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null), report = useRef<HTMLHeadingElement>(null), worker = useRef<Worker>(null);
+  const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError, true);
+  const section = sections[topic];
+
+  useEffect(() => () => worker.current?.terminate(), []);
+  useLayoutEffect(() => { (result ? report.current : input.current)?.focus({ preventScroll: true }); }, [result]);
+
+  function check() {
+    if (!section || !answer.trim() || result || voice.busy() || worker.current) return;
+    setError("");
+    let job: Worker;
+    try { job = new Worker(new URL("./teachBack.worker.ts", import.meta.url), { type: "module" }); }
+    catch { setError(t("Tutor could not check this explanation. Try again.")); return; }
+    worker.current = job;
+    setChecking(true);
+    const finish = () => {
+      job.terminate();
+      if (worker.current !== job) return false;
+      worker.current = null;
+      setChecking(false);
+      return true;
+    };
+    job.onmessage = ({ data }: MessageEvent<TeachBackGrade>) => { if (finish()) setResult(data); };
+    job.onerror = () => { if (finish()) { setError(t("Tutor could not check this explanation. Try again.")); input.current?.focus(); } };
+    job.postMessage({ reference: section.facts, answer: answer.trim() });
+  }
+
+  function reset() {
+    setAnswer(""); setResult(undefined); setError("");
+  }
+
+  if (!section) return <p role="status">{t("No Key text to teach back.")}</p>;
+  return <div className="fold-teach-back">
+    <label className="fold-teach-topic">
+      <span>{t("Topic")}</span>
+      <select dir="auto" value={topic} disabled={voice.phase !== "idle" || checking}
+        onChange={event => { setTopic(Number(event.target.value)); setError(""); setResult(undefined); }}>
+        {sections.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}
+      </select>
+    </label>
+    <p className="exam-cue">{t("Explain this topic in short sentences, as if teaching a beginner.")}</p>
+    <form onSubmit={event => { event.preventDefault(); check(); }}>
+      <label className="fold-teach-input">
+        <span>{t("Your explanation")}</span>
+        <textarea ref={input} rows={4} maxLength={answerLimit} dir="auto" value={answer} readOnly={checking || !!result}
+          onChange={event => setAnswer(event.target.value)} onKeyDown={event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && !result) { event.preventDefault(); check(); }
+          }} />
+      </label>
+      {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
+      {!result && <div className="exam-actions">
+        {voice.ready && <button type="button" disabled={checking || voice.phase === "starting" || voice.phase === "transcribing"}
+          onClick={() => void voice.toggle()}>
+          {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
+          {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
+        </button>}
+        {voice.phase !== "idle" && <button type="button" onClick={voice.cancel}>{t("Cancel")}</button>}
+        <button type="submit" disabled={!answer.trim() || voice.phase !== "idle" || checking}>{t("Check my answer")}</button>
+      </div>}
+    </form>
+    {voice.phase !== "idle" && <p role="status">{voice.status}</p>}
+    {!result && voice.available === false && <p className="exam-wait">{t("Local speech-to-text is unavailable. Type your explanation instead.")}</p>}
+    {checking && <p role="status">{t("Checking against {{level}}…", { level: stopLabel("key") })}</p>}
+    {error && <p className="srs-error" role="alert">{error}</p>}
+    {result && <section className="fold-teach-report" aria-labelledby="fold-teach-report">
+      <h3 id="fold-teach-report" tabIndex={-1} ref={report}>{t("Tutor")} · {stopLabel("key")}</h3>
+      <p>{t("Local word and detail check. Compare with the reference; paraphrases may not match.")}</p>
+      <ul>
+        {result.facts.map(({ phrase, grade, missing }, i) => <li key={i} data-grade={grade}>
+          <strong>{grade === "pass" ? t("Matched") : grade === "miss" ? t("Not matched") : t("Review wording or details")}</strong>
+          <q dir="auto">{phrase}</q>
+          {grade === "partial" && missing.length > 0 && <small>{t("Missing: {{tokens}}", { tokens: missing.join(" · ") })}</small>}
+        </li>)}
+      </ul>
+      {result.extra.length > 0 && <p>{t("Unexpected: {{tokens}}", { tokens: result.extra.join(" · ") })}</p>}
+      <div className="exam-actions">
+        <button type="button" onClick={() => { setError(""); setResult(undefined); }}>{t("Edit explanation")}</button>
+        <button type="button" onClick={reset}>{t("Try again")}</button>
+      </div>
+    </section>}
+  </div>;
+}

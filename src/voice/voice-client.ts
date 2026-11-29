@@ -59,9 +59,9 @@ export function blobBase64Async(blob: Blob) {
   return promise;
 }
 
-export async function transcribeCapture(wav: Uint8Array, options: { mode?: string; language?: string; id?: string }): Promise<TranscribeResult> {
+export async function transcribeCapture(wav: Uint8Array, options: { mode?: string; language?: string; id?: string; discardOnFailure?: boolean }): Promise<TranscribeResult> {
   const reply = await window.desktop?.voice?.({ action: "transcribe", wav: base64(wav), mode: options.mode ?? "dictation",
-    language: options.language ?? "auto", id: options.id });
+    language: options.language ?? "auto", id: options.id, discardOnFailure: options.discardOnFailure });
   if (!reply?.ok) throw new Error(reply?.error ?? "Speech-to-text is unavailable.");
   return reply.value as TranscribeResult;
 }

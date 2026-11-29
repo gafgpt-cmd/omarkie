@@ -4,7 +4,7 @@ import test from "node:test";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
 import { cardId, dueStudyCards, parseStudyText } from "../shared/srs-core.mjs";
 import { estudioSource } from "../src/components/fold/estudio-study.ts";
-import { gradeRecall, recallCard, recallRounds } from "../src/components/fold/recall.ts";
+import { gradeRecall, gradeTeachBack, recallCard, recallRounds, teachBackSections } from "../src/components/fold/recall.ts";
 
 const fixture = name => readFileSync(new URL(`./fixtures/fold/${name}/input.md`, import.meta.url), "utf8");
 const ward = fixture("01-adhf-ward-guide");
@@ -97,5 +97,28 @@ test("overlapping facts are not lost when a combined answer can match either", (
   const hidden = ["Record the date.", "Record the name."];
   assert.deepEqual(gradeRecall(hidden, "Record the date and name. Record the date."), {
     grade: "pass", missing: [], extra: [],
+  });
+});
+
+test("Teach-back uses visible Key prose only, preserving pins and section boundaries", () => {
+  const content = "# Canal\n\n## Gate\n\nNever raise both gates. Check the amber lamp. The logs are in the office.\n\n"
+    + "- Wait 5 min. Then log the time.\n  - This detail stays folded.\n\n## Pump\n\n> Check the inlet before starting.\n\n```js\nalert(123);\n```\n";
+  const ladder = foldDocumentLadder(content, { pins: [{ line: 5, quote: "Check the amber lamp." }] });
+  assert.deepEqual(teachBackSections(ladder, "Canal"), [
+    { title: "Gate", facts: ["Never raise both gates.", "Check the amber lamp.", "Wait 5 min."] },
+    { title: "Pump", facts: ["Check the inlet before starting."] },
+  ]);
+});
+
+test("Teach-back separates a missed fact, a wrong measurement, and a correct spoken detail", () => {
+  const reference = ["Wait 5 min before opening the gate.", "Never cross the marked line.", "Inspect the seal."];
+  const answer = "Wait ten minutes before opening the gate. Inspect the seal.";
+  assert.deepEqual(gradeTeachBack(reference, answer), {
+    facts: [
+      { phrase: reference[0], grade: "partial", missing: ["5 min"] },
+      { phrase: reference[1], grade: "miss", missing: [] },
+      { phrase: reference[2], grade: "pass", missing: [] },
+    ],
+    extra: ["ten minutes"],
   });
 });
