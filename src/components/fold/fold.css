@@ -676,6 +676,12 @@
 .estudio-exam::backdrop { background: var(--paper); }
 .estudio-exam .exam-grades { margin-bottom: 8px; }
 .estudio-exam .exam-grades button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.estudio-exam .exam-choices { display: grid; }
+.estudio-exam .exam-choices button { text-align: start; font-size: inherit; padding: 6px 10px; }
+.exam-choices button:hover:not(:disabled), .exam-choices button[data-correct] { border-color: var(--accent); }
+.exam-choices button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exam-choices button:disabled { cursor: default; }
+.estudio-exam .exam-source { display: grid; gap: 4px; margin-top: 8px; }
 
 .fold-recall-toggle { border: 0; background: none; font: inherit; cursor: pointer; align-content: center; }
 .fold-recall-toggle:hover { color: var(--ink); }
