@@ -20,13 +20,15 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
     let timer: number | undefined;
     let catalog: Promise<ConceptMatcher> | undefined;
     const cancel = () => { clearTimeout(timer); };
-    const close = (restore = false) => {
-      cancel(); revision++; current = ""; setCard(null);
+    const close = (restore = true) => {
+      cancel(); revision++; current = "";
       const back = opener.current; opener.current = null;
-      if (restore) back?.focus();
+      const held = popup.current?.contains(document.activeElement);
+      setCard(null);
+      if (restore && held) back?.focus();
     };
     dismiss.current = close;
-    setCard(null);
+    close();
     function accepts(node: Node) {
       const element = node instanceof Element ? node : node.parentElement;
       return element && element.closest(".rich-document, .cm-content, .fold-view, .clean-layer") && !element.closest("code,pre,script,style,textarea,input,button,.concept-card") ? element : null;
@@ -51,7 +53,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
         setCard({ term: match, ...value, x: Math.max(8, Math.min(x, innerWidth - 368)), y: Math.max(8, Math.min(y + 18, innerHeight - 320)) });
       } catch (failure) {
         catalog = undefined;
-        if (alive && turn === revision) callbacks.current.error(String(failure));
+        if (focus && alive && turn === revision) callbacks.current.error(String(failure));
       }
     }
     function move(event: PointerEvent) {
@@ -64,7 +66,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       timer = window.setTimeout(() => void show(range.startContainer, range.startOffset, event.clientX, event.clientY), 250);
     }
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") close(true);
+      if (event.key === "Escape") close();
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyD") {
         const selection = window.getSelection();
         if (!selection?.anchorNode || !selection.rangeCount || !accepts(selection.anchorNode)) return;
@@ -73,7 +75,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       }
     }
     // The watcher broadcasts index progress and external note edits; invalidate only the lazy catalog.
-    const unsubscribe = host.onGlassStorage?.(() => { catalog = undefined; close(); });
+    const unsubscribe = host.onGlassStorage?.(() => { catalog = undefined; });
     window.addEventListener("pointermove", move);
     const scroll = (event: Event) => { if (!popup.current?.contains(event.target as Node)) close(); };
     window.addEventListener("keydown", key);
@@ -81,9 +83,9 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
     return () => { alive = false; cancel(); unsubscribe?.(); window.removeEventListener("pointermove", move); window.removeEventListener("keydown", key); window.removeEventListener("scroll", scroll, true); };
   }, [vault, note]);
   if (!card) return null;
-  async function navigate(source: Source) { dismiss.current(); try { await callbacks.current.open(source); } catch (failure) { callbacks.current.error(String(failure)); } }
+  async function navigate(source: Source) { dismiss.current(false); try { await callbacks.current.open(source); } catch (failure) { callbacks.current.error(String(failure)); } }
   return <aside ref={popup} tabIndex={-1} className="concept-card" role="dialog" aria-label={t("Concept card")} style={{ left: card.x, top: card.y }}>
-    <header><strong>{card.term}</strong><button type="button" aria-label={t("关闭")} onClick={() => dismiss.current(true)}>×</button></header>
+    <header><strong>{card.term}</strong><button type="button" aria-label={t("关闭")} onClick={() => dismiss.current()}>×</button></header>
     {card.definitions.map(source => <section key={`${source.path}:${source.element}`}>
       <p className="concept-definition">{source.definition}</p>
       <button type="button" className="concept-source" onClick={() => void navigate(source)}>{source.path}:{source.line}</button>
