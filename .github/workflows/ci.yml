@@ -110,7 +110,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci && node scripts/locales.mjs
       - run: sudo apt-get update && sudo apt-get install -y fuse3 libfuse3-dev gcc pkg-config
       - run: node tests/chaos/run.mjs --group js --json chaos-js.json
       - run: node tests/chaos/run.mjs --group fuse --json chaos-fuse.json
@@ -135,7 +135,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci && node scripts/locales.mjs
       - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs exfat-fuse ntfs-3g util-linux e2fsprogs
       # Kernels without the exfat module (GitHub-hosted Azure) mount exFAT through FUSE. exfat-fuse ships only
       # mount.exfat-fuse, so `mount -t exfat` needs the mount.exfat helper name; kernels with the module keep it.
@@ -169,7 +169,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci && node scripts/locales.mjs
       - name: Install Pandoc
         run: brew install pandoc
       - run: npm run test:native
