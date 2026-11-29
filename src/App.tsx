@@ -43,6 +43,7 @@ import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fo
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
+import type { LiveTutor } from "./components/tutor-live";
 import type { FlashcardPanel } from "./components/Flashcards";
 import type { SrsCard } from "./glass/srs-model";
 const Flashcards = lazy(() => import("./components/Flashcards"));
@@ -148,6 +149,7 @@ export default function App() {
   const foldReveal = useRef<{ id: string; line: number; y: number; range?: EditorRange } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
   const [foldMarks] = useState(createFoldMarks);
   const foldOut = useRef<FoldOut | null>(null);
+  const recallTutor = useRef<LiveTutor["send"] | null>(null);
   // An omarkie://open link (a dragged fold line opened from another app): waits for its note to appear in the folder list.
   // With a stop, the note opens in Fold view at that stop, focused on the line.
   const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: Stop } | null>(null);
@@ -1082,6 +1084,7 @@ export default function App() {
               reveal={(line, y) => { foldReveal.current = { id: active.id, line, y }; setFoldId(null); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
+              recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
@@ -1090,6 +1093,7 @@ export default function App() {
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? clips => openCanvas(clips, true) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
