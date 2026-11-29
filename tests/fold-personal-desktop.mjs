@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { MISS_STORE, READ_STORE, missKey } from "../shared/fold-personal.mjs";
+import { studyMemory } from "../shared/study-sections.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
 import { fold, launch, learning, openFold, settle, shooter, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
@@ -58,7 +59,7 @@ async function glass(page, request) {
 }
 
 // Local signals only: a card forgotten twice in review, a ? sticker, a quiz miss, the vault set to never go online.
-async function seed(page, t) {
+async function seed(page, t, memory) {
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
   await page.reload();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -70,7 +71,7 @@ async function seed(page, t) {
   for (let time = 0; time < 2; time++)
     await glass(page, { action: "srs-answer", note: FILE, magnet: "estudio-dose", ...CARD, source: sourceAt(FLUIDS), grade: "again" });
   await page.evaluate(({ key, miss }) => localStorage.setItem(key, JSON.stringify([miss])), {
-    key: MISS_STORE + FILE,
+    key: MISS_STORE + memory,
     miss: { id: missKey(MISS.cue, MISS.answer), cue: MISS.cue, answer: MISS.answer, count: 2, evidence: [{ elementId: idAt(PRESSORS), quote: MISS.quote }] },
   });
 }
@@ -110,12 +111,13 @@ async function files(root) {
 
 const requests = [];
 for (const language of ["en", "es"]) {
-  const { app, page, errors, t } = await launch(language, { [FILE]: NOTE });
+  const { app, page, errors, t, folder } = await launch(language, { [FILE]: NOTE });
+  const memory = studyMemory(folder, FILE);
   page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
   const home = await app.evaluate(() => process.env.OMARKIE_DATA_DIR);
   try {
     await learning(page, t);
-    await seed(page, t);
+    await seed(page, t, memory);
     await openFold(page, t);
     const view = fold(page, t);
     await highlight(page, t);
@@ -135,9 +137,9 @@ for (const language of ["en", "es"]) {
     await capture(page, `om121-strip-${language}-light`, { baseline: false });
 
     // Read: the top of the fold rests a second; the Monitoring section far below never shows.
-    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]"), READ_STORE + FILE), { timeout: 5000 })
+    await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]"), READ_STORE + memory), { timeout: 5000 })
       .toEqual(expect.arrayContaining(["sepsisbundle#0", "fluids#0", "pressors#0"]));
-    assert.ok(!(await page.evaluate(key => localStorage.getItem(key), READ_STORE + FILE)).includes("monitoring#0"));
+    assert.ok(!(await page.evaluate(key => localStorage.getItem(key), READ_STORE + memory)).includes("monitoring#0"));
 
     await watchWork(page);
     await weakButton.focus();
