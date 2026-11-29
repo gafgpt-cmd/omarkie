@@ -239,6 +239,10 @@ try {
     if (!box) return false;
     return Math.abs(box.x - before.x - 48) <= 1 && Math.abs(box.y - before.y - 32) <= 1;
   }).toBe(true);
+  await expect.poll(async () => {
+    const fields = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", starId));
+    return Math.abs(fields.x - original.x - 48) <= 1 && Math.abs(fields.y - original.y - 32) <= 1;
+  }).toBe(true);
   const moved = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", starId));
   assert.ok(Math.abs(moved.x - original.x - 48) <= 1, `journal x follows the hand (${moved.x - original.x})`);
   assert.ok(Math.abs(moved.y - original.y - 32) <= 1, `journal y follows the hand (${moved.y - original.y})`);
@@ -246,6 +250,7 @@ try {
   const sized = await star.boundingBox();
   await drag(page, star.locator(".glass-sticker-grip"), 40, 16);
   await expect.poll(async () => Math.round((await star.boundingBox()).width - sized.width)).toBeGreaterThan(24);
+  await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", starId)).w).toBeGreaterThan(72);
   const scaled = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", starId));
   assert.equal(scaled.w, scaled.h, "sticker stays square");
   assert.ok(scaled.w > 72);
