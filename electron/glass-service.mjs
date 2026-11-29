@@ -1275,6 +1275,7 @@ export class GlassService {
   async srsCard(request) {
     this.assertReady();
     this.assertWritable();
+    if (request.expectedVault !== undefined && request.expectedVault !== this.root) throw new Error("Linked note is not in this folder.");
     const note = await this.identify(request.note);
     if (typeof request.magnet !== "string" || !request.magnet) throw new Error("--magnet is required.");
     const { study, card, created } = await this.ensureStudyCard(note, request);

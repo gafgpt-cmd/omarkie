@@ -40,10 +40,11 @@ const GrammarCheck = lazy(() => import("./GrammarCheck"));
 
 import { useCitationPicker } from "./CitationPicker";
 import { citationDraft } from "./citationSyntax";
+export interface EditorRange { from: number; to: number }
 export interface EditorHandle {
   view(): EditorView | null;
   find(): void;
-  jump(line: number): void;
+  jump(line: number, range?: EditorRange): void;
   wrap(before: string, after?: string): void;
   codeBlock(): void;
   undo(): void;
@@ -110,7 +111,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       rendered && record.content.length <= richTextLimit,
     );
     const [readyMode, setReadyMode] = useState<"rich" | "source" | null>(null);
-    const [jumpLine, setJumpLine] = useState<number | null>(null);
+    const [jump, setJump] = useState<{ line: number; range?: EditorRange } | null>(null);
     const oversizedNotice = useRef(false);
     const [editingImage, setEditingImage] = useState<ImageReference | null>(null);
     const imageQueue = useRef(Promise.resolve());
@@ -583,7 +584,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           if (searchField.current) { searchField.current.focus(); searchField.current.select(); }
           else setSearchOpen(true);
         },
-        jump: setJumpLine,
+        jump: (line, range) => setJump({ line, range }),
         wrap: (before, after = "") => {
           if (editingBlocked()) return;
           if (activeMode.current) rich.current?.wrap(before, after);
@@ -747,21 +748,24 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         focusEditor();
     }, [visibleMode]);
     useLayoutEffect(() => {
-      if (jumpLine === null || !readyMode || (readyMode === "rich") !== visibleMode || activeMode.current !== visibleMode) return;
+      if (!jump || !readyMode || (readyMode === "rich") !== visibleMode || activeMode.current !== visibleMode) return;
       if (visibleMode) {
         if (!rich.current) return;
-        rich.current.jump(jumpLine);
+        if (jump.range) rich.current.select({ anchor: jump.range.from, head: jump.range.to });
+        else rich.current.jump(jump.line);
       } else {
         if (!source.current) return;
-        const target = source.current.state.doc.line(Math.max(1, Math.min(jumpLine, source.current.state.doc.lines)));
+        const doc = source.current.state.doc;
+        const at = doc.line(Math.max(1, Math.min(jump.line, doc.lines))).from;
+        const anchor = jump.range?.from ?? at, head = jump.range?.to ?? at;
         source.current.dispatch({
-          selection: { anchor: target.from },
-          effects: codeMirror!.EditorView.scrollIntoView(target.from, { y: "start", yMargin: 30 }),
+          selection: { anchor, head },
+          effects: codeMirror!.EditorView.scrollIntoView(anchor, { y: "start", yMargin: 30 }),
         });
         source.current.focus();
       }
-      setJumpLine(null);
-    }, [jumpLine, readyMode, visibleMode]);
+      setJump(null);
+    }, [jump, readyMode, visibleMode]);
     return (
       <div
         className={`editor-surface ${visibleMode ? "rich-mode" : "source-mode"} ${preferences?.codeLineNumbers ? "code-line-numbers" : ""}`}

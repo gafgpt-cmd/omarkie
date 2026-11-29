@@ -6,7 +6,7 @@ import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
-import type { EditorHandle } from "./editor/MarkdownEditor";
+import type { EditorHandle, EditorRange } from "./editor/MarkdownEditor";
 import { fontFacesReady } from "./fontFaces.ts";
 import { loadHighlighting, extractHeadings, renderMarkdown, setMarkdownOptions } from "./editor/markdown";
 import { host } from "./host";
@@ -42,7 +42,9 @@ const FoldView = lazy(() => import("./components/fold/FoldView"));
 import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fold/stops";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
+import { estudioSource } from "./components/fold/estudio-study";
 import type { FlashcardPanel } from "./components/Flashcards";
+import type { SrsCard } from "./glass/srs-model";
 const Flashcards = lazy(() => import("./components/Flashcards"));
 import appIcon from "../design/icon.svg";
 import { version as appVersion } from "../package.json";
@@ -96,12 +98,12 @@ export default function App() {
   const [paintedDocument, setPaintedDocument] = useState<string | null>(null);
   const [runtimeReady, setRuntimeReady] = useState(false);
   const editors = useRef(new Map<string, EditorHandle>());
-  const pendingJump = useRef<{ id: string; line: number } | null>(null);
-  function jumpTo(id: string, line: number) {
+  const pendingJump = useRef<{ id: string; line: number; range?: EditorRange } | null>(null);
+  function jumpTo(id: string, line: number, range?: EditorRange) {
     pendingJump.current = null;
     const target = editors.current.get(id);
-    if (target) target.jump(line);
-    else pendingJump.current = { id, line };
+    if (target) target.jump(line, range);
+    else pendingJump.current = { id, line, range };
   }
   const [mountedDocuments, setMountedDocuments] = useState(() => new Set<string>());
   const session = useDocuments(() => ![...editors.current.values()].some(editor => editor.composing()));
@@ -143,7 +145,7 @@ export default function App() {
   const [cleanId, setCleanId] = useState<string | null>(null);
   const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
-  const foldReveal = useRef<{ id: string; line: number; y: number } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
+  const foldReveal = useRef<{ id: string; line: number; y: number; range?: EditorRange } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
   const [foldMarks] = useState(createFoldMarks);
   const foldOut = useRef<FoldOut | null>(null);
   // An omarkie://open link (a dragged fold line opened from another app): waits for its note to appear in the folder list.
@@ -352,6 +354,11 @@ export default function App() {
     requestAnimationFrame(() => {
       if (activeIdRef.current !== id) return;
       const handle = editors.current.get(id);
+      if (reveal?.range) {
+        handle?.jump(reveal.line, reveal.range);
+        setFoldReturn(reveal);
+        return;
+      }
       const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
       if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
       if (reveal) {
@@ -392,6 +399,20 @@ export default function App() {
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
   }, [foldReturn]);
+  async function openStudySource(card: SrsCard) {
+    const folder = session.folder;
+    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === card.note);
+    const current = vaultRelative(folder, active?.path) === card.note ? active : null;
+    const record = current || (file && await session.openToken(file.token));
+    if (!record) throw new Error(t("Linked note is not in this folder."));
+    const target = estudioSource(record.content, card.source);
+    if (!target) throw new Error(t("Source changed"));
+    const range = { from: target.from, to: target.to };
+    if (foldVisible && current) foldReveal.current = { id: record.id, line: target.line, y: 0, range };
+    else jumpTo(record.id, target.line, range);
+    if (foldVisible) setFoldId(null);
+    if (cleanVisible) closeClean();
+  }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   const payloadSupported = !!window.desktop?.payloadRequest;
   const payloadEnabled = preferences.payloadEnabled && payloadSupported;
@@ -1013,7 +1034,8 @@ export default function App() {
                   ref={(handle) => {
                     if (handle) {
                       editors.current.set(record.id, handle);
-                      if (pendingJump.current?.id === record.id) jumpTo(record.id, pendingJump.current.line);
+                      const jump = pendingJump.current;
+                      if (jump?.id === record.id) jumpTo(record.id, jump.line, jump.range);
                     } else editors.current.delete(record.id);
                   }}
                   document={record}
@@ -1058,8 +1080,8 @@ export default function App() {
               key={active.id} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={vaultRelative(session.folder, active.path) ?? active.id} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
               reveal={(line, y) => { foldReveal.current = { id: active.id, line, y }; setFoldId(null); }} marks={foldMarks}
-              note={vaultRelative(session.folder, active.path) ?? ""} out={() => foldOut.current}
-              savedContent={active.savedContent} preferences={preferences}
+              note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
+              savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
@@ -1078,6 +1100,7 @@ export default function App() {
               tutor={tutorKey ? { open: tutorOpen, root: shell.current, preferences, show: openTutor, close: closeTutor,
                 configure: () => setDialog("preferences") } : undefined}
               openFiles={openFilesRail} openCard={openFlashcards}
+              openStudySource={openStudySource}
               askPayload={payloadAvailable ? source => openPayload("question", source) : undefined}
               openSearchHit={async match => {
                 const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === match.document);
