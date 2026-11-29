@@ -18,7 +18,7 @@ import type { StudyMark } from "../learning-overlays";
 import { compareEditions } from "./edition";
 import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
-import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldPayload, type FoldTarget } from "./drag";
+import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldTarget } from "./drag";
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
@@ -137,7 +137,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   cutRef.current = cutValue;
   const [grip, setGrip] = useState<Grip | null>(null), [menu, setMenu] = useState<Menu | null>(null), [notice, setNotice] = useState<FoldNotice | null>(null);
   const [exporting, setExporting] = useState(false);
-  const dragged = useRef<FoldUnitView | null>(null), copying = useRef<FoldPayload | null>(null);
+  const dragged = useRef<FoldUnitView | null>(null);
   const player = useRef<HTMLAudioElement>(null);
   const lecture = topic.audio;
   const [view, setView] = useState<TopicView>(savedTopicView);
@@ -171,6 +171,10 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     // Opening on the first line opens at the top, the strip above it in view.
     if (first && unit === view.units.find(item => !item.root.classList.contains("fold-off"))) scroller.current!.scrollTop = 0;
     if (!strip.contains(document.activeElement)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
+    // A caret left behind in the hidden editor is still the page selection, and the browser re-walks that whole
+    // hidden page for it on every frame.
+    const caret = getSelection();
+    if (caret?.anchorNode && !section.current?.contains(caret.anchorNode)) caret.removeAllRanges();
     void renderMath(root).catch(() => {});
     return () => {
       // A rebuild (new pins) reopens at the same line, same height, same focus.
@@ -284,8 +288,12 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     return () => { live = false; };
   }, [editionOld, content, pins]);
   const editionKey = edition?.source.key;
-  useEffect(() => {
-    if (editionKey) section.current?.querySelector<HTMLElement>(".fold-edition")?.focus({ preventScroll: true });
+  // The picker's filter caret is the page selection; when the field goes, it lands beside the folded page and the
+  // browser re-walks that whole page for it on every frame. Cleared before paint, after focus has left the field.
+  useLayoutEffect(() => {
+    if (!editionKey) return;
+    section.current?.querySelector<HTMLElement>(".fold-edition")?.focus({ preventScroll: true });
+    getSelection()?.removeAllRanges();
   }, [editionKey]);
   const editionTicks = useMemo(() => folded && feed.marks.length ? STOPS.map((_, at) => projectEdition(folded, feed.marks, at).at.ticks) : undefined, [folded, feed.marks]);
   useEffect(() => {
@@ -488,6 +496,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   function closePicker() {
     setChoosing(false);
     article.current?.focus({ preventScroll: true });
+    getSelection()?.removeAllRanges();
   }
   function leaveEdition() {
     setEdition(null);
@@ -645,9 +654,12 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     if (open?.unit.root.isConnected) open.unit.root.focus({ preventScroll: true });
   }
   function copyLine(unit: FoldUnitView) {
-    copying.current = payloadOf(unit);
+    // execCommand fires copy at the selection, or at the body when there is none; the document sees it either way.
+    const payload = payloadOf(unit);
+    const write = (event: ClipboardEvent) => { if (event.clipboardData) { writeFoldTransfer(event.clipboardData, payload); event.preventDefault(); } };
+    document.addEventListener("copy", write, true);
     const copied = document.execCommand("copy");
-    copying.current = null;
+    document.removeEventListener("copy", write, true);
     closeMenu();
     setNotice(copied ? { message: t("Linked excerpt copied") } : { message: t("Could not copy the line."), error: true });
   }
@@ -715,7 +727,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     }}
     onCopy={event => {
       const unit = engine.current?.unitOf(document.activeElement), selection = getSelection();
-      const payload = copying.current ?? (unit && document.activeElement === unit.root && (!selection || selection.isCollapsed) ? payloadOf(unit) : null);
+      const payload = unit && document.activeElement === unit.root && (!selection || selection.isCollapsed) ? payloadOf(unit) : null;
       if (!payload) return;
       writeFoldTransfer(event.clipboardData, payload);
       event.preventDefault();
