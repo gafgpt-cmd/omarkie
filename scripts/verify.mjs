@@ -1,24 +1,17 @@
 #!/usr/bin/env node
 // `npm run verify`: every step of the `verify:steps` chain runs to the end, even after a failure;
 // the run exits non-zero once, with every failing step and its first error, so one run shows everything.
+// `--shard N/M` runs only shard N of M (CI matrix), `--json FILE` records the result,
+// `--summary DIR` reads every shard's JSON and fails unless all M shards ran and passed.
 import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { parseShard, shardPlan, stepDurations, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const scripts = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts;
-
-// `npm run x` / `npm test` steps expand into their own chains; anything else is one step.
-function steps(name, trail = []) {
-  if (trail.includes(name)) throw new Error(`script cycle: ${[...trail, name].join(" -> ")}`);
-  const body = scripts[name];
-  if (body === undefined) throw new Error(`no npm script "${name}"`);
-  return body.split("&&").map(part => part.trim()).flatMap(part => {
-    const nested = part.match(/^npm (?:run )?([\w:.-]+)$/);
-    return nested ? steps(nested[1], [...trail, name]) : [part];
-  });
-}
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" } } });
 
 function run(command) {
   return new Promise(resolve => {
@@ -44,19 +37,67 @@ function run(command) {
   });
 }
 
-const list = steps("verify:steps"), failed = [];
-for (const [index, command] of list.entries()) {
-  console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
-  const result = await run(command);
-  if (result.code !== 0) failed.push({ command, ...result });
-}
-if (!failed.length) {
-  console.log(`\nVERIFY PASS: ${list.length}/${list.length} steps`);
-} else {
-  console.error(`\nVERIFY FAIL: ${failed.length} of ${list.length} steps failed`);
+function printFailures(failed) {
   for (const { command, code, signal, notes } of failed) {
     console.error(`- ${command} (${signal ?? `exit ${code}`})`);
     for (const note of notes) console.error(`    ${note.slice(0, 300)}`);
   }
-  process.exitCode = 1;
 }
+
+async function verify() {
+  const all = verifySteps(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
+  let list = all, label = "";
+  const shard = options.shard === undefined ? undefined : parseShard(options.shard);
+  if (shard) {
+    const plan = shardPlan(all, shard.count, stepDurations(path.join(root, "scripts", "verify-durations.json")))[shard.index - 1];
+    list = plan.steps;
+    label = `shard ${shard.index}/${shard.count}: `;
+    console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);
+  }
+  const failed = [], seconds = {};
+  for (const [index, command] of list.entries()) {
+    console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
+    const started = performance.now();
+    const result = await run(command);
+    seconds[command] = Math.round((performance.now() - started) / 1000);
+    if (result.code !== 0) failed.push({ command, ...result });
+  }
+  if (options.json) {
+    mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
+    writeFileSync(options.json, JSON.stringify({ shard: shard?.index ?? 1, of: shard?.count ?? 1, steps: list.length, seconds, failed }, null, 2) + "\n", "utf8");
+  }
+  if (!failed.length) {
+    console.log(`\nVERIFY PASS: ${label}${list.length}/${list.length} steps`);
+  } else {
+    console.error(`\nVERIFY FAIL: ${label}${failed.length} of ${list.length} steps failed`);
+    printFailures(failed);
+    process.exitCode = 1;
+  }
+}
+
+function summarize(dir) {
+  const results = existsSync(dir)
+    ? readdirSync(dir).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+    : [];
+  const count = Math.max(0, ...results.map(result => result.of));
+  let ok = count > 0;
+  if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
+  for (let index = 1; index <= count; index++) {
+    const result = results.find(entry => entry.shard === index);
+    if (!result) {
+      ok = false;
+      console.error(`shard ${index}/${count}: no result (setup failed, cancelled or timed out)`);
+    } else if (!result.failed.length) {
+      console.log(`shard ${index}/${count}: pass, ${result.steps} steps`);
+    } else {
+      ok = false;
+      console.error(`shard ${index}/${count}: ${result.failed.length} of ${result.steps} steps failed`);
+      printFailures(result.failed);
+    }
+  }
+  console.log(ok ? `\nVERIFY PASS: ${count} shards` : "\nVERIFY FAIL");
+  if (!ok) process.exitCode = 1;
+}
+
+if (options.summary !== undefined) summarize(options.summary);
+else await verify();
