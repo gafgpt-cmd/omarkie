@@ -57,9 +57,11 @@ async function mainThreadTasks(page) {
   await cdp.detach();
   const main = new Set(events.filter(event => event.name === "thread_name" && event.args?.name === "CrRendererMain").map(event => `${event.pid}:${event.tid}`));
   // A task already running when tracing starts can close without thread time; the timed ones are the gate.
-  const tasks = events.filter(event => event.name === "RunTask" && event.ph === "X" && main.has(`${event.pid}:${event.tid}`) && Number.isFinite(event.tdur));
-  assert.ok(tasks.length > 0, "the trace has renderer tasks with thread time");
-  return tasks.map(task => ({ cpu: task.tdur / 1000, wall: task.dur / 1000 }));
+  // A trace with no thread time at all gates on wall time, which only ever overstates a task's CPU.
+  const tasks = events.filter(event => event.name === "RunTask" && event.ph === "X" && main.has(`${event.pid}:${event.tid}`));
+  const timed = tasks.filter(task => Number.isFinite(task.tdur));
+  assert.ok(tasks.length > 0, "the trace has renderer main-thread tasks");
+  return (timed.length ? timed : tasks).map(task => ({ cpu: (timed.length ? task.tdur : task.dur) / 1000, wall: task.dur / 1000 }));
 }
 
 export async function readWork(page) {

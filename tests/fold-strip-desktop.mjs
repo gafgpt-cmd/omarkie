@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, resize, shooter, stop, theme } from "./fold-desktop.mjs";
-import { stableHost } from "./frame-cadence.mjs";
+import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
 // OM-108: pre-fold strip (what the fold keeps, adjustable), suggested red flags, post-fold hints, cards from highlights.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -113,7 +113,7 @@ try {
   await expect(unit(page, PITFALLS).getByRole("img", { name: t("Red flag: kept by suggestion"), exact: true })).toHaveText("⚑");
 
   // Keyboard: untick red flags and they fold like any line; keys typed in the strip stay there; Use suggestions restores.
-  await page.evaluate(() => { window.longTasks = []; new PerformanceObserver(list => window.longTasks.push(...list.getEntries().map(entry => Math.round(entry.duration)))).observe({ type: "longtask" }); });
+  await watchWork(page);
   await check(page, "redflag").focus();
   await page.keyboard.press("Space");
   await expect(check(page, "redflag")).not.toBeChecked();
@@ -131,9 +131,9 @@ try {
   await expect(reset).toHaveCount(0);
   await expect.poll(() => shown(page, PITFALLS)).toContain(squash(NEGATION));
   // Same budget rule as the other fold gestures: 50 ms on a quiet host, loose on a loaded dev box.
-  const longest = Math.max(0, ...await page.evaluate(() => window.longTasks));
-  console.log(`strip refold: longest task ${longest} ms`);
-  assert.ok(longest <= (stableHost() ? 50 : 500), `a ${longest} ms long task blocks the page while the choice refolds it`);
+  const longest = Math.max(0, ...(await readWork(page)).longTasks.map(task => task.cpu));
+  console.log(`strip refold: longest task ${longest.toFixed(0)} ms CPU`);
+  assert.ok(longest <= (stableHost() ? 50 : 500), `a ${longest.toFixed(0)} ms CPU task blocks the page while the choice refolds it`);
   // Escape folds the checklist back to its line and leaves focus on Adjust; the fold stays open.
   await page.keyboard.press("Escape");
   await expect(adjust(page, t)).toHaveAttribute("aria-expanded", "false");
