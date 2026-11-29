@@ -678,7 +678,23 @@ const handlers = {
   conversionSettings: async (_, choose) => { if (choose) { const result = await dialog.showOpenDialog(window, { title: t("选择 Pandoc 可执行文件"), properties: ["openFile"] }); if (!result.canceled) { await atomicWrite(path.join(store.dataDir, "pandoc-path"), result.filePaths[0]); process.env.OMARKIE_PANDOC = result.filePaths[0]; } } const { libreOfficePath, pandocPath } = await interchange(); return { word: process.platform === "darwin", libreOffice: await libreOfficePath(), pandoc: await pandocPath() }; },
   importDocument: async () => { const result = await dialog.showOpenDialog(window, { title: t("导入文档"), properties: ["openFile"], filters: [{ name: t("文档"), extensions: ["docx", "doc", "rtf", "odt", "epub", "tex", "rst", "html", "txt"] }] }); return result.canceled ? null : (await interchange()).convertImport(result.filePaths[0], store.dataDir); },
   vaultSnapshot: async (_, chaptersOnly) => (await documentWorkflows()).vaultSnapshot(store, chaptersOnly === true),
-  readNotes: async (_, relatives) => (await documentWorkflows()).readNotes(store, relatives),
+  readNotes: async (_, relatives, expectedFolder) => (await documentWorkflows()).readNotes(store, relatives, expectedFolder),
+  courseRecall: async (_, vault, notes) => {
+    if (!vault || vault !== store.folder || !Array.isArray(notes) || notes.length > 1000 ||
+      notes.some(note => typeof note !== "string" || note.length > 4096 || !/\.(?:md|markdown|mdown)$/i.test(note) || /[:\\\0]/.test(note) ||
+        note.split("/").some(part => !part || part.startsWith(".")))) throw new Error(t("Linked note is not in this folder."));
+    const names = new Set(notes);
+    const fsrs = async () => {
+      await syncGlass(vault);
+      if (glassRuntime.folder !== vault || !glassRuntime.service) throw new Error(t("Linked note is not in this folder."));
+      return glassRuntime.service.srsCourse(names);
+    };
+    const reading = import("./reading-store.mjs").then(module => module.courseReadingSnapshot(vault, names));
+    const [{ compareCourseCards }, results] = await Promise.all([import("../shared/fold-course.mjs"), Promise.allSettled([fsrs(), reading])]);
+    if (store.folder !== vault) throw new Error(t("Linked note is not in this folder."));
+    return { cards: results.flatMap(result => result.status === "fulfilled" ? result.value : []).sort(compareCourseCards),
+      incomplete: results.some(result => result.status === "rejected") };
+  },
   bibliography: async (_, folder, action, value) => {
     if (!["info", "save", "link", "disconnect", "clear", "suggest", "open"].includes(action)) throw new Error(t("CSL JSON 书目无效"));
     if (!folder || folder !== store.folder) throw new Error(t("请先打开笔记文件夹"));

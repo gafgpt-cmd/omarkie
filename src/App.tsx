@@ -40,6 +40,7 @@ const CleanLayer = lazy(() => import("./components/CleanLayer").then(module => (
 const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
+const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
 import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fold/stops";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
@@ -144,6 +145,7 @@ export default function App() {
   const [typewriter, setTypewriter] = useState(false);
   const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | InsertKind | null>(null);
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
+  const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [cleanId, setCleanId] = useState<string | null>(null);
   const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
@@ -435,6 +437,21 @@ export default function App() {
     else jumpTo(record.id, target.line, range);
     if (foldVisible) setFoldId(null);
     if (cleanVisible) closeClean();
+  }
+  async function openCourseSource(file: FileEntry, line: number, source?: string) {
+    const vault = course?.vault;
+    if (!vault || embedSession.current.folder !== vault) return false;
+    const current = embedSession.current.documents.find(record => record.path === file.path);
+    const record = current ?? await session.openToken(file.token);
+    if (!record || embedSession.current.folder !== vault) return false;
+    if (current) session.setActiveId(current.id);
+    const target = source?.startsWith("estudio:") ? estudioSource(record.content, source) : undefined;
+    setCourse(null);
+    setCleanId(null);
+    setFoldId(null);
+    setFoldReturn(null);
+    requestAnimationFrame(() => jumpTo(record.id, target?.line ?? line, target && { from: target.from, to: target.to }));
+    return true;
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   const payloadSupported = !!window.desktop?.payloadRequest;
@@ -984,6 +1001,9 @@ export default function App() {
         select={session.setActiveId}
         openToken={token => void openListed(token)}
         openFolder={session.openFolder}
+        foldCourse={session.folder && host.readNotes && host.courseRecall ? folder => {
+          if (session.folder && !editor()?.composing()) setCourse({ vault: session.folder, folder });
+        } : undefined}
         create={() => void session.create()}
         refresh={session.refresh}
         close={session.close}
@@ -1191,6 +1211,10 @@ export default function App() {
         convert={async (format, options) => { if (session.activeId !== tools.id) throw new Error(t("请先选择原笔记再导出")); await exportDocument(format, options); }}
       />}</Suspense>
       {fileOperation && <FileOperationDialog operation={fileOperation} files={session.files} folder={session.folder} run={session.fileOperation} close={() => setFileOperation(null)} />}
+      {course && course.vault === session.folder && <Suspense fallback={null}><FoldCourse
+        key={course.vault} vault={course.vault} initialFolder={course.folder} files={session.files} documents={session.documents}
+        inventoryIncomplete={session.inventoryIncomplete} close={() => setCourse(null)} open={openCourseSource}
+      /></Suspense>}
       {dialog === "encoding" && active && <EncodingDialog key={active.id} record={active} change={session.changeEncoding} close={closeDialog} />}
       {dialog === "glass-export" && active && <GlassExport key={active.id} note={vaultRelative(session.folder, active.path) ?? ""} close={closeDialog} pdf={scope => exportDocument("pdf", undefined, scope)} />}
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
