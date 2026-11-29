@@ -207,6 +207,7 @@ export function cockpitCards(study, now = Date.now()) {
   const due = [], weak = [];
   let nextDue = null;
   for (const card of study.cards.values()) {
+    if (card.suspended || card.source === "inline-prompt") continue;
     const { id, noteId, note, front, source } = card;
     const reviews = byCard.get(id) ?? [];
     if (reviews.length > 1) reviews.sort((left, right) => left.at.localeCompare(right.at));
