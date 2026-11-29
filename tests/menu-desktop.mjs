@@ -1,6 +1,6 @@
 import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, mkdir, stat, symlink } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile, mkdir, stat, symlink } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { createServer } from "node:http";
@@ -700,6 +700,8 @@ async function auditFull() {
     pass(action, "File menu creates actual workspace entry");
   }
   async function context(name = "context.md") {
+    // A file operation refreshes and reorders the tree before its release; a right-click by position must wait it out.
+    await expect(page.locator("main.writing-area")).not.toHaveAttribute("inert", /.*/);
     await page.getByRole("button", { name, exact: true }).click({ button: "right", force: true });
     return page.getByRole("menu", { name: t("文件操作"), exact: true });
   }
@@ -762,13 +764,14 @@ async function auditFull() {
   await operation("重命名…", "renamed.md");
   await (await context("renamed.md")).getByRole("menuitem", { name: t("撤销上次文件操作"), exact: true }).click({ force: true });
   await expect.poll(() => readFile(path.join(workspace, "context.md"), "utf8").catch(() => "")).toContain("Context text");
+  const row = name => page.getByRole("tree").locator(`[data-path=${JSON.stringify(path.join(workspace, name))}]`);
   pass("Context Undo", "Context menu restores renamed file");
   await application.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); });
-  const trashed = path.join(workspace, "duplicate.md"), trashedRow = page.getByRole("tree").locator(`[data-path=${JSON.stringify(trashed)}]`);
+  const trashed = path.join(workspace, "duplicate.md"), trashedRow = row("duplicate.md");
   await expect(trashedRow).toHaveCount(1);
   await (await context("duplicate.md")).getByRole("menuitem", { name: t("移到废纸篓"), exact: true }).click({ force: true });
   // Done = the commit phase refreshed the tree without the file; a refused or failed Trash says why in the toast.
-  await expect(trashedRow).toHaveCount(0).catch(async error => { throw new Error(`${error.message}\nTrash toast: ${(await page.locator(".toast").allTextContents()).join(" | ") || "none"}`); });
+  await expect(trashedRow).toHaveCount(0).catch(async error => { throw new Error(`${error.message}\nTrash toast: ${(await page.locator(".toast").allTextContents()).join(" | ") || "none"}; workspace: ${(await readdir(workspace)).join(", ")}`); });
   assert.equal(await readFile(trashed, "utf8").then(() => true, () => false), false, "Trash finished but duplicate.md is still on disk");
   pass("Context Trash", "Trash removes actual file");
   await command("global-search", "shortcut");
