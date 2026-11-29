@@ -77,6 +77,8 @@ export function parseStudyText(value) {
       if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }
       if (typeof record.at !== "string" || !Number.isFinite(Date.parse(record.at))) { invalid += 1; continue; }
       reviews.push({ id: record.id, rating, at: record.at, preview: record.preview === true });
+      if (finite(record.durationMs) && record.durationMs >= 1000 && record.durationMs <= 600_000)
+        reviews[reviews.length - 1].durationMs = record.durationMs;
       if (reviews.length > srsDefaults.maxReviews) { invalid += 1; break; }
     } else if (record.op === "exam") {
       if (typeof record.noteId !== "string" || typeof record.on !== "boolean") { invalid += 1; continue; }
@@ -134,12 +136,15 @@ export function previewGrade(card, reviews, grade, at) {
 export function cardView(card, reviews, now = Date.now()) {
   const schedule = scheduleOf(card, reviews);
   const due = schedule.due.toISOString();
+  const timed = reviewsFor(reviews, card.id).filter(review => finite(review.durationMs)).slice(-10);
+  const answerMs = timed.length ? Math.round(timed.reduce((sum, review) => sum + review.durationMs, 0) / timed.length) : 30_000;
   return {
     id: card.id, noteId: card.noteId, note: card.note, magnet: card.magnet,
     front: card.front, back: card.back, source: card.source, created: card.created,
     due, dueIn: Date.parse(due) - now, interval: schedule.scheduled_days,
     state: stateNames[schedule.state] ?? "new", reps: schedule.reps, lapses: schedule.lapses,
     stability: schedule.stability, difficulty: schedule.difficulty,
+    answerMs,
     next: Object.fromEntries(srsGrades.map(grade => [grade, previewGrade(card, reviews, grade, now)])),
   };
 }

@@ -471,3 +471,26 @@ test("an NFD note on disk resolves under its NFC spelling", async () => {
     assert.equal(listed.magnets[0].fields.text, "accent pin");
   } finally { await service.close(); }
 });
+
+test("review answer times persist across restart, while previews and rejected input write nothing", async () => {
+  const environment = await vault();
+  const first = await open(environment);
+  let id;
+  try {
+    await first.request({ action: "add", note: "map.md", text: "Initialize study storage" });
+    const created = await first.request({ action: "srs-card", note: "map.md", magnet: "timed", front: "Contour spacing?", back: "Slope" });
+    id = created.card.id;
+    await first.request({ action: "srs-review", id, grade: "good", durationMs: 18_000 });
+    const preview = await first.request({ action: "srs-review", id, grade: "again", durationMs: 200_000, preview: true });
+    assert.equal(preview.card.answerMs, 18_000);
+    for (const durationMs of [-1, 0, "1000", 600_001])
+      await assert.rejects(first.request({ action: "srs-review", id, grade: "good", durationMs }), /Answer time/);
+  } finally { await first.close(); }
+  const second = await open(environment);
+  try {
+    const preview = await second.request({ action: "srs-review", id, grade: "good", preview: true });
+    assert.equal(preview.card.answerMs, 18_000);
+    assert.equal(preview.card.reps, 1);
+    assert.equal(await readFile(path.join(environment.folder, "map.md"), "utf8"), "# Map\n\nContour lines close together mean a steep slope.\n");
+  } finally { await second.close(); }
+});

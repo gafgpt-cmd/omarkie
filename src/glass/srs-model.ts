@@ -28,6 +28,7 @@ export interface SrsCard {
   lapses: number;
   stability: number;
   difficulty: number;
+  answerMs: number;
   next: Record<SrsGrade, SrsNext>;
 }
 

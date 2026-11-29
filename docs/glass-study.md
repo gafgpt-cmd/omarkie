@@ -18,7 +18,12 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
 - One `study.jsonl` per vault, append-only, beside the glass journal.
 - FSRS-6 through `ts-fsrs`; parameters are explicit (`enable_fuzz: false`) so tests are stable.
 - A miss creates the card due now; the first review is the first real grade, never recorded twice.
-- Review sheet: **Review N due** in the rail. Space reveals, `1`-`4` grade (again, hard, good, easy), `←`/`→` move, Esc closes.
+- Review sheet: **Review N due** in the rail. Space reveals, `1`-`4` grade (again, hard, good, easy), **Skip card** moves on, Esc closes.
+  - **Minutes today** sizes the session before the first answer or skip. Default: 20 minutes.
+  - Alternates notes; prioritizes overdue cards with lower FSRS stability.
+  - Uses each card's last ten answer times. New cards: 30-second estimate.
+  - One pass per session. Skipped and unanswered cards stay due.
+  - Stops when time runs out; estimates cannot guarantee every answer will fit.
 - Due counts refresh when the rail gains focus, every minute, and after a label miss.
 
 ## Exam mode
@@ -55,14 +60,16 @@ omarkie-axi exam off --note review.md
 - `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.
 - `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.
 - `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.
+- `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
 
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs
 node tests/glass-study-desktop.mjs
+npm run test:review
 ```
 
 Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,

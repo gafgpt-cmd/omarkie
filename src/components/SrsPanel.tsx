@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
+import { reviewPlan } from "../glass/review-plan";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
 
@@ -8,60 +9,82 @@ const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
 function interval(due: string, now = Date.now()) {
   const minutes = Math.max(0, Math.round((Date.parse(due) - now) / 60_000));
-  if (minutes < 60) return `${minutes} min`;
-  if (minutes < 48 * 60) return `${Math.round(minutes / 60)} h`;
-  return `${Math.round(minutes / 1440)} d`;
+  if (minutes < 60) return t("{{value}} min", { value: minutes });
+  if (minutes < 48 * 60) return t("{{value}} h", { value: Math.round(minutes / 60) });
+  return t("{{value}} d", { value: Math.round(minutes / 1440) });
 }
 
 async function glassCall(request: Record<string, unknown>) {
   const api = window.desktop?.glass;
-  if (!api) throw new Error("Study storage is not available here.");
+  if (!api) throw new Error(t("Study storage is not available here."));
   const reply = await api(request);
-  if (!reply?.ok) throw new Error(reply?.error ?? "Study storage refused the change.");
+  if (!reply?.ok) throw new Error(reply?.error ? t(reply.error) : t("Study storage refused the change."));
   return reply.value ?? {};
 }
 
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
 export default function SrsPanel({ close, openSource }: { close(): void; openSource(card: SrsCard): Promise<void> }) {
   const [due, setDue] = useState<SrsDue>({ due: [], count: 0, total: 0, learning: 0 });
+  const [minutes, setMinutes] = useState(20);
   const [index, setIndex] = useState(0);
+  const [elapsed, setElapsed] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const card: SrsCard | undefined = due.due[index];
-  const latest = useRef({ card, revealed, index, due, busy, close });
-  latest.current = { card, revealed, index, due, busy, close };
+  const plan = useMemo(() => reviewPlan(due.due, minutes * 60_000), [due.due, minutes]);
+  const expired = elapsed >= minutes * 60_000;
+  const card = expired ? undefined : plan.cards[index];
+  const sessionStart = useRef(performance.now());
+  const cardStart = useRef(performance.now());
+  const locked = useRef(false);
+  const latest = useRef({ card, revealed, index, busy, close });
+  latest.current = { card, revealed, index, busy, close };
 
-  const refresh = useCallback(async () => {
-    try {
-      const value = await glassCall({ action: "srs-due" }) as SrsDue;
-      setDue(value);
-      setIndex(current => Math.min(current, Math.max(0, value.due.length - 1)));
-      window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
-    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+  useEffect(() => {
+    let live = true;
+    void glassCall({ action: "srs-due" }).then(value => {
+      if (!live) return;
+      setDue(value as SrsDue);
+      sessionStart.current = performance.now();
+      setLoading(false);
+    }).catch(failure => {
+      if (live) { setError(failure instanceof Error ? failure.message : String(failure)); setLoading(false); }
+    });
+    return () => { live = false; };
   }, []);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
+  useEffect(() => {
+    if (loading || !card) return;
+    const timer = setInterval(() => setElapsed(performance.now() - sessionStart.current), 1000);
+    return () => clearInterval(timer);
+  }, [loading, card]);
 
   const grade = useCallback(async (value: SrsGrade) => {
     const current = latest.current.card;
-    if (!current || latest.current.busy) return;
+    if (!current || locked.current) return;
+    locked.current = true;
+    const durationMs = Math.max(1000, Math.round(performance.now() - cardStart.current));
     setBusy(true); setError("");
     try {
-      await glassCall({ action: "srs-review", id: current.id, grade: value });
+      await glassCall({ action: "srs-review", id: current.id, grade: value,
+        ...(durationMs <= 600_000 ? { durationMs } : {}) });
       setRevealed(false);
-      setIndex(0);
-      await refresh();
+      setIndex(current => current + 1);
+      setElapsed(performance.now() - sessionStart.current);
+      window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-    finally { setBusy(false); }
-  }, [refresh]);
+    finally { locked.current = false; setBusy(false); }
+  }, []);
 
   async function jumpToSource(card: SrsCard) {
-    if (latest.current.busy) return;
+    if (locked.current) return;
+    locked.current = true;
     setBusy(true); setError("");
     try { await openSource(card); close(); }
     catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-    finally { setBusy(false); }
+    finally { locked.current = false; setBusy(false); }
   }
 
   useEffect(() => {
@@ -71,9 +94,9 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       const current = latest.current;
       if (event.key === "Escape") { event.preventDefault(); current.close(); return; }
-      if (!current.card) return;
+      if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest("[data-srs-source]")) return;
+        if (target?.closest("[data-srs-source], [data-srs-next], [data-srs-close]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -89,35 +112,49 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
     return () => window.removeEventListener("keydown", onKey);
   }, [grade]);
 
-  const remaining = useMemo(() => due.due.length - index - 1, [due.due.length, index]);
-  return createPortal(<aside className="srs-panel" data-srs-panel role="dialog" aria-label="Review due cards">
+  const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
+  return createPortal(<aside className="srs-panel" data-srs-panel role="dialog" aria-label={t("Review due cards")}>
     <header className="srs-head">
-      <strong data-srs-count>{due.due.length ? `${index + 1} / ${due.due.length}` : "No cards due"}</strong>
-      <span className="srs-source">{card ? card.note : "Study queue"}</span>
-      <button type="button" className="srs-close" data-srs-close aria-label="Close review" onClick={close}>×</button>
+      <strong data-srs-count>{card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
+      <span className="srs-source">{card ? card.note : t("Study queue")}</span>
+      <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
+    <label className="srs-budget">{t("Minutes today")}
+      <input data-srs-budget type="number" min="1" max="240" step="1" value={minutes} disabled={index > 0 || busy}
+        onChange={event => {
+          const value = event.currentTarget.valueAsNumber;
+          if (!Number.isInteger(value) || value < 1 || value > 240) return;
+          setMinutes(value); setRevealed(false); setElapsed(0); sessionStart.current = performance.now();
+        }} />
+    </label>
+    <p className="srs-hint" data-srs-plan title={t("Estimated from past answers; new cards use 30 seconds.")}>
+      {t("{{selected}} / {{due}} due · about {{minutes}} min", { selected: plan.cards.length, due: due.count, minutes: Math.ceil(plan.estimatedMs / 60_000) })}
+    </p>
     {card ? <>
       <p className="srs-front" data-srs-front>{card.front}</p>
       {revealed
-        ? <p className="srs-back" data-srs-back>{card.back || "No answer stored."}</p>
-        : <p className="srs-wait" data-srs-wait>Space to reveal</p>}
-      <div className="srs-grades" role="group" aria-label="Grade this card">
+        ? <p className="srs-back" data-srs-back>{card.back || t("No answer stored.")}</p>
+        : <p className="srs-wait" data-srs-wait>{t("Space to reveal")}</p>}
+      <div className="srs-grades" role="group" aria-label={t("Grade this card")}>
         {grades.map((value, order) => <button type="button" key={value} data-srs-grade={value} disabled={busy}
-          title={`${value} — next in ${card.next?.[value] ? interval(card.next[value].due) : "?"}`}
+          title={card.next?.[value] ? t("Next: {{interval}}", { interval: interval(card.next[value].due) }) : labels[value]}
           onClick={() => { if (!revealed) setRevealed(true); else void grade(value); }}>
-          <span>{order + 1} {value}</span>
+          <span>{order + 1} {labels[value]}</span>
           <small>{card.next?.[value] ? interval(card.next[value].due) : ""}</small>
         </button>)}
       </div>
       <div className="srs-actions">
         {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
-        <button type="button" data-srs-next disabled={remaining <= 0} onClick={() => { setIndex(index + 1); setRevealed(false); }}>Skip</button>
-        <span className="srs-hint">Space reveals · 1-4 grades · Esc closes</span>
+        <button type="button" data-srs-next disabled={busy} onClick={() => { setIndex(index + 1); setRevealed(false); }}>{t("Skip card")}</button>
+        <span className="srs-hint">{t("Space reveals · 1-4 grades · Esc closes")}</span>
       </div>
     </> : <div className="srs-empty">
-      <p>{due.total ? "Nothing is due. The next review comes back on its own." : "No study cards yet. Miss a hidden label to make one."}</p>
-      <div className="srs-actions"><button type="button" data-srs-close onClick={close}>Close</button></div>
+      <p>{loading ? t("Loading review…") : expired ? t("Time is up. Unanswered cards stay due.")
+        : index > 0 ? t("Session finished. Unanswered cards stay due.")
+        : due.count ? t("No due card fits this budget. Choose more minutes.")
+        : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
+      <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t("Close")}</button></div>
     </div>}
     {error && <p className="srs-error" role="alert">{error}</p>}
   </aside>, document.body);
