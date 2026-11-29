@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
 import ExamPanel, { type ExamItem } from "../ExamPanel";
 import { Bolt } from "./Bolt";
+import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume } from "./estudio-case";
 import { estudioCard, estudioExam, type EstudioAnchor } from "./estudio-study";
 import type { FoldMark } from "./fold-marks";
 import type { Personal } from "./personal";
@@ -90,14 +91,30 @@ interface EvidenceControls {
   projection: Projection;
   opened: string | null;
   setOpened(id: string | null): void;
-  reveal(line: number, y: number): void;
+  reveal(line: number, y: number, resume?: EstudioCaseResume): void;
   // Element ids under a ⚡ weak spot.
   weak: ReadonlySet<string>;
 }
 const Controls = createContext<EvidenceControls | null>(null);
 
-function Fact({ id, evidence, stars = 0, label, quote, children }: {
-  id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; children: ReactNode;
+function EvidenceList({ evidence, show, shortcut = false }: {
+  evidence: readonly PersonalQuote[]; show(line: number, button: HTMLButtonElement): void; shortcut?: boolean;
+}) {
+  const { projection } = useContext(Controls)!;
+  return <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
+    {evidence.map((entry, index) => {
+      const source = projection.sources.get(entry);
+      return <div key={index}><q>{entry.quote}</q>
+        {source ? <button type="button" title={t("Open in editor")} onClick={event => show(source.line, event.currentTarget)}>
+          {t("Source · line {{line}}", { line: source.line })}{shortcut && <> <span aria-hidden="true">⇧↵</span></>}
+        </button> : <small>{t("Source changed")}</small>}
+      </div>;
+    })}
+  </div>;
+}
+
+function Fact({ id, evidence, stars = 0, label, quote, jump, children }: {
+  id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; jump?(line: number, y: number): void; children: ReactNode;
 }) {
   const { opened, setOpened, projection, reveal, weak } = useContext(Controls)!;
   const forgot = evidence.some(entry => weak.has(entry.elementId));
@@ -105,14 +122,13 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
   const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
   const trigger = useRef<HTMLButtonElement>(null);
   const marks = new Set(evidence.flatMap(entry => projection.marks.get(entry) ?? []));
-  function show(entry: PersonalQuote) {
-    const source = projection.sources.get(entry);
-    if (source && trigger.current) reveal(source.line, trigger.current.getBoundingClientRect().top);
+  function show(line: number) {
+    if (trigger.current) (jump ?? reveal)(line, trigger.current.getBoundingClientRect().top);
   }
   return <div className="fold-estudio-fact" onKeyDown={event => {
     if (event.key === "Escape" && open) { event.stopPropagation(); event.preventDefault(); setOpened(null); trigger.current?.focus(); }
     else if (event.key === "Enter" && event.shiftKey && event.target === trigger.current) {
-      event.stopPropagation(); event.preventDefault(); if (first) show(first);
+      event.stopPropagation(); event.preventDefault(); if (first) show(projection.sources.get(first)!.line);
     }
   }}>
     <button ref={trigger} type="button" className="fold-estudio-trigger" aria-label={label} aria-expanded={open}
@@ -122,15 +138,7 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
         className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
     </button>
-    {open && <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
-      {evidence.map((entry, index) => {
-        const source = projection.sources.get(entry);
-        return <div key={index}><q>{entry.quote}</q>
-          {source ? <button type="button" title={t("Open in editor")} onClick={() => show(entry)}>{t("Source · line {{line}}", { line: source.line })} <span aria-hidden="true">⇧↵</span></button>
-            : <small>{t("Source changed")}</small>}
-        </div>;
-      })}
-    </div>}
+    {open && <EvidenceList evidence={evidence} show={show} shortcut />}
   </div>;
 }
 
@@ -138,14 +146,70 @@ function Block({ heading, children }: { heading: ReactNode; children: ReactNode 
   return <section className="fold-estudio-block"><h3>{heading}</h3>{children}</section>;
 }
 
-function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: number }) {
+function CasePlayer({ graph, run, update }: {
+  graph: EstudioCaseGraph; run: EstudioCaseResume; update(run: EstudioCaseResume | null): void;
+}) {
+  const { reveal } = useContext(Controls)!;
+  const focus = useRef<HTMLHeadingElement>(null);
+  const step = graph.steps.get(run.at)!;
+  const choice = step.branches.find(branch => branch.to === run.choice);
+  const outcome = choice && graph.steps.get(choice.to)!;
+  const complete = !!outcome && !outcome.branches.length;
+  useLayoutEffect(() => { focus.current?.focus(); }, [run]);
+
+  return <section className="fold-estudio-case" aria-label={t("Interactive case")} onKeyDown={event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault(); event.stopPropagation(); update(null);
+  }}>
+    <small className="fold-estudio-badge">{t("AI")} · {t("Study only")}</small>
+    <h4 ref={focus} tabIndex={-1}>{t(complete ? "Case complete" : outcome ? "Case consequence" : "Choose the next step")}</h4>
+    {choice && outcome ? <>
+      {choice.label && <p>{t("Your choice: {{choice}}", { choice: choice.label })}</p>}
+      <p className="fold-estudio-case-outcome">{outcome.node.text}</p>
+      <h5>{t("Source feedback")}</h5>
+      <EvidenceList evidence={outcome.node.evidence} show={(line, button) => reveal(line, button.getBoundingClientRect().top, run)} />
+    </> : <>
+      <Fact id={`run-${run.flow}-${step.node.id}`} evidence={step.node.evidence} jump={(line, y) => reveal(line, y, run)}>{step.node.text}</Fact>
+      <div className="fold-estudio-case-choices" role="group" aria-label={t("Case choices")}>
+        {step.branches.map(branch => <button key={branch.to} type="button" onClick={() => update({ ...run, choice: branch.to })}>
+          {branch.label || t("Reveal next step")}
+        </button>)}
+      </div>
+    </>}
+    <div className="fold-estudio-card-actions">
+      {outcome && !complete && <button type="button" onClick={() => update({ ...run, at: outcome.node.id, choice: undefined })}>{t("Continue case")}</button>}
+      <button type="button" onClick={() => update({ ...run, at: graph.start, choice: undefined })}>{t("Restart case")}</button>
+      <button type="button" onClick={() => update(null)}>{t("Close case")}</button>
+    </div>
+  </section>;
+}
+
+function Flow({ flow, index, available, run, update }: {
+  flow: EstudioSheet["flujo"][number]; index: number; available: boolean; run: EstudioCaseResume | null;
+  update(run: EstudioCaseResume | null): void;
+}) {
+  const { projection } = useContext(Controls)!;
+  const graph = useMemo(() => available ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
+    [available, flow, projection.sources]);
+  const start = useRef<HTMLButtonElement>(null), wasPlaying = useRef(false);
+  const playing = !!graph && run?.flow === index && run.version === graph.version;
+  useLayoutEffect(() => {
+    if (wasPlaying.current && !playing && !run) start.current?.focus();
+    wasPlaying.current = playing;
+  }, [playing, run]);
+  const heading = `${t("Flow")} · ${flow.title}`;
+  if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
+
   const nodes = new Map(flow.nodes.map((node, at) => [node.id, { ...node, at }]));
   const outgoing = new Map<string, typeof flow.edges>();
   for (const edge of flow.edges) {
     const list = outgoing.get(edge.from);
     if (list) list.push(edge); else outgoing.set(edge.from, [edge]);
   }
-  return <Block heading={`${t("Flow")} · ${flow.title}`}>
+  return <Block heading={heading}>
+    {graph && <div className="fold-estudio-card-actions">
+      <button ref={start} type="button" onClick={() => update({ flow: index, version: graph.version, at: graph.start })}>{t("Start case")}</button>
+    </div>}
     <ol className="fold-estudio-flow">
       {flow.nodes.map((node, at) => <li key={node.id}>
         <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node">{at + 1}</span>{node.text}</Fact>
@@ -164,14 +228,15 @@ function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: num
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
-  openFull(mark?: FoldMark): void; reveal(line: number, y: number): void;
+  openFull(mark?: FoldMark): void; reveal: EvidenceControls["reveal"]; resumeCase?: EstudioCaseResume;
   reason: string;
   // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
   personal: Personal;
 }) {
   const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
+  const [caseRun, setCaseRun] = useState(resumeCase ?? null);
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
   const accepting = useRef(false);
   const [saving, setSaving] = useState(false), [cardError, setCardError] = useState("");
@@ -277,7 +342,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
               {sheet.caso.length > 0 && <Block heading={t("Typical case")}><ul>{sheet.caso.map((item, index) => <li key={index}>
                 <Fact id={`case-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
               </li>)}</ul></Block>}
-              {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} />)}
+              {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} available={!stale && !busy} run={caseRun}
+                update={run => { setOpened(null); setCaseRun(run); }} />)}
               {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
                 <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong> · {item.why}</Fact>
               </li>)}</ul></Block></div>}

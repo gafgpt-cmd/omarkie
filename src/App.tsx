@@ -148,7 +148,8 @@ export default function App() {
   const [cleanId, setCleanId] = useState<string | null>(null);
   const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
-  const foldReveal = useRef<{ id: string; line: number; y: number; range?: EditorRange } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
+  const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
+    [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
   const [foldMarks] = useState(createFoldMarks);
   const foldOut = useRef<FoldOut | null>(null);
   const recallTutor = useRef<LiveTutor["send"] | null>(null);
@@ -404,7 +405,7 @@ export default function App() {
   // Reopen the fold at the same stop, the revealed line back at its y and focused.
   function returnToFold() {
     if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
-    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true };
+    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase };
     setFoldReturn(null);
     if (cleanVisible) setCleanId(null);
     setFoldId(foldReturn.id);
@@ -1102,7 +1103,7 @@ export default function App() {
               key={active.id} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={vaultRelative(session.folder, active.path) ?? active.id} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
-              reveal={(line, y) => { foldReveal.current = { id: active.id, line, y }; setFoldId(null); }} marks={foldMarks}
+              reveal={(line, y, estudioCase) => { foldReveal.current = { id: active.id, line, y, estudioCase }; setFoldId(null); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}

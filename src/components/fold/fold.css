@@ -665,6 +665,26 @@
 }
 .fold-estudio-arrow { display: inline-flex; gap: 4px; align-items: center; font-size: 0.84em; }
 .fold-estudio-arrow svg { fill: none; stroke: currentColor; stroke-width: 1.5; color: var(--accent); flex: none; }
+.fold-estudio-case {
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+.fold-estudio-case h4, .fold-estudio-case h5 { margin: 4px 0; }
+.fold-estudio-case h4 { scroll-margin-block: 18px 110px; }
+.fold-estudio-case h5, .fold-estudio-case > small { color: var(--muted); }
+.fold-estudio-case p { margin: 4px 0; }
+.fold-estudio-case-outcome { font-weight: 600; }
+.fold-estudio-case-choices { display: grid; gap: 4px; margin-block: 6px; }
+.fold-estudio-case-choices button {
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--paper);
+  text-align: start;
+}
+.fold-estudio-case-choices button:hover { border-color: var(--accent); }
 .exam-panel.estudio-exam {
   inset: 0;
   margin: auto;

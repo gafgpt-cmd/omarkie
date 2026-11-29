@@ -1,5 +1,5 @@
 {
-  "source": "checks job of CI run 46224191857 (PR 59 final head), seconds per verify step; menu-* parts are their sections of that run's menu-desktop step; fold-estudio from CI run 46228804754 (PR 66); fold-ask from a local xvfb run (OM-125); fold-growth from a local xvfb run (OM-126); fold-personal from a local xvfb run (OM-121)",
+  "source": "checks job of CI run 46224191857 (PR 59 final head), seconds per verify step; menu-* parts are their sections of that run's menu-desktop step; fold-estudio from CI run 46228804754 (PR 66); fold-ask from a local xvfb run (OM-125); fold-growth from a local xvfb run (OM-126); fold-personal from a local xvfb run (OM-121); estudio-case from a local xvfb run (OM-129)",
   "seconds": {
     "tsc -b": 2,
     "vite build": 5,
@@ -72,6 +72,7 @@
     "node tests/fold-strip-desktop.mjs": 13,
     "node tests/fold-edition-desktop.mjs": 15,
     "node tests/fold-estudio-desktop.mjs": 6,
+    "node tests/estudio-case-desktop.mjs": 22,
     "node tests/fold-personal-desktop.mjs": 24,
     "node tests/fold-ask-desktop.mjs": 14,
     "node tests/fold-growth-desktop.mjs": 26,
