@@ -45,7 +45,9 @@ const server = createServer(async (request, response) => {
       numeros: [{ label: fixture.unit, value: "5", unit: "min", consequence: fixture.result, decisive: true, stars: 1, evidence: evidence(fixture.measure) }],
       flujo: [{ title: fixture.title, nodes: [{ ...cell(fixture.first), id: "close" }, { ...cell(fixture.next), id: "open" }], edges: [{ from: "close", to: "open" }] }],
       bloques: [], nunca: [{ ...fact(fixture.never), why: fixture.why, evidence: evidence(`${fixture.never} ${fixture.why}`) }], buzzwords: [], mnemonics: [],
-      cards: [{ q: fixture.left, a: fixture.leftAction, evidence: [...evidence(fixture.left), ...evidence(fixture.leftAction)] }], gaps: [],
+      cards: [[fixture.left, fixture.leftAction], [fixture.right, fixture.rightAction]].map(([q, a]) => ({
+        q, a, evidence: [...evidence(q), ...evidence(a)],
+      })), gaps: [],
     };
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
@@ -94,7 +96,44 @@ try {
       assert.deepEqual(requests.slice(before), [{ slot: "estudio", outLang: language }]);
       const count = study.getByRole("table", { name: d.numbers, exact: true });
       await expect(count.locator("mark")).toHaveText("5 min");
-      await expect(study.getByRole("heading", { name: `${d.cards} (1)`, exact: true })).toBeVisible();
+      await expect(study.getByRole("heading", { name: `${d.cards} (2)`, exact: true })).toBeVisible();
+
+      if (language === "en") {
+        const deck = page.locator("[data-srs-open]").first();
+        await expect(deck).toHaveAttribute("data-srs-total", "0");
+        await study.getByRole("button", { name: `Accept card: ${d.left}`, exact: true }).press("Enter");
+        await expect(deck).toHaveAttribute("data-srs-total", "1");
+        await study.getByRole("button", { name: "Accept all 1", exact: true }).press("Enter");
+        await expect(deck).toHaveAttribute("data-srs-total", "2");
+        const queue = () => page.evaluate(async () => {
+          const result = await window.desktop.glass({ action: "srs-due" });
+          if (!result.ok) throw new Error(result.error);
+          return result.value.due.map(({ id, due, reps }) => ({ id, due, reps }));
+        });
+        const scheduled = await queue();
+        await study.getByRole("button", { name: "Quiz cells", exact: true }).press("Enter");
+        const exam = page.getByRole("dialog", { name: "Estudio exam" });
+        await expect(exam.locator("[data-exam-cue]")).toHaveText(`${d.table} · ${d.left} · ${d.column}`);
+        await expect(exam.locator("[data-exam-answer]")).toHaveCount(0);
+        await page.keyboard.press("Space");
+        await expect(exam.locator("[data-exam-answer]")).toHaveText(d.leftAction);
+        await page.keyboard.press("1");
+        await expect(exam.locator('[data-exam-grade="again"]')).toHaveAttribute("aria-pressed", "true");
+        await page.keyboard.press("ArrowRight");
+        await expect(exam.locator("[data-exam-cue]")).toContainText(d.right);
+        await page.keyboard.press("Escape");
+        await expect(exam).toHaveCount(0);
+        assert.deepEqual(await queue(), scheduled, "cell exam never changes FSRS due dates or creates cards");
+        await deck.click();
+        const review = page.locator("[data-srs-panel]");
+        const front = await review.locator("[data-srs-front]").textContent();
+        const answer = front === d.left ? d.leftAction : d.rightAction;
+        await review.getByRole("button", { name: "Jump to source" }).press("Enter");
+        await expect(review).toHaveCount(0);
+        await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(answer);
+        await page.getByRole("button", { name: "Back to fold · Esc" }).press("Enter");
+        await expect(table).toBeVisible();
+      }
 
       const arrow = study.getByRole("button", { name: `${d.first} → ${d.next}`, exact: true });
       await arrow.press("Enter");
@@ -141,4 +180,4 @@ try {
   }
   assert.deepEqual(errors, []);
 } finally { server.close(); await once(server, "close"); }
-console.log("PASS: Estudio opt-in, cached sheet, grounded table cells and SVG transitions, keyboard navigation, EN/ES Wide layout.");
+console.log("PASS: Estudio opt-in, cached sheet, grounded tables and SVG, FSRS Accept and exact source, schedule-neutral exam, EN/ES Wide.");

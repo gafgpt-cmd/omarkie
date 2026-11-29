@@ -1,11 +1,12 @@
 // Study scheduling: FSRS-6 through ts-fsrs, one review queue per vault.
 // Pure functions over journal lines; electron/glass-service.mjs owns the disk.
 import { FSRS, Rating, createEmptyCard, generatorParameters } from "ts-fsrs";
+import cardLimits from "./srs-card-limits.json" with { type: "json" };
 
 export const srsGrades = ["again", "hard", "good", "easy"];
 export const srsGradeLabels = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
 export const srsDefaults = {
-  idLimit: 96, frontLimit: 4_000, backLimit: 20_000, sourceLimit: 64, noteLimit: 2_048,
+  ...cardLimits, idLimit: 96, sourceLimit: 64, noteLimit: 2_048,
   retention: 0.9, maximumInterval: 36_500, minimumInterval: 1, maxCards: 200_000, maxReviews: 2_000_000,
 };
 const ratings = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy };

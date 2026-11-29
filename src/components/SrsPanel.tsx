@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
+import { t } from "../i18n";
+import { isEstudioSource } from "./fold/estudio-study";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -20,7 +22,7 @@ async function glassCall(request: Record<string, unknown>) {
 }
 
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
-export default function SrsPanel({ close }: { close(): void }) {
+export default function SrsPanel({ close, openSource }: { close(): void; openSource(card: SrsCard): Promise<void> }) {
   const [due, setDue] = useState<SrsDue>({ due: [], count: 0, total: 0, learning: 0 });
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -54,6 +56,14 @@ export default function SrsPanel({ close }: { close(): void }) {
     finally { setBusy(false); }
   }, [refresh]);
 
+  async function jumpToSource(card: SrsCard) {
+    if (latest.current.busy) return;
+    setBusy(true); setError("");
+    try { await openSource(card); close(); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { setBusy(false); }
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -63,6 +73,7 @@ export default function SrsPanel({ close }: { close(): void }) {
       if (event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card) return;
       if (event.key === " " || event.key === "Enter") {
+        if (target?.closest("[data-srs-source]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -99,6 +110,8 @@ export default function SrsPanel({ close }: { close(): void }) {
         </button>)}
       </div>
       <div className="srs-actions">
+        {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
+          onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={remaining <= 0} onClick={() => { setIndex(index + 1); setRevealed(false); }}>Skip</button>
         <span className="srs-hint">Space reveals · 1-4 grades · Esc closes</span>
       </div>
