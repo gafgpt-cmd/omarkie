@@ -1,6 +1,7 @@
 import type { ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import type { TutorVerb } from "./components/tutor-verbs";
 import type { FoldEgress, SlotRoute } from "../shared/fold-route.mjs";
+import type { Fold, Slot } from "../shared/fold-format.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -111,8 +112,8 @@ export type TutorBridgeRequest = { lease: string } & ({ action: "attach" | "deta
   action: "submit"; target: ReadingTarget; question: string; verb: TutorVerb;
 });
 export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; agent?: string; model?: string; egress: FoldEgress; ready: boolean; code: string | null; message: string | null }
-export interface FoldState { noteId: string | null; fold: Record<string, unknown> | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView }
-export type FoldProgress = { runId: string; noteId: string; phase: "start" | "chunk" | "done" | "cancelled" | "error"; [field: string]: unknown };
+export interface FoldState { noteId: string | null; fold: Fold | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView }
+export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; [field: string]: unknown };
 export interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; visible?: string; outLang?: string }
 export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (

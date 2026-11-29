@@ -39,7 +39,7 @@ const CleanLayer = lazy(() => import("./components/CleanLayer").then(module => (
 const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
-import { STOPS, type FoldStart, type Stop } from "./components/fold/stops";
+import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fold/stops";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import type { FlashcardPanel } from "./components/Flashcards";
@@ -141,7 +141,7 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [cleanId, setCleanId] = useState<string | null>(null);
-  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<Stop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
+  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<{ id: string; line: number; y: number } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
   const [foldMarks] = useState(createFoldMarks);
@@ -1059,6 +1059,7 @@ export default function App() {
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
               reveal={(line, y) => { foldReveal.current = { id: active.id, line, y }; setFoldId(null); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} out={() => foldOut.current}
+              savedContent={active.savedContent} preferences={preferences}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
