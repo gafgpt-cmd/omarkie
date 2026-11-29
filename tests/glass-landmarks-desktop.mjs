@@ -89,8 +89,8 @@ async function open() {
   }, magnets);
   await page.reload();
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   const key = name => page.getByRole("button", { name, exact: true });
   async function display(label, on) {
     await key("Display").click();
@@ -185,8 +185,8 @@ try {
   async function reloadTheme(theme) {
     await second.page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
     await second.page.reload();
-    await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
     await second.page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+    await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
     await expect(second.page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
     await expect(second.page.locator(".glass-magnet")).toHaveCount(4);
     await expect(second.page.locator("[data-glass-tray-item]")).toHaveCount(1);
