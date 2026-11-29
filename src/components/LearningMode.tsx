@@ -28,8 +28,9 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
-import { emptyFoldMarks, quoteOccurrence, type FoldMark, type FoldMarks } from "./fold/fold-marks";
+import { emptyFoldMarks, quoteOccurrence, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
+import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
 import { glassMarks } from "./fold/glass-marks";
 import type { GlassMagnet } from "../glass/glass-model";
 import type { SrsCard } from "../glass/srs-model";
@@ -428,16 +429,17 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   }, [foldOpen, saved, cardsOpen, id, store]);
   const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) ? [entry.anchor] : []), [study.entries, visibleSheet]);
   const uncarded = useMemo(() => noteCards ? suggestCards(noteCards, highlights, [], "", () => "").length : 0, [noteCards, highlights]);
-  const foldActions = useRef({ highlight: foldHighlight, undo: undoLast, makeCards });
-  foldActions.current = { highlight: foldHighlight, undo: undoLast, makeCards };
+  const foldActions = useRef({ highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth });
+  foldActions.current = { highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth };
   function makeCards() { openCard(undefined, undefined, highlights); }
   const published = useRef("");
+  const highlightMark = (entry: Extract<typeof study.entries[number], { type: "mark" }>): FoldMark =>
+    ({ id: entry.id, kind: "highlight", line: locations.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote,
+      occurrence: quoteOccurrence(entry.anchor.block, entry.anchor.quote, entry.start) });
   useEffect(() => {
     if (!foldOpen) return;
     const marks: FoldMark[] = [];
-    for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet))
-      marks.push({ id: entry.id, kind: "highlight", line: locations.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote,
-        occurrence: quoteOccurrence(entry.anchor.block, entry.anchor.quote, entry.start) });
+    for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) marks.push(highlightMark(entry));
     marks.push(...glassList);
     const signature = JSON.stringify([marks, !!undo, uncarded]);
     if (signature === published.current) return;
@@ -446,6 +448,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
       marks, canUndo: !!undo, uncarded,
       study: new Map([...byLine].filter(([, group]) => group.marks.length).map(([line, group]) => [line, group.marks])),
       highlight: (...args) => foldActions.current.highlight(...args), undo: () => foldActions.current.undo(), makeCards: () => foldActions.current.makeCards(),
+      growth: () => foldActions.current.growth(),
     });
   });
   useEffect(() => () => { published.current = ""; fold.marks.set(emptyFoldMarks); }, [fold.marks]);
@@ -459,6 +462,30 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     const start = Math.max(0, block.block.normalize("NFC").replace(/\s+/gu, " ").trimStart().indexOf(quote));
     const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: { ...block, quote }, colour, start, end: start + quote.length } as const;
     return write(item, { ...item, deleted: true });
+  }
+  // Cómo creció: highlights from their study stamp; with the glass on, every magnet that ever stood
+  // and the note's cards, each riding its magnet's line. Read-only.
+  async function foldGrowth(): Promise<FoldGrowth | null> {
+    const items: FoldGrowth["items"] = [];
+    for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) {
+      const at = Date.parse(entry.at);
+      if (Number.isFinite(at)) items.push({ mark: highlightMark(entry), lives: [[at, null]] });
+    }
+    if (foldGlass && note) {
+      type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null;
+      const reply: Reply = await window.desktop?.glass?.({ note, action: "growth" }).catch(() => null);
+      if (!reply?.ok) return null;
+      const magnets = reply.value?.magnets ?? [], lives = new Map(magnets.map(magnet => [magnet.id, magnet.lives]));
+      const lines = new Map<string, number>();
+      for (const mark of glassMarks(magnets.map(magnet => ({ ...magnet, deleted: false })), context)) {
+        const id = mark.ink?.stroke ?? mark.id;
+        if (mark.line !== null && !lines.has(id)) lines.set(id, mark.line);
+        items.push({ mark, lives: lives.get(id) ?? [] });
+      }
+      for (const card of reply.value?.cards ?? [])
+        items.push({ mark: { id: card.id, kind: "card", line: lines.get(card.magnet) ?? null, text: card.front }, lives: [[card.born, null]], weak: card.weak });
+    }
+    return { items, points: growthPoints(items) };
   }
   function undoLast() { return undo ? write(undo) : Promise.resolve(false); }
   // Where Fold view can send a line: a card (or scrap) at its evidence, a study sheet, the loose tray.

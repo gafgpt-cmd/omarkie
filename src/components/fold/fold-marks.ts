@@ -1,12 +1,13 @@
-// The marks the Fold view projects: study highlights and Glass magnets, read from where they live.
+// The marks the Fold view projects: study highlights, Glass magnets and study cards, read from where they live.
 // Learning mode publishes them; the fold never copies or writes a mark itself, it asks the publisher.
+import type { GrowthItem } from "../../../shared/fold-growth.mjs";
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import type { InkTool } from "../../../shared/ink-core.mjs";
 import { squash } from "../../../shared/fold-project.mjs";
 import type { InkPart } from "../../glass/ink-model";
 import type { StudyMark } from "../learning-overlays";
 
-export type FoldMarkKind = "highlight" | "ink" | "sticky" | "magnet";
+export type FoldMarkKind = "highlight" | "ink" | "sticky" | "magnet" | "card";
 export type MagnetType = "clip" | "card" | "image" | "arrow" | "label" | "comment" | "voice" | "other";
 
 export interface FoldInk { stroke: string; tool: InkTool; color: string; size: number; part: InkPart }
@@ -25,6 +26,8 @@ export interface FoldMark {
   text?: string;
   type?: MagnetType;
   ink?: FoldInk;
+  // A study card that has lapsed at least once (⚡).
+  weak?: boolean;
 }
 
 // Matches of `quote` before `start` in `block`, compared letters and digits only as the fold's tokens are.
@@ -34,6 +37,9 @@ export function quoteOccurrence(block: string, quote: string, start: number) {
   if (needle) for (let at = text.indexOf(needle); at >= 0 && at < before; at = text.indexOf(needle, at + needle.length)) count++;
   return count;
 }
+
+// Cómo creció: every mark with the spans it stood, and the moments the fold changed (wall-clock ms).
+export interface FoldGrowth { items: GrowthItem<FoldMark>[]; points: number[] }
 
 export interface FoldMarksState {
   marks: readonly FoldMark[];
@@ -47,6 +53,8 @@ export interface FoldMarksState {
   // Highlights that could still become cards (the note's card limit counted), and opening their drafts for review.
   uncarded: number;
   makeCards(): void;
+  // Read the history the fold grew from; null when it cannot be read.
+  growth(): Promise<FoldGrowth | null>;
 }
 
 export interface FoldMarks {
@@ -55,7 +63,7 @@ export interface FoldMarks {
   subscribe(listener: () => void): () => void;
 }
 
-export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), canUndo: false, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {} };
+export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), canUndo: false, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {}, growth: async () => null };
 
 export function createFoldMarks(): FoldMarks {
   let state = emptyFoldMarks;

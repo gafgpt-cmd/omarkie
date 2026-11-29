@@ -49,7 +49,7 @@ function push(map, key, value) {
 /**
  * Where each mark shows for one layout.
  * units: [{ line, endLine, sectionId }]; present[i]: unit i shows.
- * marks: [{ id, kind: "highlight" | "ink" | "sticky" | "magnet", line: number | null }]
+ * marks: [{ id, kind: "highlight" | "ink" | "sticky" | "magnet" | "card", line: number | null }]
  * shown(mark, unit): whether a highlight's own words show; other kinds ride their unit.
  */
 export function projectAt(units, marks, present, shown = () => true) {

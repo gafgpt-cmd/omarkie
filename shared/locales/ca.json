@@ -2049,5 +2049,18 @@
   "The saved note differs from this line. Save the note, then ask again.": "La nota desada no coincideix amb aquesta línia. Desa la nota i torna a preguntar.",
   "Checking negations, conditions and numbers…": "S’estan revisant negacions, condicions i nombres…",
   "The meaning check could not run.": "La comprovació del sentit no s’ha pogut executar.",
-  "Nothing the checker tracks was dropped.": "No s’ha tret res del que vigila el verificador."
+  "Nothing the checker tracks was dropped.": "No s’ha tret res del que vigila el verificador.",
+  "Weak spot": "Punt feble",
+  "Cards · {{n}}": "Targetes · {{n}}",
+  "Weak spots · {{n}}": "Punts febles · {{n}}",
+  "Marks · {{n}}": "Marques · {{n}}",
+  "How it grew": "Com va créixer",
+  "How it grew · T": "Com va créixer · T",
+  "Back to now": "Torna a ara",
+  "Reading the history…": "S'està llegint l'historial…",
+  "The history could not be read": "No s'ha pogut llegir l'historial",
+  "No history to replay yet": "Encara no hi ha historial per reproduir",
+  "Pause": "Pausa",
+  "Play": "Reprodueix",
+  "Fold history": "Historial del plec"
 }

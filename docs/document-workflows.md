@@ -107,7 +107,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
 - **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic. Estudio is model-written. Opens at Key; stop is session-only.
-  - Keys: `[` `]` step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Corte → fold (leaves at the fold's top line).
+  - Keys: `[` `]` step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Cómo creció → Corte → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
   - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
@@ -118,6 +118,10 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Model answer labelled **AI · route**; quotes not found in the note are left out and counted. Local route, unsaved note or no vault: local answer only, with the reason.
     - Agent route: the question arrives as an `ask` job in `omarkie-axi fold poll`; reply `{why, dropped, quotes}`.
   - **Corte** (`C` or bar button): divider over the page. Left = Full, right = current stop; dropped words tinted. Drag or `←` `→` `Home` `End` move it.
+  - **Cómo creció** (`T` or bar button): read-only replay of how the fold grew. One range over every moment a mark was born or left, or a card turned ⚡.
+    - Shows: highlights (from their study stamp), Glass magnets (journal clocks: add, delete, restore), study cards on their magnet's line (glass on), ⚡ = first FSRS lapse.
+    - `←` `→` `Home` `End` step; **Play** steps every 0.45 s; `Esc` or **Back to now** returns to the live fold. Highlighting and Corte are off while it is open.
+    - Counts per moment: Marks, Cards, Weak spots. Out-of-fold chips and stop ticks follow the moment. Agents: `omarkie-axi glass growth --note <note.md>`.
   - Drag the level bar or `Ctrl`+wheel to scrub between stops; release settles on the nearest. `Ctrl`+wheel over one unit folds only that unit.
   - Topic shows **Cards** or **Map** (toggle remembered): each section's lead line, author words only; tables, code, formulas and images as chips. Click or `Enter` opens that line at Key, at the same height. Cards: arrows move by card and row. Map: `↑` `↓` walk, `←` parent, `→` first child.
   - Drag-out: grip beside a line (or `D`, `Shift+F10`, menu key) sends it with its Full evidence to a study sheet, **Loose scraps**, or the page: a scrap anchored to the evidence, or with Glass on a `fold` card that unfolds to it. **Show on page** jumps there; **Undo** removes it.

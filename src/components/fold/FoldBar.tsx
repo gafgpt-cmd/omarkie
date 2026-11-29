@@ -5,9 +5,9 @@ import { STOPS, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
-// Five local stops, then Estudio, the lecture player, Corte, and Nueva edición.
-// With marks on the note, each stop also says how many of them it shows.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, exportFold, player, recall }: {
+// Five local stops, then Estudio, the lecture player, Corte, Cómo creció, and Nueva edición.
+// With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, player, recall, children }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -19,12 +19,15 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   study: { available: boolean; reason: string; shown: number; total: number };
   cut: boolean;
   toggleCut(): void;
+  growing: boolean;
+  toggleGrowth(): void;
   // The stops fold what changed since an earlier edition; absent when no other note can be one.
   edition: boolean;
   toggleEdition?(): void;
   exportFold?: { disabled: boolean; run(): void };
   player?: ReactNode;
   recall?: ReactNode;
+  children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
@@ -38,7 +41,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   const label = isStudy ? labelOf("estudio") : stopLabel(index), tick = isStudy ? study : ticks?.[index];
   const words = isStudy ? label : t("{{level}}, {{percent}}% of words", { level: label, percent: percents[index] });
   return <div className="fold-bar" data-disabled={disabled || undefined}>
-    {disabled ? <p className="fold-bar-note" role="status">{t("Too short to fold")}</p> : hint && <p className="fold-bar-note">{t("Local fold · model lines when you choose")}</p>}
+    {children ?? (disabled ? <p className="fold-bar-note" role="status">{t("Too short to fold")}</p> : hint && <p className="fold-bar-note">{t("Local fold · model lines when you choose")}</p>)}
     <div className="fold-bar-row">
       <div ref={track} className="fold-track" role="slider" tabIndex={disabled ? -1 : 0} aria-label={t("Fold level")} aria-disabled={disabled || undefined}
         aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={index + 1} aria-description={study.available ? undefined : study.reason}
@@ -86,6 +89,10 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       {player && <>{player}<span className="fold-gap" aria-hidden="true" /></>}
       <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
+      </button>
+      <button type="button" className="fold-stop fold-cut-toggle fold-growth-toggle" aria-pressed={growing} disabled={disabled || edition || isStudy} aria-label={t("How it grew")} title={t("How it grew · T")} onClick={toggleGrowth}>
+        <svg className="fold-growth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2" /></svg>
+        <span>{t("How it grew")}</span><small aria-hidden="true">T</small>
       </button>
       <span className="fold-gap" aria-hidden="true" />
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
