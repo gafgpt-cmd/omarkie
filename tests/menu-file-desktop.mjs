@@ -143,7 +143,9 @@ await runMenuAudit(async () => {
     pass(`Save, Save As and New: ${route}`, "Edits and copy reach disk; New preserves generated frontmatter");
     await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, copy);
     await command("open", route);
-    await expect(rich()).toContainText("saved");
+    // The New note above also contains "saved": only the copy's title proves this open landed.
+    await expect(page.locator(".document-title")).toContainText(path.basename(copy));
+    await expect(rich()).toContainText("Audit text saved");
     pass(`Open: ${route}`, "Selected file is displayed");
   }
   await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
