@@ -5,6 +5,7 @@ import { reviewPlan } from "../glass/review-plan";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
 import { QuestionSpeech } from "./QuestionSpeech";
+import { readingClipId } from "../../shared/incremental-reading.mjs";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -146,7 +147,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
       </div>
       <div className="srs-actions">
         <QuestionSpeech turn={card.id} question={revealed || busy ? undefined : card.front} />
-        {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
+        {(isEstudioSource(card.source) || readingClipId(card.source)) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={busy} onClick={() => { setIndex(index + 1); setRevealed(false); }}>{t("Skip card")}</button>
         <span className="srs-hint">{t("Space reveals · 1-4 grades · Esc closes")}</span>

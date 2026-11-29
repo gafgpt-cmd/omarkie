@@ -46,6 +46,8 @@ import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fo
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
+import { readingClipId, readingSourcePosition } from "../shared/incremental-reading.mjs";
+import { anchorFrom } from "./glass/glass-state";
 import type { LiveTutor } from "./components/tutor-live";
 import { READ_DWELL, markRead } from "./components/fold/personal";
 import type { FlashcardPanel } from "./components/Flashcards";
@@ -431,7 +433,18 @@ export default function App() {
     const current = vaultRelative(folder, active?.path) === card.note ? active : null;
     const record = current || (file && await session.openToken(file.token));
     if (!record) throw new Error(t("Linked note is not in this folder."));
-    const target = estudioSource(record.content, card.source);
+    const clip = readingClipId(card.source);
+    let target: { from: number; to: number; line: number } | undefined;
+    if (clip) {
+      const reply = await window.desktop?.glass?.({ action: "show", note: card.note, magnet: clip });
+      const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
+      if (fields?.kind === "clip" && typeof fields.text === "string") {
+        const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
+        const text = record.content.replace(/\r\n?/gu, "\n"), quote = fields.text;
+        const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
+        if (from !== null) target = { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
+      }
+    } else target = estudioSource(record.content, card.source);
     if (!target) throw new Error(t("Source changed"));
     const range = { from: target.from, to: target.to };
     if (foldVisible && current) foldReveal.current = { id: record.id, line: target.line, y: 0, range };
