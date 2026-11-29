@@ -54,6 +54,7 @@
     "node tests/glass-layers-desktop.mjs": 41,
     "node tests/glass-cards-desktop.mjs": 28,
     "node tests/glass-study-desktop.mjs": 5,
+    "node tests/incremental-reading-desktop.mjs": 10,
     "node tests/glass-live-cards-desktop.mjs": 18,
     "node tests/glass-snap-desktop.mjs": 20,
     "node tests/glass-merge-desktop.mjs": 8,

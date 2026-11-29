@@ -26,6 +26,7 @@ import {
 } from "../shared/glass-cards.mjs";
 import { clipFieldValues, cutoutFieldValues, extraPageFieldValues, sheetTitle } from "../shared/glass-clips.mjs";
 import { labelFields } from "../shared/glass-labels.mjs";
+import { localReadingDay, readingClipId, validReadingProgress } from "../shared/incremental-reading.mjs";
 import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
@@ -1261,7 +1262,8 @@ export class GlassService {
       source: typeof request.source === "string" ? request.source.slice(0, srsDefaults.sourceLimit) : existing?.source ?? "label",
       created: existing?.created ?? new Date(this.now()).toISOString() };
     await this.appendRecord(this.studyFile(), record);
-    return { study: await this.readStudy(), card: (await this.readStudy()).cards.get(id), created: !existing };
+    const next = await this.readStudy();
+    return { study: next, card: next.cards.get(id), created: !existing };
   }
 
   async srsDue() {
@@ -1287,7 +1289,16 @@ export class GlassService {
     if (request.expectedVault !== undefined && request.expectedVault !== this.root) throw new Error("Linked note is not in this folder.");
     const note = await this.identify(request.note);
     if (typeof request.magnet !== "string" || !request.magnet) throw new Error("--magnet is required.");
+    if (request.suspended === true) {
+      const id = cardId(note.id, request.magnet), card = (await this.readStudy()).cards.get(id);
+      if (!card || !readingClipId(card.source)) throw new Error("Study card not found.");
+      if (!card.suspended) await this.appendRecord(this.studyFile(), { op: "card-suspension", id, suspended: true, rev: this.clock.next() });
+      return { created: false };
+    }
     const { study, card, created } = await this.ensureStudyCard(note, request);
+    if (card.suspended && request.suspended === false && readingClipId(card.source)) {
+      await this.appendRecord(this.studyFile(), { op: "card-suspension", id: card.id, suspended: false, rev: this.clock.next() });
+    }
     return { created, card: this.studyCardView(card, study) };
   }
 
@@ -1300,6 +1311,7 @@ export class GlassService {
     if (!grade) throw new Error("Grade must be again, hard, good, easy or 1-4.");
     const id = cardId(note.id, request.magnet);
     const existing = (await this.readStudy()).cards.get(id);
+    if (existing?.suspended) throw new Error("Study card not found.");
     if (!existing && grade !== "again" && request.create !== true) return { created: false, card: null };
     const { card } = await this.ensureStudyCard(note, { ...request, magnet: request.magnet });
     if (request.preview === true) {
@@ -1319,7 +1331,7 @@ export class GlassService {
     if (!grade) throw new Error("Grade must be again, hard, good, easy or 1-4.");
     const study = await this.readStudy();
     const card = study.cards.get(request.id);
-    if (!card) throw new Error("Study card not found.");
+    if (!card || card.suspended) throw new Error("Study card not found.");
     if (request.preview === true) return { card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
     this.assertWritable();
     await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString() });
@@ -1344,6 +1356,41 @@ export class GlassService {
     if (typeof request.labelsHidden === "boolean")
       await this.appendRecord(this.studyFile(), { op: "labels", noteId: note.id, note: note.path, hidden: request.labelsHidden, at });
     return this.studyState({ note: note.path });
+  }
+
+  async readingState(request) {
+    this.assertReady();
+    const { note: name } = await this.validateNote(request.note);
+    if (!this.initialized && await this.existingStore()) await this.initialize();
+    const note = this.notesByPath.get(name);
+    if (!note) return { current: null, canUndo: false, cards: [] };
+    const study = await this.readStudy(), progress = study.reading.get(note.id);
+    const cards = [];
+    for (const card of study.cards.values()) {
+      if (card.noteId === note.id && !card.suspended && readingClipId(card.source)) {
+        cards.push({ magnet: card.magnet, source: card.source, front: card.front, back: card.back });
+      }
+    }
+    return { current: progress?.current ?? null, canUndo: progress?.previous !== undefined, cards };
+  }
+
+  async readingSet(request) {
+    this.assertReady();
+    this.assertWritable();
+    const note = await this.identify(request.note);
+    const progress = (await this.readStudy()).reading.get(note.id);
+    let current, previous;
+    if (request.undo === true) {
+      if (progress?.previous === undefined) throw new Error("No reading change to undo.");
+      current = progress.previous;
+    } else {
+      current = request.bookmark === null ? null : { bookmark: request.bookmark, day: localReadingDay(this.now()) };
+      if (current && !validReadingProgress(current)) throw new Error("Invalid reading bookmark.");
+      if (current && progress?.current?.day >= current.day) throw new Error("Today's reading is already complete.");
+      previous = progress?.current ?? null;
+    }
+    await this.appendRecord(this.studyFile(), { op: "reading", noteId: note.id, current, previous, rev: this.clock.next() });
+    return { current, canUndo: previous !== undefined };
   }
 
   // G17 time scrub: read-only views of the journal. `timeline` lists the wall-clock moments
@@ -2469,6 +2516,7 @@ export class GlassService {
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
       "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth", "ocr",
       "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "study-state", "study-set",
+      "reading-state", "reading-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
     if (input.action === "swap-voice") return this.swapVoice(input);
     if (input.action === "srs-due") return this.srsDue();
@@ -2479,6 +2527,8 @@ export class GlassService {
     if (input.action === "srs-answer") return this.srsAnswer(input);
     if (input.action === "study-state") return this.studyState(input);
     if (input.action === "study-set") return this.studySet(input);
+    if (input.action === "reading-state") return this.readingState(input);
+    if (input.action === "reading-set") return this.readingSet(input);
     if (["set", "delete", "restore", "asset", "asset-display", "card", "clip-save", "merge-preview", "merge-accept"].includes(input.action) && (typeof input.magnet !== "string" || !input.magnet.trim())) throw new Error("--magnet is required.");
     if (input.action === "clip-save") return this.clipSave(input);
     if (input.action === "voice-memo") return this.voiceMemo(input);

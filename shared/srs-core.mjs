@@ -2,6 +2,7 @@
 // Pure functions over journal lines; electron/glass-service.mjs owns the disk.
 import { FSRS, Rating, createEmptyCard, generatorParameters } from "ts-fsrs";
 import cardLimits from "./srs-card-limits.json" with { type: "json" };
+import { validReadingProgress } from "./incremental-reading.mjs";
 
 export const srsGrades = ["again", "hard", "good", "easy"];
 export const srsGradeLabels = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
@@ -54,7 +55,7 @@ export function validStudyCard(record) {
 }
 
 export function parseStudyText(value) {
-  const cards = new Map(), reviews = [], exams = new Map(), labels = new Map(), unknown = [];
+  const cards = new Map(), reviews = [], exams = new Map(), labels = new Map(), reading = new Map(), unknown = [];
   let invalid = 0;
   const seen = new Set();
   for (const raw of String(value ?? "").split("\n")) {
@@ -71,7 +72,12 @@ export function parseStudyText(value) {
         id: record.id, noteId: record.noteId, note: text(record.note, srsDefaults.noteLimit),
         magnet: record.magnet, front: record.front, back: record.back,
         source: text(record.source, srsDefaults.sourceLimit), created: record.created,
+        ...(cards.get(record.id)?.suspended ? { suspended: true } : {}),
       });
+    } else if (record.op === "card-suspension") {
+      const card = cards.get(record.id);
+      if (!card || typeof record.suspended !== "boolean") { invalid += 1; continue; }
+      card.suspended = record.suspended;
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);
       if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }
@@ -84,9 +90,14 @@ export function parseStudyText(value) {
     } else if (record.op === "labels") {
       if (typeof record.noteId !== "string" || typeof record.hidden !== "boolean") { invalid += 1; continue; }
       labels.set(record.noteId, record.hidden);
+    } else if (record.op === "reading") {
+      const progress = result => result === null || validReadingProgress(result);
+      if (typeof record.noteId !== "string" || !progress(record.current)
+        || (record.previous !== undefined && !progress(record.previous))) { invalid += 1; continue; }
+      reading.set(record.noteId, { current: record.current, previous: record.previous });
     } else unknown.push(record);
   }
-  return { cards, reviews, exams, labels, unknown, invalid };
+  return { cards, reviews, exams, labels, reading, unknown, invalid };
 }
 
 function reviewsFor(reviews, id) {
@@ -147,6 +158,7 @@ export function cardView(card, reviews, now = Date.now()) {
 export function dueStudyCards(study, now = Date.now()) {
   const due = [];
   for (const card of study.cards.values()) {
+    if (card.suspended) continue;
     const view = cardView(card, study.reviews, now);
     if (Date.parse(view.due) <= now) due.push(view);
   }
@@ -155,7 +167,7 @@ export function dueStudyCards(study, now = Date.now()) {
 
 export function studySummary(study, now = Date.now()) {
   const due = dueStudyCards(study, now);
-  const cards = [...study.cards.values()];
+  const cards = [...study.cards.values()].filter(card => !card.suspended);
   return { due: due.length, total: cards.length,
     learning: cards.filter(card => { const view = cardView(card, study.reviews, now); return view.state === "new" || view.state === "learning" || view.state === "relearning"; }).length };
 }
@@ -164,7 +176,7 @@ export function studySummary(study, now = Date.now()) {
 export function noteRecall(study, noteId) {
   const cards = [];
   for (const card of study.cards.values()) {
-    if (card.noteId !== noteId) continue;
+    if (card.noteId !== noteId || card.suspended) continue;
     const reviews = reviewsFor(study.reviews, card.id), last = reviews.at(-1);
     cards.push({ id: card.id, magnet: card.magnet, front: card.front, back: card.back, source: card.source,
       lapses: scheduleOf(card, study.reviews).lapses, again: reviews.filter(review => review.rating === "again").length,

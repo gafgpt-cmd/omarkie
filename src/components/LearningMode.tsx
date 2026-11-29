@@ -1,10 +1,10 @@
-import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { FolderOpen, Heading, Layers, LayoutDashboard, LockKeyhole, PencilLine, Scissors, Sparkles, StickyNote } from "lucide-react";
+import { BookOpen, FolderOpen, Heading, Layers, LayoutDashboard, LockKeyhole, PencilLine, Scissors, Sparkles, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
-import type { EditorHandle } from "../editor/MarkdownEditor";
+import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { sourceOffset } from "../editor/model";
 import { host } from "../host";
 import { t } from "../i18n";
@@ -38,6 +38,8 @@ import { squash } from "../../shared/fold-project.mjs";
 import { foldDragType, foldWikiLink, type FoldOut, type FoldPayload, type FoldSent, type FoldTarget } from "./fold/drag";
 import { cardAnchor, newCardId } from "../glass/card-model";
 import "./reading-layers.css";
+
+const IncrementalReading = lazy(() => import("./IncrementalReading"));
 
 type Sheet = Extract<StudyItem, { type: "sheet" }>;
 type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
@@ -93,6 +95,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   const [activeSheet, setActiveSheet] = useState<string>();
   const [solo, setSolo] = useState<string>();
   const [searching, setSearching] = useState(false);
+  const [dailyReading, setDailyReading] = useState<ReadingContext>();
   const [dragging, setDragging] = useState<string>();
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
   const [tutorDraft, setTutorDraft] = useState<TutorDraft>();
@@ -741,6 +744,8 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     <button type="button" onClick={() => openCard()}>{t("学习卡片")}</button>
     <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
     <StudyQueue note={note} openSource={openStudySource} />
+    {note && ready && window.desktop?.glass && <button type="button" className="study-reading" onClick={() => setDailyReading(editor()?.readingContext())}
+      aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} /><span>{t("Incremental reading")}</span></button>}
     {openBoard && <button type="button" className="study-board" aria-label={t("Papercut board")} onClick={() => openBoard()} title={t("Open the board used last in this folder")}><LayoutDashboard size={14} /><span>{t("Papercut board")}</span></button>}
     <button type="button" disabled={busy} onClick={() => void store(id, { action: "export" }).catch(err => setError(t(err.message)))}>{t("导出笔记和卡片")}</button>
     {undo && <button type="button" disabled={busy} onClick={() => void write(undo)}>{t("撤销")}</button>}
@@ -774,6 +779,8 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </div>
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
+    {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
+      currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} saved={glassSaved}

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
+import { readingClipId } from "../../shared/incremental-reading.mjs";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -110,7 +111,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
         </button>)}
       </div>
       <div className="srs-actions">
-        {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
+        {(isEstudioSource(card.source) || readingClipId(card.source)) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={remaining <= 0} onClick={() => { setIndex(index + 1); setRevealed(false); }}>Skip</button>
         <span className="srs-hint">Space reveals · 1-4 grades · Esc closes</span>
