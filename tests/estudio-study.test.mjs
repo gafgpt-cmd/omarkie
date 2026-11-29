@@ -81,6 +81,14 @@ test("a source jump follows the original row past a new cell with an identical a
   assert.equal(estudioSource(ambiguous, draft.source), undefined);
 });
 
+test("regenerating a paraphrased card with reordered evidence preserves its review history", () => {
+  const paraphrased = { ...card, a: "Wait for a full chamber before opening." };
+  const first = estudioCard(paraphrased, source);
+  const regenerated = estudioCard({ ...paraphrased, evidence: [answer, question] }, source);
+  assert.ok(first);
+  assert.deepEqual(regenerated, first);
+});
+
 test("the cell exam asks by row and column, skips gaps and stale evidence, and keeps marked facts", () => {
   const missing = { elementId: "missing", quote: "Not grounded" };
   const sheet = { vs: [{ title: "Gate direction", columns: ["Action", "Missing"], rows: [

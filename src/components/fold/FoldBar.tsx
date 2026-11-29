@@ -7,7 +7,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio, the lecture player, Corte, and Nueva edición.
 // With marks on the note, each stop also says how many of them it shows.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, exportFold, player }: {
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, exportFold, player, recall }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -24,6 +24,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   toggleEdition?(): void;
   exportFold?: { disabled: boolean; run(): void };
   player?: ReactNode;
+  recall?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
@@ -94,6 +95,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
         aria-label={t("Export {{level}} as Markdown", { level: label })} title={t("Export {{level}} as Markdown", { level: label })} onClick={exportFold.run}>
         <Download size={16} aria-hidden="true" />
       </button>}
+      {recall && <><span className="fold-gap" aria-hidden="true" />{recall}</>}
     </div>
   </div>;
 }

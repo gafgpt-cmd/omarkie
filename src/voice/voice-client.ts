@@ -74,9 +74,9 @@ export function cancelTranscribe(id: string) {
 export class VoiceRecorder {
   private stream: MediaStream | undefined;
   private recorder: MediaRecorder | undefined;
-  private chunks: Blob[] = [];
   private stopped: Promise<CapturePart> | undefined;
   private startedAt = 0;
+  private startRequest = 0;
 
   static supported() {
     return microphoneAvailable() && typeof AudioContext !== "undefined";
@@ -88,21 +88,34 @@ export class VoiceRecorder {
 
   async start() {
     if (!VoiceRecorder.supported()) throw new Error("Recording is not available on this machine.");
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-    const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
-      : MediaRecorder.isTypeSupported("audio/ogg;codecs=opus") ? "audio/ogg;codecs=opus" : "";
-    this.recorder = new MediaRecorder(this.stream, type ? { mimeType: type, audioBitsPerSecond: 32_000 } : undefined);
-    this.chunks = [];
-    this.recorder.addEventListener("dataavailable", event => { if (event.data.size) this.chunks.push(event.data); });
-    this.stopped = new Promise((resolve, reject) => {
-      this.recorder!.addEventListener("stop", () => {
-        const blob = new Blob(this.chunks, { type: (this.recorder!.mimeType || "audio/webm").split(";")[0] });
+    const request = ++this.startRequest;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    if (this.startRequest !== request) {
+      for (const track of stream.getTracks()) track.stop();
+      throw new DOMException("Recording cancelled.", "AbortError");
+    }
+    this.stream = stream;
+    try {
+      const type = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/ogg;codecs=opus") ? "audio/ogg;codecs=opus" : "";
+      const recorder = this.recorder = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32_000 } : undefined);
+      const chunks: Blob[] = [];
+      const { promise, resolve, reject } = Promise.withResolvers<CapturePart>();
+      recorder.addEventListener("dataavailable", event => { if (event.data.size) chunks.push(event.data); });
+      recorder.addEventListener("stop", () => {
+        if (this.recorder !== recorder) { reject(new DOMException("Recording cancelled.", "AbortError")); return; }
+        const blob = new Blob(chunks, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
         void decode(blob).then(resolve, reject);
       });
-      this.recorder!.addEventListener("error", event => reject(new Error(String((event as ErrorEvent).message ?? "Recording failed."))));
-    });
-    this.startedAt = Date.now();
-    this.recorder.start(500);
+      recorder.addEventListener("error", event => reject(new Error(String((event as ErrorEvent).message ?? "Recording failed."))));
+      this.stopped = promise;
+      void promise.catch(() => {}); // A recorder can fail or be discarded before anyone calls stop.
+      recorder.start(500);
+      this.startedAt = Date.now();
+    } catch (failure) {
+      this.release();
+      throw failure;
+    }
   }
 
   async stop(): Promise<CapturePart> {
@@ -113,6 +126,7 @@ export class VoiceRecorder {
   }
 
   cancel() {
+    this.startRequest++;
     try { if (this.recorder?.state !== "inactive") this.recorder?.stop(); } catch { /* already stopped */ }
     this.release();
   }
@@ -122,7 +136,6 @@ export class VoiceRecorder {
     this.stream = undefined;
     this.recorder = undefined;
     this.stopped = undefined;
-    this.chunks = [];
     this.startedAt = 0;
   }
 }

@@ -20,6 +20,16 @@ const sourceHash = (anchor: EstudioAnchor) =>
 
 const fact = (text: string) => !!text.trim() && !text.includes(NUMBER_GAP);
 
+export interface FoldStudyCard { magnet: string; source: string; front: string; back: string }
+
+export function foldStudyCard(kind: "estudio" | "recall", elementId: string, anchor: EstudioAnchor, front: string, back: string): FoldStudyCard | null {
+  const id = elementIdPattern.exec(elementId)?.[1];
+  if (!id) return null;
+  const source = `${prefix}${id}:${sourceHash(anchor)}`;
+  const magnet = `${kind}-${sha256(JSON.stringify([source, front, back])).slice(0, 32)}`;
+  return { magnet, source, front, back };
+}
+
 export function estudioCard(card: EstudioSheet["cards"][number], grounded: (entry: Evidence) => EstudioAnchor | undefined) {
   if (card.q.trim().length > cardLimits.frontLimit || card.a.length > cardLimits.backLimit || !fact(card.q) || !fact(card.a)) return null;
   const answer = card.a.normalize("NFC").trim();
@@ -35,11 +45,7 @@ export function estudioCard(card: EstudioSheet["cards"][number], grounded: (entr
       best = rank;
     }
   }
-  const id = elementIdPattern.exec(selectedId)?.[1];
-  if (!id || !selectedAnchor) return null;
-  const source = `${prefix}${id}:${sourceHash(selectedAnchor)}`;
-  const magnet = `estudio-${sha256(JSON.stringify([source, card.q, card.a])).slice(0, 32)}`;
-  return { magnet, source, front: card.q, back: card.a };
+  return selectedAnchor ? foldStudyCard("estudio", selectedId, selectedAnchor, card.q, card.a) : null;
 }
 
 export function isEstudioSource(source: string) {

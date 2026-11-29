@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { GripVertical } from "lucide-react";
+import { Brain, GripVertical } from "lucide-react";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import { keeps, keptPayload, markGroup, markPins, readChoice, redFlags, setKeep, stripGroups, type StripChoice } from "../../../shared/fold-strip.mjs";
 import { worthFolding } from "../../../shared/fold-text.mjs";
@@ -13,6 +13,7 @@ import { host } from "../../host";
 import { t } from "../../i18n";
 import type { Preferences } from "../../preferences";
 import CompareSlider from "../CompareSlider";
+import type { LiveTutor } from "../tutor-live";
 import type { StudyMark } from "../learning-overlays";
 import { compareEditions } from "./edition";
 import { FoldAudio } from "./FoldAudio";
@@ -21,6 +22,7 @@ import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type Fo
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
+import { FoldRecall } from "./FoldRecall";
 import type { FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
 import { FoldEngine, sameLadder, type FoldUnitView, type WordUnit } from "./morph";
@@ -53,7 +55,7 @@ interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[]
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions }: {
+export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -81,6 +83,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   out(): FoldOut | null;
   // Notes that can stand as this note's earlier edition.
   editions?: EditionSources;
+  recallJudge?: LiveTutor["send"];
 }) {
   const feed = useSyncExternalStore(marks.subscribe, marks.get);
   const units = useMemo(() => extractUnits(content), [content]), flags = useMemo(() => redFlags(units), [units]);
@@ -121,6 +124,8 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const section = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), article = useRef<HTMLElement>(null), engine = useRef<FoldEngine | null>(null);
   const rails = useRef<FoldRails | null>(null), [, setPainted] = useState(0), [ticks, setTicks] = useState<{ shown: number; total: number }[]>();
   const [hint, setHint] = useState(true), [stripOpen, setStripOpen] = useState(false);
+  const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
+  const recallButton = useRef<HTMLButtonElement>(null);
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
   const showStrip = !short && (groups.length > 0 || feed.uncarded > 0);
@@ -795,6 +800,9 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
       study={{ available: estudioAvailable, reason: estudioReason, shown: feed.marks.length - estudioProjection.missing.length, total: feed.marks.length }}
       cut={cut} toggleCut={toggleCut} edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
       exportFold={window.desktop?.exportGlass ? { disabled: exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines), run: () => void exportStop() } : undefined}
+      recall={!edition && !choosing && !short && <button ref={recallButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
+        aria-label={t("Memory fold")} title={t("Memory fold")} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
+        <Brain size={15} aria-hidden="true" /><span>{t("Memory fold")}</span></button>}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         if (!edition) engine.current?.release();
@@ -802,6 +810,9 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }} />
+    {recall && <FoldRecall ladder={recall.ladder} note={note} judge={recallJudge}
+      canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
+      close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
     {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} />}
   </section>;
 }
