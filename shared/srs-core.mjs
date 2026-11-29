@@ -73,6 +73,7 @@ export function parseStudyText(value) {
         magnet: record.magnet, front: record.front, back: record.back,
         source: text(record.source, srsDefaults.sourceLimit), created: record.created,
         ...(cards.get(record.id)?.rescueLapses !== undefined ? { rescueLapses: cards.get(record.id).rescueLapses } : {}),
+        ...(cards.get(record.id)?.preRescue ? { preRescue: cards.get(record.id).preRescue } : {}),
       });
     } else if (record.op === "rescue") {
       const original = cards.get(record.id), replacements = record.cards;
@@ -84,7 +85,7 @@ export function parseStudyText(value) {
         || replacements.some((card, index) => !validStudyCard(card) || card.noteId !== original.noteId
           || card.source !== original.source || (index > 0 && cards.has(card.id)))) { invalid += 1; continue; }
       for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0,
-        ...(card.id === original.id ? { preRescue: { front: original.front, back: original.back } } : {}) });
+        ...(card.id === original.id ? { preRescue: [...(original.preRescue ?? []), { front: original.front, back: original.back }] } : {}) });
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);
       if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }

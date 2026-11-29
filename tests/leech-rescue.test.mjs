@@ -130,3 +130,23 @@ test("an intentional source edit after rescue applies and keeps FSRS history", a
   await service.request({ action: "srs-card", note: "gates.md", magnet: "gates", source: "estudio:paragraph-12345678:1234567890abcdef", ...later });
   assert.equal((await service.readStudy()).cards.get(card.id).front, later.front, "edit is the new truth; later text applies");
 });
+
+for (const kind of ["split", "rewrite"]) test(`a second ${kind} rescue survives re-sent original text`, async t => {
+  const { service, card } = await fixture(t);
+  const source = "estudio:paragraph-12345678:1234567890abcdef", send = body => service.request({ note: "gates.md", magnet: "gates", source, ...body });
+  const first = await service.request({ action: "srs-rescue", id: card.id });
+  await service.request({ action: "srs-rescue", id: card.id, kind: "rewrite", confirmed: true, version: first.version, expectedVault: first.vault });
+  let now = Date.parse((await service.readStudy()).reviews.at(-1).at);
+  for (let lapse = 0; lapse < 3; lapse++) for (const grade of ["easy", "again"]) {
+    now += 30 * 86400000; service.now = () => now;
+    await service.request({ action: "srs-review", id: card.id, grade });
+  }
+  const second = await service.request({ action: "srs-rescue", id: card.id });
+  const done = await service.request({ action: "srs-rescue", id: card.id, kind: second.proposals.some(item => item.kind === kind) ? kind : "rewrite", confirmed: true, version: second.version, expectedVault: second.vault });
+  const rescued = { front: done.cards[0].front, back: done.cards[0].back };
+  await send({ action: "srs-card", ...text });
+  await send({ action: "srs-answer", grade: "good", ...text });
+  const study = await service.readStudy();
+  assert.deepEqual({ front: study.cards.get(card.id).front, back: study.cards.get(card.id).back }, rescued);
+  assert.equal(study.cards.size, done.cards.length);
+});
