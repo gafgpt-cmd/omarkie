@@ -2,7 +2,9 @@
 // `npm run verify`: every step of the `verify:steps` chain runs to the end, even after a failure;
 // the run exits non-zero once, with every failing step and its first error, so one run shows everything.
 // `--shard N/M` runs only shard N of M (CI matrix), `--json FILE` records the result,
-// `--summary DIR` reads every shard's JSON and fails unless all M shards ran and passed.
+// `--summary DIR` reads every shard's JSON under DIR (any depth: one artifact dir per shard and run attempt),
+// keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
+// and fails unless all M shards ran and passed.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -64,7 +66,9 @@ async function verify() {
   }
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
-    writeFileSync(options.json, JSON.stringify({ shard: shard?.index ?? 1, of: shard?.count ?? 1, steps: list.length, seconds, failed }, null, 2) + "\n", "utf8");
+    writeFileSync(options.json, JSON.stringify({
+      shard: shard?.index ?? 1, of: shard?.count ?? 1, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, steps: list.length, seconds, failed,
+    }, null, 2) + "\n", "utf8");
   }
   if (!failed.length) {
     console.log(`\nVERIFY PASS: ${label}${list.length}/${list.length} steps`);
@@ -77,21 +81,28 @@ async function verify() {
 
 function summarize(dir) {
   const results = existsSync(dir)
-    ? readdirSync(dir).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+    ? readdirSync(dir, { recursive: true }).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
     : [];
   const count = Math.max(0, ...results.map(result => result.of));
   let ok = count > 0;
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
   for (let index = 1; index <= count; index++) {
-    const result = results.find(entry => entry.shard === index);
+    const attempts = results.filter(entry => entry.shard === index);
+    const newest = Math.max(0, ...attempts.map(entry => entry.attempt ?? 1));
+    const latest = attempts.filter(entry => (entry.attempt ?? 1) === newest);
+    const result = latest[0];
+    const label = `shard ${index}/${count}${attempts.length > 1 ? ` (attempt ${newest})` : ""}`;
     if (!result) {
       ok = false;
       console.error(`shard ${index}/${count}: no result (setup failed, cancelled or timed out)`);
+    } else if (latest.length > 1) {
+      ok = false;
+      console.error(`${label}: ${latest.length} results for one attempt`);
     } else if (!result.failed.length) {
-      console.log(`shard ${index}/${count}: pass, ${result.steps} steps`);
+      console.log(`${label}: pass, ${result.steps} steps`);
     } else {
       ok = false;
-      console.error(`shard ${index}/${count}: ${result.failed.length} of ${result.steps} steps failed`);
+      console.error(`${label}: ${result.failed.length} of ${result.steps} steps failed`);
       printFailures(result.failed);
     }
   }

@@ -1,9 +1,9 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { FolderOpen, Heading, Layers, LayoutDashboard, LockKeyhole, PencilLine, Scissors, Sparkles, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import type { ConfidenceLevel, ReadingAnchor, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
+import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { sourceOffset } from "../editor/model";
 import { host } from "../host";
@@ -56,6 +56,20 @@ const defaultSheets: Sheet[] = [
   { type: "sheet", id: "exam", name: "Exam points", colour: "amber", order: 6, visible: true },
   { type: "sheet", id: "glossary", name: "Glossary", colour: "blue", order: 7, visible: true },
 ];
+
+// One dot per paragraph, hundreds on a long note: rebuilt only when the paragraphs, their ratings or `busy` change.
+const Understanding = memo(function Understanding({ paragraphs, confidence, busy, rate }: {
+  paragraphs: ReadingBlock[]; confidence: ReadonlyMap<number, Confidence>; busy: boolean; rate: RefObject<(block: ReadingBlock, level: ConfidenceLevel) => void>;
+}) {
+  return <section className="study-confidence" aria-label={t("Understanding")}>
+    <strong>{t("Understanding")}</strong><div>{paragraphs.map(block => {
+      const level = confidence.get(block.line)?.level ?? 0;
+      const label = t("Paragraph {{line}}: {{level}}", { line: block.line, level: t(levels[level]) });
+      return <button type="button" key={block.line} data-confidence={level} title={label} aria-label={label} disabled={busy}
+        onClick={() => rate.current(block, ((level + 1) % 4) as ConfidenceLevel)} />;
+    })}</div>
+  </section>;
+});
 const emptyStudy: ReadingResults["study"] = { entries: [], locations: [] };
 const pageScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
 
@@ -374,7 +388,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     return [...items.values()].sort((a, b) => a.order - b.order);
   }, [study]);
   const sheetById = new Map(sheets.map(sheet => [sheet.id, sheet]));
-  const locations = new Map(study.locations.map(({ id, line }) => [id, line]));
+  const locations = useMemo(() => new Map(study.locations.map(({ id, line }) => [id, line])), [study]);
   const visibleSheet = (id: string) => solo ? solo === id : sheetById.get(id)?.visible === true;
   const scraps = study.entries.filter((entry): entry is Scrap & { document: string; at: string } => entry.type === "scrap" && visibleSheet(entry.sheet));
   const byId = new Map(scraps.map(scrap => [scrap.id, scrap]));
@@ -504,17 +518,22 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     ] : [] };
     return () => { out.current = null; };
   });
-  const ink = new Map<number, Ink[]>(), looseInk: Ink[] = [];
-  const confidence = new Map<number, Confidence & { at: string }>();
-  for (const item of study.entries) {
-    const line = locations.get(item.id);
-    if (item.type === "confidence" && line != null) {
-      const previous = confidence.get(line);
-      if (!previous || item.at >= previous.at) confidence.set(line, item);
-    } else if (item.type === "ink" && visibleSheet(item.sheet)) {
-      if (line == null || !rendered) looseInk.push(item);
-      else { const notes = ink.get(line); if (notes) notes.push(item); else ink.set(line, [item]); atLine(line); }
+  const confidence = useMemo(() => {
+    const latest = new Map<number, Confidence & { at: string }>();
+    for (const item of study.entries) {
+      const line = locations.get(item.id);
+      if (item.type !== "confidence" || line == null) continue;
+      const previous = latest.get(line);
+      if (!previous || item.at >= previous.at) latest.set(line, item);
     }
+    return latest;
+  }, [study, locations]);
+  const ink = new Map<number, Ink[]>(), looseInk: Ink[] = [];
+  for (const item of study.entries) {
+    if (item.type !== "ink" || !visibleSheet(item.sheet)) continue;
+    const line = locations.get(item.id);
+    if (line == null || !rendered) looseInk.push(item);
+    else { const notes = ink.get(line); if (notes) notes.push(item); else ink.set(line, [item]); atLine(line); }
   }
   // The evidence block the line was cut from, as the page reads it now.
   function foldAnchor(payload: FoldPayload): ReadingTarget | null {
@@ -726,16 +745,12 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
     <button type="button" disabled={busy} onClick={() => void store(id, { action: "export" }).catch(err => setError(t(err.message)))}>{t("导出笔记和卡片")}</button>
     {undo && <button type="button" disabled={busy} onClick={() => void write(undo)}>{t("撤销")}</button>}
   </div>;
-  const understanding = !peek && !!paragraphs.length && <section className="study-confidence" aria-label={t("Understanding")}>
-    <strong>{t("Understanding")}</strong><div>{paragraphs.map(block => {
-      const level = confidence.get(block.line)?.level ?? 0;
-      const label = t("Paragraph {{line}}: {{level}}", { line: block.line, level: t(levels[level]) });
-      return <button type="button" key={block.line} data-confidence={level} title={label} aria-label={label} disabled={busy} onClick={() => {
-        editor()?.jump(block.line);
-        void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, ((level + 1) % 4) as ConfidenceLevel);
-      }} />;
-    })}</div>
-  </section>;
+  const rate = useRef((_block: ReadingBlock, _level: ConfidenceLevel) => {});
+  rate.current = (block, level) => {
+    editor()?.jump(block.line);
+    void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, level);
+  };
+  const understanding = !peek && !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} />;
   return <>
     {sheetsRoot && createPortal(<aside className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>

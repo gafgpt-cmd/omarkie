@@ -9,7 +9,7 @@ import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { expect } from "playwright/test";
 import { fold, laidOut, launch, learning, openFold, shooter, theme } from "./fold-desktop.mjs";
-import { stableHost } from "./frame-cadence.mjs";
+import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
 // OM-125 "Pregunta al pliegue": `?` or a pen circle asks why a folded line is there and what was dropped.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -55,9 +55,9 @@ try {
   const budget = stableHost() ? 50 : 500;
   await focusUnit(page, DEFINITION);
   const y0 = await top(definition);
+  await watchWork(page);
   await page.evaluate(() => {
-    const probe = window.__askProbe = { down: 0, card: 0, tasks: [] };
-    new PerformanceObserver(list => { for (const entry of list.getEntries()) probe.tasks.push([entry.startTime, entry.duration]); }).observe({ type: "longtask" });
+    const probe = window.__askProbe = { down: 0, card: 0 };
     window.addEventListener("keydown", event => { if (event.key === "?") probe.down = event.timeStamp; }, { capture: true, once: true });
     new MutationObserver((_, observer) => {
       if (!document.querySelector(".fold-ask-card")) return;
@@ -69,11 +69,11 @@ try {
   const ask = card(page, t);
   await expect(ask).toBeVisible();
   await expect(ask.locator(".fold-ask-chips")).toContainText("100", { timeout: 15_000 });
-  const probe = await page.evaluate(() => window.__askProbe);
-  const commit = probe.card - probe.down, after = probe.tasks.filter(([start]) => start >= probe.down - 5);
-  console.log(`ask card: ${commit.toFixed(1)} ms to commit; long tasks ${JSON.stringify(after)}`);
+  const probe = await page.evaluate(() => window.__askProbe), { longTasks } = await readWork(page);
+  const commit = probe.card - probe.down, over = longTasks.filter(task => task.cpu > budget);
+  console.log(`ask card: ${commit.toFixed(1)} ms to commit; slowest task ${Math.max(0, ...longTasks.map(task => task.cpu)).toFixed(0)} ms CPU of ${longTasks.length}`);
   assert.ok(probe.down > 0 && commit < budget, `card took ${commit.toFixed(1)} ms (budget ${budget} ms)`);
-  assert.deepEqual(after.filter(([, duration]) => duration > budget), [], `no task over ${budget} ms from the key to the meaning chips`);
+  assert.deepEqual(over, [], `no task over ${budget} ms CPU from the key to the meaning chips`);
 
   // The local answer: labelled as fold rules, the kept and dropped sentences verbatim, the line and the stop unchanged.
   await expect(ask.locator('[data-by="local"]')).toHaveText(t("Local · fold rules, no model"));

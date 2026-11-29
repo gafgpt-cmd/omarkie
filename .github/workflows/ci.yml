@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-shard-${{ matrix.shard }}
+          name: verify-shard-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: test-results/verify/verify-shard-${{ matrix.shard }}.json
           if-no-files-found: ignore
       # Only the shard running test:perf writes this report.
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: fold-drift-shard-${{ matrix.shard }}
+          name: fold-drift-shard-${{ matrix.shard }}-a${{ github.run_attempt }}
           path: test-results/fold-drift/
           if-no-files-found: ignore
 
@@ -86,11 +86,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
+      # One dir per artifact: a rerun of failed jobs leaves every attempt's verify-shard-N-aK; the summary keeps the newest.
       - uses: actions/download-artifact@v4
         with:
           pattern: verify-shard-*
           path: test-results/verify
-          merge-multiple: true
       - name: Verify summary
         run: |
           node scripts/verify.mjs --summary test-results/verify
