@@ -1,7 +1,7 @@
 import type { ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import type { TutorVerb } from "./components/tutor-verbs";
 import type { FoldEgress, SlotRoute } from "../shared/fold-route.mjs";
-import type { Fold, Slot } from "../shared/fold-format.mjs";
+import type { Fold, LevelId, Slot } from "../shared/fold-format.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -206,7 +206,7 @@ export interface Host {
   canvas?(request: CanvasRequest): Promise<any>;
   ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean } } | { available: boolean } | null>;
   glassOcr?(request: { png: string }): Promise<{ ok?: boolean; value?: { text: string }; error?: string } | null>;
-  exportGlass?(request: { note: string; mode: string; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
+  exportGlass?(request: { note: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
   importGlass?(): Promise<{ note: string; file: string } | null>;
   sharedGlass?(note: string): Promise<{ note: string; magnets: { id: string; fields: Record<string, unknown>; kind?: string | null }[]; readOnly: boolean }>;
   sharedGlassState?(request: { action: "read" | "write"; shared?: boolean }): Promise<{ shared: boolean }>;
