@@ -4,3 +4,4 @@ export function conceptDefinitions(text: string, path: string): ConceptDefinitio
 export type ConceptMatcher = (text: string, at?: number) => string | null;
 export function conceptMatcher(terms: string[]): ConceptMatcher;
 export function conceptMentions(text: string, terms: string[]): { line: number; text: string }[];
+export function unspacedTerm(term: string): boolean;

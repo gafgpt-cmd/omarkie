@@ -33,10 +33,15 @@ export function conceptDefinitions(text, path) {
   return definitions;
 }
 
+export const unspacedTerm = term => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(term);
+
 export function conceptMatcher(terms) {
-  const escaped = [...new Set(terms.filter(term => typeof term === "string" && term.trim() && term.length <= 120))]
-    .sort((a, b) => b.length - a.length).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
-  const pattern = escaped.length ? new RegExp(`(?<![\\p{L}\\p{N}\\p{M}_])(?:${escaped.join("|")})(?![\\p{L}\\p{N}\\p{M}_])`, "giu") : null;
+  const alternatives = [...new Set(terms.filter(term => typeof term === "string" && term.trim() && term.length <= 120))]
+    .sort((a, b) => b.length - a.length).map(term => {
+      const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
+      return unspacedTerm(term) ? escaped : `(?<![\\p{L}\\p{N}\\p{M}_])${escaped}(?![\\p{L}\\p{N}\\p{M}_])`;
+    });
+  const pattern = alternatives.length ? new RegExp(alternatives.join("|"), "giu") : null;
   return (text, at) => {
     if (!pattern) return null;
     pattern.lastIndex = 0;

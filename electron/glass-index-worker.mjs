@@ -3,7 +3,7 @@ import { parentPort } from "node:worker_threads";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { conceptDefinitions, conceptKey, conceptMentions } from "../shared/concepts.mjs";
+import { conceptDefinitions, conceptKey, conceptMentions, unspacedTerm } from "../shared/concepts.mjs";
 
 const schemaVersion = 3;
 let db = null;
@@ -212,11 +212,14 @@ function concepts(term) {
   if (!definitions.length) return { definitions: [], backlinks: [] };
   const aliases = db.prepare(`SELECT DISTINCT alias.term FROM concepts alias JOIN concepts target
     ON alias.path = target.path AND alias.element = target.element WHERE target.key = ?`).all(conceptKey(term)).map(row => row.term);
-  const query = aliases.map(value => `"${value.replaceAll('"', '""')}"`).join(" OR ");
-  const candidates = db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts
-    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id LIMIT 200`).all(query);
+  const spaced = aliases.filter(value => !unspacedTerm(value)), plain = aliases.filter(unspacedTerm);
+  const candidates = new Map();
+  if (spaced.length) for (const row of db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts
+    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id LIMIT 200`)
+    .all(spaced.map(value => `"${value.replaceAll('"', '""')}"`).join(" OR "))) candidates.set(row.path, row);
+  for (const value of plain) for (const row of db.prepare("SELECT item_id AS path, body FROM search_docs WHERE kind = 'note' AND instr(body, ?) > 0 ORDER BY item_id LIMIT 200").all(value)) candidates.set(row.path, row);
   const backlinks = [];
-  for (const candidate of candidates) {
+  for (const candidate of [...candidates.values()].sort((a, b) => a.path.localeCompare(b.path))) {
     if (definitions.some(row => row.path === candidate.path)) continue;
     for (const mention of conceptMentions(candidate.body, aliases)) backlinks.push({ path: candidate.path, ...mention });
     if (backlinks.length >= 50) break;

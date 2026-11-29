@@ -34,6 +34,14 @@ test("hover matches whole terms, longest phrases, aliases and literal punctuatio
   assert.equal(conceptMatcher([])("Kerma", 0), null);
 });
 
+test("unspaced scripts match inside running text while spaced terms keep word boundaries", () => {
+  const match = conceptMatcher(["动能", "Kerma"]);
+  assert.equal(match("动能是物体的能量", 1), "动能");
+  assert.equal(match("物体的动能", 4), "动能");
+  assert.equal(match("prekerma", 4), null);
+  assert.deepEqual(conceptMentions("# N\n\n动能是物体的能量。\n", ["动能"]).map(row => row.line), [3]);
+});
+
 test("backlinks ignore metadata and fenced code, deduplicate nested elements", () => {
   const text = "---\ntitle: Kerma\n---\n# Notes\n\nKerma in prose.\n\n```\nKerma in code\n```\n\n- Kerma in a list.\n";
   assert.deepEqual(conceptMentions(text, ["Kerma"]).map(row => row.line), [6, 12]);
@@ -58,6 +66,19 @@ test("Glass index resolves aliases, all backlink notes, edits and deletion witho
     await index.request("remove", { paths: ["Kerma.md"] });
     assert.deepEqual((await index.request("concepts")).terms, []);
     assert.deepEqual(await index.request("concepts", { term: "Kerma" }), { definitions: [], backlinks: [] });
+  } finally { await index.close(); }
+});
+
+test("Glass index finds Chinese concept backlinks in running text", async () => {
+  const home = await mkdtemp(path.join(tmpdir(), "omarkie-concepts-zh-"));
+  const index = await new GlassIndex({ file: path.join(home, "index.db") }).open();
+  try {
+    await index.request("files", { files: [
+      { path: "动能.md", kind: "note", text: "---\ntype: concept\nterm: 动能\n---\n# 动能\n\n物体由于运动而具有的能量。\n" },
+      { path: "笔记.md", kind: "note", text: "# 笔记\n\n动能是物体的能量。\n" },
+    ] });
+    const card = await index.request("concepts", { term: "动能" });
+    assert.deepEqual(card.backlinks.map(row => [row.path, row.line]), [["笔记.md", 3]]);
   } finally { await index.close(); }
 });
 
