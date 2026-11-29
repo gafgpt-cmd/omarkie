@@ -3,8 +3,7 @@ import { foldRoute, type FoldSlotSetting, type SlotRoute } from "../../shared/fo
 import { t } from "../i18n";
 import type { Preferences } from "../preferences";
 
-// Estudio keeps its stored route; its row appears with the Estudio engine.
-const shownSlots = ["ladder"] as const;
+const shownSlots = ["ladder", "estudio"] as const;
 const agentNames: Record<FoldSlotSetting["agent"], string> = { claude: "Claude Code", codex: "Codex", opencode: "opencode" };
 
 /** Where a destination is, in words: an agent's own service or a Payload origin. */
@@ -35,7 +34,7 @@ export function FoldSettings({ value, change }: { value: Preferences; change(nex
         : t("Blocked until you allow {{destination}}", { destination: place(destination) });
       return <div className="fold-slot" data-fold-slot={slot} key={slot}>
         <div className="fold-slot-head">
-          <span>{t("Ladder: Key, Takeaway, Topic")}</span>
+          <span>{slot === "estudio" ? t("Estudio") : t("Ladder: Key, Takeaway, Topic")}</span>
           <span className="fold-egress" data-egress={state} role="status" aria-label={t("Where note text goes")}>{chip}</span>
         </div>
         <label className="workspace-field">{t("Model route")}

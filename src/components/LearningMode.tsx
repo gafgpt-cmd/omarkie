@@ -27,7 +27,7 @@ import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
-import { stopLabel, type Stop } from "./fold/stops";
+import { stopLabel, type FoldStop } from "./fold/stops";
 import { emptyFoldMarks, quoteOccurrence, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { glassMarks } from "./fold/glass-marks";
@@ -62,7 +62,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: Stop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null> }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null> }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
   openBoard?(clips?: CanvasNode[]): void; tutorRequest?: { text: string; at: number };
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
@@ -662,7 +662,7 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
   const previewButton = <button type="button" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
   const cleanButton = <button type="button" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
-    aria-label={`${t("Fold view")}: ${stopLabel(fold.stop)}`}>{stopLabel(fold.stop)}<small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></button>;
+    aria-label={`${t("Fold view")}: ${stopLabel(fold.stop)}`}>{stopLabel(fold.stop)}{fold.stop !== "estudio" && <><small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></>}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;

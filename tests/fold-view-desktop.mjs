@@ -54,8 +54,10 @@ try {
   await expect(bar).toHaveAttribute("aria-valuenow", "3");
   await expect(bar).toHaveAttribute("aria-valuetext", /^Key, \d+% of words$/);
   await expect(page.locator(".fold-bar-note")).toHaveText(t("Local fold · model lines when you choose"));
-  await expect(page.getByRole("button", { name: /Estudio/ })).toBeDisabled();
-  const percents = await page.locator(".fold-stop[data-stop] small").allTextContents();
+  await expect(bar).toHaveAttribute("aria-valuemax", "5");
+  await page.keyboard.press("6");
+  await expect(view).toHaveAttribute("data-stop", "key");
+  const percents = await page.locator(".fold-stop[data-stop]:not(.fold-estudio) small").allTextContents();
   assert.equal(percents[0], "100%");
   assert.ok(percents.map(value => parseInt(value, 10)).every((value, index, all) => index === 0 || value <= all[index - 1]), `percent per stop falls: ${percents}`);
   await settle(page);
@@ -90,7 +92,7 @@ try {
   await stop(page, "4", "takeaway", 4);
   await stop(page, "3", "key", 3);
   await stop(page, "6", "key", 3);
-  await expect(page.locator(".fold-bar-note")).toHaveText(t("Local fold · model lines when you choose"));
+  await expect(bar).toHaveAttribute("aria-description", "Estudio needs a model");
   await bar.focus();
   await stop(page, "ArrowRight", "takeaway", 4);
   await stop(page, "Home", "full", 1);
