@@ -9,21 +9,23 @@ import { BookOpen, ExternalLink, FileText, Group, Link2, Loader2, Redo2, Save, S
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
   locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateNode,
-  type CanvasEdge, type CanvasHistory, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
+  type CanvasEdge, type CanvasHistory, type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
 import { renderMarkdown } from "../editor/markdown";
 import type { CanvasBoard, CanvasNote } from "../types";
+import { placeStudySheet, studySource, type StudySnapshot } from "./study-canvas";
 import "./board.css";
 import "./canvas.css";
 
 type Card = Node<{ node: CanvasNode }>;
 type NoteState = { loading?: boolean; text?: string; missing?: boolean; error?: string };
+type ParsedBoard = CanvasInspection & { canvas: JsonCanvas };
 type Status = "loading" | "ready" | "saving" | "saved" | "error";
 // last: reopen the board used last in this folder (the Papercut path); without it and a file the picker opens.
-export interface CanvasRequest { file?: string; last?: boolean; clips?: CanvasNode[]; at: number }
+export interface CanvasRequest { file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; trigger?: HTMLButtonElement; at: number }
 export interface CanvasViewProps {
   vault: string;
   request: CanvasRequest;
@@ -102,6 +104,7 @@ interface CardContext {
   resized(id: string, rect: { x: number; y: number; width: number; height: number }): void;
   openFile(file: string, subpath?: string): void;
   openSource(node: CanvasNode): void;
+  openStudySource(file: string): void;
 }
 const Cards = createContext<CardContext | null>(null);
 const useCards = () => useContext(Cards)!;
@@ -136,24 +139,36 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
 
 const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); };
 
-function Markdown({ text }: { text: string }) {
+function Markdown({ text, study }: { text: string; study?: boolean }) {
   const html = useMemo(() => cardHtml(text), [text]);
-  return <div className="canvas-markdown" onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className={`canvas-markdown${study ? " nowheel canvas-study-body" : ""}`} tabIndex={study ? 0 : undefined}
+    aria-label={study ? t("Estudio") : undefined} role={study ? "region" : undefined}
+    onKeyDown={study ? event => {
+      if (/^(Arrow|Page|Home$|End$)/.test(event.key)) event.stopPropagation();
+    } : undefined} onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>) {
   const cards = useCards();
   const node = data.node as CanvasNode & { text: string };
   const source = clipSource(node);
+  const sheet = studySource(node);
   const moved = source && sourceMoved(source, cards.notes[source.file]);
-  return <div className="canvas-card canvas-text" style={{ "--card": tint(node.color) } as React.CSSProperties} onDoubleClick={() => !cards.readOnly && cards.edit(id)}>
+  return <div className="canvas-card canvas-text" style={{ "--card": tint(node.color) } as React.CSSProperties}
+    onDoubleClick={event => { if (!cards.readOnly && !(sheet && (event.target as HTMLElement).closest("button"))) cards.edit(id); }}>
     <Resizer id={id} selected={selected} />
     {source && <div className="canvas-card-kind">
       <span className="canvas-chip">{t("Snapshot")}</span>
       {moved && <span className="canvas-chip canvas-chip-warning" role="status">{t("Source moved")}</span>}
       <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openSource(node)} aria-label={t("Jump to source")} title={t("Jump to source")}><BookOpen size={13} /></button>
     </div>}
-    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} />}
+    {sheet && <div className="canvas-card-kind">
+      <span className="canvas-chip">{t("Estudio")}</span>
+      <span className="canvas-file-name" title={sheet}>{sheet.split("/").at(-1)}</span>
+      <button type="button" className="canvas-card-action nodrag" aria-label={t("Open note")} title={t("Open note")}
+        onClick={() => cards.openStudySource(sheet)}><BookOpen size={13} /></button>
+    </div>}
+    {cards.editing === id ? <Editor id={id} value={node.text} field="text" multiline /> : <Markdown text={node.text} study={!!sheet} />}
     <Handles />
   </div>;
 });
@@ -223,24 +238,34 @@ const nodeTypes = { text: TextCard, file: FileCard, link: LinkCard, group: Group
 
 function errorText(error: unknown) { return t((error as Error)?.message || "Not saved"); }
 
-function Board({ board: initial, vault, clips, close, openNote, askTutor }: { board: CanvasBoard; vault: string; clips?: CanvasNode[]; close(): void; openNote(file: string, line: number): void; askTutor?(text: string): void }) {
+function studyOpening(parsed: ParsedBoard, study?: StudySnapshot) {
+  const history = canvasHistory(parsed.canvas);
+  if (!study) return { history };
+  if (!parsed.editable) return { history, error: t("This board is read-only; the study sheet was not added.") };
+  try {
+    const { canvas, id } = placeStudySheet(parsed.canvas, study);
+    return { history: commitCanvas(history, canvas), id };
+  } catch (error) { return { history, error: errorText(error) }; }
+}
+
+function Board({ board: initial, parsed, vault, clips, study, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; close(): void; openNote(file: string, line: number): void; askTutor?(text: string): void }) {
   const flow = useReactFlow();
-  const parsed = useMemo(() => parseCanvas(initial.text), [initial]);
   const [meta, setMeta] = useState({ file: initial.file, name: initial.name, hash: initial.hash });
   const [issues, setIssues] = useState<CanvasIssue[]>(parsed.issues);
   const readOnly = !parsed.editable || issues.some(issue => issue.kind !== "dangling-edge");
-  const [history, setHistory] = useState<CanvasHistory>(() => canvasHistory(parsed.canvas));
+  const [opening] = useState(() => studyOpening(parsed, study));
+  const [history, setHistory] = useState(opening.history);
   const historyRef = useRef(history); historyRef.current = history;
   const metaRef = useRef(meta); metaRef.current = meta;
   const saved = useRef<JsonCanvas>(parsed.canvas);
   const selection = useRef<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
-  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(parsed.canvas, new Set(), readOnly));
-  const [edges, setEdges] = useState<Edge[]>(() => flowEdges(parsed.canvas, new Set()));
+  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(opening.history.canvas, new Set(), readOnly));
+  const [edges, setEdges] = useState<Edge[]>(() => flowEdges(opening.history.canvas, new Set()));
   const [editing, setEditing] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("ready");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(opening.error ?? "");
   const [notice, setNotice] = useState("");
   const [conflict, setConflict] = useState(false);
   const [notes, setNotes] = useState<Record<string, NoteState>>({});
@@ -253,6 +278,7 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
   const dirty = () => historyRef.current.canvas !== saved.current;
   const canvas = history.canvas;
 
+  const hasStudy = useMemo(() => canvasNodes(canvas).some(studySource), [canvas]);
   useEffect(() => {
     const chosen = new Set(selection.current);
     setNodes(flowNodes(canvas, chosen, readOnly));
@@ -306,6 +332,8 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), 600);
   }, [save]);
+
+  useEffect(() => { if (opening.history.canvas !== parsed.canvas) schedule(); }, [opening, parsed, schedule]);
 
   const commit = useCallback((next: JsonCanvas | ((current: JsonCanvas) => JsonCanvas)) => {
     if (readOnly) return;
@@ -535,6 +563,7 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
       if (!dismiss()) return;
       openNote(file, (found?.start ?? 0) + 1);
     },
+    openStudySource: file => { if (dismiss()) openNote(file, 1); },
     openSource: node => {
       const source = clipSource(node);
       if (!source) return;
@@ -560,7 +589,7 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
     else if (mod && key === "g" && !readOnly) { event.preventDefault(); group(); }
     else if (mod && key === "l" && !readOnly) { event.preventDefault(); connect(); }
     else if (mod && key === "enter" && !readOnly) { event.preventDefault(); addText(); }
-    else if ((event.key === "Enter" || event.key === "F2") && !readOnly && selection.current.length === 1) {
+    else if ((event.key === "Enter" || event.key === "F2") && !readOnly && selection.current.length === 1 && !(event.target as HTMLElement).closest("button")) {
       // Enter on another focused card selects that card; it must not edit the one selected before.
       const focused = (event.target as HTMLElement).closest?.(".react-flow__node")?.getAttribute("data-id");
       if (focused && focused !== selection.current[0]) return;
@@ -591,7 +620,7 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
           {status === "saved" && <Save size={14} />}
           <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status === "saved" ? t("Saved") : dirty() ? t("Unsaved changes") : t("Saved")}</span>
         </div>
-        <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss}><X size={18} /></button>
+        <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss} autoFocus={!!study}><X size={18} /></button>
       </header>
       {readOnly && <p className="board-warning" role="alert">{t("This board has cards Omarkie cannot edit. It is open read-only so nothing is lost.")}</p>}
       {dangling && !readOnly && <p className="board-warning">{t("Some connections point to missing cards and are hidden.")}</p>}
@@ -612,7 +641,9 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
-            defaultViewport={savedViewport} fitView={!savedViewport} fitViewOptions={{ padding: 0.15 }}
+            defaultViewport={opening.id ? undefined : savedViewport} fitView={!!opening.id || !savedViewport}
+            fitViewOptions={{ padding: 0.15, ...(opening.id ? { nodes: [{ id: opening.id }], maxZoom: 1 } : {}) }}
+            onlyRenderVisibleElements={hasStudy}
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
             <Background gap={canvasLimits.grid} />
@@ -645,32 +676,43 @@ function Board({ board: initial, vault, clips, close, openNote, askTutor }: { bo
   </div>;
 }
 
-function Picker({ vault, close, open, problem }: { vault: string; close(): void; open(board: CanvasBoard): void; problem: string }) {
+function Picker({ vault, close, open, problem, study }: { vault: string; close(): void; open(board: CanvasBoard): void; problem: string; study?: StudySnapshot }) {
   const [files, setFiles] = useState<{ file: string; name: string }[] | null>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(study ? t("Memory palace") : "");
   const [error, setError] = useState(problem);
+  const [busy, setBusy] = useState(false), pending = useRef(false);
   useEffect(() => {
     void host.canvas!({ action: "list" }).then(result => setFiles(result.files)).catch(failure => setError(errorText(failure)));
   }, [vault]);
-  const choose = (file: string) => void host.canvas!({ action: "read", file }).then(open).catch(failure => setError(errorText(failure)));
-  const create = () => void host.canvas!({ action: "create", name: name.trim() || t("Untitled board") }).then(open).catch(failure => setError(errorText(failure)));
-  return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }} onKeyDown={event => { if (event.key === "Escape") close(); }}>
-    <section className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={t("Canvas boards")}>
-      <header><h2>{t("Canvas boards")}</h2><button type="button" aria-label={t("Close")} onClick={close}>×</button></header>
+  async function choose(request: { action: "read"; file: string } | { action: "create"; name: string }) {
+    if (pending.current) return;
+    pending.current = true; setBusy(true); setError("");
+    try {
+      const board: CanvasBoard = await host.canvas!(request);
+      open(board);
+    } catch (failure) { setError(errorText(failure)); }
+    finally { pending.current = false; setBusy(false); }
+  }
+  const title = study ? t("Memory palace") : t("Canvas boards");
+  const dismiss = () => { if (!pending.current) close(); };
+  return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
+    <section className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>
+      <header><h2>{title}</h2><button type="button" aria-label={t("Close")} onClick={dismiss} autoFocus={!!study} disabled={busy}>×</button></header>
+      {study && <p className="board-hint">{t("Choose a board or create one for this study sheet.")}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
       {!files && !error && <p className="board-hint"><Loader2 size={13} className="board-spin" /> {t("Loading boards…")}</p>}
       {files && !files.length && <p className="board-hint">{t("No .canvas boards in this folder yet.")}</p>}
-      {!!files?.length && <ul>{files.map(file => <li key={file.file}><button type="button" onClick={() => choose(file.file)}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
-      <form onSubmit={event => { event.preventDefault(); create(); }}>
-        <input value={name} onChange={event => setName(event.target.value)} placeholder={t("Untitled board")} aria-label={t("New board name")} autoFocus />
-        <button type="submit" className="board-picker-new">{t("New board")}</button>
+      {!!files?.length && <ul>{files.map(file => <li key={file.file}><button type="button" disabled={busy} onClick={() => void choose({ action: "read", file: file.file })}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
+      <form onSubmit={event => { event.preventDefault(); void choose({ action: "create", name: name.trim() || t(study ? "Memory palace" : "Untitled board") }); }}>
+        <input value={name} onChange={event => setName(event.target.value)} placeholder={t("Untitled board")} aria-label={t("New board name")} autoFocus={!study} disabled={busy} />
+        <button type="submit" className="board-picker-new" disabled={busy}>{t("New board")}</button>
       </form>
     </section>
   </div>;
 }
 
 export default function CanvasView({ vault, request, close, openNote, askTutor }: CanvasViewProps) {
-  const [board, setBoard] = useState<CanvasBoard | null>(null);
+  const [opened, setOpened] = useState<{ board: CanvasBoard; parsed: ParsedBoard } | null>(null);
   const [error, setError] = useState("");
   const wanted = request.file ?? (request.last ? localStorage.getItem(lastBoardKey(vault)) ?? undefined : undefined);
   const [file, setFile] = useState(wanted);
@@ -680,19 +722,24 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   }, []);
   useEffect(() => {
     setFile(wanted);
-    if (!wanted) setBoard(null);
+    if (!wanted) setOpened(null);
   }, [request.at, wanted]);
   useEffect(() => {
-    if (!file || board?.file === file) return;
+    if (!file || opened?.board.file === file) return;
     let live = true;
-    void host.canvas!({ action: "read", file }).then((value: CanvasBoard) => { if (live) setBoard(value); })
-      .catch(failure => { if (!live) return; localStorage.removeItem(lastBoardKey(vault)); setError(errorText(failure)); setFile(undefined); });
+    void host.canvas!({ action: "read", file }).then((value: CanvasBoard) => {
+      if (live) setOpened({ board: value, parsed: parseCanvas(value.text) });
+    }).catch(failure => { if (!live) return; localStorage.removeItem(lastBoardKey(vault)); setError(errorText(failure)); setFile(undefined); });
     return () => { live = false; };
-  }, [file, board?.file, vault]);
-  const open = (value: CanvasBoard) => { localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setBoard(value); setFile(value.file); };
-  if (!file) return <Picker vault={vault} close={close} open={open} problem={error} />;
-  if (!board) return <div className="board-picker-backdrop" role="status"><Loader2 size={22} className="board-spin" /></div>;
+  }, [file, opened?.board.file, vault]);
+  const open = (value: CanvasBoard) => {
+    setOpened({ board: value, parsed: parseCanvas(value.text) });
+    localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setFile(value.file);
+  };
+  if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
+  if (opened?.board.file !== file) return <div className="board-picker-backdrop" role="status"><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
-    <Board key={`${board.file}:${board.hash}`} board={board} vault={vault} clips={request.clips} close={close} openNote={openNote} askTutor={askTutor} />
+    <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
+      study={request.study} close={close} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

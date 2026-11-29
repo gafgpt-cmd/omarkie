@@ -19,6 +19,7 @@ import type { Preferences } from "../../preferences";
 import { speech } from "../../speech";
 import CompareSlider from "../CompareSlider";
 import type { LiveTutor } from "../tutor-live";
+import type { StudySnapshot } from "../study-canvas";
 import type { StudyMark } from "../learning-overlays";
 import { compareEditions } from "./edition";
 import { FoldAsk } from "./FoldAsk";
@@ -70,7 +71,7 @@ type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -102,6 +103,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // Notes that can stand as this note's earlier edition.
   editions?: EditionSources;
   recallJudge?: LiveTutor["send"];
+  openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
 }) {
   const feed = useSyncExternalStore(marks.subscribe, marks.get);
   const units = useMemo(() => extractUnits(content), [content]), flags = useMemo(() => redFlags(units), [units]);
@@ -925,7 +927,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
       reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread} />}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
-      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal}
+      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal} openPalace={openPalace}
       resumeCase={caseResume.current}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}

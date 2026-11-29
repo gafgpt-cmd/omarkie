@@ -539,6 +539,7 @@ export default function App() {
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
+    setFoldId(null);
     jumpTo(record.id, line);
   }
   function openFilesRail() {
@@ -1187,6 +1188,7 @@ export default function App() {
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
+              openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
@@ -1284,7 +1286,12 @@ export default function App() {
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
         resolve={request => session.resolveConflict(active.id, request)} notify={session.setMessage} />}</Suspense>
       <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
-        close={() => { setCanvasRequest(null); editor()?.focus(); }} openNote={(file, line) => void openCanvasNote(file, line)}
+        close={() => {
+          setCanvasRequest(null);
+          const trigger = canvasRequest.trigger;
+          if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
+          else editor()?.focus();
+        }} openNote={(file, line) => void openCanvasNote(file, line)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
