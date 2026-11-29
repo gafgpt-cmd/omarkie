@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, rich, settle, theme } from "./fold-desktop.mjs";
+import { readWork, watchWork } from "./frame-cadence.mjs";
 
 // OM-118: a fold line leaves the page (D menu or drag) for a study sheet, the loose tray, the page as a card, or another app.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -56,31 +57,14 @@ async function dragLine(page, line, target) {
   return types;
 }
 const tray = page => page.locator('.study-tray[data-fold-drop="tray"]');
-// Renderer main-thread tasks while the menu, sends and drags run. The gate is each task's thread CPU time
-// (trace `tdur`): wall time on a shared runner also counts the time other processes held the core.
-async function traceTasks(page) {
-  const cdp = await page.context().newCDPSession(page), events = [];
-  cdp.on("Tracing.dataCollected", ({ value }) => events.push(...value));
-  await cdp.send("Tracing.start", { transferMode: "ReportEvents", traceConfig: { includedCategories: ["devtools.timeline", "disabled-by-default-devtools.timeline"] } });
-  return async () => {
-    const done = new Promise(resolve => cdp.once("Tracing.tracingComplete", resolve));
-    await cdp.send("Tracing.end");
-    await done;
-    await cdp.detach();
-    const main = new Set(events.filter(event => event.name === "thread_name" && event.args?.name === "CrRendererMain").map(event => `${event.pid}:${event.tid}`));
-    const tasks = events.filter(event => event.name === "RunTask" && event.ph === "X" && main.has(`${event.pid}:${event.tid}`));
-    assert.ok(tasks.length > 0 && tasks.every(task => Number.isFinite(task.tdur)), "the trace has renderer tasks with thread time");
-    return tasks.map(task => ({ cpu: Math.round(task.tdur / 1000), wall: Math.round(task.dur / 1000) }));
-  };
-}
-
 let { app, page, errors, t } = await launch("en", { "ward.md": ward });
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
   await openFold(page, t);
   await expect(unit(page, DEFINITION)).toBeVisible();
-  const stopTrace = await traceTasks(page);
+  // Renderer main-thread tasks while the menu, sends and drags run, gated on each task's CPU.
+  await watchWork(page);
 
   // D: the keyboard drag. Targets are the page, each study sheet, the loose tray, then the clipboard.
   let menu = await menuFor(page, t, DEFINITION);
@@ -132,9 +116,9 @@ try {
   // Dropped on another line of the page: a scrap pinned at its own evidence.
   await dragLine(page, ASSESSMENT, unit(page, DEFINITION));
   await expect(notice(page)).toContainText(t("Added to {{sheet}}", { sheet: t("Notes") }));
-  const tasks = await stopTrace(), worst = Math.max(...tasks.map(task => task.cpu));
-  assert.ok(worst <= 50, `slowest task ${worst} ms CPU: ${JSON.stringify(tasks.filter(task => task.cpu > 50))}`);
-  console.log(`${tasks.length} renderer tasks, slowest ${worst} ms CPU (${Math.max(...tasks.map(task => task.wall))} ms wall)`);
+  const { longTasks: tasks } = await readWork(page), worst = Math.max(...tasks.map(task => task.cpu));
+  assert.ok(worst <= 50, `slowest task ${worst.toFixed(0)} ms CPU: ${JSON.stringify(tasks.filter(task => task.cpu > 50))}`);
+  console.log(`${tasks.length} renderer tasks, slowest ${worst.toFixed(0)} ms CPU (${Math.max(...tasks.map(task => task.wall)).toFixed(0)} ms wall)`);
 
   // Glass on: the page target is a G9 card that unfolds to the evidence.
   await closeFold(page);

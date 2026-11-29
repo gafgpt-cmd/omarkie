@@ -361,11 +361,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, [editionOld, content, pins]);
   const editionKey = edition?.source.key;
   // The picker's filter caret is the page selection; when the field goes, it lands beside the folded page and the
-  // browser re-walks that whole page for it on every frame. Cleared before paint, after focus has left the field.
+  // browser re-walks that whole page for it on focus and on every frame. Cleared before paint and before focus moves.
   useLayoutEffect(() => {
     if (!editionKey) return;
-    section.current?.querySelector<HTMLElement>(".fold-edition")?.focus({ preventScroll: true });
     getSelection()?.removeAllRanges();
+    section.current?.querySelector<HTMLElement>(".fold-edition")?.focus({ preventScroll: true });
   }, [editionKey]);
   const editionTicks = useMemo(() => folded && feed.marks.length ? STOPS.map((_, at) => projectEdition(folded, feed.marks, at).at.ticks) : undefined, [folded, feed.marks]);
   useEffect(() => {

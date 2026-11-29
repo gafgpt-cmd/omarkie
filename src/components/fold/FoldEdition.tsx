@@ -1,4 +1,4 @@
-import { memo, startTransition, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Edition, EditionChange, EditionFact, EditionSide } from "../../../shared/fold-edition.mjs";
 import { projectAt, squash } from "../../../shared/fold-project.mjs";
 import { renderMarkdown } from "../../editor/markdown";
@@ -139,11 +139,14 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
       for (const [unit, list] of map) if (unit >= 0) counts.set(projection.cards[unit], (counts.get(projection.cards[unit]) ?? 0) + list.length);
     return counts;
   }, [projection]);
-  const toggle = (index: number) => startTransition(() => setOpened(current => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; }));
-  const revealCard = (index: number) => {
-    const side = edition?.changes[index]?.new, card = list.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
-    if (side && card) reveal(side.line, card.getBoundingClientRect().top);
-  };
+  // Cards are memoized: their handlers stay the same across renders and read this render's edition through `latest`.
+  const latest = useRef({ edition, reveal });
+  latest.current = { edition, reveal };
+  const toggle = useCallback((index: number) => startTransition(() => setOpened(current => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })), []);
+  const revealCard = useCallback((index: number) => {
+    const side = latest.current.edition?.changes[index]?.new, card = list.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
+    if (side && card) latest.current.reveal(side.line, card.getBoundingClientRect().top);
+  }, []);
   const head = <header className="fold-edition-head">
     <p className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></p>
     <button type="button" className="fold-edition-leave" onClick={leave}>{t("Back to fold · Esc")}</button>
