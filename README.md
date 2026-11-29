@@ -127,6 +127,7 @@ PDFs (Linux and Windows): **Open** a `.pdf`, or pass one to `omarkie`, and Omark
 ### Read aloud offline
 
 - Desktop: **More actions → Read selection or paragraph**, **Read from cursor**, or **Stop reading**.
+- In Fold’s **Key** level, select the speaker to read the fold. In card review, enable **Speak questions** to hear each prompt. Revealing the answer stops speech.
 - A selection takes priority. With no selection, read the current block or from the cursor to the end. Source mode reads literal Markdown and uses blank lines to find paragraph boundaries.
 - Install [eSpeak NG](https://github.com/espeak-ng/espeak-ng) separately. Example on Linux: `OMARKIE_TTS='["espeak-ng","--stdin","-b","1"]' omarkie`.
 - Set `OMARKIE_TTS` before launching the app. Use one executable name/path or a JSON array of the executable and fixed arguments. No shell. The program gets UTF-8 text on stdin and must own playback in the foreground.
