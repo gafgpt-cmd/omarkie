@@ -136,7 +136,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs ntfs-3g util-linux e2fsprogs
+      - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs exfat-fuse ntfs-3g util-linux e2fsprogs
+      # Kernels without the exfat module (GitHub-hosted Azure) mount exFAT through FUSE. exfat-fuse ships only
+      # mount.exfat-fuse, so `mount -t exfat` needs the mount.exfat helper name; kernels with the module keep it.
+      - run: grep -qw exfat /proc/filesystems || sudo modprobe -q exfat || sudo ln -sf mount.exfat-fuse /sbin/mount.exfat
       - name: Drive-image rows (root)
         run: |
           if sudo -n true 2>/dev/null; then
