@@ -148,13 +148,26 @@ try {
 
   // Plain baseline for the open budget: the glass with no magnets on screen.
   // "g" is the hand's own toggle; the Display menu costs seconds under headless ozone and would hide the mount.
+  // The vault watcher re-reads the switch after every write; a read begun before a press can land
+  // after it and flip the glass. Waiting for the echo of this press's own write closes that window.
+  const pressGlass = async visible => {
+    const seen = await page.evaluate(() => {
+      if (!window.glassEchoes) {
+        window.glassEchoes = [];
+        window.desktop.onGlass(event => window.glassEchoes.push(event?.visible === true));
+      }
+      return window.glassEchoes.length;
+    });
+    await page.keyboard.press("g");
+    await expect.poll(() => page.evaluate(([from, value]) => window.glassEchoes.slice(from).includes(value), [seen, visible])).toBe(true);
+  };
   const toggleBudget = async () => {
-    // A late write from the previous off-toggle can flip the state under the next press, so a
-    // cycle whose toggle mark never landed is retried instead of measured.
+    // A stale watcher read can still close and reopen the glass mid-cycle, so a cycle without one
+    // toggle mark and one ready mark is retried instead of measured.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if ((await glassOf(page).count()) > 0) {
         await richOf(page).click({ position: { x: 4, y: 4 } });
-        await page.keyboard.press("g");
+        await pressGlass(false);
         await expect(glassOf(page)).toHaveCount(0);
       }
       await richOf(page).click({ position: { x: 4, y: 4 } });
@@ -162,14 +175,14 @@ try {
         performance.clearMarks("omarkie:glass-toggle");
         performance.clearMarks("omarkie:glass-ready");
       });
-      await page.keyboard.press("g");
+      await pressGlass(true);
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
-      await expect.poll(() => page.evaluate(() => performance.getEntriesByName("omarkie:glass-ready").length), { timeout: 20_000 }).toBe(1);
-      const marked = await page.evaluate(() => performance.getEntriesByName("omarkie:glass-toggle").length);
-      if (marked) return page.evaluate(() => performance.measure("glass-open", "omarkie:glass-toggle", "omarkie:glass-ready").duration);
+      await expect.poll(() => page.evaluate(() => performance.getEntriesByName("omarkie:glass-ready").length), { timeout: 20_000 }).toBeGreaterThan(0);
+      const [marked, readies] = await page.evaluate(() => ["omarkie:glass-toggle", "omarkie:glass-ready"].map(name => performance.getEntriesByName(name).length));
+      if (marked === 1 && readies === 1) return page.evaluate(() => performance.measure("glass-open", "omarkie:glass-toggle", "omarkie:glass-ready").duration);
       await page.waitForTimeout(150);
     }
-    throw new Error("the glass toggle mark never landed");
+    throw new Error("no glass open landed exactly one toggle and one ready mark");
   };
   const plain = [];
   for (let run = 0; run < 3; run++) plain.push(await toggleBudget());
