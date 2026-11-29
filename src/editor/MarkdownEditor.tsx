@@ -106,7 +106,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       requested = useRef(rendered),
       activeMode = useRef(rendered);
     const starting = useRef(true);
-    const keepFocus = useRef(false);
+    // Focus owner when a late source view load was requested; undefined when no late load is pending.
+    const lateFocusOwner = useRef<Element | null | undefined>(undefined);
     const [visibleMode, setVisibleMode] = useState(
       rendered && record.content.length <= richTextLimit,
     );
@@ -526,8 +527,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         syncSource();
       }
       // A source view that loads late must not take focus the person has since moved elsewhere (a menu, a dialog).
-      const focused = document.activeElement;
-      keepFocus.current = focusOwner !== undefined && value !== activeMode.current && !!focused && focused !== focusOwner && focused !== document.body && !root.current?.contains(focused);
+      // Judged when the view commits, not here: focus can still move before React renders it.
+      lateFocusOwner.current = focusOwner !== undefined && value !== activeMode.current ? focusOwner : undefined;
       activeMode.current = value;
       setVisibleMode(value);
       if (value ? rich.current : source.current) setReadyMode(value ? "rich" : "source");
@@ -742,9 +743,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     useLayoutEffect(() => {
       // Focus once after the mode's DOM is visible, before keyboard input.
       // A delayed frame can restore an older caret after a navigation key.
-      const keep = keepFocus.current;
-      keepFocus.current = false;
-      if (!keep && !root.current?.closest(".document-editor")?.hasAttribute("hidden"))
+      const owner = lateFocusOwner.current, focused = document.activeElement;
+      lateFocusOwner.current = undefined;
+      const moved = owner !== undefined && !!focused && focused !== owner && focused !== document.body && !root.current?.contains(focused);
+      if (!moved && !root.current?.closest(".document-editor")?.hasAttribute("hidden"))
         focusEditor();
     }, [visibleMode]);
     useLayoutEffect(() => {
