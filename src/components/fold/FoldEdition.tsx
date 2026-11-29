@@ -59,7 +59,7 @@ const Card = memo(function Card({ change, index, section, html, stale, open, pha
     aria-label={section ? `${label} · ${section}` : label}>
     <header className="fold-edition-card-head">
       <span className="fold-edition-badge" data-kind={change.kind}><span aria-hidden="true">{SYMBOL[change.kind]}</span>{label}</span>
-      {marks > 0 && <span className="fold-edition-marks" title={t("Your marks · {{n}}", { n: marks })} aria-label={t("Your marks · {{n}}", { n: marks })}>◆ {marks}</span>}
+      {marks > 0 && <span className="fold-edition-marks" role="img" title={t("Your marks · {{n}}", { n: marks })} aria-label={t("Your marks · {{n}}", { n: marks })}>◆ {marks}</span>}
       <span className="fold-edition-tools">
         <button type="button" tabIndex={-1} aria-pressed={open} title={t("Full") + " · Enter"} onClick={() => toggle(index)}>{t("Full")}</button>
         {reveal && <button type="button" tabIndex={-1} title={t("Open on the page") + " · Shift+Enter"} onClick={() => reveal(index)}>{t("Open on the page")}</button>}

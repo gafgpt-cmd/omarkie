@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch as launchWith, learning, openFold, resize, rich, settle, shooter, slider, stop, theme, watchMotion } from "./fold-desktop.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { extractUnits } from "../shared/fold-units.mjs";
 
 // OM-105: Fold view, level bar, keys, motion and scrub on local stops. Words keep their identity.
 const corpus = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
@@ -81,9 +82,19 @@ try {
   });
   const motion = watchMotion(page);
   await stop(page, "1", "full", 1);
-  assert.ok((await motion).words > 0, "survivors glide between stops");
+  const glide = await motion;
+  assert.ok(glide.words > 0 && glide.glide === 180, `expected a 180 ms word glide, got ${glide.glide} ms`);
   const after = await page.evaluate(() => ({ count: document.querySelectorAll(".fold-w").length, same: window.__foldWord.isConnected && window.__foldWord.getClientRects().length > 0, text: window.__foldWord.textContent }));
   assert.deepEqual(after, { count: before.count, same: true, text: before.text });
+  const anchors = await view.locator(".fold-document").evaluate(article => {
+    const nodes = [...article.querySelectorAll("[data-unit], [data-id], .fold-w[id]")];
+    return {
+      units: nodes.filter(node => node.matches(".fold-unit[data-unit]")).map(node => node.dataset.unit),
+      extra: nodes.filter(node => !node.matches(".fold-unit[data-unit]")).map(node => node.outerHTML.slice(0, 120)),
+    };
+  });
+  assert.deepEqual(anchors.units, extractUnits(notes["ward.md"]).map(unit => unit.elementId));
+  assert.deepEqual(anchors.extra, [], "the unmarked 1.8 KB fixture has no additional anchored nodes");
   await expect(page.locator(".fold-bar-note")).toHaveCount(0);
 
   await stop(page, "]", "brief", 2);
@@ -130,7 +141,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const calm = watchMotion(page);
   await stop(page, "2", "brief", 2);
-  assert.deepEqual(await calm, { words: 0, page: 1 });
+  assert.deepEqual(await calm, { words: 0, page: 1, glide: 0 });
   await settle(page);
   await stop(page, "3", "key", 3);
   await page.emulateMedia({ reducedMotion: "no-preference" });

@@ -6,9 +6,9 @@ export const contextWidth = 32;
 
 export function normalizeText(text) {
   const trimmed = text.trim();
-  // Fast path: most paragraphs are plain single-spaced ASCII; skip two full scans.
-  if (!/[^\x00-\x7F]/u.test(trimmed) && !/\s{2}|[\t\n\r\f\v]/u.test(trimmed)) return trimmed;
-  return trimmed.normalize("NFC").replace(/\s+/gu, " ");
+  // Plain ASCII with single spaces needs neither NFC normalization nor replacement.
+  if (!/[^\x00-\x7F]|[\t\n\r\f\v]| {2}/.test(trimmed)) return trimmed;
+  return trimmed.normalize("NFC").replace(/\s{2,}|[^\S ]/gu, " ");
 }
 
 export function sectionKey(headings) {
