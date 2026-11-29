@@ -6,6 +6,7 @@ import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
 import ExamPanel from "../ExamPanel";
+import LeechRescue from "../LeechRescue";
 import { Bolt } from "./Bolt";
 import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume } from "./estudio-case";
 import { estudioCard, estudioCases, estudioExam, type EstudioAnchor } from "./estudio-study";
@@ -241,6 +242,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const accepting = useRef(false);
   const [saving, setSaving] = useState(false), [cardError, setCardError] = useState("");
   const [exam, setExam] = useState<"cells" | "cases" | null>(null), [examIndex, setExamIndex] = useState(0), [markedOnly, setMarkedOnly] = useState(false);
+  const [rescueId, setRescueId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const [grades, setGrades] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
   const examButton = useRef<HTMLButtonElement>(null);
@@ -327,6 +329,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
               {/* Why it is ⚡, said plainly: review lapses or quiz misses, counted on this machine. */}
               <small>{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight })
                 : t("Missed {{count}} times in the quiz", { count: spot.misses })}</small>
+              {personal.leeches.has(spot.id) && <button type="button" disabled={!canAccept || saving}
+                onClick={() => setRescueId(spot.id.slice("card:".length))}>{t("Rescue card")}</button>}
               {draft && (added ? <small>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving}
                 aria-label={t("Accept card: {{question}}", { question: spot.cue })} onClick={() => void accept([draft])}>{t("Accept")}</button>)}
             </li>;
@@ -404,6 +408,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
         </>}
       </Controls.Provider>
     </article>
+    {rescueId && <LeechRescue id={rescueId} close={() => setRescueId(null)} />}
     {exam && <ExamPanel items={examItems} revealed={revealed} index={examIndex} markedOnly={markedOnly} cellGrades={grades} caseMode={exam === "cases"}
       onIndex={setExamIndex} onReveal={id => setRevealed(current => new Set(current).add(id))}
       onMarkedOnly={value => { setMarkedOnly(value); setExamIndex(0); }}

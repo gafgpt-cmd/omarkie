@@ -26,6 +26,15 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
   - Stops when time runs out; estimates cannot guarantee every answer will fit.
 - Due counts refresh when the rail gains focus, every minute, and after a label miss.
 
+## Leech rescue
+
+- After three FSRS lapses, **Rescue card** appears in review and Estudio’s weak spots.
+- Offline suggestions: split semicolon/newline-separated facts, rewrite as a cloze, or add an initials mnemonic.
+- Preview the original and proposed cards. **Confirm rescue** saves; **Cancel** changes nothing.
+- Only study cards change. Source Markdown stays untouched.
+- Original card keeps its review history; extra split cards start fresh.
+- Another rescue is offered after three more lapses.
+
 ## Exam mode
 
 **Exam mode** folds every bubble, card and label on the note to a cue. The panel walks cues one by one:

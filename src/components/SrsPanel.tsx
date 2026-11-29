@@ -4,6 +4,8 @@ import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
 import { reviewPlan } from "../glass/review-plan";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
+import { needsRescue } from "../../shared/leech-rescue.mjs";
+import LeechRescue from "./LeechRescue";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -32,14 +34,15 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [rescuing, setRescuing] = useState(false);
   const plan = useMemo(() => reviewPlan(due.due, minutes * 60_000), [due.due, minutes]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
   const cardStart = useRef(performance.now());
   const locked = useRef(false);
-  const latest = useRef({ card, revealed, index, busy, close });
-  latest.current = { card, revealed, index, busy, close };
+  const latest = useRef({ card, revealed, index, busy, close, rescuing });
+  latest.current = { card, revealed, index, busy, close, rescuing };
 
   useEffect(() => {
     let live = true;
@@ -52,6 +55,13 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
       if (live) { setError(failure instanceof Error ? failure.message : String(failure)); setLoading(false); }
     });
     return () => { live = false; };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      setDue(await glassCall({ action: "srs-due" }) as SrsDue);
+      window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   }, []);
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
@@ -93,10 +103,11 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
       const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       const current = latest.current;
+      if (current.rescuing) return;
       if (event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest("[data-srs-source], [data-srs-next], [data-srs-close]")) return;
+        if (target?.closest("[data-srs-source], [data-srs-next], [data-srs-close], [data-srs-rescue]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -113,6 +124,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
   }, [grade]);
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
+  if (rescuing && card) return <LeechRescue id={card.id} close={() => { setRescuing(false); setRevealed(false); void refresh(); }} />;
   return createPortal(<aside className="srs-panel" data-srs-panel role="dialog" aria-label={t("Review due cards")}>
     <header className="srs-head">
       <strong data-srs-count>{card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
@@ -144,6 +156,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
         </button>)}
       </div>
       <div className="srs-actions">
+        {needsRescue(card) && <button type="button" disabled={busy} data-srs-rescue onClick={() => setRescuing(true)}>{t("Rescue card")}</button>}
         {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={busy} onClick={() => { setIndex(index + 1); setRevealed(false); }}>{t("Skip card")}</button>
