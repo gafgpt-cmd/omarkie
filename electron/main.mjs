@@ -634,9 +634,10 @@ const handlers = {
   glassExport: async (_, request = {}) => {
     if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
     const mode = String(request.mode ?? "");
-    if (!["page", "flat", "handout", "cheatsheet", "bundle", "fold"].includes(mode)) throw new Error(t("导出选项无效。"));
+    if (!["page", "flat", "handout", "cheatsheet", "bundle", "fold", "slides"].includes(mode)) throw new Error(t("导出选项无效。"));
     const stop = request.stop;
     if (mode === "fold" && !(await import("../shared/fold-format.mjs")).isLevelId(stop)) throw new Error(t("导出选项无效。"));
+    if (mode === "slides" && stop !== "key" && stop !== "estudio") throw new Error(t("导出选项无效。"));
     const target = request.target === "obsidian" ? "obsidian" : "github";
     const order = Array.isArray(request.order) ? request.order.filter(id => typeof id === "string").slice(0, 5000) : [];
     const requested = path.isAbsolute(String(request.note ?? "")) ? String(request.note) : path.join(glassWatch.root, String(request.note ?? ""));
@@ -644,7 +645,7 @@ const handlers = {
     if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) throw new Error("The note is outside the vault.");
     const note = relative.split(path.sep).join("/");
     const title = path.basename(note).replace(/\.(?:md|markdown|mdown)$/i, "");
-    const suffix = mode === "fold" ? ` (${stop})` : { page: "", flat: " (glass)", handout: " (handout)", cheatsheet: " (cheatsheet)", bundle: "" }[mode];
+    const suffix = mode === "slides" ? ` (${stop}).marp` : mode === "fold" ? ` (${stop})` : { page: "", flat: " (glass)", handout: " (handout)", cheatsheet: " (cheatsheet)", bundle: "" }[mode];
     if (mode === "bundle") {
       const result = await dialog.showOpenDialog(window, { title: t("导出玻璃导出包"), properties: ["openDirectory", "createDirectory"] });
       if (result.canceled) return null;
@@ -652,7 +653,8 @@ const handlers = {
       return { ...exported, note, display: exported.out };
     }
     const result = await dialog.showSaveDialog(window, {
-      title: mode === "fold" ? t("Export {{level}} as Markdown", { level: t(stop[0].toUpperCase() + stop.slice(1)) }) : t("导出玻璃"),
+      title: mode === "slides" ? t("Export {{level}} as Marp slides", { level: t(stop === "key" ? "Key" : "Estudio") })
+        : mode === "fold" ? t("Export {{level}} as Markdown", { level: t(stop[0].toUpperCase() + stop.slice(1)) }) : t("导出玻璃"),
       defaultPath: `${title}${suffix}.md`,
       filters: [{ name: "Markdown", extensions: ["md"] }],
     });

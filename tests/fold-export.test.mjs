@@ -107,10 +107,33 @@ test("moved Fold exports keep reference links and encoded filename punctuation",
   }
 });
 
+test("G18 exports Key slides with local illustrations and opt-in external links", async t => {
+  const { root, out, axi } = await vault(t);
+  const original = `${source}\n## Inspection\n\n![Remote chart](https://example.invalid/chart.png)\n`;
+  await writeFile(path.join(root, note), original);
+  const args = ["export", "--mode", "slides", "--note", note];
+  const saved = await axi(...args, "--stop", "key", "--out", "lock.marp.md");
+  assert.deepEqual([saved.mode, saved.stop, saved.untouched], ["slides", "key", true], JSON.stringify(saved));
+  const output = path.join(out, "lock.marp.md"), deck = await readFile(output, "utf8");
+  const html = parse.render(deck);
+  assert.match(html, /<h2>Inspection<\/h2>/);
+  assert.match(html, /<img src="\.\.\/vault\/notes\/gate%20plan\.png"/);
+  assert.match(html, /<a href="https:\/\/example\.invalid\/chart\.png">Remote chart<\/a>/);
+  assert.doesNotMatch(html, /<img src="https:/);
+  assert.match((await axi(...args, "--stop", "key", "--out", output)).error, /already exists/);
+  const invalid = await axi(...args, "--stop", "brief", "--out", "invalid.md");
+  assert.deepEqual([invalid.exit, invalid.code], [2, "VALIDATION_ERROR"]);
+  assert.deepEqual(await readdir(out), ["lock.marp.md"]);
+  assert.equal(await readFile(output, "utf8"), deck);
+  assert.equal(await readFile(path.join(root, note), "utf8"), original);
+});
+
 test("Estudio show and export render only cached grounded facts and refuse missing or invalidated evidence", async t => {
-  const { root, out, show, save } = await vault(t);
+  const { root, out, show, save, axi } = await vault(t);
+  const slides = file => axi("export", "--mode", "slides", "--note", note, "--stop", "estudio", "--out", file);
   const empty = await show("estudio", "--full");
   assert.deepEqual([empty.exit, empty.code], [1, "FOLD_NO_ESTUDIO"]);
+  assert.equal((await slides("missing.md")).code, "FOLD_NO_ESTUDIO");
   const lower = "- 5 marks the lower limit.";
   const studySource = source.replace(first, `${first} ${lower}`);
   await writeFile(path.join(root, note), studySource);
@@ -144,10 +167,23 @@ test("Estudio show and export render only cached grounded facts and refuse missi
   const result = await save("estudio", "sheet.md");
   assert.equal(result.stop, "estudio");
   assert.equal(await readFile(path.join(out, "sheet.md"), "utf8"), view.markdown);
+  assert.equal((await slides("sheet.marp.md")).mode, "slides");
+  const deck = await readFile(path.join(out, "sheet.marp.md"), "utf8");
+  assert.match(deck, /footer: 'AI · Estudio'/);
+  assert.match(deck, /> AI · claude · fixture/);
+  assert.match(deck, /Read the "ready" sign\. → Close the upstream gate\./);
+  assert.match(deck, /Close the upstream gate\. \(e\d+\)/);
+  const evidence = parse.render(deck);
+  assert.match(evidence, /<h2>Evidence<\/h2>\n<ul>\n<li><strong>e1:<\/strong> - 5 marks the lower limit\.<\/li>/);
+  assert.match(evidence, /<li><strong>e\d+:<\/strong> Close the upstream gate\.<\/li>/);
+  assert.match(deck, /\*\*5 min\*\*/);
+  assert.doesNotMatch(deck, /```mermaid|\[\^e\d+\]/);
   const refused = await save("estudio", path.join(storeDir, "..new.md"));
   assert.match(refused.error, /inside the glass store/);
 
   await writeFile(path.join(root, note), source.replace(first, "Read the sign.").replace(second, "Check the upstream gate.").replace(time, "Wait for the water to settle."));
   const stale = await show("estudio", "--full");
   assert.deepEqual([stale.exit, stale.code], [1, "FOLD_NO_ESTUDIO"], JSON.stringify(stale));
+  assert.equal((await slides("stale.md")).code, "FOLD_NO_ESTUDIO");
+  assert.deepEqual((await readdir(out)).sort(), ["sheet.marp.md", "sheet.md"]);
 });
