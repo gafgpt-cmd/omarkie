@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
     runs-on: ${{ fromJSON(vars.CI_SHARD_RUNS_ON || '{}')[format('{0}', matrix.shard)] || fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 40
     steps:
@@ -111,6 +111,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Chaos rows load the compiled catalogs; only fragments are tracked.
+      - run: node scripts/locales.mjs
       - run: sudo apt-get update && sudo apt-get install -y fuse3 libfuse3-dev gcc pkg-config
       - run: node tests/chaos/run.mjs --group js --json chaos-js.json
       - run: node tests/chaos/run.mjs --group fuse --json chaos-fuse.json
@@ -136,6 +138,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: node scripts/locales.mjs
       - run: sudo apt-get update && sudo apt-get install -y dosfstools exfatprogs exfat-fuse ntfs-3g util-linux e2fsprogs
       # Kernels without the exfat module (GitHub-hosted Azure) mount exFAT through FUSE. exfat-fuse ships only
       # mount.exfat-fuse, so `mount -t exfat` needs the mount.exfat helper name; kernels with the module keep it.
