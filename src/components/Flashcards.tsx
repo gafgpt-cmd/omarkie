@@ -6,6 +6,7 @@ import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/rea
 import { collectReadingItems } from "../../shared/reading-collector.ts";
 import { host } from "../host";
 import { t } from "../i18n";
+import { QuestionSpeech } from "./QuestionSpeech";
 import "./flashcards.css";
 
 export interface FlashcardPanel {
@@ -133,7 +134,10 @@ export default function Flashcards({ id, content, panel, close }: {
               onClick={() => void run(() => rate(index as RecallRating))}>{index} · {grade}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
-        <div className="dialog-actions"><button type="button" disabled={busy} onClick={() => setSession(null)}>{t("返回卡片")}</button></div>
+        <div className="dialog-actions">
+          {card && <QuestionSpeech turn={card.id} question={session.revealed ? undefined : card.front} />}
+          <button type="button" disabled={busy} onClick={() => setSession(null)}>{t("返回卡片")}</button>
+        </div>
       </> : drafts ? <form onSubmit={event => { event.preventDefault(); void run(saveCards); }}>
         {importNote && <p className="dialog-note" role="status">{importNote}</p>}
         {drafts.length === 0 && <p role="status">{panel.imported ? t("No new cards to import from this note.") : t("没有可用的新高亮或页边笔记。")}</p>}

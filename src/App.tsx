@@ -12,6 +12,7 @@ import { fontFacesReady } from "./fontFaces.ts";
 import { loadHighlighting, extractHeadings, renderMarkdown, setMarkdownOptions } from "./editor/markdown";
 import { host } from "./host";
 import { refreshDiagrams, renderDiagrams } from "./editor/diagrams";
+import { speech } from "./speech";
 import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
@@ -850,8 +851,10 @@ export default function App() {
     else if (action === "tts-paragraph" || action === "tts-cursor" || action === "tts-stop") {
       if (!window.desktop?.readAloud) return;
       try {
-        const text = action === "tts-stop" ? null : editor()?.readingText(action === "tts-cursor") ?? "";
-        void host.readAloud!(text).catch(error => session.setMessage(error.message));
+        if (action === "tts-stop") void speech.stop().catch(error => session.setMessage(error.message));
+        else speech.play(editor()?.readingText(action === "tts-cursor") ?? "", error => {
+          if (error !== undefined) session.setMessage((error as Error).message);
+        });
       } catch (error) { session.setMessage((error as Error).message); }
     }
     else if (action === "new-file" || action === "new-folder") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : t("新文件夹") });

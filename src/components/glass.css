@@ -1175,6 +1175,7 @@ html.glass-capturing .glass-layer { display: none !important; }
   padding: 4px 9px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer;
 }
 .srs-actions button:disabled { opacity: 0.5; cursor: default; }
+button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .srs-hint { color: var(--muted, #777); font-size: 10px; }
 .srs-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
 .srs-empty p { margin: 12px 0; }
