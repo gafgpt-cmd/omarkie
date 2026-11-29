@@ -1,12 +1,13 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, BookMarked, Calculator, Check, ChevronDown, ExternalLink, FoldVertical, GitBranch, ListChecks, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDownToLine, BookMarked, Calculator, Check, ChevronDown, CircleHelp, ExternalLink, FoldVertical, GitBranch, ListChecks, Sparkles, Trash2 } from "lucide-react";
 import { findIdentifiers } from "../../shared/bubble-context.mjs";
 import { foldLineIsEvidence, type CardKind } from "../../shared/glass-cards.mjs";
 import { anchorOf, nearestBlock } from "../glass/glass-model";
-import type { GlassBlock } from "../glass/anchor-map";
+import { captureAnchor, type GlassBlock } from "../glass/anchor-map";
 import { newCardId, cardBlock, type GlassCard } from "../glass/card-model";
 import { assertCalcDefinition, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
 import { flowOutline, parseFlowOutline } from "../../shared/flow-model.mjs";
+import srsLimits from "../../shared/srs-card-limits.json";
 import { CalcCardBody, FlowCardBody, type CalcValues } from "./GlassLiveCard";
 import { renderPayload } from "./payload-controls";
 import { Dialog } from "./Dialog";
@@ -18,11 +19,13 @@ interface Place { x: number; y: number; width: number }
 interface StaticState { status: "ok" | "empty" | "section-missing" | "missing" | "invalid" | "error"; markdown?: string; target?: string | null; section?: string | null; message?: string }
 
 const kindLabel = (kind: CardKind) => kind === "ai" ? t("AI") : kind === "menu" ? t("Menu")
-  : kind === "calc" ? t("Calculator") : kind === "flow" ? t("Decision flow") : kind === "fold" ? t("Fold line") : t("Section");
+  : kind === "calc" ? t("Calculator") : kind === "flow" ? t("Decision flow") : kind === "fold" ? t("Fold line")
+  : kind === "prompt" ? t("Review prompt") : t("Section");
 const KindIcon = ({ kind, size = 14 }: { kind: CardKind; size?: number }) =>
   kind === "ai" ? <Sparkles size={size} aria-hidden="true" /> : kind === "menu" ? <ListChecks size={size} aria-hidden="true" />
   : kind === "calc" ? <Calculator size={size} aria-hidden="true" /> : kind === "flow" ? <GitBranch size={size} aria-hidden="true" />
   : kind === "fold" ? <FoldVertical size={size} aria-hidden="true" />
+  : kind === "prompt" ? <CircleHelp size={size} aria-hidden="true" />
   : <BookMarked size={size} aria-hidden="true" />;
 
 function brokenText(state: StaticState) {
@@ -259,30 +262,35 @@ function parseCalcInputLines(source: string): CalcInput[] {
 }
 
 // Creation stays explicit: one dialog for the kinds, anchored to the paragraph under the first visible block.
-export function NewCardDialog({ blocks, point, close, create }: {
-  blocks: GlassBlock[]; point: { x: number; y: number };
-  close(): void; create(card: GlassCard): void;
+export function NewCardDialog({ blocks, point, promptBlock, close, create }: {
+  blocks: GlassBlock[]; point: { x: number; y: number }; promptBlock?: GlassBlock;
+  close(): void; create(card: GlassCard): void | Promise<boolean>;
 }) {
   const [kind, setKind] = useState<CardKind>("static");
   const [title, setTitle] = useState(""), [link, setLink] = useState(""), [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
   const [choiceText, setChoiceText] = useState("");
   const [citation, setCitation] = useState(""), [formula, setFormula] = useState(""), [outputUnit, setOutputUnit] = useState("");
   const [inputsText, setInputsText] = useState(""), [flowText, setFlowText] = useState(""), [precision, setPrecision] = useState("2");
   const [error, setError] = useState("");
-  const anchorBlock = nearestBlock(blocks, point) ?? blocks[0];
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const anchorBlock = (kind === "prompt" ? promptBlock : undefined) ?? nearestBlock(blocks, point) ?? blocks[0];
   const choices = choiceText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
     const at = line.indexOf("|");
     return at < 0 ? { label: line, body: "" } : { label: line.slice(0, at).trim(), body: line.slice(at + 1).trim() };
   }).filter(choice => choice.label);
   const valid = kind === "static" ? !!link.trim()
     : kind === "ai" ? !!question.trim()
+    : kind === "prompt" ? !!(question.trim() && answer.trim())
     : kind === "menu" ? choices.length > 0
     : kind === "calc" ? !!(formula.trim() && outputUnit.trim() && inputsText.trim() && citation.trim())
     : !!(flowText.trim() && citation.trim());
 
   async function submit(event: { preventDefault(): void }) {
     event.preventDefault();
-    if (!valid || !anchorBlock) return;
+    if (!valid || !anchorBlock || pending.current) return;
+    pending.current = true;
     setError("");
     try {
       let inputs: CalcInput[] = [], flow;
@@ -291,32 +299,46 @@ export function NewCardDialog({ blocks, point, close, create }: {
         await assertCalcDefinition({ formula: formula.trim(), inputs, unit: outputUnit.trim() });
       }
       if (kind === "flow") flow = parseFlowOutline(flowText);
-      create({
-        id: newCardId(), card: kind, title: title.trim(),
-        link: kind === "static" ? link.trim() : "", question: kind === "ai" ? question.trim() : "",
-        answer: "", answerAt: "", choices: kind === "menu" ? choices : [],
+      const result = create({
+        id: newCardId(), card: kind, title: kind === "prompt" ? "" : title.trim(),
+        link: kind === "static" ? link.trim() : "", question: kind === "ai" || kind === "prompt" ? question.trim() : "",
+        answer: kind === "prompt" ? answer.trim() : "", answerAt: "", choices: kind === "menu" ? choices : [],
         formula: kind === "calc" ? formula.trim() : "", inputs, unit: kind === "calc" ? outputUnit.trim() : "",
         citation: kind === "calc" || kind === "flow" ? citation.trim() : "", precision: Number(precision) || 0, flow, proposed: false,
-        anchor: anchorOf(anchorBlock), x: 0, y: 0, w: 300, folded: false, marked: false,
+        anchor: kind === "prompt" ? captureAnchor(anchorBlock, blocks) : anchorOf(anchorBlock),
+        x: 0, y: 0, w: 300, folded: kind === "prompt", marked: false,
       });
+      if (result) {
+        setSaving(true);
+        if (!await result) { setError(t("Could not save the prompt.")); return; }
+      }
       close();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      pending.current = false;
+      setSaving(false);
     }
   }
 
   return <Dialog title={t("New card")} close={close}>
     <form className="glass-card-new" data-card-new onSubmit={submit}>
       <div className="glass-card-kinds" role="group" aria-label={t("Card kind")}>
-        {(["static", "ai", "menu", "calc", "flow"] as const).map(value => <button type="button" key={value} data-card-new-kind={value}
-          aria-pressed={kind === value} onClick={() => setKind(value)}><KindIcon kind={value} /><span>{kindLabel(value)}</span></button>)}
+        {(["static", "ai", "menu", "calc", "flow", "prompt"] as const).map(value => <button type="button" key={value} data-card-new-kind={value}
+          disabled={saving} aria-pressed={kind === value} onClick={() => setKind(value)}><KindIcon kind={value} /><span>{kindLabel(value)}</span></button>)}
       </div>
-      <label>{t("Title")}<input value={title} maxLength={200} placeholder={t("Shown in the margin")}
-        onChange={event => setTitle(event.target.value)} data-card-new-title /></label>
+      {kind !== "prompt" && <label>{t("Title")}<input value={title} maxLength={200} placeholder={t("Shown in the margin")}
+        onChange={event => setTitle(event.target.value)} data-card-new-title /></label>}
       {kind === "static" && <label>{t("Link")}<input value={link} maxLength={2048} placeholder="[[Note#Section]]"
         onChange={event => setLink(event.target.value)} data-card-new-link required /></label>}
       {kind === "ai" && <label>{t("Question")}<textarea value={question} maxLength={4000} rows={2} placeholder={t("Ask one thing; the answer is cached")}
         onChange={event => setQuestion(event.target.value)} data-card-new-question required /></label>}
+      {kind === "prompt" && <>
+        <label>{t("Question")}<textarea value={question} maxLength={srsLimits.frontLimit} rows={2} readOnly={saving}
+          onChange={event => setQuestion(event.target.value)} data-card-new-question required /></label>
+        <label>{t("Answer")}<textarea value={answer} maxLength={srsLimits.backLimit} rows={3} readOnly={saving}
+          onChange={event => setAnswer(event.target.value)} required /></label>
+      </>}
       {kind === "menu" && <label>{t("Choices, one per line as Label | content")}<textarea value={choiceText} rows={4}
         placeholder={t("What is kerma? | Energy released per unit mass")}
         onChange={event => setChoiceText(event.target.value)} data-card-new-choices required /></label>}
@@ -346,7 +368,7 @@ export function NewCardDialog({ blocks, point, close, create }: {
       <p className="glass-card-note">{t("Anchor: {{block}}", { block: (anchorBlock?.block ?? t("the first paragraph")).slice(0, 90) })}</p>
       <div className="glass-card-new-actions">
         <button type="button" onClick={close}>{t("Cancel")}</button>
-        <button type="submit" className="primary-button" data-card-new-submit disabled={!valid || !anchorBlock}>{t("Add card")}</button>
+        <button type="submit" className="primary-button" data-card-new-submit disabled={!valid || !anchorBlock || saving}>{saving ? t("Saving…") : t("Add card")}</button>
       </div>
     </form>
   </Dialog>;

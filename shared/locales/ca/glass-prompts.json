@@ -1,0 +1,10 @@
+{
+  "Review prompt": "Pregunta de repàs",
+  "Hide answer": "Amaga la resposta",
+  "Review due": "Repàs pendent",
+  "Review saved": "Repàs desat",
+  "Next review: {{time}}": "Pròxim repàs: {{time}}",
+  "Grade recall": "Valora el record",
+  "Could not save the review.": "No s’ha pogut desar el repàs.",
+  "Could not save the prompt.": "No s’ha pogut desar la pregunta."
+}

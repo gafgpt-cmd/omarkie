@@ -22,12 +22,12 @@ import {
   validCompareFields, validMeasureFields, validSheetLabelFields, validTraceFields,
 } from "../shared/glass-visual.mjs";
 import {
-  cardDefaults, cardFields, cardKinds, cardLayer, cardPageMarkdown, cardPageStem, extractSection, parseCardLink,
+  cardDefaults, cardFields, cardKinds, cardLayer, cardPageMarkdown, cardPageStem, extractSection, parseCardLink, promptSides,
 } from "../shared/glass-cards.mjs";
 import { clipFieldValues, cutoutFieldValues, extraPageFieldValues, sheetTitle } from "../shared/glass-clips.mjs";
 import { labelFields } from "../shared/glass-labels.mjs";
 import {
-  cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, srsDefaults, studySummary,
+  cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -61,6 +61,8 @@ const relative = (root, file) => path.relative(root, file).split(path.sep).join(
 const titleOf = name => path.basename(name).replace(markdown, "");
 const journalPattern = / ~([a-z0-9]{4,32})\.jsonl$/;
 const vaultPicture = /\.(?:png|jpe?g|gif|webp|avif)$/i;
+const promptSource = "inline-prompt";
+const recordLine = record => `${JSON.stringify(record.opId ? record : { ...record, opId: journalOpId(record) })}\n`;
 
 function previewOfBytes(bytes, type) {
   if (!bytes?.length || bytes.length > swapDefaults.previewBytes || !type) return null;
@@ -684,8 +686,7 @@ export class GlassService {
 
   async appendRecord(file, record) {
     this.assertWritable();
-    const identified = record.opId ? record : { ...record, opId: journalOpId(record) };
-    const line = `${JSON.stringify(identified)}\n`;
+    const line = Array.isArray(record) ? record.map(recordLine).join("") : recordLine(record);
     this.remember(file, line);
     await this.enqueueWrite(file, line);
     return line;
@@ -712,6 +713,10 @@ export class GlassService {
     if (kind === "card" && fields.card !== undefined && fields.card !== magnet.fields.get("card")?.value)
       throw new Error("A card keeps its card kind.");
     const values = validateMagnetFields(kind, fields, true);
+    if (kind === "card" && magnet.fields.get("card")?.value === "prompt" && ("question" in values || "answer" in values)) {
+      promptSides({ question: values.question ?? magnet.fields.get("question")?.value,
+        answer: values.answer ?? magnet.fields.get("answer")?.value });
+    }
     if (kind === "card" && Object.keys(values).some(field => ["card", "formula", "inputs", "unit", "citation", "precision"].includes(field))) {
       const current = {};
       for (const [field, entry] of magnet.fields) if (!entry.removed) current[field] = entry.value;
@@ -961,12 +966,15 @@ export class GlassService {
     const values = validateMagnetFields(fields.kind, fields, false);
     await checkCardDefinition(values);
     if (Object.keys(values).length > 100) throw new Error("A magnet holds at most 100 fields.");
+    const promptRecords = values.card === "prompt" ? [] : null;
     for (const [field, value] of Object.entries(values)) {
       if (!field || field.length > 200 || /[\u0000-\u001f]/.test(field)) throw new Error("Invalid magnet field.");
       if (value === undefined) throw new Error("Magnet values must be JSON values.");
       const record = { op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName };
-      await this.appendRecord(file, record);
+      if (promptRecords) promptRecords.push(record);
+      else await this.appendRecord(file, record);
     }
+    if (promptRecords) await this.appendRecord(file, promptRecords);
     const replay = await this.readJournal(file);
     const magnet = replay.magnets.get(magnetId);
     this.notify();
@@ -1199,7 +1207,18 @@ export class GlassService {
     const file = this.journalFor(note);
     const imported = await this.importScraps(note).catch(() => 0);
     const replay = await this.readJournal(file);
-    return { ...this.describe(note, file), magnets: visibleMagnets(replay.magnets), trash: this.trashOf(replay), layers: layerStates(replay.layers), imported,
+    const magnets = visibleMagnets(replay.magnets);
+    const prompts = magnets.filter(magnet => magnet.fields?.card === "prompt");
+    let promptDue;
+    if (prompts.length) {
+      const study = await this.readStudy();
+      promptDue = Object.create(null);
+      for (const prompt of prompts) {
+        const card = study.cards.get(cardId(note.id, prompt.id));
+        if (card) promptDue[prompt.id] = scheduleOf(card, study.reviews).due.getTime();
+      }
+    }
+    return { ...this.describe(note, file), magnets, promptDue, trash: this.trashOf(replay), layers: layerStates(replay.layers), imported,
       unknownOps: replay.unknown.length, invalidLines: replay.invalid, quarantinedLines: replay.quarantined.length,
       duplicateLines: replay.duplicates, incompleteTail: replay.incomplete, pending: this.pending.length };
   }
@@ -1246,27 +1265,32 @@ export class GlassService {
     return { ...view, note: this.currentStudyNote(card) };
   }
 
-  async ensureStudyCard(note, request) {
-    const study = await this.readStudy();
+  async ensureStudyCard(note, request, study, inline = false) {
+    study ??= await this.readStudy();
     const id = cardId(note.id, request.magnet);
     const existing = study.cards.get(id);
     const front = typeof request.front === "string" ? request.front.trim() : "";
     const back = typeof request.back === "string" ? request.back : "";
     if (front.length > srsDefaults.frontLimit) throw new Error(`A card front must be up to ${srsDefaults.frontLimit} characters.`);
     if (back.length > srsDefaults.backLimit) throw new Error(`A card back must be up to ${srsDefaults.backLimit} characters.`);
-    if (existing && (!front || (existing.front === front && existing.back === back))) return { study, card: existing, created: false };
+    if (!inline && (existing?.source === promptSource || request.source === promptSource))
+      throw new Error("Review this prompt in its note.");
+    if (existing && (!front || (existing.front === front && existing.back === back && (!inline || existing.source === promptSource))))
+      return { study, card: existing, created: false };
     if (!existing && !front) throw new Error("A new study card needs a front.");
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
       front: existing?.front && !front ? existing.front : front, back: existing && !front ? existing.back : back,
       source: typeof request.source === "string" ? request.source.slice(0, srsDefaults.sourceLimit) : existing?.source ?? "label",
       created: existing?.created ?? new Date(this.now()).toISOString() };
     await this.appendRecord(this.studyFile(), record);
-    return { study: await this.readStudy(), card: (await this.readStudy()).cards.get(id), created: !existing };
+    const updated = await this.readStudy();
+    return { study: updated, card: updated.cards.get(id), created: !existing };
   }
 
   async srsDue() {
     this.assertReady();
     const study = await this.readStudy();
+    for (const card of study.cards.values()) if (card.source === promptSource) study.cards.delete(card.id);
     const now = this.now();
     const summary = studySummary(study, now);
     return { count: summary.due, total: summary.total, learning: summary.learning,
@@ -1306,9 +1330,9 @@ export class GlassService {
     const grade = normalizeGrade(request.grade);
     if (!grade) throw new Error("Grade must be again, hard, good, easy or 1-4.");
     const id = cardId(note.id, request.magnet);
-    const existing = (await this.readStudy()).cards.get(id);
+    const before = await this.readStudy(), existing = before.cards.get(id);
     if (!existing && grade !== "again" && request.create !== true) return { created: false, card: null };
-    const { card } = await this.ensureStudyCard(note, { ...request, magnet: request.magnet });
+    const { card } = await this.ensureStudyCard(note, request, before);
     if (request.preview === true) {
       const study = await this.readStudy();
       return { created: !existing, card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
@@ -1329,6 +1353,7 @@ export class GlassService {
     const study = await this.readStudy();
     const card = study.cards.get(request.id);
     if (!card) throw new Error("Study card not found.");
+    if (card.source === promptSource) throw new Error("Review this prompt in its note.");
     if (request.preview === true) return { card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
     this.assertWritable();
     await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString(),
@@ -2219,6 +2244,22 @@ export class GlassService {
     if (!magnet || magnet.deleted?.active) throw new Error("Glass card not found.");
     const fields = magnetViewFromMap(magnet).fields;
     if (fields.kind !== "card") throw new Error("That magnet is not a card.");
+    if (request.mode === "review") {
+      this.assertWritable();
+      if (fields.card !== "prompt") throw new Error("Only a review prompt can be graded in the note.");
+      const rating = normalizeGrade(request.grade);
+      if (!rating) throw new Error("Grade must be again, hard, good, easy or 1-4.");
+      const id = cardId(note.id, magnet.id), now = this.now();
+      const study = await this.readStudy(), existing = study.cards.get(id);
+      if (existing) {
+        const due = scheduleOf(existing, study.reviews).due.getTime();
+        if (due > now) return { due, graded: false };
+      }
+      const { card } = await this.ensureStudyCard(note, { magnet: magnet.id, ...promptSides(fields), source: promptSource }, study, true);
+      await this.appendRecord(this.studyFile(), { op: "review", id, rating, at: new Date(now).toISOString() });
+      const saved = await this.readStudy();
+      return { due: scheduleOf(card, saved.reviews).due.getTime(), graded: true };
+    }
     if (request.mode === "resolve") {
       if (fields.card !== "static") return { ...this.describe(note, file), magnet: magnet.id, card: fields.card, status: "ok" };
       const resolved = await this.resolveCardLink(name, fields.link);
@@ -2490,6 +2531,11 @@ export class GlassService {
     if (input.action === "study-state") return this.studyState(input);
     if (input.action === "study-set") return this.studySet(input);
     if (["set", "delete", "restore", "asset", "asset-display", "card", "clip-save", "merge-preview", "merge-accept"].includes(input.action) && (typeof input.magnet !== "string" || !input.magnet.trim())) throw new Error("--magnet is required.");
+    if (input.action === "card" && input.mode === "review") {
+      const review = (this.promptReviewTail ?? Promise.resolve()).then(() => this.card(input));
+      this.promptReviewTail = review.catch(() => {});
+      return review;
+    }
     if (input.action === "clip-save") return this.clipSave(input);
     if (input.action === "voice-memo") return this.voiceMemo(input);
     if (input.action === "voice-lecture") return this.voiceLecture(input);
@@ -2914,6 +2960,7 @@ function validateMagnetFields(kind, fields, partial) {
       }
       if (values.card === "fold" && (!values.question?.trim() || !values.answer?.trim() || !values.stop))
         throw new Error("A fold card needs its line, its evidence and its stop.");
+      if (values.card === "prompt") promptSides(values);
       values.proposed ??= false;
     }
     return values;

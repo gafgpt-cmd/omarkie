@@ -845,6 +845,15 @@
 .glass-card-choice .payload-result { margin: 0 0 8px; }
 .glass-card-page { margin: 8px 0 0; color: var(--accent, #326eaa); font-size: 10px; overflow-wrap: anywhere; }
 .glass-card-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
+.study-scrap.glass-prompt { padding: 9px 12px; border-radius: 3px 9px 9px 3px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
+.glass-prompt .glass-card-heading { color: var(--muted); font-size: 11px; font-weight: 600; }
+.glass-prompt .glass-prompt-question { font-size: 14px; font-weight: 600; }
+.glass-prompt .glass-prompt-answer { margin-block: 10px 8px; padding-inline-start: 8px; border-inline-start: 2px solid var(--accent); }
+.glass-prompt-actions, .glass-prompt-status { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.glass-prompt-actions .glass-card-ask { min-height: 28px; font: inherit; }
+.glass-prompt-status { color: var(--muted); }
+.glass-prompt button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.glass-prompt button[aria-disabled="true"] { opacity: 0.6; cursor: wait; }
 [data-appearance="dark"] .glass-card-flags { color: #e8c97a; border-color: #e8c97a88; }
 [data-appearance="dark"] .glass-card-panel { box-shadow: 0 1px 2px #00000059, 0 14px 30px -16px #000000e6; }
 /* Creation is a dialog, never a surprise. */

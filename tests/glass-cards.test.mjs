@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cardFields, cardPageMarkdown, cardTitle, extractSection, foldLineIsEvidence, normalizeChoices, parseCardLink } from "../shared/glass-cards.mjs";
+import { cardFields, cardPageMarkdown, cardTitle, extractSection, foldLineIsEvidence, normalizeChoices, parseCardLink, promptSides } from "../shared/glass-cards.mjs";
 
 test("card links accept wiki, md and section forms and reject escapes", () => {
   assert.deepEqual(parseCardLink("[[Reference#Kerma]]"), { target: "Reference", section: "Kerma" });
@@ -65,4 +65,12 @@ test("a fold card shows its line once: heading, stop, evidence; at Full the evid
   const full = { card: "fold", question: "Filtration falls  when the afferent\narteriole constricts.", answer: "Filtration falls when the afferent arteriole constricts.", stop: "full" };
   assert.equal(foldLineIsEvidence(full), true);
   assert.equal(cardPageMarkdown(full), "# Filtration falls when the afferent\n\n> Filtration falls when the afferent arteriole constricts.\n");
+});
+
+test("an exported review prompt preserves both sides, including multiple lines", () => {
+  const prompt = cardFields({ kind: "card", card: "prompt", question: "Where is the saddle?\nUse the contour map.", answer: "Between two summits.\n\nIt is a low point." });
+  assert.equal(cardPageMarkdown(prompt),
+    "# Where is the saddle?\n\nWhere is the saddle?\nUse the contour map.\n\n> Between two summits.\n>\n> It is a low point.\n");
+  assert.throws(() => promptSides({ ...prompt, question: " \n " }), /needs a question and an answer/);
+  assert.throws(() => promptSides({ ...prompt, answer: "a".repeat(20_001) }), /card limits/);
 });
