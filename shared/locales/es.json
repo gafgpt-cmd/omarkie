@@ -2083,5 +2083,13 @@
   "Weak spot: you forgot this {{count}} times": "Punto débil: lo olvidaste {{count}} veces",
   "Weak spot: you forgot this {{count}} times_many": "Punto débil: lo olvidaste {{count}} veces",
   "Weak spot: you forgot this {{count}} times_other": "Punto débil: lo olvidaste {{count}} veces",
+  "Review prompt": "Pregunta de repaso",
+  "Hide answer": "Ocultar respuesta",
+  "Review due": "Repaso pendiente",
+  "Review saved": "Repaso guardado",
+  "Next review: {{time}}": "Próximo repaso: {{time}}",
+  "Grade recall": "Valorar el recuerdo",
+  "Could not save the review.": "No se ha podido guardar el repaso.",
+  "Could not save the prompt.": "No se ha podido guardar la pregunta.",
   "Weak spots": "Puntos débiles"
 }

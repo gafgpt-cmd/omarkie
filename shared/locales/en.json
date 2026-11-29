@@ -2050,5 +2050,13 @@
   "Weak spot: you forgot this {{count}} times_one": "Weak spot: you forgot this {{count}} time",
   "Weak spot: you forgot this {{count}} times": "Weak spot: you forgot this {{count}} times",
   "Weak spot: you forgot this {{count}} times_other": "Weak spot: you forgot this {{count}} times",
+  "Review prompt": "Review prompt",
+  "Hide answer": "Hide answer",
+  "Review due": "Review due",
+  "Review saved": "Review saved",
+  "Next review: {{time}}": "Next review: {{time}}",
+  "Grade recall": "Grade recall",
+  "Could not save the review.": "Could not save the review.",
+  "Could not save the prompt.": "Could not save the prompt.",
   "Weak spots": "Weak spots"
 }

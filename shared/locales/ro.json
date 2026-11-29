@@ -2085,5 +2085,13 @@
   "Weak spot: you forgot this {{count}} times": "Punct slab: l-ai uitat de {{count}} de ori",
   "Weak spot: you forgot this {{count}} times_few": "Punct slab: l-ai uitat de {{count}} ori",
   "Weak spot: you forgot this {{count}} times_other": "Punct slab: l-ai uitat de {{count}} de ori",
+  "Review prompt": "Întrebare de recapitulare",
+  "Hide answer": "Ascunde răspunsul",
+  "Review due": "Recapitulare scadentă",
+  "Review saved": "Recapitulare salvată",
+  "Next review: {{time}}": "Următoarea recapitulare: {{time}}",
+  "Grade recall": "Evaluează răspunsul",
+  "Could not save the review.": "Recapitularea nu a putut fi salvată.",
+  "Could not save the prompt.": "Întrebarea nu a putut fi salvată.",
   "Weak spots": "Puncte slabe"
 }

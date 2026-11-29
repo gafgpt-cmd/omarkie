@@ -1191,5 +1191,13 @@
   "Question sticker": "问题贴纸",
   "Weak spot: you forgot this {{count}} times_other": "薄弱点：你忘记了 {{count}} 次",
   "Weak spot: you forgot this {{count}} times": "薄弱点：你忘记了 {{count}} 次",
+  "Review prompt": "复习问题",
+  "Hide answer": "隐藏答案",
+  "Review due": "待复习",
+  "Review saved": "复习已保存",
+  "Next review: {{time}}": "下次复习：{{time}}",
+  "Grade recall": "评估记忆",
+  "Could not save the review.": "无法保存复习记录。",
+  "Could not save the prompt.": "无法保存复习问题。",
   "Weak spots": "薄弱点"
 }

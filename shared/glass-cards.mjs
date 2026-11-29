@@ -6,8 +6,9 @@ import { calcLimits, normalizeCalcInputs, normalizePrecision } from "./calc-mode
 import { flowOutline, normalizeFlow } from "./flow-model.mjs";
 import { headingSlug } from "./wiki-syntax.mjs";
 import { isLevelId } from "./fold-format.mjs";
+import srsLimits from "./srs-card-limits.json" with { type: "json" };
 
-export const cardKinds = ["static", "ai", "menu", "calc", "flow", "fold"];
+export const cardKinds = ["static", "ai", "menu", "calc", "flow", "fold", "prompt"];
 export const cardLayer = "ai-cards";
 export const cardDefaults = {
   w: 300, minW: 220, maxW: 420, titleLimit: 200, linkLimit: 2048, questionLimit: 4000,
@@ -20,6 +21,12 @@ export const cardFieldNames = new Set(["kind", "card", "layer", "title", "link",
 const text = (value, limit, empty = true) => typeof value === "string" && value.length <= limit
   && !value.includes("\u0000") && (empty || value.trim().length > 0);
 const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+
+export function promptSides({ question, answer }) {
+  if (!text(question, srsLimits.frontLimit, false) || !text(answer, srsLimits.backLimit, false))
+    throw new Error("A review prompt needs a question and an answer within the card limits.");
+  return { front: question.trim(), back: answer.trim() };
+}
 
 // Accepts `[[Note#Section]]`, `[[Note|alias]]`, `Note.md#Section` and `#Section` for this note.
 export function parseCardLink(value) {
@@ -211,6 +218,7 @@ export function cardTitle(card) {
   if (card?.card === "calc") return firstLine(card.formula, 60) || "Calculator";
   if (card?.card === "flow") return firstLine(card.flow?.question, 80) || "Decision flow";
   if (card?.card === "fold") return firstLine(card.question, 80) || "Fold line";
+  if (card?.card === "prompt") return firstLine(card.question, 80) || "Review prompt";
   const parsed = parseCardLink(card?.link ?? "");
   if (!parsed) return "Card";
   if (parsed.section) return parsed.section.slice(0, cardDefaults.titleLimit);
@@ -237,6 +245,10 @@ export function cardPageMarkdown(card, { markdown = "" } = {}) {
   } else if (card.card === "ai") {
     if (card.question?.trim()) lines.push(`**Q:** ${card.question.trim()}`, "");
     if (card.answer?.trim()) lines.push(card.answer.trim(), "");
+  } else if (card.card === "prompt") {
+    const { front, back } = promptSides(card);
+    if (front !== title) lines.push(front, "");
+    lines.push(...back.split(/\r?\n/).map(line => line ? `> ${line}` : ">"), "");
   } else if (card.card === "calc") {
     lines.push("> Live calculator card. Results are computed in Omarkie from the inputs and are never stored.", "");
     if (card.formula?.trim()) lines.push(`**Formula:** \`${card.formula.trim()}\` → ${card.unit ?? ""}`.trim(), "");

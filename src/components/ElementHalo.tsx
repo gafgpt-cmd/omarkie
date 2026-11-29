@@ -194,7 +194,7 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || !["Escape", "Enter", "Tab"].includes(event.key)) return;
-      if (event.target instanceof Element && event.target.closest("[data-glass='on']")) return;
+      if (event.target instanceof Element && event.target.closest("[data-glass='on'], [data-review-prompt]")) return;
       if (document.querySelector('[role="dialog"], dialog[open]')) return;
       if (event.key === "Escape") {
         if (!selectElement.current) return;
