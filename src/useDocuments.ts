@@ -9,6 +9,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     [activeId, setActiveId] = useState("");
   const [files, setFiles] = useState<FileEntry[]>([]),
     [folder, setFolder] = useState<string | null>(null);
+  const [inventoryIncomplete, setInventoryIncomplete] = useState(false);
   const [ready, setReady] = useState(false),
     [message, setMessage] = useState(""),
     [saving, setSaving] = useState(false);
@@ -30,6 +31,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const notify = (error: unknown) =>
     setMessage(error instanceof Error ? error.message : String(error));
   function reportFolderScan(result: FolderResult) {
+    setInventoryIncomplete(!!(result.truncated || result.skipped));
     const notices = [];
     if (result.readingRecoveryWarning) notices.push(t("Could not confirm reading history recovery."));
     if (result.truncated) notices.push(t("目录显示前 1000 项，或最多 8 层子目录。"));
@@ -297,6 +299,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       const result = await host.scan();
       setFiles(result.files);
       setFolder(result.folder);
+      setInventoryIncomplete(!!(result.truncated || result.skipped));
     } catch (error) {
       notify(error);
     }
@@ -507,6 +510,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     fileOperationBusy, fileOperation, recent, recentAction,
     setActiveId,
     active: documents.find((record) => record.id === activeId),
+    inventoryIncomplete,
     files,
     folder,
     ready,

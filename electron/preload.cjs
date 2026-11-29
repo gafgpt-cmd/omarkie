@@ -78,7 +78,8 @@ contextBridge.exposeInMainWorld("desktop", {
     return () => ipcRenderer.removeListener("fold:progress", listener);
   },
   vaultSnapshot: chaptersOnly => call("vaultSnapshot", chaptersOnly),
-  readNotes: relatives => call("readNotes", relatives),
+  readNotes: (relatives, expectedFolder) => call("readNotes", relatives, expectedFolder),
+  courseRecall: (vault, notes) => call("courseRecall", vault, notes),
   bibliography: (folder, action, value) => call("bibliography", folder, action, value),
   exportBundle: payload => call("exportBundle", payload),
   cleanConverted: body => call("cleanConverted", body),

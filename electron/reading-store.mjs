@@ -46,6 +46,13 @@ export async function studySearchSnapshot(root) {
     : []));
 }
 
+export async function courseReadingSnapshot(root, names) {
+  const { courseReadingCards } = await import("../shared/fold-course.mjs");
+  return queued(root, () => locked(root, false, exists => exists
+    ? transaction(root, false, entries => courseReadingCards(query(entries ?? [], "", { scope: "vault", types: ["card", "answer"] }), names))
+    : []));
+}
+
 async function directoryAt(root, directory, create = false) {
   let metadata = await info(directory);
   if (!metadata && create) {
