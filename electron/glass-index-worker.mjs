@@ -214,12 +214,14 @@ function concepts(term) {
     ON alias.path = target.path AND alias.element = target.element WHERE target.key = ?`).all(conceptKey(term)).map(row => row.term);
   const query = aliases.map(value => `"${value.replaceAll('"', '""')}"`).join(" OR ");
   const candidates = db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts
-    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id`).all(query);
+    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id LIMIT 200`).all(query);
   const backlinks = [];
   for (const candidate of candidates) {
     if (definitions.some(row => row.path === candidate.path)) continue;
     for (const mention of conceptMentions(candidate.body, aliases)) backlinks.push({ path: candidate.path, ...mention });
+    if (backlinks.length >= 50) break;
   }
+  backlinks.length = Math.min(backlinks.length, 50);
   return { definitions, backlinks };
 }
 
