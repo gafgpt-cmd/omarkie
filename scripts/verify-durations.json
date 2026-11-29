@@ -29,6 +29,7 @@
     "node tests/bases-desktop.mjs": 18,
     "node tests/quick-wins-desktop.mjs": 2,
     "node tests/reading-desktop.mjs": 26,
+    "node tests/concepts-desktop.mjs": 12,
     "node tests/clean-layer-desktop.mjs": 4,
     "node tests/payload-desktop.mjs": 4,
     "node tests/tutor-desktop.mjs": 5,
