@@ -90,7 +90,7 @@ Plugins are CommonJS modules compiled without `eval`. The host provides lifecycl
 - Required compatibility checks and contribution rules: [CONTRIBUTING.md](../CONTRIBUTING.md#make-a-change).
 - `npm run test:desktop`, `test:parity`, `test:background-desktop`: Electron editing, saving, images, export and recovery.
 - `npm run test:kernel-desktop`, `test:features`, `test:alignment`, `test:encoding`: desktop interaction suites (scope per suite: CONTRIBUTING.md).
-- `node tests/menu-desktop.mjs --font-restart-only`: repeat just the strict quit/relaunch font and size regression.
+- `node tests/menu-format-desktop.mjs --font-restart-only`: repeat just the strict quit/relaunch font and size regression.
 - `npm run test:native`, `npm run test:webkit`: Swift file layer and WebKit integration on macOS.
 
 **Speed checks.** After `npm run build`, use the [timing command and release policy](../README.md#performance-targets).
