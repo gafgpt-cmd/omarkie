@@ -256,7 +256,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const api = window.desktop?.glass;
   const canAccept = !!(note && vault && api && canWrite && !stale && !busy);
   const drafts = useMemo(() => sheet?.cards.map(card => estudioCard(card, entry => projection.sources.get(entry))) ?? [], [sheet, projection]);
-  const pending = [...new Map(drafts.flatMap(draft => draft && !accepted.has(draft.magnet) ? [[draft.magnet, draft] as const] : [])).values()];
+  const pending = [...new Map(drafts.flatMap(draft => draft && !accepted.has(draft.magnet) && !personal.carded.has(draft.magnet) ? [[draft.magnet, draft] as const] : [])).values()];
   const items = useMemo(() => sheet ? estudioExam(sheet, entry => projection.sources.has(entry), entry => projection.marks.has(entry),
     { value: t("Value"), consequence: t("Consequence") }) : [], [sheet, projection]);
   const cases = useMemo(() => sheet ? estudioCases(sheet, entry => projection.sources.has(entry), entry => projection.marks.has(entry)) : [], [sheet, projection]);

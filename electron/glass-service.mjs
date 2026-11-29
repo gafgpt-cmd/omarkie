@@ -1255,7 +1255,7 @@ export class GlassService {
     const back = typeof request.back === "string" ? request.back : "";
     if (front.length > srsDefaults.frontLimit) throw new Error(`A card front must be up to ${srsDefaults.frontLimit} characters.`);
     if (back.length > srsDefaults.backLimit) throw new Error(`A card back must be up to ${srsDefaults.backLimit} characters.`);
-    if (existing && (!front || (existing.rescueLapses !== undefined && request.source === "label") || (existing.front === front && existing.back === back))) return { study, card: existing, created: false };
+    if (existing && (!front || existing.rescueLapses !== undefined || (existing.front === front && existing.back === back))) return { study, card: existing, created: false };
     if (!existing && !front) throw new Error("A new study card needs a front.");
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
       front: existing?.front && !front ? existing.front : front, back: existing && !front ? existing.back : back,

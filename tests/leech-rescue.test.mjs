@@ -100,3 +100,18 @@ test("malformed rescue records leave the previous card intact", () => {
     assert.equal(state.cards.get(original.id).back, text.back);
   }
 });
+
+for (const kind of ["split", "rewrite", "mnemonic"]) test(`re-sent card and answer requests never undo a confirmed ${kind}`, async t => {
+  const { service, card } = await fixture(t);
+  const preview = await service.request({ action: "srs-rescue", id: card.id });
+  const result = await service.request({ action: "srs-rescue", id: card.id, kind, confirmed: true, version: preview.version, expectedVault: preview.vault });
+  const rescued = { front: result.cards[0].front, back: result.cards[0].back };
+  const journal = await readFile(service.studyFile(), "utf8");
+  await service.request({ action: "srs-card", note: "gates.md", magnet: "gates", source: "estudio:paragraph-12345678:1234567890abcdef", ...text });
+  await service.request({ action: "srs-answer", note: "gates.md", magnet: "gates", grade: "good", source: "label", ...text });
+  const study = await service.readStudy();
+  assert.deepEqual({ front: study.cards.get(card.id).front, back: study.cards.get(card.id).back }, rescued);
+  assert.equal(study.cards.get(card.id).rescueLapses, 3);
+  assert.equal(study.cards.size, result.cards.length);
+  assert.equal(study.reviews.length, parseStudyText(journal).reviews.length + 1, "answer still grades; history retained");
+});
