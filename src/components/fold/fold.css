@@ -772,4 +772,27 @@
 .fold-teach-report ul { list-style: none; padding: 0; margin-block: 8px; display: grid; gap: 6px; }
 .fold-teach-report li { display: grid; gap: 3px; padding: 6px 8px; border-inline-start: 2px solid var(--recall-grade); background: var(--sidebar); }
 
-@media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }
+.exam-panel.fold-patient { display: none; width: min(650px, calc(100vw - 24px)); padding: 16px; }
+.exam-panel.fold-patient[open] { display: block; }
+.fold-patient .exam-head { font-size: 15px; }
+.fold-patient .exam-head strong:focus { outline: none; }
+.fold-patient-intro { color: var(--muted); margin: 8px 0 12px; }
+.fold-patient details { margin-block-end: 10px; }
+.fold-patient summary { width: fit-content; cursor: pointer; color: var(--accent); }
+.fold-patient details pre { max-block-size: 24dvh; overflow: auto; white-space: pre-wrap; padding: 8px; background: var(--sidebar); }
+.fold-patient-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.fold-patient-fields label { display: grid; min-width: 0; gap: 4px; align-content: start; font-weight: 600; }
+.fold-patient textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
+.fold-patient :is(summary, textarea, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fold-patient-sheet { padding: clamp(12px, 4vw, 24px); border: 1px solid var(--border); border-radius: 8px; font-size: 15px; }
+.fold-patient-sheet h2 { margin: 0 0 14px; font: 650 1.7em/1.2 var(--document-font, system-ui); }
+.fold-patient-sheet h3, .fold-patient-sheet p { margin: 0; }
+.fold-patient-sheet section + section { margin-block-start: 14px; }
+.fold-patient-sheet p { white-space: pre-wrap; }
+.fold-patient-sheet [data-section="warning"] { border-inline-start: 3px solid var(--warning, var(--accent)); padding-inline-start: 10px; font-weight: 600; }
+.fold-patient-review { display: flex; align-items: baseline; gap: 6px; margin-block-start: 12px; }
+.fold-patient-review input { accent-color: var(--accent); }
+.fold-patient-actions button { font-size: inherit; padding: 6px 10px; }
+@media (max-width: 540px) { .fold-patient-fields { grid-template-columns: minmax(0, 1fr); } }
+
+@media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys, .exam-panel.fold-patient[open] { display: none; } }

@@ -1,0 +1,21 @@
+{
+  "Patient handout": "Full per al pacient",
+  "Patient handout · P": "Full per al pacient · P",
+  "What you need to know": "Què cal saber",
+  "What to expect": "Què podeu esperar",
+  "Home care": "Cures a casa",
+  "Medicines": "Medicaments",
+  "When to get help": "Quan cal demanar ajuda",
+  "Contact and follow-up": "Contacte i seguiment",
+  "Local draft. Check the original, add missing instructions, and remove private details before sharing.": "Esborrany local. Reviseu la nota original, afegiu les indicacions que faltin i traieu les dades privades abans de compartir-lo.",
+  "The note changed. Rebuild the draft from the current note before sharing.": "La nota ha canviat. Genereu un esborrany a partir de la nota actual abans de compartir-lo.",
+  "Replace draft from note": "Substitueix l’esborrany amb la nota",
+  "View original note": "Mostra la nota original",
+  "No matching sections. Use the original note to fill in the handout.": "No s’han trobat seccions per a aquest full. Feu servir la nota original per completar-lo.",
+  "Preview handout": "Vista prèvia del full",
+  "Edit handout": "Edita el full",
+  "I checked the wording, instructions, and private details.": "He revisat el text, les indicacions i les dades privades.",
+  "Save printable handout": "Desa el full per imprimir",
+  "Handout saved as printable HTML.": "Full desat en HTML per imprimir.",
+  "Could not save the handout. Try again.": "No s’ha pogut desar el full. Torneu-ho a provar."
+}

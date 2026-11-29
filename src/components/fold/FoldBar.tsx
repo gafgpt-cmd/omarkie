@@ -7,7 +7,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio, the lecture player, Corte, Cómo creció, and Nueva edición.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, children }: {
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, patient, children }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -28,6 +28,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   exportSlides?: { disabled: boolean; run(): void };
   player?: ReactNode;
   recall?: ReactNode;
+  patient?: ReactNode;
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
@@ -108,6 +109,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
         <Presentation size={16} aria-hidden="true" />
       </button>}
       {recall && <><span className="fold-gap" aria-hidden="true" />{recall}</>}
+      {patient && <><span className="fold-gap" aria-hidden="true" />{patient}</>}
     </div>
   </div>;
 }
