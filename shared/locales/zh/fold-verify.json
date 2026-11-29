@@ -1,0 +1,15 @@
+{
+  "Verify this sheet": "核查此学习提要",
+  "Choose an allowed agent for Estudio to check published sources.": "请为学习提要选择已授权且能查阅已发表资料的智能体。",
+  "Sends numeric cells and their context to {{destination}}.": "将含数值的单元格及其上下文发送至 {{destination}}。",
+  "Checking numbers against published sources…": "正在对照已发表资料核查数值…",
+  "Cancel check": "取消核查",
+  "AI source check: {{supported}} supported · {{unverified}} unverified": "AI 来源核查：{{supported}} 项有依据 · {{unverified}} 项未核实",
+  "No numeric claims to check": "没有需要核查的数值",
+  "AI reports support": "AI 报告有依据",
+  "Unverified": "未核实",
+  "Published sources reported by AI": "AI 报告的已发表资料",
+  "The study sheet changed. Update it, then check again.": "学习提要已更改，请更新后重新核查。",
+  "No agent picked up the check. Start it with omarkie-axi fold poll --wait.": "没有智能体接收核查任务。请使用 omarkie-axi fold poll --wait 启动智能体。",
+  "The agent did not finish checking the sheet. Try again.": "智能体未完成核查，请重试。"
+}

@@ -2,6 +2,7 @@
 // then drives FoldService. A route that would send note text off the computer runs only when the user allowed that
 // destination for the slot, and never in a never-online vault. Progress events go to `send`.
 
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { answerSources, foldLineAnswer, groundAskReply, lostPayload } from "../shared/fold-ask.mjs";
 import { foldRoute } from "../shared/fold-route.mjs";
@@ -9,6 +10,7 @@ import { SLOTS } from "../shared/fold-format.mjs";
 import { properties } from "../shared/frontmatter.mjs";
 import { languages } from "../shared/languages.mjs";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
+import { sheetNumberClaims, sheetVerificationJob } from "../shared/fold-verify.mjs";
 import { FoldBridge } from "./fold-bridge.mjs";
 import { createFoldRunner } from "./fold-runner.mjs";
 import { FoldService } from "./fold-service.mjs";
@@ -36,6 +38,14 @@ export function foldRouteMessage(route) {
 const routeView = route => ({ slot: route.slot, route: route.route, ...(route.agent ? { agent: route.agent } : {}), ...(route.model ? { model: route.model } : {}),
   egress: route.egress, ready: route.ready, code: route.code, message: foldRouteMessage(route) });
 
+const sheetRevision = (cached, markdown) => cached.fold?.estudio?.checks.lines && !cached.stale && !cached.running
+  ? createHash("sha256").update(markdown).update("\0").update(JSON.stringify(cached.fold.estudio)).digest("hex") : null;
+
+function verificationRoute(route) {
+  if (!route.ready && route.route === "agent") return foldRouteMessage(route);
+  return route.route !== "agent" ? t("Choose an allowed agent for Estudio to check published sources.") : null;
+}
+
 export class FoldHost {
   /**
    * @param {object} options
@@ -47,6 +57,7 @@ export class FoldHost {
   constructor({ glass, preferences, language, send, appData, payload = requestFoldPayload, bridge = new FoldBridge(), concurrency = 2 }) {
     Object.assign(this, { glass, preferences, language, send, appData, bridge, payload });
     this.asks = new Map();
+    this.verifications = new Map();
     this.service = new FoldService({ storeDir: () => glass()?.storeDir ?? null, runner: createFoldRunner({ bridge, payload: call => payload(call) }), concurrency });
     this.service.on("progress", event => send(event));
   }
@@ -72,7 +83,10 @@ export class FoldHost {
     const { glass, markdown, noteId, title } = await this.#note(request?.note, false);
     const slot = request?.slot ?? "ladder";
     const route = await this.#route(glass, slot);
-    return { ...await this.service.get({ noteId, title, markdown, slot }), route: routeView(route) };
+    const cached = await this.service.get({ noteId, title, markdown, slot });
+    return { ...cached, route: routeView(route), ...(slot === "estudio" ? {
+      sheetRevision: sheetRevision(cached, markdown), verificationUnavailable: verificationRoute(route),
+    } : {}) };
   }
 
   /** `fold:run {note, slot, sections?, visible?, outLang?}`: starts a run; chunks stream as `fold:progress`. */
@@ -135,9 +149,52 @@ export class FoldHost {
     } finally { if (this.asks.get(id) === controller) this.asks.delete(id); }
   }
 
+  async verify(request) {
+    const id = request?.id;
+    if (typeof id !== "string" || !askIdPattern.test(id)) throw fail("Invalid verification id.", "VALIDATION_ERROR");
+    if (request.action === "cancel") {
+      this.verifications.get(id)?.abort();
+      return { cancelled: this.verifications.delete(id) };
+    }
+    if (typeof request.revision !== "string" || !/^[a-f0-9]{64}$/.test(request.revision))
+      throw fail("Invalid sheet revision.", "VALIDATION_ERROR");
+    const glass = this.glass();
+    if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
+    const controller = new AbortController();
+    this.verifications.get(id)?.abort();
+    this.verifications.set(id, controller);
+    const fresh = async () => {
+      const { markdown, noteId } = await this.#note(request.note, false);
+      const cached = await this.service.get({ noteId, markdown, slot: "estudio" });
+      if (this.glass() !== glass || sheetRevision(cached, markdown) !== request.revision)
+        throw fail(t("The study sheet changed. Update it, then check again."), "FOLD_VERIFY_STALE");
+      return cached.fold;
+    };
+    try {
+      const route = await this.#route(glass, "estudio");
+      const unavailable = verificationRoute(route);
+      if (unavailable) throw fail(unavailable, route.code ?? "FOLD_VERIFY_AGENT");
+      const fold = await fresh();
+      if (controller.signal.aborted) throw fail("Sheet verification cancelled.", "FOLD_CANCELLED");
+      const claims = sheetNumberClaims(fold.estudio), job = sheetVerificationJob(claims);
+      const cells = job.claims.length ? await this.bridge.submit({
+        ...job, slot: "estudio", agent: route.agent, model: route.model, outLang: fold.meta.outLang, verificationClaims: claims,
+      }, controller.signal) : [...claims.keys()].map(id => ({ id, supported: false, sources: [] }));
+      if (job.claims.length) await fresh();
+      if (controller.signal.aborted) throw fail("Sheet verification cancelled.", "FOLD_CANCELLED");
+      return { revision: request.revision, cells };
+    } catch (error) {
+      if (error.code === "FOLD_NO_AGENT") throw fail(t("No agent picked up the check. Start it with omarkie-axi fold poll --wait."), error.code);
+      if (error.code === "FOLD_AGENT_TIMEOUT") throw fail(t("The agent did not finish checking the sheet. Try again."), error.code);
+      throw error;
+    } finally { if (this.verifications.get(id) === controller) this.verifications.delete(id); }
+  }
+
   async close() {
     for (const controller of this.asks.values()) controller.abort();
     this.asks.clear();
+    for (const controller of this.verifications.values()) controller.abort();
+    this.verifications.clear();
     const closing = this.service.close();
     this.bridge.close();
     await closing;

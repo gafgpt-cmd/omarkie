@@ -4,6 +4,7 @@ import type { FoldEgress, SlotRoute } from "../shared/fold-route.mjs";
 import type { Fold, LevelId, Slot } from "../shared/fold-format.mjs";
 import type { GroundedAsk } from "../shared/fold-ask.mjs";
 import type { CourseCard } from "../shared/fold-course.mjs";
+import type { SheetVerificationCell } from "../shared/fold-verify.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -114,11 +115,13 @@ export type TutorBridgeRequest = { lease: string } & ({ action: "attach" | "deta
   action: "submit"; target: ReadingTarget; question: string; verb: TutorVerb;
 });
 export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; agent?: string; model?: string; egress: FoldEgress; ready: boolean; code: string | null; message: string | null }
-export interface FoldState { noteId: string | null; fold: Fold | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView }
+export interface FoldState { noteId: string | null; fold: Fold | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
 export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; [field: string]: unknown };
 export interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; visible?: string; outLang?: string }
 export interface FoldAskRequest { id: string; note: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
 export interface FoldAskResult { route: FoldRouteView; answer: GroundedAsk }
+interface FoldVerifyRequest { id: string; note: string; revision: string }
+interface FoldVerifyResult { revision: string; cells: SheetVerificationCell[] }
 export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (
   { type: "receipt"; id: string; owner: string | null; status: TutorReceipt } |
@@ -155,6 +158,7 @@ export interface Host {
   clearBackground(): Promise<unknown>;
   foldGet?(request: { note: string; slot?: "ladder" | "estudio" }): Promise<FoldState>;
   foldAsk?(request: FoldAskRequest | { id: string; action: "cancel" }): Promise<FoldAskResult | { cancelled: boolean }>;
+  foldVerify?(request: FoldVerifyRequest | { id: string; action: "cancel" }): Promise<FoldVerifyResult | { cancelled: boolean }>;
   foldRun?(request: FoldRunRequest): Promise<{ runId: string; noteId: string; outLang: string; route: FoldRouteView }>;
   foldCancel?(request: { noteId: string; slot?: "ladder" | "estudio" }): Promise<{ cancelled: boolean }>;
   onFoldProgress?(callback: (event: FoldProgress) => void): () => void;

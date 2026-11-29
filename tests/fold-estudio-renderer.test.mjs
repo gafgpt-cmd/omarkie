@@ -69,7 +69,7 @@ test("Estudio keeps a pending write and its failure visible across a preference 
   const container = document.getElementById("root"), root = createRoot(container);
   const projection = projectEstudio(null, [], [], []);
   function Panel({ preferences }) {
-    return createElement(FoldEstudio, { study: useEstudio("case.md", "Saved note.", preferences), projection, saved: true, personal: { spots: [], doubts: [], carded: new Set() } });
+    return createElement(FoldEstudio, { study: useEstudio("case.md", "Saved note.", preferences, true, "vault"), projection, saved: true, personal: { spots: [], doubts: [], carded: new Set() } });
   }
   const render = preferences => act(async () => root.render(createElement(Panel, { preferences })));
   try {
