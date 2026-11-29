@@ -10,10 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
-    # verify ends with test:perf (1 warmup + 5 measured rounds of fresh launches).
-    timeout-minutes: 60
+  checks-shard:
+    # verify split into balanced shards (scripts/verify-durations.json); `checks` below is the required check.
+    # Runner per shard: repository variable CI_SHARD_RUNS_ON, a JSON object of shard number -> runs-on
+    # (e.g. {"1":"ubuntu-22.04"}); a shard it does not name takes the ci-router route CI_ROUTE_M.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    runs-on: ${{ fromJSON(vars.CI_SHARD_RUNS_ON || '{}')[format('{0}', matrix.shard)] || fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,16 +38,27 @@ jobs:
           sudo chown root:root node_modules/electron/dist/chrome-sandbox
           sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - run: npx playwright install --with-deps chromium
-      - run: npx tsc -b
+      # Every shard's desktop suites load dist/; one shard still runs the build steps as its verify slice.
+      - run: npm run build
       - name: Install desktop verification dependencies
         run: sudo apt-get update && sudo apt-get install -y libreoffice-writer poppler-utils xvfb xauth
       - name: Install the latest Pandoc, verified against its release digest
         run: bash scripts/install-pandoc.sh
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
+      - name: Verify this shard
+        run: |
+          # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
+          flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --json test-results/verify/verify-shard-${{ matrix.shard }}.json'
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-shard-${{ matrix.shard }}
+          path: test-results/verify/verify-shard-${{ matrix.shard }}.json
+          if-no-files-found: ignore
+      # Only the shard running test:perf writes this report.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -52,9 +69,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: fold-drift
+          name: fold-drift-shard-${{ matrix.shard }}
           path: test-results/fold-drift/
           if-no-files-found: ignore
+
+  checks:
+    # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
+    needs: checks-shard
+    if: always()
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: verify-shard-*
+          path: test-results/verify
+          merge-multiple: true
+      - name: Verify summary
+        run: |
+          node scripts/verify.mjs --summary test-results/verify
+          if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
+        env:
+          SHARD_JOBS: ${{ needs.checks-shard.result }}
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).
