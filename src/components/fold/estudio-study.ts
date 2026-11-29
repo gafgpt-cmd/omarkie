@@ -23,8 +23,8 @@ const fact = (text: string) => !!text.trim() && !text.includes(NUMBER_GAP);
 
 export interface FoldStudyCard { magnet: string; source: string; front: string; back: string }
 
-/** An exam cell with the author words it was asked from: a miss keeps them for ⚡. */
-export interface EstudioExamItem extends ExamItem { evidence: readonly Evidence[] }
+/** An exam question with the author words it was asked from: a miss keeps them for ⚡. */
+export type EstudioExamItem = ExamItem & { evidence: readonly Evidence[] };
 
 export function foldStudyCard(kind: "estudio" | "recall", elementId: string, anchor: EstudioAnchor, front: string, back: string): FoldStudyCard | null {
   const id = elementIdPattern.exec(elementId)?.[1];
@@ -106,4 +106,60 @@ export function estudioExam(sheet: EstudioSheet, grounded: (entry: Evidence) => 
     add(`number-${index}-effect`, `${row.label} · ${labels.consequence}`, row.consequence, row.evidence, row.stars > 0);
   });
   return items;
+}
+
+const caseKey = (text: string) => text.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ").trim().replace(/[.!?。！？]+$/u, "");
+const caseWords = (text: string) => caseKey(text).replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+function namesOption(text: string, names: readonly string[]) {
+  const words = caseWords(text);
+  return names.some(name => /\p{Script=Han}/u.test(name) ? words.includes(name) : ` ${words} `.includes(` ${name} `));
+}
+
+export function estudioCases(sheet: EstudioSheet, grounded: (entry: Evidence) => boolean, marked: (entry: Evidence) => boolean): EstudioExamItem[] {
+  const supported = (entries: readonly Evidence[]) => entries.length > 0 && entries.every(grounded);
+  const profiles = new Map(sheet.caso.map(profile => [caseKey(profile.entity), profile]));
+  const result: EstudioExamItem[] = [];
+  sheet.vs.forEach(({ rows, columns }, table) => {
+    const rowLabels = rows.map(row => row.label);
+    const hasProfile = (labels: readonly string[]) => labels.some(label => profiles.has(caseKey(label)));
+    const byRow = hasProfile(rowLabels);
+    // Both orientations are valid Estudio tables; a case entity must identify just one axis.
+    if (byRow === hasProfile(columns)) return;
+    const labels = byRow ? rowLabels : columns, features = byRow ? columns : rowLabels;
+    const keys = labels.map(caseKey), names = labels.map(caseWords).filter(Boolean);
+    const options = [...keys.entries()].filter(([at, key]) => key && fact(labels[at]) && keys.indexOf(key) === keys.lastIndexOf(key));
+    for (const [at, key] of options) {
+      const profile = profiles.get(key);
+      if (!profile || !fact(profile.text) || !supported(profile.evidence) || namesOption(profile.text, names)) continue;
+      let question: { clue: string; peers: string[]; evidence: readonly Evidence[]; starred: boolean } | undefined;
+      const cell = (other: number, feature: number) => byRow ? rows[other].cells[feature] : rows[feature].cells[other];
+      for (const [feature, label] of features.entries()) {
+        const target = cell(at, feature);
+        if (!target || !fact(label) || !fact(target.text) || !supported(target.evidence)) continue;
+        const clue = `${label}: ${target.text}`;
+        if (namesOption(clue, names)) continue;
+        const targetKey = caseKey(target.text);
+        const peers: string[] = [];
+        for (const [other] of options) {
+          if (other === at) continue;
+          const alternate = cell(other, feature);
+          if (!alternate || !fact(alternate.text) || caseKey(alternate.text) === targetKey || !supported(alternate.evidence)) continue;
+          peers.push(labels[other]);
+          if (peers.length === 4) break;
+        }
+        if (peers.length > (question?.peers.length ?? 0)) {
+          question = { clue, peers, evidence: target.evidence, starred: rows[byRow ? at : feature].stars > 0 };
+          if (peers.length === 4) break;
+        }
+      }
+      if (!question) continue;
+      const answer = labels[at], { clue, peers, starred } = question;
+      const evidence = [...profile.evidence, ...question.evidence];
+      peers.splice(result.length % (peers.length + 1), 0, answer);
+      const id = `case-${table}-${at}-${sha256(JSON.stringify([profile.text, clue, answer, peers])).slice(0, 16)}`;
+      result.push({ id, kind: "case", cue: profile.text, clue, answer, choices: peers,
+        marked: profile.stars > 0 || starred || evidence.some(marked), evidence });
+    }
+  });
+  return result;
 }

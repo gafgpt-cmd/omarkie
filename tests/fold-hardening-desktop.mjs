@@ -125,6 +125,8 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await audit?.("Recall before the answer", ".fold-recall");
   await unsure.press("Enter");
   await expect(dialog.getByRole("status").filter({ hasText: missed })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.locator(".fold-recall-cover > .exam-answer")).toBeFocused();
   await onScreen(dialog.getByRole("button", exact(makeCard)));
   await audit?.("Recall after a miss", ".fold-recall");
   await page.keyboard.press("Escape");

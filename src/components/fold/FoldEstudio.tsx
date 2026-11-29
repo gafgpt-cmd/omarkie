@@ -5,9 +5,9 @@ import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
-import ExamPanel, { type ExamItem } from "../ExamPanel";
+import ExamPanel from "../ExamPanel";
 import { Bolt } from "./Bolt";
-import { estudioCard, estudioExam, type EstudioAnchor } from "./estudio-study";
+import { estudioCard, estudioCases, estudioExam, type EstudioAnchor } from "./estudio-study";
 import type { FoldMark } from "./fold-marks";
 import type { Personal } from "./personal";
 import { markKind } from "./rails";
@@ -175,10 +175,11 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
   const accepting = useRef(false);
   const [saving, setSaving] = useState(false), [cardError, setCardError] = useState("");
-  const [exam, setExam] = useState<readonly ExamItem[] | null>(null), [examIndex, setExamIndex] = useState(0), [markedOnly, setMarkedOnly] = useState(false);
+  const [exam, setExam] = useState<"cells" | "cases" | null>(null), [examIndex, setExamIndex] = useState(0), [markedOnly, setMarkedOnly] = useState(false);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
   const [grades, setGrades] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
   const examButton = useRef<HTMLButtonElement>(null);
+  const casesButton = useRef<HTMLButtonElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
@@ -191,6 +192,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const pending = [...new Map(drafts.flatMap(draft => draft && !accepted.has(draft.magnet) ? [[draft.magnet, draft] as const] : [])).values()];
   const items = useMemo(() => sheet ? estudioExam(sheet, entry => projection.sources.has(entry), entry => projection.marks.has(entry),
     { value: t("Value"), consequence: t("Consequence") }) : [], [sheet, projection]);
+  const cases = useMemo(() => sheet ? estudioCases(sheet, entry => projection.sources.has(entry), entry => projection.marks.has(entry)) : [], [sheet, projection]);
+  const examItems = exam === "cases" ? cases : items;
   const weak = useMemo(() => weakElements(personal.spots), [personal.spots]);
   // A quiz miss offers itself as a card, through the same Accept as the sheet's cards.
   const proposals = useMemo(() => new Map(personal.spots.flatMap(spot => {
@@ -223,8 +226,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     }
   }
 
-  function startExam() {
-    setExamIndex(0); setMarkedOnly(false); setRevealed(new Set()); setGrades(new Map()); setExam(items);
+  function startExam(mode: "cells" | "cases") {
+    setExamIndex(0); setMarkedOnly(false); setRevealed(new Set()); setGrades(new Map()); setExam(mode);
   }
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
@@ -234,7 +237,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           <div className="fold-estudio-tools">
             {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}
               {sheet && <> · {sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓"} {sheet.checks.lines}</>}</span>}
-            {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={startExam}>{t("Quiz cells")}</button>}
+            {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cells")}>{t("Quiz cells")}</button>}
+            {cases.length > 0 && <button ref={casesButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cases")}>{t("Practice cases")}</button>}
             <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
           </div>
           {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}
@@ -334,14 +338,21 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
         </>}
       </Controls.Provider>
     </article>
-    {exam && <ExamPanel items={exam} revealed={revealed} index={examIndex} markedOnly={markedOnly} cellGrades={grades}
+    {exam && <ExamPanel items={examItems} revealed={revealed} index={examIndex} markedOnly={markedOnly} cellGrades={grades} caseMode={exam === "cases"}
       onIndex={setExamIndex} onReveal={id => setRevealed(current => new Set(current).add(id))}
       onMarkedOnly={value => { setMarkedOnly(value); setExamIndex(0); }}
       onGrade={(grade, item) => {
-        setGrades(current => new Map(current).set(item.id, grade));
-        const asked = items.find(entry => entry.id === item.id);
-        if (asked) personal.grade({ cue: asked.cue, answer: asked.answer, evidence: asked.evidence.map(({ elementId, quote }) => ({ elementId, quote })) }, grade);
+        if (exam === "cells") setGrades(current => new Map(current).set(item.id, grade));
+        const asked = examItems.find(entry => entry.id === item.id);
+        if (asked) personal.grade({
+          cue: asked.kind === "case" ? `${asked.cue} · ${asked.clue}` : asked.cue,
+          answer: asked.answer, evidence: asked.evidence.map(({ elementId, quote }) => ({ elementId, quote })),
+        }, grade);
       }}
-      onClose={() => { setExam(null); requestAnimationFrame(() => examButton.current?.focus()); }} />}
+      onClose={() => {
+        setExam(null);
+        const trigger = exam === "cases" ? casesButton : examButton;
+        requestAnimationFrame(() => (trigger.current ?? pane.current)?.focus());
+      }} />}
   </div>;
 }

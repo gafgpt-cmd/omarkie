@@ -160,7 +160,7 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
         </div>
       </form>
       <div className="fold-recall-cover" data-grade={result?.grade}>
-        <p className="exam-answer" aria-hidden={!result} dir="auto">{reference}</p>
+        <p className="exam-answer" aria-hidden={!result} tabIndex={result ? 0 : undefined} dir="auto">{reference}</p>
         {!result && <span className="fold-recall-mask" aria-label={t("Answer covered")} role="img"><b aria-hidden="true">?</b></span>}
       </div>
       {result && <>

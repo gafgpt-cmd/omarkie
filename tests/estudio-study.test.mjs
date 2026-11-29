@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { extractUnits } from "../shared/fold-units.mjs";
-import { estudioCard, estudioExam, estudioSource } from "../src/components/fold/estudio-study.ts";
+import { estudioCard, estudioCases, estudioExam, estudioSource } from "../src/components/fold/estudio-study.ts";
 import { srsDefaults } from "../shared/srs-core.mjs";
 
 const content = "# Canal lock\n\n| Gate | Action |\n| --- | --- |\n| Upstream | Keep closed unless the chamber is full. |\n| Downstream | Turn counterclockwise. |\n";
@@ -114,4 +114,59 @@ test("the number quiz never treats a unit as the answer to a missing value", () 
     ["Zero duration · Value", "0 min"],
     ["Zero duration · Consequence", "Keep closed"],
   ]);
+});
+
+const compared = (text, elementId = text) => ({ text, evidence: [{ elementId, quote: text, start: 0, end: text.length }] });
+const typical = (entity, text) => ({ entity, ...compared(text), stars: 0 });
+const row = (label, ...cells) => ({ label, stars: 0, cells });
+const liveCases = sheet => estudioCases(sheet, entry => entry.elementId !== "stale", entry => entry.quote === "Deep rust");
+
+test("case options come from one comparison axis, using the best grounded discriminator", () => {
+  const gold = typical("Café", "The rim feels rough.");
+  const silver = typical("Tin", "The surface has a dull shine.");
+  const table = { title: "Coatings", columns: ["Temperature", "Patina"], rows: [
+    row("CAFE\u0301", compared("Cool"), compared("Deep rust")),
+    row("Tin", compared("Cool"), compared("Gray")),
+    row("Zinc", compared("Warm"), compared("White")),
+    row("Copper", compared("Cold", "stale"), compared("—?")),
+    row("Bronze", compared("Cool"), compared("deep rust.")),
+  ] };
+  const sheet = { caso: [gold, silver], vs: [table, { title: "Off-topic", columns: ["Patina"], rows: [
+    row("Lead", compared("Black")), row("Iron", compared("Red")),
+  ] }] };
+  const questions = liveCases(sheet);
+  assert.deepEqual(questions.map(({ cue, clue, answer, choices }) => ({ cue, clue, answer, choices })), [
+    { cue: gold.text, clue: "Patina: Deep rust", answer: "CAFE\u0301", choices: ["CAFE\u0301", "Tin", "Zinc"] },
+    { cue: silver.text, clue: "Patina: Gray", answer: "Tin", choices: ["CAFE\u0301", "Tin", "Zinc", "Bronze"] },
+  ]);
+  assert.deepEqual(questions[0].evidence, [...gold.evidence, ...table.rows[0].cells[1].evidence]);
+  assert.equal(questions[0].marked, true);
+  assert.equal(questions[1].marked, false, "a mark on a distractor is not a mark on the question");
+  assert.deepEqual(liveCases(structuredClone(sheet)), questions);
+});
+
+test("transposed comparisons work without guessing which labels are entities", () => {
+  const profile = typical("Zinc", "The finished surface is slightly rough.");
+  const table = { title: "Coatings", columns: ["Tin", "Zinc", "TIN."], rows: [
+    row("Colour", compared("Gray"), compared("White"), compared("Gray")),
+    row("Finish", compared("Smooth"), compared("Textured"), compared("Smooth")),
+  ] };
+  assert.deepEqual(liveCases({ caso: [profile], vs: [table] }), [], "duplicate peer labels do not count as choices");
+  const distinct = { ...table, columns: ["Tin", "Zinc", "Copper"] };
+  const [question] = liveCases({ caso: [profile], vs: [distinct] });
+  assert.deepEqual(question.choices, ["Zinc", "Tin", "Copper"]);
+  assert.equal(question.clue, "Colour: White");
+  assert.deepEqual(liveCases({ caso: [profile, typical("Finish", "Some surfaces resist sanding.")], vs: [distinct] }), []);
+});
+
+test("no case is offered with a revealed answer, stale support or no discriminating option", () => {
+  const profile = typical("Zinc", "The finished surface is slightly rough.");
+  const table = { title: "Coatings", columns: ["Colour"], rows: [row("Zinc", compared("White")), row("Tin", compared("Gray"))] };
+  for (const changed of [
+    { caso: [typical("Zinc", "Zinc's finished surface is slightly rough.")], vs: [table] },
+    { caso: [{ ...profile, evidence: compared(profile.text, "stale").evidence }], vs: [table] },
+    { caso: [profile], vs: [{ ...table, rows: [row("Zinc", compared("White", "stale")), table.rows[1]] }] },
+    { caso: [profile], vs: [{ ...table, rows: [table.rows[0], row("Tin", compared("WHITE!"))] }] },
+    { caso: [profile], vs: [{ ...table, rows: [row("Zinc", compared("Zinc white")), table.rows[1]] }] },
+  ]) assert.deepEqual(liveCases(changed), []);
 });
