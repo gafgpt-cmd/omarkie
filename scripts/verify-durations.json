@@ -1,5 +1,5 @@
 {
-  "source": "checks job of CI run 46224191857 (PR 59 final head), seconds per verify step; menu-* parts are their sections of that run's menu-desktop step; fold-estudio from CI run 46228804754 (PR 66); fold-ask from a local xvfb run (OM-125); fold-growth from a local xvfb run (OM-126); fold-personal from a local xvfb run (OM-121); fold-cases from a local xvfb run (OM-128); estudio-case from a local xvfb run (OM-129); review-budget uses the 60s unmeasured-step weight",
+  "source": "checks job of CI run 46224191857 (PR 59 final head), seconds per verify step; menu-* parts are their sections of that run's menu-desktop step; fold-estudio from CI run 46228804754 (PR 66); fold-ask from a local xvfb run (OM-125); fold-growth from a local xvfb run (OM-126); fold-personal from a local xvfb run (OM-121); fold-cases from a local xvfb run (OM-128); estudio-case from a local xvfb run (OM-129); review-budget uses the 60s unmeasured-step weight; leech-rescue from a local run (OM-134)",
   "seconds": {
     "node tests/review-budget-desktop.mjs": 60,
     "tsc -b": 2,
@@ -55,6 +55,7 @@
     "node tests/glass-layers-desktop.mjs": 41,
     "node tests/glass-cards-desktop.mjs": 28,
     "node tests/glass-study-desktop.mjs": 5,
+    "node tests/leech-rescue-desktop.mjs": 116,
     "node tests/glass-live-cards-desktop.mjs": 18,
     "node tests/glass-snap-desktop.mjs": 20,
     "node tests/glass-merge-desktop.mjs": 8,
