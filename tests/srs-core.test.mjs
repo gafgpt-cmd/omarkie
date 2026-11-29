@@ -131,3 +131,14 @@ test("cockpit queues the exact FSRS due boundary and ignores practice misses", (
   assert.deepEqual(cockpitCards(parsed, boundary).due.map(row => row.id), dueStudyCards(parsed, boundary).map(row => row.id));
   assert.equal(cockpitCards(parsed, boundary).nextDue, null);
 });
+
+test("cockpit skips suspended and inline-prompt cards", () => {
+  const sus = { ...card, id: "sus", front: "s" }, inline = { ...card, id: "inl", front: "i", source: "inline-prompt" };
+  const records = [{ op: "card", ...card }, { op: "card", ...sus }, { op: "card", ...inline },
+    { op: "card-suspension", id: sus.id, suspended: true },
+    { op: "review", id: sus.id, rating: "again", at: new Date(at).toISOString() },
+    { op: "review", id: inline.id, rating: "again", at: new Date(at).toISOString() }];
+  const result = cockpitCards(study(records), at + 1e10);
+  assert.deepEqual(result.due.map(row => row.id), [card.id]);
+  assert.deepEqual(result.weak.map(row => row.id), []);
+});
