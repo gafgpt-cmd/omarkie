@@ -185,7 +185,7 @@ Linux and Windows use Electron; the macOS release uses a native Swift/AppKit hos
 
 ## Performance targets
 
-`npm run verify` ends with `npm run test:perf`, so CI fails any exceeded [budget](tests/perf-budgets.json). No targets or fixtures relaxed.
+`npm run verify` runs the `test:perf` suites, so CI fails any exceeded [budget](tests/perf-budgets.json). No targets or fixtures relaxed.
 
 - Method: 1 discarded warmup round, then the median of 5 fresh-profile rounds per metric.
 - Headroom: the median ignores up to 2 slow rounds; warmup keeps first-run disk and font caches out.
