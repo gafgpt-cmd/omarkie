@@ -1,0 +1,4 @@
+{
+  "command": "node tests/perf-desktop.mjs",
+  "seconds": 67
+}

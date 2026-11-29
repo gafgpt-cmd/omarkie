@@ -1,0 +1,4 @@
+{
+  "command": "node tests/tables-desktop.mjs",
+  "seconds": 9
+}

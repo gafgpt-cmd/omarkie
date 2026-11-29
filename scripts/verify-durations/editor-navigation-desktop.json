@@ -1,0 +1,4 @@
+{
+  "command": "node tests/editor-navigation-desktop.mjs",
+  "seconds": 6
+}

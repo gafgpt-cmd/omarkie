@@ -1,0 +1,4 @@
+{
+  "command": "tsc -b",
+  "seconds": 2
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/quick-wins-desktop.mjs",
+  "seconds": 2
+}

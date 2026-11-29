@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-clips-desktop.mjs",
+  "seconds": 12
+}

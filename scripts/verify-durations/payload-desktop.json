@@ -1,0 +1,4 @@
+{
+  "command": "node tests/payload-desktop.mjs",
+  "seconds": 4
+}

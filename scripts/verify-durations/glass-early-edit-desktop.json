@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-early-edit-desktop.mjs",
+  "seconds": 10
+}

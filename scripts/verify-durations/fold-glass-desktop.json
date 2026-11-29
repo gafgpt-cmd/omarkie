@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-glass-desktop.mjs",
+  "seconds": 15
+}

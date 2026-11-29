@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-sticky-desktop.mjs",
+  "seconds": 20
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/tts-desktop.mjs",
+  "seconds": 4
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/ime-desktop.mjs",
+  "seconds": 36
+}

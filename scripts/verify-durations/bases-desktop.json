@@ -1,0 +1,4 @@
+{
+  "command": "node tests/bases-desktop.mjs",
+  "seconds": 18
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-snap-desktop.mjs",
+  "seconds": 20
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/clean-layer-desktop.mjs",
+  "seconds": 4
+}

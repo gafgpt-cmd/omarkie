@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-growth-desktop.mjs",
+  "seconds": 26
+}

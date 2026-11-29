@@ -1,0 +1,4 @@
+{
+  "command": "node tests/reading-desktop.mjs",
+  "seconds": 26
+}

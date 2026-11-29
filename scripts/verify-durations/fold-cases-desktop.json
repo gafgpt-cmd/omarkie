@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-cases-desktop.mjs",
+  "seconds": 34
+}

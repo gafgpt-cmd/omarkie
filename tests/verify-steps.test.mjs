@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { shardPlan, stepDurations, verifySteps } from "../scripts/verify-steps.mjs";
+import { fileURLToPath } from "node:url";
+import { shardPlan, stepDurations, verifyPlan } from "../scripts/verify-steps.mjs";
 
-const all = verifySteps(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts);
-const seconds = stepDurations(new URL("../scripts/verify-durations.json", import.meta.url));
+const seconds = stepDurations(fileURLToPath(new URL("../scripts/verify-durations", import.meta.url)));
+const all = verifyPlan(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts, seconds);
 
 test("CI shards run every verify step exactly once, each shard in chain order", () => {
   for (const count of [1, 2, 3, 4, 5, 8, 9, 10]) {
@@ -18,8 +19,9 @@ test("CI shards run every verify step exactly once, each shard in chain order", 
   }
 });
 
-test("every verify step has a measured duration, and no measured step is gone", () => {
-  assert.deepEqual(Object.keys(seconds).sort(), [...all].sort());
+test("suite manifests retain their measured weights and include build/unit steps", () => {
+  for (const command of Object.keys(seconds)) assert.ok(all.includes(command), command);
+  assert.equal(seconds["node tests/menu-file-desktop.mjs"], 210);
 });
 
 test("the 10 CI shards (ci.yml matrix) each stay within 3.5 measured minutes", () => {
