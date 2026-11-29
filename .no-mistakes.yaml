@@ -3,7 +3,7 @@ commands:
   prepare: npm ci && npx playwright install chromium
   test: >-
     flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
-  lint: npx tsc -b
+  lint: node scripts/locales.mjs && npx tsc -b
 review:
   path_instructions:
     - path: "*"
