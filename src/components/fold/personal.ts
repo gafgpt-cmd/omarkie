@@ -65,7 +65,10 @@ export function usePersonal({ note, memory, content, units, topic, feed }: {
     return cards.map(card => isEstudioSource(card.source) ? { ...card, element: find(card.source)?.id ?? null } : card);
   }, [cards, content]);
   const spots = useMemo(() => weakSpots({ units, cards: sourced, misses, marks: feed.marks }), [units, sourced, misses, feed.marks]);
-  const weak = useMemo(() => weakUnits(spots), [spots]);
+  // ⚡ keeps its identity while its weights hold: every srs-note reply is a fresh array, and new hints reflow the rails
+  // (a whole-page fade under reduced motion) with nothing to show.
+  const weakKey = useMemo(() => JSON.stringify([...weakUnits(spots)]), [spots]);
+  const weak = useMemo<ReadonlyMap<number, number>>(() => new Map(JSON.parse(weakKey)), [weakKey]);
   const doubts = useMemo(() => dudas({ units, doubts: feed.doubts, marks: feed.marks }), [units, feed.doubts, feed.marks]);
   const unread = useMemo(() => unreadSections(topic, units, read), [topic, units, read]);
   const carded = useMemo(() => new Set(cards.map(card => card.magnet)), [cards]);
