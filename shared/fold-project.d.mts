@@ -1,4 +1,4 @@
-export type ProjectedKind = "highlight" | "ink" | "sticky" | "magnet";
+export type ProjectedKind = "highlight" | "ink" | "sticky" | "magnet" | "card";
 
 export interface ProjectedUnit {
   line: number;

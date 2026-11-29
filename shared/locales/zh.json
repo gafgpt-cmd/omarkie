@@ -1165,5 +1165,18 @@
   "The saved note differs from this line. Save the note, then ask again.": "已保存的笔记与这一行不一致。请保存笔记后再询问。",
   "Checking negations, conditions and numbers…": "正在检查否定、条件和数字…",
   "The meaning check could not run.": "含义检查无法运行。",
-  "Nothing the checker tracks was dropped.": "检查器跟踪的内容都没有被删去。"
+  "Nothing the checker tracks was dropped.": "检查器跟踪的内容都没有被删去。",
+  "Weak spot": "薄弱点",
+  "Cards · {{n}}": "卡片 · {{n}}",
+  "Weak spots · {{n}}": "薄弱点 · {{n}}",
+  "Marks · {{n}}": "标记 · {{n}}",
+  "How it grew": "成长历程",
+  "How it grew · T": "成长历程 · T",
+  "Back to now": "回到现在",
+  "Reading the history…": "正在读取历史…",
+  "The history could not be read": "无法读取历史",
+  "No history to replay yet": "还没有可回放的历史",
+  "Pause": "暂停",
+  "Play": "播放",
+  "Fold history": "折叠历史"
 }

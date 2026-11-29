@@ -104,6 +104,19 @@ export function scheduleOf(card, reviews) {
   return state;
 }
 
+// When the card lapsed: each answer that took its FSRS lapse count up, oldest first.
+export function lapseTimes(card, reviews) {
+  let state = emptySchedule(card.created);
+  const fsrs = scheduler(), times = [];
+  for (const review of reviewsFor(reviews, card.id)) {
+    const next = fsrs.repeat(state, new Date(review.at))[ratings[review.rating]]?.card;
+    if (!next) continue;
+    if (next.lapses > state.lapses) times.push(review.at);
+    state = next;
+  }
+  return times;
+}
+
 export function previewGrade(card, reviews, grade, at) {
   const rating = normalizeGrade(grade);
   if (!rating) return null;

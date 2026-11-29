@@ -35,7 +35,8 @@ import {
   linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
-import { journalTimeline, magnetsAt, parseScrubTime } from "../shared/glass-scrub.mjs";
+import { journalTimeline, magnetLives, magnetsAt, parseScrubTime } from "../shared/glass-scrub.mjs";
+import { cardGrowth } from "../shared/fold-growth.mjs";
 import {
   attributionText, candidateAllowed, capProposals, compareSet, isSwapId, latestSwaps, normalLicence, onlineAllowed,
   replaySwaps, replacementLines, swapActionsFor, swapActionList, swapDefaults, swapDestinations, swapDiff, swapFootnoteRef,
@@ -1362,6 +1363,18 @@ export class GlassService {
     return { ...this.describe(note, file), at, magnets: state.magnets, lines: state.lines };
   }
 
+  // Cómo creció: every magnet that ever stood on the note with the spans it stood, and the note's
+  // study cards with when each was made and first lapsed (⚡). Read-only, like the scrub.
+  async growth(request) {
+    this.assertReady();
+    const { note: name } = await this.validateNote(request.note);
+    const note = this.notesByPath.get(name);
+    if (!note) return { note: name, id: null, journal: null, magnets: [], cards: [] };
+    const file = this.journalFor(note);
+    const [replay, study] = await Promise.all([this.readJournal(file), this.readStudy()]);
+    return { ...this.describe(note, file), magnets: magnetLives(replay.lines), cards: cardGrowth(study, note.id) };
+  }
+
   // Where the vault says attachments go and how its links look; read only, never written.
   async mergeSettingsFor(file, name) {
     let root = this.root;
@@ -2446,7 +2459,7 @@ export class GlassService {
       return this.sync[input.action](input);
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
-      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "ocr",
+      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth", "ocr",
       "srs-due", "srs-card", "srs-answer", "srs-review", "study-state", "study-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
     if (input.action === "swap-voice") return this.swapVoice(input);

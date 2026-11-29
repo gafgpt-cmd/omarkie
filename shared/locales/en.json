@@ -2019,5 +2019,18 @@
   "The saved note differs from this line. Save the note, then ask again.": "The saved note differs from this line. Save the note, then ask again.",
   "Checking negations, conditions and numbers…": "Checking negations, conditions and numbers…",
   "The meaning check could not run.": "The meaning check could not run.",
-  "Nothing the checker tracks was dropped.": "Nothing the checker tracks was dropped."
+  "Nothing the checker tracks was dropped.": "Nothing the checker tracks was dropped.",
+  "Weak spot": "Weak spot",
+  "Cards · {{n}}": "Cards · {{n}}",
+  "Weak spots · {{n}}": "Weak spots · {{n}}",
+  "Marks · {{n}}": "Marks · {{n}}",
+  "How it grew": "How it grew",
+  "How it grew · T": "How it grew · T",
+  "Back to now": "Back to now",
+  "Reading the history…": "Reading the history…",
+  "The history could not be read": "The history could not be read",
+  "No history to replay yet": "No history to replay yet",
+  "Pause": "Pause",
+  "Play": "Play",
+  "Fold history": "Fold history"
 }

@@ -2047,5 +2047,18 @@
   "The saved note differs from this line. Save the note, then ask again.": "La nota guardada no coincide con esta línea. Guarda la nota y vuelve a preguntar.",
   "Checking negations, conditions and numbers…": "Revisando negaciones, condiciones y números…",
   "The meaning check could not run.": "La comprobación del sentido no se pudo ejecutar.",
-  "Nothing the checker tracks was dropped.": "No se ha quitado nada de lo que vigila el verificador."
+  "Nothing the checker tracks was dropped.": "No se ha quitado nada de lo que vigila el verificador.",
+  "Weak spot": "Punto débil",
+  "Cards · {{n}}": "Tarjetas · {{n}}",
+  "Weak spots · {{n}}": "Puntos débiles · {{n}}",
+  "Marks · {{n}}": "Marcas · {{n}}",
+  "How it grew": "Cómo creció",
+  "How it grew · T": "Cómo creció · T",
+  "Back to now": "Volver a ahora",
+  "Reading the history…": "Leyendo el historial…",
+  "The history could not be read": "No se pudo leer el historial",
+  "No history to replay yet": "Aún no hay historial que reproducir",
+  "Pause": "Pausa",
+  "Play": "Reproducir",
+  "Fold history": "Historial del pliegue"
 }

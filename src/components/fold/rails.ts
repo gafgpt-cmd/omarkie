@@ -38,6 +38,7 @@ export function markKind(mark: FoldMark) {
   if (mark.kind === "highlight") return t("高亮");
   if (mark.kind === "ink") return t("Ink");
   if (mark.kind === "sticky") return t("Sticky note");
+  if (mark.kind === "card") return mark.weak ? t("Weak spot") : t("Card");
   switch (mark.type) {
     case "clip": return t("Clip");
     case "card": return t("Card");
@@ -303,6 +304,18 @@ export class FoldRails implements Riders {
         glyph.replaceChildren(...ink.map(mark => this.glyph(unit, index, mark)));
       }
     }
+    // Study cards ride their magnet's line; ⚡ counts the ones that lapsed.
+    const cards = present ? (projection.own.get(index) ?? []).filter(mark => mark.kind === "card") : [];
+    if (cards.length) {
+      const weak = cards.filter(mark => mark.weak).length;
+      const chip = button(rail("end"), "cards", "fold-rail-cards", cards, "cards",
+        weak ? `${t("Cards · {{n}}", { n: cards.length })}, ${t("Weak spots · {{n}}", { n: weak })}` : t("Cards · {{n}}", { n: cards.length }));
+      chip.setAttribute("aria-haspopup", "dialog");
+      if (weak) chip.dataset.weak = ""; else delete chip.dataset.weak;
+      const lapsed = weak ? span("fold-rail-cards-weak", String(weak)) : null;
+      lapsed?.prepend(boltIcon());
+      chip.replaceChildren(cardIcon(), span("fold-rail-cards-count", String(cards.length)), ...lapsed ? [lapsed] : []);
+    }
     const words = present ? projection.words.get(index) : undefined;
     if (words) {
       const opened = words.some(mark => this.open.has(mark.id));
@@ -411,5 +424,24 @@ function deckIcon() {
     Object.entries({ x, y, width: 10, height: 10, rx: 2 }).forEach(([name, value]) => card.setAttribute(name, String(value)));
     svg.append(card);
   }
+  return svg;
+}
+
+// One card: a study card the reader made from this line.
+function cardIcon() {
+  const svg = document.createElementNS(SVG, "svg"), card = document.createElementNS(SVG, "rect");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true");
+  Object.entries({ x: 2, y: 3, width: 12, height: 10, rx: 2 }).forEach(([name, value]) => card.setAttribute(name, String(value)));
+  svg.append(card);
+  return svg;
+}
+
+// ⚡ drawn, not typed: the emoji glyph costs a system font-fallback search (150 ms) the first time it paints.
+export const BOLT = "M9.5 1 3 9h4.5L6.5 15 13 7H8.5z";
+function boltIcon() {
+  const svg = document.createElementNS(SVG, "svg"), bolt = document.createElementNS(SVG, "path");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true");
+  bolt.setAttribute("d", BOLT);
+  svg.append(bolt);
   return svg;
 }

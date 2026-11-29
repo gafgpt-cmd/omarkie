@@ -29,7 +29,7 @@ const guide = [
   "Use `omarkie-axi glass tracing add|show|hide --note <note.md> --image <id> --sheet <id>` to draw on a sheet, flip sheets or hide one.",
   "Use `omarkie-axi compare set --note <note.md> --magnet <id> --value <0-100>` to move a compare divider; `--swap` flips its sides.",
   "Use `omarkie-axi measure scale|line|angle --note <note.md> --image <id>` with normalized points to calibrate and measure a picture; the unit is stored as typed.",
-  "Use `omarkie-axi glass scrub --note <note.md> --at <ISO time|epoch ms>` to replay the glass as it stood, and `glass timeline` to list stops.",
+  "Use `omarkie-axi glass scrub --note <note.md> --at <ISO time|epoch ms>` to replay the glass as it stood, `glass timeline` to list stops, and `glass growth` for how the fold grew (magnet spans, cards, first lapse ⚡).",
   "Use `omarkie-axi glass ask --note <note.md> --near <quote> --text <question>` to ask about a paragraph, and `glass ocr --region <ink-id>` when OMARKIE_OCR is set.",
   "Use `omarkie-axi voice transcribe --wav <file>` for the local OMARKIE_STT hook, and `memo list --note <note.md>` to read voice memos with their transcripts.",
   "Use `omarkie-axi element swap --note <note.md> --element <id> --complaint \"<what is wrong>\"` to list picture or text candidates; for a web picture, ask the person to press online search in the Omarkie window (that click is the consent), never pass `--online` on your own, and on `CONSENT_REQUIRED` say the same plainly instead of retrying; then `--candidate <json> --mode cover --accept` keeps the page untouched, while `--mode replace` previews the diff and a second `--accept` writes it.",
@@ -84,6 +84,7 @@ const specs = {
   "glass ask": ["--note <note.md> (--near <quote> | --element <id>) --text <question> [--full] [--vault <dir>]", "Ask the agent about the paragraph under a quote; the same bubble Alt+? opens."],
   "glass scrub": ["--note <note.md> --at <ISO time|epoch ms> [--vault <dir>]", "Replay the glass as it stood at a moment from the journal; read-only."],
   "glass timeline": ["--note <note.md> [--vault <dir>]", "List the moments the time scrub can stop on."],
+  "glass growth": ["--note <note.md> [--vault <dir>]", "How the fold grew: every magnet with the spans it stood, and the note's cards with when each was made and first lapsed (⚡); read-only."],
   "glass ocr": ["--note <note.md> --region <ink-id> [--vault <dir>]", "Read one ink stroke with the local OCR hook (OMARKIE_OCR); nothing is written."],
   "voice transcribe": ["--wav <file> [--mode <dictation|memo|lecture|ask>] [--language <tag|auto>] [--vault <dir>]", "Transcribe one 16 kHz mono WAV with the local OMARKIE_STT hook; no network."],
   "memo list": ["--note <note.md> [--full] [--vault <dir>]", "List voice memos: transcript, duration, language and stored audio."],
@@ -949,7 +950,7 @@ export async function main(argv = process.argv.slice(2)) {
       const state = await requestBridge(root, request, 60_000, "glass");
       if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
       // A journal write that could not land returns without the new magnet; say so instead of {}.
-      if (state.saved === false && action !== "list" && action !== "show" && action !== "timeline" && action !== "scrub")
+      if (state.saved === false && !["list", "show", "timeline", "scrub", "growth"].includes(action))
         throw new Error("The glass journal could not write just now; try again in a moment.");
       emit(snap ? { ...state, snap } : state);
       return;

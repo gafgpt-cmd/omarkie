@@ -2049,5 +2049,18 @@
   "The saved note differs from this line. Save the note, then ask again.": "Nota salvată diferă de acest rând. Salvează nota, apoi întreabă din nou.",
   "Checking negations, conditions and numbers…": "Se verifică negațiile, condițiile și numerele…",
   "The meaning check could not run.": "Verificarea sensului nu a putut rula.",
-  "Nothing the checker tracks was dropped.": "Nu s-a omis nimic din ce urmărește verificatorul."
+  "Nothing the checker tracks was dropped.": "Nu s-a omis nimic din ce urmărește verificatorul.",
+  "Weak spot": "Punct slab",
+  "Cards · {{n}}": "Fișe · {{n}}",
+  "Weak spots · {{n}}": "Puncte slabe · {{n}}",
+  "Marks · {{n}}": "Marcaje · {{n}}",
+  "How it grew": "Cum a crescut",
+  "How it grew · T": "Cum a crescut · T",
+  "Back to now": "Înapoi la acum",
+  "Reading the history…": "Se citește istoricul…",
+  "The history could not be read": "Istoricul nu a putut fi citit",
+  "No history to replay yet": "Încă nu există istoric de redat",
+  "Pause": "Pauză",
+  "Play": "Redă",
+  "Fold history": "Istoricul pliului"
 }

@@ -4,9 +4,9 @@ import type { LocalLevelId } from "./fold-format.mjs";
 export type StripGroup = "highlight" | "ink" | "card" | "magnet" | "navigation" | "redflag";
 export type KeptClass = "negation" | "condition" | "restriction" | "number";
 
-/** The fields of a fold mark the strip reads. */
+/** The fields of a fold mark the strip reads. A `card` mark (a study card on its magnet's line) belongs to no group: the card magnet already counts. */
 export interface StripMark {
-  kind: "highlight" | "ink" | "sticky" | "magnet";
+  kind: "highlight" | "ink" | "sticky" | "magnet" | "card";
   line: number | null;
   quote?: string;
   type?: string;

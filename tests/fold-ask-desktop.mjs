@@ -127,11 +127,11 @@ try {
   }, [type, x, y]);
   await pen("pointerdown", ring[0]);
   for (const point of ring.slice(1, 16)) await pen("pointermove", point);
-  assert.ok((await page.locator(".fold-ink polyline").getAttribute("points"))?.split(" ").length > 4, "the pen trail is drawn");
+  assert.ok((await page.locator(".fold-pen-trail polyline").getAttribute("points"))?.split(" ").length > 4, "the pen trail is drawn");
   for (const point of ring.slice(16)) await pen("pointermove", point);
   await pen("pointerup", ring[32]);
   await expect(assessment.locator(".fold-ask-card")).toBeVisible();
-  assert.equal(await page.locator(".fold-ink polyline").getAttribute("points"), null, "the trail clears on release");
+  assert.equal(await page.locator(".fold-pen-trail polyline").getAttribute("points"), null, "the trail clears on release");
   await exactQuotes(assessment.locator(".fold-ask-card"));
   await page.keyboard.press("Escape");
   await expect(ask).toHaveCount(0);
