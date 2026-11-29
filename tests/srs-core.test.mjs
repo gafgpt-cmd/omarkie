@@ -93,3 +93,27 @@ test("note recall counts Again answers and lapses per card of that note only, sk
   assert.deepEqual({ ...recall }, { id: card.id, magnet: "l-1", front: card.front, back: card.back, source: "label", lapses: 1, again: 1, last: "again", at: day(10) });
   assert.deepEqual(noteRecall(state, "missing"), []);
 });
+
+test("answer estimates replay recent per-card timings and remain compatible with old journals", () => {
+  const records = [{ op: "card", ...card }];
+  assert.equal(cardView(card, study(records).reviews, at).answerMs, 30_000);
+  records.push({ op: "review", id: card.id, rating: "good", at: new Date(at).toISOString() });
+  for (let index = 0; index < 12; index++)
+    records.push({ op: "review", id: card.id, rating: "good", at: new Date(at + (index + 1) * 86_400_000).toISOString(), durationMs: index < 2 ? 500_000 : 20_000 });
+  records.push({ op: "review", id: card.id, rating: "again", at: new Date(at + 13 * 86_400_000).toISOString(), durationMs: 600_000, preview: true });
+  const state = study(records);
+  assert.equal(state.invalid, 0);
+  assert.equal(state.reviews[0].durationMs, undefined);
+  assert.equal(state.reviews[1].durationMs, 500_000);
+  assert.equal(cardView(card, state.reviews, at + 14 * 86_400_000).answerMs, 20_000);
+});
+
+test("malformed answer times never corrupt scheduling or become cost estimates", () => {
+  for (const durationMs of [-1, 0, 999, 600_001, "20000", null]) {
+    const state = study([{ op: "card", ...card }, { op: "review", id: card.id, rating: "good", at: new Date(at).toISOString(), durationMs }]);
+    assert.equal(state.invalid, 0);
+    assert.equal(state.reviews[0].durationMs, undefined);
+    assert.equal(cardView(card, state.reviews, at).answerMs, 30_000);
+    assert.equal(cardView(card, state.reviews, at).reps, 1);
+  }
+});

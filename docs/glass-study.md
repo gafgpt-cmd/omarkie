@@ -18,7 +18,12 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
 - One `study.jsonl` per vault, append-only, beside the glass journal.
 - FSRS-6 through `ts-fsrs`; parameters are explicit (`enable_fuzz: false`) so tests are stable.
 - A miss creates the card due now; the first review is the first real grade, never recorded twice.
-- Review sheet: **Review N due** in the rail. Space reveals, `1`-`4` grade (again, hard, good, easy), `←`/`→` move, Esc closes.
+- Review sheet: **Review N due** in the rail. Space reveals, `1`-`4` grade (again, hard, good, easy), **Skip card** moves on, Esc closes.
+  - **Minutes today** sizes the session before the first answer or skip. Default: 20 minutes.
+  - Alternates notes; prioritizes overdue cards with lower FSRS stability.
+  - Uses each card's last ten answer times. New cards: 30-second estimate.
+  - One pass per session. Skipped and unanswered cards stay due.
+  - Stops when time runs out; estimates cannot guarantee every answer will fit.
 - Due counts refresh when the rail gains focus, every minute, and after a label miss.
 
 ## Exam mode

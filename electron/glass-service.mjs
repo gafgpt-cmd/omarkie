@@ -1317,12 +1317,15 @@ export class GlassService {
     if (typeof request.id !== "string" || !request.id) throw new Error("--card is required.");
     const grade = normalizeGrade(request.grade);
     if (!grade) throw new Error("Grade must be again, hard, good, easy or 1-4.");
+    if (request.durationMs !== undefined && (typeof request.durationMs !== "number" || !Number.isFinite(request.durationMs) || request.durationMs < 1000 || request.durationMs > 600_000))
+      throw new Error("Answer time must be between 1 second and 10 minutes.");
     const study = await this.readStudy();
     const card = study.cards.get(request.id);
     if (!card) throw new Error("Study card not found.");
     if (request.preview === true) return { card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
     this.assertWritable();
-    await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString() });
+    await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString(),
+      ...(request.durationMs === undefined ? {} : { durationMs: request.durationMs }) });
     const next = await this.readStudy();
     return { card: this.studyCardView(card, next), preview: null };
   }

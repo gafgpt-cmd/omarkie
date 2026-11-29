@@ -149,7 +149,7 @@ async function waitDue(folder, env, count) {
     await page.screenshot({ path: path.join(shots, "g14-review-light-1440.png") });
     await page.keyboard.press("3");
     await waitDue(vault, env, 0);
-    await expect(panel.locator("[data-srs-count]")).toHaveText("No cards due");
+    await expect(panel.locator("[data-srs-count]")).toHaveText("Session finished");
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
 
