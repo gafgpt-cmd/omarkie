@@ -1,0 +1,4 @@
+{
+  "command": "node tests/memory-palace-desktop.mjs",
+  "seconds": 25
+}

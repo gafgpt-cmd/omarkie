@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import type { SheetVerificationCell } from "../../../shared/fold-verify.mjs";
 import { weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
@@ -7,6 +8,7 @@ import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
 import ExamPanel from "../ExamPanel";
+import type { StudySnapshot } from "../study-canvas";
 import { Bolt } from "./Bolt";
 import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume } from "./estudio-case";
 import { estudioCard, estudioCases, estudioExam, type EstudioAnchor } from "./estudio-study";
@@ -262,9 +264,10 @@ function Flow({ flow, index, available, run, update }: {
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, openPalace }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
   openFull(mark?: FoldMark): void; reveal: EvidenceControls["reveal"]; resumeCase?: EstudioCaseResume;
+  openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
   reason: string;
   // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
   personal: Personal;
@@ -344,6 +347,13 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
               aria-disabled={check?.busy || undefined} onClick={() => void study.verify()}>{t("Verify this sheet")}</button> : null}
             {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cells")}>{t("Quiz cells")}</button>}
             {cases.length > 0 && <button ref={casesButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cases")}>{t("Practice cases")}</button>}
+            {openPalace && note && <button type="button" aria-haspopup="dialog" disabled={busy || stale || !sheet?.checks.lines}
+              onClick={event => {
+                if (!record || !sheet) return;
+                const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
+                  { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
+                openPalace({ file: note, text }, event.currentTarget);
+              }}>{t("Add to memory palace")}</button>}
             <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
           </div>
           {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}

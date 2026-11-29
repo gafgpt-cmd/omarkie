@@ -18,7 +18,7 @@
     "test:document-workflows": "node tests/document-workflows-desktop.mjs && node tests/bibliography-desktop.mjs",
     "test:browser": "node tests/browser-startup.mjs && node tests/companion-browser.mjs",
     "test:perf": "node --import ./tests/setup-language.mjs --test tests/fold-perf.mjs && node tests/fold-view-desktop.mjs && node tests/perf-desktop.mjs",
-    "test:preserve": "npm run test:desktop && npm run test:features && npm run test:kernel-desktop && node tests/photo-previews-desktop.mjs && npm run test:encoding && npm run test:parity && node tests/ime-desktop.mjs && node tests/compatibility-desktop.mjs && node tests/sync-board-desktop.mjs && node tests/folder-sync-desktop.mjs && node tests/canvas-desktop.mjs",
+    "test:preserve": "npm run test:desktop && npm run test:features && npm run test:kernel-desktop && node tests/photo-previews-desktop.mjs && npm run test:encoding && npm run test:parity && node tests/ime-desktop.mjs && node tests/compatibility-desktop.mjs && node tests/sync-board-desktop.mjs && node tests/folder-sync-desktop.mjs && node tests/canvas-desktop.mjs && node tests/memory-palace-desktop.mjs",
     "verify": "node scripts/verify.mjs",
     "verify:steps": "npm run build && npm test",
     "package:mac": "npm run build && node scripts/icon.mjs && node scripts/package-native.mjs",

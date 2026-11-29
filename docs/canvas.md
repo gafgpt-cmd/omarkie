@@ -44,6 +44,12 @@ Viewport lives in local storage, not in the file.
 - **Heading to board**: a live note card on that section; it follows the note.
 - **Ask Tutor**: user-triggered only. A preview shows exactly the selected clips first. No Tutor state in the `.canvas`.
 
+## Memory palace
+
+- In **Estudio**, choose **Add to memory palace**, then pick a board or create one.
+- Each note gets one study sheet snapshot per board. Re-adding centers the card without changing its text or position.
+- Move and connect the cards like any others. The `.canvas` has the sheet, AI attribution and source quotes, so it opens in Obsidian without Omarkie.
+
 ## Offline
 
 - Link cards render URL text only; no fetch, no favicon, no preview.
