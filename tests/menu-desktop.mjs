@@ -764,8 +764,12 @@ async function auditFull() {
   await expect.poll(() => readFile(path.join(workspace, "context.md"), "utf8").catch(() => "")).toContain("Context text");
   pass("Context Undo", "Context menu restores renamed file");
   await application.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 1 }); });
+  const trashed = path.join(workspace, "duplicate.md"), trashedRow = page.getByRole("tree").locator(`[data-path=${JSON.stringify(trashed)}]`);
+  await expect(trashedRow).toHaveCount(1);
   await (await context("duplicate.md")).getByRole("menuitem", { name: t("移到废纸篓"), exact: true }).click({ force: true });
-  await expect.poll(() => readFile(path.join(workspace, "duplicate.md"), "utf8").then(() => true, () => false)).toBe(false);
+  // Done = the commit phase refreshed the tree without the file; a refused or failed Trash says why in the toast.
+  await expect(trashedRow).toHaveCount(0).catch(async error => { throw new Error(`${error.message}\nTrash toast: ${(await page.locator(".toast").allTextContents()).join(" | ") || "none"}`); });
+  assert.equal(await readFile(trashed, "utf8").then(() => true, () => false), false, "Trash finished but duplicate.md is still on disk");
   pass("Context Trash", "Trash removes actual file");
   await command("global-search", "shortcut");
   await page.getByRole("dialog").getByLabel(t("搜索文件夹内容"), { exact: true }).fill("Context text");
