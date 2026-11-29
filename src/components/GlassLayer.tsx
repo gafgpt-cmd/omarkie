@@ -30,6 +30,7 @@ import { imageFromMagnet, type GlassImage } from "../glass/image-model";
 import { imageCopy } from "../glass/glass-assets";
 import { cardAnchor, cardFieldsOf, cardFromMagnet, newCardId, pillPlacement, type GlassCard } from "../glass/card-model";
 import GlassCardView, { NewCardDialog } from "./GlassCard";
+import GlassPrompt from "./GlassPrompt";
 import GlassLabelView from "./GlassLabel";
 import ExamPanel, { type ExamItem } from "./ExamPanel";
 import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type GlassLabel } from "../glass/label-model";
@@ -75,6 +76,7 @@ interface SnapContext { others: SnapBox[]; column?: SnapColumn; lines: SnapLine[
 
 interface Layout {
   places: Record<string, GlassPlacement>;
+  promptLines: Record<string, number>;
   routes: ArrowRoute[];
   names: Record<string, { from: string; to: string }>;
   orphanArrows: string[];
@@ -124,6 +126,9 @@ interface GlassReply {
   magnets?: GlassMagnet[];
   trash?: GlassMagnet[];
   magnet?: GlassMagnet | null;
+  promptDue?: Record<string, number>;
+  due?: number;
+  graded?: boolean;
   saved?: boolean;
   merge?: MergePreview;
   preview?: MergePreview;
@@ -294,6 +299,20 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   layersRef.current = layers;
   const lockedLayer = (kind: string) => { const id = glassLayerOf(kind); return !!id && layersRef.current[id].locked; };
   const layer = useRef<HTMLDivElement>(null);
+  const lastPassage = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    lastPassage.current = null;
+    const remember = (event: Event) => {
+      const block = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-cid]") : null;
+      if (block?.parentElement === root) lastPassage.current = block;
+    };
+    root.addEventListener("pointerdown", remember);
+    root.addEventListener("focusin", remember);
+    return () => {
+      root.removeEventListener("pointerdown", remember);
+      root.removeEventListener("focusin", remember);
+    };
+  }, [note, root]);
   const fixture = useMemo(glassFixture, []);
   const seeds = useMemo(landmarkSeeds, []);
   const [landmarks, setLandmarks] = useState<GlassMagnet[]>([]);
@@ -310,6 +329,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   const [stickers, setStickers] = useState<StickerMark[]>([]);
   const [arrows, setArrows] = useState<ArrowMark[]>([]);
   const [cards, setCards] = useState<GlassCard[]>([]);
+  const [promptDue, setPromptDue] = useState<Record<string, number>>();
   const [clips, setClips] = useState<ClipPage[]>([]);
   const [extraPages, setExtraPages] = useState<ExtraPage[]>([]);
   const [cutouts, setCutouts] = useState<Cutout[]>([]);
@@ -354,7 +374,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   const [compareOpen, setCompareOpen] = useState(false);
 
   const [trash, setTrash] = useState<GlassMagnet[]>([]);
-  const [layout, setLayout] = useState<Layout>({ places: {}, routes: [], names: {}, orphanArrows: [], checks: {} });
+  const [layout, setLayout] = useState<Layout>({ places: {}, promptLines: {}, routes: [], names: {}, orphanArrows: [], checks: {} });
   const [kept, setKept] = useState<Set<string>>(() => new Set());
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
@@ -562,9 +582,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     }
     // Pills keep to the margin column; a pill that would land on another slides down instead of stacking on it.
     const pillSpots: { x: number; y: number }[] = [];
+    const promptLines: Record<string, number> = Object.create(null);
     for (const card of latest.current.cards) {
       const line = lineOf(card);
       const element = line === null ? undefined : byLine.get(line)?.element;
+      if (card.card === "prompt") {
+        if (line === null) places[card.id] = { status: "orphan" };
+        else if (element) promptLines[card.id] = line;
+        continue;
+      }
       if (!element) { places[card.id] = { status: "orphan" }; continue; }
       let rect = paragraphRects.get(element);
       if (!rect) { rect = element.getBoundingClientRect(); paragraphRects.set(element, rect); }
@@ -663,10 +689,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       const box = labelBox(label, places, elementBoxes.current);
       return box ? [label.id, Math.round(labelPoint(box, label.nx, label.ny).x), Math.round(labelPoint(box, label.nx, label.ny).y)] : [label.id, null];
     });
-    const serialized = JSON.stringify([places, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins]);
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
-    setLayout({ places, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current });
+    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current });
   }, [dropSpacers, editor, fixture, flow, layers, root, scroller, seeds]);
 
   useEffect(() => () => { for (const spacer of spacers.current.values()) spacer.remove(); spacers.current.clear(); }, []);
@@ -797,6 +823,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
         if (revision.current !== startedAt || mine !== loadSeq.current) return;
         loaded.current = true;
         applyMagnets(value.magnets ?? []);
+        setPromptDue(value.promptDue);
         setTrash(value.trash ?? []);
         publishGlassLayers(path, value.layers, layerCounts(value.magnets ?? []));
         setSaved("saved");
@@ -964,6 +991,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
 
   const createCard = useCallback((card: GlassCard) => {
     if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return Promise.resolve(undefined); }
+    if (card.card === "prompt") return send({ action: "add", magnet: card.id, fields: cardFieldsOf(card) }).then(value => {
+      if (value?.magnet) setCards(current => [...current.filter(item => item.id !== card.id), card]);
+      return value;
+    });
     const closing = card.folded ? [] : latest.current.cards.filter(item => !item.folded);
     setCards(current => [...current.map(item => closing.some(open => open.id === item.id) ? { ...item, folded: true } : item)
       .filter(item => item.id !== card.id), card]);
@@ -1561,6 +1592,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     void send({ action: "study-set", ...patch });
   }, [send]);
 
+  const gradePrompt = useCallback(async (id: string, grade: SrsGrade) => {
+    const value = await send({ action: "card", mode: "review", magnet: id, grade });
+    if (typeof value?.due !== "number") return;
+    const due = value.due;
+    setPromptDue(current => ({ ...current, [id]: due }));
+    if (value.graded) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+    return { due, graded: value.graded === true };
+  }, [send]);
+
   const revealItem = useCallback((id: string) => setRevealed(values => new Set(values).add(id)), []);
 
   const examItems = useMemo<ExamItem[]>(() => {
@@ -1568,6 +1608,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       id: label.id, kind: "label", cue: labelCue(position), answer: label.text || "No label text", marked: label.marked,
     }));
     for (const card of cards) {
+      if (card.card === "prompt") continue;
       const answer = card.card === "menu" ? card.choices.map(choice => `${choice.label}: ${choice.body}`.trim()).join(" · ")
         : card.card === "ai" || card.card === "fold" ? card.answer : card.link;
       items.push({ id: card.id, kind: "card", cue: card.title || card.question || "Card", answer, marked: card.marked });
@@ -2274,7 +2315,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
       if (arrow) setArrows(current => [...current, arrow]);
     } else if (restored.kind === "card") {
       const card = cardFromMagnet(restored);
-      if (card) setCards(current => [...current, card]);
+      if (card?.card === "prompt") await load();
+      else if (card) setCards(current => [...current, card]);
     } else if (restored.kind === "timeline") {
       const timeline = timelineFromMagnet(restored);
       if (timeline) setTimelines(current => [...current, timeline]);
@@ -2478,6 +2520,29 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   const visible = magnets.filter(stickie => layout.places[stickie.id]?.status === "resolved" && glassMounts.mounted.has(stickie.id));
   const shown = images.filter(image => layout.places[image.id]?.status === "resolved" && glassMounts.mounted.has(image.id));
   const shownCards = cards.filter(card => layout.places[card.id]?.status === "resolved" && glassMounts.mounted.has(card.id));
+  const promptGroups = useMemo(() => {
+    if (!note || !layers.cards.visible) return groups;
+    const byLine = new Map<number, GlassCard[]>();
+    for (const card of cards) {
+      const line = layout.promptLines[card.id];
+      if (line === undefined) continue;
+      const prompts = byLine.get(line);
+      if (prompts) prompts.push(card);
+      else byLine.set(line, [card]);
+    }
+    if (!byLine.size) return groups;
+    const result = new Map(groups.map(group => [group.line, group]));
+    for (const [line, prompts] of byLine) {
+      const group = result.get(line);
+      result.set(line, { line, tabs: group?.tabs, marks: group?.marks ?? [], tucks: <>
+        {group?.tucks}
+        {prompts.map(card => <GlassPrompt key={`${scrub ? "past" : "live"}:${study.exam}:${card.id}`} card={card}
+          due={promptDue?.[card.id]} preview={!!scrub || study.exam} locked={layers.cards.locked}
+          onGrade={gradePrompt} onDelete={removeMark} />)}
+      </> });
+    }
+    return [...result.values()].sort((a, b) => a.line - b.line);
+  }, [cards, gradePrompt, groups, layers, layout.promptLines, note, promptDue, removeMark, scrub, study.exam]);
   const under = shown.filter(image => image.wrap === "behind");
   const above = shown.filter(image => image.wrap !== "behind");
   const visibleStickers = stickers.filter(mark => layout.places[mark.id]?.status === "resolved");
@@ -2872,7 +2937,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
     </span>)}
   </div>}{cardOpen && note && <NewCardDialog blocks={blocks.current}
     point={cardPoint()}
-    close={() => setCardOpen(false)} create={card => { void createCard(card); setCardOpen(false); }} />}{backTo && <div className="glass-back" role="status" data-glass-back>
+    promptBlock={lastPassage.current ? blocks.current.find(block => block.element === lastPassage.current) : undefined}
+    close={() => setCardOpen(false)} create={card => {
+      if (card.card === "prompt") return createCard(card).then(value => !!value?.magnet);
+      void createCard(card);
+    }} />}{backTo && <div className="glass-back" role="status" data-glass-back>
     <button type="button" data-glass-back-skip onClick={() => {
       scroller.scrollTo({ top: backTo.top });
       setSelected(backTo.id);
@@ -2923,7 +2992,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, saved: d
   </div>;
 
   return <>
-    <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={groups} note={note}
+    <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
       saved={documentSaved} magnets={landmarks} seeds={seeds} />
     {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} live={live} pin={pinCard} magnets={comments} reload={load}
       exam={study.exam} reveal={revealItem} />}

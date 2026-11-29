@@ -1,0 +1,10 @@
+{
+  "Review prompt": "Pregunta de repaso",
+  "Hide answer": "Ocultar respuesta",
+  "Review due": "Repaso pendiente",
+  "Review saved": "Repaso guardado",
+  "Next review: {{time}}": "Próximo repaso: {{time}}",
+  "Grade recall": "Valorar el recuerdo",
+  "Could not save the review.": "No se ha podido guardar el repaso.",
+  "Could not save the prompt.": "No se ha podido guardar la pregunta."
+}

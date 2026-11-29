@@ -92,6 +92,59 @@ test("handout and cheatsheet keep source quotes, order and no page text", () => 
   assert.match(ordered, /^\[\^1\]: map\.md:5/m);
 });
 
+test("inline review uses stored sides, one FSRS history, and never changes source Markdown", async () => {
+  const { folder, data, service } = await vault(), note = "map.md", magnet = "m-prompt";
+  const fields = { kind: "card", card: "prompt", question: "Where is a saddle?", answer: "Between two summits.",
+    anchor: anchor("A saddle is a low point between two summits.", 5) };
+  let now = Date.parse("2026-11-26T12:00:00.000Z");
+  service.now = () => now;
+  const review = { action: "card", mode: "review", note, magnet, grade: "good" };
+  await assert.rejects(service.request({ action: "add", note, magnet, fields: { ...fields, answer: " " } }), /needs a question and an answer/);
+  service.faults.write = async (handle, lines) => {
+    const bytes = Buffer.from(lines);
+    const length = lines.includes('"field":"answer"') ? bytes.length - 1 : bytes.length;
+    return (await handle.write(bytes, 0, length, null)).bytesWritten;
+  };
+  const pending = await service.request({ action: "add", note, magnet, fields });
+  const journal = path.join(folder, ".omarkie", pending.journal);
+  assert.equal(await readFile(journal, "utf8"), "", "a short write leaves no partial prompt on disk");
+  service.faults.write = undefined;
+  await service.request({ action: "flush" });
+  assert.match(await readFile(journal, "utf8"), /Between two summits\./);
+  await assert.rejects(service.request({ action: "set", note, magnet, fields: { answer: "" } }), /needs a question and an answer/);
+  assert.equal((await service.request({ action: "list", note })).promptDue[magnet], undefined);
+  await assert.rejects(service.request({ ...review, grade: "unknown" }), /Grade must/);
+  const [first, next] = await Promise.all([
+    service.request({ ...review, front: "Untrusted replacement", back: "Discard me" }),
+    service.request({ ...review, grade: "again" }),
+  ]);
+  assert.ok(first.graded && first.due > now);
+  assert.deepEqual(next, { due: first.due, graded: false }, "concurrent submissions grade only once");
+  const [saved] = (await service.request({ action: "srs-note", note })).cards;
+  assert.deepEqual([saved.front, saved.back, saved.last, saved.again], [fields.question, fields.answer, "good", 0]);
+  await assert.rejects(service.request({ action: "srs-review", id: saved.id, grade: "again" }), /in its note/);
+  await assert.rejects(service.request({ action: "srs-answer", note, magnet, grade: "again" }), /in its note/);
+  await assert.rejects(service.request({ action: "merge-preview", note, magnet }), /stays on the glass/);
+  now = first.due;
+  assert.deepEqual(await service.request({ action: "srs-due" }), { count: 0, total: 0, learning: 0, due: [] });
+  await service.request({ action: "delete", note, magnet });
+  await assert.rejects(service.request(review), /Glass card not found/);
+  await service.request({ action: "restore", note, magnet });
+  await service.close();
+
+  const reopened = await new GlassService({ root: folder, appData: data, now: () => now }).open();
+  try {
+    assert.equal((await reopened.request({ action: "list", note })).promptDue[magnet], first.due);
+    const again = await reopened.request({ ...review, grade: "again" });
+    assert.ok(again.graded && again.due > first.due);
+    const [result] = (await reopened.request({ action: "srs-note", note })).cards;
+    assert.deepEqual([result.id, result.last, result.again], [saved.id, "again", 1]);
+    assert.equal(await readFile(path.join(folder, note), "utf8"), text);
+  } finally {
+    await reopened.close();
+  }
+});
+
 test("page scope copies the note and bundle round-trips the glass", async () => {
   const first = await vault();
   await first.service.request({ action: "add", note: "map.md", magnet: "m-sticky", fields: stickyFields({ id: "m-sticky", text: "Steep = close contours", color: "yellow", anchor: anchor("Contour lines close together mean a steep slope.", 3), x: 0, y: 0, w: 232, h: 168, folded: false }) });

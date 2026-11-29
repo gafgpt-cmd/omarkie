@@ -22,6 +22,7 @@ export function mergeKindLabel(kind, fields = {}) {
   if (kind === "card") {
     if (fields.card === "calc" || fields.card === "flow") return "Live card → stays on the glass";
     if (fields.card === "fold") return "Fold line → stays on the glass";
+    if (fields.card === "prompt") return "Review prompt → stays on the glass";
     return (fields.mode ?? (cardMergeTarget(fields) ? "embed" : "plain")) === "embed" ? "Card → section embed" : "Card → plain Markdown";
   }
   return `${kind} → Markdown`;
@@ -101,6 +102,7 @@ export function mergeLines(kind, fields, { settings, assetPath, assetName } = {}
     if (fields.card === "calc" || fields.card === "flow")
       throw new Error("A live card stays on the glass: its formula and citation are not copied into the note, and its result is never written.");
     if (fields.card === "fold") throw new Error("A fold line stays on the glass: its evidence is already in this note.");
+    if (fields.card === "prompt") throw new Error("A review prompt stays on the glass so its answer stays hidden until review.");
     const target = cardMergeTarget(fields);
     const mode = fields.mode ?? (target ? "embed" : "plain");
     if (mode === "embed") {
