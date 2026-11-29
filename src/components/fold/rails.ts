@@ -19,8 +19,10 @@ export interface RailHints {
   kept: ReadonlyMap<number, Partial<Record<Stop, KeptClass>>>;
   // Out-of-fold marks a pin would keep: their group is let fold.
   keepable(mark: FoldMark): boolean;
+  // ⚡ the reader's weak spots (FSRS lapses, exam misses): weight per unit. A rider of its own beside ★, never a pin.
+  weak: ReadonlyMap<number, number>;
 }
-const NO_HINTS: RailHints = { starred: new Set(), kept: new Map(), keepable: () => false };
+const NO_HINTS: RailHints = { starred: new Set(), kept: new Map(), keepable: () => false, weak: new Map() };
 
 function keptLabel(kept: KeptClass) {
   return kept === "negation" ? t("Negation kept") : kept === "condition" ? t("Condition kept") : kept === "restriction" ? t("Limit kept") : t("Number kept");
@@ -43,6 +45,7 @@ export function markKind(mark: FoldMark) {
     case "clip": return t("Clip");
     case "card": return t("Card");
     case "image": return t("Image");
+    case "question": return t("Question sticker");
     case "arrow": return t("Arrow");
     case "label": return t("Label");
     case "comment": return t("Comment bubble");
@@ -198,7 +201,7 @@ export class FoldRails implements Riders {
     this.projection = projection;
     this.tint(projection);
     const origins = new Map<HTMLElement, Point>();
-    const touched = new Set([...this.riders.keys(), ...this.pins, ...projection.own.keys(), ...projection.out.keys(), ...projection.decks.keys(), ...projection.words.keys()]);
+    const touched = new Set([...this.riders.keys(), ...this.pins, ...this.hints.weak.keys(), ...projection.own.keys(), ...projection.out.keys(), ...projection.decks.keys(), ...projection.words.keys()]);
     for (const index of touched) if (index >= 0) this.sync(index, stops[index], projection, origins);
     this.changed();
     return origins;
@@ -279,6 +282,15 @@ export class FoldRails implements Riders {
       pin.setAttribute("role", "img"); pin.setAttribute("aria-label", why ? `${label} · ${why}` : label); pin.title = why ? `${label}\n${why}` : label;
       pin.textContent = own ? "★" : "⚑";
       if (kept) place(rail("start"), "kept", "span", "fold-kept", []).replaceChildren(span("fold-kept-label", keptLabel(kept)));
+    }
+    const weak = present ? this.hints.weak.get(index) : undefined;
+    if (weak) {
+      const bolt = place(rail("start"), "weak", "span", "fold-weak", []), label = t("Weak spot: you forgot this {{count}} times", { count: weak });
+      bolt.setAttribute("role", "img"); bolt.setAttribute("aria-label", label); bolt.title = label;
+      if (!bolt.firstChild) bolt.append(boltIcon());
+      // Always just after ★ and its kept label, whichever appeared first: the two marks read as a pair.
+      const pair = after.get("kept") ?? after.get("pin");
+      if (pair && pair.nextElementSibling !== bolt) pair.after(bolt);
     }
     const out = present ? projection.out.get(index) : undefined;
     if (out) {

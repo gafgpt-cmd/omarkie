@@ -50,6 +50,7 @@
 .fold-topic .fold-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .fold-topic .fold-cards > li { display: flex; margin: 0; padding: 0; }
 .fold-card {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -67,6 +68,10 @@
 .fold-card[data-current] { box-shadow: inset 3px 0 0 var(--accent); }
 .fold-card[data-current]:focus-visible { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 .fold-card-eyebrow { color: var(--muted); font-size: 0.75em; }
+/* ◌ a section the reader never opened. */
+.fold-unread { color: var(--muted); font-size: 12px; line-height: 1; }
+.fold-card > .fold-unread { position: absolute; top: 8px; inset-inline-end: 10px; }
+.fold-map-node .fold-unread { margin-inline-end: 4px; }
 .fold-card-title { font-weight: 600; line-height: 1.3; }
 .fold-card-body { display: grid; gap: 4px; font-size: 0.88em; line-height: 1.45; }
 
@@ -103,6 +108,8 @@
 /* Riders: out-of-fold count and pins in the left margin, deck, ink glyph and your words in the right one. */
 .fold-scroller { container: fold-page / inline-size; }
 .fold-rail { position: absolute; top: 0.2em; z-index: 1; display: flex; flex-direction: column; gap: 4px; width: max-content; font-size: 11.5px; line-height: 1.35; }
+/* Rails share Topic's layer and come later: under Topic (scroller hidden from AT) they would paint through it. */
+.fold-scroller[aria-hidden="true"] .fold-rail { visibility: hidden; }
 .fold-rail-start { right: calc(100% + 8px); align-items: flex-end; }
 .fold-rail-end { left: calc(100% + 8px); align-items: flex-start; }
 .fold-out, .fold-deck, .fold-rail-cards, .fold-glyph, .fold-words, .fold-keep {
@@ -125,6 +132,8 @@
 .fold-pin { color: var(--accent); font-size: 13px; line-height: 1; }
 /* A red flag the suggestion keeps, not the reader's own pin. */
 .fold-flag { color: var(--warning, #c88730); }
+/* ⚡ where this reader forgets: its own rider beside ★, never a pin. */
+.fold-weak { display: inline-flex; color: var(--error, #bf566f); line-height: 1; }
 .fold-kept { color: var(--muted); font-size: 10.5px; font-style: italic; white-space: nowrap; }
 .fold-keep { color: var(--accent); }
 .fold-deck svg, .fold-rail-cards svg { width: 13px; height: 13px; fill: var(--paper); stroke: currentColor; stroke-width: 1.2; }
@@ -133,6 +142,11 @@
 .fold-rail-cards-weak { display: inline-flex; align-items: center; color: color-mix(in srgb, var(--warning, #c88730) 75%, var(--ink)); font-weight: 600; }
 .fold-rail-cards .fold-rail-cards-weak svg, .fold-growth-counts svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
 .fold-growth-counts svg { margin-inline-end: 3px; vertical-align: -1px; }
+/* Tu pliegue ⚡: the same path as the card rider, coloured by its holder. */
+.fold-weak svg, .fold-estudio-weak svg, .fold-strip-weak svg, .fold-estudio-block h3 > svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+.fold-strip-weak svg, .fold-estudio-block h3 > svg { margin-inline-end: 4px; }
+.fold-strip-weak svg, .fold-estudio-weak svg, .fold-estudio-block h3 > svg { vertical-align: -1px; }
+.fold-estudio-block h3 > svg { color: var(--error, #bf566f); }
 .fold-glyph svg { width: 28px; height: 10px; margin-block: 2px; overflow: visible; }
 .fold-ink { position: absolute; z-index: 1; pointer-events: none; }
 .fold-ink svg { display: block; overflow: visible; }
@@ -545,6 +559,8 @@
   container-type: inline-size;
   outline: none;
 }
+/* The opaque pane covers the whole fold: skip its rendering while Estudio shows; scroll and state stay. */
+.fold-view[data-stop="estudio"] > .fold-scroller { content-visibility: hidden; }
 .fold-estudio-page {
   box-sizing: border-box;
   width: 100%;
@@ -613,6 +629,11 @@
 .fold-estudio-evidence { padding: 4px 6px; border-inline-start: 2px solid var(--accent); }
 .fold-estudio-evidence > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .fold-estudio-stars { margin-inline-start: 0.3em; color: var(--accent); white-space: nowrap; }
+.fold-estudio-weak { margin-inline-start: 0.3em; color: var(--error, #bf566f); }
+.fold-estudio-weak-list > li { flex-wrap: wrap; }
+.fold-estudio-weak-list small { color: var(--muted); }
+.fold-estudio-duda-own { margin: 2px 0 6px; padding-inline-start: 8px; border-inline-start: 2px solid var(--border); color: var(--muted); }
+.fold-estudio-duda-own > span { font-weight: 600; }
 .fold-estudio-marks { display: inline-flex; gap: 2px; position: absolute; top: 1px; inset-inline-end: 1px; }
 .fold-estudio-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--fold-mark, var(--accent)); }
 .fold-estudio-mark[data-mark="amber"] { --fold-mark: var(--warning, #c88730); }

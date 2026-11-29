@@ -27,7 +27,7 @@ import {
 import { clipFieldValues, cutoutFieldValues, extraPageFieldValues, sheetTitle } from "../shared/glass-clips.mjs";
 import { labelFields } from "../shared/glass-labels.mjs";
 import {
-  cardId, cardView, dueStudyCards, normalizeGrade, parseStudyText, previewGrade, srsDefaults, studySummary,
+  cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -1273,6 +1273,14 @@ export class GlassService {
       due: dueStudyCards(study, now).map(card => this.studyCardView(card, study, now)) };
   }
 
+  // Read-only: this note's cards with lapses and Again counts, for the fold's ⚡ weak spots. Never creates a note id.
+  async srsNote(request) {
+    this.assertReady();
+    const { note: name } = await this.validateNote(request.note);
+    const note = this.notesByPath.get(name);
+    return { note: name, cards: note ? noteRecall(await this.readStudy(), note.id) : [] };
+  }
+
   async srsCard(request) {
     this.assertReady();
     this.assertWritable();
@@ -2460,12 +2468,13 @@ export class GlassService {
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
       "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth", "ocr",
-      "srs-due", "srs-card", "srs-answer", "srs-review", "study-state", "study-set",
+      "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "study-state", "study-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
     if (input.action === "swap-voice") return this.swapVoice(input);
     if (input.action === "srs-due") return this.srsDue();
     if (input.action === "srs-review") return this.srsReview(input);
     if (typeof input.note !== "string" || !input.note.trim()) throw new Error("--note is required.");
+    if (input.action === "srs-note") return this.srsNote(input);
     if (input.action === "srs-card") return this.srsCard(input);
     if (input.action === "srs-answer") return this.srsAnswer(input);
     if (input.action === "study-state") return this.studyState(input);

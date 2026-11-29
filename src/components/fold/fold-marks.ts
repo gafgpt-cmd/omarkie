@@ -8,7 +8,7 @@ import type { InkPart } from "../../glass/ink-model";
 import type { StudyMark } from "../learning-overlays";
 
 export type FoldMarkKind = "highlight" | "ink" | "sticky" | "magnet" | "card";
-export type MagnetType = "clip" | "card" | "image" | "arrow" | "label" | "comment" | "voice" | "other";
+export type MagnetType = "clip" | "card" | "image" | "question" | "arrow" | "label" | "comment" | "voice" | "other";
 
 export interface FoldInk { stroke: string; tool: InkTool; color: string; size: number; part: InkPart }
 
@@ -41,10 +41,15 @@ export function quoteOccurrence(block: string, quote: string, start: number) {
 // Cómo creció: every mark with the spans it stood, and the moments the fold changed (wall-clock ms).
 export interface FoldGrowth { items: GrowthItem<FoldMark>[]; points: number[] }
 
+// A doubt the reader left: a Doubt scrap or a highlight on the Doubts sheet. `text` is the reader's own words.
+export interface FoldDoubt { id: string; line: number | null; quote?: string; text?: string }
+
 export interface FoldMarksState {
   marks: readonly FoldMark[];
   // Study marks by source line, for the Rayos X lens.
   study: ReadonlyMap<number, readonly StudyMark[]>;
+  // The reader's doubts, for the fold's Dudas box (? stickers arrive as marks of type "question").
+  doubts: readonly FoldDoubt[];
   canUndo: boolean;
   // Make a highlight from author words inside these source lines; false when it was not saved.
   highlight(line: number, endLine: number, quote: string, colour: SheetColour): Promise<boolean>;
@@ -63,7 +68,7 @@ export interface FoldMarks {
   subscribe(listener: () => void): () => void;
 }
 
-export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), canUndo: false, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {}, growth: async () => null };
+export const emptyFoldMarks: FoldMarksState = { marks: [], study: new Map(), doubts: [], canUndo: false, highlight: async () => false, undo: async () => false, uncarded: 0, makeCards: () => {}, growth: async () => null };
 
 export function createFoldMarks(): FoldMarks {
   let state = emptyFoldMarks;

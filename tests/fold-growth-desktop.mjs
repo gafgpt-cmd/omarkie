@@ -150,7 +150,8 @@ async function run(language) {
     await expect(unit(page, PITFALLS_HEAD).getByRole("button", { name: t("Magnets in this section · {{n}}", { n: 1 }), exact: true })).toBeVisible();
     await expect(page.locator(".fold-ink, .fold-glyph, .fold-rail-cards")).toHaveCount(0);
     await expect(page.locator(".fold-document .fold-w[data-mark]")).toHaveCount(0);
-    await expect.poll(async () => (await page.locator(".fold-ticks").allTextContents()).map(tick => tick.split("/")[1])).toEqual(["2", "2", "2", "2", "2"]);
+    // The card ⚡ makes this reader's weak spots, so Estudio opens too and its tick counts the same moment.
+    await expect.poll(async () => (await page.locator(".fold-ticks").allTextContents()).map(tick => tick.split("/")[1])).toEqual(["2", "2", "2", "2", "2", "2"]);
     await page.keyboard.press("ArrowDown");
     await expect(range(page, t)).toBeFocused();
     await moment(page, t, 0, [2, 0, 0]);
@@ -185,7 +186,7 @@ async function run(language) {
     cpu.push(...(await readWork(page)).longTasks.map(task => task.cpu));
     await stop(page, "5", "topic");
     await expect(page.locator(".fold-out")).not.toHaveCount(0);
-    await expect.poll(async () => (await page.locator(".fold-ticks").allTextContents()).map(tick => tick.split("/")[1])).toEqual(["2", "2", "2", "2", "2"]);
+    await expect.poll(async () => (await page.locator(".fold-ticks").allTextContents()).map(tick => tick.split("/")[1])).toEqual(["2", "2", "2", "2", "2", "2"]);
     await stop(page, "1", "full");
     await settle(page);
     await watchWork(page);

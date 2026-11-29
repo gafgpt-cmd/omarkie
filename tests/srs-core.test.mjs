@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  cardId, cardView, dueStudyCards, emptySchedule, filterExamItems, normalizeGrade, parseStudyText, previewGrade, studySummary,
+  cardId, cardView, dueStudyCards, emptySchedule, filterExamItems, normalizeGrade, noteRecall, parseStudyText, previewGrade, studySummary,
 } from "../shared/srs-core.mjs";
 
 const at = Date.parse("2026-11-25T09:00:00.000Z");
@@ -80,4 +80,16 @@ test("exam filter keeps every item or only marked ones, without touching schedul
   filterExamItems(items, { markedOnly: true });
   assert.equal(studySummary(state, at).due, dueBefore);
   assert.deepEqual(state.reviews, []);
+});
+
+test("note recall counts Again answers and lapses per card of that note only, skipping previews", () => {
+  const other = { ...card, id: cardId("note2", "l-9"), noteId: "note2", magnet: "l-9" };
+  const day = days => new Date(at + days * 86_400_000).toISOString();
+  const state = study([{ op: "card", ...card }, { op: "card", ...other },
+    { op: "review", id: card.id, rating: "easy", at: day(0) }, { op: "review", id: card.id, rating: "again", at: day(10) },
+    { op: "review", id: card.id, rating: "again", at: day(11), preview: true }, { op: "review", id: other.id, rating: "again", at: day(1) }]);
+  const [recall, ...rest] = noteRecall(state, "note1");
+  assert.deepEqual(rest, []);
+  assert.deepEqual({ ...recall }, { id: card.id, magnet: "l-1", front: card.front, back: card.back, source: "label", lapses: 1, again: 1, last: "again", at: day(10) });
+  assert.deepEqual(noteRecall(state, "missing"), []);
 });

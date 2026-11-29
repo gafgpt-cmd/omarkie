@@ -1,6 +1,7 @@
 import { markdownElements } from "../../../shared/element-model.mjs";
 import { NUMBER_GAP } from "../../../shared/fold-check.mjs";
 import type { EstudioSheet, Evidence } from "../../../shared/fold-format.mjs";
+import type { PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { sha256 } from "../../../shared/fold-units.mjs";
 import cardLimits from "../../../shared/srs-card-limits.json" with { type: "json" };
 import type { ExamItem } from "../ExamPanel";
@@ -22,6 +23,9 @@ const fact = (text: string) => !!text.trim() && !text.includes(NUMBER_GAP);
 
 export interface FoldStudyCard { magnet: string; source: string; front: string; back: string }
 
+/** An exam cell with the author words it was asked from: a miss keeps them for ⚡. */
+export interface EstudioExamItem extends ExamItem { evidence: readonly Evidence[] }
+
 export function foldStudyCard(kind: "estudio" | "recall", elementId: string, anchor: EstudioAnchor, front: string, back: string): FoldStudyCard | null {
   const id = elementIdPattern.exec(elementId)?.[1];
   if (!id) return null;
@@ -30,7 +34,8 @@ export function foldStudyCard(kind: "estudio" | "recall", elementId: string, anc
   return { magnet, source, front, back };
 }
 
-export function estudioCard(card: EstudioSheet["cards"][number], grounded: (entry: Evidence) => EstudioAnchor | undefined) {
+// A sheet card, or a quiz miss offered as one: both carry author evidence.
+export function estudioCard(card: { q: string; a: string; evidence: readonly PersonalQuote[] }, grounded: (entry: PersonalQuote) => EstudioAnchor | undefined) {
   if (card.q.trim().length > cardLimits.frontLimit || card.a.length > cardLimits.backLimit || !fact(card.q) || !fact(card.a)) return null;
   const answer = card.a.normalize("NFC").trim();
   let selectedId = "", selectedAnchor: EstudioAnchor | undefined, best = -1;
@@ -52,35 +57,45 @@ export function isEstudioSource(source: string) {
   return sourcePattern.test(source);
 }
 
-export function estudioSource(content: string, source: string) {
-  const match = sourcePattern.exec(source);
-  if (!match) return;
-  const [, id, hash] = match, repeated = `${id}-`;
+// Resolves card sources against one parse of `content`.
+export function estudioSources(content: string) {
   // Both editor modes use LF offsets, including when the file on disk uses CRLF.
   const elements = markdownElements(content.replace(/\r\n?/g, "\n"));
-  const rows = new Map<number, string[]>();
-  if (id.startsWith("table-cell-")) for (const element of elements) {
-    if (element.kind !== "table-cell") continue;
-    const row = rows.get(element.line);
-    if (row) row.push(element.text);
-    else rows.set(element.line, [element.text]);
-  }
-  let target: (typeof elements)[number] | undefined;
-  for (const element of elements) {
-    if (element.id !== id && !element.id.startsWith(repeated)) continue;
-    if (sourceHash({ text: element.text, headings: element.headings, column: element.column, row: rows.get(element.line) }) !== hash) continue;
-    if (target) return; // Identical context cannot prove which source was selected.
-    target = element;
-  }
-  return target;
+  let rows: Map<number, string[]> | undefined;
+  return (source: string) => {
+    const match = sourcePattern.exec(source);
+    if (!match) return;
+    const [, id, hash] = match, repeated = `${id}-`, cell = id.startsWith("table-cell-");
+    if (cell && !rows) {
+      rows = new Map();
+      for (const element of elements) {
+        if (element.kind !== "table-cell") continue;
+        const row = rows.get(element.line);
+        if (row) row.push(element.text);
+        else rows.set(element.line, [element.text]);
+      }
+    }
+    let target: (typeof elements)[number] | undefined;
+    for (const element of elements) {
+      if (element.id !== id && !element.id.startsWith(repeated)) continue;
+      if (sourceHash({ text: element.text, headings: element.headings, column: element.column, row: cell ? rows!.get(element.line) : undefined }) !== hash) continue;
+      if (target) return; // Identical context cannot prove which source was selected.
+      target = element;
+    }
+    return target;
+  };
+}
+
+export function estudioSource(content: string, source: string) {
+  return estudioSources(content)(source);
 }
 
 export function estudioExam(sheet: EstudioSheet, grounded: (entry: Evidence) => boolean, marked: (entry: Evidence) => boolean,
-  labels: { value: string; consequence: string }): ExamItem[] {
-  const items: ExamItem[] = [];
+  labels: { value: string; consequence: string }): EstudioExamItem[] {
+  const items: EstudioExamItem[] = [];
   function add(id: string, cue: string, answer: string, evidence: readonly Evidence[], starred: boolean) {
     if (!fact(cue) || !fact(answer) || !evidence.length || !evidence.every(grounded)) return;
-    items.push({ id, cue, answer, kind: "cell", marked: starred || evidence.some(marked) });
+    items.push({ id, cue, answer, kind: "cell", marked: starred || evidence.some(marked), evidence });
   }
   sheet.vs.forEach((table, tableIndex) => table.rows.forEach((row, rowIndex) => row.cells.forEach((cell, column) => {
     add(`vs-${tableIndex}-${rowIndex}-${column}`, `${table.title} · ${row.label} · ${table.columns[column]}`, cell.text, cell.evidence, row.stars > 0);

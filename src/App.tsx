@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
+import { viewKeys } from "../shared/fold-personal.mjs";
 import { useDocuments } from "./useDocuments";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
@@ -44,6 +45,7 @@ import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
 import type { LiveTutor } from "./components/tutor-live";
+import { READ_DWELL, markRead } from "./components/fold/personal";
 import type { FlashcardPanel } from "./components/Flashcards";
 import type { SrsCard } from "./glass/srs-model";
 const Flashcards = lazy(() => import("./components/Flashcards"));
@@ -309,18 +311,36 @@ export default function App() {
   }
   const foldVisible = !!active && readingVisible && foldId === active.id && !cleanVisible;
   const foldScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
-  // The source line at the top of the page, so the fold opens where the reader was.
-  function editorTopLine() {
+  // The source line at `offset` px below the top of the page; at 0, the line the fold opens on.
+  function editorTopLine(offset = 0) {
     const handle = editor(), scroller = document.querySelector<HTMLElement>(foldScroller);
     if (!active || !handle || !scroller) return 1;
     let low = 1, high = active.content.split("\n").length, best = 1;
     while (low <= high) {
       const middle = (low + high) >> 1, top = handle.topOfLine(middle);
       if (top === null) break;
-      if (top <= scroller.scrollTop + 1) { best = middle; low = middle + 1; } else high = middle - 1;
+      if (top <= scroller.scrollTop + offset + 1) { best = middle; low = middle + 1; } else high = middle - 1;
     }
     return best;
   }
+  // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
+  const readMemory = active ? vaultRelative(session.folder, active.path) ?? active.id : null;
+  useEffect(() => {
+    if (!readMemory || foldVisible) return;
+    let timer = 0;
+    const settle = (event?: Event) => {
+      if (event && !(event.target instanceof Element && event.target.matches(foldScroller))) return;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
+        if (!scroller || !headings || document.hidden) return;
+        markRead(readMemory, viewKeys(headings, editorTopLine(), editorTopLine(scroller.clientHeight)));
+      }, READ_DWELL);
+    };
+    settle();
+    document.addEventListener("scroll", settle, true);
+    return () => { clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
+  }, [readMemory, foldVisible]);
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;
   useEffect(() => { if (!readingVisible && !(learningEnabled && !focus)) setFoldId(null); }, [readingVisible, learningEnabled, focus]);
