@@ -43,7 +43,6 @@ Energy transferred per unit mass.
 - Matching ignores case, respects word boundaries and prefers longer terms. Code is not a hover target.
 - Definitions and backlinks use the local Glass index, including external edits and deleted notes.
 
-
 ## Open as page
 
 The button writes a new Markdown note beside the source note. The source note is never edited.
