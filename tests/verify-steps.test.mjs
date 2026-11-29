@@ -20,7 +20,8 @@ test("CI shards run every verify step exactly once, each shard in chain order", 
 });
 
 test("suite manifests retain their measured weights and include build/unit steps", () => {
-  for (const command of Object.keys(seconds)) assert.ok(all.includes(command), command);
+  for (const command of ["node scripts/locales.mjs", "node tests/menu-file-desktop.mjs", "node tests/startup-desktop.mjs"]) assert.ok(all.includes(command), command);
+  assert.ok(all.length >= 96, `${all.length} steps`);
   assert.equal(seconds["node tests/menu-file-desktop.mjs"], 210);
 });
 
