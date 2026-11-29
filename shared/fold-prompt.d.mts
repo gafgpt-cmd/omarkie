@@ -32,3 +32,10 @@ export declare function anchorReply(reply: FoldReply, units: { elementId: string
 export declare function ladderReplyProblems(reply: unknown, units: readonly { elementId: string; kind: string; raw: string | null; sectionId?: string | null; text: string }[]): string[];
 /** Contract problems of an Estudio reply: schema, shape, and every quote word for word in a unit or table cell of the job. */
 export declare function estudioReplyProblems(reply: unknown, units: readonly { elementId: string; text: string; cells?: readonly { elementId: string; text: string }[] }[]): string[];
+
+export interface AskReply { why: string; dropped: string; quotes: string[] }
+export declare function askInstruction(request: { outLang: string }): string;
+export declare function askJob(request: Record<string, any>): Record<string, unknown>;
+export declare function askMessages(request: Record<string, any>): { role: "system" | "user"; content: string }[];
+export declare function askReplyObject(value: unknown): AskReply;
+export declare function parseAskReply(text: string): AskReply;

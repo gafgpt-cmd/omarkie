@@ -1,11 +1,13 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent, type FocusEvent as ReactFocusEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { Brain, GripVertical } from "lucide-react";
+import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import { keeps, keptPayload, markGroup, markPins, readChoice, redFlags, setKeep, stripGroups, type StripChoice } from "../../../shared/fold-strip.mjs";
 import { worthFolding } from "../../../shared/fold-text.mjs";
 import { foldTopic } from "../../../shared/fold-topic.mjs";
 import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin } from "../../../shared/fold-units.mjs";
+import { centroid, classifyGesture, gestureDefaults } from "../../../shared/glass-gestures.mjs";
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import { embedURL } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
@@ -16,6 +18,7 @@ import CompareSlider from "../CompareSlider";
 import type { LiveTutor } from "../tutor-live";
 import type { StudyMark } from "../learning-overlays";
 import { compareEditions } from "./edition";
+import { FoldAsk } from "./FoldAsk";
 import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
 import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldTarget } from "./drag";
@@ -43,7 +46,8 @@ const NOTICE_MS = 8000;
 // What the strip keeps, per note: `{ seen, keep }` with only the reader's overrides.
 const STRIP_STORE = "omarkie-fold-strip:";
 
-interface Peek { unit: FoldUnitView; host: HTMLElement; y: number }
+// One card under a line: its evidence (Enter) or the Tutor's why-this-line answer (? or a pen circle, OM-125).
+interface Peek { unit: FoldUnitView; host: HTMLElement; y: number; mode: "evidence" | "ask" }
 // Nueva edición: the picked earlier edition, its text once read, and the fold of what changed.
 interface EditionMode { source: EditionSource; old: string | null; status: EditionStatus }
 interface Lens { unit: FoldUnitView; x: number; y: number }
@@ -55,7 +59,7 @@ interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[]
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -64,6 +68,9 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   // The note's file name: the edition picker ranks look-alike names first.
   name: string;
   content: string;
+  // Vault-relative path when the note lives in the open folder; a model answer reads the saved file.
+  askNote: string | undefined;
+  saved: boolean;
   stop: FoldStop;
   setStop(stop: FoldStop): void;
   close(): void;
@@ -146,8 +153,9 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
   const topicShown = !short && STOPS[index] === "topic" && !scrubbing && !edition && !estudioShown;
   // A Topic card or map node opened at Key: the unit to land on and the viewport y it was clicked at.
   const landing = useRef<{ unit: string; top: number } | null>(null);
-  const latest = useRef({ index, start, leave, togglePeek, feed, hints });
-  latest.current = { index, start, leave, togglePeek, feed, hints };
+  const ink = useRef<SVGPolylineElement>(null);
+  const latest = useRef({ index, start, leave, togglePeek, openAsk, feed, hints });
+  latest.current = { index, start, leave, togglePeek, openAsk, feed, hints };
   const setPeek = (next: Peek | null) => { peekRef.current = next; setPeekState(next); };
   // The last build's rendered HTML: a rebuild for new pins re-renders only the units they changed.
   const rendered = useRef<ReadonlyMap<string, string>>(undefined);
@@ -324,11 +332,12 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
   }, [short, estudioShown, setStop]);
-  // Rayos X: hold Alt (pointer line, else the focused line) or press-and-hold the pen.
+  // Rayos X: hold Alt (pointer line, else the focused line) or press-and-hold the pen. A pen circle round a line asks the Tutor why it is there.
   useEffect(() => {
     const element = scroller.current!;
     let pointer: { x: number; y: number } | null = null, alt = false, suppressed = false;
     let pen: { id: number; x: number; y: number; timer: number; on: boolean } | null = null;
+    let stroke: { id: number; points: [number, number][]; inking: boolean } | null = null;
     const at = (x: number, y: number): Lens | null => {
       const unit = engine.current?.unitOf(document.elementFromPoint(x, y));
       return unit ? { unit, x, y } : null;
@@ -353,9 +362,21 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
     const cancelPen = () => { if (!pen) return; clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
     const blur = () => { alt = false; cancelPen(); update(); };
+    // The pen's trail, drawn once it leaves the hold slop; the page selection it would make is dropped.
+    const trace = (event: PointerEvent, current: NonNullable<typeof stroke>) => {
+      const points = current.points, last = points[points.length - 1];
+      if (Math.hypot(event.clientX - last[0], event.clientY - last[1]) < 2) return;
+      points.push([event.clientX, event.clientY]);
+      if (!current.inking && Math.hypot(event.clientX - points[0][0], event.clientY - points[0][1]) <= HOLD_SLOP) return;
+      current.inking = true;
+      getSelection()?.removeAllRanges();
+      const box = section.current!.getBoundingClientRect();
+      ink.current?.setAttribute("points", points.map(([x, y]) => `${Math.round(x - box.left)},${Math.round(y - box.top)}`).join(" "));
+    };
     const move = (event: PointerEvent) => {
       const box = element.getBoundingClientRect();
       pointer = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom ? { x: event.clientX, y: event.clientY } : null;
+      if (stroke?.id === event.pointerId && !pen?.on) trace(event, stroke);
       if (pen && event.pointerId === pen.id) {
         if (!pen.on) { if (Math.hypot(event.clientX - pen.x, event.clientY - pen.y) > HOLD_SLOP) cancelPen(); return; }
         event.preventDefault();
@@ -364,13 +385,31 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
       if (alt || pen?.on) update();
     };
     const press = (event: PointerEvent) => {
-      if (event.pointerType !== "pen" || event.button !== 0 || !engine.current?.unitOf(event.target as Element)) return;
+      if (event.pointerType !== "pen" || event.button !== 0 || (event.target as Element).closest(".fold-peek")) return;
+      stroke = { id: event.pointerId, points: [[event.clientX, event.clientY]], inking: false };
+      if (!engine.current?.unitOf(event.target as Element)) return;
       cancelPen();
       const hold = { id: event.pointerId, x: event.clientX, y: event.clientY, on: false, timer: 0 };
       hold.timer = window.setTimeout(() => { hold.on = true; getSelection()?.removeAllRanges(); update(); }, HOLD_MS);
       pen = hold;
     };
-    const release = (event: PointerEvent) => { if (pen?.id === event.pointerId) cancelPen(); };
+    const release = (event: PointerEvent) => {
+      const held = pen?.id === event.pointerId && pen.on;
+      if (pen?.id === event.pointerId) cancelPen();
+      const done = stroke?.id === event.pointerId ? stroke : null;
+      if (!done) return;
+      stroke = null;
+      ink.current?.removeAttribute("points");
+      if (held || event.type !== "pointerup" || !done.inking) return;
+      // Same recogniser and confidence bar as Glass smart ink (G17): a loose loop or a scribble asks nothing.
+      const gesture = classifyGesture(done.points);
+      if (gesture.kind !== "circle" || gesture.confidence < gestureDefaults.confident) return;
+      const centre = centroid(done.points), view = engine.current;
+      const unit = view?.unitOf(document.elementFromPoint(centre.x, centre.y)) ?? view?.unitOf(document.elementFromPoint(done.points[0][0], done.points[0][1]));
+      if (!unit || unit.root.classList.contains("fold-off")) return;
+      getSelection()?.removeAllRanges();
+      latest.current.openAsk(unit);
+    };
     const click = (event: MouseEvent) => {
       if (!event.altKey) return;
       const unit = engine.current?.unitOf(event.target as Element);
@@ -391,6 +430,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     element.addEventListener("scroll", scroll, { passive: true });
     return () => {
       cancelPen();
+      stroke = null;
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", blur);
@@ -448,6 +488,14 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     for (let line = lens.unit.unit.line; line <= lens.unit.unit.endLine; line++) found.push(...feed.study.get(line) ?? []);
     return found;
   }, [lens, feed.study]);
+  // The Tutor's local answer for the asked line at the stop it shows; recomputed when the stop changes.
+  const ask = useMemo(() => {
+    const view = engine.current;
+    if (peek?.mode !== "ask" || !view) return null;
+    const at = view.units.indexOf(peek.unit), stop = STOPS[view.stopOf(peek.unit)];
+    return { answer: foldLineAnswer(ladder, at, stop), shown: ladder.byUnit[at].stops[stop] ?? "" };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peek, index, ladder]);
   function pick(next: number) {
     if (short && !edition) return;
     setHint(false);
@@ -515,16 +563,28 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     next?.focus({ preventScroll: true });
     next?.scrollIntoView({ block: "nearest" });
   }
-  // One peek at a time, under its line. Never touches the stop.
-  function togglePeek(unit: FoldUnitView) {
+  // One card at a time, under its line. Never touches the stop. The other mode on the same line swaps the card in place.
+  function togglePeek(unit: FoldUnitView, mode: Peek["mode"] = "evidence") {
     const view = engine.current, open = peekRef.current;
     if (!view) return;
+    if (open?.unit === unit && open.mode !== mode) {
+      // The button that swapped the card goes with it; focus returns to the line so Esc and `?` still reach the view.
+      const inside = open.host.contains(document.activeElement);
+      view.reflow(() => flushSync(() => setPeek({ ...open, mode })));
+      if (inside) unit.root.focus({ preventScroll: true });
+      return;
+    }
     if (open) closePeek(open.unit === unit);
     if (open?.unit === unit) return;
     const host = document.createElement("div");
     host.className = "fold-peek";
     const y = unit.root.getBoundingClientRect().top;
-    view.reflow(() => { unit.root.append(host); view.peek = host; flushSync(() => setPeek({ unit, host, y })); });
+    view.reflow(() => { unit.root.append(host); view.peek = host; flushSync(() => setPeek({ unit, host, y, mode })); });
+  }
+  // A pen circle opens the answer; circling the same line again keeps it open.
+  function openAsk(unit: FoldUnitView) {
+    const open = peekRef.current;
+    if (open?.unit !== unit || open.mode !== "ask") togglePeek(unit, "ask");
   }
   // Closing puts the line back at the y it had when the peek opened.
   function closePeek(restore: boolean) {
@@ -749,6 +809,7 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     else if (key === "Enter" && !event.shiftKey && unit && target === unit.root) togglePeek(unit);
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut) selectLine(unit);
     else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
+    else if (key === "?" && !estudioShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
     else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle])")) toggleCut();
     else if (key === "[") pick(estudioShown ? localLast : Math.max(0, index - 1));
     else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), index + 1));
@@ -778,8 +839,12 @@ export default function FoldView({ id, title, name, memory, content, stop, setSt
     </div>
     {edition && <FoldEdition status={edition.status} name={edition.source.name} documentId={id} stop={STOPS[index]} marks={feed.marks} reveal={reveal} leave={leaveEdition} />}
     {choosing && editions && <EditionPicker sources={editions} current={name} pick={source => void chooseEdition(source)} close={closePicker} />}
-    {peek && engine.current && createPortal(<FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line}
-      open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} />, peek.host)}
+    {peek && engine.current && createPortal(peek.mode === "ask" && ask
+      ? <FoldAsk key={`${ask.answer.elementId}:${ask.answer.stop}`} answer={ask.answer} shown={ask.shown} note={askNote} saved={saved}
+          open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} />
+      : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line}
+          open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} ask={() => togglePeek(peek.unit, "ask")} />, peek.host)}
+    <svg className="fold-ink" aria-hidden="true"><polyline ref={ink} /></svg>
     {lens && engine.current && section.current && <FoldLens frame={section.current} root={lens.unit.root} html={engine.current.source(lens.unit)} marks={lensMarks} x={lens.x} y={lens.y} />}
     {cut && <CompareSlider overlay value={cutValue} direction="horizontal" before={t("Full")} after={level}
       label={t("Divider between Full and {{level}}", { level })} valueText={value => t("{{percent}}% shows Full", { percent: value })}

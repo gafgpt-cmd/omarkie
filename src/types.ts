@@ -2,6 +2,7 @@ import type { ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import type { TutorVerb } from "./components/tutor-verbs";
 import type { FoldEgress, SlotRoute } from "../shared/fold-route.mjs";
 import type { Fold, LevelId, Slot } from "../shared/fold-format.mjs";
+import type { GroundedAsk } from "../shared/fold-ask.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -115,6 +116,8 @@ export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; a
 export interface FoldState { noteId: string | null; fold: Fold | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView }
 export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; [field: string]: unknown };
 export interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; visible?: string; outLang?: string }
+export interface FoldAskRequest { id: string; note: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
+export interface FoldAskResult { route: FoldRouteView; answer: GroundedAsk }
 export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (
   { type: "receipt"; id: string; owner: string | null; status: TutorReceipt } |
@@ -149,6 +152,7 @@ export interface Host {
   chooseBackground(): Promise<import("./background").BackgroundAsset | null>;
   clearBackground(): Promise<unknown>;
   foldGet?(request: { note: string; slot?: "ladder" | "estudio" }): Promise<FoldState>;
+  foldAsk?(request: FoldAskRequest | { id: string; action: "cancel" }): Promise<FoldAskResult | { cancelled: boolean }>;
   foldRun?(request: FoldRunRequest): Promise<{ runId: string; noteId: string; outLang: string; route: FoldRouteView }>;
   foldCancel?(request: { noteId: string; slot?: "ladder" | "estudio" }): Promise<{ cancelled: boolean }>;
   onFoldProgress?(callback: (event: FoldProgress) => void): () => void;

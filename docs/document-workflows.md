@@ -111,6 +111,12 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
   - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
+  - Ask the fold (OM-125): `?` on the focused line, a pen circle around a line, or **Why this line?** on the evidence peek. `?` again or `Esc` closes.
+    - Tutor card, labelled **Local · fold rules, no model**: the rule that kept the line, kept and dropped sentences quoted verbatim with their source line, lines it stands for (Takeaway, Topic).
+    - **Meaning dropped**: negations, conditions, numbers, scope the OM-109 checker finds in the dropped text. Runs off the main thread.
+    - **Ask {model}** only on a ready Ladder route (Preferences → Fold); names the destination first. Never automatic. Cancel drops it.
+    - Model answer labelled **AI · route**; quotes not found in the note are left out and counted. Local route, unsaved note or no vault: local answer only, with the reason.
+    - Agent route: the question arrives as an `ask` job in `omarkie-axi fold poll`; reply `{why, dropped, quotes}`.
   - **Corte** (`C` or bar button): divider over the page. Left = Full, right = current stop; dropped words tinted. Drag or `←` `→` `Home` `End` move it.
   - Drag the level bar or `Ctrl`+wheel to scrub between stops; release settles on the nearest. `Ctrl`+wheel over one unit folds only that unit.
   - Topic shows **Cards** or **Map** (toggle remembered): each section's lead line, author words only; tables, code, formulas and images as chips. Click or `Enter` opens that line at Key, at the same height. Cards: arrows move by card and row. Map: `↑` `↓` walk, `←` parent, `→` first child.

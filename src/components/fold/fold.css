@@ -238,6 +238,41 @@
 .fold-peek-open { padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; cursor: pointer; }
 .fold-peek-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-peek-open kbd { color: var(--muted); font: inherit; }
+.fold-peek-meta > span:first-child { flex: 1 1 auto; }
+
+/* Pregunta al pliegue (OM-125): the Tutor's answer. Author words are quoted; the local answer and any AI answer carry their own label. */
+.fold-ask-card { animation: fold-ask-in 120ms ease-out; font-size: 14px; }
+@keyframes fold-ask-in { from { opacity: 0; } }
+.fold-ask-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.fold-ask-title { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.fold-ask-title svg { color: var(--accent); }
+.fold-ask-label { padding: 1px 8px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: 11px; }
+.fold-ask-label[data-by="model"] { border-color: var(--accent); color: var(--accent); }
+.fold-ask-card h4 { margin: 10px 0 2px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.fold-ask-card p { margin: 2px 0; }
+.fold-ask-card q { color: var(--ink); overflow-wrap: anywhere; }
+.fold-ask-quote { margin: 4px 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--border); }
+/* The card sits inside .rich-document; these beat its list padding and li + li margins. */
+.fold-ask-card :is(.fold-ask-list, .fold-ask-chips) { margin: 2px 0; padding: 0; list-style: none; }
+.fold-ask-card .fold-ask-list li { margin: 2px 0; }
+/* Long quotes clamp at three lines so the card stays short; Open in editor shows the rest. */
+.fold-ask-list li, .fold-ask-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.fold-ask-line { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.fold-ask-muted { color: var(--muted); }
+.fold-ask-error { color: var(--error, #b3261e); }
+.fold-ask-card .fold-ask-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.fold-ask-card .fold-ask-chips li { margin: 0; padding: 1px 8px; border: 1px solid var(--warning, #b7791f); border-radius: 999px; color: var(--ink); font-size: 12px; }
+/* Holds the chips' line while the worker checks, so the card does not jump when they land. */
+.fold-ask-wait { min-height: 22px; }
+.fold-ask-chips span { color: var(--muted); }
+/* The route arrives a moment after the card; the reserved line keeps the card from growing under the reader. */
+.fold-ask-model { margin-top: 8px; min-height: 22px; }
+.fold-ask-ai { margin-top: 4px; padding: 6px 8px; border: 1px dashed var(--accent); border-radius: 6px; }
+.fold-ask-ai > p { font-style: italic; }
+/* The pen's trail while it circles a line; it never takes a pointer. */
+.fold-ink { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fold-ink polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
+@media (prefers-reduced-motion: reduce) { .fold-ask-card { animation: none; } }
 
 /* Rayos X: inside a circle, paper behind the source laid where the line is; nothing under it moves. */
 .fold-lens { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
