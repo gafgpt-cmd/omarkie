@@ -90,7 +90,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
         <span>{t("New edition")}</span><small aria-hidden="true">E</small>
       </button>
-      {exportFold && <button type="button" className="fold-stop fold-play fold-export" disabled={exportFold.disabled}
+      {exportFold && <button type="button" className="fold-stop fold-export" disabled={exportFold.disabled}
         aria-label={t("Export {{level}} as Markdown", { level: label })} title={t("Export {{level}} as Markdown", { level: label })} onClick={exportFold.run}>
         <Download size={16} aria-hidden="true" />
       </button>}
