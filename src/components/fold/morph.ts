@@ -5,6 +5,12 @@ import { STOPS } from "./stops";
 
 export const GLIDE_MS = 180;
 const FADE_MS = 120;
+// Two screens either side are near: they lay out fully, so motion there is never clipped.
+const NEAR_SCREENS = 2;
+// Layout spent per frame on units arriving in the near band from off screen.
+const ARRIVE_MS = 6;
+// A window that never renders (hidden) runs no frames: deferred work then waits this long at most.
+const FRAME_FALLBACK_MS = 50;
 // Elements that are one token: their text is not the author's running prose, or not text at all.
 const ATOM = "img,video,iframe,code,.mathjax-node";
 const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,blockquote,tr,dt,dd,figure,pre,aside,details";
@@ -18,9 +24,16 @@ type Point = readonly [number, number];
 // Mark riders: chips and ink that sit on a unit's margins. `capture` reads where marks are before a commit,
 // `paint` lays the riders out for the committed stops and says which new rider glides out of which point.
 export interface Riders { capture(): void; paint(): Map<HTMLElement, Point> }
-interface Segment { from: number; to: number; moves: Move[]; fades: HTMLElement[]; offset: number }
+interface Segment { from: number; to: number; moves: Move[]; fades: HTMLElement[]; offset: number; live: boolean }
 // Corte geometry for one near unit: dropped tokens by centre x, dropped raw blocks by left edge (scroller-relative).
 interface CutGeometry { tokens: HTMLElement[]; centres: Float64Array; gone: Uint8Array; blocks: HTMLElement[]; lefts: Float64Array }
+
+// Runs once at the next frame, before it paints, or after FRAME_FALLBACK_MS if none comes. Returns a cancel.
+function nextFrame(run: () => void) {
+  const frame = requestAnimationFrame(() => { clearTimeout(timer); run(); });
+  const timer = setTimeout(() => { cancelAnimationFrame(frame); run(); }, FRAME_FALLBACK_MS);
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+}
 
 const atomKey = (element: Element) => element.matches(".mathjax-node") ? `math:${(element as HTMLElement).dataset.tex ?? ""}`
   : element instanceof HTMLImageElement ? `img:${element.getAttribute("src") ?? ""}` : `${element.localName}:${element.textContent ?? ""}`;
@@ -172,9 +185,14 @@ export class FoldEngine {
   riders: Riders | null = null;
   private overrides = new Map<FoldUnitView, number>();
   private segment: Segment | null = null;
+  private stepping: (() => void) | null = null;
+  private landing: (() => void) | null = null;
   private observer: IntersectionObserver;
   private byRoot = new Map<Element, FoldUnitView>();
   private nearUnits = new Set<FoldUnitView>();
+  // Off-screen units the band reached, by distance from the viewport, waiting for their layout frame.
+  private arriving = new Map<FoldUnitView, number>();
+  private arrivals: (() => void) | null = null;
   private sources = new Map<FoldUnitView, string>();
   private cutX = 0;
   private cuts = new Map<FoldUnitView, CutGeometry>();
@@ -183,19 +201,39 @@ export class FoldEngine {
     this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     for (const unit of this.units) this.byRoot.set(unit.root, unit);
-    // Two screens either side are near: they lay out fully, so motion there is never clipped.
     this.observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        entry.target.classList.toggle("fold-near", entry.isIntersecting);
         const unit = this.byRoot.get(entry.target);
         if (!unit) continue;
-        if (!entry.isIntersecting) { this.nearUnits.delete(unit); continue; }
-        this.nearUnits.add(unit);
-        if (this.cutting) this.cutUnit(unit);
+        if (!entry.isIntersecting) { this.arriving.delete(unit); unit.root.classList.remove("fold-near"); this.nearUnits.delete(unit); continue; }
+        // A commit that shrinks the page pulls many units in at once: on screen they lay out now, farther ones a few per frame.
+        const band = entry.rootBounds!, screen = band.height / (1 + 2 * NEAR_SCREENS), top = band.top + NEAR_SCREENS * screen, rect = entry.boundingClientRect;
+        const gap = Math.max(top - rect.bottom, rect.top - top - screen, 0);
+        if (gap <= screen / 4) this.arrive(unit); else this.arriving.set(unit, gap);
       }
-    }, { root: scroller, rootMargin: "200% 0px" });
+      if (this.arriving.size && !this.arrivals) this.arrivals = nextFrame(this.layArrivals);
+    }, { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
     for (const unit of this.units) this.observer.observe(unit.root);
   }
+
+  private arrive(unit: FoldUnitView) {
+    unit.root.classList.add("fold-near");
+    this.nearUnits.add(unit);
+    if (this.cutting) this.cutUnit(unit);
+  }
+
+  // Nearest first; each unit's layout is forced here so the frame's share stays measured.
+  private layArrivals = () => {
+    this.arrivals = null;
+    const start = performance.now();
+    for (const [unit] of [...this.arriving].sort((a, b) => a[1] - b[1])) {
+      if (performance.now() - start > ARRIVE_MS) break;
+      this.arriving.delete(unit);
+      this.arrive(unit);
+      void unit.root.offsetHeight;
+    }
+    if (this.arriving.size) this.arrivals = nextFrame(this.layArrivals);
+  };
 
   stopOf(unit: FoldUnitView) { return this.overrides.get(unit) ?? this.stop; }
 
@@ -258,14 +296,16 @@ export class FoldEngine {
   // A new element fades in, or glides out of its origin (a chip leaving the words it stands for).
   private glide(before: Map<HTMLElement, Point>, after: HTMLElement[], origins?: Map<HTMLElement, Point>) {
     if (reducedMotion()) { this.container.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: FADE_MS }); return; }
-    for (const element of after) {
-      const was = before.get(element) ?? origins?.get(element);
-      if (!was) { element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE_MS, easing: "ease-out" }); continue; }
-      const rect = element.getBoundingClientRect(), dx = was[0] - rect.left, dy = was[1] - rect.top;
+    // Read every landing spot before the first animate: each animation dirties style, so interleaving forces a layout per element.
+    const landed = after.map(element => before.has(element) || origins?.has(element) ? element.getBoundingClientRect() : null);
+    after.forEach((element, at) => {
+      const was = before.get(element) ?? origins?.get(element), rect = landed[at];
+      if (!was || !rect) { element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE_MS, easing: "ease-out" }); return; }
+      const dx = was[0] - rect.left, dy = was[1] - rect.top;
       const fade = !before.has(element);
       if (fade || Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) element.animate([{ transform: `translate(${dx}px, ${dy}px)`, ...(fade ? { opacity: 0 } : {}) },
         { transform: "none", ...(fade ? { opacity: 1 } : {}) }], { duration: GLIDE_MS, easing: "ease-out" });
-    }
+    });
   }
 
   // Open straight at a stop, no motion.
@@ -295,25 +335,38 @@ export class FoldEngine {
 
   // A continuous slider value: survivors sit part way between the two stops, dropped words fade.
   scrub(value: number) {
-    const start = performance.now(), { from, to, fraction } = scrubSegment(value, STOPS.length);
+    const start = performance.now(), { from, fraction } = scrubSegment(value, STOPS.length);
     this.value = value;
     if (this.cutting) return;
     if (reducedMotion()) { const stop = nearestStop(value, STOPS.length); if (stop !== this.stop) this.switchTo(stop); return; }
-    if (this.segment?.from !== from) {
-      this.endSegment();
-      if (this.stop !== from || this.overrides.size) this.keepAnchor(from);
-      this.segment = this.prepare(from, to);
-    }
+    if (this.segment?.from === from && this.segment.live) this.show(fraction);
+    else if (!this.stepping) this.stepping = nextFrame(this.step);
+    // Each scrub frame's own cost, read by the frame-budget test.
+    this.container.dataset.scrubMs = (performance.now() - start).toFixed(2);
+  }
+
+  // A new segment costs three layout passes: crossing a stop commits the page, the segment measures both layouts,
+  // its first transforms restyle every piece. One per frame, so a drag never stacks them into one long task.
+  private step = () => {
+    this.stepping = null;
+    const { from, to, fraction } = scrubSegment(this.value, STOPS.length);
+    if (this.segment?.from === from) { this.segment.live = true; this.show(fraction); return; }
+    this.endSegment();
+    if (this.stop !== from || this.overrides.size) this.keepAnchor(from);
+    else this.segment = this.prepare(from, to);
+    this.stepping = nextFrame(this.step);
+  };
+
+  private show(fraction: number) {
     const { moves, fades } = this.segment!;
     for (const { element, dx, dy } of moves) element.style.transform = `translate(${dx * fraction}px, ${dy * fraction}px)`;
     for (const element of fades) element.style.opacity = String(1 - fraction);
-    // Each scrub frame's own cost, read by the frame-budget test.
-    this.container.dataset.scrubMs = (performance.now() - start).toFixed(2);
   }
 
   // Let go of a scrub: settle on the nearest stop, gliding from where the words are now.
   release() {
     const target = nearestStop(this.value, STOPS.length);
+    this.land();
     if (!this.segment || this.cutting) { this.switchTo(target); return target; }
     const near = this.near(), before = this.measure(this.pieces(near));
     const anchor = this.anchor(near, () => this.stop, () => target), anchorTop = anchor?.root.getBoundingClientRect().top;
@@ -358,10 +411,12 @@ export class FoldEngine {
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) moves.push({ element, dx, dy });
     }
     for (const unit of near) applyStop(unit, from);
-    return { from, to, moves, fades, offset };
+    return { from, to, moves, fades, offset, live: false };
   }
 
   private endSegment() {
+    this.land();
+    if (this.stepping) { this.stepping(); this.stepping = null; }
     if (!this.segment) return;
     for (const { element } of this.segment.moves) element.style.transform = "";
     for (const element of this.segment.fades) element.style.opacity = "";
@@ -391,11 +446,20 @@ export class FoldEngine {
   }
 
   // A layout change outside the stops (a peek opening): what moves glides, the change itself fades in.
+  // The glide reads the new layout in the next frame, before it paints: the change commits in a short task of its own.
   reflow(change: () => void) {
     this.endSegment();
     const near = this.near(), before = this.measure(this.pieces(near));
     change();
-    this.glide(before, this.pieces(this.near()));
+    const cancel = nextFrame(() => this.land());
+    this.landing = () => { cancel(); this.glide(before, this.pieces(this.near())); };
+  }
+
+  // Start a reflow glide still waiting for its frame: whatever measures next sees the words where they were.
+  private land() {
+    const landing = this.landing;
+    this.landing = null;
+    landing?.();
   }
 
   // Corte: the page lays out at Full; words the current stop drops are marked and either side of the divider shows or hides them.
@@ -458,7 +522,7 @@ export class FoldEngine {
     for (let i = 0; i < blocks.length; i++) blocks[i].style.setProperty("--cut-local", `${x - lefts[i]}px`);
   }
 
-  dispose() { this.endSegment(); this.observer.disconnect(); }
+  dispose() { this.endSegment(); this.observer.disconnect(); this.arrivals?.(); }
 }
 
 // Mark what `stop` drops from a unit laid out at Full. Table rows go one by one; any other changed raw block goes whole.

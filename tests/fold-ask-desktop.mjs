@@ -66,10 +66,13 @@ try {
     }).observe(document.body, { childList: true, subtree: true });
   });
   await page.keyboard.press("?");
+  // A failed expect poll snapshots the page's whole aria tree (tens of ms per retry): inside the trace the gate waits
+  // with waitForFunction, and the role checks follow it.
+  await page.waitForFunction(() => document.querySelector(".fold-ask-card .fold-ask-chips")?.textContent.includes("100"), null, { timeout: 15_000 });
+  const probe = await page.evaluate(() => window.__askProbe), { longTasks } = await readWork(page);
   const ask = card(page, t);
   await expect(ask).toBeVisible();
-  await expect(ask.locator(".fold-ask-chips")).toContainText("100", { timeout: 15_000 });
-  const probe = await page.evaluate(() => window.__askProbe), { longTasks } = await readWork(page);
+  await expect(ask.locator(".fold-ask-chips")).toContainText("100");
   const commit = probe.card - probe.down, over = longTasks.filter(task => task.cpu > budget);
   console.log(`ask card: ${commit.toFixed(1)} ms to commit; slowest task ${Math.max(0, ...longTasks.map(task => task.cpu)).toFixed(0)} ms CPU of ${longTasks.length}`);
   assert.ok(probe.down > 0 && commit < budget, `card took ${commit.toFixed(1)} ms (budget ${budget} ms)`);

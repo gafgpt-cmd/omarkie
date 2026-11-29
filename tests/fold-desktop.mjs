@@ -64,7 +64,10 @@ export async function closeFold(page) {
   await page.keyboard.press("Escape");
 }
 export async function settle(page) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
+  // A reflow glides in the frame after its change (a hidden window, with no frames, a moment later): wait for that, then
+  // for every animation.
+  await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(resolve); setTimeout(resolve, 100); })
+    .then(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))));
 }
 // Units on screen lay out fully once the observer marks them near; measure layout after that.
 export async function laidOut(page) {
