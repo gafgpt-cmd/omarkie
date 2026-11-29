@@ -58,6 +58,12 @@ async function resize(app, page, width) {
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
 }
 
+// A restart or reload brings the saved glass back once its state is read and the page has its context; a G pressed
+// before the layer mounts turns it off. The saved state, not the page, says whether G is needed.
+async function glassOn(page) {
+  if (!await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true)) await page.keyboard.press("g");
+}
+
 async function openGlass(page, app) {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 30_000 });
@@ -71,7 +77,7 @@ async function openGlass(page, app) {
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await glassOn(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   return rich;
@@ -95,7 +101,7 @@ async function reload(page, app, width, theme) {
     await page.keyboard.press("Escape");
   }
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await glassOn(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 });
   await expect(page.locator(".glass-image").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => [...document.querySelectorAll(".glass-image img, [data-glass-image-paint]")].every(img => img.complete), null, { timeout: 20_000 });
