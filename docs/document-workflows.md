@@ -132,6 +132,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Hover a fact, table cell or flow arrow for the quote. Click or `Enter` unfolds it; `Shift+Enter` opens the source. Coloured dots are projected Glass marks.
     - Tarjetas preview the questions and answers. Nothing is added to the card queue.
     - Cached sheets open offline. Short notes show **Too short to fold**.
+  - **Export [stop] as Markdown** in the Fold bar: saves the current stop to a new file. Uses the saved note, not the personal marks or temporary peeks. Estudio includes cached facts, source quotes and Mermaid flows; no model call.
+  - CLI: `omarkie-axi fold show --note <note.md> --stop <stop> --full` reads the same stop. `omarkie-axi export --mode fold --note <note.md> --stop <stop> --out <file.md>` saves it. Stops: `full`, `brief`, `key`, `takeaway`, `topic`, `estudio`. Relative links point back to the original files.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
 - Back up `.omarkie` with the vault. Image bytes live in `.omarkie/scraps/`; image placements and other study items live in `.omarkie/store.jsonl`.

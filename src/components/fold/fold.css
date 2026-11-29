@@ -323,8 +323,10 @@
 .fold-cut-toggle[aria-pressed="true"], .fold-edition-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); }
 .fold-cut-toggle:focus-visible, .fold-edition-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-cut-toggle:disabled, .fold-edition-toggle:disabled { opacity: 0.55; cursor: default; }
-.fold-play { border: 0; background: none; font: inherit; cursor: pointer; }
-.fold-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-play, .fold-export { border: 0; background: none; font: inherit; cursor: pointer; }
+.fold-play:focus-visible, .fold-export:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-export { place-items: center; }
+.fold-export:disabled { opacity: 0.55; cursor: default; }
 .fold-play[data-playing] { color: var(--accent); }
 .fold-bar[data-disabled] .fold-track { cursor: default; opacity: 0.45; }
 .fold-bar[data-disabled] .fold-stop[data-current] { background: none; color: var(--muted); }

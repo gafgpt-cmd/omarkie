@@ -6,6 +6,14 @@ import os from "node:os";
 import path from "node:path";
 import { glassFileName, replayJournalText, replayNotesText, sanitizeTitle, visibleMagnets, glassVersion } from "../shared/glass-core.mjs";
 import { buildMarkdownExport, glassExportModes, glassExportTargets } from "../shared/glass-export.mjs";
+import { estudioMarkdown, topicMarkdown } from "../shared/fold-export.mjs";
+import { isLevelId } from "../shared/fold-format.mjs";
+import { foldVersions } from "../shared/fold-prompt.mjs";
+import { redFlags } from "../shared/fold-strip.mjs";
+import { worthFolding } from "../shared/fold-text.mjs";
+import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
+import { references } from "../shared/references.mjs";
+import { readCachedFold } from "./fold-service.mjs";
 
 const markdown = /\.(?:md|markdown|mdown)$/i;
 const missing = error => { if (error.code !== "ENOENT") throw error; return null; };
@@ -215,13 +223,121 @@ function bundleNotePath(root, note) {
   return { note: segments.join("/"), file };
 }
 
-// mode: page | flat | handout | cheatsheet | bundle. out is a .md file, or a folder for bundle.
-export async function exportGlassNote({ root, note, mode = "flat", out, target = "github", order = [], now = new Date(), appData }) {
-  if (!glassExportModes.includes(mode)) throw new Error("Unknown Glass export mode.");
+const foldError = (code, message, hint) => Object.assign(new Error(message), { code, hint });
+
+const absoluteLink = /^(?:[a-z][a-z\d+.-]*:|[/\\])/i;
+const escapeAmpersands = value => value.replaceAll("&", "&amp;");
+const linkPath = value => (value.split(path.sep).map(encodeURIComponent).join("/") || ".")
+  .replaceAll("(", "%28").replaceAll(")", "%29");
+
+// Fold drops reference definitions at shorter stops. Inline their uses before reducing the note.
+// When saving elsewhere, relocate against filesystem paths, not the embed's vault.
+function foldLinks(text, move) {
+  if (!move && !text.includes("]:")) return text;
+  const edits = [];
+  for (const ref of references(text).references) {
+    if (ref.wiki) {
+      if (!move) continue;
+      const [, prefix, value] = /^(!?\[\[\s*)([^\]|#]*)/.exec(ref.source);
+      const target = value.trimEnd();
+      if (!target.includes("/") || absoluteLink.test(target)) continue;
+      const start = ref.from + prefix.length;
+      edits.push([start, start + target.length, path.relative(move.to, path.join(move.from, target)).split(path.sep).join("/")]);
+      continue;
+    }
+    if (!ref.destinationRange || (!move && !ref.referenceStyle)) continue;
+    let href = ref.target;
+    if (move) {
+      const boundary = href.search(/[?#]/);
+      const file = boundary < 0 ? href : href.slice(0, boundary);
+      if (!file || absoluteLink.test(file)) continue;
+      let decoded;
+      try { decoded = decodeURIComponent(file); } catch { continue; }
+      href = linkPath(path.relative(move.to, path.join(move.from, decoded))) + (boundary < 0 ? "" : href.slice(boundary));
+    }
+    const title = ref.referenceStyle && ref.title
+      ? ` "${escapeAmpersands(ref.title).replace(/["\\]/g, "\\$&").replace(/\|/g, value => ref.table ? "\\|" : value)}"`
+      : "";
+    const destination = escapeAmpersands(href);
+    const [from, to] = ref.destinationRange;
+    edits.push([ref.from + from, ref.from + to, ref.referenceStyle ? `(<${destination}>${title})` : destination]);
+  }
+  if (!edits.length) return text;
+  let at = 0;
+  const parts = [];
+  for (const [from, to, replacement] of edits.sort((a, b) => a[0] - b[0])) {
+    parts.push(text.slice(at, from), replacement);
+    at = to;
+  }
+  return parts.join("") + text.slice(at);
+}
+
+async function foldMarkdown(root, note, source, stop, appData) {
+  let decoded;
+  try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(source); }
+  catch { throw new Error("This note is not UTF-8; export leaves it untouched."); }
+  if (stop === "full") return { by: "author", markdown: decoded };
+  if (stop !== "estudio") decoded = foldLinks(decoded);
+  const units = extractUnits(decoded);
+  const ladder = foldDocumentLadder(decoded, { units, pins: redFlags(units) });
+  if (!worthFolding(decoded, ladder.stops.topic.text)) {
+    throw foldError("FOLD_TOO_SHORT", "Too short to fold.", "Use --stop full.");
+  }
+  const title = path.basename(note).replace(markdown, "");
+  if (stop === "topic") return { by: "author", markdown: topicMarkdown(title, ladder) };
+  if (stop !== "estudio") return { by: "author", markdown: `${ladder.stops[stop].text.trimEnd()}\n` };
+  const store = await glassStore(root, { appData });
+  const record = await noteRecord(store.notes, note);
+  const { fold, stale } = await readCachedFold({ storeDir: store.directory, noteId: record?.id ?? null, slot: stop, units, versions: foldVersions });
+  if (!fold?.estudio?.checks.lines) {
+    throw foldError("FOLD_NO_ESTUDIO", "No cached Estudio facts for this note.", "Write the study sheet in Omarkie first.");
+  }
+  return { by: "model", markdown: estudioMarkdown(title, fold, stale > 0) };
+}
+
+export async function showFoldNote({ root, note, stop, appData }) {
+  if (!isLevelId(stop)) throw new Error("Unknown fold stop.");
+  root = await realpath(root);
+  const resolved = await resolveNote(root, note);
+  return { note: resolved.note, stop, ...await foldMarkdown(root, resolved.note, await readFile(resolved.file), stop, appData) };
+}
+
+async function exportFoldNote(root, resolved, source, stop, out, appData) {
+  if (!isLevelId(stop)) throw new Error("Unknown fold stop.");
+  const requested = path.resolve(markdown.test(out) ? out : `${out}.md`);
+  const parent = await realpath(path.dirname(requested));
+  const destination = path.join(parent, path.basename(requested));
+  const { directory } = await glassStore(root, { appData });
+  for (const store of new Set([path.join(root, ".omarkie"), directory])) {
+    const actual = await realpath(store).catch(missing) ?? store;
+    const relative = path.relative(actual, destination);
+    if (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+      throw new Error("An export cannot write inside the glass store.");
+    }
+  }
+  const view = await foldMarkdown(root, resolved.note, source, stop, appData);
+  const from = path.dirname(resolved.file), to = path.dirname(destination);
+  const text = view.by === "author" && from !== to && path.parse(from).root === path.parse(to).root
+    ? foldLinks(view.markdown, { from, to })
+    : view.markdown;
+  try { await writeFile(destination, text, { flag: "wx" }); }
+  catch (error) {
+    if (error.code === "EEXIST") throw new Error("That export file already exists; choose a new name.");
+    throw error;
+  }
+  return { mode: "fold", stop, note: resolved.note, out: destination, files: [destination], checksum: checksum(source) };
+}
+
+export async function exportGlassNote({ root, note, mode = "flat", stop, out, target = "github", order = [], now = new Date(), appData }) {
+  if (mode !== "fold" && !glassExportModes.includes(mode)) throw new Error("Unknown Glass export mode.");
   if (!glassExportTargets.includes(target)) throw new Error("Unknown Glass export target.");
   root = await realpath(root);
   const resolved = await resolveNote(root, note);
   const source = await readFile(resolved.file);
+  if (mode === "fold") {
+    if (!out) throw new Error("Name the file to export to.");
+    return exportFoldNote(root, resolved, source, stop, out, appData);
+  }
   const before = checksum(source);
   const bom = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
   let text;

@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import { Download } from "lucide-react";
 import { t } from "../../i18n";
 import { STOPS, stopLabel as labelOf } from "./stops";
 
@@ -6,7 +7,7 @@ const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio, the lecture player, Corte, and Nueva edición.
 // With marks on the note, each stop also says how many of them it shows.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, player }: {
+export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, edition, toggleEdition, exportFold, player }: {
   index: number;
   percents: number[];
   ticks?: readonly { shown: number; total: number }[];
@@ -21,6 +22,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   // The stops fold what changed since an earlier edition; absent when no other note can be one.
   edition: boolean;
   toggleEdition?(): void;
+  exportFold?: { disabled: boolean; run(): void };
   player?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
@@ -88,6 +90,10 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
         <span>{t("New edition")}</span><small aria-hidden="true">E</small>
       </button>
+      {exportFold && <button type="button" className="fold-stop fold-export" disabled={exportFold.disabled}
+        aria-label={t("Export {{level}} as Markdown", { level: label })} title={t("Export {{level}} as Markdown", { level: label })} onClick={exportFold.run}>
+        <Download size={16} aria-hidden="true" />
+      </button>}
     </div>
   </div>;
 }

@@ -87,23 +87,9 @@ export class FoldService extends EventEmitter {
 
   /** Cached fold of one slot for the note as it is now: fresh chunks show written lines, edited chunks keep the old
    *  lines as stale. `noteId` null: the store does not know the note yet, so nothing is cached. */
-  async get({ noteId, title, markdown, pins = [], slot = "ladder" }) {
-    if (!SLOTS.includes(slot)) throw new TypeError("Invalid fold slot.");
-    const units = extractUnits(markdown);
-    const dir = noteId === null ? null : await this.#folder(noteId, title, false);
-    const found = dir ? await readFold(path.join(dir, FILES[slot].record)) : null;
-    const previous = found?.meta.slot === slot ? found : null;
-    const running = this.active.has(runKey(slot, noteId));
-    if (!previous) {
-      const chunks = chunkUnits(units).map(chunk => ({ ...chunk, key: null }));
-      return { noteId, slot, fold: null, chunks: chunks.map(chunk => summary(chunk, "local")), stale: 0, running };
-    }
-    const meta = { ...previous.meta, ...this.runner.versions(slot) };
-    const chunks = planChunks(units, meta, pins);
-    const records = await this.#records(dir, chunks, meta);
-    const fold = (slot === "estudio" ? assembleEstudio : assembleFold)(meta, units, chunks, records, previous);
-    const states = chunks.map(chunk => summary(chunk, records.has(chunk.key) ? "written" : "stale"));
-    return { noteId, slot, fold, chunks: states, stale: states.filter(chunk => chunk.state === "stale").length, running };
+  async get({ noteId, markdown, pins = [], slot = "ladder" }) {
+    const cached = await readCachedFold({ storeDir: this.storeDir(), noteId, slot, units: extractUnits(markdown), pins, versions: level => this.runner.versions(level) });
+    return { ...cached, running: this.active.has(runKey(slot, noteId)) };
   }
 
   /**
@@ -158,11 +144,12 @@ export class FoldService extends EventEmitter {
     const units = new Map(allUnits.map(unit => [unit.elementId, unit]));
     const stops = ladder ? new Map(ladder.byUnit.map(entry => [entry.unit.elementId, entry.stops])) : null;
     const chunks = planChunks(allUnits, meta, pins);
-    const dir = await this.#folder(noteId, title, true);
+    const store = this.storeDir();
+    const dir = await existingFoldFolder(store, noteId) ?? path.join(store, "folds", glassFileName(title || "note", noteId).slice(0, -".jsonl".length));
     await mkdir(path.join(dir, FILES[slot].chunks), { recursive: true, mode: 0o700 });
     const found = await readFold(path.join(dir, FILES[slot].record));
     const previous = found?.meta.slot === slot ? found : null;
-    const records = await this.#records(dir, chunks, meta);
+    const records = await readChunkRecords(dir, chunks, meta);
     const wanted = Array.isArray(sections) ? new Set(sections) : null;
     const inWanted = chunk => !wanted || chunk.unitIds.some(id => wanted.has(units.get(id).sectionId));
     const queue = queueOrder(chunks.filter(chunk => !records.has(chunk.key) && inWanted(chunk)), visible);
@@ -291,16 +278,6 @@ export class FoldService extends EventEmitter {
     return checkLadderChunk(ask, { units: chunkUnits, stops, pins: chunkPins, sectionIds: chunk.sectionIds });
   }
 
-  async #records(dir, chunks, meta) {
-    const records = new Map();
-    await Promise.all(chunks.map(async chunk => {
-      const record = await readFold(path.join(dir, FILES[meta.slot].chunks, `${chunk.key}.json`));
-      if (record && sameWriter(record.meta, meta) && record.units.length === chunk.hashes.length
-        && record.units.every((unit, index) => unit.hash === chunk.hashes[index])) records.set(chunk.key, record);
-    }));
-    return records;
-  }
-
   // After a full run only the slot's current keys stay; leftovers of a killed write go too. The other slot's cache
   // folder is never touched.
   async #prune(dir, chunks, slot) {
@@ -324,20 +301,41 @@ export class FoldService extends EventEmitter {
     settled.then(() => { if (this.writes.get(dir) === settled) this.writes.delete(dir); });
     return next;
   }
+}
 
-  async #folder(noteId, title, create) {
-    if (!noteIdPattern.test(String(noteId))) throw new TypeError("Invalid fold note id.");
-    const store = this.storeDir();
-    if (!store) throw Object.assign(new Error("Fold storage is not ready."), { code: "FOLD_NO_STORE" });
-    const root = path.join(store, "folds");
-    const suffix = ` ~${noteId}`;
-    const existing = (await readdir(root).catch(() => [])).find(name => name.endsWith(suffix));
-    if (existing) return path.join(root, existing);
-    if (!create) return null;
-    const dir = path.join(root, glassFileName(title || "note", noteId).slice(0, -".jsonl".length));
-    await mkdir(path.join(dir, "chunks"), { recursive: true, mode: 0o700 });
-    return dir;
+async function existingFoldFolder(store, noteId) {
+  if (!noteIdPattern.test(String(noteId))) throw new TypeError("Invalid fold note id.");
+  if (!store) throw Object.assign(new Error("Fold storage is not ready."), { code: "FOLD_NO_STORE" });
+  const root = path.join(store, "folds");
+  const suffix = ` ~${noteId}`;
+  const existing = (await readdir(root).catch(() => [])).find(name => name.endsWith(suffix));
+  return existing ? path.join(root, existing) : null;
+}
+
+export async function readCachedFold({ storeDir, noteId, slot, units, versions, pins = [] }) {
+  if (!SLOTS.includes(slot)) throw new TypeError("Invalid fold slot.");
+  const dir = noteId === null ? null : await existingFoldFolder(storeDir, noteId);
+  const previous = dir ? await readFold(path.join(dir, FILES[slot].record)) : null;
+  if (previous?.meta.slot !== slot) {
+    const chunks = chunkUnits(units).map(chunk => summary({ ...chunk, key: null }, "local"));
+    return { noteId, slot, fold: null, chunks, stale: 0 };
   }
+  const meta = { ...previous.meta, ...versions(slot) };
+  const chunks = planChunks(units, meta, pins);
+  const records = await readChunkRecords(dir, chunks, meta);
+  const fold = (slot === "estudio" ? assembleEstudio : assembleFold)(meta, units, chunks, records, previous);
+  const states = chunks.map(chunk => summary(chunk, records.has(chunk.key) ? "written" : "stale"));
+  return { noteId, slot, fold, chunks: states, stale: states.filter(chunk => chunk.state === "stale").length };
+}
+
+async function readChunkRecords(dir, chunks, meta) {
+  const records = new Map();
+  await Promise.all(chunks.map(async chunk => {
+    const record = await readFold(path.join(dir, FILES[meta.slot].chunks, `${chunk.key}.json`));
+    if (record && sameWriter(record.meta, meta) && record.units.length === chunk.hashes.length
+      && record.units.every((unit, index) => unit.hash === chunk.hashes[index])) records.set(chunk.key, record);
+  }));
+  return records;
 }
 
 function summary(chunk, state) {
