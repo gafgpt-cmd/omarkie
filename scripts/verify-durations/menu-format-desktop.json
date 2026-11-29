@@ -1,0 +1,4 @@
+{
+  "command": "node tests/menu-format-desktop.mjs",
+  "seconds": 202
+}

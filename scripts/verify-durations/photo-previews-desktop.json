@@ -1,0 +1,4 @@
+{
+  "command": "node tests/photo-previews-desktop.mjs",
+  "seconds": 7
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/encoding-desktop.mjs",
+  "seconds": 9
+}

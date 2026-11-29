@@ -1,0 +1,4 @@
+{
+  "command": "node tests/companion-browser.mjs",
+  "seconds": 8
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/toolbar-overlap-desktop.mjs",
+  "seconds": 3
+}

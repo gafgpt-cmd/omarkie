@@ -1,5 +1,6 @@
-// The `verify:steps` chain flattened into single commands, and its deterministic split into CI shards.
-import { readFileSync } from "node:fs";
+// Build/unit scripts plus one scripts/verify-durations/<suite>.json per standalone suite.
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 // Seconds a step without a measured duration counts for when shards are balanced.
 const UNMEASURED_SECONDS = 60;
@@ -15,9 +16,21 @@ export function verifySteps(scripts, name = "verify:steps", trail = []) {
   });
 }
 
-// Measured CI seconds per step command (scripts/verify-durations.json); only weights, never the step list.
-export function stepDurations(file) {
-  return JSON.parse(readFileSync(file, "utf8")).seconds;
+// A new suite needs only { "command": "node tests/<suite>.mjs" }; measured seconds are optional.
+export function stepDurations(directory) {
+  const seconds = Object.create(null);
+  for (const file of readdirSync(directory).filter(file => file.endsWith(".json")).sort()) {
+    const entry = JSON.parse(readFileSync(path.join(directory, file), "utf8"));
+    if (typeof entry.command !== "string" || !entry.command.trim()) throw new Error(`${file}: missing command`);
+    if (Object.hasOwn(seconds, entry.command)) throw new Error(`${file}: duplicate command ${entry.command}`);
+    if (entry.seconds !== undefined && (!Number.isFinite(entry.seconds) || entry.seconds < 0)) throw new Error(`${file}: invalid seconds`);
+    seconds[entry.command] = entry.seconds ?? UNMEASURED_SECONDS;
+  }
+  return seconds;
+}
+
+export function verifyPlan(scripts, seconds) {
+  return [...new Set([...verifySteps(scripts), ...Object.keys(seconds)])];
 }
 
 // Longest step first onto the least loaded shard (ties: earlier step, lower shard); each shard keeps chain order.

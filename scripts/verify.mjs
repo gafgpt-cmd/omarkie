@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseShard, shardPlan, stepDurations, verifySteps } from "./verify-steps.mjs";
+import { parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" } } });
@@ -47,11 +47,12 @@ function printFailures(failed) {
 }
 
 async function verify() {
-  const all = verifySteps(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts);
+  const secondsByStep = stepDurations(path.join(root, "scripts", "verify-durations"));
+  const all = verifyPlan(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
   if (shard) {
-    const plan = shardPlan(all, shard.count, stepDurations(path.join(root, "scripts", "verify-durations.json")))[shard.index - 1];
+    const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     list = plan.steps;
     label = `shard ${shard.index}/${shard.count}: `;
     console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/browser-startup.mjs",
+  "seconds": 9
+}

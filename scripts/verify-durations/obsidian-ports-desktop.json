@@ -1,0 +1,4 @@
+{
+  "command": "node tests/obsidian-ports-desktop.mjs",
+  "seconds": 4
+}

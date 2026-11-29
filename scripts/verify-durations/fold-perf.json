@@ -1,0 +1,4 @@
+{
+  "command": "node --import ./tests/setup-language.mjs --test tests/fold-perf.mjs",
+  "seconds": 1
+}

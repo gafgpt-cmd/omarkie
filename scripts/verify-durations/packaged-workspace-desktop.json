@@ -1,0 +1,4 @@
+{
+  "command": "node tests/packaged-workspace-desktop.mjs",
+  "seconds": 11
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-drag-desktop.mjs",
+  "seconds": 11
+}

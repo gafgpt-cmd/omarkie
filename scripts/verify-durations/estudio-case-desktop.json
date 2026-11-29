@@ -1,0 +1,4 @@
+{
+  "command": "node tests/estudio-case-desktop.mjs",
+  "seconds": 22
+}

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/pdf-desktop.mjs",
+  "seconds": 2
+}

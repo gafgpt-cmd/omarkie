@@ -1,0 +1,4 @@
+{
+  "command": "node --import ./tests/setup-language.mjs --test tests/*.test.mjs",
+  "seconds": 110
+}
