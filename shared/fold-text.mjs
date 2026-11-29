@@ -138,6 +138,7 @@ const UNIT_SINGLE = /\p{N}\s*(?:g|L|l|U|m|h|s|d|a|V|A|W|J)\.$/u;
 
 const AFTER_STOP = /([*_)"'”’\]»]*)(\s+|$|(?=[¿¡]))/y;
 const AFTER_CJK_STOP = /[*_)"'”’\]»」』】）]*/y;
+const SENTENCE_MARK = /[`¿¡。！？.!?]/g;
 const CONTINUES_MID = /^[\p{Ll}\d(/±+\-<>≤≥=]/u;
 
 function findClosingBackticks(text, start, runLen) {
@@ -193,10 +194,11 @@ function isNonBreakingDot(text, i, tail) {
 export function firstSentence(text) {
   let openQ = 0;
   let openE = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+  SENTENCE_MARK.lastIndex = 0;
+  for (let mark; (mark = SENTENCE_MARK.exec(text));) {
+    const [c] = mark, i = mark.index;
     if (c === "`") {
-      i = skipBacktickRun(text, i);
+      SENTENCE_MARK.lastIndex = skipBacktickRun(text, i) + 1;
       continue;
     }
     if (c === "¿") { openQ++; continue; }
@@ -208,7 +210,6 @@ export function firstSentence(text) {
     }
     if (c === "?" && openQ > 0) openQ--;
     if (c === "!" && openE > 0) openE--;
-    if (!".!?".includes(c)) continue;
     AFTER_STOP.lastIndex = i + 1;
     const after = AFTER_STOP.exec(text);
     if (!after) continue;
@@ -228,7 +229,7 @@ export function firstSentence(text) {
 function cut(text, at) {
   const rawHead = text.slice(0, at).trim();
   const rawRest = text.slice(at).trim();
-  if (!rawRest.length || !scanBold(rawHead, false) || !scanBold(rawRest, true)) {
+  if (!rawRest.length || !rawHead.includes("**") || !scanBold(rawHead, false) || !scanBold(rawRest, true)) {
     return { head: rawHead, more: rawRest.length > 0, rest: rawRest };
   }
   return {
@@ -302,6 +303,8 @@ function items(b) {
 
 const CJK_CHAR = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]/g;
 const NON_CJK_WORD = /(?:\p{N}+(?:[.,]\p{N}+)*|\p{L})[\p{L}\p{M}\p{N}'’_-]*(?:[/.][\p{L}\p{N}][\p{L}\p{M}\p{N}'’_-]*)*/gu;
+// ASCII subset of NON_CJK_WORD.
+const ASCII_WORD = /(?:\d+(?:[.,]\d+)*|[a-zA-Z])[a-zA-Z\d'_-]*(?:[/.][a-zA-Z\d][a-zA-Z\d'_-]*)*/g;
 const CODE_FOLD_PLACEHOLDER = /`⋯ \d+ lines of code`/g;
 const QUOTE_LINE = /^\s*>\s?/;
 
@@ -337,6 +340,7 @@ function stripBlockContainers(line) {
 }
 
 function stripForWordCount(md) {
+  if (!/[`~]/.test(md) && !/^\uFEFF?---[ \t]*(?:[\r\n]|$)/.test(md)) return md;
   const lines = (md.includes("\r") ? md.replace(/\r\n?/g, "\n") : md).split("\n");
   const fmEnd = frontmatterEnd(lines);
   let i = fmEnd > 0 ? fmEnd + 1 : 0;
@@ -364,6 +368,10 @@ function stripForWordCount(md) {
 
 function wordMetrics(md) {
   const plain = stripForWordCount(md);
+  if (!/[^\x00-\x7F]/.test(plain)) {
+    const latin = (plain.match(ASCII_WORD) ?? []).length;
+    return { cjk: 0, latin, total: latin };
+  }
   const cjk = (plain.match(CJK_CHAR) ?? []).length;
   const nonCjk = cjk ? plain.replace(CJK_CHAR, " ") : plain;
   const latin = (nonCjk.match(NON_CJK_WORD) ?? []).length;

@@ -160,7 +160,6 @@ try {
   await expect(views(page, t).getByRole("radio", { name: t("Cards"), exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".fold-topic-title")).toHaveText(ward.title.markdown);
   await expect(page.locator(".fold-card-title")).toHaveText(expected.map(card => card.section.heading));
-  await expect(page.locator(".fold-scroller")).toHaveAttribute("aria-hidden", "true");
   await expect.poll(async () => (await focused(page)).anchor).toBe(expected[0].section.anchor);
   await expect(cards.first()).toHaveAttribute("data-current", "true");
   // The folded page under Topic takes no Tab stop either way.

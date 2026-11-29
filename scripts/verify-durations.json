@@ -92,6 +92,7 @@
     "node tests/sync-board-desktop.mjs": 8,
     "node tests/folder-sync-desktop.mjs": 17,
     "node tests/canvas-desktop.mjs": 11,
+    "node --import ./tests/setup-language.mjs --test tests/fold-perf.mjs": 1,
     "node tests/perf-desktop.mjs": 67
   }
 }

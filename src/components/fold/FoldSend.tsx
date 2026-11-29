@@ -14,7 +14,8 @@ export function FoldSendMenu({ x, y, targets, pick, copy, close }: {
   useLayoutEffect(() => {
     const element = menu.current!, room = (element.offsetParent as HTMLElement | null)?.clientHeight ?? innerHeight;
     if (y + element.offsetHeight > room - 8) element.style.top = `${Math.max(8, room - element.offsetHeight - 8)}px`;
-    element.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true });
+    const first = element.querySelector<HTMLElement>('[role="menuitem"]');
+    if (first) { first.tabIndex = 0; first.focus({ preventScroll: true }); }
   }, [y]);
   const page = targets.filter(target => target.kind === "page"), sheets = targets.filter(target => target.kind === "sheet"), tray = targets.filter(target => target.kind === "tray");
   const item = (target: FoldTarget) => <button type="button" role="menuitem" tabIndex={-1} key={`${target.kind}:${target.id}`} data-fold-target={target.kind}
@@ -25,7 +26,12 @@ export function FoldSendMenu({ x, y, targets, pick, copy, close }: {
   return <div ref={menu} className="fold-send" role="menu" aria-label={t("Send line to")} style={{ left: x, top: y }}
     onKeyDown={event => {
       const items = [...menu.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')], at = items.indexOf(document.activeElement as HTMLElement);
-      const go = (index: number) => items[(index + items.length) % items.length]?.focus({ preventScroll: true });
+      const go = (index: number) => {
+        const next = items[(index + items.length) % items.length];
+        if (items[at]) items[at].tabIndex = -1;
+        next.tabIndex = 0;
+        next.focus();
+      };
       if (event.key === "ArrowDown") go(at + 1);
       else if (event.key === "ArrowUp") go(at - 1);
       else if (event.key === "Home") go(0);

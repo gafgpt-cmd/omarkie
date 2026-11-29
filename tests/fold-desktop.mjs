@@ -80,14 +80,17 @@ export async function laidOut(page) {
 // Watches from before the key press, so a 180 ms glide cannot finish unseen.
 export function watchMotion(page) {
   return page.evaluate(() => new Promise(resolve => {
-    let words = 0, page = 0, ticks = 0;
+    let words = 0, page = 0, ticks = 0, glide = 0;
     const tick = () => {
       for (const animation of document.getAnimations()) {
         const target = animation.effect?.target;
-        if (target?.classList?.contains("fold-w")) words += 1;
+        if (target?.classList?.contains("fold-w")) {
+          words += 1;
+          glide = Math.max(glide, animation.effect.getTiming().duration);
+        }
         else if (target?.classList?.contains("fold-document")) page += 1;
       }
-      if (words || page || ++ticks > 40) resolve({ words, page }); else setTimeout(tick, 10);
+      if (words || page || ++ticks > 40) resolve({ words, page, glide }); else setTimeout(tick, 10);
     };
     tick();
   }));

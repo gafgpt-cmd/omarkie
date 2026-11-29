@@ -1,4 +1,6 @@
 .fold-view {
+  --muted: color-mix(in srgb, var(--ink) 84%, var(--paper));
+  --fold-accent: color-mix(in srgb, var(--accent) 72%, var(--ink));
   position: relative;
   display: flex;
   flex: 1;
@@ -7,6 +9,7 @@
   color: var(--ink);
   background: var(--paper);
 }
+:root[data-theme] .fold-view .rich-document :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); }
 .fold-scroller { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .fold-document { padding-bottom: 140px; outline: none; }
 .fold-unit { position: relative; outline: none; border-radius: 4px; }
@@ -34,7 +37,7 @@
 .fold-topic .fold-topic-title { margin: 0; padding: 0; border: 0; font-size: 1.35em; line-height: 1.3; }
 .fold-topic-views { display: flex; flex-shrink: 0; padding: 2px; border: 1px solid var(--border); border-radius: 999px; background: var(--sidebar); }
 .fold-topic-views button { padding: 2px 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 12px/1.6 var(--interface-font, inherit); cursor: pointer; }
-.fold-topic-views button[aria-checked="true"] { background: var(--accent); color: var(--paper); }
+.fold-topic-views button[aria-checked="true"] { background: var(--fold-accent); color: var(--paper); }
 .fold-topic-views button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-topic .fold-topic-hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12px; }
 .fold-topic :is(.fold-topic-line, .fold-card-title, .fold-card-eyebrow, .fold-map-heading) > :is(p, ul, ol, blockquote) { margin: 0; }
@@ -367,9 +370,9 @@
   line-height: 1.25;
   white-space: nowrap;
 }
-.fold-stop small { font-size: 10.5px; font-variant-numeric: tabular-nums; opacity: 0.8; }
-.fold-stop .fold-ticks { font-size: 10px; opacity: 0.7; }
-.fold-stop[data-current] { background: var(--accent); color: var(--paper); }
+.fold-stop small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.fold-stop .fold-ticks { font-size: 10px; }
+.fold-stop[data-current] { background: var(--fold-accent); color: var(--paper); }
 .fold-gap { width: 1px; margin: 4px 6px; border-inline-start: 1px dashed var(--border); }
 .fold-estudio[data-unavailable] { opacity: 0.55; cursor: default; }
 .fold-cut-toggle, .fold-edition-toggle { border: 0; background: none; font: inherit; cursor: pointer; }
@@ -399,13 +402,17 @@
 .fold-growth-play:disabled { opacity: 0.55; cursor: default; }
 .fold-growth-play:focus-visible, .fold-growth-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 820px) {
-  .fold-stop { padding: 3px 6px; font-size: 11px; }
-  /* Narrow page: the growth toggle shrinks to its icon; the bar keeps close to its old width. */
+  .fold-view { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+  .fold-view > :is(.fold-scroller, .fold-topic, .fold-estudio-pane, .fold-edition) { grid-area: 1 / 1; }
+  .fold-view > .glass-compare[data-compare-overlay] { grid-row: 1 / 2; }
   .fold-growth-icon { display: block; }
   .fold-growth-toggle > span { display: none; }
-  /* Clear the status chips in both bottom corners: past that width the bar wraps its toggles instead. */
-  .fold-bar { bottom: 10px; max-width: calc(100% - 340px); }
-  .fold-topic .fold-cards { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .fold-bar { position: relative; grid-area: 2 / 1; bottom: auto; margin-block-end: 32px; max-width: calc(100% - 16px); }
+  .fold-track { max-width: 100%; }
+  .fold-track .fold-stop { white-space: normal; overflow-wrap: anywhere; text-align: center; }
+  .fold-stop { padding: 3px clamp(2px, 0.7vw, 6px); font-size: 11px; }
+  .fold-topic .fold-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); }
+  .fold-edition-pick { max-height: calc(100% - 108px); }
 }
 /* Drag-out (D8): one grip beside the hovered or focused line; D opens the same targets as a menu. */
 .fold-grip {
@@ -446,7 +453,7 @@
   position: absolute;
   z-index: 4;
   display: grid;
-  width: 260px;
+  width: min(260px, calc(100% - 16px));
   max-height: calc(100% - 16px);
   overflow: auto;
   padding: 4px;
@@ -531,7 +538,7 @@
 .fold-edition-fact[data-class="negation"][data-change="added"] .fold-edition-fact-label { color: var(--ink); font-weight: 600; }
 .fold-edition-arrow { color: var(--muted); }
 .fold-edition ins { border-radius: 2px; background: color-mix(in srgb, var(--edition-added) 18%, transparent); color: inherit; text-decoration: underline 1.5px var(--edition-added); text-underline-offset: 0.2em; }
-.fold-edition del { border-radius: 2px; background: color-mix(in srgb, var(--edition-removed) 12%, transparent); color: var(--muted); text-decoration: line-through 1.5px var(--edition-removed); }
+.fold-edition del { border-radius: 2px; background: color-mix(in srgb, var(--edition-removed) 12%, transparent); color: inherit; text-decoration: line-through 1.5px var(--edition-removed); }
 .fold-edition-body { animation: fold-edition-in 120ms ease-out; }
 .fold-edition-body.rich-document { min-height: 0; margin: 0; padding: 0 4px; }
 .fold-edition-body > :first-child { margin-top: 0.4em; }
@@ -577,7 +584,7 @@
 .fold-estudio-tools, .fold-estudio-state, .fold-estudio-evidence { color: var(--muted); font-size: 0.87em; }
 .fold-estudio-badge { font-variant-numeric: tabular-nums; }
 .fold-estudio-state:not(:empty) { margin-bottom: 10px; }
-.fold-estudio-state [role="alert"] { flex-basis: 100%; color: var(--error, var(--ink)); }
+.fold-estudio-state [role="alert"] { flex-basis: 100%; color: var(--ink); }
 .fold-estudio-lead { flex-basis: 100%; border-inline-start: 3px solid var(--accent); padding-inline: 6px; font-weight: 600; }
 .fold-estudio-grid { display: grid; gap: 10px; }
 .fold-estudio-column { min-width: 0; }
@@ -603,7 +610,7 @@
 .fold-estudio-card-actions { flex-wrap: wrap; margin-block: 5px; }
 .fold-estudio-card > .fold-estudio-fact { flex: 1; min-width: 0; }
 .fold-estudio-card > small, .fold-estudio-card-actions > small { color: var(--muted); }
-.fold-estudio-card-actions > [role="alert"] { color: var(--error, var(--ink)); }
+.fold-estudio-card-actions > [role="alert"] { color: var(--ink); }
 .fold-estudio-pane button { color: inherit; font: inherit; cursor: pointer; }
 .fold-estudio-pane button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-estudio-tools button, .fold-estudio-state button, .fold-estudio-evidence button, .fold-estudio-card-actions button, .fold-estudio-card > button {
@@ -678,7 +685,7 @@
   .fold-recall-toggle > span { display: none; }
   .fold-recall-toggle svg { display: block; }
 }
-.exam-panel.fold-recall { inset-block: clamp(12px, 12dvh, 120px) auto; width: min(560px, calc(100vw - 24px)); max-height: 82dvh; }
+.exam-panel.fold-recall { --muted: color-mix(in srgb, var(--ink) 84%, var(--paper)); inset-block: clamp(12px, 12dvh, 120px) auto; width: min(560px, calc(100vw - 24px)); max-height: 82dvh; }
 .fold-recall-cue { margin-block: 12px 8px; white-space: pre-wrap; }
 .fold-recall textarea { box-sizing: border-box; width: 100%; display: block; resize: vertical; padding: 6px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; }
 .fold-recall-input-actions[aria-hidden="true"] { visibility: hidden; }
