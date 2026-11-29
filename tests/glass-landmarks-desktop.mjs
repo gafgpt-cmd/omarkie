@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-landmarks-"));
@@ -89,8 +89,8 @@ async function open() {
   }, magnets);
   await page.reload();
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
   const key = name => page.getByRole("button", { name, exact: true });
   async function display(label, on) {
     await key("Display").click();
@@ -103,10 +103,6 @@ async function open() {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
     await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
   }
-  async function pressG() {
-    await rich.click({ position: { x: 4, y: 4 } });
-    await page.keyboard.press("g");
-  }
   await resize(1440);
   if (process.platform === "linux") await display("Learning mode", true);
   else {
@@ -115,8 +111,8 @@ async function open() {
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
-  const persistedGlass = await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true);
-  if (!persistedGlass) await pressG();
+  await rich.click({ position: { x: 4, y: 4 } });
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   return { app, page, rich, errors };
 }
@@ -189,8 +185,8 @@ try {
   async function reloadTheme(theme) {
     await second.page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
     await second.page.reload();
-    await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
     await second.page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+    await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();
     await expect(second.page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
     await expect(second.page.locator(".glass-magnet")).toHaveCount(4);
     await expect(second.page.locator("[data-glass-tray-item]")).toHaveCount(1);

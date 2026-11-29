@@ -29,3 +29,11 @@ export async function fullSize(application, page) {
   await page.reload(); await shell.waitFor();
   if (await shell.evaluate(element => element.classList.contains("sidebar-hidden"))) await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
 }
+
+// Press G only when the saved glass state is off.  Checking .glass-layer.count() is racy after a
+// restart: the async glassState read may not have landed yet, so a G press could toggle glass off.
+export async function openGlassFromSaved(page) {
+  if (!await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true)) {
+    await page.keyboard.press("g");
+  }
+}

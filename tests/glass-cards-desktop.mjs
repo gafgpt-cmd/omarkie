@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { stableHost } from "./frame-cadence.mjs";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g9-"));
 const vault = path.join(home, "vault"), doc = "review.md";
@@ -87,7 +87,7 @@ async function openGlass(page, name = heading) {
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await rich.click({ position: { x: 4, y: 4 } });
-  if (!await page.locator(".glass-layer").count()) await page.keyboard.press("g");
+  await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   return rich;
