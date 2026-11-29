@@ -1,0 +1,4 @@
+{
+  "command": "node tests/study-cockpit-desktop.mjs",
+  "seconds": 18
+}

@@ -213,6 +213,14 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - In **Review**, **Jump to source** selects the evidence, down to the original table cell. Changed source? No guess.
 - **Quiz cells** hides comparison and number answers until revealed. Practice grades add no cards and change no due dates.
 
+### Study cockpit
+
+- Open a folder in the Electron app. Choose **Study cockpit** in the toolbar.
+- **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. This is not the SM-2 deck.
+- **Weak spots**: forgotten cards and quiz misses. Open an item to return to its note.
+- **Unread sections**: headings and opening text not yet seen on this device. Choose one to jump there.
+- Updates as the folder changes or cards come due. No setup, model call, or Markdown changes.
+
 ## Reading images
 
 - Unsized standalone images fill the reading column, up to 2× their natural width by default.

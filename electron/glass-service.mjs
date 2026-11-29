@@ -1249,11 +1249,16 @@ export class GlassService {
     return path.join(this.storeDir, "study.jsonl");
   }
 
-  async readStudy() {
+  async studyText() {
+    if (!this.storeDir) return "";
     const file = this.studyFile();
     const text = await readLimited(file, 64 * 1024 * 1024).catch(error => { if (error.code === "ENOENT") return ""; throw error; });
     const memory = this.memory.get(file) ?? [];
-    return parseStudyText(memory.length ? `${text}${text && !text.endsWith("\n") ? "\n" : ""}${memory.join("")}` : text);
+    return memory.length ? `${text}${text && !text.endsWith("\n") ? "\n" : ""}${memory.join("")}` : text;
+  }
+
+  async readStudy() {
+    return parseStudyText(await this.studyText());
   }
 
   currentStudyNote(card) {
@@ -1315,10 +1320,11 @@ export class GlassService {
 
   async srsCard(request) {
     this.assertReady();
-    this.assertWritable();
     if (request.expectedVault !== undefined && request.expectedVault !== this.root) throw new Error("Linked note is not in this folder.");
-    const note = await this.identify(request.note);
     if (typeof request.magnet !== "string" || !request.magnet) throw new Error("--magnet is required.");
+    if (!this.initialized) await this.initialize();
+    this.assertWritable();
+    const note = await this.identify(request.note);
     if (request.suspended === true) {
       const id = cardId(note.id, request.magnet), card = (await this.readStudy()).cards.get(id);
       if (!card || !readingClipId(card.source)) throw new Error("Study card not found.");
@@ -1334,11 +1340,15 @@ export class GlassService {
 
   async srsAnswer(request) {
     this.assertReady();
-    this.assertWritable();
-    const note = await this.identify(request.note);
     if (typeof request.magnet !== "string" || !request.magnet) throw new Error("--magnet is required.");
     const grade = normalizeGrade(request.grade);
     if (!grade) throw new Error("Grade must be again, hard, good, easy or 1-4.");
+    if (!this.initialized) {
+      if (grade !== "again" && request.create !== true) return { created: false, card: null };
+      await this.initialize();
+    }
+    this.assertWritable();
+    const note = await this.identify(request.note);
     const id = cardId(note.id, request.magnet);
     const before = await this.readStudy(), existing = before.cards.get(id);
     if (existing?.suspended) throw new Error("Study card not found.");
@@ -2559,6 +2569,17 @@ export class GlassService {
     if (input.action === "status") return this.status();
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
+    if (input.action === "study-sections" || input.action === "study-cards") {
+      this.assertReady();
+      if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
+      if (input.action === "study-sections") {
+        if (input.after !== undefined && typeof input.after !== "string") throw new Error("Invalid study cursor.");
+        return this.sync.studySections(input.after);
+      }
+      const cards = await this.sync.requestIndex("study-cards", { text: await this.studyText(), now: this.now() });
+      for (const group of [cards.due, cards.weak]) for (const card of group) card.note = this.currentStudyNote(card);
+      return cards;
+    }
     if (["map", "find", "bring", "finder", "reindex"].includes(input.action)) {
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
       return this.sync[input.action](input);

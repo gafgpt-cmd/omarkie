@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayou
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
+import { studyMemory, studySections } from "../shared/study-sections.mjs";
+import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
 import { EncodingDialog, encodingNames } from "./components/EncodingDialog";
 import { Toolbar } from "./components/Toolbar";
@@ -72,6 +74,8 @@ const SyncDialog = lazy(() => import("./components/SyncDialog"));
 const VersionCompare = lazy(() => import("./components/VersionCompare"));
 const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
+const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
+import type { CockpitTarget } from "./components/StudyCockpit";
 
 function vaultRelative(folder: string | null | undefined, file: string | null | undefined) {
   if (!folder || !file) return;
@@ -182,6 +186,9 @@ export default function App() {
   const [glassOffer, setGlassOffer] = useState<{ count: number; notes?: { path: string; title?: string }[] } | null>(null);
   const [glassBusy, setGlassBusy] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [cockpitVault, setCockpitVault] = useState<string | null>(null);
+  const cockpitOpen = !!cockpitVault && cockpitVault === session.folder;
+  useEffect(() => { if (!cockpitOpen && cockpitVault) setCockpitVault(null); }, [cockpitOpen, cockpitVault]);
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
   const [baseOpen, setBaseOpen] = useState<string | null>(null);
   function openListed(token: string) {
@@ -330,9 +337,10 @@ export default function App() {
     return best;
   }
   // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
-  const readMemory = active ? vaultRelative(session.folder, active.path) ?? active.id : null;
+  const readNote = vaultRelative(session.folder, active?.path);
+  const readMemory = active ? (session.folder && readNote ? studyMemory(session.folder, readNote) : active.id) : null;
   useEffect(() => {
-    if (!readMemory || foldVisible) return;
+    if (!readMemory || foldVisible || cockpitOpen) return;
     let timer = 0;
     const settle = (event?: Event) => {
       if (event && !(event.target instanceof Element && event.target.matches(foldScroller))) return;
@@ -346,7 +354,7 @@ export default function App() {
     settle();
     document.addEventListener("scroll", settle, true);
     return () => { clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
-  }, [readMemory, foldVisible]);
+  }, [readMemory, foldVisible, cockpitOpen]);
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;
   useEffect(() => { if (!readingVisible && !(learningEnabled && !focus)) setFoldId(null); }, [readingVisible, learningEnabled, focus]);
@@ -466,6 +474,40 @@ export default function App() {
     setFoldReturn(null);
     requestAnimationFrame(() => jumpTo(record.id, target?.line ?? line, target && { from: target.from, to: target.to }));
     return true;
+  }
+  async function openCockpitSource({ note, section, source, evidence, exact }: CockpitTarget) {
+    const vault = session.folder, stale = () => embedSession.current.folder !== vault;
+    const matches = (file: FileEntry) => file.isDirectory !== "true" && file.relative.replaceAll("\\", "/") === note;
+    let record = session.documents.find(item => !item.missing && vaultRelative(vault, item.path) === note);
+    if (!record) {
+      const file = session.files.find(matches) ?? (await host.scan()).files.find(matches);
+      if (!file || stale()) throw new Error(t("Linked note is not in this folder."));
+      record = await session.openToken(file.token) ?? undefined;
+    }
+    if (!record || stale()) throw new Error(t("Linked note is not in this folder."));
+    let line = 1, range: EditorRange | undefined;
+    if (section !== undefined) {
+      const target = studySections(record.content).find(item => item.key === section);
+      if (!target) throw new Error(t("Source changed"));
+      line = target.line;
+    } else if (source) {
+      const target = estudioSource(record.content, source);
+      if (!target && exact) throw new Error(t("Source changed"));
+      if (target) { line = target.line; range = { from: target.from, to: target.to }; }
+    } else if (evidence?.length) {
+      const targets = new Map(markdownElements(record.content.replace(/\r\n?/g, "\n")).map(item => [item.id, item]));
+      for (const entry of evidence) {
+        const target = targets.get(entry.elementId);
+        if (!target?.text.normalize("NFC").includes(entry.quote.normalize("NFC"))) continue;
+        line = target.line;
+        range = { from: target.from, to: target.to };
+        break;
+      }
+    }
+    session.setActiveId(record.id);
+    setFoldId(null); setCleanId(null); setFoldReturn(null); setFocus(false);
+    const { id } = record;
+    requestAnimationFrame(() => { if (!stale()) jumpTo(id, line, range); });
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   const payloadSupported = !!window.desktop?.payloadRequest;
@@ -992,6 +1034,7 @@ export default function App() {
         disabled={!active}
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
+        cockpit={window.desktop?.glass && session.folder ? { open: cockpitOpen, show: () => setCockpitVault(session.folder) } : undefined}
         sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
@@ -1136,7 +1179,7 @@ export default function App() {
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
-              key={active.id} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={vaultRelative(session.folder, active.path) ?? active.id} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
+              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
               reveal={(line, y, estudioCase) => { foldReveal.current = { id: active.id, line, y, estudioCase }; setFoldId(null); }} marks={foldMarks}
@@ -1243,6 +1286,8 @@ export default function App() {
       <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
         close={() => { setCanvasRequest(null); editor()?.focus(); }} openNote={(file, line) => void openCanvasNote(file, line)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
+      <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault}
+        close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } }))} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>

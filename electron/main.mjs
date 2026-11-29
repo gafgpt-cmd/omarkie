@@ -565,7 +565,8 @@ const handlers = {
     const result = await glassRuntime.service.request(request);
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
-    if (readingClipMutation || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment") announceGlass(request);
+    if (readingClipMutation || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
+        request.preview !== true && ["srs-card", "srs-answer", "srs-review"].includes(request.action)) announceGlass(request);
     return result;
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.

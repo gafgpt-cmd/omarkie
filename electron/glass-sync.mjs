@@ -50,6 +50,7 @@ export class GlassSync {
     this.trace = trace;
     this.finder = new GlassFinder({ file: path.join(appData, "glass-finder.jsonl") });
     this.queue = Promise.resolve();
+    this.studyRevision = 0;
     this.scanning = false;
     this.scanComplete = false;
     this.total = 0;
@@ -187,8 +188,11 @@ export class GlassSync {
     const buffer = await readFile(file).catch(missing);
     if (!buffer) return null;
     const hash = createHash("sha256").update(buffer).digest("hex");
-    const text = buffer.toString("utf8"), fileName = path.basename(entry.path);
-    const shape = needShape ? shapeOf(buffer.length <= 1024 * 1024 ? text : buffer.subarray(0, 1024 * 1024).toString("utf8"), fileName) : undefined;
+    const utf16 = buffer[0] === 0xff && buffer[1] === 0xfe ? "utf-16le" : buffer[0] === 0xfe && buffer[1] === 0xff ? "utf-16be" : null;
+    const utf8BOM = buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf;
+    const text = utf16 ? new TextDecoder(utf16).decode(buffer) : buffer.toString("utf8", utf8BOM ? 3 : 0);
+    const fileName = path.basename(entry.path);
+    const shape = needShape ? shapeOf(text.slice(0, 1024 * 1024), fileName) : undefined;
     return { ...entry, size: buffer.length, hash, text, title: fileName.replace(markdown, ""), shape };
   }
 
@@ -317,6 +321,7 @@ export class GlassSync {
       this.scanComplete = true;
     } finally {
       this.scanning = false;
+      this.studyRevision++;
       this.firstBatchDone();
       this.notify();
     }
@@ -436,7 +441,7 @@ export class GlassSync {
         const reading = await this.readNote({ path: relative, size: metadata.size, mtime: metadata.mtimeMs, kind });
         if (!reading) { removed.add(relative); continue; }
         const note = this.noteFor(relative);
-        if (!note) { this.unclaimed.set(relative, reading); readings.push(reading); continue; }
+        if (!note) { this.unclaimed.set(relative, reading); readings.push(reading); files.push(reading); continue; }
         const same = note.fingerprint?.hash === reading.hash && note.fingerprint?.size === reading.size;
         if (!same && !this.service.readOnly) {
           await this.service.refreshFingerprint(note, { hash: reading.hash, size: reading.size, shape: reading.shape }, relative)
@@ -452,6 +457,10 @@ export class GlassSync {
     if (absorbed?.lines) {
       await this.publishNotes();
       await this.publishMagnets();
+    }
+    if (files.some(file => file.kind === "note") || [...removed].some(isNotePath)) {
+      this.studyRevision++;
+      this.notify();
     }
     return status;
   }
@@ -549,6 +558,12 @@ export class GlassSync {
     return { query, count: results.length, results };
   }
 
+  async studySections(after) {
+    await this.scanTask;
+    if (this.error) throw new Error(this.error);
+    return this.requestIndex("study-sections", { after });
+  }
+
   async finder() {
     await this.updateOffer();
     return { offer: this.offer, lost: this.lost };
@@ -591,7 +606,7 @@ export class GlassSync {
   status() {
     return { indexFile: this.indexFile ?? null, indexing: this.scanning, scanComplete: this.scanComplete,
       indexed: this.indexed, total: this.total, watcher: this.mode ?? null, lost: this.lost.length,
-      bring: this.offer?.count ?? 0, caseInsensitive: this.caseInsensitive, error: this.error ?? null };
+      bring: this.offer?.count ?? 0, caseInsensitive: this.caseInsensitive, error: this.error ?? null, studyRevision: this.studyRevision };
   }
 
   notify() {

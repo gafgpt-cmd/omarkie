@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
 import { reviewPlan } from "../glass/review-plan";
@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
 import { QuestionSpeech } from "./QuestionSpeech";
 import { readingClipId } from "../../shared/incremental-reading.mjs";
+import "./study-review.css";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -25,7 +26,11 @@ async function glassCall(request: Record<string, unknown>) {
 }
 
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
-export default function SrsPanel({ close, openSource }: { close(): void; openSource(card: SrsCard): Promise<void> }) {
+// With `notes` the panel sits inside its caller and reviews only those notes; `start` is the card to show first.
+export default function SrsPanel({ close, openSource, notes, start }: {
+  close(): void; openSource(card: SrsCard): Promise<void>; notes?: ReadonlySet<string>; start?: string;
+}) {
+  const inline = notes !== undefined, panel = useRef<HTMLElement>(null);
   const [due, setDue] = useState<SrsDue>({ due: [], count: 0, total: 0, learning: 0 });
   const [minutes, setMinutes] = useState(20);
   const [index, setIndex] = useState(0);
@@ -34,20 +39,28 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const plan = useMemo(() => reviewPlan(due.due, minutes * 60_000), [due.due, minutes]);
+  // The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
+  const plan = useMemo(() => {
+    const budget = minutes * 60_000, lead = due.due.find(card => card.id === start && card.dueIn <= 0);
+    if (!lead) return reviewPlan(due.due, budget);
+    const rest = reviewPlan(due.due.filter(card => card !== lead), budget - lead.answerMs);
+    return { cards: [lead, ...rest.cards], estimatedMs: lead.answerMs + rest.estimatedMs };
+  }, [due.due, minutes, start]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
   const cardStart = useRef(performance.now());
   const locked = useRef(false);
-  const latest = useRef({ card, revealed, index, busy, close });
-  latest.current = { card, revealed, index, busy, close };
+  const latest = useRef({ card, revealed, index, busy, close, notes });
+  latest.current = { card, revealed, index, busy, close, notes };
 
   useEffect(() => {
     let live = true;
     void glassCall({ action: "srs-due" }).then(value => {
       if (!live) return;
-      setDue(value as SrsDue);
+      const next = value as SrsDue, only = latest.current.notes;
+      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.count = next.due.length; }
+      setDue(next);
       sessionStart.current = performance.now();
       setLoading(false);
     }).catch(failure => {
@@ -62,6 +75,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
     const timer = setInterval(() => setElapsed(performance.now() - sessionStart.current), 1000);
     return () => clearInterval(timer);
   }, [loading, card]);
+  useLayoutEffect(() => { if (inline) panel.current?.focus(); }, [inline]);
 
   const grade = useCallback(async (value: SrsGrade) => {
     const current = latest.current.card;
@@ -93,12 +107,13 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target : null;
+      if (inline && (!target || !panel.current?.contains(target))) return;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       const current = latest.current;
-      if (event.key === "Escape") { event.preventDefault(); current.close(); return; }
+      if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest("[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech]")) return;
+        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -112,12 +127,12 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [grade]);
+  }, [grade, inline]);
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
-  return createPortal(<aside className="srs-panel" data-srs-panel role="dialog" aria-label={t("Review due cards")}>
+  const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
-      <strong data-srs-count>{card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
+      <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{card ? card.note : t("Study queue")}</span>
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
@@ -157,8 +172,9 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
         : index > 0 ? t("Session finished. Unanswered cards stay due.")
         : due.count ? t("No due card fits this budget. Choose more minutes.")
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
-      <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t("Close")}</button></div>
+      <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
     </div>}
     {error && <p className="srs-error" role="alert">{error}</p>}
-  </aside>, document.body);
+  </aside>;
+  return inline ? body : createPortal(body, document.body);
 }
