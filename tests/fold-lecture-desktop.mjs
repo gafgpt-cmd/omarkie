@@ -148,6 +148,8 @@ async function capture(page, name) {
   await page.locator(".fold-view").screenshot({ path: shot });
   await checkShot(shot, baselines, name);
 }
+const lecturePlayer = (page, t) => fold(page, t).getByRole("button", { name: t("Play lecture") })
+  .or(fold(page, t).getByRole("button", { name: t("Pause lecture") }));
 // The demo lecture as Topic cards, and at Key paused on its second paragraph with the follow-along mark.
 async function shots(app, page, t, language) {
   for (const width of [1440, 720]) {
@@ -166,7 +168,8 @@ async function shots(app, page, t, language) {
       await page.evaluate(() => { const audio = document.querySelector(".fold-view > audio"); audio.pause(); audio.currentTime = 4.1; });
       await seeked(page);
       await expect(page.locator(".fold-unit[data-speaking]")).toHaveCount(1);
-      await page.evaluate(() => { document.querySelector(".fold-scroller").scrollTop = 0; document.querySelector(".fold-play").focus(); });
+      await page.locator(".fold-scroller").evaluate(node => { node.scrollTop = 0; });
+      await lecturePlayer(page, t).focus();
       await capture(page, `lecture-key-${language}-${name}-${width}`);
     }
   }
@@ -247,13 +250,15 @@ try {
   // The player: Tab from the level slider, Space pauses, Enter plays again.
   await page.locator(".fold-track").focus();
   await page.keyboard.press("Tab");
-  await expect(page.locator(".fold-play")).toBeFocused();
-  await expect(page.locator(".fold-play")).toHaveAttribute("aria-label", /^Pause lecture, \d\d:\d\d$/);
+  await expect(lecturePlayer(page, t)).toBeFocused();
+  await expect(lecturePlayer(page, t)).toHaveAttribute("aria-label", /^Pause lecture, \d\d:\d\d$/);
   await page.keyboard.press("Space");
   await expect.poll(async () => (await audioState(page)).paused).toBe(true);
-  await expect(page.locator(".fold-play")).toHaveAttribute("aria-label", /^Play lecture/);
+  await expect(lecturePlayer(page, t)).toHaveAttribute("aria-label", /^Play lecture/);
   await page.keyboard.press("Enter");
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
+  await page.keyboard.press("Tab");
+  await expect(fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true })).toBeFocused();
 
   // Keyboard path to a card: Topic from the page, Home, arrow to the next card, Enter plays from that card's second.
   await page.locator(".fold-document").focus();
@@ -281,7 +286,7 @@ try {
   // Screenshots: the demo lecture, English.
   await quickOpen(page, t, DEMO);
   await openFold(page, t);
-  await expect(page.locator(".fold-play")).toBeVisible();
+  await expect(lecturePlayer(page, t)).toBeVisible();
   await shots(app, page, t, "en");
   assert.deepEqual(errors, []);
   const outside = requests.filter(url => /^(?:https?|wss?):/i.test(url));
@@ -296,7 +301,7 @@ try {
   await openFold(page, t);
   await stop(page, "5", "topic");
   await expect(page.locator(".fold-topic-hint")).toContainText("Las líneas con hora reproducen la clase desde ese segundo");
-  await expect(page.locator(".fold-play")).toHaveAttribute("aria-label", /^Reproducir clase, 00:00$/);
+  await expect(lecturePlayer(page, t)).toHaveAttribute("aria-label", /^Reproducir clase, 00:00$/);
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^(?:https?|wss?):/i.test(url)), []);

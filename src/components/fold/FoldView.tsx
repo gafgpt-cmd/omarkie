@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Brain, GripVertical } from "lucide-react";
+import { Brain, GripVertical, Square, Volume2 } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
 import { unitKeys } from "../../../shared/fold-personal.mjs";
@@ -11,11 +11,12 @@ import { foldTopic } from "../../../shared/fold-topic.mjs";
 import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin } from "../../../shared/fold-units.mjs";
 import { centroid, classifyGesture, gestureDefaults } from "../../../shared/glass-gestures.mjs";
 import type { SheetColour } from "../../../shared/reading-store.ts";
-import { embedURL } from "../../editor/markdown";
+import { embedURL, speechText } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
 import type { Preferences } from "../../preferences";
+import { speech } from "../../speech";
 import CompareSlider from "../CompareSlider";
 import type { LiveTutor } from "../tutor-live";
 import type { StudyMark } from "../learning-overlays";
@@ -170,6 +171,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const dragged = useRef<FoldUnitView | null>(null);
   const player = useRef<HTMLAudioElement>(null);
   const lecture = topic.audio;
+  const [speaking, setSpeaking] = useState(false);
+  const stopKeySpeech = useRef<() => void>(undefined);
+  const canListen = !!window.desktop?.readAloud && index === READ_STOP && !short && !edition && !choosing && !recall;
+  const keyMarkdown = ladder.stops.key.text;
+  useLayoutEffect(() => () => stopKeySpeech.current?.(), [canListen, id, content, keyMarkdown]);
   const [view, setView] = useState<TopicView>(savedTopicView);
   // Topic shows as cards or a map; while the reader scrubs, the morphing page shows through instead.
   const [scrubbing, setScrubbing] = useState(false);
@@ -758,6 +764,18 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     unit.root.scrollIntoView({ block: "center" });
   }
   useEffect(() => { if (deck) section.current?.querySelector<HTMLElement>(".fold-deck-pop button")?.focus(); }, [deck]);
+  function listenToKey() {
+    if (speaking) { stopKeySpeech.current?.(); return; }
+    const text = speechText(keyMarkdown);
+    player.current?.pause();
+    setSpeaking(true);
+    stopKeySpeech.current = speech.play(text, error => {
+      stopKeySpeech.current = undefined;
+      setSpeaking(false);
+      if (error !== undefined) setNotice({ message: t(failure(error)), error: true });
+    });
+  }
+
   async function exportStop() {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
@@ -853,6 +871,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const level = stopLabel(STOPS[index]);
   const orphans = rails.current?.projection?.orphans ?? [], checks = shown.filter(mark => mark.check), trayCount = orphans.length + checks.length;
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
+  const listenLabel = speaking ? t("停止朗读") : t("Listen to Key");
   return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined}
     style={cut ? { "--cut-at": `${cutValue}%` } as React.CSSProperties : undefined}
     onDragOver={event => { if (!pageTarget(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
@@ -956,7 +975,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
-      edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
+      edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={(lecture || canListen) && <>
+        {lecture && <FoldAudio audio={player} />}
+        {canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}
+          aria-label={listenLabel} title={listenLabel} onClick={listenToKey}>
+          {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+        </button>}
+      </>}
       exportFold={window.desktop?.exportGlass ? { disabled: exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines), run: () => void exportStop() } : undefined}
       recall={!edition && !choosing && !short && <button ref={recallButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
         aria-label={t("Memory fold")} title={t("Memory fold")} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
@@ -973,6 +998,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {recall && <FoldRecall ladder={recall.ladder} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
-    {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} />}
+    {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} onPlay={event => {
+      if (!event.currentTarget.paused) stopKeySpeech.current?.();
+    }} />}
   </section>;
 }

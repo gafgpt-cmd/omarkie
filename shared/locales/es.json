@@ -2083,5 +2083,7 @@
   "Weak spot: you forgot this {{count}} times": "Punto débil: lo olvidaste {{count}} veces",
   "Weak spot: you forgot this {{count}} times_many": "Punto débil: lo olvidaste {{count}} veces",
   "Weak spot: you forgot this {{count}} times_other": "Punto débil: lo olvidaste {{count}} veces",
-  "Weak spots": "Puntos débiles"
+  "Weak spots": "Puntos débiles",
+  "Listen to Key": "Escuchar lo esencial",
+  "Speak questions": "Leer las preguntas en voz alta"
 }

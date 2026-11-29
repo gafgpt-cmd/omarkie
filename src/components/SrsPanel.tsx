@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
+import { QuestionSpeech } from "./QuestionSpeech";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -73,7 +74,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
       if (event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest("[data-srs-source]")) return;
+        if (target?.closest("[data-srs-source], [data-question-speech]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -110,6 +111,7 @@ export default function SrsPanel({ close, openSource }: { close(): void; openSou
         </button>)}
       </div>
       <div className="srs-actions">
+        <QuestionSpeech turn={card.id} question={revealed || busy ? undefined : card.front} />
         {isEstudioSource(card.source) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={remaining <= 0} onClick={() => { setIndex(index + 1); setRevealed(false); }}>Skip</button>

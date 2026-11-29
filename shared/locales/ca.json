@@ -2085,5 +2085,7 @@
   "Weak spot: you forgot this {{count}} times": "Punt feble: l’has oblidat {{count}} vegades",
   "Weak spot: you forgot this {{count}} times_many": "Punt feble: l’has oblidat {{count}} vegades",
   "Weak spot: you forgot this {{count}} times_other": "Punt feble: l’has oblidat {{count}} vegades",
-  "Weak spots": "Punts febles"
+  "Weak spots": "Punts febles",
+  "Listen to Key": "Escolta l’essencial",
+  "Speak questions": "Llegeix les preguntes en veu alta"
 }

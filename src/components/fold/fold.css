@@ -383,7 +383,7 @@
 .fold-growth-icon { display: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .fold-play, .fold-export { border: 0; background: none; font: inherit; cursor: pointer; }
 .fold-play:focus-visible, .fold-export:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fold-export { place-items: center; }
+.fold-export, .fold-listen { place-items: center; }
 .fold-export:disabled { opacity: 0.55; cursor: default; }
 .fold-play[data-playing] { color: var(--accent); }
 .fold-bar[data-disabled] .fold-track { cursor: default; opacity: 0.45; }

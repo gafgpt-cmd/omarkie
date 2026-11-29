@@ -2085,5 +2085,7 @@
   "Weak spot: you forgot this {{count}} times": "Punct slab: l-ai uitat de {{count}} de ori",
   "Weak spot: you forgot this {{count}} times_few": "Punct slab: l-ai uitat de {{count}} ori",
   "Weak spot: you forgot this {{count}} times_other": "Punct slab: l-ai uitat de {{count}} de ori",
-  "Weak spots": "Puncte slabe"
+  "Weak spots": "Puncte slabe",
+  "Listen to Key": "Ascultă ideile-cheie",
+  "Speak questions": "Citește întrebările cu voce tare"
 }

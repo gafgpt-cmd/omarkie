@@ -1191,5 +1191,7 @@
   "Question sticker": "问题贴纸",
   "Weak spot: you forgot this {{count}} times_other": "薄弱点：你忘记了 {{count}} 次",
   "Weak spot: you forgot this {{count}} times": "薄弱点：你忘记了 {{count}} 次",
-  "Weak spots": "薄弱点"
+  "Weak spots": "薄弱点",
+  "Listen to Key": "朗读要点",
+  "Speak questions": "朗读问题"
 }
