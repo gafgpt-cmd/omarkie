@@ -67,8 +67,10 @@ omarkie-axi exam off --note review.md
 
 - `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.
 - `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.
+- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.
 - `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.
 - `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.
+- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
@@ -76,8 +78,9 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs
 node tests/glass-study-desktop.mjs
+node tests/leech-rescue-desktop.mjs
 npm run test:review
 ```
 
