@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { language, t } from "../../i18n";
-import { BOLT } from "./rails";
+import { Bolt } from "./Bolt";
 
 const when = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" });
 
@@ -33,7 +33,7 @@ export function FoldGrowth({ growth, counts, seek, play, close }: {
     <output className="fold-growth-at">{at}</output>
     <span className="fold-growth-counts" aria-hidden="true">
       <span>{chips[0]}</span><span>{chips[1]}</span>
-      <span data-weak={counts.weak ? "" : undefined}><svg viewBox="0 0 16 16" aria-hidden="true"><path d={BOLT} /></svg>{chips[2]}</span>
+      <span data-weak={counts.weak ? "" : undefined}><Bolt />{chips[2]}</span>
     </span>
     {backButton}
   </div>;

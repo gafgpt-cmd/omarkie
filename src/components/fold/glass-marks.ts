@@ -42,7 +42,8 @@ export function glassMarks(magnets: readonly GlassMagnet[], context: ReadingCont
       continue;
     }
     const anchor = anchorFrom(fields.anchor) ?? endAnchor(fields.from) ?? endAnchor(fields.to);
-    const type = magnetTypes[kind] ?? "other";
+    // A ? sticker is the reader's doubt: it feeds the fold's Dudas box, so it keeps its own type.
+    const type = kind === "sticker" && fields.sticker === "question" && !fields.image ? "question" : magnetTypes[kind] ?? "other";
     marks.push(kind === "sticky"
       ? { id: magnet.id, kind: "sticky", line: null, text: words(fields.text) }
       : { id: magnet.id, kind: "magnet", line: null, type, text: magnetText(fields, type) });

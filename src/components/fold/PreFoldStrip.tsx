@@ -1,6 +1,7 @@
 import { useId, useRef } from "react";
 import { keeps, setKeep, suggested, type StripChoice, type StripGroup } from "../../../shared/fold-strip.mjs";
 import { t } from "../../i18n";
+import { Bolt } from "./Bolt";
 import { stopLabel } from "./stops";
 
 function countLabel(group: StripGroup, count: number) {
@@ -27,8 +28,9 @@ function reason(group: StripGroup) {
 }
 
 // Pre-fold strip: one quiet line above the first fold line saying what the fold keeps, a checklist to adjust it,
-// and highlights still without a card. Nothing here applies itself: every change is the reader's click.
-export function PreFoldStrip({ groups, choice, setChoice, open, setOpen, uncarded, makeCards }: {
+// highlights still without a card, and the reader's own weights (⚡ weak spots, doubts). Nothing here applies itself:
+// every change is the reader's click.
+export function PreFoldStrip({ groups, choice, setChoice, open, setOpen, uncarded, makeCards, personal }: {
   groups: readonly { group: StripGroup; count: number }[];
   choice: StripChoice;
   setChoice(next: StripChoice): void;
@@ -36,6 +38,8 @@ export function PreFoldStrip({ groups, choice, setChoice, open, setOpen, uncarde
   setOpen(open: boolean): void;
   uncarded: number;
   makeCards(): void;
+  // Counts from local stores only; both open Estudio, where the weak spots and the Dudas box are.
+  personal: { weak: number; doubts: number; study(): void };
 }) {
   const list = useId(), first = useRef<HTMLInputElement>(null);
   const kept = groups.filter(({ group }) => keeps(choice, group));
@@ -45,6 +49,10 @@ export function PreFoldStrip({ groups, choice, setChoice, open, setOpen, uncarde
       <span className="fold-strip-keeps">{kept.length
         ? t("Fold keeps {{list}}", { list: kept.map(({ group, count }) => countLabel(group, count)).join(" · ") })
         : t("Fold keeps none of your marks")}</span>
+      {personal.weak > 0 && <button type="button" className="fold-strip-weak" onClick={personal.study}>
+        <Bolt />{t("{{count}} weak spots", { count: personal.weak })}</button>}
+      {personal.doubts > 0 && <button type="button" className="fold-strip-doubts" onClick={personal.study}>
+        <span aria-hidden="true">? </span>{t("{{count}} doubts", { count: personal.doubts })}</button>}
       {groups.length > 0 && <button type="button" className="fold-strip-adjust" aria-expanded={open} aria-controls={open ? list : undefined}
         onClick={() => setOpen(!open)}>{t("Adjust")}</button>}
       {uncarded > 0 && <span className="fold-strip-cards">

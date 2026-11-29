@@ -29,21 +29,21 @@ function fixture(markdown, selected, quote, startAt = 0) {
 
 test("Estudio does not project a 1 mg highlight onto evidence for 11 mg", () => {
   const { units, sheet, mark, evidence } = fixture("Use 1 mg initially, not 11 mg.", "1 mg", "11 mg");
-  const result = projectEstudio(sheet, units, [mark]);
+  const result = projectEstudio(sheet, units, [mark], []);
   assert.deepEqual(result.missing, [mark]);
   assert.equal(result.marks.has(evidence), false);
 });
 
 test("Estudio projects highlights that partially overlap an evidence span", () => {
   const { units, sheet, mark, evidence } = fixture("Start now, not later.", "Start now", "now, not later");
-  const result = projectEstudio(sheet, units, [mark]);
+  const result = projectEstudio(sheet, units, [mark], []);
   assert.deepEqual(result.marks.get(evidence), [mark]);
   assert.deepEqual(result.missing, []);
 });
 
 test("Estudio uses the stored occurrence when an evidence quote appears twice", () => {
   const { units, sheet, mark, evidence } = fixture("Wait, then measure after; measure daily.", "then measure after", "measure", 25);
-  const result = projectEstudio(sheet, units, [mark]);
+  const result = projectEstudio(sheet, units, [mark], []);
   assert.equal(result.marks.has(evidence), false);
 });
 
@@ -67,9 +67,9 @@ test("Estudio keeps a pending write and its failure visible across a preference 
   const { createRoot } = await import("react-dom/client");
   const { useEstudio } = await server.ssrLoadModule("/src/components/fold/useEstudio.ts");
   const container = document.getElementById("root"), root = createRoot(container);
-  const projection = projectEstudio(null, [], []);
+  const projection = projectEstudio(null, [], [], []);
   function Panel({ preferences }) {
-    return createElement(FoldEstudio, { study: useEstudio("case.md", "Saved note.", preferences), projection, saved: true });
+    return createElement(FoldEstudio, { study: useEstudio("case.md", "Saved note.", preferences), projection, saved: true, personal: { spots: [], doubts: [], carded: new Set() } });
   }
   const render = preferences => act(async () => root.render(createElement(Panel, { preferences })));
   try {

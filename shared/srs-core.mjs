@@ -160,6 +160,19 @@ export function studySummary(study, now = Date.now()) {
     learning: cards.filter(card => { const view = cardView(card, study.reviews, now); return view.state === "new" || view.state === "learning" || view.state === "relearning"; }).length };
 }
 
+// One note's cards with what the reader forgot: FSRS lapses, every Again, and the last grade. Read-only, no previews.
+export function noteRecall(study, noteId) {
+  const cards = [];
+  for (const card of study.cards.values()) {
+    if (card.noteId !== noteId) continue;
+    const reviews = reviewsFor(study.reviews, card.id), last = reviews.at(-1);
+    cards.push({ id: card.id, magnet: card.magnet, front: card.front, back: card.back, source: card.source,
+      lapses: scheduleOf(card, study.reviews).lapses, again: reviews.filter(review => review.rating === "again").length,
+      last: last?.rating ?? null, at: last?.at ?? null });
+  }
+  return cards.sort((left, right) => left.id.localeCompare(right.id));
+}
+
 // Exam previews fold the same items to a cue and never schedule; the filter is pure on purpose.
 export function filterExamItems(items, { markedOnly = false } = {}) {
   const list = Array.isArray(items) ? items.filter(item => item && typeof item.id === "string") : [];

@@ -144,6 +144,12 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Cached sheets open offline. Short notes show **Too short to fold**.
   - **Export [stop] as Markdown** in the Fold bar: saves the current stop to a new file. Uses the saved note, not the personal marks or temporary peeks. Estudio includes cached facts, source quotes and Mermaid flows; no model call.
   - CLI: `omarkie-axi fold show --note <note.md> --stop <stop> --full` reads the same stop. `omarkie-axi export --mode fold --note <note.md> --stop <stop> --out <file.md>` saves it. Stops: `full`, `brief`, `key`, `takeaway`, `topic`, `estudio`. Relative links point back to the original files.
+  - **Tu pliegue**: your own weights over the fold. Local stores only (FSRS reviews, Glass marks, doubts, exam misses, sections read); no model, no network.
+    - ⚡ weak spot: a card you forgot (lapse or last answer Again) or an Estudio exam cell you missed. Rider beside the line's ★; ⚡ never replaces ★. Heaviest first, then document order.
+    - Strip line: `⚡ 2 weak spots · ? 3 doubts`; either opens Estudio.
+    - Estudio **Weak spots**: cue → answer, why (`Forgot 2 times in review`), **Accept** turns a missed exam cell into a review card. **Dudas**: each doubt (Doubt scraps, Doubts sheet, `?` stickers) with the exact sentence it sits on and your words.
+    - Topic `◌`: a section you never opened. Read = 1 s on screen at Key or wider, in the fold or the editor.
+    - Ranked at render. Never in `fold.json`, the fold cache key, pins, exports or the note.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
 - Back up `.omarkie` with the vault. Image bytes live in `.omarkie/scraps/`; image placements and other study items live in `.omarkie/store.jsonl`.

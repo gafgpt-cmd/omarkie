@@ -3,6 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import { Brain, GripVertical } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
+import { unitKeys } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import { keeps, keptPayload, markGroup, markPins, readChoice, redFlags, setKeep, stripGroups, type StripChoice } from "../../../shared/fold-strip.mjs";
 import { worthFolding } from "../../../shared/fold-text.mjs";
@@ -31,6 +32,7 @@ import { FoldRecall } from "./FoldRecall";
 import type { FoldGrowth as GrowthData, FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
 import { FoldEngine, sameLadder, type FoldUnitView, type WordUnit } from "./morph";
+import { READ_DWELL, usePersonal } from "./personal";
 import { PreFoldStrip } from "./PreFoldStrip";
 import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rails";
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
@@ -39,6 +41,9 @@ import { useEstudio } from "./useEstudio";
 import "./fold.css";
 
 const WHEEL_STEP = 60;
+// Sections count as opened when their author words rest on screen at Key or wider.
+const READ_STOP = STOPS.indexOf("key");
+const NO_WEAK: ReadonlyMap<number, number> = new Map();
 // Pen press-and-hold for Rayos X: still for this long, within this many px.
 const HOLD_MS = 450;
 const HOLD_SLOP = 8;
@@ -113,23 +118,20 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
-  // Post-fold hints: ★ for the reader's own pins (and what they keep), ⚑ for suggested red flags, Keep for marks let fold.
-  const hints = useMemo<RailHints>(() => ({
-    starred: new Set(ownPins.map(pin => unitAtLine(ladder.units, pin.line))),
-    kept: keptPayload(ladder, ownPins),
-    keepable: mark => { const group = mark.line === null ? null : markGroup(mark); return !!group && !keeps(choice, group); },
-  }), [ladder, ownPins, choice]);
+  // Tu pliegue: ⚡ weak spots, doubts and unread sections, ranked here at render from local stores only.
+  const personal = usePersonal({ note, memory, content, units: ladder.units, topic, feed });
+  const signals = personal.spots.length + personal.doubts.length > 0;
   const [edition, setEdition] = useState<EditionMode | null>(null), [choosing, setChoosing] = useState(false);
   const folded = edition?.status.state === "ready" ? edition.status.edition : null;
   const short = useMemo(() => !worthFolding(content, ladder.stops.topic.text), [content, ladder]);
   // The edition view folds only what changed, so even a short note has stops there.
   const estudio = useEstudio(note, savedContent, preferences), sheet = estudio.state?.fold?.estudio ?? null;
   const estudioShown = stop === "estudio" && !edition && !short, localLast = STOPS.length - 1;
-  const estudioAvailable = !edition && !short && (estudioShown || !!(sheet || estudio.state?.route.ready || estudio.busy));
+  const estudioAvailable = !edition && !short && (estudioShown || signals || !!(sheet || estudio.state?.route.ready || estudio.busy));
   const studyRoute = estudio.state?.route;
   const estudioReason = !estudio.supported ? t("Save the note to write a study sheet")
     : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
-  const estudioProjection = useMemo(() => projectEstudio(sheet, units, estudioAvailable ? feed.marks : []), [sheet, units, feed.marks, estudioAvailable]);
+  const personalEvidence = useMemo(() => [...personal.spots, ...personal.doubts].flatMap(entry => entry.evidence), [personal.spots, personal.doubts]);
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
   const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
     : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
@@ -140,7 +142,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const recallButton = useRef<HTMLButtonElement>(null);
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
-  const showStrip = !short && (groups.length > 0 || feed.uncarded > 0);
+  const showStrip = !short && (groups.length > 0 || feed.uncarded > 0 || signals);
   const [peek, setPeekState] = useState<Peek | null>(null), peekRef = useRef<Peek | null>(null);
   const [lens, setLens] = useState<Lens | null>(null);
   const [cut, setCut] = useState(false), [cutValue, setCutValue] = useState(50), cutRef = useRef(cutValue);
@@ -150,6 +152,17 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const moment = growth && typeof growth === "object" ? growth : null;
   const at = moment?.points[moment.index], items = moment?.items;
   const shown = useMemo(() => items && at !== undefined ? growthAt(items, at) : feed.marks, [items, at, feed.marks]);
+  // Estudio counts the marks the fold shows: today's, or the past moment's while Cómo creció replays.
+  const estudioProjection = useMemo(() => projectEstudio(sheet, units, estudioAvailable ? shown : [], personalEvidence),
+    [sheet, units, shown, estudioAvailable, personalEvidence]);
+  // Post-fold hints: ★ for the reader's own pins (and what they keep), ⚑ for suggested red flags, Keep for marks let fold,
+  // ⚡ where this reader forgets (beside ★, never instead; today's weights, so not over a past moment).
+  const hints = useMemo<RailHints>(() => ({
+    starred: new Set(ownPins.map(pin => unitAtLine(ladder.units, pin.line))),
+    kept: keptPayload(ladder, ownPins),
+    keepable: mark => { const group = mark.line === null ? null : markGroup(mark); return !!group && !keeps(choice, group); },
+    weak: items ? NO_WEAK : personal.weak,
+  }), [ladder, ownPins, choice, personal.weak, items]);
   const focusAfter = useRef<FoldMark | null>(null);
   cutRef.current = cutValue;
   const [grip, setGrip] = useState<Grip | null>(null), [menu, setMenu] = useState<Menu | null>(null), [notice, setNotice] = useState<FoldNotice | null>(null);
@@ -273,6 +286,35 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     landed.classList.add("fold-landed");
     landed.addEventListener("animationend", () => landed.classList.remove("fold-landed"), { once: true });
   }, [index, editing, estudioShown]);
+  // ◌ read tracking: units on screen for READ_DWELL at Key or wider mark their sections opened. Topic, Estudio and the
+  // edition view cover the page, so nothing counts while they show.
+  const sectionKeys = useMemo(() => unitKeys(ladder.units), [ladder]);
+  const settleRead = useRef(() => {});
+  const recordRead = useEffectEvent((found: readonly string[]) => { if (!topicShown && !estudioShown && !editing) personal.read(found); });
+  useEffect(() => {
+    const view = engine.current, frame = scroller.current;
+    if (!view || !frame) return;
+    const seen = new Set<Element>();
+    let timer = 0;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const found = new Set<string>();
+        view.units.forEach((unit, at) => {
+          if (seen.has(unit.root) && !unit.root.classList.contains("fold-off") && view.stopOf(unit) <= READ_STOP) found.add(sectionKeys[at]);
+        });
+        if (found.size) recordRead([...found]);
+      }, READ_DWELL);
+    };
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) seen.add(entry.target); else seen.delete(entry.target);
+      settle();
+    }, { root: frame });
+    for (const unit of view.units) observer.observe(unit.root);
+    settleRead.current = settle;
+    return () => { observer.disconnect(); clearTimeout(timer); settleRead.current = () => {}; };
+  }, [ladder, id, sectionKeys]);
+  useEffect(() => settleRead.current(), [index, topicShown, estudioShown, editing]);
   useEffect(() => short ? undefined : warmTopic(topic, id), [topic, id, short]);
   // Follow-along: the paragraph being heard carries data-speaking, found by its start second.
   useEffect(() => {
@@ -865,9 +907,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (handled) { event.preventDefault(); event.stopPropagation(); }
   }}>
     {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
-      reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} />}
+      reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread} />}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
-      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal}
+      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || undefined} aria-hidden={topicShown || undefined} onFocus={topicShown ? passPage : undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
@@ -880,7 +922,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         onDragStart={event => dragStart(event, grip.unit)} onDragEnd={dragEnd} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
       {/* Portaled into the page but rendered here, so focus reaching it under Topic passes on like the page's own. */}
       {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
-        uncarded={feed.uncarded} makeCards={feed.makeCards} />, strip)}
+        uncarded={feed.uncarded} makeCards={feed.makeCards}
+        personal={{ weak: personal.spots.length, doubts: personal.doubts.length, study: () => pick(STOPS.length) }} />, strip)}
     </div>
     {edition && <FoldEdition status={edition.status} name={edition.source.name} documentId={id} stop={STOPS[index]} marks={feed.marks} reveal={reveal} leave={leaveEdition} />}
     {choosing && editions && <EditionPicker sources={editions} current={name} pick={source => void chooseEdition(source)} close={closePicker} />}
@@ -919,7 +962,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
       {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
-      study={{ available: estudioAvailable, reason: estudioReason, shown: feed.marks.length - estudioProjection.missing.length, total: feed.marks.length }}
+      study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
       edition={editing} toggleEdition={editions ? toggleEdition : undefined} player={lecture && <FoldAudio audio={player} />}
       exportFold={window.desktop?.exportGlass ? { disabled: exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines), run: () => void exportStop() } : undefined}

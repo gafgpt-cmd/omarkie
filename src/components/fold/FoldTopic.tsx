@@ -97,11 +97,17 @@ function Heading({ section, html, id, className }: { section: TopicSection; html
     : <div className={className} id={id} dangerouslySetInnerHTML={{ __html: inline(html(section.heading)) }} />;
 }
 
+// ◌ a section the reader never opened (Tu pliegue, fold-design §9.2): local reading only, never the model.
+function Unread({ id }: { id?: string }) {
+  const label = t("Not opened yet");
+  return <span id={id} className="fold-unread" role="img" aria-label={label} title={label}>◌</span>;
+}
+
 // Rendered Markdown by source; `prepare` renders a coming slice in one pass.
 type Html = { (markdown: string): string; prepare(sources: string[]): void };
 
-function Cards({ topic, html, current, onKeyDown }: {
-  topic: Topic; html: Html; current: string | null; onKeyDown(event: ReactKeyboardEvent<HTMLElement>): void;
+function Cards({ topic, html, current, unread, onKeyDown }: {
+  topic: Topic; html: Html; current: string | null; unread: ReadonlySet<string>; onKeyDown(event: ReactKeyboardEvent<HTMLElement>): void;
 }) {
   const cards = useMemo(() => topicCards(topic), [topic]);
   const [active, setActive] = useState(() => current ?? cards[0]?.section.id ?? null);
@@ -112,12 +118,13 @@ function Cards({ topic, html, current, onKeyDown }: {
   html.prepare(mounted.flatMap(({ section, eyebrow }) => sectionSources(section, eyebrow)));
   return <ul ref={list} className="fold-cards" aria-label={t("Topic cards")} onKeyDown={onKeyDown}>
     {mounted.map(({ section, eyebrow }) => {
-      const id = `fold-card-${section.id}`;
+      const id = `fold-card-${section.id}`, fresh = unread.has(section.id);
       return <li key={section.id}>
         <div className="fold-card" role="button" tabIndex={section.id === active ? 0 : -1} data-anchor={section.anchor ?? undefined} data-time={section.time ?? undefined}
-          data-current={section.id === current || undefined} aria-labelledby={`${id}-title`}
-          aria-describedby={section.items.length ? `${id}-body` : undefined} onFocus={() => setActive(section.id)}>
+          data-current={section.id === current || undefined} data-unread={fresh || undefined} aria-labelledby={`${id}-title`}
+          aria-describedby={[fresh && `${id}-unread`, section.items.length && `${id}-body`].filter(Boolean).join(" ") || undefined} onFocus={() => setActive(section.id)}>
           {eyebrow !== null && <div className="fold-card-eyebrow" dangerouslySetInnerHTML={{ __html: inline(html(eyebrow)) }} />}
+          {fresh && <Unread id={`${id}-unread`} />}
           <Heading section={section} html={html} id={`${id}-title`} className="fold-card-title" />
           {section.items.length > 0 && <div className="fold-card-body" id={`${id}-body`}>
             {section.items.map(item => <Item key={item.unitId} item={item} html={html} />)}
@@ -203,8 +210,8 @@ function layoutMap(canvas: HTMLElement, links: SVGSVGElement, nodes: MapNode[]) 
   canvas.style.height = `${height}px`;
 }
 
-function TopicMap({ topic, title, html, current, onKeyDown }: {
-  topic: Topic; title: string; html: Html; current: string | null; onKeyDown(event: ReactKeyboardEvent<HTMLElement>): void;
+function TopicMap({ topic, title, html, current, unread, onKeyDown }: {
+  topic: Topic; title: string; html: Html; current: string | null; unread: ReadonlySet<string>; onKeyDown(event: ReactKeyboardEvent<HTMLElement>): void;
 }) {
   const nodes = useMemo(() => mapNodes(topic), [topic]);
   const canvas = useRef<HTMLDivElement>(null), links = useRef<SVGSVGElement>(null);
@@ -226,10 +233,11 @@ function TopicMap({ topic, title, html, current, onKeyDown }: {
       {mounted.map((node, index) => <div key={node.key} className="fold-map-node" role="treeitem" aria-level={node.depth + 1}
         tabIndex={index === active ? 0 : -1} data-node={index} data-kind={node.kind} data-anchor={node.anchor ?? undefined}
         data-time={(node.section ? node.section.time : node.item?.kind === "line" ? node.item.time : null) ?? undefined}
-        data-current={(node.section && node.section.id === current) || undefined} onFocus={() => setActive(index)}>
+        data-current={(node.section && node.section.id === current) || undefined} data-unread={(node.section && unread.has(node.section.id)) || undefined}
+        onFocus={() => setActive(index)}>
         {node.kind === "root"
           ? topic.title ? <div dangerouslySetInnerHTML={{ __html: inline(html(topic.title.markdown)) }} /> : title
-          : node.section ? <Heading section={node.section} html={html} className="fold-map-heading" />
+          : node.section ? <>{unread.has(node.section.id) && <Unread />}<Heading section={node.section} html={html} className="fold-map-heading" /></>
           : <Item item={node.item!} html={html} />}
       </div>)}
     </div>
@@ -267,7 +275,7 @@ function cardStep(cards: HTMLElement[], from: number, key: string) {
 // Topic stop (design §3.D): the note's sections as cards or as a map, both from one topic model. Opening a card or
 // node moves the Fold view to Key at that unit, kept at the height it was clicked; in a lecture note it also plays the
 // audio from that line's second (§9.5). A click on one line of a card opens that line.
-export function FoldTopic({ topic, title, documentId, view, setView, reading, open }: {
+export function FoldTopic({ topic, title, documentId, view, setView, reading, open, unread }: {
   topic: Topic;
   title: string;
   documentId: string;
@@ -276,6 +284,8 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
   /** Source line the reader was at when Topic opened. */
   reading(): number;
   open(unitId: string, top: number, time: number | null): void;
+  /** Section ids the reader never opened: ◌. */
+  unread: ReadonlySet<string>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [current] = useState(() => topicCardAt(topic, reading())?.id ?? null);
@@ -349,8 +359,8 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
           {topic.audio && <> · {t("Lines with a time play the lecture from that second")}</>}</p>
       </header>
       {view === "cards"
-        ? <Cards topic={topic} html={html} current={current} onKeyDown={cardKeys} />
-        : <TopicMap topic={topic} title={title} html={html} current={current} onKeyDown={mapKeys} />}
+        ? <Cards topic={topic} html={html} current={current} unread={unread} onKeyDown={cardKeys} />
+        : <TopicMap topic={topic} title={title} html={html} current={current} unread={unread} onKeyDown={mapKeys} />}
     </div>
   </div>;
 }

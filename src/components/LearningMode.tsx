@@ -28,7 +28,7 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
-import { emptyFoldMarks, quoteOccurrence, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
+import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
 import { glassMarks } from "./fold/glass-marks";
@@ -438,14 +438,20 @@ export default function LearningMode({ id, content, editor, note, saved, ready, 
       occurrence: quoteOccurrence(entry.anchor.block, entry.anchor.quote, entry.start) });
   useEffect(() => {
     if (!foldOpen) return;
-    const marks: FoldMark[] = [];
-    for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) marks.push(highlightMark(entry));
+    const marks: FoldMark[] = [], doubts: FoldDoubt[] = [];
+    for (const entry of study.entries) {
+      if (entry.type === "mark" && visibleSheet(entry.sheet)) marks.push(highlightMark(entry));
+      if (entry.type === "mark" && entry.sheet === "doubts" && visibleSheet(entry.sheet))
+        doubts.push({ id: entry.id, line: locations.get(entry.id) ?? null, quote: entry.anchor.quote });
+      else if (entry.type === "scrap" && entry.kind === "doubt" && visibleSheet(entry.sheet))
+        doubts.push({ id: entry.id, line: entry.anchor ? locations.get(entry.id) ?? null : null, quote: entry.anchor?.quote, text: entry.body.trim() });
+    }
     marks.push(...glassList);
-    const signature = JSON.stringify([marks, !!undo, uncarded]);
+    const signature = JSON.stringify([marks, doubts, !!undo, uncarded]);
     if (signature === published.current) return;
     published.current = signature;
     fold.marks.set({
-      marks, canUndo: !!undo, uncarded,
+      marks, doubts, canUndo: !!undo, uncarded,
       study: new Map([...byLine].filter(([, group]) => group.marks.length).map(([line, group]) => [line, group.marks])),
       highlight: (...args) => foldActions.current.highlight(...args), undo: () => foldActions.current.undo(), makeCards: () => foldActions.current.makeCards(),
       growth: () => foldActions.current.growth(),

@@ -1178,5 +1178,18 @@
   "No history to replay yet": "还没有可回放的历史",
   "Pause": "暂停",
   "Play": "播放",
-  "Fold history": "折叠历史"
+  "Fold history": "折叠历史",
+  "{{count}} doubts_other": "{{count}} 个疑问",
+  "{{count}} doubts": "{{count}} 个疑问",
+  "{{count}} weak spots_other": "{{count}} 个薄弱点",
+  "{{count}} weak spots": "{{count}} 个薄弱点",
+  "Forgot {{count}} times in review_other": "复习中忘记 {{count}} 次",
+  "Forgot {{count}} times in review": "复习中忘记 {{count}} 次",
+  "Missed {{count}} times in the quiz_other": "测验中答错 {{count}} 次",
+  "Missed {{count}} times in the quiz": "测验中答错 {{count}} 次",
+  "Not opened yet": "尚未打开",
+  "Question sticker": "问题贴纸",
+  "Weak spot: you forgot this {{count}} times_other": "薄弱点：你忘记了 {{count}} 次",
+  "Weak spot: you forgot this {{count}} times": "薄弱点：你忘记了 {{count}} 次",
+  "Weak spots": "薄弱点"
 }

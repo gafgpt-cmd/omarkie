@@ -1,16 +1,20 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
+import { weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
 import ExamPanel, { type ExamItem } from "../ExamPanel";
+import { Bolt } from "./Bolt";
 import { estudioCard, estudioExam, type EstudioAnchor } from "./estudio-study";
 import type { FoldMark } from "./fold-marks";
+import type { Personal } from "./personal";
 import { markKind } from "./rails";
 import type { EstudioState } from "./useEstudio";
 interface Source extends EstudioAnchor { line: number; unit: number }
-interface Projection { sources: Map<Evidence, Source>; marks: Map<Evidence, FoldMark[]>; missing: FoldMark[] }
+// Keyed by the evidence entry itself: the sheet's evidence and the reader's own (⚡ weak spots, Dudas).
+interface Projection { sources: Map<PersonalQuote, Source>; marks: Map<PersonalQuote, FoldMark[]>; missing: FoldMark[] }
 
 function uniqueSpan(text: string, quote: string, numericEdges = false) {
   let found = -1;
@@ -34,9 +38,8 @@ function evidenceStart(raw: string, text: string, entry: Evidence, quote: string
   return uniqueSpan(text, quote);
 }
 
-export function projectEstudio(sheet: EstudioSheet | null, units: readonly DocumentUnit[], marks: readonly FoldMark[]): Projection {
-  const sources = new Map<Evidence, Source>(), decorations = new Map<Evidence, FoldMark[]>();
-  if (!sheet) return { sources, marks: decorations, missing: [...marks] };
+export function projectEstudio(sheet: EstudioSheet | null, units: readonly DocumentUnit[], marks: readonly FoldMark[], personal: readonly PersonalQuote[]): Projection {
+  const sources = new Map<PersonalQuote, Source>(), decorations = new Map<PersonalQuote, FoldMark[]>();
   const byId = new Map<string, Source>(), byUnit = new Map<number, FoldMark[]>();
   units.forEach((unit, at) => {
     const { headings } = unit;
@@ -50,6 +53,12 @@ export function projectEstudio(sheet: EstudioSheet | null, units: readonly Docum
       byId.set(cell.elementId, { line: cell.row, text: cell.text, unit: at, headings, column: cell.column, row });
     }
   });
+  // The reader's own quotes are verbatim sentences of the source text, without offsets.
+  for (const entry of personal) {
+    const source = byId.get(entry.elementId);
+    if (source?.text.normalize("NFC").includes(entry.quote.normalize("NFC"))) sources.set(entry, source);
+  }
+  if (!sheet) return { sources, marks: decorations, missing: [...marks] };
   for (const mark of marks) {
     if (mark.line === null) continue;
     const at = unitAtLine(units, mark.line);
@@ -82,18 +91,21 @@ interface EvidenceControls {
   opened: string | null;
   setOpened(id: string | null): void;
   reveal(line: number, y: number): void;
+  // Element ids under a ⚡ weak spot.
+  weak: ReadonlySet<string>;
 }
 const Controls = createContext<EvidenceControls | null>(null);
 
 function Fact({ id, evidence, stars = 0, label, quote, children }: {
-  id: string; evidence: readonly Evidence[]; stars?: number; label?: string; quote?: string; children: ReactNode;
+  id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; children: ReactNode;
 }) {
-  const { opened, setOpened, projection, reveal } = useContext(Controls)!;
+  const { opened, setOpened, projection, reveal, weak } = useContext(Controls)!;
+  const forgot = evidence.some(entry => weak.has(entry.elementId));
   const open = opened === id;
   const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
   const trigger = useRef<HTMLButtonElement>(null);
   const marks = new Set(evidence.flatMap(entry => projection.marks.get(entry) ?? []));
-  function show(entry: Evidence) {
+  function show(entry: PersonalQuote) {
     const source = projection.sources.get(entry);
     if (source && trigger.current) reveal(source.line, trigger.current.getBoundingClientRect().top);
   }
@@ -106,6 +118,7 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
     <button ref={trigger} type="button" className="fold-estudio-trigger" aria-label={label} aria-expanded={open}
       title={evidence.map(entry => entry.quote).join("\n")} onClick={() => setOpened(open ? null : id)}>
       {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+      {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
         className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
     </button>
@@ -121,7 +134,7 @@ function Fact({ id, evidence, stars = 0, label, quote, children }: {
   </div>;
 }
 
-function Block({ heading, children }: { heading: string; children: ReactNode }) {
+function Block({ heading, children }: { heading: ReactNode; children: ReactNode }) {
   return <section className="fold-estudio-block"><h3>{heading}</h3>{children}</section>;
 }
 
@@ -151,10 +164,12 @@ function Flow({ flow, index }: { flow: EstudioSheet["flujo"][number]; index: num
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
   openFull(mark?: FoldMark): void; reveal(line: number, y: number): void;
   reason: string;
+  // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
+  personal: Personal;
 }) {
   const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
@@ -176,6 +191,12 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const pending = [...new Map(drafts.flatMap(draft => draft && !accepted.has(draft.magnet) ? [[draft.magnet, draft] as const] : [])).values()];
   const items = useMemo(() => sheet ? estudioExam(sheet, entry => projection.sources.has(entry), entry => projection.marks.has(entry),
     { value: t("Value"), consequence: t("Consequence") }) : [], [sheet, projection]);
+  const weak = useMemo(() => weakElements(personal.spots), [personal.spots]);
+  // A quiz miss offers itself as a card, through the same Accept as the sheet's cards.
+  const proposals = useMemo(() => new Map(personal.spots.flatMap(spot => {
+    const draft = spot.kind === "exam" ? estudioCard({ q: spot.cue, a: spot.answer, evidence: spot.evidence }, entry => projection.sources.get(entry)) : null;
+    return draft && !personal.carded.has(draft.magnet) ? [[spot.id, draft] as const] : [];
+  })), [personal.spots, personal.carded, projection]);
 
   async function accept(cards: typeof pending) {
     if (!api || !canAccept || accepting.current) return;
@@ -207,7 +228,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
-      <Controls.Provider value={{ projection, opened, setOpened, reveal }}>
+      <Controls.Provider value={{ projection, opened, setOpened, reveal, weak }}>
         <header className="fold-estudio-head">
           <h2>{title}</h2>
           <div className="fold-estudio-tools">
@@ -229,6 +250,27 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           {projection.missing.length > 0 && <button type="button" onClick={() => openFull(projection.missing.find(mark => mark.line !== null))}>
             {t("Out of fold · {{n}}", { n: projection.missing.length })}</button>}
         </div>
+        {personal.spots.length > 0 && <Block heading={<><Bolt />{t("Weak spots")}</>}><ul className="fold-estudio-weak-list">
+          {personal.spots.map(spot => {
+            const draft = proposals.get(spot.id), added = draft && accepted.has(draft.magnet);
+            return <li key={spot.id} className="fold-estudio-card">
+              <Fact id={spot.id} evidence={spot.evidence}><strong>{spot.cue}</strong> → {spot.answer}</Fact>
+              {/* Why it is ⚡, said plainly: review lapses or quiz misses, counted on this machine. */}
+              <small>{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight })
+                : t("Missed {{count}} times in the quiz", { count: spot.misses })}</small>
+              {draft && (added ? <small>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving}
+                aria-label={t("Accept card: {{question}}", { question: spot.cue })} onClick={() => void accept([draft])}>{t("Accept")}</button>)}
+            </li>;
+          })}
+        </ul></Block>}
+        {personal.doubts.length > 0 && <Block heading={`? ${t("Doubts")}`}><ul className="fold-estudio-dudas">
+          {personal.doubts.map(doubt => <li key={doubt.id}>
+            {doubt.evidence.length
+              ? <Fact id={`doubt-${doubt.id}`} evidence={doubt.evidence}>{doubt.evidence[0].quote}</Fact>
+              : <small>{t("Source changed")}</small>}
+            {doubt.text && <p className="fold-estudio-duda-own"><span>{t("Your words")}:</span> {doubt.text}</p>}
+          </li>)}
+        </ul></Block>}
         {sheet && <>
           <div className="fold-estudio-grid">
             <div className="fold-estudio-column">
@@ -295,7 +337,11 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     {exam && <ExamPanel items={exam} revealed={revealed} index={examIndex} markedOnly={markedOnly} cellGrades={grades}
       onIndex={setExamIndex} onReveal={id => setRevealed(current => new Set(current).add(id))}
       onMarkedOnly={value => { setMarkedOnly(value); setExamIndex(0); }}
-      onGrade={(grade, item) => setGrades(current => new Map(current).set(item.id, grade))}
+      onGrade={(grade, item) => {
+        setGrades(current => new Map(current).set(item.id, grade));
+        const asked = items.find(entry => entry.id === item.id);
+        if (asked) personal.grade({ cue: asked.cue, answer: asked.answer, evidence: asked.evidence.map(({ elementId, quote }) => ({ elementId, quote })) }, grade);
+      }}
       onClose={() => { setExam(null); requestAnimationFrame(() => examButton.current?.focus()); }} />}
   </div>;
 }
