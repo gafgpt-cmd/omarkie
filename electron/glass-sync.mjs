@@ -549,6 +549,11 @@ export class GlassSync {
     return { query, count: results.length, results };
   }
 
+  async concepts(request) {
+    if (this.scanning) await this.scanTask;
+    return this.requestIndex("concepts", { term: request.term });
+  }
+
   async finder() {
     await this.updateOffer();
     return { offer: this.offer, lost: this.lost };

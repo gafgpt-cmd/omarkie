@@ -19,6 +19,31 @@ The page text never moves: cards live on the `ai-cards` glass layer, not in the 
 - Identifiers in a question or its paragraph block the ask until each one is marked not identifying.
 - A `fold` card comes from dragging a fold line onto the page (Glass on), or D → Card on the page. Open, it shows the line once, its stop, then the evidence (at Full the evidence is the line). It never merges into the note: its evidence is already there.
 
+## Concept cards
+
+- Open a vault folder. Hover a term in any note to read its definition and backlinks.
+- Keyboard: place the caret in the term, Alt+Enter. Escape closes the card.
+- Click a source or backlink to open its line. Markdown is never changed by hovering.
+- Define an element with ordinary Markdown: `**Kerma**: Energy transferred per unit mass.`
+- Or make one concept note:
+
+```markdown
+---
+type: concept
+term: Kerma
+aliases: [Kinetic energy released per unit mass]
+---
+# Kerma
+
+Energy transferred per unit mass.
+```
+
+- The first paragraph is the note's definition. Without `term`, its title, first heading or filename supplies the term.
+- Define each term once. If duplicate definitions exist, the card shows every source rather than choosing silently.
+- Matching ignores case, respects word boundaries and prefers longer terms. Code is not a hover target.
+- Definitions and backlinks use the local Glass index, including external edits and deleted notes.
+
+
 ## Open as page
 
 The button writes a new Markdown note beside the source note. The source note is never edited.

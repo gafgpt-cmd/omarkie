@@ -3,8 +3,9 @@ import { parentPort } from "node:worker_threads";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { conceptDefinitions, conceptKey, conceptMentions } from "../shared/concepts.mjs";
 
-const schemaVersion = 2;
+const schemaVersion = 3;
 let db = null;
 
 const schema = `
@@ -46,6 +47,12 @@ CREATE TABLE IF NOT EXISTS search_docs (
   UNIQUE(kind, item_id)
 );
 CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);
+CREATE TABLE IF NOT EXISTS concepts (
+  key TEXT NOT NULL, term TEXT NOT NULL, path TEXT NOT NULL,
+  element TEXT NOT NULL, line INTEGER NOT NULL, definition TEXT NOT NULL,
+  PRIMARY KEY(key, path, element)
+);
+CREATE INDEX IF NOT EXISTS concepts_path ON concepts(path);
 CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
   title, body, tokenize = 'unicode61 remove_diacritics 2'
 );
@@ -56,7 +63,7 @@ function open(dbPath) {
   db = new DatabaseSync(dbPath);
   const version = db.prepare("PRAGMA user_version").get()?.user_version ?? 0;
   if (version !== schemaVersion) {
-    for (const table of ["search_fts", "search_docs", "magnets", "notes", "files"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
+    for (const table of ["concepts", "search_fts", "search_docs", "magnets", "notes", "files"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
     db.exec(schema);
     db.exec(`PRAGMA user_version = ${schemaVersion}`);
   } else db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE INDEX IF NOT EXISTS files_note ON files(note_id); CREATE INDEX IF NOT EXISTS files_kind ON files(kind); CREATE INDEX IF NOT EXISTS notes_path ON notes(path); CREATE INDEX IF NOT EXISTS magnets_note ON magnets(note_id); CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);");
@@ -80,10 +87,15 @@ function indexFiles(files) {
     const updateDoc = db.prepare("UPDATE search_docs SET note_id = ?, title = ?, body = ? WHERE id = ?");
     const insertSearch = db.prepare("INSERT INTO search_fts(rowid, title, body) VALUES (?, ?, ?)");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
+    const removeConcepts = db.prepare("DELETE FROM concepts WHERE path = ?");
+    const insertConcept = db.prepare("INSERT OR REPLACE INTO concepts(key, term, path, element, line, definition) VALUES (?, ?, ?, ?, ?, ?)");
     for (const file of files) {
       upsert.run(file.path, file.kind ?? "other", file.size ?? 0, file.mtime ?? 0, file.hash ?? null, file.noteId ?? null);
       if (file.text === undefined) continue;
       const title = file.title ?? "", body = file.text.slice(0, 512 * 1024), existing = findDoc.get(file.path);
+      removeConcepts.run(file.path);
+      for (const row of conceptDefinitions(body, file.path))
+        insertConcept.run(row.key, row.term, row.path, row.element, row.line, row.definition);
       if (existing) {
         dropSearch.run(existing.id);
         updateDoc.run(file.noteId ?? null, title, body, existing.id);
@@ -105,6 +117,7 @@ function removeFiles(paths) {
     const removeDoc = db.prepare("DELETE FROM search_docs WHERE id = ?");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
     for (const file of paths) {
+      db.prepare("DELETE FROM concepts WHERE path = ?").run(file);
       remove.run(file);
       const doc = findDoc.get(file);
       if (!doc) continue;
@@ -192,6 +205,24 @@ function locate({ target }) {
     ORDER BY length(path), path LIMIT 8`).all(`${clean}.md`, `%/${escaped}.md`).map(row => row.path);
 }
 
+function concepts(term) {
+  if (typeof term !== "string" || !term.trim()) return { terms: db.prepare("SELECT DISTINCT term FROM concepts ORDER BY term").all().map(row => row.term) };
+  if (term.length > 120) throw new Error("Concept term is too long.");
+  const definitions = db.prepare("SELECT term, path, element, line, definition FROM concepts WHERE key = ? ORDER BY path, line").all(conceptKey(term));
+  if (!definitions.length) return { definitions: [], backlinks: [] };
+  const aliases = db.prepare(`SELECT DISTINCT alias.term FROM concepts alias JOIN concepts target
+    ON alias.path = target.path AND alias.element = target.element WHERE target.key = ?`).all(conceptKey(term)).map(row => row.term);
+  const query = aliases.map(value => `"${value.replaceAll('"', '""')}"`).join(" OR ");
+  const candidates = db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts
+    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id`).all(query);
+  const backlinks = [];
+  for (const candidate of candidates) {
+    if (definitions.some(row => row.path === candidate.path)) continue;
+    for (const mention of conceptMentions(candidate.body, aliases)) backlinks.push({ path: candidate.path, ...mention });
+  }
+  return { definitions, backlinks };
+}
+
 function close() {
   db?.close();
   db = null;
@@ -206,6 +237,7 @@ const operations = {
   map: () => map(),
   find: ({ query, limit }) => find(query, limit),
   locate: ({ target }) => locate({ target }),
+  concepts: ({ term }) => concepts(term),
   file: ({ path: pathName }) => file(pathName),
   snapshot: () => snapshot(),
   close: () => { close(); return true; },

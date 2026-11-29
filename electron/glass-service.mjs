@@ -2465,7 +2465,7 @@ export class GlassService {
     if (input.action === "status") return this.status();
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
-    if (["map", "find", "bring", "finder", "reindex"].includes(input.action)) {
+    if (["map", "find", "concepts", "bring", "finder", "reindex"].includes(input.action)) {
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
       return this.sync[input.action](input);
     }

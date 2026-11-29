@@ -25,6 +25,8 @@
   "{{value}} min": "{{value}} 分钟",
   "{{value}} h": "{{value}} 小时",
   "{{value}} d": "{{value}} 天",
+  "Concept card": "概念卡片",
+  "No backlinks": "没有反向链接",
   "Dataview": "Dataview",
   "Spaced Repetition": "间隔重复",
   "Access": "权限",

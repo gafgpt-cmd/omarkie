@@ -8,6 +8,7 @@ import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
 import type { EditorHandle, EditorRange } from "./editor/MarkdownEditor";
+import { ConceptCards } from "./components/ConceptCards";
 import { fontFacesReady } from "./fontFaces.ts";
 import { loadHighlighting, extractHeadings, renderMarkdown, setMarkdownOptions } from "./editor/markdown";
 import { host } from "./host";
@@ -1095,6 +1096,14 @@ export default function App() {
                 />
               </div>
             ) : null)}
+            {painted && session.folder && host.glass && <ConceptCards vault={session.folder} note={active.path ?? active.id} error={session.setMessage} open={async source => {
+              const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === source.path);
+              const record = file && await session.openToken(file.token);
+              if (!record) throw new Error(t("Linked note is not in this folder."));
+              if (foldVisible) setFoldId(null);
+              if (cleanVisible) closeClean();
+              jumpTo(record.id, source.line);
+            }} />}
             {cleanVisible && <Suspense fallback={<p className="layers-clean-loading" role="status">{t("正在清理文本…")}</p>}><CleanLayer
               key={active.id} record={active} current={() => pluginContext.current.active} editor={() => pluginContext.current.editor()}
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
