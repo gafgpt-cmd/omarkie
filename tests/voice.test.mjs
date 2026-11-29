@@ -135,6 +135,16 @@ test("Voice.transcribe keeps the audio when the hook fails", async () => {
   assert.equal((await readdir(path.dirname(result.kept))).length, 1);
 });
 
+test("ephemeral transcription does not recover failed audio to disk", async () => {
+  const root = await area();
+  const argv = await hook(root, `process.exit(4);`);
+  const voice = new Voice({ dataDir: root, environment: hookEnv({ OMARKIE_STT: JSON.stringify(argv) }) });
+  const result = await voice.transcribe({ wavBase64: wav().toString("base64"), discardOnFailure: true });
+  assert.equal(result.code, "no-model");
+  assert.equal(result.kept, null);
+  assert.ok(!(await readdir(root)).includes("voice-failed"));
+});
+
 test("a cancelled transcription keeps no audio at all", async () => {
   const root = await area();
   const argv = await hook(root, `setTimeout(() => {}, 5000);`);

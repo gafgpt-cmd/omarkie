@@ -970,7 +970,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       }}>
       {growth && <FoldGrowth growth={moment ?? growth as Exclude<GrowthView, GrowthScrub>} counts={growthCounts(shown)} seek={seekGrowth} play={playGrowth} close={closeGrowth} />}
     </FoldBar>
-    {recall && <FoldRecall ladder={recall.ladder} note={note} judge={recallJudge}
+    {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
       close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
     {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} />}

@@ -701,4 +701,17 @@
 .fold-recall-cover[data-grade] .exam-answer { border-color: var(--recall-grade); background: color-mix(in srgb, var(--recall-grade) 13%, var(--paper)); }
 .fold-recall-grade { border-inline-start: 2px solid var(--recall-grade); padding-inline-start: 6px; }
 
+.exam-head .fold-teach-toggle { margin-inline-start: auto; border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; color: var(--ink); background: var(--paper); font: inherit; cursor: pointer; }
+.fold-teach-toggle + .exam-close { margin-left: 0; }
+.fold-teach-toggle:hover, .fold-teach-back .exam-actions button:hover:not(:disabled) { border-color: var(--accent); }
+.fold-teach-toggle:disabled, .fold-teach-back .exam-actions button:disabled { opacity: 0.5; cursor: default; }
+.fold-teach-back { margin-block-start: 12px; }
+.fold-teach-back .exam-cue { margin-block: 12px; }
+.fold-teach-back button svg { margin-inline-end: 5px; vertical-align: -2px; }
+.fold-teach-topic, .fold-teach-input { display: grid; gap: 4px; }
+.fold-teach-topic select { width: 100%; min-width: 0; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; padding: 5px; }
+.fold-teach-report h3 { margin-block: 12px 4px; }
+.fold-teach-report ul { list-style: none; padding: 0; margin-block: 8px; display: grid; gap: 6px; }
+.fold-teach-report li { display: grid; gap: 3px; padding: 6px 8px; border-inline-start: 2px solid var(--recall-grade); background: var(--sidebar); }
+
 @media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }

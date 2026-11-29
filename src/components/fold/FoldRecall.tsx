@@ -3,35 +3,35 @@ import { createPortal } from "react-dom";
 import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
-import { cancelTranscribe, transcribeCapture, VoiceRecorder, voiceInfo, type VoiceInfo } from "../../voice/voice-client";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
+import { FoldTeachBack } from "./FoldTeachBack";
 import { gradeRecall, recallCard, recallRounds, type RecallGrade } from "./recall";
 import { stopLabel } from "./stops";
+import { useFoldDictation } from "./useFoldDictation";
 
 const answerLimit = 4000;
 const gradeLabels = { pass: "✓ Correct", partial: "◐ Partial", miss: "✗ Missed" } as const;
-interface Recording { capture: VoiceRecorder; id: string; timer?: number; transcribing?: boolean }
-type MicPhase = "idle" | "starting" | "recording" | "transcribing";
 
-export function FoldRecall({ ladder, note, canAccept, judge, close }: {
-  ladder: FoldDocumentLadder; note: string; canAccept: boolean;
+export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
+  ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
   judge?: LiveTutor["send"]; close(): void;
 }) {
+  const [teachBack, setTeachBack] = useState(false);
   const rounds = useMemo(() => recallRounds(ladder), [ladder]);
   const [stage, setStage] = useState(0), [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState(""), [result, setResult] = useState<RecallGrade>();
   const [proposal, setProposal] = useState<FoldStudyCard | null>(null);
   const [card, setCard] = useState<"idle" | "saving" | "accepted">("idle"), saving = useRef(false);
-  const [voice, setVoice] = useState<VoiceInfo>(), [mic, setMic] = useState<MicPhase>("idle");
   const [ai, setAi] = useState<{ pending: boolean; text?: string }>();
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLTextAreaElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null), finished = useRef<HTMLButtonElement>(null);
-  const run = useRef<Recording>(null), request = useRef<object>(null);
+  const request = useRef<object>(null);
   const round = rounds[stage], question = round?.questions[index];
   const done = !question, last = !!round && index === round.questions.length - 1;
-  const speechReady = !!voice?.valid && VoiceRecorder.supported();
+  const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError);
+  const label = teachBack ? t("Teach-back") : t("Memory fold");
   const modelQuestion = result && answer.trim() ? JSON.stringify({ cue: question?.cue, answer: answer.trim() }) : "";
   const reference = useMemo(() => question?.hidden.join("\n") ?? "", [question]);
 
@@ -39,25 +39,13 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
     const modal = dialog.current!;
     modal.showModal();
     return () => {
-      const recording = run.current;
-      run.current = null;
       request.current = null;
-      if (recording) {
-        clearTimeout(recording.timer);
-        recording.capture.cancel();
-        if (recording.transcribing) cancelTranscribe(recording.id);
-      }
       modal.close();
     };
   }, []);
   useLayoutEffect(() => {
-    (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
-  }, [stage, index, result, done]);
-  useEffect(() => {
-    let active = true;
-    if (window.desktop?.voice && VoiceRecorder.supported()) void voiceInfo().then(info => { if (active) setVoice(info); });
-    return () => { active = false; };
-  }, []);
+    if (!teachBack) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
+  }, [stage, index, result, done, teachBack]);
 
   function advance() {
     request.current = null;
@@ -65,43 +53,8 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
     if (last) { setStage(stage + 1); setIndex(0); } else setIndex(index + 1);
   }
   function submit(response: string) {
-    if (!question || result || run.current) return;
+    if (!question || result || voice.busy()) return;
     setError(""); setResult(gradeRecall(question.hidden, response, question.cue));
-  }
-  async function transcribe(recording: Recording) {
-    if (run.current !== recording || recording.transcribing) return;
-    clearTimeout(recording.timer);
-    recording.transcribing = true;
-    setMic("transcribing");
-    try {
-      const part = await recording.capture.stop();
-      if (run.current !== recording) return;
-      const reply = await transcribeCapture(part.wav, { mode: "dictation", language: voice?.language, id: recording.id });
-      if (run.current !== recording) return;
-      const text = reply.text;
-      if (!reply.ok || !text) setError(reply.message ?? t("No speech was heard."));
-      else setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit));
-    } catch (failure) {
-      if (run.current === recording) setError((failure as Error).message);
-    } finally {
-      if (run.current === recording) { run.current = null; setMic("idle"); input.current?.focus(); }
-    }
-  }
-  async function dictate() {
-    if (run.current) { if (mic === "recording") void transcribe(run.current); return; }
-    if (!voice?.valid || result) return;
-    const recording: Recording = { capture: new VoiceRecorder(), id: crypto.randomUUID() };
-    run.current = recording;
-    setMic("starting"); setError("");
-    try {
-      await recording.capture.start();
-      if (run.current !== recording) { recording.capture.cancel(); return; }
-      setMic("recording");
-      recording.timer = window.setTimeout(() => void transcribe(recording), voice.maxSeconds * 1000);
-    } catch (failure) {
-      recording.capture.cancel();
-      if (run.current === recording) { run.current = null; setMic("idle"); setError((failure as Error).message); }
-    }
   }
   async function accept() {
     if (!proposal || !canAccept || !window.desktop?.glass || saving.current) return;
@@ -132,13 +85,16 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
     }
   }
 
-  return createPortal(<dialog ref={dialog} className="exam-panel estudio-exam fold-recall" role="dialog" aria-label={t("Memory fold")}
+  return createPortal(<dialog ref={dialog} className="exam-panel estudio-exam fold-recall" role="dialog" aria-label={label}
     onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!saving.current) close(); }}>
     <header className="exam-head">
-      <strong>{t("Memory fold")}</strong>
-      {round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
+      <strong>{label}</strong>
+      {!teachBack && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
+      <button type="button" className="fold-teach-toggle" onClick={() => setTeachBack(!teachBack)}
+        disabled={card === "saving" || voice.phase !== "idle"}>{teachBack ? t("Memory fold") : t("Teach-back")}</button>
       <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={card === "saving"}>×</button>
     </header>
+    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : <>
     {done ? <><p>{t(rounds.length ? "Recall complete" : "No folded details to recall.")}</p>
       <div className="exam-actions"><button ref={finished} type="button" onClick={close}>{t("Close")}</button></div></> : <>
       <p className="exam-cue fold-recall-cue" dir="auto">{question.cue}</p>
@@ -150,13 +106,13 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
             }
           }} />
         <div className="exam-actions fold-recall-input-actions" inert={!!result} aria-hidden={!!result}>
-          <button type="submit" disabled={!answer.trim() || mic !== "idle"}>{t("Check my answer")}</button>
-          <button type="button" disabled={mic !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
-          {speechReady && <button type="button" aria-label={t(mic === "recording" ? "Stop and transcribe" : "Speak your answer")}
-            disabled={mic === "starting" || mic === "transcribing"} onClick={() => void dictate()}>
-            {mic === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
+          <button type="submit" disabled={!answer.trim() || voice.phase !== "idle"}>{t("Check my answer")}</button>
+          <button type="button" disabled={voice.phase !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
+          {voice.ready && <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
+            disabled={voice.phase === "starting" || voice.phase === "transcribing"} onClick={() => void voice.toggle()}>
+            {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           </button>}
-          {mic !== "idle" && <span role="status">{t(mic === "recording" ? "Recording…" : mic === "transcribing" ? "Transcribing…" : "Starting microphone…")}</span>}
+          {voice.status && <span role="status">{voice.status}</span>}
         </div>
       </form>
       <div className="fold-recall-cover" data-grade={result?.grade}>
@@ -187,5 +143,6 @@ export function FoldRecall({ ladder, note, canAccept, judge, close }: {
       </>}
     </>}
     {error && <p className="srs-error" role="alert">{error}</p>}
+    </>}
   </dialog>, document.body);
 }
