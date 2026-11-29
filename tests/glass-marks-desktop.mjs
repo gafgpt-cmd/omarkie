@@ -251,10 +251,11 @@ try {
   assert.ok(scaled.w > 72);
   await star.click();
   const turn = star.locator("[data-sticker-rotate]");
-  const hub = await center(page, turn);
+  // hover() waits until the handle is visible, stable and the one under the pointer; the grab must start a turn.
+  await turn.hover();
   const paper = await star.boundingBox();
-  await page.mouse.move(hub.x, hub.y);
   await page.mouse.down();
+  await expect(star).toHaveAttribute("data-turning", "true");
   await page.mouse.move(paper.x + paper.width + 30, paper.y + paper.height / 2, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", starId)).rotate).not.toBe(0);

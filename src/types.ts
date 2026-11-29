@@ -79,6 +79,7 @@ export interface Command {
   line?: number;
   note?: string;
   magnet?: string;
+  stop?: string;
 }
 export interface VaultNote { token: string; relative: string; content: string; path?: string }
 export interface VaultSnapshot { notes: VaultNote[]; assets: { relative: string }[]; truncated: boolean; folder?: string }
@@ -148,7 +149,7 @@ export interface Host {
   clearBackground(): Promise<unknown>;
   foldGet?(request: { note: string; slot?: "ladder" | "estudio" }): Promise<FoldState>;
   foldRun?(request: FoldRunRequest): Promise<{ runId: string; noteId: string; outLang: string; route: FoldRouteView }>;
-  foldCancel?(request: { noteId: string }): Promise<{ cancelled: boolean }>;
+  foldCancel?(request: { noteId: string; slot?: "ladder" | "estudio" }): Promise<{ cancelled: boolean }>;
   onFoldProgress?(callback: (event: FoldProgress) => void): () => void;
   plugins(): Promise<{ id: string; name: string; url: string }[]>;
   installPlugin(folder?: boolean): Promise<{ id: string; name: string; url: string } | null>;

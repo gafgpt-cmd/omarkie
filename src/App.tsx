@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { useDocuments } from "./useDocuments";
@@ -31,14 +31,17 @@ import { FileOperationDialog, RecentDialog, GlobalSearch } from "./components/Wo
 import type { FileOperation } from "./types";
 import type { CanvasRequest } from "./components/CanvasView";
 import type { CanvasNode } from "../shared/json-canvas.mjs";
-import type { Command, ConversionOptions } from "./types";
+import type { Command, ConversionOptions, DocumentRecord, FileEntry } from "./types";
+import type { EditionSources } from "./components/fold/FoldEdition";
 import type { ToolTab } from "./components/DocumentTools";
 const DocumentTools = lazy(() => import("./components/DocumentTools").then(module => ({ default: module.DocumentTools })));
 const CleanLayer = lazy(() => import("./components/CleanLayer").then(module => ({ default: module.CleanLayer })));
 const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
-import type { Stop } from "./components/fold/stops";
+import { STOPS, type FoldStart, type Stop } from "./components/fold/stops";
+import { createFoldMarks } from "./components/fold/fold-marks";
+import type { FoldOut } from "./components/fold/drag";
 import type { FlashcardPanel } from "./components/Flashcards";
 const Flashcards = lazy(() => import("./components/Flashcards"));
 import appIcon from "../design/icon.svg";
@@ -66,6 +69,24 @@ function vaultRelative(folder: string | null | undefined, file: string | null | 
   const root = folder.replaceAll("\\", "/").replace(/\/+$/u, ""), path = file.replaceAll("\\", "/");
   if (root && path.startsWith(`${root}/`)) return path.slice(root.length + 1);
   return /^(?:[a-z]:)?\//iu.test(path) ? undefined : path;
+}
+
+// Nueva edición: any other open note (as it stands in memory) or vault Markdown file can be the earlier edition.
+function foldEditions(documents: DocumentRecord[], files: FileEntry[], activeId: string): EditionSources {
+  const open = documents.filter(record => record.id !== activeId);
+  return {
+    list: () => [
+      ...open.map(record => ({ key: `open:${record.id}`, name: record.name, detail: record.path || t("本地草稿") })),
+      ...files.filter(file => file.isDirectory !== "true" && /\.(?:md|markdown|mdown)$/iu.test(file.name) && !documents.some(record => record.path === file.path))
+        .map(file => ({ key: `file:${file.relative}`, name: file.name, detail: file.relative })),
+    ],
+    read: async key => {
+      if (key.startsWith("open:")) return open.find(record => `open:${record.id}` === key)?.content ?? null;
+      if (!host.readNotes) return null;
+      const [note] = await host.readNotes([key.slice("file:".length)]);
+      return note?.content ?? null;
+    },
+  };
 }
 
 export default function App() {
@@ -120,7 +141,26 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [cleanId, setCleanId] = useState<string | null>(null);
-  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<Stop>("key"), foldStart = useRef(1);
+  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<Stop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
+  // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
+  const foldReveal = useRef<{ id: string; line: number; y: number } | null>(null), [foldReturn, setFoldReturn] = useState<{ id: string; line: number; y: number } | null>(null);
+  const [foldMarks] = useState(createFoldMarks);
+  const foldOut = useRef<FoldOut | null>(null);
+  // An omarkie://open link (a dragged fold line opened from another app): waits for its note to appear in the folder list.
+  // With a stop, the note opens in Fold view at that stop, focused on the line.
+  const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: Stop } | null>(null);
+  const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: Stop } | null>(null);
+  useEffect(() => {
+    if (!noteLink || !session.files.length) return;
+    setNoteLink(null);
+    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === noteLink.note);
+    if (!file) { session.setMessage(t("Linked note is not in this folder.")); return; }
+    void session.openToken(file.token).then(record => {
+      if (!record) return;
+      jumpTo(record.id, noteLink.line);
+      if (noteLink.stop) setLinkFold({ id: record.id, line: noteLink.line, stop: noteLink.stop });
+    }).catch((error: Error) => session.setMessage(error.message));
+  }, [noteLink, session.files]);
   const [payload, setPayload] = useState<{ id: string; sequence: number; mode: "summary" | "question"; source: string; selection: boolean } | null>(null);
   const [tutor, setTutor] = useState<string | null>(null), shell = useRef<HTMLDivElement>(null);
   const [showFiles, setShowFiles] = useState(false);
@@ -280,28 +320,78 @@ export default function App() {
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;
   useEffect(() => { if (!readingVisible && !(learningEnabled && !focus)) setFoldId(null); }, [readingVisible, learningEnabled, focus]);
-  useEffect(() => { setFoldId(null); }, [active?.id]);
+  useEffect(() => { setFoldId(null); setFoldReturn(null); }, [active?.id]);
+  // Declared after the reset above, so a link that also switched notes opens its fold last.
+  useEffect(() => {
+    if (!linkFold || active?.id !== linkFold.id) return;
+    setLinkFold(null);
+    setFoldStop(linkFold.stop);
+    foldStart.current = { line: linkFold.line, focus: true };
+    setFoldReturn(null);
+    if (cleanVisible) setCleanId(null);
+    if (!learningEnabled) toggleReading();
+    else if (focus) setFocus(false);
+    setFoldId(linkFold.id);
+  }, [linkFold, active?.id]);
+  useEffect(() => { if (!readingVisible) setFoldReturn(null); }, [readingVisible]);
   function toggleFold() {
     if (!active || editor()?.composing()) return;
+    setFoldReturn(null);
     if (foldVisible) { setFoldId(null); return; }
-    foldStart.current = editorTopLine();
+    foldStart.current = { line: editorTopLine() };
     if (cleanVisible) setCleanId(null);
     if (!learningEnabled) toggleReading();
     else if (focus) setFocus(false);
     setFoldId(active.id);
   }
   // Back on the page at the fold's top line. Learning mode keeps the page read-only, so focus returns to the fold toggle.
+  // After an editor reveal the source line lands at the y the fold line had, and its block flashes.
   function leaveFold(id: string, line: number, focused: boolean) {
+    const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
+    foldReveal.current = null;
     requestAnimationFrame(() => {
       if (activeIdRef.current !== id) return;
       const handle = editors.current.get(id);
-      const top = handle?.topOfLine(line), scroller = document.querySelector<HTMLElement>(foldScroller);
-      if (scroller && top !== null && top !== undefined) scroller.scrollTop = top;
+      const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
+      if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
+      if (reveal) {
+        const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
+        const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
+        if (block) {
+          block.classList.remove("fold-reveal-flash");
+          void block.offsetWidth;
+          block.classList.add("fold-reveal-flash");
+          window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
+        }
+        setFoldReturn(reveal);
+        scroller?.querySelector<HTMLElement>(".rich-document")?.focus({ preventScroll: true });
+        return;
+      }
       if (!focused) return;
       const toggle = [...document.querySelectorAll<HTMLElement>(".fold-toggle")].find(element => element.getClientRects().length > 0);
       if (toggle) toggle.focus({ preventScroll: true }); else handle?.focus();
     });
   }
+  // Reopen the fold at the same stop, the revealed line back at its y and focused.
+  function returnToFold() {
+    if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
+    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true };
+    setFoldReturn(null);
+    if (cleanVisible) setCleanId(null);
+    setFoldId(foldReturn.id);
+  }
+  const escapeToFold = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible) return;
+    if (event.target instanceof Element && event.target.closest('input,textarea,select,[role="dialog"],[role="menu"]')) return;
+    event.preventDefault();
+    returnToFold();
+  });
+  useEffect(() => {
+    if (!foldReturn) return;
+    const back = (event: KeyboardEvent) => escapeToFold(event);
+    window.addEventListener("keydown", back);
+    return () => window.removeEventListener("keydown", back);
+  }, [foldReturn]);
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   const payloadSupported = !!window.desktop?.payloadRequest;
   const payloadEnabled = preferences.payloadEnabled && payloadSupported;
@@ -509,7 +599,9 @@ export default function App() {
     if (palette && themeUnset.current) { themeUnset.current = false; setTheme("omarchy"); }
   }
   useEffect(() => { if (painted) void refreshOmarchy(); }, [painted]);
-  useLayoutEffect(() => { const remove = applyTheme(theme, themes, omarchy); void refreshDiagrams().catch(() => {}); return remove; }, [theme, themes, omarchy]);
+  // Only the selected custom theme feeds applyTheme; a refreshed list with the same CSS must not restyle (full relayout).
+  const customThemeCss = themes.find(item => theme === "custom:" + item.id)?.css;
+  useLayoutEffect(() => { const remove = applyTheme(theme, themes, omarchy); void refreshDiagrams().catch(() => {}); return remove; }, [theme, customThemeCss, omarchy]);
   useLayoutEffect(() => applyFonts(preferences, omarchy?.font ?? null), [preferences.documentFont, preferences.headingFont, preferences.codeFont, preferences.interfaceFont, omarchy]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
@@ -531,11 +623,11 @@ export default function App() {
   const flashcardsVisible = !!flashcardPanel && flashcardPanel.id === active?.id
     && flashcardPanel.path === active.path && flashcardPanel.folder === session.folder;
   const closeFlashcards = () => setFlashcardPanel(null);
-  function openFlashcards(target?: FlashcardPanel["target"], answer?: FlashcardPanel["answer"]) {
+  function openFlashcards(target?: FlashcardPanel["target"], answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]) {
     if (window.desktop?.readingStore && active?.path && session.folder) {
       setTutor(null);
       if (halfTile) setDrawer(false);
-      setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, target, answer });
+      setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, target, answer, highlights });
     }
   }
   // Spaced Repetition port drafts open in Study cards for review; Learning mode hosts that panel, so it turns on.
@@ -620,14 +712,17 @@ export default function App() {
   useEffect(() => {
     editor()?.focus();
   }, [session.activeId]);
-  commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet }) => {
+  commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop }) => {
     if (["new", "newWindow", "newTab", "open"].includes(action) && window.desktop?.windowAction) { void host.windowAction(action).catch((error: Error) => session.setMessage(error.message)); return; }
+    // Fold view writes nothing but study marks: Undo there takes back the last mark it made.
+    if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.canUndo) void feed.undo(); return; }
     const context = commandsByAction.get(action)?.context;
     if (readOnly && ((context && context !== "document") || ["delete-word", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
     if (context && !active) return;
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
     if (action === "notice") { if (message) session.setMessage(message); }
     else if (action === "omarchy-theme") void refreshOmarchy();
+    else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) void session.create();
@@ -960,13 +1055,18 @@ export default function App() {
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
-              key={active.id} id={active.id} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
-              startLine={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
+              key={active.id} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={vaultRelative(session.folder, active.path) ?? active.id} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
+              start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
+              reveal={(line, y) => { foldReveal.current = { id: active.id, line, y }; setFoldId(null); }} marks={foldMarks}
+              note={vaultRelative(session.folder, active.path) ?? ""} out={() => foldOut.current}
+              editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
             /></Suspense>}
+            {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
+              <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? clips => openCanvas(clips, true) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}

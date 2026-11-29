@@ -1,4 +1,4 @@
-import type { AuthorText, CheckClass, Evidence, FoldLine, WrittenUnit } from "./fold-format.d.mts";
+import type { AuthorText, CheckClass, Evidence, FoldLine, WrittenSection, WrittenUnit } from "./fold-format.d.mts";
 
 export type PayloadClass =
   | "negation"
@@ -143,6 +143,10 @@ export interface WrittenUnitCheckResult {
 
 export declare function countWords(text: string): number;
 export declare function extractPayload(text: string, options?: { includeSpelled?: boolean }): PayloadTokens;
+/** Negation, restriction and condition only: the payload classes that are cheap to read on every fold. */
+export declare function extractPolarity(text: string): Pick<PayloadTokens, "negation" | "restriction" | "condition">;
+/** Whether a sentence carries a red flag: a contraindication, never, avoid, must not, or a command not to act. */
+export declare function isRedFlag(text: string): boolean;
 export declare function checkFormat(text: string): FormatCheckResult;
 export declare function checkPins(line: FoldLine | string, pins?: readonly PinInput[]): PinsCheckResult;
 export declare function checkMonotonic<T extends FoldLine | string>(stops: MonotonicStopsInput<T>): MonotonicCheckResult<T>;
@@ -153,3 +157,23 @@ export declare function checkLine(
   options?: CheckLineOptions,
 ): LineCheckResult;
 export declare function checkWrittenUnit(unit: WrittenUnit, options?: CheckWrittenUnitOptions): WrittenUnitCheckResult;
+
+export interface LadderChunkUnit { elementId: string; kind: string; raw: string | null; sectionId?: string | null; text: string; markdown?: string }
+export interface LadderLocalStops { full?: string; brief?: string; key?: string; takeaway?: string; topic?: string }
+export interface LadderChunkContext {
+  units: readonly LadderChunkUnit[];
+  stops: ReadonlyMap<string, LadderLocalStops>;
+  pins?: readonly { elementId: string; quote: string }[];
+  sectionIds?: readonly string[];
+}
+export interface LadderChunkResult {
+  written: WrittenUnit[];
+  sections: WrittenSection[];
+  warnings: number;
+  /** Units the retry call named. */
+  retried: string[];
+}
+export declare function checkLadderChunk(
+  ask: (retry: Record<string, string[]> | null) => Promise<unknown>,
+  context: LadderChunkContext,
+): Promise<LadderChunkResult>;

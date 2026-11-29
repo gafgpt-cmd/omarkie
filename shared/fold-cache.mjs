@@ -1,6 +1,7 @@
 // Fold chunking and content-hash cache keys (design §4.3). Pure ESM (Node + browser): no disk, network, or clock.
 // A chunk is the unit of one model call and one cache file: ≤ CHUNK_LIMIT units, a section below the limit is never split.
 
+import { estudioElements, filterEstudio, mergeEstudio } from "./fold-estudio.mjs";
 import { FOLD_FORMAT, FOLD_VERSION } from "./fold-format.mjs";
 import { sha256, toFoldUnit } from "./fold-units.mjs";
 
@@ -78,22 +79,29 @@ function settingsProblems(settings) {
   return problems;
 }
 
-/** `sha256(schemaVersion, promptVersion, slot, route, agent, model, outLang, unitHashes[], pins[])` as canonical JSON. */
-export function chunkKey(settings, hashes, pins = []) {
+/**
+ * `sha256(schemaVersion, promptVersion, slot, route, agent, model, outLang, unitHashes[], pins[][, cellIds[]])` as
+ * canonical JSON; table cell ids join only when the chunk has cells, so table-free keys stay as they were.
+ */
+export function chunkKey(settings, hashes, pins = [], cellIds = []) {
   const problems = settingsProblems(settings);
   if (problems.length) throw new TypeError(`Fold chunk key needs ${problems.join(", ")}.`);
   return sha256(JSON.stringify([
     KEY_TAG, CHUNK_KEY_VERSION,
     ...KEY_FIELDS.map(field => settings[field] ?? null),
     [...hashes], pins,
+    ...(cellIds.length ? [[...cellIds]] : []),
   ]));
 }
 
 /** Chunks with their cache keys for one note version, settings and pin set. */
 export function planChunks(units, settings, pins = [], limit = CHUNK_LIMIT) {
+  const cellsOf = new Map(units.map(unit => [unit.elementId, (unit.cells ?? []).map(cell => cell.elementId)]));
   return chunkUnits(units, limit).map(chunk => {
     const chunkPinList = chunkPins(chunk, pins);
-    return { ...chunk, pins: chunkPinList, key: chunkKey(settings, chunk.hashes, chunkPinList) };
+    // Cell ids carry document-wide ordinals that unit hashes miss; a cached sheet quotes them as they were.
+    const cellIds = chunk.unitIds.flatMap(id => cellsOf.get(id));
+    return { ...chunk, pins: chunkPinList, key: chunkKey(settings, chunk.hashes, chunkPinList, cellIds) };
   });
 }
 
@@ -125,8 +133,8 @@ function remapRecord(record, chunk) {
   };
 }
 
-/** One ladder fold record; a cache file holds the chunk's units only, `fold.json` all of them (`foldProblems` accepts both). */
-export function foldRecord(meta, units, written, sections) {
+/** One fold record; a cache file holds the chunk's units only, `fold.json` / `estudio.json` all of them (`foldProblems` accepts both). */
+export function foldRecord(meta, units, written, sections, estudio = null) {
   return {
     format: FOLD_FORMAT,
     version: FOLD_VERSION,
@@ -134,7 +142,7 @@ export function foldRecord(meta, units, written, sections) {
     units: units.map(toFoldUnit),
     written,
     sections,
-    estudio: null,
+    estudio,
   };
 }
 
@@ -176,4 +184,38 @@ export function assembleFold(meta, units, chunks, records, previous = null) {
     }
   }
   return foldRecord(meta, units, written, sections);
+}
+
+/**
+ * The note's Estudio sheet over the current units: each fresh chunk's checked sheet from its cache record, and for
+ * edited chunks the previous sheet's items whose quotes all sit in those chunks and still fit (stale until re-run),
+ * merged in reading order (`mergeEstudio`).
+ */
+export function assembleEstudio(meta, units, chunks, records, previous = null) {
+  const carry = previous?.estudio && sameWriter(previous.meta, meta) ? previous.estudio : null;
+  const elements = estudioElements(units);
+  const sheets = [];
+  const staleUnits = new Set();
+  for (const chunk of chunks) {
+    const record = records.get(chunk.key);
+    if (!record?.estudio) { chunk.unitIds.forEach(id => staleUnits.add(id)); continue; }
+    // Unit ids map by position (the key pins the hash sequence); the key pins cell ids as they are.
+    const ids = new Map(record.units.map((unit, index) => [unit.elementId, chunk.unitIds[index]]));
+    sheets.push(remapEvidence(record.estudio, id => ids.get(id) ?? id));
+  }
+  if (carry) {
+    sheets.push(filterEstudio(carry, entry => {
+      const element = elements.get(entry.elementId);
+      return Boolean(element) && staleUnits.has(element.unitId) && element.text.slice(entry.start, entry.end) === entry.quote;
+    }));
+  }
+  return foldRecord(meta, units, [], [], mergeEstudio(sheets, { elements }));
+}
+
+function remapEvidence(value, id) {
+  if (Array.isArray(value)) return value.map(item => remapEvidence(item, id));
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "evidence" && Array.isArray(item)
+    ? item.map(entry => ({ ...entry, elementId: id(entry.elementId) }))
+    : remapEvidence(item, id)]));
 }

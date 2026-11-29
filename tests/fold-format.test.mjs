@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { checkEstudioChunk, mergeEstudio } from "../shared/fold-estudio.mjs";
 import {
-  CHECK_CLASSES, FOLD_FORMAT, FOLD_VERSION, LEVELS, LEVEL_IDS, ROLES,
-  evidenceFits, foldProblems, isAuthorText, isEvidence, isFold, isFoldLine, isLevelId, isRole, isWrittenText, levelOf,
+  CHECK_CLASSES, ESTUDIO_REPLY_SCHEMA, FOLD_FORMAT, FOLD_VERSION, LEVELS, LEVEL_IDS, ROLES, anchorQuote,
+  evidenceFits, foldProblems, isAuthorText, isEvidence, isFold, isFoldLine, isLevelId, isRole, isWrittenText, jsonSchemaProblems, levelOf,
 } from "../shared/fold-format.mjs";
+import { estudioReplyProblems, parseFoldReply } from "../shared/fold-prompt.mjs";
+import { extractUnits } from "../shared/fold-units.mjs";
 
 const unitText = "Intravenous furosemide 40 mg is the starting dose for a patient not on diuretics.";
 const hash = "a".repeat(64);
@@ -106,11 +109,12 @@ test("a valid ladder record passes with no problems", () => {
 });
 
 test("an Estudio record holds the sheet and no ladder lines", () => {
-  const estudio = { ...ladder(), written: [], sections: [], estudio: { oneLiner: [] } };
+  const estudio = { ...ladder(), written: [], sections: [], estudio: mergeEstudio([]) };
   estudio.meta = { ...estudio.meta, slot: "estudio", agent: "claude", model: "sonnet", outLang: "en" };
   assert.equal(isFold(estudio), true);
   assert.match(foldProblems({ ...estudio, written: ladder().written }).join("\n"), /no ladder lines/);
   assert.match(foldProblems({ ...ladder(), estudio: {} }).join("\n"), /no Estudio sheet/);
+  assert.match(foldProblems({ ...estudio, estudio: { ...mergeEstudio([]), format: "textfold/estudio" } }).join("\n"), /fold\.estudio\.format/);
 });
 
 test("the guard names each broken field by path", () => {
@@ -164,4 +168,30 @@ test("TextFold attribution ships with the ported format", async () => {
   const notice = await file("NOTICE");
   assert.match(notice, /Copyright 2026 Xia Chen/);
   assert.match(notice, /https:\/\/github\.com\/chenxiachan\/textfold/);
+});
+
+test("anchorQuote derives end from the quote: an end past the text is never kept, and the item survives the check (ES, EN)", async () => {
+  for (const sentence of ["No dar betabloqueantes en shock cardiogénico.", "Avoid beta-blockers in cardiogenic shock; give dobutamine 2–20 µg/kg/min."]) {
+    const [unit] = extractUnits(`# Beta\n\n${sentence}\n`).filter(item => item.kind !== "heading");
+    const quote = unit.text.slice(-19), start = unit.text.length - quote.length;
+    const bytesEnd = start + Buffer.byteLength(quote);
+    assert.ok(bytesEnd > unit.text.length);
+    assert.deepEqual(anchorQuote({ elementId: unit.elementId, quote, start, end: bytesEnd }, unit.text),
+      { elementId: unit.elementId, quote, sentence: 0, start, end: unit.text.length });
+    const reply = { oneLiner: null, caso: [], vs: [], numeros: [], flujo: [], bloques: [], buzzwords: [], mnemonics: [], cards: [], gaps: [],
+      nunca: [{ text: unit.text, why: "", stars: 2, evidence: [{ elementId: unit.elementId, quote: unit.text, start: 0, end: Buffer.byteLength(unit.text) }] }] };
+    assert.deepEqual(estudioReplyProblems(reply, [unit]), []);
+    const { estudio } = await checkEstudioChunk(async () => reply, { units: [unit] });
+    assert.equal(estudio.nunca.length, 1, sentence);
+    assert.deepEqual(estudio.nunca[0].evidence.map(entry => [entry.start, entry.end]), [[0, unit.text.length]]);
+  }
+});
+
+test("the schema guard rejects prototype-named keys as unknown fields", async () => {
+  const reply = parseFoldReply(JSON.stringify({ nunca: [{ text: "No administrar potasio IV en bolo.", why: "", stars: 2,
+    evidence: [{ elementId: "paragraph-ab12cd34", quote: "No administrar potasio IV en bolo." }],
+    constructor: "Vigilar ECG si K > 6 mmol/L", toString: "x" }] }), "estudio");
+  const problems = jsonSchemaProblems(ESTUDIO_REPLY_SCHEMA, reply, "reply");
+  assert.ok(problems.some(problem => /\.constructor: unknown field$/.test(problem)), problems.join("\n"));
+  assert.ok(problems.some(problem => /\.toString: unknown field$/.test(problem)), problems.join("\n"));
 });

@@ -8,6 +8,7 @@ import {
   isAuthorText,
   isEvidence,
   isFoldLine,
+  isRole,
 } from "./fold-format.mjs";
 
 export const PAYLOAD_CLASSES = Object.freeze([
@@ -88,7 +89,7 @@ const NEGATION_PLAIN_RE = new RegExp(
 );
 const NEGATION_EXCEPTION_RE = wordRegex(NEGATION_EXCEPTION);
 const CONTRAINDICATION_RE = new RegExp(
-  `${BOUND_L}(?:contraindicad[\\p{L}]*|contraindicaci[oó]n(?:es)?|contraindicat[\\p{L}]*)${BOUND_R}`,
+  `${BOUND_L}(?:contra-?indicad[\\p{L}]*|contra-?indicaci[oó]n(?:es)?|contra-?indicat[\\p{L}]*|contraindican?)${BOUND_R}`,
   "giu",
 );
 
@@ -151,15 +152,18 @@ const CONDITION_POSITIVE = [
 const CONDITION_NEG_RE = wordRegex(CONDITION_NEGATIVE);
 const CONDITION_POS_RE = wordRegex(CONDITION_POSITIVE);
 
+// "When do you add a thiazide?" asks; it sets no condition. A question word opens its clause and the clause ends in "?".
+const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;
+const isQuestionLead = (text, m) =>
+  CLAUSE_OPEN_RE.test(text.slice(0, m.index)) && text.slice(m.end).match(/[.;!?\n]/u)?.[0] === "?";
+
 function extractConditionWithSpans(text) {
   const negMatches = collectMatches(text, CONDITION_NEG_RE);
   const posMatches = collectMatches(text, CONDITION_POS_RE).filter(pos =>
     !negMatches.some(neg => pos.index >= neg.index && pos.end <= neg.end),
   );
-  const out = [
-    ...negMatches.map(m => ({ raw: m.raw, kind: "negative_conditional", index: m.index, end: m.end })),
-    ...posMatches.map(m => ({ raw: m.raw, kind: "conditional", index: m.index, end: m.end })),
-  ];
+  const token = kind => m => ({ raw: m.raw, kind, index: m.index, end: m.end, ...(isQuestionLead(text, m) ? { question: true } : {}) });
+  const out = [...negMatches.map(token("negative_conditional")), ...posMatches.map(token("conditional"))];
   out.sort((a, b) => a.index - b.index);
   return out;
 }
@@ -375,6 +379,105 @@ function canonicalizeUnit(rawUnit) {
   return trimmed;
 }
 
+// Number source: LaTeX units (`\text{ mmHg}`, `\mathrm{mg}`, `\mu g`, math `$`) and spelled-out rates
+// ("por minuto", "per day", "mg por kg", "por ciento") rewritten to plain units, with a map back to the original
+// offsets so tokens keep their source span and gaps land on the source text.
+const LATEX_MATH_DELIM_RE = /\$\$([\s\S]*?)\$\$|(?<![\\$])\$(?!\$)([^$\n]*?[\\{}^_][^$\n]*?)(?<!\\)\$/g;
+const LATEX_SUPERSCRIPT_RE = /(?<=[\p{L}°}])\^(?:\{\s*([23])\s*\}|([23])(?!\d))|(?<=[\p{L}\p{N}°}\s])\^\s*\{?\s*\\circ\s*\}?/gu;
+const LATEX_WRAP_RE = /\\(?:text(?:rm|up|normal)?|math(?:rm|up|it|sf)|mbox|operatorname)\s*\{([^{}]*)\}/g;
+const LATEX_COMMAND_RE = /\\(?:([a-zA-Z]+)\s*|([,;:! %]))/g;
+const LATEX_COMMANDS = new Map([
+  ["mu", "µ"], ["upmu", "µ"], ["micro", "µ"], ["pm", "±"], ["mp", "∓"], ["times", "×"], ["cdot", "·"],
+  ["le", "≤"], ["leq", "≤"], ["leqslant", "≤"], ["ge", "≥"], ["geq", "≥"], ["geqslant", "≥"], ["lt", "<"], ["gt", ">"],
+  ["degree", "°"], ["quad", " "], ["qquad", " "], ["left", ""], ["right", ""],
+  [",", " "], [";", " "], [":", " "], [" ", " "], ["!", ""], ["%", "%"],
+]);
+const LATEX_KEEP_SPACE = new Set(["pm", "mp", "times", "cdot", "le", "leq", "leqslant", "ge", "geq", "geqslant", "lt", "gt", "quad", "qquad"]);
+// A rate preposition right after a number (optionally with its unit or one counted noun) becomes "/".
+// Not before a time point: "an hour before incision", "al día siguiente", "a la semana del inicio".
+const TIME_WORD_ALT = UNIT_KEYS_SORTED.filter(u => ["s", "min", "h", "d", "wk", "mo", "yr"].includes(UNIT_CANONICAL.get(u))).map(escapeRe).join("|");
+const TIME_POINT_TAIL = `(?!(?:${TIME_WORD_ALT})\\s+(?:de|del|siguiente|antes|después|despues|previo|previa|posterior|before|after|prior|later|ago|earlier)${BOUND_R})`;
+const RATE_PHRASE_RE = new RegExp(
+  `(?<=\\d(?:\\s*[\\p{L}µμ%°][\\p{L}\\p{N}µμ²³]*(?:\\/[\\p{L}µμ][\\p{L}\\p{N}µμ²³]*)*)?)\\s+(?:(?:por|per|al|a\\s+la)\\s+(?=(?:${WORD_UNIT_ALT})${BOUND_R})${TIME_POINT_TAIL}|an?\\s+(?=(?:minute|hour|day|week|month|year)${BOUND_R})${TIME_POINT_TAIL})`,
+  "giu",
+);
+const PERCENT_PHRASE_RE = new RegExp(`(?<=\\d)\\s*(?:por\\s+ciento|per\\s*cent|percent)${BOUND_R}`, "giu");
+
+function applyEdits(src, edits) {
+  if (!edits.length) return src;
+  const starts = src.starts ?? Array.from(src.text, (_, i) => i);
+  const ends = src.ends ?? Array.from(src.text, (_, i) => i + 1);
+  let text = "";
+  const nextStarts = [];
+  const nextEnds = [];
+  const copy = (from, to) => {
+    text += src.text.slice(from, to);
+    for (let i = from; i < to; i += 1) {
+      nextStarts.push(starts[i]);
+      nextEnds.push(ends[i]);
+    }
+  };
+  let pos = 0;
+  for (const edit of edits) {
+    copy(pos, edit.start);
+    // A dropped closing brace belongs to the character before it, so a token ending there spans it.
+    if (edit.glue && nextEnds.length) nextEnds[nextEnds.length - 1] = ends[edit.end - 1];
+    for (let k = 0; k < edit.insert.length; k += 1) {
+      text += edit.insert[k];
+      nextStarts.push(starts[edit.start]);
+      nextEnds.push(ends[edit.end - 1]);
+    }
+    pos = edit.end;
+  }
+  copy(pos, src.text.length);
+  return { text, starts: nextStarts, ends: nextEnds };
+}
+
+function editPass(src, regex, toEdits) {
+  const edits = [];
+  for (const m of collectMatches(src.text, regex)) edits.push(...toEdits(m));
+  return applyEdits(src, edits);
+}
+
+function numberSource(text) {
+  let src = { text, starts: null, ends: null };
+  if (/[\\$]/.test(text)) {
+    src = editPass(src, LATEX_MATH_DELIM_RE, m => {
+      const width = m.raw.startsWith("$$") ? 2 : 1;
+      return [{ start: m.index, end: m.index + width, insert: "" }, { start: m.end - width, end: m.end, insert: "" }];
+    });
+    src = editPass(src, LATEX_SUPERSCRIPT_RE, m => [{
+      start: m.index, end: m.end, insert: { 2: "²", 3: "³" }[m.groups[1] ?? m.groups[2]] ?? "°",
+    }]);
+    // Commands before wrappers: "\mu\text{g}" must not fuse into "\mug".
+    src = editPass(src, LATEX_COMMAND_RE, m => {
+      const name = m.groups[1] ?? m.groups[2];
+      const insert = LATEX_COMMANDS.get(name);
+      if (insert === undefined) return [];
+      // Math mode ignores spaces after a command ("\mu g" is µg); operators keep one.
+      const spaced = Boolean(m.groups[1]) && LATEX_KEEP_SPACE.has(name) && m.raw.length > name.length + 1;
+      return [{ start: m.index, end: m.end, insert: spaced ? `${insert} ` : insert }];
+    });
+    src = editPass(src, LATEX_WRAP_RE, m => {
+      const open = m.raw.length - m.groups[1].length - 1;
+      return [{ start: m.index, end: m.index + open, insert: "" }, { start: m.end - 1, end: m.end, insert: "", glue: true }];
+    });
+  }
+  // Chained rates ("mcg por kg por minuto") resolve one preposition per pass.
+  for (let before = null; before !== src.text;) {
+    before = src.text;
+    src = editPass(src, RATE_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "/" }]);
+  }
+  src = editPass(src, PERCENT_PHRASE_RE, m => [{ start: m.index, end: m.end, insert: "%" }]);
+  if (!src.starts) return { text, start: i => i, end: i => i };
+  const { starts, ends } = src;
+  return {
+    text: src.text,
+    start: i => (i < starts.length ? starts[i] : text.length),
+    end: i => (i > 0 ? ends[i - 1] : 0),
+  };
+}
+
 const VERBAL_DIRECTIONS = [
   // Negated >= -> <
   ["not greater than or equal to", "<"],
@@ -505,7 +608,7 @@ const NUMBER_RE = new RegExp(
   `(?:(>=|<=|(?<![-=])>|[<≥≤↑↓])\\s*|(?<![\\p{L}\\p{N}_.]))([€$£])?(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:(\\s*(?:–|—|-)\\s*|\\s+(?:to|a)\\s+)(${SIGNED_NUM_PART})(?!\\d|[.,]\\d|-[-−]?(?:\\d|\\.\\d)))?(?:\\s*(${UNIT_ALT}))?`,
   "giu",
 );
-const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde)\s+$/iu;
+const ES_RANGE_A_PREFIX_RE = /(?:^|[^\p{L}\p{N}_])(?:de|desde|durante|cada)\s+$/iu;
 const VERSION_PREFIX_RE = new RegExp(`${BOUND_L}(?:version|versión|edition|edición)\\s+$`, "iu");
 const BETWEEN_RANGE_RE = new RegExp(
   `${BOUND_L}(?:entre|between)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)\\s+(?:y|and)\\s+(${SIGNED_NUM_PART})(?!\\d|[.,]\\d)(?:\\s*(${UNIT_ALT}))?`,
@@ -524,7 +627,28 @@ const SPELLED_UNIT_RE = new RegExp(
   "giu",
 );
 
-function extractNumbers(text, { includeSpelled = false } = {}) {
+// "over" before a time span is a duration ("infuse over 30 min", "taper over 1 to 2 weeks"), not a comparator:
+// always for a range, for a single number only after a giving verb or a dose. Thresholds ("QRS over 120 ms",
+// "fever over 5 days") and single ages ("over 65 years") keep it.
+const DURATION_UNITS = new Set(["min", "h", "d", "wk", "mo"]);
+const SPAN_LEAD_RE = /(?<![\p{L}\p{N}])(?:(?:infus|inject|administ|give|given|giv|taper|titrat|deliver|push|run|wean|reduc)\p{L}*(?:\s+(?!(?:if|when|unless|while)(?![\p{L}]))\S+){0,4}|\d+(?:[.,]\d+)*\s*\p{L}+(?:\s+(?:IV|IM|SC|IO))?|(?:IV|IM|SC|IO|bolus|infusion))\s+$/iu;
+const isOverDuration = (key, unit, high, before) => key === "over"
+  && (high !== undefined ? DURATION_UNITS.has(unit) || unit === "yr" : DURATION_UNITS.has(unit) && SPAN_LEAD_RE.test(before));
+
+function verbalDirection(text, start, unit, high) {
+  const beforeStart = Math.max(0, start - 48);
+  const verbal = text.slice(beforeStart, start).match(VERBAL_DIR_RE);
+  if (!verbal) return null;
+  const key = verbal[1].toLowerCase().replace(/\s+/g, " ");
+  const direction = VERBAL_DIR_MAP.get(key) ?? null;
+  const at = beforeStart + verbal.index;
+  if (!direction || isOverDuration(key, unit, high, text.slice(Math.max(0, at - 64), at))) return null;
+  return { direction, start: at };
+}
+
+function extractNumbers(source, { includeSpelled = false } = {}) {
+  const src = numberSource(source);
+  const text = src.text;
   const tokens = [];
   const usedSpans = [];
 
@@ -617,16 +741,10 @@ function extractNumbers(text, { includeSpelled = false } = {}) {
     // Check verbal direction immediately preceding the number (only when no symbolic comparator).
     let direction = symDir;
     if (!direction) {
-      const beforeStart = Math.max(0, start - 48);
-      const before = text.slice(beforeStart, start);
-      const verbal = before.match(VERBAL_DIR_RE);
+      const verbal = verbalDirection(text, start, canonicalizeUnit(rawUnit), high);
       if (verbal) {
-        const key = verbal[1].toLowerCase().replace(/\s+/g, " ");
-        const mapped = VERBAL_DIR_MAP.get(key) ?? null;
-        if (mapped) {
-          direction = mapped;
-          start = beforeStart + verbal.index;
-        }
+        direction = verbal.direction;
+        start = verbal.start;
       }
     }
     if (!direction) {
@@ -662,15 +780,10 @@ function extractNumbers(text, { includeSpelled = false } = {}) {
       const rawUnit = m.groups[2];
       let start = m.index;
       let direction = null;
-      const beforeStart = Math.max(0, start - 48);
-      const before = text.slice(beforeStart, start);
-      const verbal = before.match(VERBAL_DIR_RE);
+      const verbal = verbalDirection(text, start, canonicalizeUnit(rawUnit), undefined);
       if (verbal) {
-        const mapped = VERBAL_DIR_MAP.get(verbal[1].toLowerCase().replace(/\s+/g, " ")) ?? null;
-        if (mapped) {
-          direction = mapped;
-          start = beforeStart + verbal.index;
-        }
+        direction = verbal.direction;
+        start = verbal.start;
       }
       tokens.push({
         raw: text.slice(start, m.end).trim(),
@@ -685,6 +798,12 @@ function extractNumbers(text, { includeSpelled = false } = {}) {
     }
   }
 
+  // Back to source offsets: raw spans and "—?" gaps cover the text as written, LaTeX included.
+  for (const token of tokens) {
+    token.start = src.start(token.start);
+    token.end = src.end(token.end);
+    token.raw = source.slice(token.start, token.end).trim();
+  }
   tokens.sort((a, b) => a.start - b.start);
   return tokens;
 }
@@ -864,12 +983,43 @@ export function extractPayload(text, options = {}) {
   return {
     negation: extractNegation(value, suppressedNegSpans),
     restriction: extractRestriction(value),
-    condition: condition.map(({ raw, kind }) => ({ raw, kind })),
+    condition: condition.map(({ raw, kind, question }) => (question ? { raw, kind, question } : { raw, kind })),
     uncertainty: extractUncertainty(value),
     number,
     scope: extractScope(value),
     attribution: extractAttribution(value),
   };
+}
+
+/** Negation, restriction and condition only: the payload classes that are cheap to read on every fold. */
+export function extractPolarity(text) {
+  const value = typeof text === "string" ? text.normalize("NFC") : "";
+  const condition = extractConditionWithSpans(value);
+  return {
+    negation: extractNegation(value, condition.filter(c => c.kind === "negative_conditional").map(c => [c.index, c.end])),
+    restriction: extractRestriction(value),
+    condition: condition.map(({ raw, kind }) => ({ raw, kind })),
+  };
+}
+
+// Red flags: negations a reader must never lose. Bare "no", "not" and "without" are too common to flag
+// unless they forbid an action ("no administrar", "not be given"); "do not" only as a command.
+const RED_FLAG_WORDS = new Set(["must not", "should not", "shall not", "mustn't", "shouldn't", "never", "avoid", "prohibited", "forbidden",
+  "nunca", "jamás", "evitar", "evite", "evítese", "prohibido", "prohibida", "prohibidos", "prohibidas"]);
+const RED_FLAG_COMMAND = /^[\s>*_\-+•\d.)]*(?:do\s+not|don't|don’t)(?![\p{L}])(?!\s+(?:worry|panic|hesitate)(?![\p{L}]))/iu;
+const RED_FLAG_FORBIDS = /(?:^|[^\p{L}])(?:no\s+(?:se\s+)?(?:deb(?:e|en|es|ería|erían|erá|erán)(?![\p{L}])(?!\s+a(?![\p{L}]))|(?:administr|utiliz|us|combin|retir|inici|emple|asoci|mezcl)(?:ar|e|en)(?:se)?|suspend(?:er|a|an)(?:se)?|prescrib(?:ir|a|an)(?:se)?|recomiend\p{L}*|recomend\p{L}*|dar|dé)(?![\p{L}])|not\s+(?:be\s+)?(?:given|used|recommended|administered|combined)(?![\p{L}]))/iu;
+// Dose limits, do-not-use and boxed warnings anywhere in the sentence; "early warning" names a score, not a warning.
+const RED_FLAG_LIMITS = /(?:^|[^\p{L}])(?:do\s+not\s+use|don['’]t\s+use|not\s+(?:to\s+be\s+used|for\s+use)|max(?:imum)?\s+(?:daily\s+)?doses?|dosis\s+m[aá]ximas?|m[aá]x(?:\.|imo|ima|imum)?\s*(?:(?:daily\s+)?doses?\s+|de\s+)?\d|(?:not|never)\s+(?:to\s+)?exceed|(?:no|sin)\s+(?:se\s+deben?\s+)?(?:superar|exceder|sobrepasar)|black[\s-]+box|boxed\s+warning|recuadro\s+negro|(?<!early\s)warnings?|advertencias?)(?![\p{L}])/iu;
+// "No contraindications", "not contraindicated", "sin contraindicaciones": descriptive, not a flag. Only function
+// words may sit between: "no cardioselectivos contraindicados" is a contraindication.
+const NEGATED_BEFORE = /(?:^|[^\p{L}])(?:no|not|without|sin|ningun[ao]?|ningún|never|nunca)(?:\s+(?:hay|existe|existen|es|son|está|están|estar|tiene|tienen|is|are|be|been|any|known|una|un|la|las|el|los|absolute|absoluta|absoluto|absolutas|absolutos))*\s*$/iu;
+
+/** Whether a sentence carries a red flag: a contraindication, dose limit, warning, never, avoid, must not, or a command not to act. */
+export function isRedFlag(text) {
+  const value = typeof text === "string" ? text.normalize("NFC") : "";
+  if (RED_FLAG_COMMAND.test(value) || RED_FLAG_FORBIDS.test(value) || RED_FLAG_LIMITS.test(value)) return true;
+  if (collectMatches(value, CONTRAINDICATION_RE).some(m => !NEGATED_BEFORE.test(value.slice(0, m.index + m.raw.search(/\p{L}/u))))) return true;
+  return extractNegation(value).some(token => RED_FLAG_WORDS.has(token.raw.toLowerCase().replace(/\s+/g, " ")));
 }
 
 // --- Format / injection check ---
@@ -946,6 +1096,22 @@ function compareNegation(lineTokens, evTokens, lineCond, evCond, action) {
       missing,
       action,
     });
+  } else if (linePlain.length > 0 && linePlain.length < evPlain.length) {
+    // Each negated clause keeps its own negation: dropping one of several flips that clause while polarity survives.
+    const left = linePlain.map(t => foldAscii(t.raw));
+    const missing = [...new Set(evPlain.filter(t => {
+      const at = left.indexOf(foldAscii(t.raw));
+      if (at < 0) return true;
+      left.splice(at, 1);
+      return false;
+    }).map(t => t.raw))];
+    findings.push({
+      class: "negation",
+      code: "dropped_negation",
+      message: `Negation dropped from one of ${evPlain.length} negated clauses; missing: ${(missing.length ? missing : evPlain.map(t => t.raw)).join(", ")}`,
+      missing: missing.length ? missing : [...new Set(evPlain.map(t => t.raw))],
+      action,
+    });
   } else if (evPlain.length === 0 && linePlain.length > 0) {
     const extra = [...new Set(linePlain.map(t => t.raw))];
     findings.push({
@@ -989,7 +1155,7 @@ function compareRestriction(lineTokens, evTokens, action) {
   return findings;
 }
 
-function compareCondition(lineTokens, evTokens, lineNeg, action) {
+function compareCondition(lineTokens, evTokens, lineNeg, evNegation, action) {
   const findings = [];
   const evNeg = evTokens.filter(t => t.kind === "negative_conditional");
   const lineNegCond = lineTokens.filter(t => t.kind === "negative_conditional");
@@ -1015,6 +1181,26 @@ function compareCondition(lineTokens, evTokens, lineNeg, action) {
       code: "dropped_condition",
       message: `Condition dropped; missing: ${missing.join(", ")}`,
       missing,
+      action,
+    });
+  }
+
+  // More conditions than the evidence holds: the line adds a "cuando"/"when"/"unless" the source never set.
+  // An evidence exception ("salvo", "except") may come back as "unless". Questions set no condition.
+  const evExceptions = evNegation.filter(t => t.kind === "exception").length;
+  const assertedPos = linePos.filter(t => !t.question);
+  const assertedNeg = lineNegCond.filter(t => !t.question);
+  const added = [
+    ...(assertedPos.length > evPos.length ? assertedPos : []),
+    ...(assertedNeg.length > evNeg.length + evExceptions ? assertedNeg : []),
+  ];
+  if (added.length > 0) {
+    const extra = [...new Set(added.map(t => t.raw))];
+    findings.push({
+      class: "condition",
+      code: "invented_condition",
+      message: `Condition added without evidence: ${extra.join(", ")}`,
+      extra,
       action,
     });
   }
@@ -1257,8 +1443,13 @@ function pinCoveredInClause(clauseStr, normPin, pinDirectRe, pinPayload, pinWord
   const clausePayload = extractPayload(clauseStr, { includeSpelled: true });
   const pinPlainNeg = pinPayload.negation.filter(t => t.kind === "negation" || t.kind === "contraindication");
   const clausePlainNeg = clausePayload.negation.filter(t => t.kind === "negation" || t.kind === "contraindication");
+  // A pin quoting a bare number ("8 mmol/L") is covered by the line that keeps it with its direction
+  // ("más de 8 mmol/L"): the pin asks for the number, and the evidence check owns the direction. A pin that
+  // quotes the direction itself ("más de 8 mmol/L") still needs that same direction.
+  const undirected = clausePayload.number.map(n => ({ ...n, direction: null }));
   const numbersOk = () =>
-    pinPayload.number.filter(n => !n.spelled).every(num => numberMatches(num, clausePayload.number, pinPayload.number).ok);
+    pinPayload.number.filter(n => !n.spelled).every(num =>
+      numberMatches(num, num.direction === null ? undirected : clausePayload.number, pinPayload.number).ok);
 
   const directMatch = pinDirectRe.exec(normClause);
   if (directMatch) {
@@ -1526,7 +1717,7 @@ export function checkLine(line, evidence, options = {}) {
   const classFindings = {
     negation: compareNegation(linePayload.negation, evPayload.negation, linePayload.condition, evPayload.condition, semanticAction),
     restriction: compareRestriction(linePayload.restriction, evPayload.restriction, semanticAction),
-    condition: compareCondition(linePayload.condition, evPayload.condition, linePayload.negation, semanticAction),
+    condition: compareCondition(linePayload.condition, evPayload.condition, linePayload.negation, evPayload.negation, semanticAction),
     uncertainty: compareUncertainty(linePayload.uncertainty, evPayload.uncertainty, semanticAction),
     scope: compareScope(linePayload.scope, evPayload.scope, semanticAction),
     attribution: compareAttribution(linePayload.attribution, evPayload.attribution, semanticAction, workingText),
@@ -1669,4 +1860,118 @@ export function checkWrittenUnit(unit, options = {}) {
     unit: checkedUnit,
     warning: stops.key.warning || stops.takeaway.warning || stops.topic.warning,
   };
+}
+
+// --- Written ladder validator (OM-112): one chunk's model reply → the lines Fold may show ---
+const LADDER_STOPS = ["key", "takeaway", "topic"];
+const SECTION_STOPS = ["takeaway", "topic"];
+const RETRY_CLASSES = ["negation", "restriction", "condition", "uncertainty", "scope", "attribution"];
+
+const nfcText = text => String(text ?? "").normalize("NFC");
+const contains = (source, text) => nfcText(source).includes(nfcText(text).trim());
+const authorLineOf = text => (typeof text === "string" && text.trim() ? { by: "author", text } : null);
+// Author words come from the unit; words found only in its Markdown source carry no markup.
+const authorFits = (line, unit) => contains(unit.text, line.text) || (contains(unit.markdown, line.text) && checkFormat(line.text).ok);
+const grounded = (line, allowed, textOf) => line.evidence.every(entry => allowed.has(entry.elementId) && validateEvidence(textOf.get(entry.elementId), [entry]).ok);
+const hasWords = text => /[\p{L}\p{N}]/u.test(String(text ?? ""));
+
+/**
+ * Written ladder validator (design §4.4). `ask(retry)` calls the model for this chunk: `retry` null on the first
+ * call, else `{ elementId: lostTokens[] }`; it resolves to the reply, or null when the retry call failed.
+ * A stop outside the contract (malformed, evidence outside its own unit or off its offsets, author words the
+ * author never wrote, markup a model that obeyed the note would add: fixture 14) shows the unit's Brief words;
+ * a stop that loses payload retries once naming the lost tokens, then shows Brief words; numbers it invented
+ * become gaps; Key ≤ Brief ≤ Full, Takeaway ≤ Key, Topic ≤ Takeaway. Raw, unknown and duplicate units are dropped.
+ * Section lines are model lines quoting units of their own section, else the heading's local stop.
+ * A chunk with nothing to fold makes no call; a reply that leaves no usable line throws `FOLD_INVALID`.
+ */
+export async function checkLadderChunk(ask, { units, stops, pins = [], sectionIds = [] }) {
+  const unitOf = new Map(units.map(unit => [unit.elementId, unit]));
+  const textOf = new Map(units.map(unit => [unit.elementId, unit.text]));
+  if (!units.some(unit => unit.kind === "heading" || (!unit.raw && hasWords(unit.text)))) return { written: [], sections: [], warnings: 0, retried: [] };
+  const unitPins = new Map();
+  for (const pin of Array.isArray(pins) ? pins : []) {
+    if (!unitOf.has(pin?.elementId) || typeof pin.quote !== "string" || !pin.quote.trim()) continue;
+    unitPins.set(pin.elementId, [...(unitPins.get(pin.elementId) ?? []), pin.quote]);
+  }
+
+  const accept = reply => {
+    const entries = new Map();
+    for (const entry of Array.isArray(reply?.written) ? reply.written : []) {
+      const unit = unitOf.get(entry?.elementId);
+      if (!unit || unit.raw || unit.kind === "heading" || entries.has(unit.elementId) || !isRole(entry.role)) continue;
+      const brief = authorLineOf(stops.get(unit.elementId)?.brief);
+      const own = new Set([unit.elementId]);
+      let restored = 0, markup = false;
+      const lines = Object.fromEntries(LADDER_STOPS.map(stop => {
+        const line = entry[stop];
+        const fits = isFoldLine(line) && (line.by === "author" ? authorFits(line, unit) : grounded(line, own, textOf));
+        const clean = fits && (line.by !== "model" || checkFormat(line.text).ok);
+        if (clean) return [stop, line];
+        restored++;
+        if (fits) markup = true;
+        return [stop, brief];
+      }));
+      if ((restored && !brief) || restored === LADDER_STOPS.length) continue;
+      entries.set(unit.elementId, { elementId: unit.elementId, role: entry.role, ...lines, restored, markup });
+    }
+    return entries;
+  };
+
+  const check = (entry, retryAvailable) => {
+    const local = stops.get(entry.elementId) ?? {};
+    const result = checkWrittenUnit({ ...entry, checks: {} }, {
+      unitText: unitOf.get(entry.elementId).text, brief: local.brief, full: local.full, pins: unitPins.get(entry.elementId) ?? [], retryAvailable,
+    });
+    if (entry.markup) result.unit.checks.format = "fail";
+    return { ...result, restored: entry.restored };
+  };
+  // A stop still showing model words with a failed payload class needs the retry, even with no token to name.
+  const lost = result => LADDER_STOPS.some(stop => {
+    const line = result.stops[stop];
+    return line.fallback === null && line.resolved.by === "model" && RETRY_CLASSES.some(name => line.checks[name] === "fail");
+  });
+
+  const first = await ask(null);
+  const accepted = accept(first);
+  const results = new Map([...accepted].map(([id, entry]) => [id, check(entry, true)]));
+  const retry = Object.fromEntries([...results].filter(([, result]) => lost(result))
+    .map(([id, result]) => [id, [...new Set(LADDER_STOPS.flatMap(stop => result.stops[stop].retryTokens))]]));
+  const retried = Object.keys(retry);
+  if (retried.length) {
+    const second = accept(await ask(retry));
+    for (const id of retried) results.set(id, check(second.get(id) ?? accepted.get(id), false));
+  }
+
+  const written = units.filter(unit => results.has(unit.elementId)).map(unit => results.get(unit.elementId).unit);
+  const sections = ladderSections(first, { units, stops, sectionIds, textOf });
+  if (!written.length && !sections.lines.length) throw Object.assign(new Error("The fold reply held no usable line."), { code: "FOLD_INVALID" });
+  const warnings = [...results.values()].reduce((sum, result) => sum + result.restored + (result.warning || !result.ok ? 1 : 0), 0);
+  return { written, sections: sections.lines, warnings: warnings + sections.warnings, retried };
+}
+
+function ladderSections(reply, { units, stops, sectionIds, textOf }) {
+  const lines = [];
+  let warnings = 0;
+  const seen = new Set();
+  for (const entry of Array.isArray(reply?.sections) ? reply.sections : []) {
+    const id = entry?.elementId;
+    if (!sectionIds.includes(id) || seen.has(id)) continue;
+    seen.add(id);
+    const allowed = new Set(units.filter(unit => unit.sectionId === id).map(unit => unit.elementId));
+    const local = stops.get(id) ?? {};
+    const resolved = {};
+    for (const stop of SECTION_STOPS) {
+      const line = entry[stop];
+      const fallback = authorLineOf(local[stop]) ?? authorLineOf(local.brief);
+      const result = isFoldLine(line) && line.by === "model" && grounded(line, allowed, textOf)
+        ? checkLine(line, undefined, { brief: fallback ?? undefined, retryAvailable: false })
+        : null;
+      if (result?.ok) resolved[stop] = result.resolved;
+      else { warnings++; resolved[stop] = fallback; }
+    }
+    if (resolved.takeaway && resolved.topic && countWords(resolved.topic.text) > countWords(resolved.takeaway.text)) resolved.topic = resolved.takeaway;
+    if (resolved.takeaway && resolved.topic) lines.push({ elementId: id, takeaway: resolved.takeaway, topic: resolved.topic });
+  }
+  return { lines, warnings };
 }

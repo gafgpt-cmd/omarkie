@@ -107,8 +107,26 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
 - **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold of the note's own words and turns Learning mode on. Stops: Full, Brief, Key, Takeaway, Topic; opens at Key. Stop is session-only.
-  - Keys: `[` `]` step, `1`-`5` jump, `↑` `↓` move between lines, `Esc` leaves to the fold's top line.
+  - Keys: `[` `]` step, `1`-`5` jump, `↑` `↓` move between lines, `Esc` closes peek → Corte → fold (leaves at the fold's top line).
+  - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
+  - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
+  - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
+  - **Corte** (`C` or bar button): divider over the page. Left = Full, right = current stop; dropped words tinted. Drag or `←` `→` `Home` `End` move it.
   - Drag the level bar or `Ctrl`+wheel to scrub between stops; release settles on the nearest. `Ctrl`+wheel over one unit folds only that unit.
+  - Topic shows **Cards** or **Map** (toggle remembered): each section's lead line, author words only; tables, code, formulas and images as chips. Click or `Enter` opens that line at Key, at the same height. Cards: arrows move by card and row. Map: `↑` `↓` walk, `←` parent, `→` first child.
+  - Drag-out: grip beside a line (or `D`, `Shift+F10`, menu key) sends it with its Full evidence to a study sheet, **Loose scraps**, or the page: a scrap anchored to the evidence, or with Glass on a `fold` card that unfolds to it. **Show on page** jumps there; **Undo** removes it.
+  - Other apps and notes: drag the grip out or `Ctrl+C` on a focused line. Carries `text/plain`, `text/markdown` (linked excerpt: line, quoted evidence, `[[Note#Heading]] · L<n>`), `application/x-omarkie-fold+json`, `text/uri-list` (`omarkie://open?note=…&line=…&stop=…`, saved notes only). Pasting or dropping it into an Omarkie note inserts the linked excerpt. Opening the link opens the note in Fold view at that stop, focused on the line.
+  - Pre-fold strip, above the first line: what the fold keeps (`Fold keeps 2 highlights · 1 card · 2 red flags`) + **Adjust**. Opens by itself on a note's first fold, then stays one line.
+    - Ticked groups reach Takeaway in the author's words. Suggested (local rules, no model): keep highlights, ink, cards, magnets, red flags (contraindicated, do not use, avoid, never, maximum dose, do not exceed, warning, black box; ES too); let labels and arrows fold. "No contraindications" is not a flag. Choice saved per note.
+    - `Tab` into the list, `Space` toggles, **Use suggestions** resets, `Esc` closes it back to **Adjust**.
+    - **Make cards** opens card drafts from highlights without a card; nothing saves until you save.
+  - Hints, never applied by themselves: ★ your pin, ⚑ suggested red flag, `Negation/Condition/Limit/Number kept` when the plain stop would drop it; **Keep** on an out-of-fold chip keeps that group.
+  - **New edition** (`E` or bar button): compare this note with an earlier edition of it. Picker lists open notes and vault notes, look-alike names first; type to filter, `Enter` picks.
+    - Shows only changed units, by section: `+` Added, `−` Removed, `~` Changed. Inserted words underlined, dropped words struck through.
+    - Fact chips: numbers old → new, new never-dos (with their clause), dropped conditions/scope/hedges. Summary strip counts each; unchanged units stay hidden.
+    - Stops fold each card locally, no model. Keys: `↑` `↓` cards, `Enter` Full, `Shift+Enter` opens the line in the editor, `Esc` folds the card back, then leaves.
+    - Folding runs in a worker; a 50 kB pair stays under 50 ms per main-thread task.
+  - Lecture notes (a `![[x.m4a]]` embed plus `mm:ss.t` paragraphs): Topic lines and cards show `▶ mm:ss`; click or `Enter` opens at Key and plays from that second. The bar gets a play/pause button (`Tab` to it; `Space`/`Enter`). The playing paragraph is marked as it goes.
   - Estudio is disabled: it needs a model; local stops only for now. Short notes show **Too short to fold**.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
