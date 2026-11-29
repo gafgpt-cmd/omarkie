@@ -526,7 +526,8 @@ const handlers = {
       const id = typeof request.id === "string" ? request.id.slice(0, 64) : randomUUID();
       const controller = new AbortController();
       voiceRuns.set(id, controller);
-      try { return await voiceRuntime.transcribe({ wavBase64: request.wav, mode: request.mode, language: request.language, signal: controller.signal }); }
+      try { return await voiceRuntime.transcribe({ wavBase64: request.wav, mode: request.mode, language: request.language,
+        discardOnFailure: request.discardOnFailure === true, signal: controller.signal }); }
       finally { voiceRuns.delete(id); }
     }
     throw new Error("Unknown voice action.");

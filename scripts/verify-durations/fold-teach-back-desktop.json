@@ -1,0 +1,4 @@
+{
+  "command": "node tests/fold-teach-back-desktop.mjs",
+  "seconds": 39
+}

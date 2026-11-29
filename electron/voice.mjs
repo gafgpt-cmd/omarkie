@@ -23,7 +23,7 @@ export class Voice {
     };
   }
 
-  async transcribe({ wavBase64, mode = "dictation", language, signal }) {
+  async transcribe({ wavBase64, mode = "dictation", language, signal, discardOnFailure = false }) {
     if (!sttConfigured(this.environment)) return { ok: false, code: "config", text: null, message: sttFailures.config };
     const argv = sttArgv(this.environment.OMARKIE_STT);
     if (!argv) return { ok: false, code: "config", text: null, message: sttFailures.config };
@@ -42,7 +42,7 @@ export class Voice {
       });
       if (result.ok) return { ...result, text: cleanTranscript(result.text) };
       // A cancel is the person discarding the utterance; only real failures stay recoverable.
-      const kept = result.code === "cancelled" ? null : await keepAudio(audio, path.join(this.dataDir, "voice-failed")).catch(() => null);
+      const kept = discardOnFailure || result.code === "cancelled" ? null : await keepAudio(audio, path.join(this.dataDir, "voice-failed")).catch(() => null);
       return { ...result, kept };
     } finally {
       await rm(scratch, { recursive: true, force: true }).catch(() => {});

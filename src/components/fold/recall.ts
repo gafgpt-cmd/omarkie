@@ -1,5 +1,6 @@
 import { checkFormat, extractPayload } from "../../../shared/fold-check.mjs";
 import { firstSentence } from "../../../shared/fold-text.mjs";
+import { headingMarkdown } from "../../../shared/fold-topic.mjs";
 import { unitSentences, type FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { foldStudyCard, type FoldStudyCard } from "./estudio-study.ts";
 
@@ -33,6 +34,25 @@ export function recallRounds(ladder: FoldDocumentLadder) {
     }
   }
   return rounds.filter(round => round.questions.length);
+}
+
+export function teachBackSections(ladder: FoldDocumentLadder, title: string) {
+  const sections = [];
+  let section = { title, facts: [] as string[] };
+  sections.push(section);
+  for (const { unit, stops } of ladder.byUnit) {
+    if (unit.kind === "heading") {
+      section = { title: headingMarkdown(unit.markdown) || title, facts: [] };
+      sections.push(section);
+    } else if (stops.key && unit.raw === null) {
+      const markdown = stops.key.replace(/ …(?: |$)/gmu, " ");
+      for (const part of unitSentences({ ...unit, markdown })) {
+        const text = clean(part);
+        if (terms(text).some(word => !fillers.has(word))) section.facts.push(text);
+      }
+    }
+  }
+  return sections.filter(section => section.facts.length);
 }
 
 export function recallCard({ unit, cue, hidden }: RecallQuestion): FoldStudyCard | null {
@@ -106,6 +126,13 @@ function compare(expected: Token[], actual: Token[]) {
 }
 
 export interface RecallGrade { grade: "miss" | "partial" | "pass"; missing: string[]; extra: string[] }
+interface TeachBackFact {
+  phrase: string;
+  grade: RecallGrade["grade"];
+  missing: readonly string[];
+}
+
+export interface TeachBackGrade { facts: TeachBackFact[]; extra: string[] }
 
 function clauses(text: string) {
   const result: { phrase: string; parsed: Token[] }[] = [];
@@ -121,6 +148,17 @@ function clauses(text: string) {
 }
 
 export function gradeRecall(hidden: readonly string[], response: string, cue = ""): RecallGrade {
+  return compareRecall(hidden, response, cue);
+}
+
+export function gradeTeachBack(reference: readonly string[], response: string): TeachBackGrade {
+  const facts: TeachBackFact[] = [];
+  const { extra } = compareRecall(reference, response, "", (phrase, grade, missing) => facts.push({ phrase, grade, missing }));
+  return { facts, extra };
+}
+
+function compareRecall(hidden: readonly string[], response: string, cue: string,
+  collect?: (phrase: string, grade: RecallGrade["grade"], missing: readonly string[]) => void): RecallGrade {
   const answer = clean(response);
   const actual = unsure.includes(terms(answer).join(" ")) ? [] : clauses(answer);
   const expected = hidden.flatMap(text => clauses(clean(text)));
@@ -160,8 +198,11 @@ export function gradeRecall(hidden: readonly string[], response: string, cue = "
     const match = matched.get(i);
     const lost = match ? match.missing : parsed;
     const payload = lost.filter(token => token.payload);
-    for (const token of (payload.length ? payload : lost)) missing.add(token.raw);
+    const details = payload.length ? payload : lost;
+    for (const token of details) missing.add(token.raw);
     if (match && !match.ordered && !lost.length) missing.add(phrase);
+    if (collect) collect(phrase, match?.pass ? "pass" : match && match.coverage >= 0.5 ? "partial" : "miss",
+      match ? [...new Set(details.map(token => token.raw))] : []);
     for (const token of match?.extra ?? []) extra.add(token.raw);
   }
   if (used.size < actual.length) {

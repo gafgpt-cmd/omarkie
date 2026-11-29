@@ -1,0 +1,16 @@
+{
+  "Teach-back": "Teach-back",
+  "Could not transcribe locally. Try again or type your explanation.": "Could not transcribe locally. Try again or type your explanation.",
+  "Could not start the microphone. Check its permission or type your explanation.": "Could not start the microphone. Check its permission or type your explanation.",
+  "Tutor could not check this explanation. Try again.": "Tutor could not check this explanation. Try again.",
+  "No Key text to teach back.": "No Key text to teach back.",
+  "Explain this topic in short sentences, as if teaching a beginner.": "Explain this topic in short sentences, as if teaching a beginner.",
+  "Explanation limit reached ({{countLabel}} characters).": "Explanation limit reached ({{countLabel}} characters).",
+  "Local speech-to-text is unavailable. Type your explanation instead.": "Local speech-to-text is unavailable. Type your explanation instead.",
+  "Checking against {{level}}…": "Checking against {{level}}…",
+  "Local word and detail check. Compare with the reference; paraphrases may not match.": "Local word and detail check. Compare with the reference; paraphrases may not match.",
+  "Matched": "Matched",
+  "Not matched": "Not matched",
+  "Review wording or details": "Review wording or details",
+  "Edit explanation": "Edit explanation"
+}
