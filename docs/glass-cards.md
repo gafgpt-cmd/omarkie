@@ -40,7 +40,7 @@ Energy transferred per unit mass.
 
 - The first paragraph is the note's definition. Without `term`, its title, first heading or filename supplies the term.
 - Define each term once. If duplicate definitions exist, the card shows every source rather than choosing silently.
-- Matching ignores case, respects word boundaries and prefers longer terms. Code is not a hover target.
+- Matching ignores case, respects word boundaries (except Chinese, Japanese and Thai terms, which match inside running text) and prefers longer terms. Code is not a hover target.
 - Definitions and backlinks use the local Glass index, including external edits and deleted notes.
 
 ## Open as page
