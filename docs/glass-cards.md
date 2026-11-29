@@ -10,6 +10,7 @@ The page text never moves: cards live on the `ai-cards` glass layer, not in the 
 | `static` | A section from another note (`[[Note#Section]]`); resolves on demand, follows edits | The section text |
 | `ai` | One question and its cached Tutor answer; cue style | Question + answer |
 | `menu` | A list of `{label, body}` choices; quizzes reveal one answer | One section per choice |
+| `prompt` | Your question and answer, tucked below the selected passage; answer hidden until reveal, grades go to the FSRS journal | Question + answer |
 | `fold` | A Fold view line (`question`), its Full author words (`answer`), its stop and `[[Note#Heading]]` | The line + quoted evidence + source |
 
 - Only one card unfolds at a time. A popup must not bury its neighbours.

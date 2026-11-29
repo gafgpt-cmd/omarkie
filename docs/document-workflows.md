@@ -106,6 +106,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Drag the picture or its grip to move it. Drag the resize handle on the inner edge. **Peel off** removes the scrap; **Undo** restores it.
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
+- **Incremental reading** (Learning rail): a bounded daily passage from a saved note; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
 - **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic. Estudio is model-written. Opens at Key; stop is session-only.
   - Keys: `[` `]` step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Cómo creció → Corte → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
@@ -145,7 +146,10 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Tarjetas preview the questions and answers. Nothing is added to the card queue.
     - Cached sheets open offline. Short notes show **Too short to fold**.
   - **Export [stop] as Markdown** in the Fold bar: saves the current stop to a new file. Uses the saved note, not the personal marks or temporary peeks. Estudio includes cached facts, source quotes and Mermaid flows; no model call.
-  - CLI: `omarkie-axi fold show --note <note.md> --stop <stop> --full` reads the same stop. `omarkie-axi export --mode fold --note <note.md> --stop <stop> --out <file.md>` saves it. Stops: `full`, `brief`, `key`, `takeaway`, `topic`, `estudio`. Relative links point back to the original files.
+  - **Export [stop] as Marp slides** (Key or Estudio): editable 16:9 Marp Markdown in a new file. Key keeps the author's words; Estudio uses the cached sheet with its evidence and AI attribution. No model call. External media stays linked; existing files are never overwritten.
+  - CLI: `omarkie-axi fold show --note <note.md> --stop <stop> --full` reads the same stop. `omarkie-axi export --mode fold --note <note.md> --stop <stop> --out <file.md>` saves it; `--mode slides --stop <key|estudio>` saves slides. Stops: `full`, `brief`, `key`, `takeaway`, `topic`, `estudio`. Relative links point back to the original files.
+  - **Patient handout** (`P` or bar button): offline draft from matching note sections (what you need to know, what to expect, home care, medicines, when to get help, contact and follow-up). Doses, warnings and conditions stay verbatim. Edit, preview, tick the review box, then **Save printable handout** (A4 HTML). The note never changes; a changed note asks for a rebuild.
+  - **Fold a whole course**: right-click a folder in Files. One read-only sheet of whole author passages from every note below it, each with a source link, plus missed reviews from FSRS and Study cards. Paged; no model, no network.
   - **Tu pliegue**: your own weights over the fold. Local stores only (FSRS reviews, Glass marks, doubts, exam misses, sections read); no model, no network.
     - ⚡ weak spot: a card you forgot (lapse or last answer Again) or an Estudio exam cell you missed. Rider beside the line's ★; ⚡ never replaces ★. Heaviest first, then document order.
     - Strip line: `⚡ 2 weak spots · ? 3 doubts`; either opens Estudio.
