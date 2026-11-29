@@ -2085,5 +2085,21 @@
   "Weak spot: you forgot this {{count}} times": "Punt feble: l’has oblidat {{count}} vegades",
   "Weak spot: you forgot this {{count}} times_many": "Punt feble: l’has oblidat {{count}} vegades",
   "Weak spot: you forgot this {{count}} times_other": "Punt feble: l’has oblidat {{count}} vegades",
-  "Weak spots": "Punts febles"
+  "Weak spots": "Punts febles",
+  "Fold a whole course": "Plega un curs sencer",
+  "Course folder": "Carpeta del curs",
+  "Rebuild sheet": "Actualitza la fitxa",
+  "Page {{page}} of {{pages}}": "Pàgina {{page}} de {{pages}}",
+  "Open full passage": "Obre el passatge sencer",
+  "The folder scan could not include every note.": "No s’han pogut incloure totes les notes de la carpeta.",
+  "No Markdown notes in this folder.": "No hi ha notes Markdown en aquesta carpeta.",
+  "Folding notes: {{done}} / {{count}}": "Plegant notes: {{done}} / {{count}}",
+  "Notes folded: {{done}} / {{count}}": "Notes plegades: {{done}} / {{count}}",
+  "Source note": "Nota d’origen",
+  "Source excerpts": "Fragments d’origen",
+  "No excerpts in this note.": "Aquesta nota no té fragments.",
+  "Note unavailable": "Nota no disponible",
+  "Reading card reviews…": "Llegint repassos de targetes…",
+  "Some card reviews could not be read.": "No s’han pogut llegir alguns repassos.",
+  "No missed card reviews in this folder.": "No hi ha repassos fallats en aquesta carpeta."
 }

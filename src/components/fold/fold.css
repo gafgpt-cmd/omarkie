@@ -701,4 +701,22 @@
 .fold-recall-cover[data-grade] .exam-answer { border-color: var(--recall-grade); background: color-mix(in srgb, var(--recall-grade) 13%, var(--paper)); }
 .fold-recall-grade { border-inline-start: 2px solid var(--recall-grade); padding-inline-start: 6px; }
 
+.utility-dialog:has(.fold-course) { width: min(900px, calc(100vw - 32px)); }
+.fold-course .fold-estudio-head { align-items: end; margin-bottom: 12px; }
+.fold-course .fold-estudio-head label { flex: 1 1 15rem; min-width: 0; margin: 0; }
+.fold-course .fold-estudio-tools button { font: inherit; color: var(--ink); }
+.fold-course .fold-estudio-tools button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.fold-course .fold-estudio-block h3 { padding-inline: 6px; }
+.fold-course-meta { margin: 0 6px 8px; color: var(--muted); font-size: 0.87em; }
+.fold-course table { table-layout: fixed; }
+.fold-course thead th:first-child { width: 30%; }
+.fold-course .fold-estudio-trigger { box-sizing: border-box; color: var(--ink); text-decoration: none; }
+.fold-course .fold-estudio-trigger:is(:hover, :focus-visible) { text-decoration: underline; }
+.fold-course .fold-estudio-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fold-course .fold-estudio-trigger small { display: block; color: var(--muted); font-weight: 400; }
+.fold-course tbody td > div + div { border-block-start: 1px solid var(--border); }
+.fold-course .fold-course-cards li + li { border-block-start: 1px solid var(--border); }
+.fold-course-cards a > span { display: block; white-space: pre-wrap; }
+.fold-course-pages { justify-content: center; margin-block: 8px 0; }
+
 @media print { .fold-bar, .fold-lens, .fold-lens-ring, .fold-view .glass-compare, .fold-rail, .fold-pick, .fold-pop, .fold-tray, .fold-toast, .fold-grip, .fold-send, .fold-sent, .fold-strip, .fold-edition-leave, .fold-edition-tools, .fold-edition-keys { display: none; } }

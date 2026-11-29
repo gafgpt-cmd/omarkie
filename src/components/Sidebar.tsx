@@ -27,6 +27,7 @@ interface Props {
   select(id: string): void;
   openToken(token: string): void;
   openFolder(): void;
+  foldCourse?(folder: string): void;
   create(): void;
   refresh(): void;
   close(id: string): void;
@@ -40,14 +41,33 @@ interface Props {
   sheets?: { selected: boolean; show(): void; mount(element: HTMLDivElement | null): void };
 }
 export function Sidebar(props: Props) {
-  const [menu, setMenu] = useState<{ x: number; y: number; file: FileEntry | null } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; file: FileEntry | null; keyboard: boolean } | null>(null);
+  const folderMenu = useRef<HTMLButtonElement>(null), courseItem = useRef<HTMLButtonElement>(null);
   const [sort, setSort] = useState<FileSort>(() => (localStorage.getItem("omarkie-file-sort") || "natural") as FileSort);
   const [descending, setDescending] = useState(() => localStorage.getItem("omarkie-file-desc") === "true");
   const [foldersFirst, setFoldersFirst] = useState(() => localStorage.getItem("omarkie-folders-first") !== "false");
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
   useEffect(() => { localStorage.setItem("omarkie-file-sort", sort); localStorage.setItem("omarkie-file-desc", String(descending)); localStorage.setItem("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
-  useEffect(() => { if (!menu) return; const close = () => setMenu(null); const key = (event: KeyboardEvent) => { if (event.key === "Escape") close(); }; document.addEventListener("click", close); document.addEventListener("keydown", key); return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", key); }; }, [menu]);
-  const context = (event: React.MouseEvent, file: FileEntry | null) => { event.preventDefault(); event.stopPropagation(); setMenu({ x: Math.min(event.clientX, window.innerWidth - 210), y: Math.min(event.clientY, window.innerHeight - 380), file }); };
+  useEffect(() => {
+    if (!menu) return;
+    if (menu.keyboard) courseItem.current?.focus();
+    const close = () => setMenu(null);
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (menu.keyboard) folderMenu.current?.focus();
+      close();
+    };
+    document.addEventListener("click", close); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", key); };
+  }, [menu]);
+  const context = (event: React.MouseEvent, file: FileEntry | null) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const keyboard = event.type === "click" && event.detail === 0;
+    const bounds = keyboard ? event.currentTarget.getBoundingClientRect() : null;
+    setMenu({ x: Math.min(bounds?.left ?? event.clientX, window.innerWidth - 210),
+      y: Math.min(bounds?.bottom ?? event.clientY, window.innerHeight - 380), file, keyboard });
+  };
   function operate(action: FileOperation["action"]) {
     const file = menu?.file, directory = file?.isDirectory === "true";
     const parent = directory ? file!.path : file?.path.slice(0, -file.name.length - 1) || props.folder || undefined;
@@ -118,7 +138,8 @@ export function Sidebar(props: Props) {
                 >
                   <Plus size={16} />
                 </button>
-                {props.folder && <button className="icon-button" aria-label={t("文件夹操作")} onClick={event => context(event, null)}><MoreHorizontal size={16} /></button>}
+                {props.folder && <button ref={folderMenu} type="button" className="icon-button" aria-label={t("文件夹操作")} aria-haspopup="menu"
+                  aria-expanded={!!menu && !menu.file} onClick={event => context(event, null)}><MoreHorizontal size={16} /></button>}
                 {props.folder && (
                   <button
                     className="icon-button"
@@ -209,6 +230,13 @@ export function Sidebar(props: Props) {
         )}
       </div>
       {menu && <div className="file-context-menu" role="menu" aria-label={t("文件操作")} style={{ left: menu.x, top: Math.max(45, menu.y) }} onClick={event => event.stopPropagation()}>
+        {props.foldCourse && (!menu.file || menu.file.isDirectory === "true") && <>
+          <button ref={courseItem} role="menuitem" type="button" onClick={() => {
+            folderMenu.current?.focus();
+            props.foldCourse?.(menu.file?.relative.replaceAll("\\", "/") ?? "");
+            setMenu(null);
+          }}>{t("Fold a whole course")}</button><hr />
+        </>}
         <button role="menuitem" onClick={() => operate("new-file")}>{t("新建文件…")}</button><button role="menuitem" onClick={() => operate("new-folder")}>{t("新建文件夹…")}</button>
         {menu.file && <><hr />{menu.file.isDirectory !== "true" && <button role="menuitem" onClick={() => operate("duplicate")}>{t("创建副本…")}</button>}<button role="menuitem" onClick={() => operate("rename")}>{t("重命名…")}</button><button role="menuitem" onClick={() => operate("move")}>{t("移动到…")}</button><button role="menuitem" onClick={() => operate("trash")}>{t("移到废纸篓")}</button><button role="menuitem" onClick={() => { void host.writeClipboard(menu.file!.path); setMenu(null); }}>{t("复制路径")}</button><button role="menuitem" onClick={() => { void host.reveal(menu.file!.path).catch(e => props.notify(e.message)); setMenu(null); }}>{/Mac/.test(navigator.platform) ? t("在 Finder 中显示") : t("在文件夹中显示")}</button></>}
         <hr /><button role="menuitem" onClick={() => operate("undo")}>{t("撤销上次文件操作")}</button><hr /><label>{t("排序")}<select aria-label={t("文件排序")} value={sort} onChange={e => setSort(e.target.value as FileSort)}><option value="natural">{t("自然名称")}</option><option value="name">{t("字母顺序")}</option><option value="modified">{t("修改时间")}</option><option value="created">{t("创建时间")}</option></select></label><label><input type="checkbox" checked={descending} onChange={e => setDescending(e.target.checked)} />{t("降序")}</label><label><input type="checkbox" checked={foldersFirst} onChange={e => setFoldersFirst(e.target.checked)} />{t("文件夹优先")}</label>

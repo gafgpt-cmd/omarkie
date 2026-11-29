@@ -2050,5 +2050,21 @@
   "Weak spot: you forgot this {{count}} times_one": "Weak spot: you forgot this {{count}} time",
   "Weak spot: you forgot this {{count}} times": "Weak spot: you forgot this {{count}} times",
   "Weak spot: you forgot this {{count}} times_other": "Weak spot: you forgot this {{count}} times",
-  "Weak spots": "Weak spots"
+  "Weak spots": "Weak spots",
+  "Fold a whole course": "Fold a whole course",
+  "Course folder": "Course folder",
+  "Rebuild sheet": "Rebuild sheet",
+  "Page {{page}} of {{pages}}": "Page {{page}} of {{pages}}",
+  "Open full passage": "Open full passage",
+  "The folder scan could not include every note.": "The folder scan could not include every note.",
+  "No Markdown notes in this folder.": "No Markdown notes in this folder.",
+  "Folding notes: {{done}} / {{count}}": "Folding notes: {{done}} / {{count}}",
+  "Notes folded: {{done}} / {{count}}": "Notes folded: {{done}} / {{count}}",
+  "Source note": "Source note",
+  "Source excerpts": "Source excerpts",
+  "No excerpts in this note.": "No excerpts in this note.",
+  "Note unavailable": "Note unavailable",
+  "Reading card reviews…": "Reading card reviews…",
+  "Some card reviews could not be read.": "Some card reviews could not be read.",
+  "No missed card reviews in this folder.": "No missed card reviews in this folder."
 }
