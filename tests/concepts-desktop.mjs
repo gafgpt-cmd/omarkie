@@ -61,6 +61,17 @@ for (const language of ["en", "es"]) {
       await page.keyboard.press("Escape");
       await expect(card).not.toBeVisible();
       assert.equal(await rich.evaluate(element => element.contains(document.activeElement)), true);
+      await term.hover();
+      await expect(card).toBeVisible();
+      await expect(card).not.toBeFocused();
+      await page.keyboard.press("Alt+D");
+      await expect(card).toBeFocused();
+      await rich.getByText("Energy transfer matters too.").hover({ position: { x: 20, y: 8 } });
+      await page.waitForTimeout(500);
+      await expect(card).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(card).not.toBeVisible();
+      assert.equal(await rich.evaluate(element => element.contains(document.activeElement)), true);
       await page.keyboard.press("Alt+D");
       await expect(card).toBeFocused();
       await card.getByRole("button", { name: "Course.md:3", exact: true }).click();

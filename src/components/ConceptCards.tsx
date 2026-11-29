@@ -16,7 +16,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => { if (card && keyboard.current) { popup.current?.focus(); keyboard.current = false; } }, [card]);
   useEffect(() => {
-    let alive = true, revision = 0, current = "";
+    let alive = true, revision = 0, current = "", focusing = false;
     let timer: number | undefined;
     let catalog: Promise<ConceptMatcher> | undefined;
     const cancel = () => { clearTimeout(timer); };
@@ -45,11 +45,11 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
         const match = (await (catalog ??= host.glass!({ action: "concepts" }).then(value => conceptMatcher(value.terms))))(text, at);
         if (!alive || turn !== revision) return;
         if (!match) { close(); return; }
-        if (current === match) return;
+        const claim = () => { if (focus && !opener.current && document.activeElement instanceof HTMLElement && !popup.current?.contains(document.activeElement)) opener.current = document.activeElement; };
+        if (current === match) { if (focus) { claim(); popup.current?.focus(); } return; }
         const value = await host.glass!({ action: "concepts", term: match });
         if (!alive || turn !== revision || !value.definitions.length) return;
-        current = match; keyboard.current = focus;
-        opener.current = focus && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        claim(); current = match; keyboard.current = focus;
         setCard({ term: match, ...value, x: Math.max(8, Math.min(x, innerWidth - 368)), y: Math.max(8, Math.min(y + 18, innerHeight - 320)) });
       } catch (failure) {
         catalog = undefined;
@@ -57,6 +57,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       }
     }
     function move(event: PointerEvent) {
+      if (focusing) return;
       if (popup.current?.contains(event.target as Node)) { cancel(); return; }
       cancel(); revision++;
       const range = document.caretRangeFromPoint(event.clientX, event.clientY);
@@ -71,7 +72,8 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
         const selection = window.getSelection();
         if (!selection?.anchorNode || !selection.rangeCount || !accepts(selection.anchorNode)) return;
         const rect = selection.getRangeAt(0).getBoundingClientRect();
-        event.preventDefault(); void show(selection.anchorNode, selection.anchorOffset, rect.left, rect.bottom, true);
+        event.preventDefault(); cancel(); focusing = true;
+        void show(selection.anchorNode, selection.anchorOffset, rect.left, rect.bottom, true).finally(() => { focusing = false; });
       }
     }
     // The watcher broadcasts index progress and external note edits; invalidate only the lazy catalog.
