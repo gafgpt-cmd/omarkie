@@ -4,7 +4,8 @@
 
 import { randomBytes } from "node:crypto";
 import {
-  FOLD_REPLY_BYTES, estudioInstruction, estudioJob, estudioReplyProblems, foldInstruction, foldJob, foldReplyObject, ladderReplyProblems,
+  askInstruction, askJob, askReplyObject, FOLD_REPLY_BYTES, estudioInstruction, estudioJob, estudioReplyProblems, foldInstruction, foldJob, foldReplyObject,
+  ladderReplyProblems,
 } from "../shared/fold-prompt.mjs";
 
 const abortError = () => Object.assign(new Error("Fold run cancelled."), { name: "AbortError", code: "FOLD_CANCELLED" });
@@ -63,6 +64,12 @@ export class FoldBridge {
     if (action === "view") return send({ job: wire(job) });
     if (job.state !== "claimed") return send({ error: "Claim the job with `omarkie-axi fold poll` before replying.", code: "FOLD_JOB_UNCLAIMED" });
     if (JSON.stringify(request.reply ?? null).length > FOLD_REPLY_BYTES) return send({ error: "The fold reply is larger than 512 KB.", code: "FOLD_REPLY_INVALID" });
+    if (job.request.task === "ask") {
+      let reply;
+      try { reply = askReplyObject(request.reply); } catch (error) { return send({ error: error.message, code: "FOLD_REPLY_INVALID" }); }
+      job.finish(null, reply);
+      return send({ id: job.id, status: "done" });
+    }
     // A reply outside the contract goes back to the agent, which can fix it: the job stays claimed until a valid
     // reply or its reply timeout.
     const estudio = job.request.slot === "estudio";
@@ -114,12 +121,14 @@ export class FoldBridge {
 }
 
 function summary(job) {
-  return { id: job.id, slot: job.request.slot, agent: job.agent, units: job.request.chunk.units.length, state: job.state };
+  const { request } = job;
+  return { id: job.id, task: request.task === "ask" ? "ask" : "fold", slot: request.slot, agent: job.agent, units: request.task === "ask" ? 1 : request.chunk.units.length, state: job.state };
 }
 
+// An ask job (OM-125) carries one line and its fold facts; a fold job carries a chunk of units.
 function wire(job) {
-  const { request } = job;
-  const estudio = request.slot === "estudio";
+  const { request } = job, ask = request.task === "ask";
+  const estudio = !ask && request.slot === "estudio";
   return { id: job.id, slot: request.slot, agent: job.agent, model: request.model, outLang: request.outLang, state: job.state,
-    instruction: (estudio ? estudioInstruction : foldInstruction)(request), ...(estudio ? estudioJob : foldJob)(request) };
+    instruction: (ask ? askInstruction : estudio ? estudioInstruction : foldInstruction)(request), ...(ask ? askJob : estudio ? estudioJob : foldJob)(request) };
 }

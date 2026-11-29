@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
-import { fold, launch, learning, openFold, resize, rich, settle, shooter, theme, watchMotion } from "./fold-desktop.mjs";
+import { fold, laidOut, launch, learning, openFold, resize, rich, settle, shooter, theme, watchMotion } from "./fold-desktop.mjs";
 
 // OM-106: evidence peek, editor reveal and the way back, Rayos X lens, Corte divider.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -27,17 +27,6 @@ const layout = page => page.evaluate(() => ({
   height: document.querySelector(".fold-scroller").scrollHeight,
   rects: [...document.querySelectorAll(".fold-scroller .fold-unit, .fold-scroller .fold-w")].map(element => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height].map(Math.round).join(","); }),
 }));
-// Units on screen lay out fully once the observer marks them near; measure layout after that.
-async function laidOut(page) {
-  await expect.poll(() => page.evaluate(() => {
-    const view = document.querySelector(".fold-scroller").getBoundingClientRect();
-    return [...document.querySelectorAll(".fold-scroller .fold-unit:not(.fold-off)")].filter(unit => {
-      const box = unit.getBoundingClientRect();
-      return box.bottom > view.top && box.top < view.bottom && !unit.classList.contains("fold-near");
-    }).length;
-  })).toBe(0);
-  await settle(page);
-}
 // Word tokens of prose units near the viewport: index into all tokens, and what Corte did to each.
 const words = page => page.evaluate(() => [...document.querySelectorAll(".fold-document .fold-w:not(.fold-added)")].map((word, index) => ({
   index, near: !!word.closest(".fold-near"), shown: word.getClientRects().length > 0,
@@ -109,7 +98,8 @@ try {
   await expect(card).toContainText(definition);
   await expect(card).toContainText(t("Source · line {{line}}", { line: DEFINITION }));
   await expect(card.getByRole("button", { name: t("Open in editor"), exact: true })).toBeVisible();
-  await expect(card.locator("kbd")).toHaveText("⇧↵");
+  await expect(card.locator("kbd")).toHaveText(["?", "⇧↵"]);
+  await expect(card.getByRole("button", { name: t("Why this line?"), exact: true })).toBeVisible();
   await expect(view).toHaveAttribute("data-stop", "key");
   near(await top(definitionUnit), y0, 1, "peek keeps the line's y");
   await page.keyboard.press("Escape");

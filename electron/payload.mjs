@@ -1,5 +1,5 @@
 import { payloadEndpoint, payloadInputBytes, payloadQuestionLength } from "../shared/payload-endpoint.mjs";
-import { FOLD_REPLY_BYTES, foldMessages, parseFoldReply } from "../shared/fold-prompt.mjs";
+import { askMessages, FOLD_REPLY_BYTES, foldMessages, parseAskReply, parseFoldReply } from "../shared/fold-prompt.mjs";
 import { t } from "./i18n.mjs";
 import recipe from "../shared/payload-recipe.json" with { type: "json" };
 import tutorVerbs from "../shared/tutor-verbs.json" with { type: "json" };
@@ -67,7 +67,7 @@ async function replyText(response, limit) {
 }
 
 /**
- * Fold route over Payload: one JSON chat call per chunk, on a connection main resolved for the slot. A never-online
+ * Fold route over Payload: one JSON chat call per chunk, or per ask (`request.task === "ask"`, OM-125), on a connection main resolved for the slot. A never-online
  * vault reaches loopback only. The run's signal aborts the request, so a cancel frees the call slot at once.
  * Uses the session key the user set for this origin; Fold never reads or stores one.
  */
@@ -84,7 +84,7 @@ export async function requestFoldPayload({ connection, model, request, signal },
   try {
     const response = await send(endpoint.url, {
       method: "POST", headers, redirect: "error", signal: deadline,
-      body: JSON.stringify({ model: model.trim(), messages: foldMessages(request), stream: false, response_format: { type: "json_object" },
+      body: JSON.stringify({ model: model.trim(), messages: request.task === "ask" ? askMessages(request) : foldMessages(request), stream: false, response_format: { type: "json_object" },
         [connection.modernLimit === true ? "max_completion_tokens" : "max_tokens"]: 8192 }),
     });
     text = await replyText(response, FOLD_REPLY_BYTES);
@@ -92,5 +92,5 @@ export async function requestFoldPayload({ connection, model, request, signal },
     if (signal?.aborted) throw Object.assign(new Error("Fold run cancelled."), { name: "AbortError", code: "FOLD_CANCELLED" });
     throw Object.assign(new Error(t("Payload failed. Check the endpoint, model, and API key.")), { code: "FOLD_ROUTE_DOWN", cause: error });
   }
-  return parseFoldReply(text, request.slot);
+  return request.task === "ask" ? parseAskReply(text) : parseFoldReply(text, request.slot);
 }

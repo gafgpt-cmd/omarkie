@@ -3,10 +3,12 @@
 // destination for the slot, and never in a never-online vault. Progress events go to `send`.
 
 import { readFile } from "node:fs/promises";
+import { answerSources, foldLineAnswer, groundAskReply, lostPayload } from "../shared/fold-ask.mjs";
 import { foldRoute } from "../shared/fold-route.mjs";
 import { SLOTS } from "../shared/fold-format.mjs";
 import { properties } from "../shared/frontmatter.mjs";
 import { languages } from "../shared/languages.mjs";
+import { foldDocumentLadder } from "../shared/fold-units.mjs";
 import { FoldBridge } from "./fold-bridge.mjs";
 import { createFoldRunner } from "./fold-runner.mjs";
 import { FoldService } from "./fold-service.mjs";
@@ -16,6 +18,8 @@ import { requestFoldPayload } from "./payload.mjs";
 
 const codes = new Set(languages.map(([code]) => code));
 const noteIdPattern = /^[a-z0-9]{4,32}$/;
+const askIdPattern = /^[A-Za-z0-9-]{1,64}$/;
+const ASK_STOPS = ["full", "brief", "key", "takeaway", "topic"];
 const fail = (message, code) => Object.assign(new Error(message), { code });
 
 /** The user-facing reason a slot cannot fold now. */
@@ -41,7 +45,8 @@ export class FoldHost {
    * @param {(event: object) => void} options.send `fold:progress` sink.
    */
   constructor({ glass, preferences, language, send, appData, payload = requestFoldPayload, bridge = new FoldBridge(), concurrency = 2 }) {
-    Object.assign(this, { glass, preferences, language, send, appData, bridge });
+    Object.assign(this, { glass, preferences, language, send, appData, bridge, payload });
+    this.asks = new Map();
     this.service = new FoldService({ storeDir: () => glass()?.storeDir ?? null, runner: createFoldRunner({ bridge, payload: call => payload(call) }), concurrency });
     this.service.on("progress", event => send(event));
   }
@@ -99,7 +104,40 @@ export class FoldHost {
     return { cancelled: this.service.cancel({ noteId: request.noteId, slot }) };
   }
 
+  /**
+   * `fold:ask {id, note, elementId, hash, stop}` (OM-125): one model answer to "why is this line here?", on the Ladder
+   * slot's route, started by the user's click. `{id, action: "cancel"}` drops it. The renderer already shows the local
+   * answer; a route that is not ready reads nothing and sends nothing.
+   */
+  async ask(request) {
+    const id = String(request?.id ?? "");
+    if (!askIdPattern.test(id)) throw fail("Invalid ask id.", "VALIDATION_ERROR");
+    if (request.action === "cancel") { this.asks.get(id)?.abort(); return { cancelled: this.asks.delete(id) }; }
+    if (typeof request.elementId !== "string" || request.elementId.length > 64 || !/^[a-f0-9]{64}$/.test(String(request.hash)) || !ASK_STOPS.includes(request.stop))
+      throw fail("Invalid fold ask.", "VALIDATION_ERROR");
+    const glass = this.glass();
+    if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
+    const route = await this.#route(glass, "ladder");
+    if (!route.ready) throw Object.assign(fail(foldRouteMessage(route), route.code), { route: routeView(route) });
+    const { markdown } = await this.#note(request.note, false);
+    const ladder = foldDocumentLadder(markdown), index = ladder.units.findIndex(unit => unit.elementId === request.elementId);
+    if (index < 0 || ladder.units[index].hash !== request.hash) throw fail(t("The saved note differs from this line. Save the note, then ask again."), "FOLD_ASK_STALE");
+    const answer = foldLineAnswer(ladder, index, request.stop), sources = answerSources(ladder, answer), shown = ladder.byUnit[index].stops[request.stop];
+    const call = { task: "ask", slot: "ladder", route: route.route, agent: route.agent, model: route.model, outLang: noteLanguage(markdown) ?? this.language(),
+      ask: { answer, shown, lost: lostPayload(shown, answer.lostText), sources: sources.map(unit => ({ elementId: unit.elementId, markdown: unit.markdown })) } };
+    const controller = new AbortController();
+    this.asks.get(id)?.abort();
+    this.asks.set(id, controller);
+    try {
+      const reply = route.route === "agent" ? await this.bridge.submit(call, controller.signal)
+        : await this.payload({ connection: route.connection, model: route.model, request: call, signal: controller.signal });
+      return { route: routeView(route), answer: groundAskReply(reply, sources) };
+    } finally { if (this.asks.get(id) === controller) this.asks.delete(id); }
+  }
+
   async close() {
+    for (const controller of this.asks.values()) controller.abort();
+    this.asks.clear();
     const closing = this.service.close();
     this.bridge.close();
     await closing;

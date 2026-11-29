@@ -9,7 +9,7 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Shared driver for the Fold view desktop tests: a vault of `notes`, the first one active.
-export async function launch(language, notes) {
+export async function launch(language, notes, { preferences } = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), `omarkie-fold-${language}-`)), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
@@ -19,6 +19,7 @@ export async function launch(language, notes) {
     documents.push({ id: name, path: file, name, content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" });
   }
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: documents[0].id, folder, documents }), "utf8");
+  if (preferences) await writeFile(path.join(home, "preferences.json"), JSON.stringify(preferences), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -27,7 +28,7 @@ export async function launch(language, notes) {
   await resize(app, page, 1440);
   await page.reload();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-  return { app, page, errors, t };
+  return { app, page, errors, t, env, folder };
 }
 export async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
@@ -64,6 +65,17 @@ export async function closeFold(page) {
 }
 export async function settle(page) {
   await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
+}
+// Units on screen lay out fully once the observer marks them near; measure layout after that.
+export async function laidOut(page) {
+  await expect.poll(() => page.evaluate(() => {
+    const view = document.querySelector(".fold-scroller").getBoundingClientRect();
+    return [...document.querySelectorAll(".fold-scroller .fold-unit:not(.fold-off)")].filter(unit => {
+      const box = unit.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom && !unit.classList.contains("fold-near");
+    }).length;
+  })).toBe(0);
+  await settle(page);
 }
 // Watches from before the key press, so a 180 ms glide cannot finish unseen.
 export function watchMotion(page) {

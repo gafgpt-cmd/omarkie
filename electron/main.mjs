@@ -1146,11 +1146,11 @@ app
         }
       });
     // Fold routes (design §4.1): the route, egress and never-online checks run in main, never in the renderer.
-    for (const name of ["get", "run", "cancel"])
+    for (const name of ["get", "run", "cancel", "ask"])
       ipcMain.handle(`fold:${name}`, async (event, request) => {
         if (event.sender !== window?.webContents || event.senderFrame !== window.webContents.mainFrame) return { ok: false, error: t("来源无效。") };
         try {
-          if (name !== "cancel") {
+          if (name !== "cancel" && request?.action !== "cancel") {
             if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
             await syncGlass(store?.folder ?? null);
           }
