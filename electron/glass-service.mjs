@@ -1281,6 +1281,13 @@ export class GlassService {
     return { note: name, cards: note ? noteRecall(await this.readStudy(), note.id) : [] };
   }
 
+  async srsCourse(names) {
+    this.assertReady();
+    if (!this.initialized) return [];
+    const { courseFsrsCards } = await import("../shared/fold-course.mjs");
+    return courseFsrsCards(await this.readStudy(), names, id => this.notesById.get(id)?.path);
+  }
+
   async srsCard(request) {
     this.assertReady();
     this.assertWritable();

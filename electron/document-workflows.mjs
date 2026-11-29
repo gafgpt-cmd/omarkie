@@ -40,10 +40,12 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
 }
 
 // Note embeds and Bases read vault text by vault-relative path: Markdown and `.base` only, inside the open folder, 8 MiB each, 16 MiB per call.
-export async function readNotes(store, relatives) {
-  if (!store.folder) throw new Error(t("请先打开文件夹"));
+export async function readNotes(store, relatives, expectedFolder) {
+  const folder = store.folder;
+  if (!folder) throw new Error(t("请先打开文件夹"));
+  if (expectedFolder !== undefined && expectedFolder !== folder) throw new Error(t("Linked note is not in this folder."));
   if (!Array.isArray(relatives) || relatives.length > 64 || relatives.some(relative => typeof relative !== "string" || !/\.(?:md|markdown|mdown|base)$/i.test(relative))) throw new Error(t("知识库路径无效"));
-  const root = await realpath(store.folder), notes = [];
+  const root = await realpath(folder), notes = [];
   const encodings = new Map([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding]));
   let total = 0;
   for (const relative of relatives) {

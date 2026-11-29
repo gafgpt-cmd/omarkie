@@ -3,6 +3,7 @@ import type { TutorVerb } from "./components/tutor-verbs";
 import type { FoldEgress, SlotRoute } from "../shared/fold-route.mjs";
 import type { Fold, LevelId, Slot } from "../shared/fold-format.mjs";
 import type { GroundedAsk } from "../shared/fold-ask.mjs";
+import type { CourseCard } from "../shared/fold-course.mjs";
 
 export interface DocumentRecord {
   readingRecoveryWarning?: boolean;
@@ -131,7 +132,8 @@ export interface Host {
   onTutor?(callback: (event: TutorEvent) => void): () => void;
   learningSearch?(id: string, query: string): Promise<StudySearchMatch[]>;
   vaultSnapshot(chaptersOnly?: boolean): Promise<VaultSnapshot>;
-  readNotes?(relatives: string[]): Promise<{ relative: string; content: string }[]>;
+  readNotes?(relatives: string[], expectedFolder?: string): Promise<{ relative: string; content: string }[]>;
+  courseRecall?(vault: string, notes: string[]): Promise<{ cards: CourseCard[]; incomplete: boolean }>;
   bibliography?<T extends keyof BibliographyOperations>(folder: string, action: T, value?: string): Promise<BibliographyOperations[T]>;
   exportBundle(payload: BundlePayload): Promise<string | null>;
   cleanConverted?(body: string): Promise<string | null>;
