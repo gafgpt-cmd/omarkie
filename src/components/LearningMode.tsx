@@ -751,6 +751,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
   const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
   const foldLabel = fold.stop === null ? t("Too short to fold") : stopLabel(fold.stop);
+  const studying = fold.open && fold.stop === "estudio";
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
     aria-label={`${t("Fold view")}: ${foldLabel}`}>{foldLabel}{fold.stop && fold.stop !== "estudio" && <><small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></>}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
@@ -788,7 +789,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
       {baseLayer}{previewButton}{cleanButton}
-      <section className="fold-rail" aria-label={t("Fold", { context: "rail" })}>
+      <section className="fold-rail" data-estudio={studying || undefined} aria-label={t("Fold", { context: "rail" })}>
         <h3 className="study-sheet-heading">{t("Fold", { context: "rail" })}</h3>
         {foldButton}
         <p className="fold-hint">{t("Local fold · model lines when you choose")}</p>
@@ -799,7 +800,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       </> : <p>{t("请先打开文件夹并保存文档。")}</p>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </section>, sheetsRoot)}
-    <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined}>
+    <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-estudio={studying || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{saved && <ul>{sheetButtons}</ul>}</div>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />

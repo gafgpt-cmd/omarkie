@@ -576,14 +576,16 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const root = section.current!, bar = root.querySelector<HTMLElement>(".fold-bar")!;
     const column = root.querySelector<HTMLElement>(editing ? ".fold-edition-head" : topicShown ? ".fold-topic-page" : estudioShown ? ".fold-estudio-page" : ".fold-document");
     const measure = () => {
-      const frame = root.getBoundingClientRect(), floating = getComputedStyle(bar).position === "absolute";
+      const frame = root.getBoundingClientRect(), barBox = bar.getBoundingClientRect();
+      const floating = getComputedStyle(bar).position === "absolute";
       if (column) {
-        const box = column.getBoundingClientRect(), style = getComputedStyle(column), halfBar = bar.getBoundingClientRect().width / 2, gutter = floating ? 12 : 8;
+        const box = column.getBoundingClientRect(), style = getComputedStyle(column), halfBar = barBox.width / 2, gutter = floating ? 12 : 8;
         const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
         root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(frame.width - halfBar - gutter, center))}px`);
       }
-      const covered = floating ? frame.bottom - bar.getBoundingClientRect().top : 0;
-      root.style.setProperty("--fold-bar-clear", `${covered > 0 ? Math.round(covered) + 8 : 0}px`);
+      const inset = Math.max(0, frame.bottom - barBox.top);
+      root.style.setProperty("--fold-bar-inset", `${inset}px`);
+      root.style.setProperty("--fold-bar-clear", `${floating && inset ? Math.round(inset) + 8 : 0}px`);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(root); observer.observe(bar);

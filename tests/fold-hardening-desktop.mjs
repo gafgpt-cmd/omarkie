@@ -132,7 +132,12 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await onScreen(unsure);
   await audit?.("Recall before the answer", ".fold-recall");
   await unsure.press("Enter");
-  await expect(dialog.getByRole("status").filter({ hasText: missed })).toBeFocused();
+  const result = dialog.getByRole("status").filter({ hasText: missed });
+  await focusRing(result);
+  const symbol = result.locator(".fold-recall-grade-symbol");
+  assert.ok(await symbol.evaluate(node => node.textContent === "✗" &&
+    parseFloat(getComputedStyle(node).fontSize) >= 1.3 * parseFloat(getComputedStyle(node.parentElement).fontSize)),
+  "UiFoldStudy:T6 a miss glyph is at least 30% larger than its text");
   await page.keyboard.press("Shift+Tab");
   await expect(dialog.locator(".fold-recall-cover > .exam-answer")).toBeFocused();
   await onScreen(dialog.getByRole("button", exact(makeCard)));

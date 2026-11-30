@@ -188,6 +188,9 @@
   .study-right { grid-area: 4 / 1; width: auto; max-height: 32dvh; border-inline-start: 0; padding: 6px 8px 34px; }
   .study-right:has(.layers-cards) > .study-tray { display: none; }
 }
+@media screen and (max-width: 820px) and (max-height: 600px) {
+  .study-chips[data-estudio] { box-sizing: border-box; max-height: 24dvh; }
+}
 @media screen and (max-width: 600px) {
   .app-shell.learning-mode.payload-open.sidebar-hidden { grid-template-columns: 0 minmax(0, 1fr); }
   .learning-mode.payload-open.sidebar-hidden > :is(.tutor-panel, .payload-panel) { grid-area: 2 / 2; justify-self: end; width: min(100%, 360px); }
@@ -210,3 +213,4 @@
 .fold-toggle .fold-route { margin-inline-start: auto; padding: 0 6px; border: 1px solid var(--border); border-radius: 999px; }
 .fold-age::before { content: "●"; margin-inline-end: 3px; color: var(--success, #458249); }
 .fold-hint { margin: 0 2px; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.fold-rail[data-estudio] { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }

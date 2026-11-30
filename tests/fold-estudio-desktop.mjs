@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import axe from "axe-core";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, resize, rich, shooter, slider, theme } from "./fold-desktop.mjs";
-import { checkFoldSurfaces, onScreen, zoom } from "./fold-hardening-desktop.mjs";
+import { checkFoldSurfaces, focusRing, onScreen, zoom } from "./fold-hardening-desktop.mjs";
 
 const examples = {
   en: { title: "Canal lock", lead: "Close the upstream gate before opening the downstream gate.", typical: "A vessel waits in the lock chamber.",
@@ -75,6 +75,27 @@ const captureSlides = slidesDir && ((page, name) => page.locator(".fold-view").s
   path: path.join(slidesDir, `${name}.png`), animations: "disabled",
 }));
 
+function starContrast(star) {
+  return star.evaluate(node => {
+    const canvas = new OffscreenCanvas(1, 1), cx = canvas.getContext("2d");
+    const backgrounds = [];
+    for (let el = node; el; el = el.parentElement) backgrounds.push(getComputedStyle(el).backgroundColor);
+    const luminance = () => {
+      const [red, green, blue] = Array.from(cx.getImageData(0, 0, 1, 1).data.subarray(0, 3), value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    };
+    for (const paint of backgrounds.reverse()) { cx.fillStyle = paint; cx.fillRect(0, 0, 1, 1); }
+    const background = luminance();
+    cx.fillStyle = getComputedStyle(node).color;
+    cx.fillRect(0, 0, 1, 1);
+    const foreground = luminance();
+    return (Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05);
+  });
+}
+
 try {
   for (const [language, d] of Object.entries(examples)) {
     const source = `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}\n\n${d.background}\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
@@ -101,6 +122,18 @@ try {
       await expect(colour).toBeFocused();
       await colour.press("Enter");
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
+      if (language === "en") {
+        const view = fold(page, t);
+        for (const width of [1440, 660]) {
+          await resize(app, page, width);
+          await expect.poll(() => view.evaluate(root => {
+            const toast = root.querySelector(".fold-toast")?.getBoundingClientRect();
+            const bar = root.querySelector(".fold-bar").getBoundingClientRect();
+            return toast ? bar.top - toast.bottom : null;
+          }), "UiFoldStudy:D8 highlight toast stays at a small gap above the real bar").toBeCloseTo(8, 0);
+        }
+        await resize(app, page, 1440);
+      }
       await page.context().setOffline(true);
       const { estudio, retry, audit } = await checkFoldSurfaces(app, page, language, unit, earlier, language === "en" ? axe.source : null);
       await page.context().setOffline(false);
@@ -148,14 +181,59 @@ try {
       await expect(study.locator(".fold-estudio-lead").getByRole("img", { name: t("高亮"), exact: true })).toBeVisible();
       const call = { slot: "estudio", outLang: language };
       await expect(slidesButton).toBeEnabled();
+      if (language === "en" || language === "es") {
+        await theme(page, t, "omarchy-dark");
+        const layers = page.locator(".study-chips-toggle");
+        await expect(layers).toHaveAttribute("aria-expanded", "false");
+        await layers.press("Space");
+        await expect(layers).toHaveAttribute("aria-expanded", "true");
+        await expect.poll(() => layers.evaluate(node => node.parentElement.getBoundingClientRect().height / innerHeight),
+          "UiFoldStudy:D19 an expanded Layers panel leaves room for Estudio at 200%").toBeLessThanOrEqual(0.241);
+        await layers.press("Space");
+        await expect(layers).toHaveAttribute("aria-expanded", "false");
+        await expect(level, "UiFoldStudy:D20 stop 6 announces the active study surface").toHaveAttribute("aria-valuetext", /^Estudio(?: · \d+\/\d+)?$/u);
+        await theme(page, t, "omarchy-light");
+      }
       assert.deepEqual(requests.slice(before), [call, call], "only explicit retry calls after a disconnect");
       await expect(fold(page, t).locator(".fold-toast")).toHaveCount(0, { timeout: 10_000 });
       await onScreen(study.getByRole("button", { name: d.wide, exact: true }));
+      if (language === "en" || language === "es") {
+        const palace = study.getByRole("button", { name: language === "es" ? "Añadir al palacio de la memoria" : "Add to memory palace", exact: true });
+        await expect(palace).toHaveText(language === "es" ? "Palacio de la memoria" : "Memory palace");
+        const adjacent = study.getByRole("button", { name: d.wide, exact: true });
+        await onScreen(palace);
+        const [left, right] = await Promise.all([palace.boundingBox(), adjacent.boundingBox()]);
+        assert.ok(Math.abs(left.y - right.y) <= 1 && left.x + left.width <= right.x + 1,
+          "UiFoldStudy:T3 the short bilingual controls stay adjacent at 200%");
+      }
       await audit?.("Grounded Estudio at 200%");
       await zoom(app, page, 1);
+      if (language === "es") {
+        const rail = page.locator(".study-rail");
+        await expect(rail).toBeVisible();
+        await expect.poll(() => rail.evaluate(node => {
+          const section = node.querySelector(".fold-rail"), bounds = section.getBoundingClientRect();
+          const glass = node.querySelector(".glass-layers").getBoundingClientRect();
+          const sheets = section.nextElementSibling.getBoundingClientRect();
+          return node.scrollWidth === node.clientWidth && section.scrollWidth <= section.clientWidth &&
+            glass.bottom <= bounds.top && bounds.bottom <= sheets.top;
+        }), "UiFoldStudy:D20 the Spanish Fold rail neither overlaps adjacent sections nor scrolls sideways").toBe(true);
+      }
       const count = study.getByRole("table", { name: d.numbers, exact: true });
       await expect(count.getByRole("columnheader"), "UiFoldStudy:T1 Numbers keeps distinct translated column labels and no repeated title").toHaveText([t("Label"), t("Value"), t("Consequence")]);
       await expect(count.locator("mark")).toHaveText("5 min");
+      if (language === "en") {
+        const lead = study.locator(".fold-estudio-lead .fold-estudio-trigger");
+        const stars = lead.locator(".fold-estudio-stars");
+        for (const shade of ["light", "dark"]) {
+          await theme(page, t, `omarchy-${shade}`);
+          await lead.press("Enter");
+          await expect(lead).toHaveAttribute("aria-expanded", "true");
+          assert.ok(await starContrast(stars) >= 4.5, `UiFoldStudy:D17 stars on marked, open evidence have AA contrast in ${shade}`);
+          await lead.press("Escape");
+        }
+        await theme(page, t, "omarchy-light");
+      }
       await expect(study.getByRole("heading", { name: `${d.cards} (2)`, exact: true })).toBeVisible();
 
       const deck = page.locator("[data-srs-open]").first();
@@ -182,6 +260,10 @@ try {
         await expect(exam.locator('[data-exam-grade="again"]')).toHaveAttribute("aria-pressed", "true");
         await page.keyboard.press("ArrowRight");
         await expect(exam.locator("[data-exam-cue]")).toContainText(d.right);
+        const marked = exam.getByRole("checkbox");
+        for (let index = 0, limit = await exam.locator("button,input").count(); index < limit &&
+          !await marked.evaluate(node => node === document.activeElement); index++) await page.keyboard.press("Tab");
+        await focusRing(marked);
         await page.keyboard.press("Escape");
         await expect(exam).toHaveCount(0);
         assert.deepEqual(await queue(), scheduled, "cell exam never changes FSRS due dates or creates cards");
@@ -231,6 +313,37 @@ try {
           await resize(app, page, width);
           assert.equal((await columns()).length, 1, "Wide collapses to one column at 720px");
         }
+        if (language === "en" || language === "es") {
+          const bar = fold(page, t).locator(".fold-bar");
+          await expect.poll(() => study.evaluate(pane => {
+            return pane.getBoundingClientRect().bottom <= pane.parentElement.querySelector(".fold-bar").getBoundingClientRect().top;
+          }), `UiFoldStudy:${width === 720 ? "D5" : "D9"} the Estudio viewport ends before the bar at ${width}px`).toBe(true);
+          if (language === "en") {
+            const last = study.locator(".fold-estudio-card").last().locator(".fold-estudio-trigger").last();
+            await study.focus();
+            let reachedEnd = false;
+            const limit = await study.locator("button:not([disabled]),summary,input").count() + 1;
+            for (let at = 0; at < limit; at++) {
+              await page.keyboard.press("Tab");
+              if (!(await study.evaluate(root => root.contains(document.activeElement)))) break;
+              await expect.poll(() => study.evaluate(root => {
+                const target = document.activeElement, box = target.getBoundingClientRect();
+                return box.bottom <= root.getBoundingClientRect().bottom + 1
+                  && target.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+              }), `UiFoldStudy:D9 Tab focus stays visible at ${width}px`).toBe(true);
+              if (await last.evaluate(node => node === document.activeElement)) { reachedEnd = true; break; }
+            }
+            assert.ok(reachedEnd, "Tab traverses all the way to the last study card");
+          }
+          if (width === 720) {
+            await study.locator(".fold-estudio-lead .fold-estudio-trigger").press("d");
+            await fold(page, t).getByRole("menuitem", { name: t("Loose scraps"), exact: true }).press("Enter");
+            await expect.poll(() => bar.evaluate(node => {
+              const toast = node.parentElement.querySelector(".fold-sent")?.getBoundingClientRect();
+              return toast ? node.getBoundingClientRect().top - toast.bottom : null;
+            }), "UiFoldStudy:D8 Estudio send toast follows the bar in flow").toBeCloseTo(8, 0);
+          }
+        }
         if (capture) for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
           await theme(page, t, name);
           await wide.focus();
@@ -238,10 +351,21 @@ try {
         }
       }
       const exported = path.join(await app.evaluate(({ app }) => app.getPath("userData")), "estudio.md");
-      await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, exported);
+      const saveDialog = async filePath => app.evaluate(({ dialog }, target) => {
+        dialog.showSaveDialog = async (_, options) => {
+          globalThis.estudioExportOptions = options;
+          return { canceled: false, filePath: target };
+        };
+      }, filePath);
+      await saveDialog(exported);
       await exportButton.press("Enter");
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("{{format}} 已导出。", { format: "Markdown" }) })).toBeVisible();
       await expect(exportButton, "UiFoldStudy:D10 Markdown export leaves keyboard focus on its button").toBeFocused();
+      if (language === "en" || language === "es") {
+        const options = await app.evaluate(() => globalThis.estudioExportOptions);
+        assert.equal(options.defaultPath, `${d.title} (Estudio).md`, "UiFoldStudy:T14 Markdown filename names the visible Estudio stop");
+        assert.equal(options.title, language === "es" ? "Exportar Estudio como Markdown" : "Export Estudio as Markdown");
+      }
       const markdown = await readFile(exported, "utf8");
       assert.ok(markdown.includes(d.lead) && markdown.includes("```mermaid"));
       if (language === "en" || language === "es") {
@@ -250,12 +374,15 @@ try {
           await slidesButton.focus();
           await captureSlides?.(page, `om140-${language}-${shade}-estudio-ready`);
           const file = path.join(path.dirname(exported), `estudio-${shade}.marp.md`);
-          await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, file);
+          await saveDialog(file);
           await page.context().setOffline(true);
           await slidesButton.press("Enter");
           await expect(fold(page, t).getByRole("status").filter({ hasText: t("Marp slides exported.") })).toBeVisible();
           await expect(slidesButton).toBeEnabled();
           await expect(slidesButton, "UiFoldStudy:D10 Marp export leaves keyboard focus on its button").toBeFocused();
+          const options = await app.evaluate(() => globalThis.estudioExportOptions);
+          assert.equal(options.defaultPath, `${d.title} (Estudio).marp.md`, "UiFoldStudy:T14 Marp filename names the visible Estudio stop");
+          assert.equal(options.title, language === "es" ? "Exportar Estudio como diapositivas Marp" : "Export Estudio as Marp slides");
           const slides = await readFile(file, "utf8");
           // The deck speaks the interface language: its footer names the AI, its evidence heading is the pane's own word.
           assert.ok(slides.includes(`footer: '${t("AI")} · ${t("Estudio")}'`), `Marp footer in ${language}`);
