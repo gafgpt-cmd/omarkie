@@ -998,8 +998,10 @@ export async function main(argv = process.argv.slice(2)) {
     }
     if (command === "import") {
       requireArgument(Boolean(opts.bundle?.trim()), "--bundle is required.");
-      const { importGlassBundle } = await import("./glass-export.mjs");
-      const imported = await importGlassBundle({ root, bundle: path.resolve(opts.bundle.trim()) });
+      const bundle = path.resolve(opts.bundle.trim());
+      const { requestBridge } = await import("./tutor-transport.mjs");
+      const imported = await requestBridge(root, { op: "glass", action: "import-bundle", bundle }, 60_000, "glass")
+        ?? await (await import("./glass-export.mjs")).importGlassBundle({ root, bundle });
       emit({ vault: root, note: imported.note, file: path.relative(root, imported.file), journal: imported.journal });
       return;
     }

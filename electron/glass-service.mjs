@@ -2738,6 +2738,7 @@ export class GlassService {
   importBundle(bundle) {
     return this.enqueueMutation({ action: "import-bundle" }, async () => {
       await this.initialize();
+      this.assertWritable();
       const captures = [];
       const { importGlassBundle } = await import("./glass-export.mjs");
       const result = await importGlassBundle({ root: this.root, bundle, appData: this.appData,
