@@ -9,7 +9,7 @@ import { expect } from "playwright/test";
 import { ESTUDIO_BLOCKS } from "../shared/fold-format.mjs";
 import { isolatedEnvironment } from "./desktop-window.mjs";
 import { laidOut, rich, settle } from "./fold-desktop.mjs";
-import { arrowToLine, variants } from "./fold-proof.mjs";
+import { arrowToLine, tabTo, variants } from "./fold-proof.mjs";
 import { ASSESSMENT, DEFINITION, TREATMENT, focusInFold, intoFold, proofSuite, sampled, themed, unit, view, ward, wardLines } from "./fold-proof-study-desktop.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 
@@ -444,6 +444,38 @@ async function arrastra(context) {
     const source = page.locator(`.fold-estudio-trigger[data-source-line="${TREATMENT}"]:focus`);
     await expect(source).toBeInViewport();
   });
+  await gate("estudio-cell-send", () => keyboardOnly(async () => {
+    const row = rowOf(first(TREATMENT));
+    const cell = page.locator(`th .fold-estudio-trigger[data-source-line="${TREATMENT}"]`, { hasText: row.label });
+    await tabToCell(page, row.label);
+    await expect(cell, "Tab reaches the original table cell").toBeFocused();
+    await page.keyboard.press("d");
+    await expect(menu.getByRole("menuitem").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(cell, "Escape closes send and returns to the table cell").toBeFocused();
+    for (const [label, sheet] of [[copy.tray, null], [copy.doubts, "doubts"]]) {
+      await page.keyboard.press("d");
+      if (sheet === null) {
+        await page.keyboard.press("End");
+        await page.keyboard.press("ArrowUp");
+      } else {
+        const items = menu.getByRole("menuitem");
+        for (let step = 0; step < await items.count() && await page.evaluate(() => document.activeElement?.textContent) !== label; step++)
+          await page.keyboard.press("ArrowDown");
+      }
+      const target = menu.getByRole("menuitem", { name: label, exact: true });
+      await expect(target).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(cell, "sending restores focus to the table cell").toBeFocused();
+      await expect(notice).toBeVisible();
+      const sent = await journaled(folder, item => !item.deleted && (sheet ? item.sheet === sheet && item.anchor?.line === TREATMENT : item.anchor === null) && item.question === row.quote);
+      assert.equal(sent.body, row.label);
+      await tabTo(page, at => at.role === "button" && at.text === copy.undo, copy.undo);
+      await page.keyboard.press("Enter");
+      await expect(cell, "Undo restores focus to the table cell").toBeFocused();
+      await expect.poll(async () => (await journal(folder)).find(item => item.id === sent.id)?.deleted).toBe(true);
+    }
+  }));
 }
 
 const suite = proofSuite("fold-proof-study2-desktop");
