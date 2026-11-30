@@ -349,6 +349,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("G11 X-ray: focus moves in, Tab stays in, Esc closes from outside, focus returns", async () => {
+      await page.locator('.glass-note[data-magnet="s-two"]').click({ position: { x: 100, y: 8 } });
       const trigger = page.locator("[data-glass-xray-open]");
       await trigger.focus();
       await page.keyboard.press("Enter");
