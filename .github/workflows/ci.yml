@@ -142,7 +142,6 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=1024
       OMARKIE_VISUAL_CONTAINER: "1"
       OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
-      OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
       TZ: UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -168,6 +167,7 @@ jobs:
       - name: Run the actual bench gate
         env:
           GATE: ${{ matrix.gate }}
+          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-bench"
           case "$GATE" in
@@ -199,7 +199,6 @@ jobs:
       NODE_OPTIONS: --max-old-space-size=1024
       OMARKIE_VISUAL_CONTAINER: "1"
       OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
-      OMARKIE_BENCH_DIR: ${{ runner.temp }}/omarkie-bench/visual
       TZ: UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -213,6 +212,7 @@ jobs:
       - name: Compare approved Electron references and audit every view
         env:
           SHARD: ${{ matrix.shard }}
+          OMARKIE_BENCH_DIR: ${{ runner.temp }}/omarkie-bench/visual
         run: npm run test:visual -- --shard="$SHARD/17"
       - uses: actions/upload-artifact@v4
         if: always()
