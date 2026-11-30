@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   mutation:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 180
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
