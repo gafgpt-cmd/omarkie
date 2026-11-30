@@ -41,7 +41,7 @@ for (const language of ["en", "es"]) {
         await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click();
       await page.getByRole("button", { name: "Review.md", exact: true }).click();
       await expect(rich.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Kerma.md", exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("button", { name: "Kerma.md", exact: true })).toBeVisible();
       const term = rich.locator("strong", { hasText: "Kerma" });
       await term.hover();
       const card = page.getByRole("dialog", { name: t("Concept card"), exact: true });

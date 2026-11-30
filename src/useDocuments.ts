@@ -52,6 +52,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
             ? session!.activeId!
             : records[0]?.id || "",
         );
+        current.current = { ...current.current, folder: session?.folder || null };
         setFolder(session?.folder || null);
         const warnings = [session?.restoreError, session?.readingRecoveryWarning && t("Could not confirm reading history recovery.")].filter(Boolean);
         if (warnings.length) setMessage(warnings.join(" "));
