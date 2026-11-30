@@ -12,7 +12,7 @@ import * as glass from "./glass-proof.mjs";
 const suite = "glass-proof", g = glass.gates(suite);
 // Scrub is held to "60 fps on scrub": one frame per step on a stable host, the loose 10x bound on a loaded one.
 const FRAME = stableHost() ? 16.7 : 100, TOLERANCE = 1;
-const out = path.resolve("test-results/glass-proof");
+const out = path.resolve(process.env.OMARKIE_EVIDENCE ?? "test-results/glass-proof");
 const variants = [
   { name: "en-light", language: "en", theme: "omarchy-light", appearance: "light", reduced: false },
   { name: "es-dark", language: "es", theme: "omarchy-dark", appearance: "dark", reduced: false },
