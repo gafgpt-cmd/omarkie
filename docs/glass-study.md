@@ -35,6 +35,29 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
 - Original card keeps its review history; extra split cards start fresh.
 - Another rescue is offered after three more lapses.
 
+## Anki
+
+Review sheet, bottom row: **Import from Anki…** and **Export to Anki…**. Offline; nothing leaves the machine.
+
+Import (`.apkg`, `.colpkg`; Anki 2.1 and current formats):
+
+- One new note per deck: `Pharma::Opioids` becomes `Anki/Pharma/Opioids.md`. Over 200 cards: `Opioids 2.md`, and so on.
+- Existing notes and files are never rewritten. A taken name gets ` (2)`.
+- Basic, reversed and cloze cards, each cloze number as its own card. Templates are filled in; styling is dropped.
+- Pictures and sounds go to `Anki/media/`. Review shows the pictures. MathJax becomes `$…$`.
+- History: every Anki answer is replayed through FSRS, so due dates continue. Suspended cards stay suspended.
+  - A forgotten card starts over. Manual reschedules and cramming outside the schedule are not answers.
+- Importing the same package again adds nothing.
+- Left out, and counted in the result line: image occlusion, cards with an empty question, cards past the text limit.
+- Not imported: tags, flags, deck options, card styling.
+- Limits per package: 10,000 cards, 200,000 answers, 20 MiB per media file. Larger: export one deck at a time from Anki.
+
+Export (`.apkg`, opens in Anki 2.1 and later):
+
+- Every review card, one deck per note (`notes/kinetics.md` becomes `notes::kinetics`), with its answers, FSRS state and suspension.
+- Pictures and sounds the cards link to inside the vault are packed. Prompts answered inside a note are not cards and stay out.
+- All cards use one note type, **Omarkie Basic**. A card imported from Anki and exported again is a new Anki note, not an update of the original.
+
 ## Exam mode
 
 **Exam mode** folds every bubble, card and label on the note to a cue. The panel walks cues one by one:
@@ -75,16 +98,22 @@ omarkie-axi exam off --note review.md
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
+- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.
+- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.
+- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.
 
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs
 node tests/glass-study-desktop.mjs
 node tests/leech-rescue-desktop.mjs
+node tests/anki-desktop.mjs
 npm run test:review
 ```
 
 Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,
 reviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,
 checks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.
+
+Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.

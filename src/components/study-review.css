@@ -35,6 +35,9 @@
 .srs-hint { color: var(--muted, #777); font-size: 10px; }
 .srs-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
 .srs-empty p { margin: 12px 0; }
+.srs-anki { padding-top: 8px; border-top: 1px solid var(--border, #ccc); }
+.srs-line { display: block; overflow-wrap: anywhere; }
+.srs-picture { display: block; max-width: 100%; max-height: 40vh; margin: 6px 0; border-radius: 4px; }
 .leech-rescue { z-index: 61; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); margin: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow: auto; }
 .leech-rescue h3 { font-size: 13px; margin: 12px 0 4px; }
 .leech-rescue p { white-space: pre-wrap; overflow-wrap: anywhere; }

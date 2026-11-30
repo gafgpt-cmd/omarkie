@@ -685,6 +685,27 @@ const handlers = {
     window?.webContents.send("glass:changed", { note: imported.note, action: "import" });
     return { ...imported, display: imported.note };
   },
+  // Whole decks in and out of the study queue. The file is picked here, in a native dialog, so the
+  // CLI and the Tutor bridge have no channel to it.
+  anki: async (_, action, request) => {
+    const folder = store?.folder ?? null;
+    await syncGlass(folder);
+    const service = glassRuntime.folder === folder ? glassRuntime.service : null;
+    if (!service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+    const { ankiPicture, exportAnki, importAnki } = await import("./anki.mjs");
+    if (action === "picture") return ankiPicture(service, request);
+    const filters = [{ name: t("Anki packages"), extensions: action === "export" ? ["apkg"] : ["apkg", "colpkg"] }];
+    if (action === "export") {
+      const result = await dialog.showSaveDialog(window, { title: t("Export to Anki"), defaultPath: "Omarkie.apkg", filters });
+      return result.canceled ? null : exportAnki(service, result.filePath);
+    }
+    if (action !== "import") throw new Error(t("来源无效。"));
+    const result = await dialog.showOpenDialog(window, { title: t("Import from Anki"), properties: ["openFile"], filters });
+    if (result.canceled) return null;
+    const imported = await importAnki(service, result.filePaths[0]);
+    if (imported.imported) window?.webContents.send("glass:changed", { note: imported.notes[0], action: "srs-card" });
+    return imported;
+  },
   readingStore: async (_, id, request) => {
     const { readingStore, readingMarkdown } = await import("./reading-store.mjs");
     if (request?.action !== "export") return readingStore(store, id, request);

@@ -56,6 +56,7 @@ contextBridge.exposeInMainWorld("desktop", {
   glassOcr: request => call("glassOcr", request),
   exportGlass: request => call("glassExport", request),
   importGlass: () => call("glassImport"),
+  anki: (action, request) => call("anki", action, request),
   sharedGlass: note => call("sharedGlass", note),
   sharedGlassState: request => call("sharedGlassState", request),
   onGlassChanged: callback => {

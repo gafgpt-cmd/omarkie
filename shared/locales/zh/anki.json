@@ -1,0 +1,20 @@
+{
+  "Import from Anki…": "从 Anki 导入…",
+  "Export to Anki…": "导出到 Anki…",
+  "Import from Anki": "从 Anki 导入",
+  "Export to Anki": "导出到 Anki",
+  "Anki packages": "Anki 卡包",
+  "{{count}} cards imported": "已导入 {{count}} 张卡片",
+  "{{count}} cards imported_other": "已导入 {{count}} 张卡片",
+  "{{count}} cards exported": "已导出 {{count}} 张卡片",
+  "{{count}} cards exported_other": "已导出 {{count}} 张卡片",
+  "{{count}} cards were already here": "{{count}} 张卡片此前已导入",
+  "{{count}} cards were already here_other": "{{count}} 张卡片此前已导入",
+  "{{count}} cards left out: nothing to ask as text": "已略过 {{count}} 张卡片：没有可作为文字提问的内容",
+  "{{count}} cards left out: nothing to ask as text_other": "已略过 {{count}} 张卡片：没有可作为文字提问的内容",
+  "This file is not an Anki package.": "此文件不是 Anki 卡包。",
+  "This Anki package is too large to import. Export one deck at a time from Anki.": "此 Anki 卡包过大，无法导入。请在 Anki 中每次导出一个牌组。",
+  "This package comes from a newer Anki. Export it from Anki with support for older versions turned on.": "此卡包来自较新版本的 Anki。请在 Anki 中开启“支持旧版本”后重新导出。",
+  "The Anki folder of this vault leads outside it.": "此库的 Anki 文件夹指向库外。",
+  "No study cards to export yet.": "尚无可导出的学习卡片。"
+}
