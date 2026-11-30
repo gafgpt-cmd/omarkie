@@ -14,7 +14,7 @@ const note = `# Mòdul 3 · Bloqueig interescalènic\n\n## Indicaciones\n\n${pas
 const board = {
   nodes: [
     { id: "group1", type: "group", x: -40, y: -60, width: 760, height: 400, label: "Plan" },
-    { id: "text1", type: "text", x: 0, y: 0, width: 260, height: 140, text: "**Repaso** antes del examen" },
+    { id: "text1", type: "text", x: 0, y: 0, width: 260, height: 140, text: "**Repaso** antes del examen\n\n" + Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1} remains readable in a small card.`).join("\n\n") },
     { id: "file1", type: "file", x: 320, y: 0, width: 360, height: 280, file: "Cursos/Mòdul 3.md", subpath: "#Evidència" },
     { id: "link1", type: "link", x: 0, y: 420, width: 300, height: 120, url: "https://example.invalid/guia" },
   ],
@@ -94,6 +94,16 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
   await expect(node("link1")).toContainText("https://example.invalid/guia");
   await expect(node("text1").locator("strong")).toHaveText("Repaso");
+  await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
+  await expect.poll(async () => dialog.evaluate(root => {
+    const frame = root.querySelector(".canvas-flow").getBoundingClientRect(), label = root.querySelector(".canvas-group-label").getBoundingClientRect();
+    return label.top >= frame.top && label.bottom <= frame.bottom && label.left >= frame.left && label.right <= frame.right;
+  })).toBe(true);
+  const scroll = node("text1").locator(".canvas-markdown");
+  await scroll.focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  assert.equal((await disk()).nodes.find(item => item.id === "text1").y, board.nodes.find(item => item.id === "text1").y, "scrolling text does not move its card");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await expect(dialog).toBeHidden();
 

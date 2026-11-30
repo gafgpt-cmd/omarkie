@@ -141,14 +141,19 @@ try {
   const paragraphRect = await rectOf(page, ".rich-document p[data-cid]");
   assert.ok(paragraphRect);
 
-  // Underline -> highlight, with the one-click undo chip.
+  // Underline -> highlight; the chip uses the same grouped undo/redo stack as the pencil case.
   const underline = Array.from({ length: 16 }, (_, index) => [paragraphRect.x + 24 + index * 20, paragraphRect.y + paragraphRect.height * 0.72]);
   await stroke(page, underline, 11);
   await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(1);
   const highlightChip = page.locator('[data-glass-gesture="highlight"]');
   await expect(highlightChip).toBeVisible();
   await highlightChip.locator("[data-gesture-undo]").click();
-  await expect(page.locator('.glass-ink path[data-ink-tool="pen"]')).toHaveCount(1);
+  await expect(page.locator('.glass-ink path[data-ink-tool="pen"]')).toHaveCount(0);
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(0);
+  await trayOf(page).locator("[data-glass-redo]").click();
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(1);
+  await trayOf(page).locator("[data-glass-undo]").click();
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(0);
   await expect(page.locator('[data-glass-chip], [data-glass-gesture="highlight"]')).toHaveCount(0);
   // Again, left applied for the screenshot.
   await stroke(page, underline, 12);

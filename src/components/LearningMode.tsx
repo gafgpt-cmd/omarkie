@@ -17,7 +17,7 @@ import { FloatImages, StudyImage, imageTransfer, readImageBytes, scrapDrag } fro
 import { LearningOverlays, type StudyMark, type StudyOverlay } from "./learning-overlays.tsx";
 import { readingBlocks, readingSelection, type StudySelection } from "./reading-selection";
 import type { Preferences } from "../preferences";
-import { safeProposal } from "../editor/markdown";
+import { safeProposal, speechText } from "../editor/markdown";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
 import { useLiveTutor, type LiveTutor } from "./tutor-live";
 import LearningSearch from "./LearningSearch";
@@ -95,6 +95,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [activeSheet, setActiveSheet] = useState<string>();
   const [solo, setSolo] = useState<string>();
   const [searching, setSearching] = useState(false);
+  const [chipsExpanded, setChipsExpanded] = useState(false);
   const [dailyReading, setDailyReading] = useState<ReadingContext>();
   const [dragging, setDragging] = useState<string>();
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
@@ -102,7 +103,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const tutorOpen = tutor?.open ?? false;
   useEffect(() => { if (!tutorOpen) setTutorDraft(undefined); }, [tutorOpen]);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
+  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false), [popupHeight, setPopupHeight] = useState(0);
+  useLayoutEffect(() => { const height = popup.current?.offsetHeight ?? 0; if (height !== popupHeight) setPopupHeight(height); });
   const pending = useRef(false);
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
   const writable = useRef(canWrite);
@@ -672,11 +674,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   function scrapCard(scrap: Scrap, nested = false) {
     if (scrap.kind === "proposal") return proposalCard(scrap);
-    return <article className="study-scrap" key={scrap.id} data-scrap={scrap.id} data-nested={nested || undefined} data-colour={sheetById.get(scrap.sheet)?.colour} aria-label={scrap.body}
+    // Scrap text is stored as Markdown; the tray shows and announces it as plain text.
+    return <article className="study-scrap" key={scrap.id} data-scrap={scrap.id} data-nested={nested || undefined} data-colour={sheetById.get(scrap.sheet)?.colour} aria-label={speechText(scrap.body) || scrap.body}
       onKeyDown={event => { if (!busy && event.key === "Backspace" && event.target === event.currentTarget) { event.preventDefault(); void write({ ...scrap, deleted: true }, scrap); } }} tabIndex={0}>
       <header draggable={!busy} onDragStart={event => drag(event, scrap)}><strong>{t(sheetById.get(scrap.sheet)?.name ?? "Notes")}</strong>{!nested && <button type="button" onClick={() => void write({ ...scrap, folded: !scrap.folded }, scrap)} disabled={busy}>{t(scrap.folded ? "Unfold" : "Fold")}</button>}</header>
       {(!scrap.folded || nested) && <>
-        {scrap.kind === "evidence" ? <><p className="study-fold-line">{scrap.body}</p><q>{scrap.question ?? scrap.anchor?.quote}</q></> : <>
+        {scrap.kind === "evidence" ? <><p className="study-fold-line">{speechText(scrap.body) || scrap.body}</p><q>{speechText(scrap.question ?? scrap.anchor?.quote ?? "") || (scrap.question ?? scrap.anchor?.quote)}</q></> : <>
           {scrap.anchor && <q>{scrap.anchor.quote}</q>}
           {scrap.question && <p><strong>{scrap.question}</strong></p>}
           <p>{scrap.body}</p>
@@ -765,7 +768,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   };
   const understanding = !peek && !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} />;
   return <>
-    {sheetsRoot && createPortal(<aside className="layers-rail study-rail" aria-label={t("Layers")}>
+    {sheetsRoot && createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
       {baseLayer}{previewButton}{cleanButton}
@@ -779,8 +782,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
       </> : <p>{t("请先打开文件夹并保存文档。")}</p>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
-    </aside>, sheetsRoot)}
-    <div className="study-chips" role="group" aria-label={t("Layers")}>
+    </section>, sheetsRoot)}
+    <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined}>
+      <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{saved && <ul>{sheetButtons}</ul>}</div>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{understanding}</>}
@@ -812,7 +816,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
     {!peek && selection && createPortal(<div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
-      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (draft === undefined ? 125 : 148))) }}
+      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (popupHeight ? popupHeight + 4 : draft === undefined ? 125 : 148))) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
       {draft === undefined ? <>
         {saved && <><button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} />{t("Note")}</button>

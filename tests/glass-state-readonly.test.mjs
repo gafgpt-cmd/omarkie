@@ -50,11 +50,13 @@ test("a read-only vault keeps its glass switches in app data", async () => {
   }
 });
 
-test("a writable vault keeps its switches inside the vault, as before", async () => {
+test("a writable fresh vault keeps its switches in app data until its first Glass edit", async () => {
   const { folder, appData } = await vault();
   await writeShared(folder, true, { appData });
   assert.equal(await readShared(folder, { appData }), true);
-  const saved = JSON.parse(await readFile(path.join(folder, ".omarkie", "glass", "vault.json"), "utf8"));
+  await assert.rejects(readFile(path.join(folder, ".omarkie", "glass", "vault.json")), error => error.code === "ENOENT");
+  const registry = JSON.parse(await readFile(path.join(appData, "glass-vaults", "roots.json"), "utf8"));
+  const saved = JSON.parse(await readFile(path.join(appData, "glass-vaults", registry[folder].vaultId, "glass", "vault.json"), "utf8"));
   assert.equal(saved.shared, true);
 });
 

@@ -22,7 +22,7 @@
 .cockpit-lane button:hover:not(:disabled), .cockpit-error button:hover { background: var(--sidebar); }
 .cockpit-lane .cockpit-review { width: 100%; text-align: start; border-color: var(--accent); margin-block-end: 4px; }
 .cockpit-pages { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-block-start: 9px; font-size: 12px; }
-.cockpit-error { color: var(--error); }
+.cockpit-error { color: var(--error, #b3261e); }
 .study-cockpit > .srs-panel { position: static; width: min(100%, 460px); margin: 0 auto; box-shadow: none; }
 .study-cockpit > .srs-panel:focus-visible { outline: 2px solid var(--accent); }
 @media (max-width: 760px) { .cockpit-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -1,0 +1,940 @@
+// Glass UI audit regressions (UiGlassCore G02-G21, UiGlassStudy GS-*): placement, focus, layout and contrast
+// in the real app. Oracles: rects, computed colours as WCAG ratios, document.activeElement, axe, journal bytes.
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import axe from "axe-core";
+import electron from "electron";
+import sharp from "sharp";
+import { decode } from "@toon-format/toon";
+import { _electron as launch, expect } from "playwright/test";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+
+if (process.platform === "win32") process.exit(0);
+const started = Date.now();
+const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-ui-"));
+const vault = path.join(home, "vault"), doc = "audit.md", file = path.join(vault, doc);
+const shots = process.env.OMARKIE_EVIDENCE;
+if (shots) await mkdir(shots, { recursive: true });
+await mkdir(vault);
+const kerma = "Kerma is the kinetic energy released per unit mass of tissue.";
+const filler = Array.from({ length: 26 }, (_, index) => `Paragraph ${index + 1} about spaced retrieval, worked examples and the testing effect in long study sessions.`);
+const closing = "Closing paragraph about review spacing over several days.";
+const source = `# Glass audit\n\n${kerma}\n\n${filler.join("\n\n")}\n\n![Badge](badge.png)\n\n${closing}\n`;
+await writeFile(file, source, "utf8");
+await writeFile(path.join(vault, "badge.png"), await sharp({ create: { width: 640, height: 480, channels: 3, background: "#8ab3d7" } }).png().toBuffer());
+const script = name => path.join(home, `${name}.mjs`);
+await writeFile(script("enhance"), `import { copyFile } from "node:fs/promises";\nawait copyFile(process.argv[2], process.argv[3]);\n`);
+await writeFile(script("stt"), `process.stdout.write("a short memo");\n`);
+function session(content) {
+  return { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
+    content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
+}
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en",
+  OMARKIE_ENHANCE: JSON.stringify(["node", script("enhance")]), OMARKIE_STT: JSON.stringify(["node", script("stt")]) });
+delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
+const axi = async (...args) => decode((await promisify(execFile)(electron, [entry, ...args], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30_000 })).stdout);
+const block = (text, line) => ({ version: 2, landmarks: [{ kind: "block", block: text, headings: ["Glass audit"], line }] });
+
+const failures = [];
+let selected = 0;
+const only = process.env.GLASS_UI_ONLY ? new RegExp(process.env.GLASS_UI_ONLY) : null;
+async function check(name, run) {
+  if (only && !only.test(name)) return;
+  selected += 1;
+  try { await run(); console.log(`ok   ${name}`); }
+  catch (error) {
+    failures.push(name);
+    console.log(`OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: name, name: error.name, code: error.code, assertion: error.code === "ERR_ASSERTION" || Boolean(error.matcherResult), message: error.message, stack: error.stack })}`);
+    console.log(`FAIL ${name}\n     ${String(error?.message ?? error).split("\n").slice(0, 20).join("\n     ")}`);
+  }
+}
+
+// Colour maths in the page: computed colours, composited over what is behind them, as WCAG ratios.
+const colourKit = () => {
+  const parse = value => { const n = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0], scale = value.startsWith("color(srgb ") ? 255 : 1; return { r: n[0] * scale, g: n[1] * scale, b: n[2] * scale, a: n.length > 3 ? n[3] : 1 }; };
+  const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  // The painted background: own background composited over every ancestor's, down to the page paper.
+  const backdrop = element => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) layers.push(parse(getComputedStyle(node).backgroundColor));
+    let colour = { r: 255, g: 255, b: 255, a: 1 };
+    const paper = getComputedStyle(document.documentElement).getPropertyValue("--paper").trim();
+    if (paper) { const probe = document.createElement("i"); probe.style.color = paper; document.body.append(probe); colour = parse(getComputedStyle(probe).color); probe.remove(); }
+    for (const layer of layers.reverse()) colour = over(layer, colour);
+    return colour;
+  };
+  return { parse, over, ratio, backdrop };
+};
+const kit = `(${colourKit.toString()})()`;
+
+async function open(extra = {}) {
+  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env: { ...env, ...extra } });
+  const page = await app.firstWindow(), errors = [];
+  page.setDefaultTimeout(5_000);
+  page.on("pageerror", error => errors.push(error.message));
+  const rich = page.locator(".document-editor:not([hidden]) .rich-document");
+  await expect(rich.getByRole("heading", { name: "Glass audit", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await page.getByRole("button", { name: extra.OMARKIE_LANGUAGE === "es" ? "Ver" : "Display", exact: true }).click();
+  const learning = page.getByRole("menuitemcheckbox", { name: extra.OMARKIE_LANGUAGE === "es" ? "Modo de aprendizaje" : "Learning mode", exact: true });
+  if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
+  await page.keyboard.press("Escape");
+  await expect(rich).toHaveAttribute("contenteditable", "false");
+  await rich.click({ position: { x: 4, y: 4 } });
+  if (!await page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible === true)) await page.keyboard.press("g");
+  try { await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 }); }
+  catch (error) {
+    console.log("Glass setup:", JSON.stringify(await page.evaluate(async () => ({ state: await window.desktop.glassState({ action: "read" }),
+      rich: document.querySelector(".rich-document")?.outerHTML.slice(0, 160), body: document.body.innerText.slice(-1200) }))), errors);
+    await app.close();
+    throw error;
+  }
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
+  return { app, page, rich, errors };
+}
+async function reload(page) {
+  await page.reload();
+  await expect(page.locator(".document-editor:not([hidden]) .rich-document").getByRole("heading", { name: "Glass audit", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 });
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
+}
+const listed = page => page.evaluate(async note => (await window.desktop.glass({ note, action: "list" })).value?.magnets ?? [], doc);
+const kinds = async page => (await listed(page)).map(magnet => magnet.fields?.kind);
+const count = async (page, kind) => (await kinds(page)).filter(value => value === kind).length;
+const active = page => page.evaluate(() => { const e = document.activeElement; return e === document.body ? "BODY" : `${e.tagName}${e.dataset ? Object.keys(e.dataset).map(key => `[${key}]`).join("") : ""}.${e.className?.baseVal ?? e.className}`; });
+const focusInside = (page, selector) => page.evaluate(selector => !!document.activeElement?.closest(selector), selector);
+const shoot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
+async function setTheme(page, theme) {
+  await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+  await reload(page);
+}
+async function seed(page, magnet, fields) {
+  const value = await page.evaluate(async ([note, magnet, fields]) => window.desktop.glass({ note, action: "add", magnet, fields }), [doc, magnet, fields]);
+  assert.ok(value?.ok, `seed ${magnet}: ${value?.error}`);
+}
+async function removeFixtures(page, ids) {
+  await page.evaluate(async ([note, ids]) => {
+    for (const magnet of ids) {
+      const reply = await window.desktop.glass({ note, action: "delete", magnet });
+      if (!reply?.ok) throw new Error(reply?.error ?? `Could not remove ${magnet}`);
+    }
+  }, [doc, ids]);
+}
+const keyboardFocus = async (page, selector) => {
+  await page.keyboard.press("Shift");
+  await page.locator(selector).first().evaluate(element => element.focus());
+};
+const ring = (page, selector) => page.locator(selector).first().evaluate((element, kit) => {
+  const { parse, ratio, backdrop } = eval(kit), style = getComputedStyle(element);
+  const behind = element instanceof SVGElement ? backdrop(element.ownerSVGElement.parentElement) : backdrop(element.parentElement ?? element);
+  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
+  const probe = document.createElement("i"); probe.style.color = accent; document.body.append(probe);
+  const accentColour = getComputedStyle(probe).color; probe.remove();
+  return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), colour: style.outlineColor, accent: accentColour,
+    contrast: Math.round(ratio(parse(style.outlineColor), behind) * 100) / 100 };
+}, kit);
+
+await writeFile(path.join(home, "session.json"), JSON.stringify(session(source)), "utf8");
+
+// ---- Phase 1: one long note ---------------------------------------------------------------------------------
+{
+  const { app, page, rich, errors } = await open();
+  try {
+    const scroller = page.locator(".document-editor:not([hidden]) .rich-scroller");
+    await seed(page, "s-far", { kind: "sticky", text: "Far right", color: "rose", x: 1100, y: 0, w: 232, h: 168, anchor: block(kerma, 3) });
+    await seed(page, "s-one", { kind: "sticky", text: "One", color: "rose", x: 8, y: 30, w: 200, h: 120, anchor: block(filler[1], 7) });
+    await seed(page, "s-two", { kind: "sticky", text: "Two", color: "blue", x: 260, y: 30, w: 200, h: 120, anchor: block(filler[3], 11) });
+    await seed(page, "a-one", { kind: "arrow", from: { kind: "magnet", magnet: "s-one" }, to: { kind: "magnet", magnet: "s-two" }, style: "straight", color: "red", head: "solid", label: "" });
+    await seed(page, "c-ai", { kind: "card", card: "ai", layer: "ai-cards", title: "Spacing", question: "When to review?", answer: "After a day.", answerAt: "2026-01-01T00:00:00.000Z", folded: true, anchor: block(filler[5], 15) });
+    await seed(page, "c-clip", { kind: "clip", title: "Clip one", text: "Clipped words", anchor: block(filler[7], 19), x: 20, y: 10, w: 260, h: 200, folded: false });
+    const elements = await axi("element", "list", "--note", doc);
+    const paragraph = elements.elements.find(element => element.kind === "paragraph" && element.text.startsWith("Kerma is"));
+    const bubble = await axi("glass", "bubble", "add", "--note", doc, "--element", paragraph.id, "--text", "What is kerma measured in?");
+    await reload(page);
+    await expect(page.locator(`[data-bubble="${bubble.bubble.id}"]`)).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('.glass-note[data-magnet="s-one"]')).toBeVisible();
+
+    await check("G18 P then H leaves only the Highlighter pressed", async () => {
+      await page.locator("body").evaluate(() => document.activeElement?.blur());
+      await page.keyboard.press("p");
+      await page.keyboard.press("h");
+      const pressed = await page.locator(".glass-tray [data-glass-tool][aria-pressed='true']").evaluateAll(list => list.map(button => button.getAttribute("aria-label")));
+      assert.deepEqual(pressed, ["Highlighter"]);
+    });
+
+    await check("G21 eraser modes fit their label on one line", async () => {
+      await page.locator('[data-glass-tool="eraser"]').click();
+      const box = await page.locator('[data-ink-eraser="stroke"]').evaluate(button => ({ scroll: button.scrollWidth, client: button.clientWidth,
+        height: button.getBoundingClientRect().height, line: parseFloat(getComputedStyle(button).lineHeight) || 16, rects: button.firstChild ? (() => { const range = document.createRange(); range.selectNodeContents(button); return range.getClientRects().length; })() : 1 }));
+      assert.ok(box.scroll <= box.client, `scrollWidth ${box.scroll} > clientWidth ${box.client}`);
+      assert.equal(box.rects, 1, "label wraps to more than one line");
+      await page.locator('[data-glass-tool="select"]').click();
+    });
+
+    await check("G16 a focused arrow shows a 2 px accent ring with 3:1 against the paper", async () => {
+      await keyboardFocus(page, '[data-arrow-path="a-one"]');
+      const seen = await ring(page, '[data-arrow-path="a-one"]');
+      await shoot(page, "g16-arrow-focus-light");
+      assert.equal(seen.style, "solid");
+      assert.equal(seen.width, 2);
+      assert.equal(seen.colour, seen.accent);
+      assert.ok(seen.contrast >= 3, `ring contrast ${seen.contrast}`);
+    });
+
+    await check("GS-14 magnet wrappers and layer sliders share the 2 px accent ring", async () => {
+      for (const selector of ['.glass-note[data-magnet="s-one"]', '.glass-card[data-card="c-ai"]', '.glass-clip[data-magnet="c-clip"]', ".glass-layer-opacity input"]) {
+        if (!await page.locator(selector).count()) { if (selector.includes("layer-opacity")) continue; throw new Error(`${selector} missing`); }
+        await keyboardFocus(page, selector);
+        const seen = await ring(page, selector);
+        assert.equal(seen.style, "solid", `${selector} outline ${seen.style}`);
+        assert.equal(seen.width, 2, `${selector} width ${seen.width}`);
+        assert.equal(seen.colour, seen.accent, `${selector} colour`);
+      }
+    });
+
+    await check("GS-29 cards, clips and memos are named groups; no ARIA misuse on the glass (axe)", async () => {
+      assert.equal(await page.getByRole("group", { name: "AI card: Spacing" }).count(), 1);
+      assert.equal(await page.getByRole("group", { name: "Clipped page: Clip one" }).count(), 1);
+    });
+
+    await check("GS-13 card action buttons show a 2 px accent ring on focus", async () => {
+      await page.locator('.glass-card[data-card="c-ai"] [data-card-pill]').click();
+      const action = '.glass-card[data-card="c-ai"] .glass-card-actions button';
+      await expect(page.locator(action).first()).toBeVisible();
+      await keyboardFocus(page, action);
+      const seen = await ring(page, action);
+      await shoot(page, "gs13-card-action-focus-light");
+      assert.equal(seen.style, "solid");
+      assert.equal(seen.width, 2);
+      assert.ok(seen.contrast >= 3, `ring contrast ${seen.contrast}`);
+    });
+
+    await check("GS-11 Esc on an open card returns focus to its pill", async () => {
+      const action = '.glass-card[data-card="c-ai"] .glass-card-actions button';
+      await keyboardFocus(page, action);
+      await page.keyboard.press("Escape");
+      await expect(page.locator('.glass-card[data-card="c-ai"]')).toHaveAttribute("data-folded", "true");
+      assert.ok(await page.evaluate(() => document.activeElement?.matches('.glass-card[data-card="c-ai"] [data-card-pill]') === true), `focus on ${await active(page)}`);
+    });
+
+    await check("G20 axe: no aria-allowed-role or nested-interactive; GS-29 no prohibited ARIA on glass wrappers", async () => {
+      await page.evaluate(axe.source);
+      await page.locator('[data-glass-tool="label"]').click();
+      const badge = rich.locator('img[alt="Badge"]');
+      await badge.scrollIntoViewIfNeeded();
+      const box = await badge.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(page.locator(".glass-label-text, .glass-label-input, [data-label-text]").first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.locator('[data-glass-tool="select"]').click();
+      const result = await page.evaluate(async () => {
+        const report = await window.axe.run(document, { runOnly: { type: "rule", values: ["aria-allowed-role", "nested-interactive", "aria-prohibited-attr"] } });
+        return report.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`);
+      });
+      assert.deepEqual(result.filter(line => /glass|bubble|label|card|clip|voice/i.test(line)), []);
+      await keyboardFocus(page, ".glass-label [data-label-delete]");
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".glass-label")).toHaveCount(0);
+    });
+
+    await check("G05 Tab leaves a bubble chip both ways; the read-only element walk reaches the pencil case", async () => {
+      const chip = `[data-bubble="${bubble.bubble.id}"]`;
+      await keyboardFocus(page, chip);
+      await page.keyboard.press("Tab");
+      assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, "Tab stays on the chip");
+      await keyboardFocus(page, chip);
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, "Shift+Tab stays on the chip");
+      await rich.focus();
+      assert.equal(await rich.evaluate(element => document.activeElement === element), true, "the read-only page takes keyboard focus");
+      let reached = false;
+      for (let step = 0; step < 160 && !reached; step++) { await page.keyboard.press("Tab"); reached = await focusInside(page, ".glass-tray"); }
+      assert.ok(reached, "160 Tabs never reach the pencil case");
+      await page.keyboard.press("Escape");
+    });
+
+    await check("G08 the layers rail counts a note made in the app", async () => {
+      const row = page.locator('[data-glass-layer-row="notes"] small').first();
+      const before = Number(await row.textContent() || 0);
+      const existing = new Set((await listed(page)).map(mark => mark.id));
+      await page.evaluate(() => { document.activeElement?.blur(); });
+      await page.keyboard.press("n");
+      await expect.poll(() => count(page, "sticky")).toBe(4);
+      await expect.poll(async () => Number(await row.textContent() || 0), { timeout: 5_000 }).toBe(before + 1);
+      await page.keyboard.press("Escape");
+      const added = (await listed(page)).find(mark => !existing.has(mark.id) && mark.fields?.kind === "sticky");
+      assert.ok(added, "a new stored sticky was created");
+      await page.locator(`.glass-note[data-magnet="${added.id}"]`).focus();
+      await page.keyboard.press("Delete");
+      await expect(page.locator(`.glass-note[data-magnet="${added.id}"]`)).toHaveCount(0);
+      await expect.poll(async () => Number(await row.textContent() || 0)).toBe(before);
+    });
+
+    await check("G12 a hovered sticky swatch keeps its colour; in dark a hovered tool glyph keeps 3:1", async () => {
+      const note = page.locator('.glass-note[data-magnet="s-one"]');
+      await note.click({ position: { x: 100, y: 8 } });
+      const swatch = note.locator('.glass-note-colour[data-colour="rose"]');
+      const resting = await swatch.evaluate(element => getComputedStyle(element).backgroundColor);
+      await swatch.hover();
+      assert.equal(await swatch.evaluate(element => getComputedStyle(element).backgroundColor), resting);
+    });
+
+    await check("G04 the X-ray bar is on screen, adds no page height, and reads 4.5:1 (light)", async () => {
+      const before = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.locator('.glass-note[data-magnet="s-one"]').click({ position: { x: 100, y: 8 } });
+      const xray = page.locator("[data-glass-xray-open]");
+      await expect(xray).toBeVisible();
+      const seen = await xray.evaluate((button, kit) => {
+        const { parse, ratio, backdrop } = eval(kit), rect = button.getBoundingClientRect();
+        return { page: document.documentElement.scrollHeight, inside: rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth,
+          contrast: ratio(parse(getComputedStyle(button).color), backdrop(button)) };
+      }, kit);
+      await shoot(page, "g04-xray-bar-light");
+      assert.equal(seen.page, before, "selecting a mark grows the page");
+      assert.ok(seen.inside, "X-ray button is off screen");
+      assert.ok(seen.contrast >= 4.5, `contrast ${seen.contrast}`);
+    });
+
+    await check("G11 X-ray: focus moves in, Tab stays in, Esc closes from outside, focus returns", async () => {
+      const trigger = page.locator("[data-glass-xray-open]");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-glass-xray]")).toBeVisible();
+      assert.ok(await focusInside(page, "[data-glass-xray]"), `focus on ${await active(page)}`);
+      for (let step = 0; step < 8; step++) { await page.keyboard.press("Tab"); assert.ok(await focusInside(page, "[data-glass-xray]"), "Tab left the X-ray"); }
+      await page.evaluate(() => { document.activeElement?.blur(); });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-glass-xray]")).toHaveCount(0);
+      assert.notEqual(await active(page), "BODY");
+      const frames = await page.evaluate(async () => {
+        const frames = [];
+        for (let frame = 0; frame < 12; frame++) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const scroller = document.querySelector(".document-editor:not([hidden]) .rich-scroller");
+          const note = document.querySelector('.glass-note[data-magnet="s-two"]');
+          frames.push({ scroll: scroller.scrollTop, page: scroller.scrollHeight, top: note.getBoundingClientRect().top,
+            height: note.getBoundingClientRect().height, class: note.className, measures: document.querySelector(".glass-layer").dataset.glassMeasures });
+        }
+        return frames;
+      });
+      console.log(`X-ray settled frames: ${JSON.stringify(frames)}`);
+      assert.equal(new Set(frames.slice(-6).map(({ top, height }) => JSON.stringify([top, height]))).size, 1, "closing X-ray leaves marks moving");
+    });
+
+    await check("G11 merge dialog: focus moves in, Esc closes, focus is not dropped", async () => {
+      const note = page.locator('.glass-note[data-magnet="s-two"]');
+      await note.focus();
+      await note.locator("[data-glass-merge]").focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("[data-glass-merge-dialog]")).toBeVisible({ timeout: 10_000 });
+      assert.ok(await focusInside(page, "[data-glass-merge-dialog]"), `focus on ${await active(page)}`);
+      for (let step = 0; step < 8; step++) { await page.keyboard.press("Tab"); assert.ok(await focusInside(page, "[data-glass-merge-dialog]"), "Tab left the merge dialog"); }
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-glass-merge-dialog]")).toHaveCount(0);
+      assert.notEqual(await active(page), "BODY");
+    });
+
+    await check("G11 the trash popover takes focus; deleting a focused sticky keeps focus off the body", async () => {
+      const note = page.locator('.glass-note[data-magnet="s-two"]');
+      await note.focus();
+      await note.locator('[aria-label="Move note to trash"]').focus();
+      await page.keyboard.press("Enter");
+      await expect(note).toHaveCount(0);
+      assert.notEqual(await active(page), "BODY");
+      await page.locator("[data-glass-trash]").click();
+      await expect(page.locator(".glass-trash")).toBeVisible();
+      assert.ok(await focusInside(page, ".glass-trash"), `focus on ${await active(page)}`);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".glass-trash")).toHaveCount(0);
+      await page.locator('[data-glass-restore], [data-glass-trash]').first().count();
+      await page.evaluate(async note => window.desktop.glass({ note, action: "restore", magnet: "s-two" }), doc);
+      await reload(page);
+    });
+
+    await check("G14 a drag with a locked Ink layer says so and selects no text", async () => {
+      const lock = page.locator('.layers-rail .glass-layer-lock[aria-label$="Ink layer"]');
+      if (!await lock.count()) {
+        // The rail lists ink once there is some: draw one stroke first.
+        await page.locator('[data-glass-tool="ink"]').click();
+        const target = await rich.getByText(filler[0]).boundingBox();
+        await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down(); await page.mouse.move(target.x + 160, target.y + 10, { steps: 6 }); await page.mouse.up();
+        await expect.poll(() => count(page, "ink")).toBe(1);
+      }
+      await lock.click();
+      await expect(lock).toHaveAttribute("aria-pressed", "true");
+      const inkBefore = await count(page, "ink");
+      await page.locator('[data-glass-tool="ink"]').click();
+      const target = await rich.getByText(filler[2]).boundingBox();
+      await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down(); await page.mouse.move(target.x + 260, target.y + 12, { steps: 8 }); await page.mouse.up();
+      await expect(page.locator(".glass-notice")).toHaveText("Ink layer is locked.");
+      assert.equal(await page.evaluate(() => getSelection()?.toString() ?? ""), "");
+      assert.equal(await count(page, "ink"), inkBefore);
+      await page.locator('[data-glass-tool="select"]').click();
+      await lock.click();
+      await expect(lock).toHaveAttribute("aria-pressed", "false");
+    });
+
+    await check("GS-09 a new card anchors to the paragraph the reader clicked", async () => {
+      await rich.getByText(filler[9]).click();
+      await page.locator('[data-glass-tool="card"]').click();
+      const dialog = page.locator("[data-card-new]");
+      await expect(dialog).toBeVisible();
+      await dialog.locator('[data-card-new-kind="static"]').click();
+      await dialog.locator("[data-card-new-link]").fill("[[Other#Section]]");
+      await dialog.locator("[data-card-new-submit]").click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(async () => (await listed(page)).filter(magnet => magnet.fields?.card === "static").map(magnet => magnet.fields.anchor?.landmarks?.[0]?.block)).toEqual([filler[9]]);
+    });
+
+    await check("GS-28 an AI card made without a title is named by its question", async () => {
+      await rich.getByText(filler[11]).click();
+      await page.locator('[data-glass-tool="card"]').click();
+      const dialog = page.locator("[data-card-new]");
+      await dialog.locator('[data-card-new-kind="ai"]').click();
+      await dialog.locator("[data-card-new-question]").fill("What is kerma measured in?");
+      await dialog.locator("[data-card-new-submit]").click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("group", { name: "AI card: What is kerma measured in?" })).toHaveCount(1);
+    });
+
+    await check("G03/GS-04 every placement tool places below the first screenful of a scrolled note", async () => {
+      await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await page.waitForTimeout(150);
+      // Bottom-up: each mark grows down and right from its click, so it never covers the next, higher target.
+      const centre = async locator => { const box = await locator.boundingBox(); return { x: box.x + Math.min(box.width / 2, 200), y: box.y + box.height / 2 }; };
+      const targets = { label: () => centre(rich.locator('img[alt="Badge"]')), sticky: () => centre(rich.getByText(closing)),
+        sticker: () => centre(rich.getByText(filler[25])), clip: () => centre(rich.getByText(filler[24])), "extra-page": () => centre(rich.getByText(filler[23])) };
+      const reference = page.locator('.glass-note[data-magnet="s-one"]');
+      const firstScreen = await page.evaluate(() => innerHeight);
+      const layout = async () => ({ height: await scroller.evaluate(element => element.scrollHeight), top: (await reference.boundingBox())?.y ?? null });
+      const landsOnSurface = at => page.evaluate(({ x, y }) => { const hit = document.elementFromPoint(x, y); return hit?.closest("[data-glass-surface]") ? "surface" : `${hit?.tagName}.${hit?.className?.baseVal ?? hit?.className}`; }, at);
+      for (const tool of ["label", "sticky", "sticker", "clip", "extra-page"]) {
+        await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+        const before = await layout(), was = await count(page, tool);
+        await page.locator(`[data-glass-tool="${tool}"]`).click();
+        assert.deepEqual(await layout(), before, `arming ${tool} moved the page or its marks`);
+        const at = await targets[tool]();
+        assert.ok(at.y > 0 && at.y < firstScreen, "target is on screen");
+        assert.ok(await scroller.evaluate(element => element.scrollTop) > 400, "note is scrolled");
+        assert.equal(await landsOnSurface(at), "surface", `${tool}: the click misses the placement surface`);
+        await page.mouse.click(at.x, at.y);
+        await expect.poll(() => count(page, tool), { message: `${tool} placed nothing (${await page.locator(".glass-notice").textContent().catch(() => "no notice")})` }).toBe(was + 1);
+        await page.keyboard.press("Escape");
+        await page.locator('[data-glass-tool="select"]').click();
+      }
+      for (const tool of ["voice", "memo", "lecture"]) {
+        await rich.getByText(filler[21]).scrollIntoViewIfNeeded();
+        await page.locator(`[data-glass-tool="${tool}"]`).click();
+        const at = await centre(rich.getByText(filler[21]));
+        assert.equal(await landsOnSurface(at), "surface", `${tool}: the click misses the placement surface`);
+        await page.mouse.click(at.x, at.y);
+        await expect(page.locator("[data-voice-pill]"), `${tool} did not start`).toBeVisible({ timeout: 5_000 });
+        await page.locator("[data-voice-cancel]").click();
+        await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
+        await page.locator('[data-glass-tool="select"]').click();
+      }
+      await shoot(page, "g03-placement-scrolled-light");
+      await keyboardFocus(page, ".glass-label [data-label-delete]");
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".glass-label")).toHaveCount(0);
+    });
+
+    await check("GS-23 the cutout/clip Back link reads 4.5:1 in dark", async () => {
+      await setTheme(page, "dark");
+      await page.locator('.glass-clip[data-magnet="c-clip"] [data-clip-jump]').click();
+      const back = page.locator("[data-glass-back-skip]");
+      await expect(back).toBeVisible();
+      const contrast = await back.evaluate((button, kit) => { const { parse, ratio, backdrop } = eval(kit); return ratio(parse(getComputedStyle(button).color), backdrop(button)); }, kit);
+      await shoot(page, "gs23-back-dark");
+      assert.ok(contrast >= 4.5, `contrast ${contrast}`);
+    });
+
+    await check("G04 the X-ray bar reads 4.5:1 in dark", async () => {
+      await page.locator('.glass-note[data-magnet="s-one"]').click({ position: { x: 100, y: 8 } });
+      const xray = page.locator("[data-glass-xray-open]");
+      await expect(xray).toBeVisible();
+      const contrast = await xray.evaluate((button, kit) => { const { parse, ratio, backdrop } = eval(kit); return ratio(parse(getComputedStyle(button).color), backdrop(button)); }, kit);
+      await shoot(page, "g04-xray-bar-dark");
+      assert.ok(contrast >= 4.5, `contrast ${contrast}`);
+    });
+
+    await check("G12 dark: a hovered sticky tool glyph keeps 3:1", async () => {
+      const note = page.locator('.glass-note[data-magnet="s-one"]');
+      await note.click({ position: { x: 100, y: 8 } });
+      const tool = note.locator('[aria-label="Fold note"]');
+      await tool.hover();
+      const contrast = await tool.evaluate((button, kit) => {
+        const { parse, over, ratio, backdrop } = eval(kit);
+        const behind = backdrop(button);
+        return ratio(over(parse(getComputedStyle(button).color), behind), behind);
+      }, kit);
+      await shoot(page, "g12-tool-hover-dark");
+      assert.ok(contrast >= 3, `contrast ${contrast}`);
+    });
+    await setTheme(page, "light");
+
+    await check("GS-12/GS-22/GS-11 swap panel: focus moves in, Esc closes from any field, focus returns to Change", async () => {
+      const panel = page.locator("[data-swap-panel]");
+      const badge = rich.locator('img[alt="Badge"]');
+      const openPanel = async () => {
+        await badge.scrollIntoViewIfNeeded();
+        const box = await badge.boundingBox();
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await badge.click();
+        await expect(page.locator(".element-halo-box.is-selected")).toBeVisible({ timeout: 10_000 });
+        await page.locator('[data-element-action="change"]').click();
+        await expect(panel).toBeVisible();
+      };
+      const onChange = () => page.evaluate(() => document.activeElement?.matches('[data-element-action="change"]') === true);
+      await openPanel();
+      assert.ok(await focusInside(page, "[data-swap-panel]"), `focus on ${await active(page)}`);
+      await expect(panel.locator("[data-swap-complaint]")).toBeEnabled({ timeout: 20_000 });
+      await panel.locator("[data-swap-complaint]").focus();
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      assert.ok(await onChange(), `after Esc in the field focus is on ${await active(page)}`);
+      await openPanel();
+      await panel.locator("[data-swap-close]").focus();
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      assert.ok(await onChange(), `after Esc on a button focus is on ${await active(page)}`);
+      await openPanel();
+      await panel.locator("[data-swap-close]").click();
+      await expect(panel).toHaveCount(0);
+      assert.ok(await onChange(), `after Close focus is on ${await active(page)}`);
+    });
+
+    await check("GS-01/GS-06/GS-23/GS-29 swap: licence line is whole, compare slider has height, handle glyph 3:1, mic state exposed", async () => {
+      const panel = page.locator("[data-swap-panel]");
+      const badge = rich.locator('img[alt="Badge"]');
+      await badge.click();
+      await page.locator('[data-element-action="change"]').click();
+      await expect(panel).toBeVisible();
+      await expect(panel.locator("[data-swap-mic]")).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+      await panel.locator('[data-swap-kind="enhance"]').click();
+      await expect(panel.locator("[data-swap-cards]")).toBeVisible({ timeout: 20_000 });
+      await expect(panel.locator("[data-swap-compare]")).toBeVisible();
+      await page.waitForTimeout(300);
+      const cut = await panel.locator(".glass-swap-meta").evaluateAll(list => list.filter(meta => meta.scrollWidth > meta.clientWidth + 1).map(meta => meta.textContent));
+      assert.deepEqual(cut, []);
+      const compare = await panel.locator("[data-swap-compare]").evaluate(frame => ({ height: frame.getBoundingClientRect().height,
+        images: [...frame.querySelectorAll("img")].map(image => Math.round(image.getBoundingClientRect().height)) }));
+      assert.ok(compare.height >= 120, `compare height ${compare.height}`);
+      assert.ok(compare.images.length > 0 && compare.images.every(height => height > 100), `image heights ${compare.images}`);
+      await shoot(page, "gs06-swap-compare-light");
+      await setTheme(page, "dark");
+      await badge.click();
+      await page.locator('[data-element-action="change"]').click();
+      await panel.locator('[data-swap-kind="enhance"]').click();
+      const handle = panel.locator(".glass-compare-handle");
+      await expect(handle).toBeVisible({ timeout: 20_000 });
+      const contrast = await handle.evaluate((element, kit) => { const { parse, ratio } = eval(kit), style = getComputedStyle(element); return ratio(parse(style.color), parse(style.backgroundColor)); }, kit);
+      await shoot(page, "gs23-compare-handle-dark");
+      assert.ok(contrast >= 3, `handle glyph contrast ${contrast}`);
+      await panel.locator("[data-swap-close]").click();
+      await setTheme(page, "light");
+    });
+
+    await check("GS-11 Esc in the glass export dialog returns focus to its opener", async () => {
+      await rich.focus();
+      assert.equal(await rich.evaluate(element => document.activeElement === element), true, "the page owns focus before export");
+      await page.locator('header button[aria-haspopup="menu"]').nth(1).click();
+      await page.locator('[role="menuitem"]').filter({ hasText: /^Export…/ }).first().click();
+      const dialog = page.locator(".utility-dialog");
+      await expect(dialog).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".rich-document")), { message: "focus did not return to the page" }).toBe(true);
+    });
+
+    await check("G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it", async () => {
+      await seed(page, "zoom-card", { kind: "card", card: "ai", title: "Zoomed study cue", question: "What survives zoom?",
+        answer: Array(12).fill("The complete cached explanation remains scrollable.").join("\n\n"), folded: true, anchor: block(kerma, 3) });
+      await reload(page);
+      await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.setContentSize(1440, 900); win.webContents.setZoomFactor(2); });
+      try {
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
+        await scroller.evaluate(element => { element.scrollTop = 0; });
+        await page.locator('[data-card="zoom-card"] [data-card-pill]').click();
+        await expect.poll(() => page.locator('[data-card="zoom-card"] [data-card-panel]').evaluate(panel =>
+          panel.getBoundingClientRect().bottom <= document.querySelector("[data-glass-tray]").getBoundingClientRect().top - 6), { message: "expanded card stays above the tray" }).toBe(true);
+        const tray = await page.locator("[data-glass-tray]").evaluate(element => ({ height: element.getBoundingClientRect().height,
+          scroll: element.scrollWidth, client: element.clientWidth, wrap: getComputedStyle(element).flexWrap, overflow: getComputedStyle(element).overflowX }));
+        assert.equal(tray.wrap, "nowrap");
+        assert.equal(tray.overflow, "auto");
+        assert.ok(tray.height <= 52, `tray height ${tray.height}`);
+        assert.ok(tray.scroll > tray.client, "all tray controls remain reachable by scrolling");
+        await shoot(page, "g07-gs18-200percent");
+      } finally {
+        await removeFixtures(page, ["zoom-card"]);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+        await reload(page);
+      }
+    });
+
+    await check("G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces", async () => {
+      await seed(page, "contrast-card", { kind: "card", card: "ai", title: "Readable metadata", question: "Readable question",
+        answer: "Cached answer.", answerAt: "2026-01-01T00:00:00.000Z", folded: false, anchor: block(kerma, 3) });
+      await setTheme(page, "omarchy-dark");
+      await scroller.evaluate(element => { element.scrollTop = 0; });
+      await expect(page.locator('[data-card="contrast-card"] .glass-card-cache')).toBeVisible();
+      const results = await page.evaluate(kit => {
+        const { parse, ratio, backdrop } = eval(kit);
+        return [...document.querySelectorAll(".glass-tray-status, .glass-card-cache, .glass-clip-pill small, .glass-orphans strong, .glass-check strong")]
+          .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
+          .map(element => ({ selector: element.className || element.tagName, contrast: ratio(parse(getComputedStyle(element).color), backdrop(element)) }));
+      }, kit);
+      assert.ok(results.length >= 2, "the tray and card metadata were measured");
+      for (const result of results) assert.ok(result.contrast >= 4.5, `muted Glass contrast ${result.selector}: ${result.contrast}`);
+      await removeFixtures(page, ["contrast-card"]);
+      await setTheme(page, "light");
+    });
+
+    await check("G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge", async () => {
+      await scroller.evaluate(element => { element.scrollTop = 0; });
+      const chip = page.locator(`[data-bubble="${bubble.bubble.id}"].bubble-chip`);
+      await expect(chip).toBeVisible();
+      await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await expect(chip, "offscreen discussion chip is hidden").toBeHidden();
+      await scroller.evaluate(element => { element.scrollTop = 0; });
+      await expect(chip).toBeVisible();
+    });
+
+    await check("G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs", async () => {
+      await seed(page, "target-card", { kind: "card", card: "ai", title: "Target sizes", question: "A small glyph in a usable target",
+        answer: "Answer", folded: false, anchor: block(kerma, 3) });
+      await seed(page, "target-clip", { kind: "clip", title: "Target clip", text: "Clipped words", folded: false,
+        anchor: block(filler[7], 19), x: 0, y: 0, w: 260, h: 200 });
+      const picture = elements.elements.find(element => element.kind === "image");
+      assert.ok(picture, "the native image is available for a real label");
+      await seed(page, "target-label", { kind: "label", text: "Label target", target: { kind: "element", element: picture.id, anchor: block("![Badge](badge.png)", 57) },
+        nx: 0.5, ny: 0.5, dx: 24, dy: 0 });
+      const memo = await page.evaluate(async note => window.desktop.glass({ note, action: "voice-memo", magnet: "target-voice",
+        text: "A memo target", durationMs: 1200, lang: "en", anchor: { landmarks: [{ kind: "block", block: "Kerma is the kinetic energy released per unit mass of tissue.", headings: ["Glass audit"], line: 3 }] },
+        audio: { mime: "audio/webm", base64: btoa("synthetic audio fixture") }, x: 0, y: 0, w: 320, h: 64 }), doc);
+      assert.ok(memo?.ok, "the real service created the memo");
+      await reload(page);
+      await scroller.evaluate(element => { element.scrollTop = 0; });
+      const selectors = ['.glass-note[data-magnet="s-far"] .glass-note-colour', '.glass-note[data-magnet="s-far"] .glass-note-tool',
+        '[data-card="target-card"] .glass-card-actions button', '.glass-clip[data-magnet="target-clip"] .glass-sheet-actions button',
+        '[data-label="target-label"] .glass-label-pin', '[data-label="target-label"] .glass-label-tools button',
+        '[data-voice-memo="target-voice"] button', ".bubble-chip"];
+      for (const selector of selectors) {
+        assert.ok(await page.locator(selector).count(), `${selector} exists`);
+        const sizes = await page.locator(selector).evaluateAll(elements => elements.map(element => {
+          const rect = element.getBoundingClientRect(); return { width: rect.width, height: rect.height };
+        }));
+        for (const size of sizes) assert.ok(size.width >= 24 && size.height >= 24, `Glass target size ${selector}: ${JSON.stringify(size)}`);
+      }
+      const glyphs = await page.locator('[data-card="target-card"] .glass-card-actions svg').evaluateAll(elements =>
+        elements.map(element => [element.getBoundingClientRect().width, element.getBoundingClientRect().height]));
+      assert.ok(glyphs.length > 0 && glyphs.every(([width, height]) => width === 13 && height === 13), `glyphs: ${JSON.stringify(glyphs)}`);
+      await removeFixtures(page, ["target-card", "target-clip", "target-label", "target-voice"]);
+      await reload(page);
+    });
+
+    await check("GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow", async () => {
+      await seed(page, "gutter-card", { kind: "card", card: "ai", title: "Margin cue", question: "A narrow cue", answer: "Answer",
+        folded: true, anchor: block(filler[5], 15) });
+      await reload(page);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+      try {
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
+        const pill = page.locator('[data-card="gutter-card"] [data-card-pill]');
+        await pill.scrollIntoViewIfNeeded();
+        const before = await rich.getByText(filler[5], { exact: true }).boundingBox();
+        const rect = await pill.boundingBox();
+        assert.ok(before && rect && rect.x >= before.x + before.width + 4, `pill ${JSON.stringify(rect)} overlaps source ${JSON.stringify(before)}`);
+        assert.equal(rect.width, 24);
+        await pill.click();
+        assert.deepEqual(await rich.getByText(filler[5], { exact: true }).boundingBox(), before, "unfolding never moves source geometry");
+        await expect(page.locator('[data-card="gutter-card"] [data-card-panel]')).toBeVisible();
+      } finally {
+        await removeFixtures(page, ["gutter-card"]);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+        await reload(page);
+      }
+    });
+
+    await check("Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave", async () => {
+      const tray = page.locator("[data-glass-tray]");
+      assert.equal(await tray.locator("button").evaluateAll(buttons => buttons.filter(button => !button.disabled && button.tabIndex === 0).length), 1,
+        "the pencil case exposes exactly one native Tab stop");
+      await tray.locator("button[tabindex='0']").focus();
+      const first = await active(page);
+      await page.keyboard.press("ArrowRight");
+      assert.notEqual(await active(page), first, "Right moves to the next enabled tool");
+      await page.keyboard.press("End");
+      assert.equal(await tray.evaluate(element => document.activeElement === [...element.querySelectorAll("button:not(:disabled)")].at(-1)), true);
+      await page.keyboard.press("Home");
+      assert.equal(await tray.evaluate(element => document.activeElement === element.querySelector("button:not(:disabled)")), true);
+      await page.keyboard.press("Tab");
+      assert.equal(await focusInside(page, "[data-glass-tray]"), false, "Tab leaves the whole toolbar");
+    });
+
+    await check("Glass016 ink stays a popover above the pencil case with named round 24 px swatches", async () => {
+      await page.locator('[data-glass-tool="ink"]').click();
+      const palette = page.locator("[data-ink-palette]");
+      await expect(palette).toBeVisible();
+      const box = await palette.boundingBox(), tray = await page.locator("[data-glass-tray]").boundingBox();
+      assert.ok(box && tray && box.y + box.height <= tray.y, "the ink palette stays above, not inline inside, the pencil case");
+      const swatches = await palette.locator("[data-ink-colour]").evaluateAll(elements => elements.map(element => ({
+        width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height,
+        radius: getComputedStyle(element).borderRadius, title: element.title, label: element.getAttribute("aria-label"),
+      })));
+      assert.ok(swatches.length > 0);
+      for (const swatch of swatches) {
+        assert.ok(swatch.width >= 24 && swatch.height >= 24, `ink swatch target ${JSON.stringify(swatch)}`);
+        assert.equal(swatch.radius, "50%", "ink swatches remain round");
+        assert.ok(swatch.title && swatch.label.includes(swatch.title), "the accessible colour name matches the human tooltip");
+        assert.doesNotMatch(swatch.label, /#[0-9a-f]{6}/iu);
+      }
+      await page.locator('[data-glass-tool="select"]').click();
+    });
+
+    await check("Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both", async () => {
+      await seed(page, "shared-history-note", { kind: "sticky", text: "Shared history", color: "yellow",
+        anchor: block(filler[2], 9), x: 300, y: 0, w: 232, h: 168, folded: false });
+      await reload(page);
+      const before = new Set((await listed(page)).map(mark => mark.id));
+      try {
+        await expect(page.locator("[data-glass-undo]"), "one shared Glass undo control is present").toBeVisible();
+        await page.locator('[data-magnet="shared-history-note"] .glass-note-colour[data-colour="blue"]').click();
+        await expect(page.locator('[data-magnet="shared-history-note"]')).toHaveAttribute("data-colour", "blue");
+        const paragraph = rich.getByText(filler[16], { exact: true });
+        await paragraph.scrollIntoViewIfNeeded();
+        await page.locator('[data-glass-tool="ink"]').click();
+        const rect = await paragraph.boundingBox();
+        assert.ok(rect);
+        await page.mouse.move(rect.x + 80, rect.y + 12);
+        await page.mouse.down();
+        await page.mouse.move(rect.x + 250, rect.y + 12, { steps: 8 });
+        await page.mouse.up();
+        await expect.poll(async () => (await listed(page)).filter(mark => mark.fields.kind === "ink" && !before.has(mark.id)).length).toBe(1);
+        const stroke = (await listed(page)).find(mark => mark.fields.kind === "ink" && !before.has(mark.id));
+        await page.locator('[data-glass-tool="select"]').click();
+        await page.locator("[data-glass-undo]").click();
+        await expect(page.locator(`[data-ink="${stroke.id}"]`)).toHaveCount(0);
+        assert.equal((await listed(page)).find(mark => mark.id === "shared-history-note").fields.color, "blue");
+        await page.locator("[data-glass-undo]").click();
+        await expect.poll(async () => (await listed(page)).find(mark => mark.id === "shared-history-note").fields.color,
+          { message: "shared Glass undo restores the older sticky colour after removing newer ink" }).toBe("yellow");
+        await page.locator("[data-glass-redo]").click();
+        await expect.poll(async () => (await listed(page)).find(mark => mark.id === "shared-history-note").fields.color).toBe("blue");
+        await page.locator("[data-glass-redo]").click();
+        await expect(page.locator(`[data-ink="${stroke.id}"]`).first()).toBeVisible();
+        await reload(page);
+        await expect(page.locator(`[data-ink="${stroke.id}"]`).first()).toBeVisible();
+        assert.equal((await listed(page)).find(mark => mark.id === "shared-history-note").fields.color, "blue");
+      } finally {
+        const created = (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id);
+        await removeFixtures(page, ["shared-history-note", ...created]);
+        await reload(page);
+      }
+    });
+
+    await check("Glass words a Scissors-created page cutout shows a readable title instead of a parser token", async () => {
+      const before = new Set((await listed(page)).map(mark => mark.id));
+      try {
+        const paragraph = rich.getByText(filler[18], { exact: true });
+        await paragraph.scrollIntoViewIfNeeded();
+        await page.locator('[data-glass-tool="cutout"]').click();
+        const rect = await paragraph.boundingBox();
+        assert.ok(rect);
+        await page.mouse.move(rect.x + 80, rect.y + 2);
+        await page.mouse.down();
+        await page.mouse.move(rect.x + 300, rect.y + Math.min(rect.height - 2, 28), { steps: 5 });
+        await page.mouse.up();
+        await expect.poll(async () => (await listed(page)).filter(mark => mark.fields.kind === "cutout" && !before.has(mark.id)).length).toBe(1);
+        const cutout = (await listed(page)).find(mark => mark.fields.kind === "cutout" && !before.has(mark.id));
+        await expect(page.locator(`[data-magnet="${cutout.id}"] .glass-cutout-badge`),
+          "a real page cutout renders its human default title").toHaveText("Page cutout");
+        assert.doesNotMatch(cutout.fields.name, /_(?:open|close)\b/u);
+      } finally {
+        await removeFixtures(page, (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id));
+        await reload(page);
+      }
+    });
+
+    await check("G19/GS-08 at 720 px nothing on the glass scrolls the note sideways", async () => {
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
+      await scroller.evaluate(element => { element.scrollTop = 0; });
+      await page.waitForTimeout(300);
+      const sideways = () => scroller.evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth, left: element.scrollLeft }));
+      let seen = await sideways();
+      assert.ok(seen.scroll <= seen.client, `scrollWidth ${seen.scroll} > clientWidth ${seen.client}`);
+      const far = await page.locator('.glass-note[data-magnet="s-far"]').evaluate(note => note.getBoundingClientRect().right);
+      const edge = await scroller.evaluate(element => element.getBoundingClientRect().left + element.clientLeft + element.clientWidth);
+      assert.ok(far <= edge + 0.5, `far sticky right ${far} > ${edge}`);
+      await page.locator('.glass-card[data-card="c-ai"] [data-card-pill]').click();
+      await page.waitForTimeout(300);
+      seen = await sideways();
+      await shoot(page, "g19-gs08-720-light");
+      assert.equal(seen.left, 0, "opening a card scrolled the note sideways");
+      assert.ok(seen.scroll <= seen.client, `scrollWidth ${seen.scroll} > clientWidth ${seen.client}`);
+      const stored = (await listed(page)).find(magnet => magnet.id === "s-far")?.fields?.x;
+      assert.equal(stored, 1100, "the saved spot is not rewritten");
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+    });
+
+    assert.deepEqual(errors, []);
+  } finally { await app.close(); }
+}
+
+// ---- Phase 2: a new edition of the note opens the check tray ------------------------------------------------
+{
+  const alpha = "Alpha paragraph about retrieval practice and spacing over days.";
+  const gamma = "Gamma paragraph that will be deleted.";
+  const first = `# Glass audit\n\n${alpha}\n\nBeta paragraph about interleaving related topics.\n\n${gamma}\n`;
+  const second = `# Glass audit\n\nNew preface paragraph inserted by the edition.\n\nAlpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.\n\nBeta paragraph about interleaving related topics.\n`;
+  const edition = async content => { await writeFile(file, content, "utf8"); await writeFile(path.join(home, "session.json"), JSON.stringify(session(content)), "utf8"); };
+  await edition(first);
+  {
+    const { app, page } = await open();
+    try {
+      await page.evaluate(async note => {
+        for (const magnet of (await window.desktop.glass({ note, action: "list" })).value?.magnets ?? [])
+          await window.desktop.glass({ note, action: "delete", magnet: magnet.id });
+      }, doc);
+      await seed(page, "ed-alpha", { kind: "sticky", text: "Alpha note", color: "blue", x: 8, y: 12, w: 180, h: 120, anchor: block(alpha, 3) });
+      await seed(page, "ed-gamma", { kind: "sticky", text: "Gamma note", color: "blue", x: 8, y: 12, w: 180, h: 120, anchor: block(gamma, 7) });
+    } finally { await app.close(); }
+  }
+  await edition(second);
+  {
+    const { app, page, errors } = await open({ OMARKIE_TEST_GLASS_HOLD: "1" });
+    try {
+      await expect(page.locator(".glass-check")).toBeVisible({ timeout: 20_000 });
+      const row = page.locator('[data-glass-check="ed-alpha"], [data-glass-orphan="ed-alpha"]');
+      await expect(row.locator("[data-glass-place]")).toBeVisible();
+
+      await check("G10 the orphan tray stays off the layers rail", async () => {
+        await expect(page.locator("[data-glass-orphan]").first()).toBeVisible();
+        const boxes = await page.evaluate(() => {
+          const rect = selector => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+          const scroller = document.querySelector(".document-editor:not([hidden]) .rich-scroller");
+          return { orphans: rect(".glass-orphans"), rail: rect(".layers-rail"), pane: scroller.getBoundingClientRect().left };
+        });
+        await shoot(page, "g10-orphans-light");
+        assert.ok(boxes.orphans, "orphan tray missing");
+        assert.ok(boxes.orphans.left >= boxes.pane, `orphan tray left ${boxes.orphans.left} < pane ${boxes.pane}`);
+        if (boxes.rail) assert.ok(boxes.orphans.left >= boxes.rail.right || boxes.orphans.bottom <= boxes.rail.top || boxes.orphans.top >= boxes.rail.bottom, "orphan tray overlaps the rail");
+      });
+
+      await check("GlassT07 at 720 px the placement tray collapses and expands without losing pending marks", async () => {
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+        try {
+          const tray = page.locator(".glass-check"), toggle = tray.locator("[data-glass-check-toggle]");
+          const before = await tray.boundingBox(), pending = await tray.locator("[data-glass-check]").count();
+          assert.ok(pending > 0);
+          await expect(toggle, "placement tray exposes its collapse control").toBeVisible();
+          await toggle.click();
+          await expect(toggle).toHaveAttribute("aria-expanded", "false");
+          await expect(tray.locator("ul")).toBeHidden();
+          const collapsed = await tray.boundingBox();
+          assert.ok(collapsed.height < before.height, "collapse recovers reading space");
+          assert.equal(await tray.locator("[data-glass-check]").count(), pending, "pending marks remain available");
+          await toggle.click();
+          await expect(tray.locator("ul")).toBeVisible();
+          await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        } finally { await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900)); }
+      });
+
+      await check("G02 a refused Place here keeps its row", async () => {
+        await app.evaluate(() => { globalThis.omarkieTestGlassHold = async request => { if (request?.action === "set" && request.fields?.anchor) throw new Error("refused by test"); }; });
+        await row.locator("[data-glass-place]").click();
+        await page.waitForTimeout(500);
+        await expect(row).toHaveCount(1);
+        await app.evaluate(() => { globalThis.omarkieTestGlassHold = undefined; });
+      });
+
+      await check("G02 an accepted Place here stores the new anchor and the row stays gone after reload", async () => {
+        const place = row.locator("[data-glass-place]");
+        await place.focus();
+        await page.keyboard.press("Enter");
+        await expect(row).toHaveCount(0);
+        assert.notEqual(await active(page), "BODY", "Place here dropped focus to the body");
+        await expect.poll(async () => (await listed(page)).find(magnet => magnet.id === "ed-alpha")?.fields?.anchor?.landmarks?.[0]?.block)
+          .toBe("Alpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.");
+        await reload(page);
+        await page.waitForTimeout(800);
+        await expect(page.locator('[data-glass-check="ed-alpha"], [data-glass-orphan="ed-alpha"]')).toHaveCount(0);
+      });
+
+      await check("G11 Keep preserves the orphan and moves focus on, not to the body", async () => {
+        await seed(page, "ed-keep", { kind: "sticky", text: "Keep me", color: "blue", x: 8, y: 12, w: 180, h: 120,
+          anchor: block("Zyxwvu 9876543210 completely vanished material.", 99) });
+        await reload(page);
+        const keep = page.locator("[data-glass-orphan] [data-glass-keep]").first();
+        const orphan = await page.locator("[data-glass-orphan]").first().getAttribute("data-glass-orphan");
+        await keep.focus();
+        await page.keyboard.press("Enter");
+        await expect(page.locator(`[data-glass-orphan="${orphan}"]`)).toBeVisible();
+        await expect(page.locator(`[data-glass-orphan="${orphan}"] [data-glass-keep]`)).toHaveAttribute("aria-pressed", "true");
+        assert.ok((await listed(page)).some(mark => mark.id === orphan), "kept orphan remains stored");
+        assert.notEqual(await active(page), "BODY");
+        await reload(page);
+        await expect(page.locator(`[data-glass-orphan="${orphan}"] [data-glass-keep]`)).toHaveAttribute("aria-pressed", "true");
+      });
+      assert.equal(await readFile(file, "utf8"), second, "the note is never rewritten");
+      assert.deepEqual(errors.filter(message => !/refused by test/.test(message)), []);
+    } finally { await app.close(); }
+  }
+}
+
+const spanishCase = "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards";
+if (!only || only.test(spanishCase)) {
+  const { app, page, errors } = await open({ OMARKIE_LANGUAGE: "es" });
+  try {
+    await check(spanishCase, async () => {
+      const titles = { calc: "Filtración glomerular", flow: "Estabilidad clínica" };
+      for (const [kind, title] of Object.entries(titles)) {
+        await seed(page, `spanish-${kind}`, { kind: "card", card: kind, title, folded: true,
+          anchor: block("New preface paragraph inserted by the edition.", 3), citation: "Protocolo sintético §1",
+          ...(kind === "calc" ? { formula: "weight", unit: "kg", precision: 2, inputs: [{ key: "weight", label: "Peso", unit: "kg", min: 0, max: 200 }] }
+            : { flow: { question: "¿Repasar ahora?", choices: [{ label: "Sí", next: { result: "Repasar." } }, { label: "No", next: { result: "Descansar." } }] } }) });
+      }
+      await reload(page);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1520, 900));
+      for (const kind of Object.keys(titles)) {
+        const title = page.locator(`[data-card="spanish-${kind}"] .glass-card-title`);
+        await expect(title).toBeVisible();
+        assert.equal(await title.evaluate(element => element.scrollWidth <= element.clientWidth), true, `${kind} Spanish title is not crowded out by its kind label`);
+      }
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+      for (const [kind, title] of Object.entries(titles)) {
+        const card = page.locator(`[data-card="spanish-${kind}"]`), pill = card.locator("[data-card-pill]");
+        await pill.scrollIntoViewIfNeeded();
+        await pill.click();
+        const heading = card.locator(".glass-card-heading");
+        await expect(heading).toBeVisible();
+        await expect(heading).toHaveText(title);
+        const box = await heading.evaluate(element => {
+          const rect = element.getBoundingClientRect(), panel = element.closest("[data-card-panel]").getBoundingClientRect();
+          return { scroll: element.scrollWidth, client: element.clientWidth, top: rect.top, bottom: rect.bottom, panelTop: panel.top, panelBottom: panel.bottom };
+        });
+        assert.ok(box.scroll <= box.client, `${kind} title is clipped horizontally`);
+        assert.ok(box.top >= box.panelTop && box.bottom <= box.panelBottom, `${kind} full title is inside the expanded panel`);
+        await pill.click();
+      }
+    });
+    assert.deepEqual(errors, []);
+  } finally { await app.close(); }
+}
+assert.ok(selected > 0, `GLASS_UI_ONLY matched no regression cases: ${process.env.GLASS_UI_ONLY ?? "(all)"}`);
+
+console.log(`glass-ui-regressions-desktop: ${Math.round((Date.now() - started) / 1000)} s, ${failures.length} failing`);
+if (failures.length) { console.log(`failing: ${failures.join(" | ")}`); process.exit(1); }
+console.log("glass-ui-regressions-desktop: ok");

@@ -89,10 +89,18 @@ async function openInk(store, tool) {
   }));
   const editor = () => ({ readingContext: () => context });
   const root = createRoot(window.document.getElementById("app"));
-  const stored = () => tracked(async () => (await store.request({ action: "list" })).magnets.filter(magnet => magnet.kind === "ink"));
+  let writes = Promise.resolve();
+  const stored = () => tracked(async () => {
+    await writes; // Match GlassLayer: canonical reloads follow its queued writes.
+    return (await store.request({ action: "list" })).magnets.filter(magnet => magnet.kind === "ink");
+  });
   // As the Glass layer does: a refused write is reported, never thrown.
   const refused = [];
-  const send = request => tracked(async () => { try { return await store.request(request); } catch (error) { refused.push(error.message); return undefined; } });
+  const send = request => tracked(async () => {
+    const write = writes.then(() => store.request(request));
+    writes = write.catch(() => {});
+    try { return await write; } catch (error) { refused.push(error.message); return undefined; }
+  });
   let props = { tool, eraser: "bite" }, magnets = await stored();
   const render = async more => {
     props = { ...props, ...more };

@@ -13,7 +13,7 @@ export function BackgroundSettings({ asset, value, change, choose, clear }: { as
   return <fieldset className="background-settings"><legend>{t("背景图片")}</legend>
     <div className="background-preview" aria-label={t("背景效果预览")}>
       {asset && <div className="background-image" style={backgroundStyle(asset,value)} />}
-      <div className="background-preview-text"><strong>A quieter place to write.</strong><span>{t("让文字，回到文字。")}</span></div>
+      <div className="background-preview-text"><strong>{t("A quieter place to write.")}</strong><span>{t("让文字，回到文字。")}</span></div>
     </div>
     <div className="background-file"><span title={asset?.name}>{asset?.name || t("跟随主题背景")}</span><button disabled={busy} onClick={() => void perform(choose)}>{busy ? t("正在处理…") : asset ? t("更换图片…") : t("选择图片…")}</button>{asset && <button disabled={busy} onClick={() => void perform(clear)}>{t("清除背景")}</button>}</div>
     <div className="background-controls">

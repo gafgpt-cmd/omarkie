@@ -25,7 +25,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
 }) {
   const shown = useMemo(() => items.filter(item => !markedOnly || item.marked), [items, markedOnly]);
   const modal = !!cellGrades;
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLElement>(null);
   const [selections, setSelections] = useState<ReadonlyMap<string, string>>(() => new Map());
   const position = Math.max(0, Math.min(index, shown.length - 1));
   const item = shown[position];
@@ -34,6 +34,19 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const isRevealed = !!item && (vignette ? choice !== undefined : revealed.has(item.id));
   const state = useRef({ shown, index, item, isRevealed, onIndex, onReveal, onGrade, onClose });
   state.current = { shown, index: position, item, isRevealed, onIndex, onReveal, onGrade, onClose };
+
+  // The floating panel takes focus on open and gives it back to its opener (the exam toggle) on close.
+  useLayoutEffect(() => {
+    const element = aside.current;
+    if (modal || !element) return;
+    const opener = document.activeElement;
+    element.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !element.contains(now)) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [modal]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -86,17 +99,17 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     return () => window.removeEventListener("keydown", onKey);
   }, [modal]);
 
-  const name = caseMode ? t("Practice cases") : modal ? t("Estudio exam") : "Exam mode";
-  const gradeLabels = modal && item && !vignette ? { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") } : null;
+  const name = caseMode ? t("Practice cases") : modal ? t("Estudio exam") : t("Exam mode");
+  const gradeLabels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
   const body = !item ? <>
-    <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet."}</p>
+    <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : t(markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet.")}</p>
     {modal && markedOnly && <button type="button" onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : "Show all cells")}</button>}
-    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{modal ? t("Close") : "Close"}</button></div>
+    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
   </> : <>
     <header className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
-      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? "Name the pinned structure" : item.kind === "bubble" ? item.cue || "Comment" : item.cue}</span>
-      <button type="button" className="exam-close" data-exam-close aria-label={modal ? t("Leave exam mode") : "Leave exam mode"} onClick={onClose}>×</button>
+      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
+      <button type="button" className="exam-close" data-exam-close aria-label={t("Leave exam mode")} onClick={onClose}>×</button>
     </header>
     {vignette ? <>
       <small className="exam-wait">{t("From the study sheet")}</small>
@@ -117,19 +130,19 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
         </>}
       </div>
     </> : isRevealed
-      ? <p className="exam-answer" data-exam-answer>{item.answer || "No answer stored."}</p>
-      : <p className="exam-wait" data-exam-wait>{modal ? t("Press Space to reveal") : "Press Space to reveal"}</p>}
+      ? <p className="exam-answer" data-exam-answer>{item.answer || t("No answer stored.")}</p>
+      : <p className="exam-wait" data-exam-wait>{t("Press Space to reveal")}</p>}
     <div className="exam-actions">
-      {!vignette && <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{modal ? t("Reveal") : "Reveal"}</button>}
-      <button type="button" data-exam-previous disabled={position === 0} onClick={() => { onIndex(position - 1); if (vignette) dialog.current?.focus(); }}>{modal ? t("Previous") : "Previous"}</button>
-      <button type="button" data-exam-next disabled={position >= shown.length - 1} onClick={() => { onIndex(position + 1); if (vignette) dialog.current?.focus(); }}>{modal ? t("Next") : "Next"}</button>
+      {!vignette && <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{t("Reveal")}</button>}
+      <button type="button" data-exam-previous disabled={position === 0} onClick={() => { onIndex(position - 1); if (vignette) dialog.current?.focus(); }}>{t("Previous")}</button>
+      <button type="button" data-exam-next disabled={position >= shown.length - 1} onClick={() => { onIndex(position + 1); if (vignette) dialog.current?.focus(); }}>{t("Next")}</button>
       <label className="exam-filter"><input type="checkbox" data-exam-marked checked={markedOnly} onChange={event => { onMarkedOnly(event.target.checked); if (vignette) dialog.current?.focus(); }} />
-        {caseMode ? t("Only marked cases") : modal ? t("Quiz only what I marked") : "Quiz only what I marked"}</label>
+        {t(caseMode ? "Only marked cases" : "Quiz only what I marked")}</label>
     </div>
-    {!vignette && <div className="exam-grades" role="group" aria-label={modal ? t("Preview grades; due dates do not move") : "Preview grades; due dates do not move"}>
+    {!vignette && <div className="exam-grades" role="group" aria-label={t("Preview grades; due dates do not move")}>
       {grades.map((grade, order) => <button type="button" key={grade} data-exam-grade={grade}
         aria-pressed={cellGrades && cellGrades.get(item.id) === grade} disabled={!isRevealed}
-        onClick={() => onGrade(grade, item)}>{order + 1} {gradeLabels?.[grade] ?? grade}</button>)}
+        onClick={() => onGrade(grade, item)}>{order + 1} {gradeLabels[grade]}</button>)}
     </div>}
     {modal && <small className="exam-wait">{t("Practice only · no due dates change")}</small>}
   </>;
@@ -137,5 +150,5 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     ? <dialog ref={dialog} className="exam-panel estudio-exam" data-exam-panel={item?.kind ?? "empty"} aria-label={name} tabIndex={-1}
         onCancel={event => { event.preventDefault(); onClose(); }}
         onKeyDown={event => { event.stopPropagation(); onKey(event); }}>{body}</dialog>
-    : <aside className="exam-panel" data-exam-panel={item?.kind ?? "empty"} role="dialog" aria-label={name}>{body}</aside>, document.body);
+    : <aside ref={aside} className="exam-panel" data-exam-panel={item?.kind ?? "empty"} role="dialog" aria-label={name} tabIndex={-1}>{body}</aside>, document.body);
 }

@@ -66,7 +66,7 @@ export function FoldPatient({ content, units, close }: { content: string; units:
         onChange={event => { setReviewed(event.target.checked); setSaved(false); }} />{t("I checked the wording, instructions, and private details.")}</label>
       <div className="exam-actions fold-patient-actions">
         <button type="button" disabled={saving} onClick={edit}>{t("Edit handout")}</button>
-        <button type="button" disabled={!reviewed || saving} onClick={() => void save()}>{t("Save printable handout")}</button>
+        <button type="button" aria-disabled={!reviewed || saving} onClick={() => void save()}>{t("Save printable handout")}</button>
         {saved && <span role="status">{t("Handout saved as printable HTML.")}</span>}
         {error && <span role="alert">{t("Could not save the handout. Try again.")}</span>}
       </div>

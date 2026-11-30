@@ -17,7 +17,7 @@
   border: 2px solid var(--paper, #fff);
   border-radius: 50%;
   background: var(--accent, #326eaa);
-  color: #fff;
+  color: var(--paper, #fff);
   font: 11px/1 var(--interface-font, system-ui, sans-serif);
   cursor: ew-resize;
   transform: translate(-50%, -50%);

@@ -79,9 +79,9 @@ export function GlassExport({ note, close, pdf }: {
         onDrop={event => { event.preventDefault(); if (drag !== null) reorder(drag, index); setDrag(null); }}
         className={drag === index ? "is-dragging" : undefined}>
         <span className="glass-export-grip" aria-hidden="true">⠿</span>
-        <input type="checkbox" checked={included.has(magnet.id)} aria-label={magnetLabel(kindOf(magnet), magnet.fields)}
+        <input type="checkbox" checked={included.has(magnet.id)} aria-label={magnetLabel(kindOf(magnet), magnet.fields, t)}
           onChange={event => setIncluded(current => { const next = new Set(current); if (event.target.checked) next.add(magnet.id); else next.delete(magnet.id); return next; })} />
-        <span>{magnetLabel(kindOf(magnet), magnet.fields)}</span>
+        <span>{magnetLabel(kindOf(magnet), magnet.fields, t)}</span>
         <button type="button" disabled={index === 0} aria-label={t("上移")} onClick={() => reorder(index, index - 1)}>↑</button>
         <button type="button" disabled={index === ordered.length - 1} aria-label={t("下移")} onClick={() => reorder(index, index + 1)}>↓</button>
       </li>)}</ol>

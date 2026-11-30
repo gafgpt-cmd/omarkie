@@ -49,7 +49,9 @@ export function Toolbar(props: Props) {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      if (root.current?.contains(document.activeElement)) root.current.querySelector<HTMLButtonElement>(":scope > button")?.focus();
+      setOpen(false);
     };
     document.addEventListener("mousedown", dismiss);
     document.addEventListener("keydown", keyboard);
@@ -89,7 +91,7 @@ export function Toolbar(props: Props) {
           </button>
         </div>}
       </header>
-      <div className="quick-actions" aria-label={t("编辑操作")}>
+      <nav className="quick-actions" aria-label={t("编辑操作")}>
         <button
           className="icon-button sidebar-toggle"
           title={t("切换侧栏")}
@@ -202,7 +204,7 @@ export function Toolbar(props: Props) {
             </div>
           )}
         </div>
-      </div>
+      </nav>
     </>
   );
 }

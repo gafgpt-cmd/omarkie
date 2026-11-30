@@ -119,14 +119,17 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     schedule();
   }
 
+  // The walk ends at either end of the page: the next Tab leaves the halo for the browser's own order.
   function step(direction: number) {
     const elements = model().filter(element => walkedKinds.has(element.kind));
-    if (!elements.length) return;
+    if (!elements.length) return false;
     const at = selectElement.current ? elements.findIndex(element => element.id === selectElement.current!.id) : -1;
-    const next = elements[at < 0 ? (direction > 0 ? 0 : elements.length - 1) : (at + direction + elements.length) % elements.length];
+    if (at >= 0 && (at + direction < 0 || at + direction >= elements.length)) { clear(); return false; }
+    const next = elements[at < 0 ? (direction > 0 ? 0 : elements.length - 1) : at + direction];
     const node = nodeOf(next, model());
     select(next, node);
     node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    return true;
   }
 
   function emit(action: string) {
@@ -194,7 +197,8 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || !["Escape", "Enter", "Tab"].includes(event.key)) return;
-      if (event.target instanceof Element && event.target.closest("[data-glass='on'], [data-review-prompt]")) return;
+      // The swap panel owns its keys: its Esc closes it and keeps this selection, so focus can return to "Change".
+      if (event.target instanceof Element && event.target.closest("[data-glass='on'], [data-review-prompt], [data-swap-panel]")) return;
       if (document.querySelector('[role="dialog"], dialog[open]')) return;
       if (event.key === "Escape") {
         if (!selectElement.current) return;
@@ -202,8 +206,9 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
         clear();
         return;
       }
+      // Tab walks elements only while the page itself holds focus; a focused chip or control keeps the browser's Tab.
       const active = document.activeElement;
-      if (active && (pill.current?.contains(active) || active !== document.body && !scroller.contains(active))) return;
+      if (active && active !== document.body && active !== scroller && !root.contains(active)) return;
       if (event.key === "Enter" && selectElement.current) {
         const button = pill.current?.querySelector("button");
         if (!button) return;
@@ -212,9 +217,9 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
         return;
       }
       if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!step(event.shiftKey ? -1 : 1)) return;
       event.preventDefault();
       event.stopPropagation();
-      step(event.shiftKey ? -1 : 1);
     };
     const onDismiss = () => { if (selectElement.current) clear(); };
     window.addEventListener("omarkie:element-dismiss", onDismiss);

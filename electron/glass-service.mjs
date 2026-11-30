@@ -52,6 +52,8 @@ import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
 } from "../shared/voice.mjs";
+import { GlassHistory, recordsHistory } from "./glass-history.mjs";
+import { createTranslator, resolveLanguage } from "../shared/i18n.mjs";
 
 const markdown = /\.(?:md|markdown|mdown)$/i;
 const noFollow = (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0);
@@ -133,13 +135,14 @@ function swapDownloadHosts() {
 }
 
 export class GlassService {
-  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {} }) {
+  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {}, t, language }) {
     if (!root || !appData) throw new Error("Glass storage needs a vault root and an app data folder.");
     this.root = root;
     this.appData = appData;
     this.host = host;
     this.now = now;
     this.faults = faults;
+    this.t = t ?? createTranslator(resolveLanguage(language ?? process.env.OMARKIE_LANGUAGE ?? "en"));
     this.deviceName = device;
     this.pending = [];
     this.memory = new Map();
@@ -148,9 +151,11 @@ export class GlassService {
     this.notesById = new Map();
     this.notesByPath = new NotePaths();
     this.journals = new Map();
+    this.conflictJournals = new Map();
     this.retryDelay = 1_000;
     this.clock = null;
     this.initialized = false;
+    this.writerReady = false;
     this.mode = null;
     this.vaultId = null;
     this.storeDir = null;
@@ -160,6 +165,8 @@ export class GlassService {
     this.closed = false;
     this.finder = null;
     this.indexStatus = null;
+    this.history = new GlassHistory(this);
+    this.mutationTail = Promise.resolve();
     this.offer = null;
     this.lost = [];
   }
@@ -172,7 +179,8 @@ export class GlassService {
       this.deviceName ??= await this.deviceId();
       this.clock = createClock(this.deviceName, this.now);
       this.loaded = true;
-      if (!passive || await this.existingStore()) await this.initialize();
+      if (passive) await this.loadExisting();
+      else await this.initialize();
       return this;
     } catch (error) {
       await this.close().catch(() => {});
@@ -195,8 +203,26 @@ export class GlassService {
     if (settings) assertNoStoreSecrets(settings, "Glass settings");
     return goodVaultId(settings?.vaultId) && await directory(outside) ? settings : null;
   }
+  async loadExisting() {
+    if (this.initialized) return;
+    const settings = await this.findStore();
+    if (!settings) return;
+    this.vaultId = settings.vaultId;
+    this.mode = settings.mode === "outside" ? "outside" : "inside";
+    this.storeDir = this.mode === "inside" ? path.join(this.root, ".omarkie") : path.join(this.appData, "glass-vaults", this.vaultId);
+    const owner = await readJson(path.join(this.storeDir, "writer.lock"));
+    if (owner && this.alive(owner)) {
+      this.readOnly = true;
+      this.lockOwner = owner;
+      this.readOnlyReason = owner.host && owner.host !== this.host ? "another computer owns this vault" : "another Omarkie window owns this vault";
+    }
+    await this.loadNotes();
+    await this.scanJournals();
+    this.initialized = true;
+  }
 
   initialize() {
+    this.assertWritable();
     this.opening ??= this.setup().catch(error => { this.opening = null; throw error; });
     return this.opening;
   }
@@ -205,6 +231,7 @@ export class GlassService {
     await this.resolveStore();
     await this.makeStoreDirectories();
     await this.acquireLock();
+    this.writerReady = true;
     if (!this.readOnly) await this.ensureLayout();
     await this.loadNotes();
     await this.scanJournals();
@@ -247,14 +274,13 @@ export class GlassService {
           requested = "outside";
         }
       }
-      if (requested === "inside" && !await this.writable(inside)) requested = "outside";
+      if (requested === "inside" && !goodVaultId(insideSettings?.vaultId) && !await this.writable(inside)) requested = "outside";
     }
     this.vaultId = vaultId ?? randomUUID();
     this.mode = requested;
     this.storeDir = this.mode === "inside" ? inside : path.join(this.appData, "glass-vaults", this.vaultId);
     if (this.mode === "outside") {
       await mkdir(this.storeDir, { recursive: true, mode: 0o700 });
-      if (!await this.writable(this.storeDir)) throw new Error("Glass storage is not writable in the app data folder.");
     }
     await this.rememberRoot();
   }
@@ -387,10 +413,11 @@ export class GlassService {
       this.setPath(note, note.path);
     }
     this.notesInvalid = replay.invalid;
-    if (!this.readOnly) await this.repairTail(this.notesFile);
+    if (this.writerReady && !this.readOnly) await this.repairTail(this.notesFile);
   }
 
   async scanJournals() {
+    this.conflictJournals.clear();
     await this.absorbConflictCopies();
     const names = await readdir(path.join(this.storeDir, "glass")).catch(() => []);
     for (const name of names) {
@@ -398,16 +425,16 @@ export class GlassService {
       if (!match) continue;
       const file = path.join(this.storeDir, "glass", name);
       this.journals.set(match[1], file);
-      if (!this.readOnly) await this.repairTail(file);
+      if (this.writerReady && !this.readOnly) await this.repairTail(file);
     }
   }
 
   // Syncthing, Drive and Dropbox never edit a file: they drop a copy beside it
   // (`x ~id.jsonl.sync-conflict-….jsonl`, `x ~id (1).jsonl`, `x ~id (conflicted copy …).jsonl`).
   // Every op in a copy is real, so the lines are union-merged by op id into the one journal and the
-  // copy is moved to `merged/`, never deleted. Runs at open and on every sync batch.
+  // copy is moved to `merged/`, never deleted. Passive readers replay the union without changing files.
   async absorbConflictCopies() {
-    if (!this.loaded || this.readOnly || this.closed || !this.storeDir) return { lines: 0, copies: [] };
+    if (!this.loaded || this.closed || !this.storeDir) return { lines: 0, copies: [] };
     const glass = path.join(this.storeDir, "glass");
     const names = await readdir(glass).catch(() => []);
     const groups = new Map();
@@ -432,6 +459,11 @@ export class GlassService {
         ?? [...list].sort()[0];
       const copies = list.filter(name => name !== canonical).sort();
       const canonicalFile = path.join(glass, canonical);
+      if (!this.writerReady || this.readOnly) {
+        this.journals.set(id, canonicalFile);
+        this.conflictJournals.set(canonicalFile, copies.map(name => path.join(glass, name)));
+        continue;
+      }
       const known = new Map();
       for (const line of parseJournalText(await readFile(canonicalFile, "utf8").catch(() => "")).lines) {
         const key = journalLineKey(line);
@@ -530,6 +562,7 @@ export class GlassService {
   }
 
   async identify(note) {
+    await this.initialize();
     let name, file;
     try { ({ note: name, file } = await this.validateNote(note)); }
     catch (error) {
@@ -568,6 +601,7 @@ export class GlassService {
   }
 
   async refreshFingerprint(note, fingerprint, name = note.path) {
+    await this.initialize();
     // The sync layer works from currentNotes() snapshots; the live object is the one the app reads.
     const current = this.notesById.get(note.id) ?? note;
     if (current.fingerprint?.hash === fingerprint.hash && current.fingerprint?.size === fingerprint.size) return current;
@@ -587,6 +621,7 @@ export class GlassService {
   }
 
   async recordMove(note, to, { title, fingerprint } = {}) {
+    await this.initialize();
     // Move whichever copy arrives, but always keep the live note object authoritative.
     const current = this.notesById.get(note.id) ?? note;
     this.assertWritable();
@@ -603,6 +638,7 @@ export class GlassService {
   }
 
   async recordFolder(from, to) {
+    await this.initialize();
     this.assertWritable();
     const record = { op: "folder", from, to, hlc: this.clock.next(), device: this.deviceName };
     await this.appendRecord(this.notesFile, record);
@@ -616,6 +652,7 @@ export class GlassService {
   }
 
   async appendText(file, text) {
+    if (!this.writerReady) await this.initialize();
     this.assertWritable();
     const line = text.endsWith("\n") ? text : `${text}\n`;
     await this.enqueueWrite(file, line);
@@ -640,7 +677,7 @@ export class GlassService {
   // Bring one note's glass from a store this computer already knows about. Nothing at the old location changes.
   async attachForeign(notePath, foreign) {
     const { note: name, file } = await this.validateNote(notePath);
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     if (!foreign || typeof foreign.store !== "string" || typeof foreign.noteId !== "string")
       throw new Error("Glass finder entry is incomplete.");
@@ -672,6 +709,7 @@ export class GlassService {
     for (const line of parseJournalText(text).lines) {
       if (!line.trim() || existing.has(line)) continue;
       existing.add(line);
+      await this.history.captureImport(target, line);
       await this.appendText(target, line);
       copied += 1;
     }
@@ -700,8 +738,10 @@ export class GlassService {
   }
 
   async appendRecord(file, record) {
+    if (!this.writerReady) await this.initialize();
     this.assertWritable();
     const line = Array.isArray(record) ? record.map(recordLine).join("") : recordLine(record);
+    await this.history.capture(file, record);
     this.remember(file, line);
     await this.enqueueWrite(file, line);
     return line;
@@ -922,10 +962,17 @@ export class GlassService {
 
   async readJournal(file) {
     const metadata = await info(file);
-    const signature = metadata ? `${metadata.size}:${metadata.mtimeMs}` : "missing";
+    const copies = this.conflictJournals.get(file) ?? [];
+    const copyStats = await Promise.all(copies.map(copy => info(copy)));
+    const signature = [metadata ? `${metadata.size}:${metadata.mtimeMs}` : "missing",
+      ...copyStats.map(item => item ? `${item.size}:${item.mtimeMs}` : "missing")].join(":");
     let cached = this.cache.get(file);
     if (!cached || cached.signature !== signature) {
-      const text = metadata ? await readLimited(file, 128 * 1024 * 1024) : "";
+      const texts = await Promise.all([file, ...copies].map(source => readLimited(source, 128 * 1024 * 1024).catch(error => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      })));
+      const text = texts.join("\n");
       const replay = replayJournalText(text);
       for (const clock of replay.clocks) this.clock.observe(clock);
       this.logQuarantine(file, replay.quarantined);
@@ -1086,7 +1133,7 @@ export class GlassService {
   async magnetAsset(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     if (!this.initialized) throw new Error("Glass is not initialized in this vault.");
     const note = this.notesByPath.get(name);
     if (!note) throw new Error("Glass note not found.");
@@ -1217,13 +1264,13 @@ export class GlassService {
   }
 
   async listNote(name) {
-    if (!this.initialized && (await this.existingStore() || await this.legacyScraps(name))) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     if (!this.initialized) return { note: name, id: null, journal: null, magnets: [], trash: [], initialized: false, pending: 0, status: this.status() };
     let note = this.notesByPath.get(name);
-    if (!note && this.initialized && !this.readOnly && await this.legacyScraps(name)) note = await this.identify(name);
+    if (!note && this.writerReady && !this.history.active && !this.readOnly && await this.legacyScraps(name)) note = await this.identify(name);
     if (!note) return { note: name, id: null, journal: null, magnets: [], trash: [], pending: this.pending.length, status: this.status() };
     const file = this.journalFor(note);
-    const imported = await this.importScraps(note).catch(() => 0);
+    const imported = this.writerReady && !this.history.active ? await this.importScraps(note).catch(() => 0) : 0;
     const replay = await this.readJournal(file);
     const magnets = visibleMagnets(replay.magnets);
     const prompts = magnets.filter(magnet => magnet.fields?.card === "prompt");
@@ -1244,7 +1291,7 @@ export class GlassService {
   async show(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     if (!this.initialized) return { note: name, id: null, journal: null, magnets: [], trash: [], initialized: false, pending: 0 };
     const note = this.notesByPath.get(name);
     if (!note) return { note: name, id: null, journal: null, magnets: [], trash: [], pending: this.pending.length };
@@ -1345,15 +1392,16 @@ export class GlassService {
     const note = await this.identify(request.note);
     if (request.suspended === true) {
       const id = cardId(note.id, request.magnet), card = (await this.readStudy()).cards.get(id);
-      if (!card || !readingClipId(card.source)) throw new Error("Study card not found.");
+      if (!card || !(readingClipId(card.source) || card.source?.startsWith("estudio:"))) throw new Error("Study card not found.");
       if (!card.suspended) await this.appendRecord(this.studyFile(), { op: "card-suspension", id, suspended: true, rev: this.clock.next() });
       return { created: false };
     }
     const { study, card, created } = await this.ensureStudyCard(note, request);
-    if (card.suspended && request.suspended === false && readingClipId(card.source)) {
+    const resumed = card.suspended && request.suspended === false && (readingClipId(card.source) || card.source?.startsWith("estudio:"));
+    if (resumed) {
       await this.appendRecord(this.studyFile(), { op: "card-suspension", id: card.id, suspended: false, rev: this.clock.next() });
     }
-    return { created, card: this.studyCardView(card, study) };
+    return { created, resumed: !!resumed, card: this.studyCardView(resumed ? { ...card, suspended: false } : card, study) };
   }
 
   async srsAnswer(request) {
@@ -1431,7 +1479,9 @@ export class GlassService {
 
   async studyState(request) {
     this.assertReady();
-    const note = await this.identify(request.note);
+    const { note: name } = await this.validateNote(request.note);
+    const note = this.notesByPath.get(name);
+    if (!note) return { note: name, exam: false, labelsHidden: false };
     const study = await this.readStudy();
     return { note: note.path, exam: study.exams.get(note.id) === true, labelsHidden: study.labels.get(note.id) === true };
   }
@@ -1451,7 +1501,7 @@ export class GlassService {
   async readingState(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     const note = this.notesByPath.get(name);
     if (!note) return { current: null, canUndo: false, cards: [] };
     const study = await this.readStudy(), progress = study.reading.get(note.id);
@@ -1564,10 +1614,11 @@ export class GlassService {
   }
 
   async buildMerge(request) {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     this.assertReady();
     const { note: name, file } = await this.validateNote(request.note);
-    const note = await this.identify(name);
+    const note = this.notesByPath.get(name);
+    if (!note) throw new Error("Glass note not found.");
     const journal = this.journalFor(note);
     const replay = await this.readJournal(journal);
     const magnet = replay.magnets.get(String(request.magnet ?? ""));
@@ -1621,6 +1672,7 @@ export class GlassService {
       return { ...this.describe(preview.note, preview.file), needsUser: true, preview: this.publicMerge(preview),
         message: "Preview only. The user presses Accept in Omarkie; an agent never writes the page." };
     }
+    await this.initialize();
     this.assertWritable();
     const built = await this.buildMerge(request);
     if (typeof request.expectedHash === "string" && request.expectedHash && request.expectedHash !== built.baseHash) {
@@ -1660,7 +1712,7 @@ export class GlassService {
       await this.appendRecord(built.journal, { op: "merge", mergeId, magnetId: built.magnet.id, kind: built.kind,
         line: built.element.line, baseHash: built.baseHash, afterHash: hashBytes(buffer), undo: undoRel,
         ...(mapping.asset ? { attachment: mapping.asset.rel } : {}), hlc: this.clock.next(), device: this.deviceName });
-      await writeBytesAtomic(built.file, buffer);
+      await this.writeNoteBytes(built.file, buffer, built.name);
     } catch (error) {
       if (assetWritten && mapping.asset) await unlink(mapping.asset.abs).catch(() => {});
       await this.appendRecord(built.journal, { op: "merge-undo", mergeId, automatic: true, hlc: this.clock.next(), device: this.deviceName }).catch(() => {});
@@ -1692,7 +1744,7 @@ export class GlassService {
   }
 
   async mergeUndo(request) {
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     const { note: name, file } = await this.validateNote(request.note);
     const note = this.notesByPath.get(name);
@@ -1711,7 +1763,7 @@ export class GlassService {
       return { ...this.describe(note, journal), undoStale: true, merge: target, currentHash,
         message: "The note changed after the merge; choose whether to restore it anyway." };
     }
-    await writeBytesAtomic(file, bytes);
+    await this.writeNoteBytes(file, bytes, name);
     await this.appendRecord(journal, { op: "merge-undo", mergeId: target.id, force: request.force === true,
       hlc: this.clock.next(), device: this.deviceName });
     const replay = await this.readJournal(journal);
@@ -1788,17 +1840,17 @@ export class GlassService {
 
   // ---- G22 swap anything: pick, complain, compare, cover or replace, undo ----
   async swapContext(request) {
-    if (!this.initialized) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     const { note: name, file } = await this.validateNote(request.note);
     const known = this.notesByPath.get(name);
-    const note = known ?? (this.readOnly ? { id: null, path: name, title: titleOf(name) } : await this.identify(name));
-    const journal = this.journalFor(note);
+    const note = known ?? (this.writerReady ? await this.identify(name) : { id: null, path: name, title: titleOf(name) });
+    const journal = note.id ? this.journalFor(note) : null;
     const text = decodeNote(await readFile(file)).text;
     return { name, file, note, journal, text, elements: markdownElements(text) };
   }
 
   async swapRecords(journal) {
-    return replaySwaps(await readFile(journal, "utf8").catch(() => ""));
+    return replaySwaps(journal ? await readFile(journal, "utf8").catch(missing) ?? "" : "");
   }
 
   swapEcho(element, elements) {
@@ -1900,7 +1952,7 @@ export class GlassService {
       if (!size || Math.min(size.width, size.height) < swapDefaults.minEdge) {
         return { candidate: null, warning: { code: "CANDIDATE_TOO_SMALL", message: `The hook's picture is smaller than ${swapDefaults.minEdge} px.` } };
       }
-      const stem = kind === "enhance" ? `${path.basename(input, path.extname(input))} sharpened` : "Generated picture";
+      const stem = kind === "enhance" ? this.t("{{name}} sharpened", { name: path.basename(input, path.extname(input)) }) : this.t("Generated picture");
       return { candidate: {
         id: candidateId(relative(this.root, file), stem, kind), kind, source: kind, sourceLabel: kind === "enhance" ? "enhanced on this machine" : "generated on this machine",
         title: stem, width: size.width, height: size.height, bytes: result.bytes.length, base64: result.bytes.toString("base64"),
@@ -2015,9 +2067,7 @@ export class GlassService {
   }
 
   async swapApply(request) {
-    if (!this.initialized) await this.initialize();
-    this.assertWritable();
-    const { name, file, note, journal, text, elements } = await this.swapContext(request);
+    let { name, file, note, journal, text, elements } = await this.swapContext(request);
     const element = this.swapElementOf(elements, request.element);
     const actions = swapActionsFor(element);
     if (!actions.length) throw Object.assign(new Error("This element cannot be swapped."), { code: "UNSUPPORTED_KIND" });
@@ -2097,6 +2147,10 @@ export class GlassService {
       return { ...this.describe(note, file), stale: true, swapId, mode, diff: diff.rows, footnote: citation,
         message: "The note changed since the preview; nothing was written." };
     }
+    await this.initialize();
+    this.assertWritable();
+    note = await this.identify(name);
+    journal = this.journalFor(note);
     let magnetId = null, undoRel = null, assetWritten = false;
     if (mode === "replace") {
       undoRel = `assets/${path.basename(journal, ".jsonl")}/undo-${swapId}.md`;
@@ -2110,7 +2164,7 @@ export class GlassService {
             throw Object.assign(new Error("A different picture already has that name; choose the candidate again."), { code: "NOTE_WRITE_CONFLICT" });
           if (!existing) { await writeBytesAtomic(attachment.abs, attachment.bytes); assetWritten = true; }
         }
-        await writeBytesAtomic(file, buffer);
+        await this.writeNoteBytes(file, buffer, name);
       } catch (error) {
         if (assetWritten && attachment) await unlink(attachment.abs).catch(() => {});
         throw error;
@@ -2145,7 +2199,7 @@ export class GlassService {
   }
 
   async swapRestore(request) {
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     const { name, file, note, journal } = await this.swapContext(request);
     const records = await this.swapRecords(journal);
@@ -2166,7 +2220,7 @@ export class GlassService {
         return { ...this.describe(note, file), undoStale: true, swap: record,
           message: "The note changed after the swap; press Undo again to restore it anyway." };
       }
-      await writeBytesAtomic(file, bytes);
+      await this.writeNoteBytes(file, bytes, name);
     }
     if (record.magnetId) {
       const replay = await this.readJournal(journal);
@@ -2181,7 +2235,7 @@ export class GlassService {
   }
 
   async swapPropose(request) {
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     const { name, file, note, journal, elements } = await this.swapContext(request);
     const element = this.swapElementOf(elements, request.element);
@@ -2217,7 +2271,7 @@ export class GlassService {
   }
 
   async swapDismiss(request) {
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     const { note, file, journal } = await this.swapContext(request);
     if (!isSwapId(request.swap)) throw new Error("Pass the proposal id to dismiss.");
@@ -2246,7 +2300,6 @@ export class GlassService {
   }
 
   async swapState(request) {
-    if (!this.initialized) await this.initialize();
     const { name, file, note, journal } = await this.swapContext(request);
     const records = await this.swapRecords(journal);
     const root = await vaultRoot(path.dirname(file), this.root);
@@ -2268,7 +2321,7 @@ export class GlassService {
   async layers(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     const empty = { note: name, id: null, journal: null, layers: layerStates(), counts: layerCounts([]), initialized: false, pending: this.pending.length };
     if (!this.initialized) return empty;
     const note = this.notesByPath.get(name);
@@ -2296,7 +2349,7 @@ export class GlassService {
 
   describe(note, file) {
     return { vaultId: this.vaultId, mode: this.mode, readOnly: this.readOnly, note: note.path, id: note.id,
-      journal: relative(this.storeDir, file), location: this.mode === "inside" ? ".omarkie" : this.storeDir };
+      journal: this.storeDir && file ? relative(this.storeDir, file) : null, location: this.mode === "inside" ? ".omarkie" : this.storeDir };
   }
 
   // A static card resolves its section on demand; nothing about the source note is stored or rewritten.
@@ -2340,7 +2393,7 @@ export class GlassService {
   async card(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     if (!this.initialized) throw new Error("Glass is not initialized in this vault.");
     const note = this.notesByPath.get(name);
     if (!note) throw new Error("Glass note not found.");
@@ -2434,7 +2487,7 @@ export class GlassService {
   async clipSave(request) {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
-    if (!this.initialized && await this.existingStore()) await this.initialize();
+    if (!this.initialized) await this.loadExisting();
     if (!this.initialized) throw new Error("Glass is not initialized in this vault.");
     this.assertWritable();
     const note = this.notesByPath.get(name);
@@ -2496,7 +2549,7 @@ export class GlassService {
 
   // Lecture mode writes exactly one new note on Save, its audio beside it under the same name.
   async voiceLecture(request) {
-    if (!this.initialized) await this.initialize();
+    await this.initialize();
     this.assertWritable();
     const { note: source } = await this.validateNote(request.note);
     const segments = validSpeakerSegments(request.transcript, { maxMs: lectureDefaults.seconds * 1000, limit: lectureDefaults.segmentLimit });
@@ -2539,12 +2592,20 @@ export class GlassService {
   // A board is one Media-layer magnet whose Excalidraw scene lives in `.omarkie/assets/boards`.
   // Load and save are separate so the Excalidraw chunk only mounts when a person opens a board.
   async board(request) {
-    if (!this.initialized) await this.initialize();
-    this.assertWritable();
-    const note = await this.identify(request.note);
-    const file = this.journalFor(note);
     const mode = request.mode ?? "add";
     if (!["add", "load", "save"].includes(mode)) throw new Error("Board mode must be add, load or save.");
+    let note;
+    if (mode === "load") {
+      if (!this.initialized) await this.loadExisting();
+      const { note: name } = await this.validateNote(request.note);
+      note = this.notesByPath.get(name);
+      if (!note) throw new Error("Board not found.");
+    } else {
+      await this.initialize();
+      this.assertWritable();
+      note = await this.identify(request.note);
+    }
+    const file = this.journalFor(note);
     const replay = await this.readJournal(file);
     if (mode === "add") {
       if (layerStates(replay.layers).media.locked) throw new Error("The Media layer is locked. Unlock it before adding a board.");
@@ -2573,9 +2634,16 @@ export class GlassService {
     }
     const scene = validBoardScene(request.scene);
     const text = `${JSON.stringify(scene, null, 2)}\n`;
+    try { JSON.parse(await readLimited(absolute, boardLimit)); }
+    catch (error) {
+      if (error instanceof SyntaxError) await copyFile(absolute, `${absolute}.corrupt-${Date.now()}`);
+      else if (error.code !== "ENOENT") throw error;
+    }
     if (Buffer.byteLength(text) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
     await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
-    await writeFileAtomic(absolute, text);
+    const discardHistory = await this.history.captureFile(absolute, text, note.path);
+    try { await writeFileAtomic(absolute, text); }
+    catch (error) { discardHistory?.(); throw error; }
     return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
   }
 
@@ -2606,14 +2674,57 @@ export class GlassService {
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.elements)) throw new Error("Not an Excalidraw scene.");
       return { scene: validBoardScene(parsed), corrupt: false, missing: false };
     } catch {
-      // Keep the unreadable bytes beside the board; the blank scene only becomes the new file on save.
-      const backup = `${absolute}.corrupt-${Date.now()}`;
-      await copyFile(absolute, backup).catch(() => {});
       return { scene: blankBoard(), corrupt: true, missing: false };
     }
   }
 
+  async writeNoteBytes(file, bytes, note) {
+    const discardHistory = await this.history.captureFile(file, bytes, note);
+    try { await writeBytesAtomic(file, bytes); }
+    catch (error) { discardHistory?.(); throw error; }
+  }
+
+  async writeHistoryFile(file, bytes, journal) {
+    await writeBytesAtomic(file, bytes);
+    await this.appendRecord(journal, { op: "history-file", path: relative(this.root, file), hash: hashBytes(bytes),
+      hlc: this.clock.next(), device: this.deviceName });
+  }
+
+  enqueueMutation(input, work) {
+    const run = this.mutationTail.then(() => this.history.record(input, work));
+    this.mutationTail = run.catch(() => {});
+    return run;
+  }
+
+  importBundle(bundle) {
+    return this.enqueueMutation({ action: "import-bundle" }, async () => {
+      await this.initialize();
+      const captures = [];
+      const { importGlassBundle } = await import("./glass-export.mjs");
+      const result = await importGlassBundle({ root: this.root, bundle, appData: this.appData,
+        captureJournal: (file, before, after) => captures.push({ file, before, after }) });
+      await this.reloadStore();
+      for (const { file, before, after } of captures) await this.history.captureImport(file, after, before);
+      return result;
+    });
+  }
+
   async request(input) {
+    if (!input || typeof input !== "object" || typeof input.action !== "string") throw new Error("Invalid Glass request.");
+    if (["history", "undo", "redo"].includes(input.action)) {
+      if (typeof input.note !== "string" || !input.note.trim()) throw new Error("--note is required.");
+      const job = async () => {
+        const { note } = await this.validateNote(input.note);
+        return input.action === "history" ? this.history.state(note) : this.history.apply(note, input.action, { force: input.force === true });
+      };
+      const run = this.mutationTail.then(job);
+      this.mutationTail = run.catch(() => {});
+      return run;
+    }
+    return recordsHistory(input) ? this.enqueueMutation(input, () => this.dispatchRequest(input)) : this.dispatchRequest(input);
+  }
+
+  async dispatchRequest(input) {
     if (!input || typeof input !== "object" || typeof input.action !== "string") throw new Error("Invalid Glass request.");
     if (input.action === "status") return this.status();
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
@@ -2692,6 +2803,7 @@ export class GlassService {
     await this.opening?.catch(() => {});
     if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
     await this.tail.catch(() => {});
+    await this.mutationTail;
     if (!this.readOnly && this.pending.length) await this.flushPending().catch(() => {});
     this.closed = true;
     if (this.lockToken) {
@@ -2797,6 +2909,7 @@ export function stickyFields(fields) {
 
 function stickyAnchor(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if (value.acceptedFor !== undefined && (typeof value.acceptedFor !== "string" || !/^[a-f0-9]{16}$/.test(value.acceptedFor))) return false;
   const landmarks = value.landmarks;
   if (!Array.isArray(landmarks) || !landmarks.length || landmarks.length > 8) return false;
   return landmarks.every(landmark => {

@@ -205,8 +205,13 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
 const stem = (name: string) => name.toLowerCase().replace(/\.(?:md|markdown|mdown)$/u, "").replace(/[\p{N}_\-.()[\]\s]+/gu, " ").trim();
 
 /** Picks the earlier edition: notes whose name matches this one first (years and digits aside), filter by typing. */
-export function EditionPicker({ sources, current, pick, close }: { sources: EditionSources; current: string; pick(source: EditionSource): void; close(): void }) {
+export function EditionPicker({ sources, current, vault, pick, close }: { sources: EditionSources; current: string; vault: string | null; pick(source: EditionSource): void; close(): void }) {
   const [query, setQuery] = useState(""), [active, setActive] = useState(0), id = useId();
+  const root = vault?.replaceAll("\\", "/").replace(/\/+$/u, "");
+  const detailOf = (source: EditionSource) => {
+    const detail = source.detail.replaceAll("\\", "/");
+    return root && detail.startsWith(`${root}/`) ? detail.slice(root.length + 1) : source.detail;
+  };
   const all = useMemo(() => {
     const target = new Set(stem(current).split(" ").filter(Boolean));
     const score = (source: EditionSource) => { const words = stem(source.name).split(" ").filter(Boolean); return words.length ? words.filter(word => target.has(word)).length / Math.max(words.length, target.size) : 0; };
@@ -232,7 +237,7 @@ export function EditionPicker({ sources, current, pick, close }: { sources: Edit
     {items.length ? <ul id={`${id}-list`} role="listbox" aria-label={t("Compare with an earlier edition")}>
       {items.map((source, index) => <li key={source.key} id={`${id}-${index}`} role="option" aria-selected={index === chosen}
         onPointerDown={event => event.preventDefault()} onClick={() => pick(source)}>
-        <span>{source.name}</span><small>{source.detail}</small>
+        <span>{source.name}</span><small>{detailOf(source)}</small>
       </li>)}
     </ul> : <p className="fold-edition-hint" role="status">{t("No other notes to compare")}</p>}
   </div>;

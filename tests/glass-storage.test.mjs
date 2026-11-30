@@ -141,11 +141,13 @@ test("a killed append leaves a half line that the next open ignores and repairs"
   try {
     const list = await reopened.request({ action: "list", note: "map.md" });
     assert.deepEqual(list.magnets.map(item => item.fields.text), ["before crash"]);
-    assert.equal(list.incompleteTail, 0);
-    assert.ok((await readFile(journal, "utf8")).endsWith("\n"));
+    assert.equal(list.incompleteTail, 1, "passive readers report, but never truncate, the incomplete tail");
+    assert.ok(!(await readFile(journal, "utf8")).endsWith("\n"));
     const next = await reopened.request({ action: "add", note: "map.md", text: "after crash" });
     assert.ok(next.saved);
     const after = await reopened.request({ action: "list", note: "map.md" });
+    assert.equal(after.incompleteTail, 0, "the first genuine append repairs the torn tail");
+    assert.ok((await readFile(journal, "utf8")).endsWith("\n"));
     assert.deepEqual(after.magnets.map(item => item.fields.text).sort(), ["after crash", "before crash"]);
   } finally { await reopened.close(); }
 });

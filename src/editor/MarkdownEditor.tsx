@@ -357,8 +357,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             codeMirror!.highlightSpecialChars(),
             codeMirror!.EditorView.lineWrapping,
             codeMirror!.highlightActiveLine(),
-            codeMirror!.markdown({ base: codeMirror!.markdownLanguage }),
-            codeMirror!.syntaxHighlighting(codeMirror!.defaultHighlightStyle),
+            codeMirror!.sourceLanguage,
+            codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle),
             codeMirror!.bracketMatching(),
             sourceBehavior.current!.of(sourceOptions()),
             codeMirror!.search({ top: true }),
@@ -560,7 +560,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           return doc.onChange((from, to, insert, length) => {
             const changes = codeMirror?.ChangeSet.of({ from, to, insert }, length);
             if (changes) listener(offset => changes.mapPos(offset, 1));
-            else listener(offset => offset <= from ? offset : offset >= to ? offset + insert.length - (to - from) : from + insert.length);
+            else listener(offset => offset >= to ? offset + insert.length - (to - from) : offset <= from ? offset : from + insert.length);
           });
         },
         replaceRange: (from, to, text, expected, allowReading) => {
@@ -582,6 +582,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             codeMirror!.openSearchPanel(source.current!);
             return;
           }
+          // Native caret movement can precede selectionchange; capture it before the field takes focus.
+          if (model.current && rich.current) model.current.selection = rich.current.bookmark();
           if (searchField.current) { searchField.current.focus(); searchField.current.select(); }
           else setSearchOpen(true);
         },

@@ -15,8 +15,8 @@ export function labelPoint(box: { x: number; y: number; width: number; height: n
 export function labelBox(pin: { x: number; y: number }, dx: number, dy: number): { left: number; top: number; width: number };
 export interface GlassMagnetView { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }
 export declare const kindOf: (magnet: GlassMagnetView) => string;
-export declare function magnetLabel(kind: string, fields?: Record<string, unknown>): string;
+export declare function magnetLabel(kind: string, fields?: Record<string, unknown>, translate?: (key: string) => string): string;
 export declare function sourceQuote(fields?: Record<string, unknown>): { quote: string; line: number | null };
 export declare function anchorLine(fields?: Record<string, unknown>): number;
 export declare function readingOrder<T extends GlassMagnetView>(magnets: T[]): T[];
-export declare function arrowConnections(magnets: GlassMagnetView[]): { magnet: GlassMagnetView; from: string; to: string; label: string }[];
+export declare function arrowConnections(magnets: GlassMagnetView[], translate?: (key: string, values?: Record<string, unknown>) => string): { magnet: GlassMagnetView; from: string; to: string; label: string }[];

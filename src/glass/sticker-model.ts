@@ -50,7 +50,7 @@ export function stickerAt(block: GlassBlock, offset: { x: number; y: number }): 
     x: offset.x, y: offset.y, w: stickerDefaults.w, h: stickerDefaults.h, rotate: 0 };
 }
 
-export function stickerName(sticker: Pick<StickerMark, "sticker" | "image">) {
+export function stickerName(sticker: Pick<StickerMark, "sticker" | "image">): string {
   if (sticker.image) return "Custom sticker";
   const id = sticker.sticker ?? "";
   if (id.startsWith("number-")) return `Number ${id.slice(7)} sticker`;

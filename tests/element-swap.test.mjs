@@ -75,7 +75,8 @@ test("online search needs the click and a vault that allows it", () => {
 
 test("the original comes first in the compare set and the row stops at four", () => {
   const rows = compareSet({ id: "current", title: "Current" }, [1, 2, 3, 4].map(index => ({ id: `c${index}` })));
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.map(row => row.id), ["current", "c1", "c2", "c3"]);
   assert.equal(rows[0].current, true);
   assert.equal(rows[1].current, false);
 });
@@ -93,4 +94,19 @@ test("proposals are capped per batch and the newest per element wins undo", () =
   assert.equal(latestSwaps(replaySwaps(records.map(record => JSON.stringify(record)).join("\n")).applied)[0].swapId, "sw-bbbbbb");
   records.push({ op: "swap-undo", swapId: "sw-bbbbbb" });
   assert.equal(latestSwaps(replaySwaps(records.map(record => JSON.stringify(record)).join("\n")).applied)[0].swapId, "sw-aaaaaa");
+});
+
+test("durable dismissal and swap inverses replay before the original event on redo", () => {
+  const swapId = "sw-aaaaaa", proposal = { op: "swap-propose", swapId, element: { id: "paragraph-1" } };
+  const applied = { op: "swap", swapId, element: { id: "paragraph-1" }, mode: "replace" };
+  const records = [proposal, { op: "swap-dismiss", swapId }];
+  const replay = () => replaySwaps(records.map(JSON.stringify).join("\n"));
+  assert.equal(replay().proposals.length, 0);
+  records.push({ op: "swap-dismiss", swapId, dismissed: false }, proposal);
+  assert.equal(replay().proposals[0].swapId, swapId);
+  assert.equal(replay().dismissed.has(swapId), false);
+  records.push(applied, { op: "swap-undo", swapId });
+  assert.equal(replay().applied.length, 0);
+  records.push({ op: "swap-undo", swapId, undone: false }, applied);
+  assert.equal(replay().applied[0].swapId, swapId);
 });

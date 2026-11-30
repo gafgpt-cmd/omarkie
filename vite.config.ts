@@ -1,14 +1,59 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, normalizePath, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { cpSync, createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { typoraPlugins } from "./scripts/plugin-build.mjs";
+import { excalidrawOverlayVersion, overlayExcalidrawSpanish } from "./src/excalidraw-es.ts";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const excalidrawFonts = path.join(projectRoot, "node_modules/@excalidraw/excalidraw/dist/prod/fonts");
 const fontTypes: Record<string, string> = { ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf" };
+
+export function excalidrawSpanishCatalog(vendorRoot: string): Plugin {
+  const catalogs = new Map<string, string>();
+  return {
+    name: "omarkie-excalidraw-es",
+    apply: "build",
+    enforce: "pre",
+    async buildStart() {
+      catalogs.clear();
+      const root = realpathSync(vendorRoot);
+      const metadata = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+      if (metadata.name !== "@excalidraw/excalidraw" || metadata.version !== excalidrawOverlayVersion) {
+        throw new Error(`Excalidraw Spanish overlay requires @excalidraw/excalidraw ${excalidrawOverlayVersion}; review the catalog before upgrading.`);
+      }
+      const modules = ["dev", "prod"].map(mode => {
+        const folder = path.join(root, "dist", mode, "locales"), files = readdirSync(folder);
+        const resolve = (locale: string) => {
+          const matches = files.filter(file => file.startsWith(`${locale}-`) && file.endsWith(".js") && statSync(path.join(folder, file)).isFile());
+          if (matches.length !== 1) throw new Error(`Expected one Excalidraw ${mode}/${locale} catalog, found ${matches.length}.`);
+          return realpathSync(path.join(folder, matches[0]));
+        };
+        return { english: resolve("en"), spanish: resolve("es-ES") };
+      });
+      for (const files of modules) {
+        const [english, spanish] = await Promise.all([
+          import(pathToFileURL(files.english).href), import(pathToFileURL(files.spanish).href),
+        ]);
+        for (const name of Object.keys(spanish)) {
+          if (name !== "default" && spanish[name] !== spanish.default[name]) throw new Error(`Unexpected Excalidraw catalog export: ${name}`);
+        }
+        const translation = overlayExcalidrawSpanish(english.default, spanish.default);
+        const names = Object.keys(translation);
+        if (names.some(name => !/^[A-Za-z_$][\w$]*$/.test(name) || name === "default")) throw new Error("Invalid Excalidraw catalog export name.");
+        // Excalidraw reads the imported namespace, so new sections need named exports too.
+        const code = `const translation = ${JSON.stringify(translation)};\n${names.map(name => `export const ${name} = translation[${JSON.stringify(name)}];`).join("\n")}\nexport default translation;\n`;
+        catalogs.set(normalizePath(files.spanish), code);
+      }
+    },
+    load(id) {
+      const code = catalogs.get(normalizePath(id.split("?", 1)[0]));
+      return code === undefined ? null : { code, map: null };
+    },
+  };
+}
 
 // Board add-on stays offline: its canvas fonts ship beside the renderer, never from a CDN.
 function excalidrawAssets(): Plugin {
@@ -73,7 +118,7 @@ self.addEventListener("fetch", event => {
 }
 
 export default defineConfig({
-  plugins: [react(), typoraPlugins(), excalidrawAssets(), companionWorker()],
+  plugins: [react(), typoraPlugins(), excalidrawSpanishCatalog(path.join(projectRoot, "node_modules/@excalidraw/excalidraw")), excalidrawAssets(), companionWorker()],
   base: "./",
   build: { target: "es2022", rollupOptions: { input: ["index.html", "project-diagrams.html"] } },
 });

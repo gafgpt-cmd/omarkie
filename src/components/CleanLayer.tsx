@@ -62,7 +62,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
       <button type="button" onClick={() => void apply()} disabled={!changed || !canBake || baking}>{t("应用到源文档")}</button>
     </div>
     {error ? <p className="clean-layer-notice" role="alert">{error}</p> : !preview ? <p className="clean-layer-notice" role="status">{t("正在清理文本…")}</p> : !changed && <p className="clean-layer-notice" role="status">{t("无需清理。")}</p>}
-    <div className="clean-layer-scroll">
+    <div className="clean-layer-scroll" tabIndex={0}>
       {preview && (changes ? <Changes {...preview} /> : <article ref={article} className="rich-document" onClick={event => {
         const link = event.target instanceof Element && event.target.closest("a[href]");
         if (!link) return;

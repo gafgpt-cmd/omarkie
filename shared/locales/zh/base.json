@@ -1102,6 +1102,7 @@
   "{{name}} is not available in Omarkie and reads as empty.": "{{name}} 在 Omarkie 中不可用，按空值处理。",
   "{{name}}() is not available in Omarkie: {{reason}}": "{{name}}() 在 Omarkie 中不可用：{{reason}}",
   "{{n}} marks out of fold at this line: show them": "此行有 {{n}} 个标记在折叠之外：显示它们",
+  "{{n}} marks out of fold at this line: show them_other": "此行有 {{n}} 个标记在折叠之外：显示它们",
   "{{percent}}% shows Full": "{{percent}}% 显示全文",
   "{{plugin}} has no permission to: {{capability}}.": "{{plugin}} 没有此权限：{{capability}}。",
   "{{plugin}} is turned off; its access has ended.": "{{plugin}} 已关闭，其访问权限已结束。",

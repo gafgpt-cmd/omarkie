@@ -7,10 +7,13 @@
   font: 13px/1.45 var(--interface-font, system-ui, sans-serif);
 }
 .exam-panel { left: 50%; right: auto; bottom: calc(14px + var(--glass-tray-height, 38px) + 32px); transform: translateX(-50%); }
+/* The floating sheets stay inside the viewport above the tray and scroll (200% zoom, short windows). */
+.srs-panel[role="dialog"] { max-height: calc(100vh - var(--glass-tray-height, 38px) - 66px); overflow-y: auto; }
+aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58px); overflow-y: auto; }
 .srs-head, .exam-head { display: flex; align-items: center; gap: 8px; }
 .srs-head strong, .exam-head strong { font-variant-numeric: tabular-nums; }
 .srs-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #777); font-size: 11px; }
-.srs-close, .exam-close { flex: none; margin-left: auto; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted, #777); font: 16px/1 inherit; cursor: pointer; }
+.srs-close, .exam-close { flex: none; margin-left: auto; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted, #777); font: 16px/1 var(--interface-font); cursor: pointer; }
 .srs-close:hover, .exam-close:hover { background: color-mix(in srgb, var(--ink, #222) 8%, transparent); color: var(--ink, #222); }
 .srs-budget { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .srs-budget input { width: 64px; padding: 4px 6px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--paper, #fff); color: inherit; font: inherit; }

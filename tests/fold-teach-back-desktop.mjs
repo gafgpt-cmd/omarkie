@@ -62,7 +62,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     const dialog = page.getByRole("dialog", exact(t("Teach-back")));
     const button = key => dialog.getByRole("button", exact(t(key)));
     const input = dialog.getByRole("textbox", exact(t("Your explanation")));
-    const heading = dialog.getByRole("heading", exact(`${t("Tutor")} · ${t("Key")}`));
+    const heading = dialog.getByRole("heading", exact(`${t("Local check")} · ${t("Key")}`));
     const shot = async (appearance, state) => {
       if (evidence) await page.screenshot({ path: path.join(evidence, `${language}-${appearance}-${state}.png`) });
     };

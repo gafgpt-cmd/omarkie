@@ -50,7 +50,7 @@ try {
   await rich.getByRole("link", { name: "Visible alias", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   await expect(rich.getByRole("heading", { name: "Heading", exact: true })).toBeVisible(); await expect(dialog).toBeHidden();
   await menu("Linked mentions…"); await expect(dialog.getByRole("button", { name: /start\.md:/ })).toBeVisible();
-  await dialog.getByRole("button", { name: "Vault graph", exact: true }).click(); await expect(dialog.getByRole("img", { name: "Vault graph" })).toBeVisible(); await page.screenshot({ path: path.join(qa, "vault-graph.png") }); await close(); await start();
+  await dialog.getByRole("button", { name: "Vault graph", exact: true }).click(); await expect(dialog.getByRole("group", { name: "Vault graph" })).toBeVisible(); await page.screenshot({ path: path.join(qa, "vault-graph.png") }); await close(); await start();
   await rich.getByRole("link", { name: "#focus", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   await expect(dialog.getByLabel("Tag search", { exact: true })).toHaveValue("focus"); await expect(dialog.getByRole("button", { name: "Target.md", exact: true })).toBeVisible(); await close();
   await menu("Properties…"); await dialog.getByLabel("Property name", { exact: true }).fill("title"); await dialog.getByLabel("JSON value", { exact: true }).fill('"Changed title"');

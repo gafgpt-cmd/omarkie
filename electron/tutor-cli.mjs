@@ -18,7 +18,7 @@ const guide = [
   "Use `omarkie-axi element list --vault <vault> --note <note.md>` and `element show <id>` to read the page element a person is pointing at.",
   "Use `omarkie-axi glass bubble list --vault <vault> --note <note.md> --pending` to find comment bubbles that wait for an agent, then `glass bubble reply --element <id> --text <answer>`.",
   "Use `omarkie-axi glass add --note <note.md> --kind sticker --sticker star --near <quote>` to stamp a sticker, or `--image <png>` for a custom one.",
-  "Use `omarkie-axi glass add --note <note.md> --kind arrow --from element:<id> --to magnet:<id> --label <text>` to link a drug to its mechanism; `glass list` and `glass delete` inspect and undo.",
+  "Use `omarkie-axi glass add --note <note.md> --kind arrow --from element:<id> --to magnet:<id> --label <text>` to link a drug to its mechanism; `glass list` inspects, and `glass undo`/`glass redo` walk this session's changes.",
   "Use `omarkie-axi glass move --note <note.md> --magnet <id> --x <px> --y <px> --snap [--grid 8|16|24|0]` to land a magnet on the grid, the page column or the magnets beside it.",
   "Use `omarkie-axi glass merge-down <magnet> --note <note.md> --preview` to show the exact lines a note, picture, ink stroke or card would add; the user presses Accept in Omarkie.",
   "Use `omarkie-axi glass lift-up --note <note.md> --element <id>` to put a linked copy of a paragraph or picture on the glass; the page stays byte-identical.",
@@ -59,6 +59,9 @@ const specs = {
   "glass delete": ["--note <note.md> --magnet <id> [--vault <dir>]", "Move a magnet to the glass trash; the journal keeps it restorable."],
   "glass restore": ["--note <note.md> --magnet <id> [--vault <dir>]", "Bring one magnet back from the glass trash."],
   "glass list": ["--note <note.md> [--vault <dir>]", "List the magnets and the trash of a note."],
+  "glass history": ["--note <note.md> [--vault <dir>]", "Show this session's per-note undo and redo availability."],
+  "glass undo": ["--note <note.md> [--force] [--vault <dir>]", "Undo the last Glass change on this note, regardless of tool. If newer external edits conflict, inspect them before explicitly using --force."],
+  "glass redo": ["--note <note.md> [--force] [--vault <dir>]", "Redo the last undone Glass change on this note. If newer external edits conflict, inspect them before explicitly using --force."],
   "glass bubble add": ["--note <note.md> --element <id> --text <question> [--vault <dir>]", "Open a comment bubble on a page element and ask the agent."],
   "glass bubble list": ["--note <note.md> [--element <id>] [--pending] [--full] [--vault <dir>]", "List comment bubbles, their threads and which wait for an agent."],
   "glass bubble reply": ["--note <note.md> --element <id> --text <answer> [--vault <dir>]", "Answer the newest pending bubble on that element."],
@@ -949,6 +952,7 @@ export async function main(argv = process.argv.slice(2)) {
         request.limit = opts.limit === undefined ? undefined : Number(opts.limit);
       }
       if (action === "scrub") request.at = opts.at;
+      if ((action === "undo" || action === "redo") && opts.force) request.force = true;
       const state = await requestBridge(root, request, 60_000, "glass");
       if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
       // A journal write that could not land returns without the new magnet; say so instead of {}.
@@ -959,16 +963,20 @@ export async function main(argv = process.argv.slice(2)) {
     }
     if (command === "glass") {
       requireArgument(!(opts.on && opts.off), "Use either --on or --off.");
-      const { readGlass, writeGlass, glassFile } = await import("./glass-state.mjs");
-      const visible = opts.on || opts.off ? await writeGlass(root, !!opts.on) : await readGlass(root);
-      emit({ vault: root, glass: visible ? "on" : "off", state: glassFile(root) });
+      const { readGlass, writeGlass, glassStateFile } = await import("./glass-state.mjs");
+      const { dataDir } = await import("./glass-export.mjs");
+      const options = { appData: dataDir() };
+      const visible = opts.on || opts.off ? await writeGlass(root, !!opts.on, options) : await readGlass(root, options);
+      emit({ vault: root, glass: visible ? "on" : "off", state: await glassStateFile(root, options) });
       return;
     }
     if (command === "glass shared") {
       requireArgument(!(opts.on && opts.off), "Use either --on or --off.");
-      const { readShared, writeShared, glassFile } = await import("./glass-state.mjs");
-      const shared = opts.on || opts.off ? await writeShared(root, !!opts.on) : await readShared(root);
-      emit({ vault: root, shared: shared ? "on" : "off", state: glassFile(root) });
+      const { readShared, writeShared, glassStateFile } = await import("./glass-state.mjs");
+      const { dataDir } = await import("./glass-export.mjs");
+      const options = { appData: dataDir() };
+      const shared = opts.on || opts.off ? await writeShared(root, !!opts.on, options) : await readShared(root, options);
+      emit({ vault: root, shared: shared ? "on" : "off", state: await glassStateFile(root, options) });
       return;
     }
     if (command === "export") {

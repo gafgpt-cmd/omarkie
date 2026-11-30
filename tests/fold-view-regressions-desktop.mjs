@@ -1,0 +1,360 @@
+// Fold view regressions from the desktop audit (UiFoldView F01-F20, the gate battery G1/G3, the rules battery R3/R4/R9),
+// measured in the real app: geometry, focus and colour, not markup. Every gate prints one line and the run fails once at
+// the end with the list, so one run shows every regression.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import axe from "axe-core";
+import { fileURLToPath } from "node:url";
+import { expect } from "playwright/test";
+import { launch, learning, openFold, settle, stop, theme } from "./fold-desktop.mjs";
+
+const NAME = "fold-view-regressions-desktop", started = performance.now();
+const fixture = name => readFile(fileURLToPath(new URL(`./fixtures/fold/${name}/input.md`, import.meta.url)), "utf8");
+const ward = await fixture("01-adhf-ward-guide"), crisis = await fixture("03-hipertermia-maligna"), chapter = await fixture("12-physiology-chapter-10k");
+const lines = ward.split("\n"), lineOf = start => lines.findIndex(line => line.startsWith(start)) + 1;
+const DEFINITION = lineOf("Acute decompensated heart failure is"), ASSESSMENT = lineOf("Assess perfusion"), PITFALLS = lineOf("Do not give fluids");
+// A long note: lines to walk with the keyboard well past one screen.
+const long = ward + Array.from({ length: 40 }, (_, at) => `\n## Section ${at + 1}\n\nParagraph ${at + 1} opens with perfusion and congestion. A second sentence keeps the unit two lines tall at Full. A third one folds away at Key.\n\nAnother paragraph ${at + 1} has words of its own. It closes the section.\n`).join("");
+const ANCHOR_SHIFT = 1.5;
+
+const failures = [], cases = new Map();
+function result(value) {
+  console.log(`OMARKIE_REGRESSION_RESULT ${JSON.stringify({ suite: NAME, ...value })}`);
+}
+function gate(ok, message) {
+  const label = message.split(": ", 1)[0], occurrence = (cases.get(label) ?? 0) + 1;
+  cases.set(label, occurrence);
+  const error = ok ? null : new assert.AssertionError({ message, actual: ok, expected: true, operator: "==" });
+  result({
+    case: `${label}#${occurrence}`, ok: Boolean(ok), assertion: true, message,
+    ...(error ? { error: { name: error.name, message: error.message, stack: error.stack } } : {}),
+  });
+  console.log(`${NAME}: ${ok ? "ok" : "FAIL"} ${message}`);
+  if (!ok) failures.push(message);
+}
+function sectionFailure(section, error) {
+  const message = `${section} section stopped: ${error.message.split("\n")[0]}`;
+  result({ case: section, ok: false, assertion: false, message, error: { name: error.name, message: error.message, stack: error.stack } });
+  console.error(`${NAME}: FAIL ${message}\n${error.stack ?? error}`);
+  failures.push(message);
+}
+
+// Page-side helpers: composited colours and WCAG contrast.
+const PAGE = () => {
+  const parse = value => {
+    let match = /^rgba?\(([^)]+)\)/.exec(value ?? "");
+    if (match) { const parts = match[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [parts[0], parts[1], parts[2], parts[3] ?? 1]; }
+    match = /^color\(srgb ([^)]+)\)/.exec(value ?? "");
+    if (match) { const parts = match[1].split(/[ /]+/).filter(Boolean).map(Number); return [parts[0] * 255, parts[1] * 255, parts[2] * 255, parts[3] ?? 1]; }
+    return null;
+  };
+  const over = (top, under) => [0, 1, 2].map(i => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+  const background = element => {
+    const layers = [];
+    for (let node = element; node; node = node.parentElement) { const colour = parse(getComputedStyle(node).backgroundColor); if (colour && colour[3] > 0) { layers.push(colour); if (colour[3] >= 1) break; } }
+    return layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255, 1]);
+  };
+  const luminance = colour => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(colour[0]) + 0.7152 * f(colour[1]) + 0.0722 * f(colour[2]); };
+  const ratio = (a, b) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  window.regress = { parse, over, background, ratio, contrast: (value, element) => { const bg = background(element); return ratio(over(parse(value), bg), bg); } };
+};
+const helpers = page => page.evaluate(`(${PAGE})()`);
+
+const headings = line => {
+  const path = [];
+  for (const text of lines.slice(0, line - 1)) { const match = /^(#+)\s+(.*)$/.exec(text); if (match) { path.length = match[1].length - 1; path.push(match[2]); } }
+  return path.filter(Boolean);
+};
+const anchor = line => ({ version: 2, landmarks: [{ kind: "block", block: lines[line - 1], headings: headings(line), line }] });
+// Marks on the ward guide, as fold-glass-desktop stages them: two clips, a sticky and a pen stroke.
+async function seed(page, t) {
+  await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
+  await page.reload();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await learning(page, t);
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+  const magnets = [
+    { magnet: "clip-1", fields: { kind: "clip", title: "Diuretic titration card", text: "", anchor: anchor(PITFALLS) } },
+    { magnet: "clip-2", fields: { kind: "clip", title: "Loop diuretic doses", text: "", anchor: anchor(PITFALLS) } },
+    { magnet: "sticky-1", fields: { kind: "sticky", text: "Weigh before the ward round", color: "yellow", x: 8, y: 12, w: 180, h: 120, anchor: anchor(ASSESSMENT) } },
+    { magnet: "ink-1", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#1d4ed8", size: 4, parts: [{ box: { kind: "block" }, anchor: anchor(DEFINITION), points: [[0.04, 0.3, 0.5], [0.18, 0.42, 0.6], [0.34, 0.28, 0.6], [0.52, 0.46, 0.5]] }] } },
+  ];
+  await page.evaluate(async magnets => {
+    for (const { magnet, fields } of magnets) { const reply = await window.desktop.glass({ note: "ward.md", action: "add", magnet, fields }); if (!reply?.ok) throw new Error(reply?.error ?? "seed failed"); }
+  }, magnets);
+}
+
+const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"]];
+const keyStop = async (page, key, name) => { await page.locator(".fold-document").focus(); await stop(page, key, name); await settle(page); };
+// Bar against the status bar, and the bar's text buttons against its stops (F08, F11).
+async function barChecks(page, subject) {
+  for (const [key, name] of STOPS) {
+    await keyStop(page, key, name);
+    const bar = await page.evaluate(() => {
+      const box = document.querySelector(".fold-bar").getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
+      const ox = status ? Math.min(box.right, status.right) - Math.max(box.left, status.left) : 0, oy = status ? Math.min(box.bottom, status.bottom) - Math.max(box.top, status.top) : 0;
+      const stopSize = getComputedStyle(document.querySelector(".fold-track .fold-stop")).fontSize;
+      const text = [...document.querySelectorAll(".fold-bar :is(.fold-cut-toggle, .fold-edition-toggle, .fold-recall-toggle)")].filter(button => button.getClientRects().length && /\S/.test(button.textContent ?? ""));
+      return { overlap: ox > 0 && oy > 0 ? `${ox.toFixed(1)}x${oy.toFixed(1)}` : null, width: box.width.toFixed(1), stopSize, sizes: text.map(button => `${button.textContent.trim()}=${getComputedStyle(button).fontSize}`) };
+    });
+    gate(bar.overlap === null, `F08 ${subject}/${name}: the status bar covers ${bar.overlap ?? "none"} px of the level bar (bar ${bar.width} px wide)`);
+    gate(bar.sizes.length > 0 && bar.sizes.every(size => size.endsWith(`=${bar.stopSize}`)), `F11 ${subject}/${name}: bar text buttons ${bar.sizes.join(", ")} vs stops ${bar.stopSize}`);
+  }
+}
+// The lines on screen and their tops: the reading line is the one that moved least (the rules battery's oracle, R9/F10).
+const onScreen = page => page.evaluate(() => {
+  const scroller = document.querySelector(".fold-scroller"), frame = scroller.getBoundingClientRect();
+  return [...scroller.querySelectorAll(".fold-unit:not(.fold-off)")].flatMap(unit => { const box = unit.getBoundingClientRect(); return box.height > 0 && box.bottom > frame.top + 1 && box.top < frame.bottom ? [{ line: unit.dataset.line, top: box.top - frame.top }] : []; });
+});
+const steadiest = (before, after) => before.reduce((best, entry) => {
+  const now = after.find(other => other.line === entry.line);
+  return now && (!best || Math.abs(now.top - entry.top) < best.shift) ? { line: entry.line, shift: Math.abs(now.top - entry.top) } : best;
+}, null);
+const atRest = async page => { await settle(page); await page.waitForTimeout(250); await settle(page); };
+const contrastOf = (page, selector, property) => page.locator(selector).first().evaluate((element, property) => window.regress.contrast(getComputedStyle(element)[property], element), property);
+const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1] ?? null;
+
+// ---------- Ward guide with marks (EN) ----------
+{
+  const { app, page, t, errors } = await launch("en", { "ward.md": ward });
+  try {
+    await seed(page, t);
+    await openFold(page, t);
+    await helpers(page);
+    // F01: the sidebar's fold block stays in the sidebar's flow; only margin riders are absolute.
+    const rails = await page.evaluate(() => [...document.querySelectorAll(".fold-rail")].filter(rail => !rail.closest(".fold-document")).map(rail => getComputedStyle(rail).position));
+    gate(rails.length > 0 && rails.every(position => position === "static"), `F01 ward: sidebar fold blocks position ${rails.join(",") || "none"}`);
+    await barChecks(page, "en");
+
+    // F09: the line focus ring reaches 3:1 on paper (light, then dark below).
+    const ring = async subject => {
+      await keyStop(page, "3", "key");
+      await page.locator(".fold-document").focus();
+      await page.keyboard.press("ArrowDown");
+      const shadow = await page.evaluate(() => document.activeElement.matches(".fold-unit:focus-visible") ? getComputedStyle(document.activeElement).boxShadow : null);
+      const ratio = shadow && await page.evaluate(colour => window.regress.contrast(colour, document.activeElement), ringColour(shadow));
+      gate(ratio >= 3, `F09 ${subject}: line focus ring ${shadow} = ${ratio?.toFixed(2)}:1 on paper`);
+      // F18: the flag glyph (a pin the reader did not set) on paper.
+      const flag = await page.evaluate(() => {
+        const probe = Object.assign(document.createElement("span"), { className: "fold-flag", textContent: "⚑" });
+        document.activeElement.append(probe);
+        const ratio = window.regress.contrast(getComputedStyle(probe).color, probe);
+        probe.remove();
+        return ratio;
+      });
+      gate(flag >= 3, `F18 ${subject}: flag glyph ${flag.toFixed(2)}:1 on paper`);
+    };
+    // The audit's light paper (#fffcf0), where the old ring and flag fell short.
+    await theme(page, t, "omarchy-light");
+    await ring("en-light");
+
+    // R3: raw table rows are the author's words and carry the source ink at every stop that shows them.
+    await keyStop(page, "1", "full");
+    const cells = await page.evaluate(() => [...document.querySelectorAll(".fold-document .fold-unit:not(.fold-off) :is(th, td)")].filter(cell => cell.getClientRects().length)
+      .map(cell => { for (let node = cell; node && !node.classList.contains("fold-unit"); node = node.parentElement) if (getComputedStyle(node).textDecorationLine.includes("underline")) return true; return false; }));
+    gate(cells.length > 0 && cells.every(Boolean), `R3 ward/full: ${cells.filter(inked => !inked).length} of ${cells.length} table cells without source ink`);
+
+    // F02 + F20: the "Why this line?" card explains the stop the reader is on, and its labels are no headings out of order.
+    await keyStop(page, "3", "key");
+    const line = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
+    await line.focus();
+    await page.keyboard.press("Enter");
+    await page.locator(".fold-peek-open").first().click();
+    const card = page.getByRole("group", { name: t("Why this line?"), exact: true });
+    await expect(card).toBeVisible();
+    await page.evaluate(axe.source);
+    const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
+    gate(order === 0, `F20 ward/key: axe heading-order violations with the card open: ${order}`);
+    for (const [key, name] of [["2", "brief"], ["4", "takeaway"], ["3", "key"]]) {
+      await line.focus();
+      await stop(page, key, name);
+      await page.waitForTimeout(400);
+      const label = (await page.locator(".fold-track .fold-stop[data-current] > span").textContent()).trim();
+      const text = await card.textContent().catch(() => "");
+      gate(text.includes(label), `F02 ward/${name}: the card names the current stop "${label}": ${JSON.stringify(text.slice(0, 120))}`);
+    }
+    await line.focus();
+    for (let press = 0; press < 3 && await page.locator(".fold-peek-card").count(); press++) await page.keyboard.press("Escape");
+
+    // F14: Rayos X lays the source where the line is: first characters on the same y.
+    await keyStop(page, "4", "takeaway");
+    const lensLine = page.locator(".fold-unit:not(.fold-off)", { hasText: "Intravenous" }).first();
+    await lensLine.focus();
+    const box = await lensLine.boundingBox();
+    await page.mouse.move(box.x + 300, box.y + 20);
+    await page.mouse.move(box.x + 320, box.y + 22);
+    await page.keyboard.down("Alt");
+    await page.waitForSelector(".fold-lens-page");
+    const lens = await page.evaluate(() => {
+      const first = element => { const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim()) { const range = document.createRange(); const at = node.data.search(/\S/); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect().y; } return null; };
+      return { lens: first(document.querySelector(".fold-lens-page")), line: first(document.activeElement) };
+    });
+    await page.keyboard.up("Alt");
+    gate(lens.lens !== null && Math.abs(lens.lens - lens.line) <= 1, `F14 ward/takeaway: lens text y ${lens.lens?.toFixed(1)} vs line text y ${lens.line?.toFixed(1)}`);
+
+    // F15b: the Corte divider ends above the bar.
+    await keyStop(page, "3", "key");
+    await page.keyboard.press("c");
+    await page.waitForSelector(".fold-view .glass-compare-line");
+    const cut = await page.evaluate(() => ({ line: document.querySelector(".fold-view .glass-compare-line").getBoundingClientRect().bottom, bar: document.querySelector(".fold-bar").getBoundingClientRect().top }));
+    gate(cut.line <= cut.bar + 0.5, `F15b ward/key: Corte divider bottom ${cut.line.toFixed(1)} vs bar top ${cut.bar.toFixed(1)}`);
+    await page.locator(".fold-document").focus();
+    await page.keyboard.press("c");
+    await settle(page);
+
+    // G3: keyboard Undo on the sent notice gives focus back to the line that was sent.
+    await keyStop(page, "3", "key");
+    const sent = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
+    await sent.focus();
+    await page.keyboard.press("d");
+    const menu = page.getByRole("menu", { name: t("Send line to"), exact: true });
+    await expect(menu).toBeVisible();
+    await menu.locator('[data-fold-target="tray"], [data-fold-target="sheet"], [data-fold-target="page"]').first().click();
+    const undo = page.locator(".fold-sent").getByRole("button", { name: t("撤销"), exact: true });
+    await undo.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".fold-sent")).toHaveCount(0);
+    const back = await page.evaluate(() => document.activeElement?.closest(".fold-unit")?.dataset.line ?? document.activeElement?.tagName);
+    gate(back === String(ASSESSMENT), `G3 ward/key: focus after keyboard Undo on the sent notice: ${back} (line ${ASSESSMENT} was sent)`);
+
+    // Topic: F03 riders of the inert page hidden; G1 a working out-of-fold chip; R4 the fold's "…" reads as added; F05 focus kept.
+    await keyStop(page, "5", "topic");
+    const riders = await page.evaluate(() => [...document.querySelectorAll(".fold-scroller .fold-rail")].map(rail => getComputedStyle(rail).visibility));
+    gate(riders.length > 0 && riders.every(value => value === "hidden"), `F03 ward/topic: margin riders under Topic: ${riders.join(",")}`);
+    const added = await page.evaluate(() => [...document.querySelectorAll(".fold-topic .fold-added")].map(span => [getComputedStyle(span).color, getComputedStyle(span.parentElement).color]));
+    gate(added.length > 0 && added.every(([own, author]) => own !== author), `R4 ward/topic: the fold's "…" ${added.length ? `is ${added[0][0]} beside author text ${added[0][1]}` : "is not marked as added"}`);
+    const sourceInk = await page.locator(".fold-topic-line .fold-source").evaluateAll(spans => spans.map(span => getComputedStyle(span).textDecorationLine));
+    gate(sourceInk.length > 0 && sourceInk.every(line => line.includes("underline")), "R3 ward/topic: author words keep source ink");
+    const chip = page.locator(".fold-topic .fold-out");
+    const chipText = await chip.textContent().catch(() => null), n = Number(/\d+/.exec(chipText ?? "")?.[0] ?? 0);
+    gate(n > 0 && chipText === t("Out of fold · {{n}}", { n }), `G1 ward/topic: Topic shows ${JSON.stringify(chipText)}`);
+    // F05: a click on the Topic background keeps the keys working.
+    const topic = await page.locator(".fold-topic").boundingBox();
+    await page.mouse.click(topic.x + topic.width - 12, topic.y + topic.height - 140);
+    await page.waitForTimeout(50);
+    const focus = await page.evaluate(() => document.activeElement.tagName);
+    gate(focus !== "BODY", `F05 ward/topic: focus after a click on the Topic background: ${focus}`);
+    // The chip sits in the Topic head, before the cards: the keyboard reaches it going back from them.
+    let reached = false;
+    for (let press = 0; press < 12 && !reached; press++) { await page.keyboard.press("Shift+Tab"); reached = await page.evaluate(() => document.activeElement.matches(".fold-topic .fold-out")); }
+    gate(reached, "G1 ward/topic: the keyboard reaches the out-of-fold chip");
+    if (reached) {
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".fold-view")).not.toHaveAttribute("data-stop", "topic");
+      await atRest(page);
+      const landed = await page.evaluate(() => { const unit = document.activeElement.closest(".fold-unit"), box = unit?.getBoundingClientRect(), bar = document.querySelector(".fold-bar").getBoundingClientRect(); return unit ? { line: unit.dataset.line, top: box.top, bottom: box.bottom, bar: bar.top } : null; });
+      gate(landed && landed.top >= 0 && landed.bottom <= landed.bar + 0.5, `G1 ward/topic: Enter on the chip lands focus on a line in view above the bar: ${JSON.stringify(landed)}`);
+    }
+    // F05 at Full: a click in the page margin keeps the keys working.
+    await keyStop(page, "1", "full");
+    const scroller = await page.locator(".fold-scroller").boundingBox();
+    await page.mouse.click(scroller.x + 40, scroller.y + scroller.height / 2);
+    await page.waitForTimeout(50);
+    await page.keyboard.press("2");
+    await settle(page);
+    gate(await page.locator(".fold-view").getAttribute("data-stop") === "brief", `F05 ward/full: "2" after a click in the page margin moves to Brief (stop now ${await page.locator(".fold-view").getAttribute("data-stop")})`);
+
+    await theme(page, t, "omarchy-dark");
+    await helpers(page);
+    await ring("en-dark");
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    sectionFailure("ward", error);
+  } finally {
+    await app.close();
+  }
+}
+
+// ---------- A long note (EN): keyboard walk and Topic round trip ----------
+{
+  const { app, page, t, errors } = await launch("en", { "long.md": long });
+  try {
+    await learning(page, t);
+    await openFold(page, t);
+    // F04: line focus never sits under the floating bar; the peek opens in view.
+    await keyStop(page, "1", "full");
+    await page.locator(".fold-document").focus();
+    let worst = -Infinity, at = null;
+    for (let press = 0; press < 30; press++) {
+      await page.keyboard.press("ArrowDown");
+      await page.waitForTimeout(30);
+      const hidden = await page.evaluate(() => document.activeElement.getBoundingClientRect().bottom - document.querySelector(".fold-bar").getBoundingClientRect().top);
+      if (hidden > worst) { worst = hidden; at = await page.evaluate(() => document.activeElement.dataset.line); }
+    }
+    gate(worst <= 0.5, `F04 long/full: after ArrowDown x30 the focused line reaches ${worst.toFixed(1)} px under the bar top (worst at line ${at})`);
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(".fold-peek-card");
+    await atRest(page);
+    const peek = await page.evaluate(() => ({ bottom: document.querySelector(".fold-peek-card").getBoundingClientRect().bottom, bar: document.querySelector(".fold-bar").getBoundingClientRect().top }));
+    gate(peek.bottom <= peek.bar + 0.5, `F04 long/full: the peek ends at ${peek.bottom.toFixed(1)} vs bar top ${peek.bar.toFixed(1)}`);
+    await page.keyboard.press("Escape");
+
+    // F10: Key (and Takeaway) to Topic and back keeps the reading line.
+    for (const [key, name] of [["3", "key"], ["4", "takeaway"]]) {
+      await keyStop(page, key, name);
+      await page.locator(".fold-scroller").evaluate(scroller => { scroller.scrollTop = scroller.scrollHeight / 2; });
+      await atRest(page);
+      const before = await onScreen(page);
+      await keyStop(page, "5", "topic");
+      await keyStop(page, key, name);
+      await atRest(page);
+      const held = steadiest(before, await onScreen(page));
+      gate(held && held.shift <= ANCHOR_SHIFT, `F10 long/${name}-topic-${name}: reading line ${held ? `${held.line} moved ${held.shift.toFixed(2)} px` : "lost"}`);
+    }
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    sectionFailure("long", error);
+  } finally {
+    await app.close();
+  }
+}
+
+// ---------- The 10k-word chapter (EN): R9 stop switches keep the reading line ----------
+{
+  const { app, page, t, errors } = await launch("en", { "chapter.md": chapter });
+  try {
+    await learning(page, t);
+    await openFold(page, t);
+    const total = chapter.split("\n").length;
+    for (const share of [0.2, 0.4]) {
+      await keyStop(page, "1", "full");
+      await page.locator(".fold-scroller").evaluate((scroller, from) => {
+        const start = [...scroller.querySelectorAll(".fold-unit")].find(unit => Number(unit.dataset.line) >= from);
+        scroller.scrollTop += start.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 120;
+      }, Math.ceil(total * share));
+      await atRest(page);
+      for (const [key, name] of [["2", "brief"], ["3", "key"], ["4", "takeaway"], ["3", "key"], ["2", "brief"], ["1", "full"]]) {
+        const before = await onScreen(page);
+        await page.locator(".fold-document").focus();
+        await stop(page, key, name);
+        await atRest(page);
+        const held = steadiest(before, await onScreen(page));
+        gate(held && held.shift <= ANCHOR_SHIFT, `R9 chapter@${share}/to-${name}: reading line ${held ? `${held.line} moved ${held.shift.toFixed(2)} px` : "lost"}`);
+      }
+    }
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    sectionFailure("chapter", error);
+  } finally {
+    await app.close();
+  }
+}
+
+// ---------- Spanish: the longer labels keep the bar clear of the status bar ----------
+{
+  const { app, page, t, errors } = await launch("es", { "hipertermia.md": crisis });
+  try {
+    await learning(page, t);
+    await openFold(page, t);
+    await barChecks(page, "es");
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    sectionFailure("es", error);
+  } finally {
+    await app.close();
+  }
+}
+
+console.log(`${NAME}: wall ${((performance.now() - started) / 1000).toFixed(1)} s`);
+assert.deepEqual(failures, [], `${failures.length} regression gate(s) failed`);
+console.log(`${NAME}: ok`);

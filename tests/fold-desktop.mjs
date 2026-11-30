@@ -109,7 +109,7 @@ async function grade(file) {
 }
 // Every shot is graded; a drift keeps its actual image under test-results/fold-drift/<baselines folder>/ and the
 // run fails once at exit, so one run reports (and CI uploads) every drifted shot, not only the first.
-const drifts = [], driftRoot = fileURLToPath(new URL("../test-results/fold-drift/", import.meta.url));
+const drifts = [], driftRoot = process.env.OMARKIE_QA_DIR ? path.resolve(process.env.OMARKIE_QA_DIR, "fold-drift") : fileURLToPath(new URL("../test-results/fold-drift/", import.meta.url));
 export async function checkShot(shot, baselines, name) {
   const expected = path.join(baselines, `${name}.png`);
   if (process.env.OMARKIE_UPDATE_BASELINES === "1") { await mkdir(baselines, { recursive: true }); await copyFile(shot, expected); return; }

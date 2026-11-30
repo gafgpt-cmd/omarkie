@@ -77,37 +77,41 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
           if (current.moved) release(value); else pick(Math.round(value));
         }}
         onLostPointerCapture={() => { if (drag.current?.moved) release(drag.current.value); drag.current = null; }}>
-        {STOPS.map((stop, i) => <span key={stop} data-stop={stop} className="fold-stop" aria-hidden="true" data-current={i === index || undefined}>
+        {STOPS.map((stop, i) => <span key={stop} data-stop={stop} className="fold-stop" aria-hidden="true" data-current={i === index || undefined} title={`${stopLabel(i)} · ${i + 1}`}>
           <span>{stopLabel(i)}</span><small>{percents[i]}%</small>
           {!!ticks?.[i]?.total && <small className="fold-ticks">{ticks[i].shown}/{ticks[i].total}</small>}
         </span>)}
         <span className="fold-gap" aria-hidden="true" />
         <span data-stop="estudio" className="fold-stop fold-estudio" aria-hidden="true" data-current={isStudy || undefined} data-unavailable={!study.available || undefined}
-          title={study.available ? undefined : study.reason}>
+          title={`${study.available ? labelOf("estudio") : study.reason} · 6`}>
           <span>{labelOf("estudio")}</span>{!study.available ? <small>{t("off")}</small> : study.total > 0 ? <small className="fold-ticks">{study.shown}/{study.total}</small> : <small>6</small>}
         </span>
       </div>
       <span className="fold-gap" aria-hidden="true" />
-      {player && <>{player}<span className="fold-gap" aria-hidden="true" /></>}
-      <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy} title={t("Compare with Full · C")} onClick={toggleCut}>
+      <span className="fold-player-slot" data-empty={!player || undefined} aria-hidden={!player || undefined}>
+        {player || <button type="button" className="fold-stop fold-play fold-listen" tabIndex={-1}><span aria-hidden="true">▶</span></button>}
+      </span><span className="fold-gap" aria-hidden="true" />
+      <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy || index === 0 || index === STOPS.length - 1} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
       </button>
       <button type="button" className="fold-stop fold-cut-toggle fold-growth-toggle" aria-pressed={growing} disabled={disabled || edition || isStudy} aria-label={t("How it grew")} title={t("How it grew · T")} onClick={toggleGrowth}>
         <svg className="fold-growth-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2" /></svg>
-        <span>{t("How it grew")}</span><small aria-hidden="true">T</small>
+        <span>{t("Growth")}</span><small aria-hidden="true">T</small>
       </button>
       <span className="fold-gap" aria-hidden="true" />
       <button type="button" className="fold-stop fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
-        <span>{t("New edition")}</span><small aria-hidden="true">E</small>
+        <span>{t("Edition")}</span><small aria-hidden="true">E</small>
       </button>
-      {exportFold && <button type="button" className="fold-stop fold-export" disabled={exportFold.disabled}
-        aria-label={t("Export {{level}} as Markdown", { level: label })} title={t("Export {{level}} as Markdown", { level: label })} onClick={exportFold.run}>
+      {exportFold && <button type="button" className="fold-stop fold-export" aria-disabled={exportFold.disabled || undefined}
+        aria-label={t("Export {{level}} as Markdown", { level: label })} title={`${t("Export {{level}} as Markdown", { level: label })} · Enter`} onClick={() => { if (!exportFold.disabled) exportFold.run(); }}>
         <Download size={16} aria-hidden="true" />
       </button>}
-      {exportSlides && <button type="button" className="fold-stop fold-export" disabled={exportSlides.disabled}
-        aria-label={t("Export {{level}} as Marp slides", { level: label })} title={t("Export {{level}} as Marp slides", { level: label })} onClick={exportSlides.run}>
+      <button type="button" className="fold-stop fold-export" data-unavailable={!exportSlides || undefined}
+        aria-disabled={!exportSlides || exportSlides.disabled || undefined}
+        aria-label={t("Export {{level}} as Marp slides", { level: label })} title={`${t("Export {{level}} as Marp slides", { level: label })} · Enter`}
+        onClick={() => { if (exportSlides && !exportSlides.disabled) exportSlides.run(); }}>
         <Presentation size={16} aria-hidden="true" />
-      </button>}
+      </button>
       {recall && <><span className="fold-gap" aria-hidden="true" />{recall}</>}
       {patient && <><span className="fold-gap" aria-hidden="true" />{patient}</>}
     </div>

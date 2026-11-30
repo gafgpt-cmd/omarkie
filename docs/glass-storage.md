@@ -1,6 +1,6 @@
 # Glass storage
 
-Glass lives beside a vault, never inside its notes. The first glass change may add one hidden folder; merely opening a vault adds nothing. Notes, attachments, `.obsidian/` and their timestamps stay untouched. Deleting `.omarkie/` restores the folder exactly.
+Glass lives beside a vault, never inside its notes. The first glass change may add one hidden folder; opening a vault or switching Glass on adds nothing. Notes, attachments, `.obsidian/` and their timestamps stay untouched. Deleting `.omarkie/` restores the folder exactly.
 
 ## Layout
 
@@ -53,7 +53,7 @@ The vault id in `settings.json` identifies the vault if its path changes. Outsid
 - In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`.
 - Drag the top grip to move. Drag a right or bottom edge to resize.
 - Pick a colour, fold to a dot, or delete. Open the pencil-case trash to undo.
-- On a focused note: `Enter` edits, `F` folds, `Delete` trashes, `Esc` exits editing.
+- On a focused note: arrows nudge, `Enter` edits, `F` folds, `Delete` trashes, `Esc` exits editing.
 
 ## Scale, new editions, timelines and access
 
@@ -84,7 +84,9 @@ A glass image is a photo magnet: it anchors to one paragraph like a sticky note 
 ## Pen, highlighter and eraser
 
 - In Learning mode, press `G`, then Pen (`P`), Highlighter (`H`) or Eraser (`E`).
-- Pen: three widths, three colours. Highlighter: chisel nib, translucent, multiplies under the text. Eraser: bite (partial) or whole stroke. Undo/redo per stroke in the pencil case; one bite is one undo step.
+- Pen: width and colour popover above the active pen, with round colour swatches. Highlighter: chisel nib, translucent, multiplies under the text. Eraser: bite (partial) or whole stroke.
+- Undo/redo: one stack for all Glass changes. Each stroke or eraser bite is one step.
+- Pencil case: one Tab stop; arrow keys move between tools.
 - A stroke splits per element box (paragraph, list item, table cell, formula, code block) and each part stays glued to its box through edits, reflow and scrolling. Margin doodles anchor to the nearest element.
 - Pressure widens the nib. With a stylus present, fingers and palms leave no marks; a mouse works too.
 - The page is never written; strokes live in the glass journal.

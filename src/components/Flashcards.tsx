@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cardsPerNote, dueCards, freshImports, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
+import { cardsPerNote, dueCards, freshImports, plainHighlights, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
 import type { RecallRating } from "../flashcard-schedule";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
@@ -70,7 +70,16 @@ export default function Flashcards({ id, content, panel, close }: {
     return () => { current = false; };
   }, [id, panel, store]);
 
-  useEffect(() => { region.current?.focus(); }, []);
+  // The panel takes focus on open and gives it back to its opener on close.
+  useLayoutEffect(() => {
+    const element = region.current, opener = document.activeElement;
+    element?.focus();
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !element?.contains(now)) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
 
@@ -126,8 +135,8 @@ export default function Flashcards({ id, content, panel, close }: {
         {card ? <>
           <article className="recall-card" aria-live="polite">
             <small>{[card.document, ...(card.anchor?.headings ?? [])].join(" › ")}</small>
-            <p>{card.front}</p>
-            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{card.back}</p></div>}
+            <p>{plainHighlights(card.front)}</p>
+            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{plainHighlights(card.back)}</p></div>}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
             {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy}
@@ -162,7 +171,7 @@ export default function Flashcards({ id, content, panel, close }: {
           <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button></div>
       </form> : !loading && entries && <>
         <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: cards.length, limit: cardsPerNote })}</p>
-        {cards.length > 0 && <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>}
+        {cards.length > 0 && <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{plainHighlights(item.front)}</summary><p>{plainHighlights(item.back)}</p></details></li>)}</ul>}
         {cards.length >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         <div className="dialog-actions">
           <button type="button" disabled={busy || cards.length >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>

@@ -23,7 +23,7 @@ function* pages(prefix, rows) {
   if (page.length) yield prefix + page.join("\n").trimEnd();
 }
 
-export function marpSlides(markdown, title, by) {
+export function marpSlides(markdown, title, by, label = key => key) {
   const tokens = parser.parse(markdown, {});
   const lines = markdown.split(/\r\n?|\n/);
   const slides = [];
@@ -83,6 +83,6 @@ export function marpSlides(markdown, title, by) {
   }
   if (!covered) cover();
   flush();
-  const footer = by === "model" ? "\nfooter: 'AI · Estudio'" : "";
+  const footer = by === "model" ? `\nfooter: '${label("AI")} · ${label("Estudio")}'` : "";
   return `---\nmarp: true\nsize: 16:9\npaginate: true${footer}\n---\n\n${slides.join("\n\n---\n\n")}\n`;
 }

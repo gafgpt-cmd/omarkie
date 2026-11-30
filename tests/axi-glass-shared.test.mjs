@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -27,10 +27,14 @@ async function run(cwd, ...args) {
 test("glass shared reads and sets the shared layer of a closed vault", async () => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-axi-shared-")));
   roots.push(root);
-  const state = path.join(root, ".omarkie", "glass", "vault.json");
+  let state = path.join(root, ".omarkie", "glass", "vault.json");
   const saved = async () => JSON.parse(await readFile(state, "utf8"));
   assert.deepEqual(await run(root, "glass", "shared"), { vault: root, shared: "off", state });
-  assert.deepEqual(await run(root, "glass", "shared", "--on"), { vault: root, shared: "on", state });
+  const switched = await run(root, "glass", "shared", "--on");
+  state = switched.state;
+  assert.notEqual(state, path.join(root, ".omarkie", "glass", "vault.json"));
+  assert.deepEqual(switched, { vault: root, shared: "on", state });
+  await assert.rejects(stat(path.join(root, ".omarkie")), error => error.code === "ENOENT");
   assert.equal((await saved()).shared, true);
   assert.deepEqual(await run(root, "glass", "shared", "--vault", root), { vault: root, shared: "on", state });
   // The shared layer is its own switch: the reader's own glass stays as it was.
@@ -41,7 +45,9 @@ test("glass shared reads and sets the shared layer of a closed vault", async () 
   assert.equal(conflict.exit, 2);
   assert.match(conflict.error, /--on or --off/);
   // Every other glass verb that names a note still requires it.
-  const missing = await run(root, "glass", "list");
-  assert.equal(missing.exit, 2);
-  assert.match(missing.error, /--note is required/);
+  for (const action of ["list", "history", "undo", "redo"]) {
+    const missing = await run(root, "glass", action);
+    assert.equal(missing.exit, 2);
+    assert.match(missing.error, /--note is required/);
+  }
 });

@@ -3,7 +3,8 @@ import { ClipboardCopy, Inbox, Layers, StickyNote } from "lucide-react";
 import { t } from "../../i18n";
 import type { FoldTarget } from "./drag";
 
-export interface FoldNotice { message: string; error?: boolean; undo?(): Promise<void>; show?(): void }
+// `from`: the fold line a sent notice came from; focus returns there when the notice goes.
+export interface FoldNotice { message: string; error?: boolean; undo?(): Promise<void>; show?(): void; from?: HTMLElement }
 
 // The keyboard way to drag a line out (D on a line): the same targets the drag reaches, plus the clipboard.
 export function FoldSendMenu({ x, y, targets, pick, copy, close }: {

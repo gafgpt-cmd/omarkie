@@ -193,6 +193,9 @@ export class FoldEngine {
   // Off-screen units the band reached, by distance from the viewport, waiting for their layout frame.
   private arriving = new Map<FoldUnitView, number>();
   private arrivals: (() => void) | null = null;
+  private steadyAnchor?: FoldUnitView;
+  private steadyTop?: number;
+  private resetSteady = () => { this.steadyAnchor = undefined; this.steadyTop = undefined; };
   private sources = new Map<FoldUnitView, string>();
   private cutX = 0;
   private cuts = new Map<FoldUnitView, CutGeometry>();
@@ -201,7 +204,7 @@ export class FoldEngine {
     this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     for (const unit of this.units) this.byRoot.set(unit.root, unit);
-    this.observer = new IntersectionObserver(entries => {
+    this.observer = new IntersectionObserver(entries => this.steady(() => {
       for (const entry of entries) {
         const unit = this.byRoot.get(entry.target);
         if (!unit) continue;
@@ -212,8 +215,9 @@ export class FoldEngine {
         if (gap <= screen / 4) this.arrive(unit); else this.arriving.set(unit, gap);
       }
       if (this.arriving.size && !this.arrivals) this.arrivals = nextFrame(this.layArrivals);
-    }, { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
+    }), { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
     for (const unit of this.units) this.observer.observe(unit.root);
+    for (const event of ["wheel", "pointerdown", "keydown"]) scroller.addEventListener(event, this.resetSteady, { passive: true });
   }
 
   private arrive(unit: FoldUnitView) {
@@ -226,14 +230,31 @@ export class FoldEngine {
   private layArrivals = () => {
     this.arrivals = null;
     const start = performance.now();
-    for (const [unit] of [...this.arriving].sort((a, b) => a[1] - b[1])) {
-      if (performance.now() - start > ARRIVE_MS) break;
-      this.arriving.delete(unit);
-      this.arrive(unit);
-      void unit.root.offsetHeight;
-    }
+    this.steady(() => {
+      for (const [unit] of [...this.arriving].sort((a, b) => a[1] - b[1])) {
+        if (performance.now() - start > ARRIVE_MS) break;
+        this.arriving.delete(unit);
+        this.arrive(unit);
+        void unit.root.offsetHeight;
+      }
+    });
     if (this.arriving.size) this.arrivals = nextFrame(this.layArrivals);
   };
+
+  // Keep the committed y, not a sum of batch deltas: native anchoring can settle between observer callbacks.
+  private steady(change: () => void) {
+    const held = this.steadyAnchor, box = held?.root.getBoundingClientRect(), frame = this.scroller.getBoundingClientRect();
+    // An arriving heading can become the first visible unit without replacing the line being read.
+    const anchor = held && box && box.height > 0 && box.bottom > frame.top && box.top < frame.bottom
+      ? held : this.anchor(this.near(), unit => this.stopOf(unit), unit => this.stopOf(unit));
+    if (anchor !== this.steadyAnchor) {
+      this.steadyAnchor = anchor;
+      this.steadyTop = anchor?.root.getBoundingClientRect().top;
+    }
+    change();
+    if (anchor && this.steadyTop !== undefined)
+      this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - this.steadyTop;
+  }
 
   stopOf(unit: FoldUnitView) { return this.overrides.get(unit) ?? this.stop; }
 
@@ -270,17 +291,31 @@ export class FoldEngine {
     });
   }
 
-  // The first unit at the viewport top that both layouts show; its top stays put across a commit.
-  private anchor(units: FoldUnitView[], from: (unit: FoldUnitView) => number, to: (unit: FoldUnitView) => number) {
-    const top = this.scroller.getBoundingClientRect().top;
-    return units.find(unit => shows(unit.present, from(unit)) && shows(unit.present, to(unit)) && unit.root.getBoundingClientRect().bottom > top);
+  // The unit under the reading line that both layouts show; its top stays put across a commit. The first one starting on
+  // screen, so what the reader sees holds still: one crossing the viewport top can shrink out of view and drag the page.
+  // Only when no such unit starts on screen (one fills it) does the crossing one hold; a single unit changing (`only`) holds
+  // itself, as everything above it stays.
+  private anchor(units: FoldUnitView[], from: (unit: FoldUnitView) => number, to: (unit: FoldUnitView) => number, only?: FoldUnitView) {
+    const { top, bottom } = this.scroller.getBoundingClientRect();
+    let crossing: FoldUnitView | undefined;
+    for (const unit of units) {
+      if (!shows(unit.present, from(unit)) || !shows(unit.present, to(unit))) continue;
+      const rect = unit.root.getBoundingClientRect();
+      if (rect.bottom <= top) continue;
+      if (unit === only || rect.top >= top - 0.5) return rect.top < bottom ? unit : crossing ?? unit;
+      crossing ??= unit;
+    }
+    return crossing;
   }
 
   private pieces(units: FoldUnitView[]) {
     const elements: HTMLElement[] = [];
+    // Few long paragraphs can contain thousands of words while staying below the unit cutoff.
+    // Bound the actual FLIP targets as well; both layouts use these same source units.
+    const words = this.wordMorph && units.reduce((count, unit) => count + (unit.kind === "words" ? unit.tokens.length : 1), 0) <= WORD_MORPH_LIMIT;
     for (const unit of units) {
       if (unit.root.classList.contains("fold-off")) continue;
-      if (unit.kind === "words" && this.wordMorph) {
+      if (unit.kind === "words" && words) {
         for (const token of unit.tokens) { if (!token.classList.contains("fold-off")) elements.push(token); }
         if (this.peek && unit.root.contains(this.peek)) elements.push(this.peek);
         elements.push(...unit.root.querySelectorAll<HTMLElement>(".fold-rider"));
@@ -325,12 +360,16 @@ export class FoldEngine {
     else if (stop === this.stop && !this.overrides.size) return;
     const near = only ? [only] : this.near(), before = glide ? this.measure(this.pieces(near)) : null;
     const next = (unit: FoldUnitView) => only ? (unit === only ? stop : this.stopOf(unit)) : stop;
-    const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next), anchorTop = anchor?.root.getBoundingClientRect().top;
+    const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next, only), anchorTop = anchor?.root.getBoundingClientRect().top;
     let origins;
     if (only) { this.overrides.set(only, stop); origins = this.commit(stop, [only]); }
     else { this.overrides.clear(); this.stop = stop; this.value = stop; origins = this.commit(stop); }
-    if (anchor && anchorTop !== undefined && anchor !== only) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
-    if (before) this.glide(before, this.pieces(near), origins);
+    if (anchor !== only) this.hold(anchor, anchorTop);
+    if (before) {
+      // Animation setup gets its own pre-paint task, as reflow does, rather than extending the stop commit.
+      const cancel = nextFrame(() => this.land());
+      this.landing = () => { cancel(); this.glide(before, this.pieces(near), origins); };
+    }
   }
 
   // A continuous slider value: survivors sit part way between the two stops, dropped words fade.
@@ -373,7 +412,7 @@ export class FoldEngine {
     this.endSegment();
     this.stop = target; this.value = target;
     const origins = this.commit(target);
-    if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
+    this.hold(anchor, anchorTop);
     this.glide(before, this.pieces(near), origins);
     return target;
   }
@@ -382,11 +421,24 @@ export class FoldEngine {
     const anchor = this.anchor(this.near(), unit => this.stopOf(unit), () => stop), top = anchor?.root.getBoundingClientRect().top;
     this.overrides.clear(); this.stop = stop;
     this.commit(stop);
-    if (anchor && top !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
+    this.hold(anchor, top);
+  }
+
+  // Put the anchor back at its top after a commit. Units the new scroll brings near lay out now, not a frame later, when
+  // their placeholder height turning real would move the anchor under the reader's eyes; then the anchor is set again.
+  private hold(anchor: FoldUnitView | undefined, top: number | undefined) {
+    this.steadyAnchor = anchor; this.steadyTop = top;
+    if (!anchor || top === undefined) return;
+    this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
+    for (const unit of this.near()) unit.root.classList.add("fold-near");
+    const moved = anchor.root.getBoundingClientRect().top - top;
+    const target = Math.max(0, Math.min(this.scroller.scrollTop + moved, this.scroller.scrollHeight - this.scroller.clientHeight));
+    this.scroller.scrollTop = target;
   }
 
   // Land on a stop with one unit's top at a viewport y: a Topic card opens its section where the card was.
   reveal(stop: number, elementId: string, top: number) {
+    this.resetSteady();
     this.jump(stop);
     const from = this.units.findIndex(unit => unit.unit.elementId === elementId);
     const target = from < 0 ? undefined : this.units.slice(from).find(unit => !unit.root.classList.contains("fold-off"));
@@ -438,6 +490,7 @@ export class FoldEngine {
   // Put that line's unit `offset` px below the viewport top. Units never painted sit at their placeholder
   // height (content-visibility), so everything above the target lays out once first; the observer trims it after.
   scrollToLine(line: number, offset = 0) {
+    this.resetSteady();
     const target = this.unitAtLine(line);
     if (!target) return target;
     for (const unit of this.units) { unit.root.classList.add("fold-near"); if (unit === target) break; }
@@ -449,6 +502,7 @@ export class FoldEngine {
   // The glide reads the new layout in the next frame, before it paints: the change commits in a short task of its own.
   reflow(change: () => void) {
     this.endSegment();
+    this.resetSteady();
     const near = this.near(), before = this.measure(this.pieces(near));
     change();
     const cancel = nextFrame(() => this.land());
@@ -522,7 +576,10 @@ export class FoldEngine {
     for (let i = 0; i < blocks.length; i++) blocks[i].style.setProperty("--cut-local", `${x - lefts[i]}px`);
   }
 
-  dispose() { this.endSegment(); this.observer.disconnect(); this.arrivals?.(); }
+  dispose() {
+    this.endSegment(); this.observer.disconnect(); this.arrivals?.();
+    for (const event of ["wheel", "pointerdown", "keydown"]) this.scroller.removeEventListener(event, this.resetSteady);
+  }
 }
 
 // Mark what `stop` drops from a unit laid out at Full. Table rows go one by one; any other changed raw block goes whole.
