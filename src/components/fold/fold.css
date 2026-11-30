@@ -401,6 +401,8 @@
 .fold-export, .fold-listen { place-items: center; }
 .fold-export:disabled { opacity: 0.55; cursor: default; }
 .fold-player-slot { display: flex; min-width: 36px; }
+.fold-listen, .fold-player-slot:not(:has(.fold-listen))::after { inline-size: 36px; }
+.fold-player-slot:not(:has(.fold-listen))::after { content: ""; }
 .fold-export[data-unavailable] { opacity: 0.55; cursor: default; }
 .fold-play[data-playing] { color: var(--accent); }
 .fold-bar[data-disabled] .fold-track { cursor: default; opacity: 0.45; }
