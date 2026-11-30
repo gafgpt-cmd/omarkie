@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -12,6 +12,7 @@ import type { StudySnapshot } from "../study-canvas";
 import LeechRescue from "../LeechRescue";
 import { Bolt } from "./Bolt";
 import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume, type EstudioCaseRun } from "./estudio-case";
+import { useEstudioDensity } from "./estudio-density";
 import { estudioCard, estudioCases, estudioExam, type EstudioAnchor } from "./estudio-study";
 import type { FoldMark } from "./fold-marks";
 import type { Personal } from "./personal";
@@ -181,7 +182,7 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
         setOpened(open ? null : id);
         if (!open && first) seekSource(projection.sources.get(first)!.line);
       }}>
-      {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+      <span className="fold-estudio-fact-text">{children}</span>{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
       {supported && <span className="fold-estudio-supported" aria-hidden="true" title={supported}>✓</span>}
       {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
@@ -233,13 +234,13 @@ function CasePlayer({ graph, run, update }: {
   </section>;
 }
 
-function Flow({ flow, index, available, run, update }: {
-  flow: EstudioSheet["flujo"][number]; index: number; available: boolean; run: EstudioCaseRun | null;
-  update(run: EstudioCaseRun | null): void;
+function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, update }: {
+  flow: EstudioSheet["flujo"][number]; index: number; from?: number; to?: number;
+  available: boolean; run: EstudioCaseRun | null; update(run: EstudioCaseRun | null): void;
 }) {
   const { projection } = useContext(Controls)!;
-  const graph = useMemo(() => available ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
-    [available, flow, projection.sources]);
+  const graph = useMemo(() => available && from === 0 ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
+    [available, flow, from, projection.sources]);
   const start = useRef<HTMLButtonElement>(null), wasPlaying = useRef(false);
   const diagram = useRef<SVGSVGElement>(null), arrow = useId();
   const { routes, outgoing } = useMemo(() => {
@@ -252,6 +253,7 @@ function Flow({ flow, index, available, run, update }: {
     }
     return { routes, outgoing };
   }, [flow]);
+  const visibleRoutes = useMemo(() => routes.filter(edge => edge.from >= from && edge.from < to && edge.to >= from && edge.to < to), [routes, from, to]);
   const playing = !!graph && run?.flow === index && run.version === graph.version;
   useLayoutEffect(() => {
     if (wasPlaying.current && !playing && !run) start.current?.focus();
@@ -259,7 +261,7 @@ function Flow({ flow, index, available, run, update }: {
   }, [playing, run]);
   useLayoutEffect(() => {
     const svg = diagram.current;
-    if (!svg || !routes.length) return;
+    if (!svg || !visibleRoutes.length) return;
     const list = svg.previousElementSibling!;
     const steps = [...list.querySelectorAll<HTMLElement>(".fold-estudio-step .fold-estudio-trigger")];
     const links = svg.querySelectorAll<SVGPathElement>("path[data-edge]");
@@ -269,10 +271,10 @@ function Flow({ flow, index, available, run, update }: {
         const { top, height } = step.getBoundingClientRect();
         return top - bounds.top + height / 2;
       });
-      routes.forEach(({ from, to }, index) => {
+      visibleRoutes.forEach((edge, index) => {
         const x = bounds.width * (0.4 + 0.11 * (index % 5));
-        const loop = from === to ? 4 : 0;
-        links[index].setAttribute("d", `M 0 ${centres[from] - loop} H ${x} V ${centres[to] + loop} H 1`);
+        const loop = edge.from === edge.to ? 4 : 0;
+        links[index].setAttribute("d", `M 0 ${centres[edge.from - from] - loop} H ${x} V ${centres[edge.to - from] + loop} H 1`);
       });
     };
     draw();
@@ -280,7 +282,7 @@ function Flow({ flow, index, available, run, update }: {
     observer.observe(list);
     for (const step of steps) observer.observe(step);
     return () => observer.disconnect();
-  }, [routes, playing]);
+  }, [visibleRoutes, from, playing]);
   const heading = `${t("Flow")} · ${flow.title}`;
   if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
 
@@ -289,25 +291,28 @@ function Flow({ flow, index, available, run, update }: {
       <button ref={start} type="button" onClick={() => update({ flow: index, version: graph.version, at: graph.start })}>{t("Start case")}</button>
     </div>}
     <div className="fold-estudio-diagram">
-      <ol className="fold-estudio-flow">
-        {flow.nodes.map((node, at) => <li key={node.id}>
-          <div className="fold-estudio-step">
-            <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
-          </div>
-          {outgoing.get(at)?.map(edge => {
-            const to = flow.nodes[edge.to];
-            return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${edge.to}`} evidence={[...new Set([...node.evidence, ...to.evidence])]}
-              label={`${node.text} → ${to.text}${edge.label ? ` · ${edge.label}` : ""}`}>
-              <span className="fold-estudio-arrow"><span className="fold-estudio-node" aria-hidden="true">→ {edge.to + 1}</span>{edge.label}</span>
-            </Fact>;
-          })}
-        </li>)}
+      <ol className="fold-estudio-flow" start={from + 1}>
+        {flow.nodes.slice(from, to).map((node, offset) => {
+          const at = from + offset;
+          return <li key={node.id} data-estudio-row>
+            <div className="fold-estudio-step">
+              <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
+            </div>
+            {outgoing.get(at)?.map(edge => {
+              const target = flow.nodes[edge.to];
+              return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${edge.to}`} evidence={[...new Set([...node.evidence, ...target.evidence])]}
+                label={`${node.text} → ${target.text}${edge.label ? ` · ${edge.label}` : ""}`}>
+                <span className="fold-estudio-arrow"><span className="fold-estudio-node" aria-hidden="true">→ {edge.to + 1}</span>{edge.label}</span>
+              </Fact>;
+            })}
+          </li>;
+        })}
       </ol>
       <svg ref={diagram} aria-hidden="true">
         <defs><marker id={arrow} viewBox="0 0 5 6" markerWidth="5" markerHeight="6" refX="5" refY="3" orient="auto">
           <path d="M0 0L5 3L0 6Z" fill="currentColor" />
         </marker></defs>
-        {routes.map(({ from, to }) => <path key={`${from}-${to}`} data-edge={`${from}-${to}`} markerEnd={`url(#${arrow})`} />)}
+        {visibleRoutes.map(({ from, to }) => <path key={`${from}-${to}`} data-edge={`${from}-${to}`} markerEnd={`url(#${arrow})`} />)}
       </svg>
     </div>
   </Block>;
@@ -342,6 +347,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
+  const screens = useEstudioDensity(pane, sheet ?? undefined, wide);
   const checked = sheet?.checks.lines ?? 0, total = checked + (sheet?.checks.dropped.length ?? 0);
   // Back from the editor: the pane at the same y and the cell that jumped focused (a playing case focuses its own step).
   const resume = useRef(resumeCase);
@@ -455,6 +461,73 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   function startExam(mode: "cells" | "cases") {
     setExamIndex(0); setMarkedOnly(false); setRevealed(new Set()); setGrades(new Map()); setExam(mode);
   }
+  const blocks: Array<(start?: number, end?: number) => ReactNode> = [];
+  function rows<T>(items: readonly T[], render: (items: Array<{ item: T; at: number }>, first: boolean) => ReactNode) {
+    if (items.length) blocks.push((start = 0, end = items.length) => render(items.slice(start, end).map((item, index) => ({ item, at: start + index })), start === 0));
+  }
+  if (sheet) {
+    rows(sheet.caso, entries => <Block heading={t("Typical case")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
+      <Fact id={`case-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
+    </li>)}</ul></Block>);
+    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
+      update={run => { setOpened(null); setCaseRun(run); }} />));
+    rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
+      </li>)}</ul></Block></div>);
+    sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
+      </li>)}</ul></Block>));
+    sheet.vs.forEach((table, index) => rows(table.rows, entries => <Block heading={t("{{title}} (vs)", { title: table.title })}>
+      <div className="fold-estudio-table"><table aria-label={table.title}>
+        <thead><tr><th scope="col">{t("Name")}</th>
+          {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{entries.map(({ item: row, at }) => <tr key={at} data-estudio-row>
+          <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
+          {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
+        </tr>)}</tbody>
+      </table></div>
+    </Block>));
+    rows(sheet.numeros, entries => <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
+      <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
+      <tbody>{entries.map(({ item, at }) => {
+        const value = [item.value, item.unit].filter(Boolean).join(" ");
+        return <tr key={at} data-estudio-row><th scope="row"><Fact id={`number-${at}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
+          <td className="fold-estudio-value"><Fact id={`number-${at}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
+          <td><Fact id={`number-${at}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
+      })}</tbody>
+    </table></div></Block>);
+    sheet.mnemonics.forEach((item, index) => rows(item.items, entries => <Block heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>
+      {entries.map(({ item: part, at }) => <li key={at} data-estudio-row>
+        <Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact>
+      </li>)}</ul></Block>));
+    rows(sheet.buzzwords, entries => <Block heading={t("Buzzwords")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
+      <Fact id={`buzz-${at}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
+    </li>)}</ul></Block>);
+    rows([...sheet.gaps, ...sheet.checks.dropped], entries => <Block heading={t("Source gaps")}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        {at < sheet.gaps.length ? <Fact id={`gap-${at}`} evidence={item.evidence}>{sheet.gaps[at].text}</Fact>
+          : <Fact id={`dropped-${at - sheet.gaps.length}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact>}
+      </li>)}</ul></Block>);
+    rows(sheet.cards, (entries, first) => <section className="fold-estudio-block fold-estudio-cards">
+      <h3 tabIndex={-1}>{t("Study cards")} ({sheet.cards.length})</h3>
+      {first && <div className="fold-estudio-card-actions">
+        {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
+          {t("Accept all {{count}}", { count: pending.length })}</button>}
+      </div>}
+      <ul>{entries.map(({ item: card, at }) => {
+        const draft = drafts[at], added = draft && (accepted.has(draft.magnet) || personal.carded.has(draft.magnet));
+        return <li key={at} className="fold-estudio-card" data-estudio-row>
+          <Fact id={`card-${at}`} evidence={card.evidence}><strong>{card.q}</strong> → {card.a}</Fact>
+          {added ? <small tabIndex={-1}>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving || !draft}
+            aria-label={t("Accept card: {{question}}", { question: card.q })}
+            onClick={() => { if (draft) void accept([draft]); }}>{t("Accept")}</button>}
+        </li>;
+      })}</ul>
+    </section>);
+  }
+  const pages = screens ?? [blocks.map((_, block) => ({ block, start: undefined, end: undefined }))];
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
       <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource, sendSource }}>
@@ -527,64 +600,9 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             {doubt.text && <p className="fold-estudio-duda-own"><span>{t("Your words")}:</span> {doubt.text}</p>}
           </li>)}
         </ul></Block>}
-        {sheet && <>
-          <div className="fold-estudio-grid">
-              {sheet.caso.length > 0 && <Block heading={t("Typical case")}><ul>{sheet.caso.map((item, index) => <li key={index}>
-                <Fact id={`case-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
-              </li>)}</ul></Block>}
-              {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} available={!stale && !busy} run={caseRun}
-                update={run => { setOpened(null); setCaseRun(run); }} />)}
-              {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
-                <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
-              </li>)}</ul></Block></div>}
-              {sheet.bloques.map((block, index) => <Block key={index} heading={t(blockTitle[block.kind])}><ul>{block.bullets.map((item, at) => <li key={at}>
-                <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
-              </li>)}</ul></Block>)}
-              {sheet.vs.map((table, index) => <Block key={index} heading={t("{{title}} (vs)", { title: table.title })}><div className="fold-estudio-table"><table aria-label={table.title}>
-                <thead><tr><th scope="col">{t("Name")}</th>
-                  {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
-                <tbody>{table.rows.map((row, at) => <tr key={at}>
-                  <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
-                  {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
-                </tr>)}</tbody>
-              </table></div></Block>)}
-              {sheet.numeros.length > 0 && <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
-                <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
-                <tbody>{sheet.numeros.map((item, index) => {
-                  const value = [item.value, item.unit].filter(Boolean).join(" ");
-                  return <tr key={index}><th scope="row"><Fact id={`number-${index}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
-                    <td className="fold-estudio-value"><Fact id={`number-${index}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
-                    <td><Fact id={`number-${index}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
-                })}</tbody>
-              </table></div></Block>}
-              {sheet.mnemonics.map((item, index) => <Block key={index} heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>
-                {item.items.map((part, at) => <li key={at}><Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact></li>)}
-              </ul></Block>)}
-          {sheet.buzzwords.length > 0 && <Block heading={t("Buzzwords")}><ul>{sheet.buzzwords.map((item, index) => <li key={index}>
-            <Fact id={`buzz-${index}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
-          </li>)}</ul></Block>}
-          {(sheet.gaps.length > 0 || sheet.checks.dropped.length > 0) && <Block heading={t("Source gaps")}><ul>
-            {sheet.gaps.map((item, index) => <li key={`gap-${index}`}><Fact id={`gap-${index}`} evidence={item.evidence}>{item.text}</Fact></li>)}
-            {sheet.checks.dropped.map((item, index) => <li key={`dropped-${index}`}><Fact id={`dropped-${index}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact></li>)}
-          </ul></Block>}
-          {sheet.cards.length > 0 && <section className="fold-estudio-block fold-estudio-cards">
-            <h3 tabIndex={-1}>{t("Study cards")} ({sheet.cards.length})</h3>
-            <div className="fold-estudio-card-actions">
-              {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
-                {t("Accept all {{count}}", { count: pending.length })}</button>}
-            </div>
-            <ul>{sheet.cards.map((card, index) => {
-              const draft = drafts[index], added = draft && (accepted.has(draft.magnet) || personal.carded.has(draft.magnet));
-              return <li key={index} className="fold-estudio-card">
-                <Fact id={`card-${index}`} evidence={card.evidence}><strong>{card.q}</strong> → {card.a}</Fact>
-                {added ? <small tabIndex={-1}>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving || !draft}
-                  aria-label={t("Accept card: {{question}}", { question: card.q })}
-                  onClick={() => { if (draft) void accept([draft]); }}>{t("Accept")}</button>}
-              </li>;
-            })}</ul>
-          </section>}
-          </div>
-        </>}
+        {sheet && pages.map((parts, index) => <div key={index} className="fold-estudio-grid" data-estudio-screen={screens && index + 1}>
+          {parts.map(({ block, start, end }) => <Fragment key={`${block}:${start ?? 0}`}>{blocks[block](start, end)}</Fragment>)}
+        </div>)}
         {check?.cells && <details className="fold-estudio-verify">
           <summary>{t("Verification details")} · {check.cells.length
             ? t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported, unverified: check.cells.length - supported })

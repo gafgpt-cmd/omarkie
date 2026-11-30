@@ -325,15 +325,18 @@ try {
       await cell.press("Escape");
 
       const wide = study.getByRole("button", { name: d.wide, exact: true });
-      const columns = () => study.locator(".fold-estudio-grid > *").evaluateAll(nodes => [...new Set(nodes.filter(node => getComputedStyle(node).columnSpan !== "all")
-        .map(node => Math.round(node.getBoundingClientRect().left)))].sort((a, b) => a - b));
+      const columns = () => study.locator(".fold-estudio-grid").evaluateAll(grids => Math.max(...grids.map(grid => {
+        const lefts = [...grid.children].filter(node => getComputedStyle(node).columnSpan !== "all")
+          .map(node => Math.round(node.getBoundingClientRect().left));
+        return new Set(lefts).size;
+      })));
       const narrow = await columns();
-      assert.equal(narrow.length, 1);
+      assert.equal(narrow, 1);
       await wide.press("Space");
       await expect(wide).toHaveAttribute("aria-pressed", "true");
-      await expect.poll(async () => { const [left, right] = await columns(); return left < right; }).toBe(true);
+      await expect.poll(columns).toBe(2);
+      const columnCount = () => study.locator(".fold-estudio-grid").first().evaluate(node => Number(getComputedStyle(node).columnCount));
       if (language === "en") {
-        const columnCount = () => study.locator(".fold-estudio-grid").evaluate(node => Number(getComputedStyle(node).columnCount));
         await resize(app, page, 1100);
         await expect.poll(columnCount, "UiFoldStudy:D6 a visible sidebar leaves the 1100px viewport too narrow for two columns").toBe(1);
         await page.keyboard.press("Control+Shift+L");
@@ -344,10 +347,16 @@ try {
         await page.keyboard.press("Control+Shift+L");
         await expect.poll(columnCount).toBe(2);
       }
+      if (language === "es") {
+        await study.locator(".fold-estudio-lead .fold-estudio-trigger").press("d");
+        await fold(page, t).getByRole("menuitem", { name: t("Loose scraps"), exact: true }).press("Enter");
+        await expect(page.locator(".study-tray")).toBeVisible();
+        await expect.poll(columnCount, "UiFoldStudy:D6 Estudio with the loose-scraps tray uses one column at 1440px").toBe(1);
+      }
       for (const width of [1440, 720]) {
         if (width === 720) {
           await resize(app, page, width);
-          assert.equal((await columns()).length, 1, "Wide collapses to one column at 720px");
+          await expect.poll(columns, "Wide collapses to one physical column per screen at 720px").toBe(1);
         }
         if (language === "en" || language === "es") {
           const bar = fold(page, t).locator(".fold-bar");
