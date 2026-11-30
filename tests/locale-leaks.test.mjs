@@ -246,14 +246,19 @@ test("Spanish export and shared layers translate only generated labels", async t
     { id: "generated", fields: { kind: "card", card: "ai" } },
     { id: "authored", fields: { kind: "card", card: "ai", title: "AI card" } },
     { id: "label", fields: { kind: "label" } },
+    { id: "prompt", fields: { kind: "card", card: "prompt", question: "How does spacing help?" } },
+    { id: "clip", fields: { kind: "clip", title: "Field notes", text: "Selected source" } },
+    { id: "voice", fields: { kind: "voice", duration: 3 } },
   ];
   window.desktop = { glass: async () => ({ magnets }) };
   const { GlassExport } = await import("../src/components/GlassExport.tsx");
   await render(GlassExport, { note: "fixture.md", close: nothing, pdf: async () => {} });
+  assert.match(element(".glass-export-note").textContent, /la nota y la bóveda no cambian/u);
   const choice = [...document.querySelectorAll(".glass-export-modes label")].find(label => label.textContent === es("速查表"));
   assert.ok(choice);
   await act(() => choice.querySelector("input").click());
-  assert.deepEqual([...document.querySelectorAll(".glass-export-order input")].map(input => input.getAttribute("aria-label")), [es("AI card"), "AI card", es("Label")]);
+  assert.deepEqual([...document.querySelectorAll(".glass-export-order input")].map(input => input.getAttribute("aria-label")),
+    [es("AI card"), "AI card", es("Label"), "How does spacing help?", "Field notes", es("Voice memo")]);
   const { default: Shared } = await import("../src/components/SharedGlassLayer.tsx");
   const surface = document.createElement("section");
   document.body.append(surface);
