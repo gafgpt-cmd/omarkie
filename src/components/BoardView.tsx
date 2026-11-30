@@ -61,17 +61,20 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     const payload = latest.current;
     dirty.current = false;
     setStatus("saving");
+    let failed = false;
     const job = host.glass!({ action: "board", mode: "save", note, magnet, scene: payload }).then(() => {
       if (closed.current) return;
       setStatus(dirty.current ? "ready" : "saved");
       setError("");
     }).catch(error => {
+      failed = true;
       dirty.current = true;
       if (!closed.current) { setStatus("error"); setError((error as Error).message); }
     }).finally(() => { saving.current = null; });
     saving.current = job;
     await job;
-    if (dirty.current && !closed.current) await save();
+    // Only edits made during a save that worked follow it at once: a failed save waits for the next edit or for closing.
+    if (dirty.current && !failed && !closed.current) await save();
   }, [note, magnet]);
 
   const schedule = useCallback(() => {

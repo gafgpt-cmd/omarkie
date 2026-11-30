@@ -47,7 +47,7 @@ export class Workspace {
       if (Date.now() >= deadline) return { matches, skipped, truncated: true, timedOut: true };
       if (file.isDirectory === "true") continue;
       let lines, found;
-      try { const size = (await stat(file.path)).size; if (size > 8 * 1024 * 1024 || total + size > 512 * 1024 * 1024) { skipped++; continue; } total += size; lines = decodeText(await readFile(file.path), options.encodings?.[file.path]).content.split("\n"); } catch { skipped++; continue; }
+      try { const size = (await stat(file.path)).size; if (size > 8 * 1024 * 1024 || total + size > 512 * 1024 * 1024) { skipped++; continue; } total += size; lines = decodeText(await readFile(file.path), options.encodings?.[file.path]).content.split(/\r?\n/); } catch { skipped++; continue; }
       try {
         if (options.regex) { Object.assign(context, { lines, limit: 501 - matches.length }); found = scan.runInContext(context, { timeout: Math.max(1, deadline - Date.now()) }); }
         else {

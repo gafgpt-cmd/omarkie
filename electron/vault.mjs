@@ -53,8 +53,11 @@ async function lookup(folder, parts) {
   if (!cached) indexes.set(folder, cached = { built: Date.now(), byName: buildIndex(folder) });
   const find = async () => {
     const candidates = (await cached.byName).get(parts.at(-1).toLowerCase()) || [];
-    const suffix = path.sep + parts.join(path.sep), shortest = list => list.sort((a, b) => a.length - b.length)[0];
-    return shortest(candidates.filter(file => file.endsWith(suffix))) || shortest(candidates.filter(file => file.toLowerCase().endsWith(suffix.toLowerCase())));
+    const suffix = path.sep + parts.join(path.sep), byLength = list => list.sort((a, b) => a.length - b.length);
+    // A file moved or deleted since the walk is a miss, not an answer: the miss is what lets the index rebuild.
+    for (const file of [...byLength(candidates.filter(file => file.endsWith(suffix))), ...byLength(candidates.filter(file => file.toLowerCase().endsWith(suffix.toLowerCase())))])
+      if (await stat(file).then(item => item.isFile(), () => false)) return file;
+    return undefined;
   };
   const found = await find();
   if (found || Date.now() - cached.built < retryAfter) return found;

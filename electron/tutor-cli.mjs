@@ -305,7 +305,7 @@ export async function main(argv = process.argv.slice(2)) {
     if (command === "reply") requireArgument(Boolean(opts.text?.trim()) !== Boolean(opts.file), "Supply either --text or --file.");
     if (command === "status") requireArgument(["seen", "working", "done"].includes(args[1]), "Status must be seen, working, or done.");
     if (command === "poll") requireArgument(Boolean(opts["reply-to"]) === Boolean(opts["agent-reply"]), "Supply --reply-to with --agent-reply.");
-    if (command.startsWith("glass ")) requireArgument(["glass status", "glass finder", "glass bring"].includes(command) || Boolean(opts.note?.trim()), "--note is required.");
+    if (command.startsWith("glass ")) requireArgument(["glass status", "glass finder", "glass bring", "glass shared"].includes(command) || Boolean(opts.note?.trim()), "--note is required.");
     if (command === "glass label add") {
       requireArgument(Boolean(opts.text?.trim()), "--text is required.");
       requireArgument(Boolean(opts.image?.trim()) !== Boolean(opts.element?.trim()), "Use either --image <magnet> or --element <id>.");
@@ -853,7 +853,7 @@ export async function main(argv = process.argv.slice(2)) {
         return;
       }
     }
-    if (command.startsWith("glass ") || command === "vault map" || command === "find") {
+    if (command !== "glass shared" && (command.startsWith("glass ") || command === "vault map" || command === "find")) {
       const { requestBridge } = await import("./tutor-transport.mjs");
       const action = command === "vault map" ? "map" : command === "find" ? "find" : command.slice(6);
       const request = { op: "glass", action: action === "move" || action === "edit" ? "set" : action, note: opts.note, magnet: opts.magnet };
