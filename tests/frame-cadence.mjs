@@ -61,7 +61,8 @@ async function mainThreadTasks(page) {
   const tasks = events.filter(event => event.name === "RunTask" && event.ph === "X" && main.has(`${event.pid}:${event.tid}`));
   const timed = tasks.filter(task => Number.isFinite(task.tdur));
   assert.ok(tasks.length > 0, "the trace has renderer main-thread tasks");
-  return (timed.length ? timed : tasks).map(task => ({ cpu: (timed.length ? task.tdur : task.dur) / 1000, wall: task.dur / 1000 }));
+  // One thread cannot spend more CPU than wall time; a larger tdur is a thread-clock artifact.
+  return (timed.length ? timed : tasks).map(task => ({ cpu: (timed.length ? Math.min(task.tdur, task.dur) : task.dur) / 1000, wall: task.dur / 1000 }));
 }
 
 export async function readWork(page) {
