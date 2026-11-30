@@ -34,7 +34,7 @@ One task, one worktree, one prefixed branch. No open PR after 3 days = flagged.
 ```
 
 ## landing
-Default branch only through no-mistakes; branch-to-branch merges need the fast check only. Workflows: ci.yml release.yml.
+Default branch only through no-mistakes; branch-to-branch merges need the fast check only. Workflows: ci.yml locales.yml browser-setup-pilot.yml release.yml.
 ```json
 {"landing": {
   "gate": "no-mistakes",
