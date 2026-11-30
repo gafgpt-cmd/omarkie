@@ -1,0 +1,4 @@
+{
+  "command": "node tests/concepts-desktop.mjs",
+  "seconds": 12
+}
