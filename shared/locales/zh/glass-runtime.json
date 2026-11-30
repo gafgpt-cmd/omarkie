@@ -45,6 +45,14 @@
   "Media layer is locked.": "媒体图层已锁定。",
   "AI cards layer is locked.": "AI 卡片图层已锁定。",
   "That layer is locked.": "该图层已锁定。",
+  "Sticky note → callout": "便笺 → 提示框",
+  "Picture → Markdown image": "图片 → Markdown 图片",
+  "Ink → SVG picture": "墨迹 → SVG 图片",
+  "Card → section embed": "卡片 → 嵌入章节",
+  "Card → plain Markdown": "卡片 → 纯 Markdown",
+  "Click a paragraph": "点击一个段落",
+  "Place": "放置",
+  "Glass could not save the anchor.": "Glass 无法保存锚点。",
   "{{count}} marks need a look_other": "需要检查 {{count}} 个标记",
   "{{count}} more below._other": "下方还有 {{count}} 个。"
 }

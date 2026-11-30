@@ -1014,6 +1014,36 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     } finally { await app.close(); }
   }
   await edition(second);
+  const spanishPlacement = "G06 Spanish placement and orphan trays preserve original context";
+  if (!only || only.test(spanishPlacement)) {
+    const { app, page, errors } = await open({ OMARKIE_LANGUAGE: "es" });
+    try {
+      await check(spanishPlacement, async () => {
+        const spanish = createTranslator("es");
+        const placement = page.locator(".glass-check");
+        await expect(placement).toHaveAccessibleName("Revisar ubicación");
+        const rows = placement.locator("[data-glass-check]");
+        await expect(rows.first()).toBeVisible();
+        await expect(placement.locator("header strong")).toHaveText(spanish("{{count}} marks need a look", { count: await rows.count() }));
+        await expect(rows.first().locator(".glass-check-old small").first()).toHaveText("Anterior");
+        await expect(rows.first().locator(".glass-check-new small").first()).toHaveText("Nuevo");
+        await expect(rows.first().getByRole("button", { name: "Colocar aquí", exact: true })).toBeVisible();
+        await expect(rows.first().getByRole("button", { name: spanish("Keep old spot"), exact: true })).toBeVisible();
+        // Legacy block landmarks carry no quote, so which mark lands in which tray is the resolver's call; G06 checks the chrome and the context.
+        const orphan = page.locator(".glass-orphans > [data-glass-orphan]").first();
+        await expect(page.locator(".glass-orphans > strong")).toHaveText("Anclaje perdido");
+        await expect(orphan).toContainText(/Alpha note|Gamma note/);
+        await expect(orphan.getByRole("button", { name: "Conservar", exact: true })).toBeVisible();
+        await expect(orphan.locator("button").last()).toHaveAccessibleName(spanish("Move orphan to trash"));
+        const checked = placement.locator('[data-glass-check="ed-alpha"], [data-glass-check="ed-gamma"]').first();
+        const checkedId = await checked.getAttribute("data-glass-check");
+        await expect(checked.locator(".glass-check-old q")).toHaveText(checkedId === "ed-alpha" ? alpha : gamma);
+        await expect(checked.locator(".glass-check-new q")).not.toHaveText("");
+        assert.equal(await readFile(file, "utf8"), second);
+        assert.deepEqual(errors, []);
+      });
+    } finally { await app.close(); }
+  }
   {
     const { app, page, errors } = await open({ OMARKIE_TEST_GLASS_HOLD: "1" });
     try {
@@ -1098,28 +1128,95 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 const spanishCase = "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards";
 const spanishTools = "GS-05 Spanish Glass tray uses Spanish accessible tool names and tooltips";
 const landmarkCase = "Glass023 Spanish marks and the pencil case remain in named landmarks at 660 px";
-const spanishChrome = "G06 Spanish X-ray and ink palette translate UI labels without translating note text";
+const spanishChrome = "G06 Spanish Glass palettes, sticky, trash, playback, X-ray and merge";
 const spanishAxe = "G20 Spanish: picture labels have no nested interactivity or invalid ARIA";
 if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe].some(name => only.test(name))) {
   const { app, page, rich, errors } = await open({ OMARKIE_LANGUAGE: "es" });
   try {
     await check(spanishAxe, () => checkLabelAccessibility(page, rich));
     await check(spanishChrome, async () => {
-      const id = "spanish-xray", authored = "Keep the original wording.";
+      const spanish = createTranslator("es");
+      const id = "spanish-xray", authored = "Page context", before = await readFile(file, "utf8");
       await seed(page, id, { kind: "sticky", text: authored, color: "yellow", x: 32, y: 16, w: 200, h: 110,
         anchor: block("New preface paragraph inserted by the edition.", 3) });
       try {
         await reload(page);
+        const tray = page.locator(".glass-tray");
+        await expect(tray).toHaveAccessibleName(spanish("Pencil case"));
+        await expect(tray.locator('[data-glass-tool="sticky"]')).toHaveAttribute("title", "Nota adhesiva (N)");
+        await expect(tray.locator('[data-glass-saved="saved"]')).toHaveText("Guardado");
+        const trashButton = tray.locator("[data-glass-trash]");
+        await expect(trashButton).toHaveAccessibleName(/^Papelera de Glass, \d+$/u);
+        await expect(trashButton).toHaveAttribute("title", "Papelera de Glass");
+        for (const [tool, label, selector, text] of [
+          ['[data-glass-tool="sticker"]', "Stickers", "[data-sticker-custom]", "Custom image…"],
+          ['[data-glass-tool="arrow"]', "Arrows", "[data-arrow-style=straight]", "Straight arrow"],
+          ["[data-glass-grid]", "Grid", "[data-grid-size=off]", "Off"],
+          ['[data-glass-tool="eraser"]', "Ink colours and widths", "[data-ink-eraser=bite]", "Bite"],
+        ]) {
+          await tray.locator(tool).click();
+          const palette = page.locator(".glass-palette");
+          assert.notEqual(spanish(label), label);
+          assert.notEqual(spanish(text), text);
+          await expect(palette).toHaveAccessibleName(spanish(label));
+          await expect(palette.locator(selector)).toHaveAccessibleName(spanish(text));
+          if (label === "Stickers") {
+            await expect(palette.locator(".glass-palette-hint")).toHaveText(spanish("Pick a sticker, then click a paragraph."));
+            await palette.locator("[data-sticker-file]").setInputFiles({ name: "source.txt", mimeType: "text/plain", buffer: Buffer.from("Not an image.") });
+            await expect(page.locator(".glass-notice")).toHaveText("Las imágenes para pegatinas deben ser PNG, JPEG, WebP o GIF.");
+          }
+          if (label === "Arrows") await expect(palette.locator(selector)).toHaveAttribute("title", spanish("Straight"));
+          if (text === "Bite") {
+            await expect(palette.locator("[data-ink-eraser=stroke]")).toHaveAccessibleName(spanish("Whole stroke"));
+            await expect(palette.locator(selector)).toHaveAttribute("title", spanish("Rub out part of a stroke"));
+          }
+          await tray.locator('[data-glass-tool="select"]').click();
+        }
         const sticky = page.locator(`[data-magnet="${id}"]`);
         await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
+        await expect(sticky).toHaveAccessibleName("Nota adhesiva, amarillo");
+        const fold = sticky.getByRole("button", { name: "Plegar nota", exact: true });
+        await expect(fold).toHaveAttribute("title", "Plegar nota");
+        await fold.click();
+        await sticky.getByRole("button", { name: spanish("Unfold note"), exact: true }).click();
         await sticky.click({ position: { x: 80, y: 8 } });
         const xray = page.locator(`[data-glass-xray-open="${id}"]`);
         await expect(xray).toHaveAccessibleName("Rayos X");
         await xray.click();
         const dialog = page.locator("[data-glass-xray]");
+        await expect(dialog).toHaveAccessibleName(spanish("What the agent sees"));
+        await expect(dialog.locator("header strong")).toHaveText(authored);
+        await expect(dialog.getByRole("button", { name: "Cerrar rayos X" })).toBeVisible();
+        await expect(dialog.getByRole("heading", { name: "Se envía al agente", exact: true })).toBeVisible();
+        await expect(dialog.locator("[data-glass-xray-flags]")).toHaveText("No se encontraron identificadores.");
+        await expect(dialog.locator("[data-glass-xray-payload] pre")).toContainText(authored);
         await expect(dialog.getByRole("heading", { name: "Contexto de la página", exact: true })).toBeVisible();
         await expect(dialog.locator("header span")).toContainText(/línea \d+/u);
         await page.keyboard.press("Escape");
+        await sticky.locator("[data-glass-merge]").click();
+        const merge = page.locator("[data-glass-merge-dialog]");
+        await expect(merge).toHaveAccessibleName(spanish("Merge down preview"));
+        await expect(merge.locator("header strong")).toHaveText("Nota adhesiva → recuadro destacado");
+        await expect(merge.locator("header span")).toHaveText(/^Párrafo · línea \d+$/u);
+        await expect(merge.locator(".glass-merge-counts")).toContainText("todo lo demás se conserva byte por byte.");
+        await expect(merge.locator("[data-glass-merge-diff=preview]")).toContainText(authored);
+        await expect(merge.getByRole("button", { name: "Aceptar", exact: true })).toBeVisible();
+        await merge.getByRole("button", { name: "Cancelar", exact: true }).click();
+        await sticky.getByRole("button", { name: "Mover nota a la papelera", exact: true }).click();
+        await expect(sticky).toHaveCount(0);
+        await trashButton.click();
+        const trash = page.getByRole("dialog", { name: "Papelera de Glass", exact: true });
+        await expect(trash.locator(`[data-glass-restore="${id}"]`).locator("..")).toContainText(authored);
+        await trash.locator(`[data-glass-restore="${id}"]`).and(trash.getByRole("button", { name: spanish("Undo"), exact: true })).click();
+        await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
+        await tray.locator("[data-glass-scrub-open]").click();
+        const scrub = page.getByRole("dialog", { name: "Recorrido temporal", exact: true });
+        await expect(scrub.locator("[data-glass-scrub-count]")).toHaveText(/^\d+ marcas · \d+ burbujas$/u);
+        await expect(scrub.getByRole("slider")).toHaveAccessibleName(spanish("Glass history"));
+        await expect(scrub.getByRole("button", { name: "Reproducir", exact: true })).toBeVisible();
+        await scrub.getByRole("button", { name: spanish("Return to now"), exact: true }).click();
+        await expect(tray).toBeVisible();
+        assert.equal(await readFile(file, "utf8"), before);
         const arrowId = await arrow(page, "Alpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.", "Beta paragraph about interleaving related topics.");
         const arrowPath = page.locator(`[data-arrow-path="${arrowId}"]`);
         await expect(arrowPath).toHaveAccessibleName("Flecha");

@@ -1527,7 +1527,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // G13: a paper clip holds its own mini-page; a blank extra sheet sits beside a paragraph.
   const createSheet = useCallback((kind: "clip" | "extra-page", point: { x: number; y: number }) => {
-    if (!latest.current.note) { setNotice("Save this note first."); return; }
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer(kind)) { setNotice("Notes & stickers layer is locked."); return; }
     const block = nearestBlock(blocks.current, point);
     if (!block) return;
@@ -1581,7 +1581,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const savedAt = value.magnet?.fields?.savedAt;
       setClips(current => current.map(item => item.id === id
         ? { ...item, notePath: saved || item.notePath, savedAt: typeof savedAt === "string" ? savedAt : item.savedAt } : item));
-      setNotice(saved ? `Saved as ${saved}` : "Saved as a note.");
+      setNotice(saved ? t("Saved as {{note}}", { note: saved }) : "Saved as a note.");
     } catch (error) { setNotice(message(error)); }
   }, [glassCall, scope]);
 
@@ -1597,7 +1597,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // Scissors: rectangle or freehand lasso. Image sources keep fractions; page regions use a small snapshot.
   const cutoutAt = useCallback(async (box: { x: number; y: number; width: number; height: number }, lasso: [number, number][]) => {
-    if (!latest.current.note) { setNotice("Save this note first."); return; }
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer("cutout")) { setNotice("Media layer is locked."); return; }
     if (box.width < cutoutDefaults.minCropPx || box.height < cutoutDefaults.minCropPx) { setNotice("Cut at least 10 px."); return; }
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -1763,7 +1763,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // Timeline: attach to the first audio or video on the page, keep the transcript lines that follow it.
   const createTimeline = useCallback(async () => {
-    if (!latest.current.note) { setNotice("Save the note first."); return; }
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
     const media = root.querySelector<HTMLMediaElement>("audio, video");
     if (!media) { setNotice("This note has no audio or video to pin."); return; }
     const src = media.currentSrc || media.src || media.querySelector("source")?.src;
@@ -1855,21 +1855,21 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // Drop, paste or choose a file: the original is kept and a light copy is made for big photos.
   const addImages = useCallback(async (files: File[], point: { x: number; y: number }) => {
     if (lockedLayer("image")) { setNotice("Media layer is locked."); return; }
-    if (!latest.current.note) { setNotice("Save this note first."); return; }
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
     for (const file of files) {
-      if (file.size > imageDefaults.maxBytes) { setNotice(`${file.name} is larger than ${Math.round(imageDefaults.maxBytes / 1024 / 1024)} MB.`); continue; }
+      if (file.size > imageDefaults.maxBytes) { setNotice(t("{{name}} is larger than {{size}} MB.", { name: file.name, size: Math.round(imageDefaults.maxBytes / 1024 / 1024) })); continue; }
       const block = nearestBlock(blocks.current, point) ?? blocks.current[0];
       if (!block) { setNotice("Put the picture on a paragraph."); continue; }
       const box = block.element?.getBoundingClientRect();
       const width = Math.round(Math.max(180, Math.min(360, (box?.width ?? 640) / 2)));
       const type = imageTypeOf(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
-      if (!type) { setNotice(`${file.name} is not an image Omarkie can store.`); continue; }
+      if (!type) { setNotice(t("{{name}} is not an image Omarkie can store.", { name: file.name })); continue; }
       const size = await imageCopy(file, dimensions => displayNeeded({ ...dimensions, bytes: file.size, type }));
       const display = size?.base64;
       const aspect = size && size.width > 0 && size.height > 0 ? size.width / size.height : 4 / 3;
       const id = newStickyId();
       const wrap = point.x < (box?.left ?? 0) + (box?.width ?? 0) / 2 ? "left" : "right";
-      const draft: GlassImage = { id, name: file.name || "Image", asset: "", display: null, bytes: file.size, w: width,
+      const draft: GlassImage = { id, name: file.name || t("Image"), asset: "", display: null, bytes: file.size, w: width,
         h: Math.max(imageDefaults.minH, Math.round(width / aspect)), aspect, rot: 0, wrap, tape: false, locked: false,
         anchor: anchorOf(block), x: 0, y: 0, sheets: [], activeSheet: null, scale: null };
       setImages(current => [...current, draft]);
@@ -2037,7 +2037,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (!element) continue;
       const block = blocks.current.find(item => item.element?.dataset.cid === id) ?? blocks.current.find(item => item.line === element.blockLine);
       const anchor = block ? anchorOf(block) : { landmarks: [{ kind: "block" as const, block: element.text, headings: element.headings, line: element.line }] };
-      best = { area, hit: { end: { kind: "element", element: id, anchor }, box, name: `${elementKindName(element.kind)}: ${snippet(element.text)}` } };
+      best = { area, hit: { end: { kind: "element", element: id, anchor }, box, name: `${t(elementKindName(element.kind))}: ${snippet(element.text)}` } };
     }
     return best?.hit;
   }, []);
@@ -2879,7 +2879,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [voice.configured, voice.key, voice.language]);
 
   const createBoard = useCallback(async () => {
-    if (!latest.current.note) { setNotice("Save this note first."); return; }
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer("board")) { setNotice("Media layer is locked."); return; }
     const point = cardPoint();
     const block = nearestBlock(blocks.current, point);
@@ -3155,7 +3155,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div>}</>;
   const mergeDialog = mergeOpen && <div className="glass-merge-dialog" ref={mergeBox} role="dialog" aria-modal="true" aria-label={t("Merge down preview")} data-glass-merge-dialog>
     <header>
-      <div><strong>{mergeOpen.label}</strong><span>{t("{{kind}} · line {{line}}", { kind: elementKindName(mergeOpen.element.kind), line: mergeOpen.element.line })}</span></div>
+      <div><strong>{t(mergeOpen.label)}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
       <button type="button" className="glass-merge-close" aria-label={t("Cancel merge")} data-glass-merge-cancel
         onClick={() => { setMergeOpen(undefined); setMergeStale(undefined); }}>×</button>
     </header>
@@ -3278,7 +3278,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}
           onStrokes={strokes => patchClip(clip.id, { strokes })}
           onSave={() => void saveClip(clip.id)}
-          onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || "Clip")}
+          onJump={() => jumpWithBack(clip.id, anchorLine(clip.anchor), clip.title || t("Clip"))}
           onDelete={() => removeMark(clip.id)} />; })}
       {extraPages.map(page => { const place = layout.places[page.id]; return place?.status !== "resolved" ? null :
         <ExtraPageView key={page.id} page={page} place={place} selected={selected === page.id}
@@ -3286,7 +3286,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           onSelect={() => { setSelected(page.id); setSelectedArrow(undefined); }}
           onText={text => patchPage(page.id, { text })}
           onStrokes={strokes => patchPage(page.id, { strokes })}
-          onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || "Extra page")}
+          onJump={() => jumpWithBack(page.id, anchorLine(page.anchor), page.title || t("Extra page"))}
           onDelete={() => removeMark(page.id)} />; })}
       {cutouts.map(cutout => { const place = layout.places[cutout.id]; if (place?.status !== "resolved") return null;
         const block = blocks.current.find(item => (item.element?.dataset.cid ?? `block-${item.line}`) === cutout.source.element);

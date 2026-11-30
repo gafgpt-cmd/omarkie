@@ -186,11 +186,11 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
       <ul>{tray.map(item => <li key={item.id} data-glass-tray-item={item.id}>
         <p title={item.context}>{item.context || item.label}</p>
         <button type="button" onClick={() => setPlacing(placing === item.id ? undefined : item.id)}>
-          {placing === item.id ? "Click a paragraph" : "Place"}
+          {t(placing === item.id ? "Click a paragraph" : "Place")}
         </button>
       </li>)}</ul>
       {placing && <p role="status">{t("Click the paragraph this magnet belongs to.")}</p>}
-      {writeError && <p role="alert">{writeError}</p>}
+      {writeError && <p role="alert">{t(writeError)}</p>}
     </aside>}
   </>;
 }
