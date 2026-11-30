@@ -416,23 +416,33 @@ async function arrastra(context) {
   await gate("estudio-cell-drag", async () => {
     if (!(await view(page).count())) { await page.keyboard.press("Control+Shift+H"); await expect(view(page)).toBeVisible(); }
     const row = rowOf(first(TREATMENT)), pane = await writeSheet(context, copy.write, [row]);
-    await page.evaluate(() => {
-      window.__proofCellDrag = [];
-      // React writes the payload while bubbling; observe it afterwards.
-      window.addEventListener("dragstart", event => window.__proofCellDrag.push({ inCell: !!event.target.closest?.(".fold-estudio-fact, .fold-estudio-pane"), types: [...event.dataTransfer.types] }));
-    });
-    const box = await pane.locator("th .fold-estudio-trigger", { hasText: row.label }).boundingBox(), from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    await page.mouse.move(from.x, from.y);
+    const cell = pane.locator("th .fold-estudio-trigger", { hasText: row.label });
+    await cell.scrollIntoViewIfNeeded();
+    const from = await cell.boundingBox(), to = await pane.locator(".fold-estudio-head h2").boundingBox();
+    assert.ok(from && to, "visible Estudio cell and paper drop target");
+    const x = from.x + from.width / 2, y = from.y + from.height / 2;
+    await page.mouse.move(x, y);
     await page.mouse.down();
     try {
-      await page.mouse.move(from.x + 12, from.y + 12, { steps: 4 });
-      await page.mouse.move(from.x + 60, from.y + 60, { steps: 6 });
-      await page.waitForFunction(() => window.__proofCellDrag.length > 0, null, { timeout: 1_500 }).catch(() => {});
+      await page.mouse.move(x + 12, y + 12, { steps: 4 });
+      await page.mouse.move(to.x + 12, to.y + to.height / 2, { steps: 12 });
     } finally { await page.mouse.up(); }
-    const started = await page.evaluate(() => window.__proofCellDrag);
-    measure("estudio-cell-drag", "dragstart-events", started.length);
-    // A real press-and-move on an Estudio cell starts a drag that carries the fold payload, as a fold line's grip does.
-    assert.ok(started.some(event => event.inCell && event.types.includes("application/x-omarkie-fold+json")), `an Estudio cell is not a drag source: ${JSON.stringify(started)}`);
+    await expect(notice.locator("span").first()).toHaveText(copy.pinned(TREATMENT));
+    await expect(view(page)).not.toHaveAttribute("data-dragging", "true");
+    const dropped = (await page.evaluate(() => window.__proofDrops)).at(-1);
+    assert.deepEqual(Object.keys(dropped).sort(), DRAG_TYPES);
+    const payload = JSON.parse(dropped["application/x-omarkie-fold+json"]);
+    assert.deepEqual([payload.by, payload.stop, payload.text, payload.quote], ["model", "estudio", row.label, row.quote]);
+    await notice.getByRole("button", { name: copy.show, exact: true }).click();
+    await expect(view(page)).toHaveCount(0);
+    const card = page.locator('.glass-card[data-card-kind="fold"]').filter({ hasText: row.label });
+    const proof = card.locator("[data-card-evidence]");
+    await expect(proof).toHaveText(row.quote);
+    await expect(card.locator("[data-card-source]")).toContainText(`[[ward#${section(TREATMENT)}]]`);
+    await app.evaluate(({ app: electron }, url) => electron.emit("open-url", { preventDefault() {} }, url), dropped["text/uri-list"]);
+    await expect(view(page)).toHaveAttribute("data-stop", "estudio");
+    const source = page.locator(`.fold-estudio-trigger[data-source-line="${TREATMENT}"]:focus`);
+    await expect(source).toBeInViewport();
   });
 }
 

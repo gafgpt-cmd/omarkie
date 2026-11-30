@@ -566,7 +566,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, [menu]);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    const timer = setTimeout(() => dismissNotice(notice), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
   // What the floating bar covers of the fold bottom (0 when it sits in flow): focused lines, the Corte divider, Estudio and edition stop above it.
@@ -875,6 +875,15 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     setMenu(null);
     if (open?.unit.root.isConnected) open.unit.root.focus({ preventScroll: true });
   }
+  function dismissNotice(notice: FoldNotice) {
+    const root = section.current, from = notice.from;
+    const focused = root?.querySelector(".fold-sent")?.contains(document.activeElement);
+    setNotice(null);
+    if (!focused) return;
+    const target = from?.isConnected && !from.closest(".fold-off, [inert], [hidden]") ? from
+      : root?.querySelector<HTMLElement>(".fold-estudio-pane") ?? article.current;
+    target?.focus({ preventScroll: true });
+  }
   function copyLine(unit: FoldUnitView) {
     // execCommand fires copy at the selection, or at the body when there is none; the document sees it either way.
     const payload = payloadOf(unit);
@@ -945,6 +954,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         setDeck(null);
     }}
     style={cut ? { "--cut-at": `${cutValue}%` } as React.CSSProperties : undefined}
+    onDragEnd={dragEnd}
     onDragOver={event => { if (!pageTarget(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
     onDrop={event => {
       const source = pageTarget(event), payload = readFoldTransfer(event.dataTransfer);
@@ -1018,7 +1028,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         dragStart(event, unit, foldPayload({ note, title, stop: "estudio", by: "model", line: source.line,
           endLine: unit.unit.endLine, headings: [...source.headings], text, quote }));
       }}
-      resumeCase={caseResume.current}
+      resumeCase={caseResume.current} source={start.focus && !start.estudioCase ? start : undefined}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
@@ -1028,7 +1038,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       <article ref={article} className="rich-document fold-document" tabIndex={0} aria-label={t("Fold view")} data-marks={shown.length ? "" : undefined} />
       {grip && grip.unit.root.isConnected && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
-        onDragStart={event => dragStart(event, grip.unit)} onDragEnd={dragEnd} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
+        onDragStart={event => dragStart(event, grip.unit)} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
       {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
         uncarded={feed.uncarded} makeCards={feed.makeCards}
         personal={{ weak: personal.spots.length, doubts: personal.doubts.length, study: () => pick(STOPS.length) }} />, strip)}
@@ -1047,12 +1057,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       onChange={moveCut} onCommit={moveCut} />}
     {menu && <FoldSendMenu x={menu.x} y={menu.y} targets={menu.targets} close={closeMenu} copy={() => copyLine(menu.unit)}
       pick={target => { const unit = menu.unit; closeMenu(); void send(unit, target); }} />}
-    {notice && <FoldSentNote notice={notice} dismiss={() => {
-      // Undo unmounts the focused button: focus goes back to the line the send came from.
-      const inside = !!section.current?.querySelector(".fold-sent")?.contains(document.activeElement), line = notice.from;
-      setNotice(null);
-      if (inside) (line?.isConnected && !line.classList.contains("fold-off") ? line : article.current)?.focus({ preventScroll: true });
-    }} />}
+    {notice && <FoldSentNote notice={notice} dismiss={() => dismissNotice(notice)} />}
     {picking && <div className="fold-pick" role="group" aria-label={t("选区操作")} style={{ left: picking.x, top: picking.y }}>
       <div role="group" aria-label={t("高亮")}>{COLOURS.map(colour => {
         const label = t("Highlight: {{colour}}", { colour: t(colour) });

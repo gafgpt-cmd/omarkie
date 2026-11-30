@@ -45,7 +45,7 @@ const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
 const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
-import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fold/stops";
+import { STOPS, type FoldStart, type FoldStop } from "./components/fold/stops";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
@@ -165,8 +165,8 @@ export default function App() {
   const recallTutor = useRef<LiveTutor["send"] | null>(null);
   // An omarkie://open link (a dragged fold line opened from another app): waits for its note to appear in the folder list.
   // With a stop, the note opens in Fold view at that stop, focused on the line.
-  const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: Stop } | null>(null);
-  const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: Stop } | null>(null);
+  const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: FoldStop } | null>(null);
+  const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: FoldStop } | null>(null);
   useEffect(() => {
     if (!noteLink || !session.files.length) return;
     setNoteLink(null);
@@ -857,7 +857,7 @@ export default function App() {
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
     if (action === "notice") { if (message) session.setMessage(message); }
     else if (action === "omarchy-theme") void refreshOmarchy();
-    else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: STOPS.find(item => item === stop) }); }
+    else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) void session.create();

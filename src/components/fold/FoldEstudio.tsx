@@ -156,7 +156,8 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
       event.stopPropagation(); event.preventDefault(); if (first) show(projection.sources.get(first)!.line);
     }
   }}>
-    <button ref={trigger} type="button" className="fold-estudio-trigger" data-fact={id} aria-label={label} aria-expanded={open}
+    <button ref={trigger} type="button" className="fold-estudio-trigger" data-fact={id}
+      data-source-line={first && projection.sources.get(first)?.line} aria-label={label} aria-expanded={open}
       draggable={!!first} onDragStart={event => {
         const source = first && projection.sources.get(first);
         if (!source) { event.preventDefault(); return; }
@@ -265,9 +266,10 @@ function Flow({ flow, index, available, run, update }: {
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, openPalace, seekSource, dragSource }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
   openFull(mark?: FoldMark): void; reveal(line: number, y: number, resume: EstudioCaseResume): void; resumeCase?: EstudioCaseResume;
+  source?: { line: number };
   openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
   reason: string;
   // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
@@ -303,6 +305,15 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     root.scrollTop = back.scrollTop;
     if (!back.run) (trigger ?? root).focus({ preventScroll: true });
   });
+  const linked = useRef<typeof source>(undefined);
+  useLayoutEffect(() => {
+    if (!source || source === linked.current || !sheet || !pane.current) return;
+    linked.current = source;
+    const trigger = pane.current.querySelector<HTMLButtonElement>(`[data-source-line="${source.line}"]`);
+    if (!trigger) return;
+    trigger.scrollIntoView({ block: "nearest" });
+    trigger.focus({ preventScroll: true });
+  }, [source, sheet]);
   const back: EvidenceControls["reveal"] = (line, y, fact, run) => reveal(line, y, { scrollTop: pane.current?.scrollTop ?? 0, fact, run });
   const check = study.verification;
   const checks = useMemo(() => check?.cells && new Map(check.cells.map(cell => [cell.id, cell])), [check?.cells]);
