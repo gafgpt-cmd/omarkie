@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
+import { appReady, readinessReport } from "./app-readiness.mjs";
 import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { resize, rich } from "./fold-desktop.mjs";
 
@@ -155,27 +156,32 @@ export async function launchApp({ language, home, folder, sink, video, reducedMo
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ args: [process.cwd(), ...headlessArguments, ...(sink?.args ?? [])], env,
     ...(video ? { recordVideo: { dir: video, size: { width: 1440, height: 900 } } } : {}) });
-  const requests = [], errors = [], t = createTranslator(language);
-  // The page's own view of the same rule: a request the app itself cancels never reaches the sink.
-  app.context().on("request", request => { if (/^(https?|wss?):/i.test(request.url())) requests.push(request.url()); });
-  // Main-process sockets that bypass Chromium (plain Node). Pipes to the local bridge are not network.
-  await app.evaluate(() => {
-    const net = process.getBuiltinModule("node:net"), log = globalThis.__batterySockets = [], connect = net.Socket.prototype.connect;
-    net.Socket.prototype.connect = function (...args) {
-      const first = Array.isArray(args[0]) ? args[0][0] : args[0];
-      const options = first && typeof first === "object" ? first : typeof first === "number" || /^\d+$/.test(String(first)) ? { port: first, host: typeof args[1] === "string" ? args[1] : "localhost" } : { path: first };
-      if (options.path === undefined) log.push(`${options.host ?? "localhost"}:${options.port}`);
-      return connect.apply(this, args);
-    };
-  });
-  const page = await app.firstWindow();
-  // The OS setting "reduce motion", as Chromium reports it to the page (prefers-reduced-motion).
-  if (reducedMotion) await page.emulateMedia({ reducedMotion: "reduce" });
-  page.on("pageerror", error => errors.push(error.message));
-  await resize(app, page, 1440);
-  await page.reload();
-  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-  return { app, page, t, env, errors, requests, home, folder, language, sockets: () => app.evaluate(() => globalThis.__batterySockets ?? null) };
+  let page;
+  try {
+    const requests = [], errors = [], t = createTranslator(language);
+    // The page's own view of the same rule: a request the app itself cancels never reaches the sink.
+    app.context().on("request", request => { if (/^(https?|wss?):/i.test(request.url())) requests.push(request.url()); });
+    // Main-process sockets that bypass Chromium (plain Node). Pipes to the local bridge are not network.
+    await app.evaluate(() => {
+      const net = process.getBuiltinModule("node:net"), log = globalThis.__batterySockets = [], connect = net.Socket.prototype.connect;
+      net.Socket.prototype.connect = function (...args) {
+        const first = Array.isArray(args[0]) ? args[0][0] : args[0];
+        const options = first && typeof first === "object" ? first : typeof first === "number" || /^\d+$/.test(String(first)) ? { port: first, host: typeof args[1] === "string" ? args[1] : "localhost" } : { path: first };
+        if (options.path === undefined) log.push(`${options.host ?? "localhost"}:${options.port}`);
+        return connect.apply(this, args);
+      };
+    });
+    page = await app.firstWindow();
+    if (reducedMotion) await page.emulateMedia({ reducedMotion: "reduce" });
+    page.on("pageerror", error => errors.push(error.message));
+    await resize(app, page, 1440);
+    await appReady(app, page);
+    return { app, page, t, env, errors, requests, home, folder, language, sockets: () => app.evaluate(() => globalThis.__batterySockets ?? null) };
+  } catch (error) {
+    if (page) error.message += `\n${JSON.stringify(await readinessReport(app, page))}`;
+    await app.close().catch(() => {});
+    throw error;
+  }
 }
 
 // Proves the sink is on the path: a request from a clean session (no app filter in front) must land in it.

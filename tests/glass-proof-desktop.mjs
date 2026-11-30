@@ -207,6 +207,10 @@ const flows = {
       await page.keyboard.press("End");
       await expect(range).toHaveValue(max);
       await expect.poll(() => objectsOnPage(page), "the end of history is the glass as it is now").toBe(live);
+      // Reversing direction immediately must not leave a late historical result on screen.
+      await page.keyboard.press("Home");
+      await page.keyboard.press("End");
+      await expect.poll(() => objectsOnPage(page)).toBe(live);
       // Step back until the newest sticker leaves: the older one is still there at that moment.
       await page.evaluate(() => {
         const log = window.__scrub = { pressed: [], shown: [] };
@@ -309,6 +313,8 @@ async function video(file, target) {
   return { size, webm: head.equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])) };
 }
 
+const onlyFlow = process.env.OMARKIE_GLASS_PROOF_FLOW;
+if (onlyFlow && !Object.hasOwn(flows, onlyFlow)) throw new Error(`Unknown Glass proof flow: ${onlyFlow}`);
 await mkdir(out, { recursive: true });
 const started = Date.now();
 for (const variant of variants) {
@@ -316,11 +322,13 @@ for (const variant of variants) {
   const { home, folder } = await glass.makeHome(variant.language, { [n.note]: glass.source(n), [n.other]: n.reference });
   const file = path.join(folder, n.note), motion = [];
   for (const [flow, run] of Object.entries(flows)) {
+    if (onlyFlow && flow !== onlyFlow) continue;
     const subject = `${flow}-${variant.name}`, from = Date.now();
     const value = (name, value, unit) => g.value("proof", subject, name, value, unit);
     let app, recorded, names = new Map(), seen = [];
     try {
-      app = await glass.launchApp({ language: variant.language, home, folder, video: path.join(out, ".raw"), reducedMotion: variant.reduced });
+      app = await glass.launchApp({ language: variant.language, home, folder, video: onlyFlow ? undefined : path.join(out, ".raw"), reducedMotion: variant.reduced });
+      if (onlyFlow) await app.app.context().tracing.start({ screenshots: true, snapshots: true });
       const { page, t } = app;
       if (await page.evaluate(() => document.documentElement.dataset.theme) !== variant.theme) await theme(page, t, variant.theme);
       await glass.glassOn(page, t);
@@ -342,9 +350,15 @@ for (const variant of variants) {
     } catch (error) {
       await g.check("harness", subject, () => { throw error; });
       recorded = app?.page.video();
-    } finally { await app?.app.close(); }
-    // The recording exists, is a WebM, and holds more than a blank frame.
-    await g.check("proof", `${subject} recording`, async () => {
+    } finally {
+      if (onlyFlow && app) await g.check("proof", `${subject} trace`, async () => {
+        const file = path.join(out, `${subject}.zip`);
+        await app.app.context().tracing.stop({ path: file });
+        value("trace-size", Math.round((await stat(file)).size / 1024), "KiB");
+      });
+      await app?.app.close();
+    }
+    if (!onlyFlow) await g.check("proof", `${subject} recording`, async () => {
       const { size, webm } = await video(await recorded?.path(), path.join(out, `${subject}.webm`));
       value("recording-size", Math.round(size / 1024), "KiB");
       assert.ok(webm && size > 20 * 1024, `test-results/glass-proof/${subject}.webm is a WebM recording (${size} bytes)`);
@@ -352,7 +366,7 @@ for (const variant of variants) {
     value("wall", ((Date.now() - from) / 1000).toFixed(1), "s");
   }
   // Control for the motion gate: without reduced motion the same moments do move something.
-  if (!variant.reduced) await g.check("proof", `motion-control-${variant.name}`, async () => {
+  if (!variant.reduced && !onlyFlow) await g.check("proof", `motion-control-${variant.name}`, async () => {
     g.value("proof", `motion-control-${variant.name}`, "moving-animations", new Set(motion).size, "kinds");
     assert.ok(motion.length > 0, "the moments animate when motion is not reduced");
   });
