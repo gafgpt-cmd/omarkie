@@ -21,11 +21,12 @@
 .field-error{font-size:13px;color:var(--error);margin:0}
 .fold-slot{border:1px solid var(--border);border-radius:6px;padding:12px 14px 4px;margin:12px 0}
 .fold-slot-head{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:12px;font-weight:600}
-.fold-egress{max-width:100%;padding:2px 8px;border:1px solid currentColor;border-radius:4px;font-size:12px;font-weight:500;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.fold-egress{max-width:100%;padding:2px 8px;border:1px solid var(--muted);border-radius:4px;font-size:12px;font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+[data-fold-settings] .dialog-note,.fold-egress{color:color-mix(in srgb,var(--ink) 40%,var(--muted))}
 .fold-slot code{padding:1px 4px;border-radius:3px;background:var(--code);color:var(--ink);font-size:11px}
-.fold-egress[data-egress=loopback]{color:var(--accent)}
-.fold-egress[data-egress=remote]{color:var(--warning)}
-.fold-egress[data-egress=blocked]{color:var(--error)}
+.fold-egress[data-egress=loopback]{border-color:var(--accent)}
+.fold-egress[data-egress=remote]{border-color:var(--warning)}
+.fold-egress[data-egress=blocked]{border-color:var(--error)}
 .quick-open-results{max-height:360px;overflow:auto;margin-top:12px;padding:2px}
 .quick-open-results button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:9px 11px;background:none;border:0;border-radius:3px;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .quick-open-results button[aria-selected=true]{background:var(--selected)}

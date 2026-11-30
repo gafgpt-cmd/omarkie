@@ -85,7 +85,7 @@ async function seed(page, t) {
   }, magnets);
 }
 
-const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"]];
+const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]];
 const keyStop = async (page, key, name) => { await page.locator(".fold-document").focus(); await stop(page, key, name); await settle(page); };
 
 async function railCheck(page, subject) {
@@ -115,7 +115,9 @@ async function peekCheck(page, t, language, line) {
 async function barChecks(page, subject, compact = false) {
   let starts;
   for (const [key, name] of STOPS) {
-    await keyStop(page, key, name);
+    await page.locator(".fold-track").focus();
+    await stop(page, key, name);
+    await settle(page);
     const bar = await page.evaluate(() => {
       const bar = document.querySelector(".fold-bar"), box = bar.getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
       const ox = status ? Math.min(box.right, status.right) - Math.max(box.left, status.left) : 0, oy = status ? Math.min(box.bottom, status.bottom) - Math.max(box.top, status.top) : 0;
@@ -395,6 +397,21 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   try {
     await learning(page, t);
     await openFold(page, t);
+    const track = page.getByRole("slider", { name: t("Fold level"), exact: true });
+    await expect(track).toHaveAttribute("aria-description", t("Estudio needs a model"));
+    const current = await page.locator(".fold-view").getAttribute("data-stop");
+    await track.press("6");
+    await expect(page.locator(".fold-sent")).toHaveRole("status");
+    await expect(page.locator(".fold-sent")).toHaveText(t("Estudio needs a model"));
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", current);
+    gate(true, "T03 long: key 6 announces the model requirement and preserves the current stop");
+    const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
+    await expect(memory).toHaveAttribute("title", `${t("Memory fold")} · Enter`);
+    await memory.press("Enter");
+    await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(memory).toBeFocused();
+    gate(true, "T11 long: Memory fold names Enter, opens through it and returns focus after Escape");
     // F04: line focus never sits under the floating bar; the peek opens in view.
     await keyStop(page, "1", "full");
     await page.locator(".fold-document").focus();
@@ -483,6 +500,43 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     assert.deepEqual(errors, []);
   } catch (error) {
     sectionFailure("es", error);
+  } finally {
+    await app.close();
+  }
+}
+
+// A short note reports its actual state on the rail and when the user presses 6.
+{
+  const { app, page, t, errors } = await launch("en", { "short.md": "# Short\n\nOne thought fits here.\n" });
+  try {
+    await learning(page, t);
+    await openFold(page, t);
+    const reason = t("Too short to fold");
+    const rail = page.getByRole("button", { name: `${t("Fold view")}: ${reason}`, exact: true });
+    await expect(rail).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
+    await page.locator(".fold-document").press("6");
+    await expect(page.locator(".fold-sent")).toHaveRole("status");
+    await expect(page.locator(".fold-sent")).toHaveText(reason);
+    await rail.click();
+    await expect(page.locator(".fold-view")).toHaveCount(0);
+    await expect(rail).toHaveCount(0);
+    gate(true, "T03/T10 short: key 6 and the open rail report the disabled reason, not a remembered stop");
+
+    await helpers(page);
+    for (const value of ["omarchy-light", "omarchy-dark"]) {
+      await theme(page, t, value);
+      await page.keyboard.press("ControlOrMeta+,");
+      const settings = page.getByRole("dialog", { name: t("偏好设置"), exact: true });
+      const notes = settings.locator("[data-fold-settings] :is(.dialog-note,.fold-egress)");
+      const ratios = await notes.evaluateAll(elements => elements.filter(element => element.getClientRects().length)
+        .map(element => window.regress.contrast(getComputedStyle(element).color, element)));
+      gate(ratios.length >= 4 && ratios.every(ratio => ratio >= 4.5), `F19 ${value}: local labels and notes ${ratios.map(ratio => ratio.toFixed(2)).join(", ")}:1`);
+      await settings.getByRole("button", { name: t("完成"), exact: true }).click();
+    }
+    assert.deepEqual(errors, []);
+  } catch (error) {
+    sectionFailure("short/settings", error);
   } finally {
     await app.close();
   }

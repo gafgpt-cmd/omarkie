@@ -72,7 +72,7 @@ type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -86,6 +86,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   saved: boolean;
   stop: FoldStop;
   setStop(stop: FoldStop): void;
+  reportTooShort(tooShort: boolean): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
@@ -128,6 +129,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const [edition, setEdition] = useState<EditionMode | null>(null), [choosing, setChoosing] = useState(false);
   const folded = edition?.status.state === "ready" ? edition.status.edition : null;
   const short = useMemo(() => !worthFolding(content, ladder.stops.topic.text), [content, ladder]);
+  useLayoutEffect(() => { reportTooShort(short && !edition); }, [short, edition, reportTooShort]);
   // The edition view folds only what changed, so even a short note has stops there.
   const estudio = useEstudio(note, savedContent, preferences, saved, vault), sheet = estudio.state?.fold?.estudio ?? null;
   const estudioShown = stop === "estudio" && !edition && !short, localLast = STOPS.length - 1;
@@ -135,7 +137,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   useLayoutEffect(() => { if (estudioShown) caseResume.current = undefined; }, [estudioShown]);
   const estudioAvailable = !edition && !short && (estudioShown || signals || !!(sheet || estudio.state?.route.ready || estudio.busy));
   const studyRoute = estudio.state?.route;
-  const estudioReason = !estudio.supported ? t("Save the note to write a study sheet")
+  const estudioReason = short && !edition ? t("Too short to fold") : !estudio.supported ? t("Save the note to write a study sheet")
     : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
   const personalEvidence = useMemo(() => [...personal.spots, ...personal.doubts].flatMap(entry => entry.evidence), [personal.spots, personal.doubts]);
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
@@ -615,7 +617,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peek, index, ladder]);
   function pick(next: number) {
-    if (short && !edition) return;
+    if (short && !edition) {
+      if (next === STOPS.length) setNotice({ message: estudioReason });
+      return;
+    }
     setHint(false);
     if (next === STOPS.length) {
       if (estudioAvailable) {
