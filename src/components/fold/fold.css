@@ -605,6 +605,8 @@
 .fold-estudio-lead { flex-basis: 100%; border-inline-start: 3px solid var(--accent); padding-inline: 6px; font-weight: 600; }
 .fold-estudio-grid { column-count: 1; column-gap: 10px; }
 .fold-estudio-grid > * { break-inside: avoid-column; }
+/* Sketch E: Q → A cards follow both balanced columns, rather than losing half their text width. */
+.fold-estudio-grid > .fold-estudio-cards { column-span: all; }
 @media (min-width: 1100px) {
   @container (min-width: 1000px) {
     .fold-estudio-pane[data-wide] .fold-estudio-grid { column-count: 2; }

@@ -178,8 +178,8 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   </div>;
 }
 
-function Block({ heading, children }: { heading: ReactNode; children: ReactNode }) {
-  return <section className="fold-estudio-block"><h3>{heading}</h3>{children}</section>;
+function Block({ heading, children, className = "" }: { heading: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`fold-estudio-block ${className}`}><h3>{heading}</h3>{children}</section>;
 }
 
 function CasePlayer({ graph, run, update }: {
@@ -477,7 +477,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                 <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
               </li>)}</ul></Block>)}
               {sheet.vs.map((table, index) => <Block key={index} heading={t("{{title}} (vs)", { title: table.title })}><div className="fold-estudio-table"><table aria-label={table.title}>
-                <thead><tr><th scope="col">{table.title}</th>
+                <thead><tr><th scope="col">{t("Name")}</th>
                   {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
                 <tbody>{table.rows.map((row, at) => <tr key={at}>
                   <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
@@ -485,7 +485,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                 </tr>)}</tbody>
               </table></div></Block>)}
               {sheet.numeros.length > 0 && <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
-                <thead><tr><th scope="col">{t("Numbers")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
+                <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
                 <tbody>{sheet.numeros.map((item, index) => {
                   const value = [item.value, item.unit].filter(Boolean).join(" ");
                   return <tr key={index}><th scope="row"><Fact id={`number-${index}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
@@ -503,7 +503,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             {sheet.gaps.map((item, index) => <li key={`gap-${index}`}><Fact id={`gap-${index}`} evidence={item.evidence}>{item.text}</Fact></li>)}
             {sheet.checks.dropped.map((item, index) => <li key={`dropped-${index}`}><Fact id={`dropped-${index}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact></li>)}
           </ul></Block>}
-          {sheet.cards.length > 0 && <Block heading={`${t("Study cards")} (${sheet.cards.length})`}>
+          {sheet.cards.length > 0 && <Block className="fold-estudio-cards" heading={`${t("Study cards")} (${sheet.cards.length})`}>
             <div className="fold-estudio-card-actions">
               {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
                 {t("Accept all {{count}}", { count: pending.length })}</button>}

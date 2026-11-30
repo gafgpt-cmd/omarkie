@@ -126,6 +126,40 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     gate(rails.length > 0 && rails.every(position => position === "static"), `F01 ward: sidebar fold blocks position ${rails.join(",") || "none"}`);
     await barChecks(page, "en");
 
+    // T04: the accessible value follows the nearest stop during real pointer capture, before the document commits.
+    await keyStop(page, "1", "full");
+    const track = page.getByRole("slider", { name: t("Fold level"), exact: true });
+    const centre = async name => {
+      const box = await track.locator(`[data-stop="${name}"]`).boundingBox();
+      assert.ok(box);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const full = await centre("full"), key = await centre("key"), brief = await centre("brief");
+    const level = () => track.evaluate(node => ({ value: node.getAttribute("aria-valuenow"), spoken: node.getAttribute("aria-valuetext"),
+      committed: node.closest(".fold-view").dataset.stop }));
+    const spokenAt = async (name, label) => {
+      const words = await track.locator(`[data-stop="${name}"] small`).allTextContents();
+      const percent = Number(words[0].slice(0, -1));
+      if (words.length < 2) return t("{{level}}, {{percent}}% of words", { level: t(label), percent });
+      const [shown, total] = words[1].split("/").map(Number);
+      return t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: t(label), percent, shown, total });
+    };
+    const keyText = await spokenAt("key", "Key"), briefText = await spokenAt("brief", "Brief");
+    await page.mouse.move(full.x, full.y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(key.x, key.y);
+      const toKey = await level();
+      await page.mouse.move(brief.x, brief.y);
+      const backToBrief = await level();
+      gate(toKey.value === "3" && toKey.spoken === keyText && toKey.committed === "full" &&
+        backToBrief.value === "2" && backToBrief.spoken === briefText && backToBrief.committed === "full",
+      `T04 ward: held-pointer value and spoken text track Key then Brief without committing Full: ${JSON.stringify({ toKey, backToBrief })}`);
+    } finally { await page.mouse.up(); }
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "brief");
+    const committed = await level();
+    gate(committed.value === "2" && committed.spoken === briefText, `T04 ward release: Brief commits with the same accessible value: ${JSON.stringify(committed)}`);
+
     // F09: the line focus ring reaches 3:1 on paper (light, then dark below).
     const ring = async subject => {
       await keyStop(page, "3", "key");

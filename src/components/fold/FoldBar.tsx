@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Download, Presentation } from "lucide-react";
 import { t } from "../../i18n";
 import { STOPS, stopLabel as labelOf } from "./stops";
@@ -32,6 +32,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
   const valueAt = (x: number) => {
     const centres = [...track.current!.querySelectorAll<HTMLElement>(study.available ? "[data-stop]" : "[data-stop]:not(.fold-estudio)")].map(item => { const rect = item.getBoundingClientRect(); return rect.left + rect.width / 2; });
@@ -40,14 +41,15 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
     return centres.length - 1;
   };
   const isStudy = index === STOPS.length, last = STOPS.length - Number(!study.available);
-  const label = isStudy ? labelOf("estudio") : stopLabel(index), tick = isStudy ? study : ticks?.[index];
-  const words = isStudy ? label : t("{{level}}, {{percent}}% of words", { level: label, percent: percents[index] });
+  const reported = Math.min(last, preview ?? index), reportsStudy = reported === STOPS.length;
+  const label = reportsStudy ? labelOf("estudio") : stopLabel(reported), tick = reportsStudy ? study : ticks?.[reported];
+  const words = reportsStudy ? label : t("{{level}}, {{percent}}% of words", { level: label, percent: percents[reported] });
   return <div className="fold-bar" data-disabled={disabled || undefined}>
     {children ?? (disabled ? <p className="fold-bar-note" role="status">{t("Too short to fold")}</p> : hint && <p className="fold-bar-note">{t("Local fold · model lines when you choose")}</p>)}
     <div className="fold-bar-row">
       <div ref={track} className="fold-track" role="slider" tabIndex={disabled ? -1 : 0} aria-label={t("Fold level")} aria-disabled={disabled || undefined}
-        aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={index + 1} aria-description={study.available ? undefined : study.reason}
-        aria-valuetext={disabled ? t("Too short to fold") : tick?.total ? (isStudy ? `${label} · ${tick.shown}/${tick.total}` : t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: label, percent: percents[index], shown: tick.shown, total: tick.total })) : words}
+        aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={reported + 1} aria-description={study.available ? undefined : study.reason}
+        aria-valuetext={disabled ? t("Too short to fold") : tick?.total ? (reportsStudy ? `${label} · ${tick.shown}/${tick.total}` : t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: label, percent: percents[reported], shown: tick.shown, total: tick.total })) : words}
         onKeyDown={event => {
           if (disabled) return;
           const next = event.key === "ArrowRight" || event.key === "ArrowUp" ? index + 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? index - 1
@@ -67,16 +69,24 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
           if (!current.moved && Math.abs(event.clientX - current.x) < 3) return;
           current.moved = true;
           current.value = valueAt(event.clientX);
+          setPreview(Math.round(current.value));
           scrub(current.value);
         }}
         onPointerUp={event => {
           const current = drag.current;
           if (!current || current.id !== event.pointerId) return;
           drag.current = null;
+          setPreview(null);
           const value = valueAt(event.clientX);
           if (current.moved) release(value); else pick(Math.round(value));
         }}
-        onLostPointerCapture={() => { if (drag.current?.moved) release(drag.current.value); drag.current = null; }}>
+        onLostPointerCapture={event => {
+          const current = drag.current;
+          if (!current || current.id !== event.pointerId) return;
+          drag.current = null;
+          setPreview(null);
+          if (current.moved) release(current.value);
+        }}>
         {STOPS.map((stop, i) => <span key={stop} data-stop={stop} className="fold-stop" aria-hidden="true" data-current={i === index || undefined} title={`${stopLabel(i)} · ${i + 1}`}>
           <span>{stopLabel(i)}</span><small>{percents[i]}%</small>
           {!!ticks?.[i]?.total && <small className="fold-ticks">{ticks[i].shown}/{ticks[i].total}</small>}

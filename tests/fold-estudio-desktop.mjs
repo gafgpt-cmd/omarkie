@@ -142,6 +142,9 @@ try {
       await retryWrite.press("Enter");
       const table = study.getByRole("table", { name: d.table, exact: true });
       await expect(table).toBeVisible();
+      await expect(table.getByRole("columnheader").first(), "UiFoldStudy:T1 Comparison has a distinct translated row-name heading").toHaveText(t("Name"));
+      await expect(table.getByRole("columnheader", { name: d.table, exact: true }), "UiFoldStudy:T1 the comparison title is not repeated in the header").toHaveCount(0);
+      await expect(table.getByRole("columnheader", { name: d.column, exact: true })).toHaveCount(1);
       await expect(study.locator(".fold-estudio-lead").getByRole("img", { name: t("高亮"), exact: true })).toBeVisible();
       const call = { slot: "estudio", outLang: language };
       await expect(slidesButton).toBeEnabled();
@@ -150,6 +153,7 @@ try {
       await audit?.("Grounded Estudio at 200%");
       await zoom(app, page, 1);
       const count = study.getByRole("table", { name: d.numbers, exact: true });
+      await expect(count.getByRole("columnheader"), "UiFoldStudy:T1 Numbers keeps distinct translated column labels and no repeated title").toHaveText([t("Label"), t("Value"), t("Consequence")]);
       await expect(count.locator("mark")).toHaveText("5 min");
       await expect(study.getByRole("heading", { name: `${d.cards} (2)`, exact: true })).toBeVisible();
 
@@ -203,7 +207,8 @@ try {
       await cell.press("Escape");
 
       const wide = study.getByRole("button", { name: d.wide, exact: true });
-      const columns = () => study.locator(".fold-estudio-grid > *").evaluateAll(nodes => [...new Set(nodes.map(node => Math.round(node.getBoundingClientRect().left)))].sort((a, b) => a - b));
+      const columns = () => study.locator(".fold-estudio-grid > *").evaluateAll(nodes => [...new Set(nodes.filter(node => getComputedStyle(node).columnSpan !== "all")
+        .map(node => Math.round(node.getBoundingClientRect().left)))].sort((a, b) => a - b));
       const narrow = await columns();
       assert.equal(narrow.length, 1);
       await wide.press("Space");

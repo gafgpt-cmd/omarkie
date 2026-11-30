@@ -8,8 +8,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { expect } from "playwright/test";
-import { estudioElements } from "../shared/fold-estudio.mjs";
-import { extractUnits } from "../shared/fold-units.mjs";
+import { recorded, stageRecordedChunk } from "./fold-density-fixture.mjs";
 import { fold, launch, learning, openFold, settle, slider } from "./fold-desktop.mjs";
 
 const SUITE = "fold-density";
@@ -18,7 +17,6 @@ const WIDTH = 1440, HEIGHT = 900;
 const SCREENS_PER_CHUNK = 1, PROSE_LINES = 2;
 // fold-design §4: a chunk is at most 12 units, and a section is never split below that.
 const CHUNK_UNITS = 12;
-const KINDS = ["oneLiner", "caso", "vs", "numeros", "flujo", "bloques", "nunca", "buzzwords", "mnemonics", "cards", "gaps"];
 const fixtureFile = (id, name) => new URL(`./fixtures/fold/${id}/${name}`, import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("./fixtures/fold/manifest.json", import.meta.url), "utf8"));
 const fixtures = manifest.fixtures.filter(fixture => existsSync(fixtureFile(fixture.id, "estudio-reply.json")));
@@ -28,49 +26,16 @@ const evidence = path.resolve(process.env.OMARKIE_QA_DIR || "test-results", SUIT
 await mkdir(evidence, { recursive: true });
 const report = (gate, subject, values) => { for (const [name, value] of Object.entries(values)) console.log(`${SUITE}: ${gate} ${subject} ${name}=${value}`); };
 
-// Recorded replies quote by words alone; each quote goes to the smallest unit or table cell holding it, as a model names it.
-function recorded(id) {
-  const markdown = readFileSync(fixtureFile(id, "input.md"), "utf8");
-  const elements = [...estudioElements(extractUnits(markdown))].map(([elementId, element]) => ({ elementId, text: element.text }));
-  const ground = value => (Array.isArray(value) ? value.map(ground)
-    : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, key === "evidence"
-      ? item.map(entry => {
-        const owner = elements.filter(element => element.text.includes(entry.quote)).sort((a, b) => a.text.length - b.text.length)[0];
-        assert.ok(owner, `${id}: recorded quote is not in the note: ${entry.quote}`);
-        return { elementId: owner.elementId, quote: entry.quote };
-      })
-      : ground(item)]))
-      : value);
-  const reply = ground(JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8")));
-  // One entry per top-level item: the words a reader would look for, and the element ids it quotes.
-  const ids = value => (JSON.stringify(value).match(/"elementId":"[^"]+"/g) ?? []).map(match => match.slice(13, -1));
-  const items = [];
-  const add = (kind, value, needle, wrap) => items.push({ kind, needle, ids: ids(value), place: reply => wrap(reply) });
-  if (reply.oneLiner) add("oneLiner", reply.oneLiner, reply.oneLiner.text, out => { out.oneLiner = reply.oneLiner; });
-  for (const kind of KINDS.filter(kind => kind !== "oneLiner" && kind !== "bloques")) for (const item of reply[kind]) {
-    const needle = kind === "vs" ? item.rows[0].label : kind === "numeros" ? item.label : kind === "flujo" ? item.nodes[0].text
-      : kind === "buzzwords" ? item.term : kind === "mnemonics" ? item.items[0].text : kind === "cards" ? item.q : item.text;
-    add(kind, item, needle, out => out[kind].push(item));
-  }
-  for (const bloque of reply.bloques) for (const bullet of bloque.bullets) add("bloques", bullet, bullet.text, out => out.bloques.push({ kind: bloque.kind, bullets: [bullet] }));
-  return { markdown, items };
-}
-const empty = () => ({ oneLiner: null, ...Object.fromEntries(KINDS.slice(1).map(kind => [kind, []])) });
 
-// The stub: one call per chunk; each call gets the recorded items whose quotes all sit in the units it was sent.
+// First calls receive their recorded facts; a retry declines only the refused items and never repeats accepted facts.
 const failures = [];
 let current = null;
 const server = createServer(async (request, response) => {
   try {
     let body = "";
     for await (const chunk of request) body += chunk;
-    const { messages } = JSON.parse(body), { units, slot } = JSON.parse(messages[1].content);
-    assert.equal(slot, "estudio", "only the Estudio slot is routed to the stub");
-    assert.ok(current, "a model call arrived with no fixture staged");
-    const sent = new Set(units.flatMap(unit => [unit.elementId, ...(unit.cells ?? []).map(cell => cell.elementId)]));
-    const chunk = current.chunks.length, reply = empty();
-    current.chunks.push({ units: units.length });
-    for (const item of current.items) if (item.ids.every(id => sent.has(id))) { item.chunks.push(chunk); item.place(reply); }
+    const { messages } = JSON.parse(body);
+    const reply = stageRecordedChunk(current, JSON.parse(messages[1].content));
     response.setHeader("Content-Type", "application/json");
     response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
   } catch (error) { failures.push(error.message); response.writeHead(500).end(); }
@@ -121,7 +86,7 @@ const measure = (page, items) => page.evaluate(async items => {
       : trigger.closest(".fold-estudio-card") ? "card" : "bullet",
     section: heading(trigger), text: squash(words(trigger).map(node => node.nodeValue).join(" ")), lines: lines(trigger), width: Math.round(trigger.getBoundingClientRect().width),
   }));
-  const blocks = [...sheet.querySelectorAll(".fold-estudio-grid > *")], columns = [];
+  const blocks = [...sheet.querySelectorAll(".fold-estudio-grid > *")].filter(block => getComputedStyle(block).columnSpan !== "all"), columns = [];
   for (const block of blocks) {
     const box = block.getBoundingClientRect();
     if (!columns.some(column => Math.abs(column.left - box.left) <= 1)) columns.push({ left: box.left, right: box.right });
@@ -130,8 +95,9 @@ const measure = (page, items) => page.evaluate(async items => {
   const sideBySide = columns.length === 2 && columns[1].left >= columns[0].right;
   // Where each recorded item landed on the sheet: its row, or its whole section when the item is a table, a flow or a mnemonic.
   const claimed = new Set();
-  const placed = items.map(({ kind, needle }) => {
-    const rows = kind === "oneLiner" ? [...sheet.querySelectorAll(".fold-estudio-lead")]
+  const placed = items.map(({ kind, needle, refused }) => {
+    const rows = Number.isInteger(refused) ? [...sheet.querySelectorAll(`[data-fact="dropped-${refused}"]`)].map(trigger => trigger.closest("li"))
+      : kind === "oneLiner" ? [...sheet.querySelectorAll(".fold-estudio-lead")]
       : kind === "cards" ? [...sheet.querySelectorAll("li.fold-estudio-card")]
         : kind === "vs" || kind === "numeros" ? [...sheet.querySelectorAll("tbody tr")]
           : kind === "flujo" ? [...sheet.querySelectorAll(".fold-estudio-flow > li")]
@@ -139,15 +105,19 @@ const measure = (page, items) => page.evaluate(async items => {
     // A table row is found by its row header; any other item by the tightest row holding its words, so a short term
     // never takes the longer line that happens to contain it.
     const said = row => squash(words(kind === "vs" || kind === "numeros" ? row.querySelector("th") : row).map(node => node.nodeValue).join(" "));
-    const row = rows.filter(row => !claimed.has(row) && (kind === "vs" || kind === "numeros" ? said(row) === squash(needle) : said(row).includes(squash(needle))))
+    const row = Number.isInteger(refused) ? rows[0] : rows.filter(row => !claimed.has(row) && (kind === "vs" || kind === "numeros" ? said(row) === squash(needle) : said(row).includes(squash(needle))))
       .sort((a, b) => a.textContent.length - b.textContent.length)[0];
     if (!row) return null;
-    const box = kind === "vs" || kind === "flujo" || kind === "mnemonics" ? row.closest(".fold-estudio-block") : row;
+    const box = !Number.isInteger(refused) && (kind === "vs" || kind === "flujo" || kind === "mnemonics") ? row.closest(".fold-estudio-block") : row;
     if (kind !== "vs" && kind !== "flujo" && kind !== "mnemonics") claimed.add(row);
     const bounds = box.getBoundingClientRect();
-    const column = sideBySide ? columns.findIndex(column => bounds.left >= column.left - 1 && bounds.left < column.right) : -1;
+    const column = sideBySide ? columns.findIndex(column => bounds.left >= column.left - 1 && bounds.right <= column.right + 1) : -1;
     return { height: bounds.height, column };
   });
+  const cards = [...sheet.querySelectorAll(".fold-estudio-grid > *")].find(block => block.querySelector(".fold-estudio-card"));
+  const footer = cards?.getBoundingClientRect();
+  const cardsSpan = !cards || sideBySide && Math.abs(footer.left - columns[0].left) <= 1 &&
+    Math.abs(footer.right - columns[1].right) <= 1 && blocks.every(block => block.getBoundingClientRect().bottom <= footer.top + 1);
   const view = pane.getBoundingClientRect();
   // The sheet ends where its last block ends: the blank space the page keeps below it is not content.
   const last = Math.max(...[...sheet.children].map(child => child.getBoundingClientRect().bottom));
@@ -158,7 +128,7 @@ const measure = (page, items) => page.evaluate(async items => {
     viewport: pane.clientHeight, viewportWidth: pane.clientWidth, scrolls: getComputedStyle(pane).overflowY,
     clear: Math.round(Math.min(view.bottom, ...covers.map(box => box.top)) - view.top),
     sheetHeight: Math.round(last - view.top + pane.scrollTop), sheetWidth: pane.scrollWidth, paneBottom: Math.round(view.bottom), windowHeight: innerHeight,
-    pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide,
+    pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide, cardsSpan,
     sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
     tables: [...sheet.querySelectorAll(".fold-estudio-table")].map(table => ({ name: table.querySelector("table").getAttribute("aria-label"), overflow: table.scrollWidth - table.clientWidth })),
     outside: [...sheet.querySelectorAll(".fold-estudio-block, .fold-estudio-head")].filter(block => {
@@ -167,7 +137,7 @@ const measure = (page, items) => page.evaluate(async items => {
     }).length,
     facts, placed,
   };
-}, items.map(({ kind, needle }) => ({ kind, needle })));
+}, items.map(({ kind, needle, refused }) => ({ kind, needle, refused })));
 
 const problems = [];
 // A failed gate is collected, not thrown: every fixture and both layouts are measured before the suite fails.
@@ -193,7 +163,7 @@ try {
 
       for (const [at, fixture] of group.entries()) {
         if (at) await quickOpen(page, t, fixture.file);
-        current = { items: fixture.items.map(item => ({ ...item, chunks: [] })), chunks: [] };
+        current = { items: fixture.items.map(item => ({ ...item, chunks: [] })), chunks: [], retries: [] };
         await openFold(page, t);
         const level = slider(page, t);
         await expect(level).toHaveAttribute("aria-valuemax", "6");
@@ -206,12 +176,24 @@ try {
         await settle(page);
         assert.deepEqual(failures, [], `${fixture.id}: the stub answered every call`);
         const chunks = current.chunks.length;
-        // Staging is complete only when every recorded item reached exactly one chunk call: else the sheet measured is not the recorded one.
+        // Every recorded item reaches exactly one source chunk's first response; retries cannot inflate chunk budgets.
         for (const item of current.items) assert.equal(item.chunks.length, 1, `${fixture.id}: "${item.needle}" was served to ${item.chunks.length} chunk calls`);
         // Spec §4: a chunk holds at most 12 units.
         for (const [index, chunk] of current.chunks.entries()) assert.ok(chunk.units <= CHUNK_UNITS, `${fixture.id}: chunk ${index + 1} holds ${chunk.units} units`);
-        // The sheet shows no checker warning: a ⚠ sheet is not the recorded sheet.
-        await expect(study.locator(".fold-estudio-badge")).toContainText("✓");
+        assert.deepEqual(current.retries.flatMap(({ retry }) => retry), fixture.refusals.map(({ block, text, lost }) => ({ block, text, lost })),
+          `${fixture.id}: only the established unsupported facts are retried`);
+        // Every ordinary fixture remains warning-free. The negative golden must visibly reject exactly its unsupported claim.
+        await expect(study.locator(".fold-estudio-badge")).toContainText(fixture.refusals.length ? "⚠" : "✓");
+        await expect(study.locator('[data-fact^="dropped-"]')).toHaveCount(fixture.refusals.length);
+        for (const [index, refusal] of fixture.refusals.entries()) {
+          const item = current.items.find(item => item.refused === index);
+          await expect(study.getByText(item.needle, { exact: true })).toHaveCount(0);
+          const gap = study.locator(`[data-fact="dropped-${index}"]`);
+          await expect(gap).toContainText(t("Not shown by checks"));
+          await gap.press("Enter");
+          await expect(gap.locator("..").locator(".fold-estudio-evidence q")).toHaveText(refusal.evidence.map(entry => entry.quote));
+          await gap.press("Enter");
+        }
 
         const wideButton = study.getByRole("button", { name: t("Wide"), exact: true });
         for (const layout of ["column", "wide"]) {
@@ -224,6 +206,7 @@ try {
           assert.ok(["auto", "scroll"].includes(m.scrolls) && m.paneBottom <= m.windowHeight && m.viewport > HEIGHT / 2,
             `${subject}: the Estudio pane is not the visible scroll viewport (${JSON.stringify([m.scrolls, m.paneBottom, m.viewport])})`);
           if (layout === "wide") assert.ok(m.sideBySide, `${subject}: Wide at 1440 px lays the sheet out in two columns`);
+          if (layout === "wide") gate(m.cardsSpan, `layout ${subject}: Study cards must follow and span both physical columns`);
           report("layout", subject, { "viewport-height": `${m.viewport}px`, "viewport-clear-of-bar": `${m.clear}px`, "viewport-width": `${m.viewportWidth}px`, "page-width": `${m.pageWidth}px`, chunks });
 
           // Gate 1 (spec: one screen per chunk): the whole sheet takes at most one viewport per source chunk.
