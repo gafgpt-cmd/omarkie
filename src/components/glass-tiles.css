@@ -1,0 +1,92 @@
+/* Glass tiles: clear squares of ice over the page. No backdrop blur anywhere; the shine is a static
+   gradient plus a thin edge, and only the hovered or picked tile animates, by opacity and transform. */
+.glass-tiles { position: absolute; inset: 0; pointer-events: none; }
+.glass-tile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid rgb(148 170 200 / 26%);
+  border-radius: 7px;
+  background: linear-gradient(150deg, rgb(232 242 255 / 34%) 0%, rgb(255 255 255 / 8%) 38%, rgb(255 255 255 / 3%) 62%, rgb(214 230 250 / 16%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), inset 1px 0 0 rgb(255 255 255 / 32%), 0 1px 2px rgb(30 50 80 / 5%);
+  overflow: hidden;
+  contain: layout paint style;
+  pointer-events: none;
+}
+.glass-tile[data-tile-lines] { border-radius: 9px; }
+.glass-tile-sheen { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.glass-tile-sheen::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 46%) 46%, rgb(255 255 255 / 12%) 54%, transparent 66%);
+  opacity: 0;
+  transform: translate3d(-30%, 0, 0);
+}
+.glass-tile[data-hot] .glass-tile-sheen::before,
+.glass-tile[data-selected] .glass-tile-sheen::before {
+  opacity: 1;
+  transform: translate3d(18%, 0, 0);
+  transition: opacity 180ms ease-out, transform 520ms cubic-bezier(.2, .7, .2, 1);
+}
+.glass-tile[data-hot] { border-color: rgb(148 170 200 / 40%); }
+
+/* The tile tool: the ice can be picked up, sized, turned and fused. */
+.glass-tiles[data-glass-tiles="edit"] .glass-tile { pointer-events: auto; cursor: grab; overflow: visible; touch-action: none; }
+.glass-tiles[data-glass-tiles="edit"] .glass-tile[data-lifting] { cursor: grabbing; }
+.glass-tile:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, #3b82f6) 55%, transparent); outline-offset: 2px; }
+/* Its handles and bar sit outside the ice, so the picked tile alone drops paint containment. */
+.glass-tiles[data-glass-tiles="edit"] .glass-tile[data-selected] { z-index: 1; contain: layout style; }
+.glass-tile[data-selected] { border-color: color-mix(in srgb, var(--accent, #3b82f6) 50%, rgb(148 170 200 / 40%)); }
+.glass-tile-turn,
+.glass-tile-size {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 60%, white);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+.glass-tile-turn { top: -22px; left: calc(50% - 6px); cursor: grab; }
+.glass-tile-turn::after { content: ""; position: absolute; top: 11px; left: 5px; width: 1px; height: 10px; background: color-mix(in srgb, var(--accent, #3b82f6) 60%, white); }
+.glass-tile-size { right: -6px; bottom: -6px; border-radius: 3px; cursor: nwse-resize; }
+.glass-tile-actions {
+  position: absolute;
+  top: -30px;
+  right: 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border, #d8dde5);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 12%);
+  cursor: default;
+}
+.glass-tile-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 11.5px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+.glass-tile-actions button:hover:not(:disabled),
+.glass-tile-actions button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent); }
+.glass-tile-actions button:disabled { opacity: .45; cursor: default; }
+
+[data-appearance="dark"] .glass-tile {
+  border-color: rgb(190 210 240 / 16%);
+  background: linear-gradient(150deg, rgb(200 220 255 / 10%) 0%, rgb(255 255 255 / 3%) 40%, rgb(255 255 255 / 1%) 62%, rgb(170 200 240 / 7%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 16%), inset 1px 0 0 rgb(255 255 255 / 7%);
+}
+[data-appearance="dark"] .glass-tile-sheen::before { background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 14%) 46%, rgb(255 255 255 / 4%) 54%, transparent 66%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-tile[data-hot] .glass-tile-sheen::before,
+  .glass-tile[data-selected] .glass-tile-sheen::before { transition: none; transform: none; }
+}

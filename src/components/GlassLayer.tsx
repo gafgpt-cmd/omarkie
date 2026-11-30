@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowUpRight, AudioLines, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowUpRight, AudioLines, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
 import { markdownElements } from "../../shared/element-model.mjs";
@@ -46,6 +46,8 @@ import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/rea
 import { glassWindow } from "../glass/glass-window";
 import { timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 import GlassTimeline from "./GlassTimeline";
+import GlassTiles, { type TileShape } from "./GlassTiles";
+import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, type GlassLayerId } from "../../shared/glass-layers.mjs";
@@ -86,6 +88,7 @@ interface Layout {
   }>;
   fixture?: GlassPlacement;
   loaded?: boolean;
+  tiles?: TileBox[];
 }
 interface Reply { ok: boolean; value?: GlassReply; error?: string }
 interface BoardMark { id: string; name: string; asset: string }
@@ -360,6 +363,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [voices, setVoices] = useState<VoiceMemo[]>([]);
   const [timelines, setTimelines] = useState<TimelineMark[]>([]);
   const [timestamps, setTimestamps] = useState<TimestampMark[]>([]);
+  const [tiles, setTiles] = useState<TileMark[]>([]);
+  const [tilesOn, setTilesOn] = useState(readGlassTiles);
+  const [selectedTile, setSelectedTile] = useState<string>();
+  const tileShift = useRef(new Map<number, { dx: number; dy: number }>());
   const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
@@ -381,7 +388,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [kept, setKept] = useState<Set<string>>(() => new Set());
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
-  const [tool, setTool] = useState<"select" | "sticky" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture">("select");
+  const [tool, setTool] = useState<"select" | "sticky" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
@@ -436,9 +443,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const elementBoxes = useRef<Record<string, EndMark>>({});
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
-  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, note, tool });
+  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool });
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), dragging = useRef(false);
-  latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, note, tool };
+  latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool };
 
   // A wrapped picture reserves its box in the paragraph, so the page text flows around it.
   const flow = useCallback((image: GlassImage, element: HTMLElement, width = image.w, height = image.h) => {
@@ -527,6 +534,30 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
     const rtl = rtlNow();
     const paragraphRects = new Map<HTMLElement, DOMRect>();
+    // Tiles first: a moved tile carries everything stuck to its blocks, so their paragraphs read shifted.
+    let tileList: TileBox[] | undefined;
+    tileShift.current = new Map();
+    if (latest.current.tilesOn) {
+      const marks = new Map<number, TileMark>();
+      for (const tile of latest.current.tiles) { const line = matchLine(tile.anchor); if (line !== null && !marks.has(line)) marks.set(line, tile); }
+      const rects: TileRect[] = [];
+      for (const block of blocks.current) {
+        if (!block.element) continue;
+        const rect = block.element.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        paragraphRects.set(block.element, rect);
+        rects.push({ line: block.line, x: rect.left - frame.left, y: rect.top - frame.top, w: rect.width, h: rect.height });
+      }
+      tileList = tileBoxes(rects, marks);
+      for (const box of tileList) {
+        if (!box.dx && !box.dy) continue;
+        for (const line of box.lines) {
+          tileShift.current.set(line, { dx: box.dx, dy: box.dy });
+          const element = byLine.get(line)?.element, rect = element && paragraphRects.get(element);
+          if (element && rect) paragraphRects.set(element, new DOMRect(rect.x + box.dx, rect.y + box.dy, rect.width, rect.height));
+        }
+      }
+    }
     performance.mark("omarkie:glass-placed");
     const placedAt = performance.now();
     // A lifted mark has no landmarks and keeps the spot it stood on; it is a paper object, not a stray.
@@ -577,7 +608,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         flowing.add(image.id);
         places[image.id] = { status: "resolved", x: rect.left - frame.left, y: rect.top - frame.top, width, height };
       } else {
-        const rect = element.getBoundingClientRect();
+        let rect = paragraphRects.get(element);
+        if (!rect) { rect = element.getBoundingClientRect(); paragraphRects.set(element, rect); }
         places[image.id] = { status: "resolved", x: rect.left - frame.left + image.x, y: rect.top - frame.top + image.y, width: image.w, height: image.h };
       }
     }
@@ -690,10 +722,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const box = labelBox(label, places, elementBoxes.current);
       return box ? [label.id, Math.round(labelPoint(box, label.nx, label.ny).x), Math.round(labelPoint(box, label.nx, label.ny).y)] : [label.id, null];
     });
-    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins]);
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, tileList ?? null]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
-    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current });
+    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, ...(tileList ? { tiles: tileList } : {}) });
   }, [dropSpacers, editor, fixture, flow, layers, root, scroller, seeds]);
 
   useEffect(() => () => { for (const spacer of spacers.current.values()) spacer.remove(); spacers.current.clear(); }, []);
@@ -729,7 +761,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const nextClips: ClipPage[] = [], nextPages: ExtraPage[] = [], nextCutouts: Cutout[] = [];
     const nextTraces: TraceMark[] = [], nextSheetLabels: SheetLabel[] = [], nextMeasures: MeasureMark[] = [], nextCompares: CompareMark[] = [];
     const nextVoices: VoiceMemo[] = [];
-    const nextTimelines: TimelineMark[] = [], nextTimestamps: TimestampMark[] = [];
+    const nextTimelines: TimelineMark[] = [], nextTimestamps: TimestampMark[] = [], nextTiles: TileMark[] = [];
     const landmarks: GlassMagnet[] = [], nextComments: GlassMagnet[] = [], nextInk: GlassMagnet[] = [];
     for (const magnet of incoming) {
       // A lifted mark keeps its kind in fields while the journal line names the lift itself.
@@ -782,6 +814,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       } else if (kind === "voice") {
         const memo = voiceFromMagnet(magnet);
         if (memo) nextVoices.push(memo);
+      } else if (kind === "tile") {
+        const tile = tileFromMagnet(magnet);
+        if (tile) nextTiles.push(tile);
       } else if (kind === "comment") nextComments.push(magnet);
       else if (kind === "ink") nextInk.push(magnet);
       else landmarks.push(magnet);
@@ -805,6 +840,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setVoices(previous => JSON.stringify(previous) === JSON.stringify(nextVoices) ? previous : nextVoices);
     setTimelines(previous => JSON.stringify(previous) === JSON.stringify(nextTimelines) ? previous : nextTimelines);
     setTimestamps(previous => JSON.stringify(previous) === JSON.stringify(nextTimestamps) ? previous : nextTimestamps);
+    setTiles(previous => JSON.stringify(previous) === JSON.stringify(nextTiles) ? previous : nextTiles);
     return { marks: stickies.length + nextImages.length + nextStickers.length + nextArrows.length + nextCards.length + nextInk.length,
       bubbles: nextComments.length };
   }, []);
@@ -887,7 +923,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -942,6 +978,37 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (patch.title !== undefined) fields.title = patch.title;
     if (patch.proposed !== undefined) fields.proposed = patch.proposed;
     if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
+  }, [send]);
+
+  useEffect(() => {
+    const follow = (event: Event) => setTilesOn((event as CustomEvent<boolean>).detail === true);
+    window.addEventListener(glassTilesEvent, follow);
+    return () => window.removeEventListener(glassTilesEvent, follow);
+  }, []);
+
+  // A tile becomes a magnet the first time it leaves its block's shape, and goes back to nothing on reset.
+  const shapeTile = useCallback((box: TileBox, shape: TileShape) => {
+    if (!latest.current.note) return;
+    const current = box.id ? latest.current.tiles.find(tile => tile.id === box.id) : undefined;
+    const block = blocks.current.find(item => item.line === box.line);
+    if (!current && !block) return;
+    const next: TileMark = { ...(current ?? { id: newTileId(), anchor: anchorOf(block!), dx: 0, dy: 0, dw: 0, dh: 0, rotate: 0, fuse: false }), ...shape };
+    if (current && plainTile(next)) {
+      setTiles(list => list.filter(tile => tile.id !== current.id));
+      void send({ action: "delete", magnet: current.id });
+      return;
+    }
+    if (!current && plainTile(next)) return;
+    setTiles(list => current ? list.map(tile => tile.id === current.id ? next : tile) : [...list, next]);
+    // Storage refuses a set that names the kind: a magnet keeps the kind it was born with.
+    const { kind: _kind, ...shapeFields } = tileFields(next);
+    void send(current ? { action: "set", magnet: current.id, fields: shapeFields } : { action: "add", magnet: next.id, fields: tileFields(next) });
+  }, [send]);
+
+  const resetTile = useCallback((box: TileBox) => {
+    if (!box.id) return;
+    setTiles(list => list.filter(tile => tile.id !== box.id));
+    void send({ action: "delete", magnet: box.id });
   }, [send]);
 
   const patchCompare = useCallback((id: string, patch: Partial<CompareMark>, persist = true) => {
@@ -1255,9 +1322,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const block = nearestBlock(blocks.current, point);
     if (!block) return;
     // A click drops the note exactly under the pointer; the eight-pixel grid is for drags.
-    const rtl = rtlNow(), at = block.element?.getBoundingClientRect();
+    const rtl = rtlNow(), at = block.element?.getBoundingClientRect(), shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
     const offset = at
-      ? { x: Math.round((rtl ? at.right - point.x : point.x - at.left) * 100) / 100, y: Math.round((point.y - at.top) * 100) / 100 }
+      ? { x: Math.round((rtl ? at.right + shift.dx - point.x : point.x - at.left - shift.dx) * 100) / 100, y: Math.round((point.y - at.top - shift.dy) * 100) / 100 }
       : offsetIn(block, point, rtl);
     const stickie: StickyNote = {
       id: newStickyId(), text: "", color: stickyColors[0], anchor: anchorOf(block),
@@ -1267,6 +1334,25 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setSelected(stickie.id);
     setSelectedArrow(undefined);
     setEditing(stickie.id);
+    void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
+  }, [send]);
+
+  const tilesRef = useRef<TileBox[] | undefined>(undefined);
+  tilesRef.current = layout.tiles;
+  const stickText = useCallback((text: string, tile: TileBox, point: { x: number; y: number }) => {
+    if (!latest.current.note) return;
+    if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
+    const block = blocks.current.find(item => item.line === tile.line), at = block?.element?.getBoundingClientRect();
+    if (!block || !at) return;
+    const rtl = rtlNow(), shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
+    const stickie: StickyNote = {
+      id: newStickyId(), text: text.slice(0, 4_000), color: stickyColors[0], anchor: anchorOf(block),
+      x: Math.round(rtl ? at.right + shift.dx - point.x : point.x - at.left - shift.dx), y: Math.round(point.y - at.top - shift.dy),
+      w: stickyDefaults.w, h: stickyDefaults.h, folded: false,
+    };
+    setMagnets(current => [...current, stickie]);
+    setSelected(stickie.id);
+    setNotice("Stuck to the tile.");
     void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
   }, [send]);
 
@@ -1762,9 +1848,20 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   useEffect(() => {
     if (!note) return;
     const images = (data: DataTransfer | null) => imageFiles(data);
+    // Text, code or a link dragged in from outside sticks to the tile it lands on; page drags stay page drags.
+    let inside = false;
+    const lift = () => { inside = true; }, landed = () => { inside = false; };
+    const tileText = (event: DragEvent) => {
+      const data = event.dataTransfer;
+      if (inside || !latest.current.tilesOn || !data || data.types.includes("Files")) return undefined;
+      if (!data.types.includes("text/plain") && !data.types.includes("text/uri-list")) return undefined;
+      if (data.types.some(type => type.startsWith("application/x-omarkie"))) return undefined;
+      const frame = layer.current?.getBoundingClientRect();
+      return frame ? tileAt(tilesRef.current ?? [], { x: event.clientX - frame.left, y: event.clientY - frame.top }) : undefined;
+    };
     const over = (event: DragEvent) => {
       if (!event.dataTransfer || event.dataTransfer.types.includes("application/x-omarkie-scrap")) return;
-      if (!images(event.dataTransfer).length) return;
+      if (!images(event.dataTransfer).length && !tileText(event)) return;
       event.preventDefault();
       event.stopPropagation();
       event.dataTransfer.dropEffect = "copy";
@@ -1772,6 +1869,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const drop = (event: DragEvent) => {
       if (!event.dataTransfer || event.dataTransfer.types.includes("application/x-omarkie-scrap")) return;
       const files = images(event.dataTransfer);
+      const tile = files.length ? undefined : tileText(event);
+      if (tile) {
+        const text = (event.dataTransfer.getData("text/uri-list").split(/\r?\n/u).find(line => line && !line.startsWith("#")) || event.dataTransfer.getData("text/plain")).trim();
+        if (!text) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stickText(text, tile, { x: event.clientX, y: event.clientY });
+        return;
+      }
       if (!files.length) return;
       event.preventDefault();
       event.stopPropagation();
@@ -1788,12 +1894,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     scroller.addEventListener("dragover", over, true);
     scroller.addEventListener("drop", drop, true);
     window.addEventListener("paste", paste, true);
+    document.addEventListener("dragstart", lift, true);
+    document.addEventListener("dragend", landed, true);
     return () => {
       scroller.removeEventListener("dragover", over, true);
       scroller.removeEventListener("drop", drop, true);
       window.removeEventListener("paste", paste, true);
+      document.removeEventListener("dragstart", lift, true);
+      document.removeEventListener("dragend", landed, true);
     };
-  }, [addImages, note, scroller]);
+  }, [addImages, note, scroller, stickText]);
 
   const imageDrop = useCallback((image: GlassImage, drop: { dx: number; dy: number; clientX: number; clientY: number }) => {
     if (image.wrap === "left" || image.wrap === "right") {
@@ -2781,6 +2891,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-compare aria-haspopup="dialog" aria-expanded={compareOpen} aria-label="Compare images" title="Compare two images"
       onClick={() => setCompareOpen(true)}><Columns2 size={15} /></button>
     <button type="button" data-glass-grid aria-pressed={grid.on} aria-expanded={tool === "grid"} aria-label="Grid" title="Grid: line magnets up with the paper" onClick={() => setTool(current => current === "grid" ? "select" : "grid")}><Grid3x3 size={15} /></button>
+    <button type="button" data-glass-tiles aria-pressed={tilesOn} aria-label="Glass tiles" title="Glass tiles: a clear square of ice over every block"
+      onClick={() => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); }}><Gem size={15} /></button>
+    {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label="Move tiles" title="Move tiles: drag, size, turn and fuse the ice"
+      onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-magic aria-pressed={magic} aria-label="Smart ink" title="Smart ink: circle words, underline, draw an arrow"
       onClick={() => { const next = !magic; setMagic(next); if (!next) setChip(null); setNotice(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."); }}><Wand2 size={15} /></button>
@@ -3059,6 +3173,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }}
       onBlurCapture={() => setFocusedMagnet(undefined)}
       data-glass-scrub={scrub ? "on" : undefined} data-glass-lens={lensOn && lens ? "on" : undefined}>
+      {tilesOn && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
+        onSelect={setSelectedTile} onShape={shapeTile} onReset={resetTile} />}
       {grid.on && <div className="glass-grid" aria-hidden="true" data-glass-grid={grid.size} />}
       <div className="glass-guides" ref={guidesEl} aria-hidden="true" data-snap="off">
         <span className="glass-guide" data-guide="x" hidden />
