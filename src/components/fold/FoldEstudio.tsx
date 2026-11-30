@@ -415,7 +415,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
               {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} available={!stale && !busy} run={caseRun}
                 update={run => { setOpened(null); setCaseRun(run); }} />)}
               {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
-                <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong> · {item.why}</Fact>
+                <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
               </li>)}</ul></Block></div>}
               {sheet.bloques.map((block, index) => <Block key={index} heading={t(blockTitle[block.kind])}><ul>{block.bullets.map((item, at) => <li key={at}>
                 <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>

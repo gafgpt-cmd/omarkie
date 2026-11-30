@@ -1048,7 +1048,9 @@ export function checkFormat(text) {
     reasons.push({ code, raw: match });
   };
 
-  for (let pass = 0; pass < 10; pass += 1) {
+  // Ten strip passes and one to confirm; every changing pass shortens the text.
+  let settled = false;
+  for (let pass = 0; pass < 11; pass += 1) {
     const prev = sanitized;
 
     sanitized = sanitized.replace(MD_IMAGE_RE, (m, alt) => (mark("markdown_link", m), alt));
@@ -1064,10 +1066,11 @@ export function checkFormat(text) {
     if (sanitized !== prev) continue;
 
     sanitized = sanitized.replace(UNCLOSED_DANGEROUS_TAG_RE, m => (mark("html", m), " "));
-    if (sanitized === prev) break;
+    if (sanitized === prev) { settled = true; break; }
   }
 
-  sanitized = normalizeSpace(sanitized);
+  // Markup nested past the pass budget is still markup: none of the line is safe to show.
+  sanitized = settled ? normalizeSpace(sanitized) : "";
 
   if (!reasons.length) {
     return { ok: true, status: "pass", findings: [], sanitized: source };

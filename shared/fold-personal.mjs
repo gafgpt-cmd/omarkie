@@ -185,7 +185,8 @@ export function readMisses(raw) {
 
 /** Misses after one exam grade: Again counts a miss, Good or Easy clears it, Hard leaves it. Null when unchanged. */
 export function gradeMiss(misses, item, grade) {
-  const id = missKey(item.cue, item.answer), at = misses.findIndex(miss => miss.id === id);
+  // A stored miss is matched by its words: its id was keyed by the squash of the time it was missed.
+  const id = missKey(item.cue, item.answer), at = misses.findIndex(miss => missKey(miss.cue, miss.answer) === id);
   if (grade === "again") {
     const next = misses.filter((_, index) => index !== at);
     const count = at < 0 ? 1 : misses[at].count + 1;

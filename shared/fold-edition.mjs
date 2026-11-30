@@ -148,19 +148,28 @@ const canonical = item => ({ key: item.canonical, raw: item.raw });
 const CLAUSE_MAX = 160;
 
 // The clauses the never-dos sit in, as plain text: the trigger word alone ("not") tells the reader nothing.
-// Payload items carry no offsets, so each trigger is found in order after the one before it.
-function clauses(text, items) {
-  const value = text.normalize("NFC"), found = new Set();
+// Payload items carry no offsets, so each trigger is found in order after the one before it; of a repeated trigger,
+// the first whose clause the other edition (`other`) lacks. Triggers come with straight apostrophes.
+function clauses(text, items, other) {
+  const straight = string => (string ?? "").normalize("NFC").replace(/’/g, "'");
+  const value = text.normalize("NFC"), search = straight(text), rest = straight(other), found = new Set();
   const stops = at => value[at] === "\n" || (/[.!?;]/.test(value[at]) && (at + 1 >= value.length || /\s/.test(value[at + 1])));
-  let from = 0;
-  for (const item of items) {
-    let start = value.indexOf(item.raw, from);
-    if (start < 0) start = Math.max(0, value.indexOf(item.raw));
-    let end = start;
-    from = start + item.raw.length;
+  const span = at => {
+    let start = at, end = at;
     while (start > 0 && !stops(start - 1)) start--;
     while (end < value.length - 1 && !stops(end)) end++;
-    const clause = value.slice(start, end + 1).replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~|]+/g, "")
+    return [start, end + 1];
+  };
+  const place = (raw, from) => {
+    const places = [];
+    for (let at = search.indexOf(raw, from); at >= 0; at = search.indexOf(raw, at + raw.length)) places.push(at);
+    return places.find(at => !rest.includes(search.slice(...span(at)).trim())) ?? places[0];
+  };
+  let from = 0;
+  for (const item of items) {
+    const at = place(item.raw, from) ?? place(item.raw, 0) ?? 0;
+    from = at + item.raw.length;
+    const clause = value.slice(...span(at)).replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`~|]+/g, "")
       .replace(/^\s*(?:[-+>]|\d+[.)])\s+/, "").replace(/\s+/g, " ").trim();
     found.add(clause.length > CLAUSE_MAX ? `${clause.slice(0, CLAUSE_MAX - 1)}…` : clause);
   }
@@ -183,8 +192,8 @@ export function factsOf(before, after) {
   const never = payload => payload.negation.filter(item => item.kind !== "exception");
   const neverKey = item => item.raw.toLowerCase().normalize("NFD").replace(/\p{M}+/gu, "").replace(/\s+/g, " ");
   const { removed: lifted, added: imposed } = tokenDiff(never(old), never(next), neverKey);
-  if (imposed.length) facts.push({ class: "negation", change: "added", old: null, new: clauses(after, imposed) });
-  if (lifted.length) facts.push({ class: "negation", change: "removed", old: clauses(before, lifted), new: null });
+  if (imposed.length) facts.push({ class: "negation", change: "added", old: null, new: clauses(after, imposed, before) });
+  if (lifted.length) facts.push({ class: "negation", change: "removed", old: clauses(before, lifted, after), new: null });
   const lists = {
     condition: payload => [...payload.condition, ...payload.negation.filter(item => item.kind === "exception")].map(plain),
     restriction: payload => payload.restriction.map(plain),

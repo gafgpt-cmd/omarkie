@@ -607,8 +607,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const ask = useMemo(() => {
     const view = engine.current;
     if (peek?.mode !== "ask" || !view) return null;
-    const at = view.units.indexOf(peek.unit), stop = STOPS[view.stopOf(peek.unit)];
-    return { answer: foldLineAnswer(ladder, at, stop), shown: ladder.byUnit[at].stops[stop] ?? "" };
+    // An engine built from an older ladder is rebuilt after this render; its lines are not this ladder's.
+    const at = view.units.indexOf(peek.unit), entry = ladder.byUnit[at];
+    if (entry?.unit !== peek.unit.unit) return null;
+    const stop = STOPS[view.stopOf(peek.unit)];
+    return { answer: foldLineAnswer(ladder, at, stop), shown: entry.stops[stop] ?? "" };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peek, index, ladder]);
   function pick(next: number) {
