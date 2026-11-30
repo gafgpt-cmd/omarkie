@@ -1269,9 +1269,12 @@ export class GlassService {
 
   async listNote(name) {
     if (!this.initialized) await this.loadExisting();
-    if (!this.initialized) return { note: name, id: null, journal: null, magnets: [], trash: [], initialized: false, pending: 0, status: this.status() };
     let note = this.notesByPath.get(name);
-    if (!note && this.writerReady && !this.history.active && !this.readOnly && await this.legacyScraps(name)) note = await this.identify(name);
+    if (!note && !this.history.active && !this.readOnly && await this.legacyScraps(name)) {
+      if (!this.writerReady) await this.initialize();
+      if (!this.readOnly) note = await this.identify(name);
+    }
+    if (!this.initialized) return { note: name, id: null, journal: null, magnets: [], trash: [], initialized: false, pending: 0, status: this.status() };
     if (!note) return { note: name, id: null, journal: null, magnets: [], trash: [], pending: this.pending.length, status: this.status() };
     const file = this.journalFor(note);
     const imported = this.writerReady && !this.history.active ? await this.importScraps(note).catch(() => 0) : 0;
