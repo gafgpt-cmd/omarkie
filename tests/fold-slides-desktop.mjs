@@ -65,7 +65,7 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
       }
       const options = await app.evaluate(() => globalThis.slidesDialogs.at(-1));
       assert.equal(options.title, action);
-      assert.equal(options.defaultPath, `${title} (key).marp.md`);
+      assert.equal(options.defaultPath, `${title} (${language === "es" ? "Clave" : "Key"}).marp.md`, "UiFoldStudy:T14 the default filename uses the localized stop label");
       const deck = await readFile(out, "utf8");
       assert.match(deck, /^---\nmarp: true\n/);
       assert.ok(deck.includes(`---\n\n## ${heading}\n\n${lead}`));

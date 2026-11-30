@@ -39,7 +39,7 @@ async function stopped(pid) {
   }).toBe(true);
 }
 
-const variants = shots ? [["en", "light"], ["en", "dark"], ["es", "light"], ["es", "dark"]] : [["en", "light"]];
+const variants = [["en", "light"], ...(shots ? [["en", "dark"], ["es", "dark"]] : []), ["es", "light"]];
 for (const [language, mode] of variants) {
   const [title, section, first, hidden, detail, samples, warning] = notes[language];
   const practice = Array.from({ length: 8 }, () => `${detail} ${hidden}`).join("\n\n");
@@ -55,7 +55,7 @@ for (const [language, mode] of variants) {
     await learning(page, t);
     await openFold(page, t);
     await expect(fold(page, t)).toHaveAttribute("data-stop", "key");
-    const listen = fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true });
+    const listen = fold(page, t).getByRole("button", { name: language === "es" ? "Escuchar Clave" : "Listen to Key", exact: true });
     const stopReading = fold(page, t).getByRole("button", { name: t("停止朗读"), exact: true });
     await listen.waitFor();
     await settle(page);

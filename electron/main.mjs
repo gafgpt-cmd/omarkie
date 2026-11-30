@@ -689,8 +689,8 @@ const handlers = {
       return { ...exported, note, display: exported.out };
     }
     const result = await dialog.showSaveDialog(window, {
-      title: mode === "slides" ? t("Export {{level}} as Marp slides", { level: t(stop === "key" ? "Key" : "Estudio") })
-        : mode === "fold" ? t("Export {{level}} as Markdown", { level: t(stop[0].toUpperCase() + stop.slice(1)) }) : t("导出玻璃"),
+      title: mode === "slides" ? t("Export {{level}} as Marp slides", { level: stopLabel })
+        : mode === "fold" ? t("Export {{level}} as Markdown", { level: stopLabel }) : t("导出玻璃"),
       defaultPath: `${title}${suffix}.md`,
       filters: [{ name: "Markdown", extensions: ["md"] }],
     });

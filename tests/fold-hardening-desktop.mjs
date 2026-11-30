@@ -26,6 +26,14 @@ export async function onScreen(locator) {
   })).toBe(true);
 }
 
+export async function focusRing(locator) {
+  await expect(locator).toBeFocused();
+  await expect.poll(() => locator.evaluate(node => {
+    const style = getComputedStyle(node);
+    return [style.outlineStyle, style.outlineWidth];
+  }), "UiFoldStudy:D15 keyboard focus uses a visible two-pixel ring").toEqual(["solid", "2px"]);
+}
+
 export async function auditFold(page, label, selector = ".fold-view") {
   await settle(page);
   const violations = await page.evaluate(async selector => {
@@ -118,7 +126,7 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   const recallButton = button(recall);
   await recallButton.press("Enter");
   const dialog = page.getByRole("dialog", exact(recall));
-  await expect(dialog.getByRole("textbox", exact(answer))).toBeFocused();
+  await focusRing(dialog.getByRole("textbox", exact(answer)));
   await expect(dialog.getByRole("img", exact(covered))).toBeVisible();
   const unsure = dialog.getByRole("button", exact(giveUp));
   await onScreen(unsure);

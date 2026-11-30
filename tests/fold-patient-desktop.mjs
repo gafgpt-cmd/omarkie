@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import axe from "axe-core";
 import { expect } from "playwright/test";
 import { readWork, watchWork } from "./frame-cadence.mjs";
 import { fold, launch, learning, openFold, resize, theme } from "./fold-desktop.mjs";
@@ -46,9 +47,16 @@ for (const [language, fixture] of Object.entries(cases)) {
       await page.locator(".fold-document").focus();
       await page.keyboard.press("p");
       await expect(modal).toBeVisible();
+      const top = (await modal.boundingBox()).y;
       const care = modal.getByRole("textbox", { name: t("Home care"), exact: true });
       await expect(care).toHaveValue(fixture.care);
       await checkWork(page, `${language} ${scheme} handout draft`);
+      if (language === "en" && scheme === "dark") {
+        await page.evaluate(axe.source);
+        const rules = await modal.evaluate(async node => (await axe.run(node, { runOnly: ["color-contrast"] })).violations.map(
+          ({ nodes }) => nodes.flatMap(({ target }) => target)).flat());
+        assert.ok(!rules.includes(".fold-patient-intro"), `UiFoldStudy:D11 dark patient intro passes AA: ${rules.join(", ")}`);
+      }
       await modal.screenshot({ path: path.join(output, `patient-${language}-${scheme}-draft.png`) });
       if (scheme === "light") {
         await modal.locator("summary").press("Enter");
@@ -61,12 +69,14 @@ for (const [language, fixture] of Object.entries(cases)) {
       const sheet = modal.getByRole("article", { name, exact: true });
       await checkWork(page, `${language} ${scheme} handout preview`);
       await expect(sheet).toContainText(fixture.edit);
+      assert.ok(Math.abs((await modal.boundingBox()).y - top) <= 1, "UiFoldStudy:T7 the preview stays at the draft's top");
       await expect(sheet).toContainText(fixture.warning);
       await expect(sheet).not.toContainText("INTERNAL TEST RECORD");
       await expect(save).toBeDisabled();
       await modal.screenshot({ path: path.join(output, `patient-${language}-${scheme}-preview.png`) });
       await review.press("Space");
       await expect(save).toBeEnabled();
+      assert.ok(Math.abs((await modal.boundingBox()).y - top) <= 1, "UiFoldStudy:T7 checking review does not move the handout");
       if (scheme === "dark") {
         await modal.getByRole("button", { name: t("Edit handout"), exact: true }).press("Enter");
         await expect(care).toHaveValue(fixture.edit);
