@@ -491,6 +491,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           ],
         }),
       });
+      source.current.scrollDOM.tabIndex = 0;
       source.current.contentDOM.spellcheck = viewOptions.current.preferences?.spellcheck ?? false;
     }
     function setMode(value: boolean, focusOwner?: Element | null) {
@@ -883,6 +884,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         }} onContextMenu={event => { if ((event.target as HTMLElement).closest("img")) { event.preventDefault(); (event.target as HTMLElement).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); } }}>
           <div className="rich-document" ref={root} />
         </div>
+        {!visibleMode && <h1 className="source-heading">{record.name}</h1>}
         <div
           className={`source-surface ${preferences?.sourceLineNumbers ? "source-line-numbers" : ""}`}
           hidden={visibleMode}

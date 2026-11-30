@@ -463,7 +463,20 @@ test("D20 vault graph labels fit and nodes open by keyboard", async () => {
   pass("D20 graph labels stay inside the diagram; node buttons are named, accessible and open by keyboard");
 });
 
-test("D21 Clean preview scrolls by keyboard", async () => {
+test("D21 rendered, source and Clean surfaces have landmarks and reachable scroll", async () => {
+  await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
+  const audit = () => page.evaluate(async () => (await window.axe.run({
+    runOnly: ["region", "landmark-complementary-is-top-level", "page-has-heading-one", "scrollable-region-focusable"]
+  })).violations.flatMap(finding => finding.nodes.map(node => `${finding.id}: ${node.target.join(" ")}`)));
+  const findings = [];
+  await page.keyboard.press("Control+Shift+Y");
+  await expect(page.getByRole("region", { name: "Layers", exact: true })).toBeVisible();
+  findings.push(...(await audit()).map(issue => `Learning: ${issue}`));
+  await page.keyboard.press("Control+Shift+Y");
+  await page.keyboard.press("Control+/");
+  await expect(page.locator(".document-editor:not([hidden]) .source-surface .cm-content")).toBeVisible();
+  findings.push(...(await audit()).map(issue => `Source: ${issue}`));
+  await page.keyboard.press("Control+/");
   await expect(page.getByRole("navigation", { name: t("编辑操作"), exact: true })).toHaveClass("quick-actions");
   await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Clean converted text…", exact: true }).click();
@@ -472,10 +485,11 @@ test("D21 Clean preview scrolls by keyboard", async () => {
   await cleanScroll.focus();
   await page.keyboard.press("End");
   await expect.poll(() => cleanScroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  findings.push(...(await audit()).map(issue => `Clean: ${issue}`));
   await page.keyboard.press("Escape");
   await expect(cleanScroll).toHaveCount(0);
   pass("D21 quick actions have a landmark; Clean preview scrolls by keyboard");
-  await theme("light");
+  assert.deepEqual(findings, []);
 });
 
 test("T12 compact Learning starts collapsed at 720 × 900", async () => {
@@ -566,6 +580,9 @@ test("ES D27 Glass and background preview use Spanish", async () => {
   await page.locator(".menu-bar-item > button").nth(6).click();
   await expect(page.locator(".menu-bar-panel").getByRole("menuitem", { name: es["Glass overlay"], exact: true }).or(page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: es["Glass overlay"], exact: true }))).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: createTranslator("es")("更多操作"), exact: true }).click();
+  await expect(page.locator(".more-menu").getByText(es["Glass overlay"], { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+,");
   await expect(page.locator(".background-preview-text strong")).toHaveText(es["A quieter place to write."]);
   pass("D27 ES: Glass overlay and the background preview line are translated");
@@ -578,4 +595,12 @@ test("ES D27 read-only plugin caption uses Spanish", async () => {
   await readonly.locator("summary").click();
   assert.equal(JSON.parse(await readonly.locator("textarea").inputValue()).SHOW_TEXT, "Solo lectura");
   pass("D27 ES read-only plugin default caption is translated");
+});
+
+test("D27 read-only plugin caption uses English", async () => {
+  await page.keyboard.press("Control+,");
+  await page.getByRole("button", { name: t("管理插件…"), exact: true }).click();
+  const readonly = page.locator('[data-plugin-id="read_only"]');
+  await readonly.locator("summary").click();
+  assert.equal(JSON.parse(await readonly.locator("textarea").inputValue()).SHOW_TEXT, "Read-only");
 });
