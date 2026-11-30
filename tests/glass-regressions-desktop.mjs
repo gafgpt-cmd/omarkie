@@ -260,16 +260,16 @@ try {
       scroller.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, dataTransfer: transfer }));
     }, { point: { x: drop.x + 24, y: drop.y + 12 }, bytes: tall.toString("base64"), name: "Tall harbour.jpg" });
     await expect(page.locator(".glass-image")).toHaveCount(1, { timeout: 60_000 });
-    const imageFields = async () => (await axi(vault, "glass", "list", "--note", doc, "--vault", vault)).magnets.find(magnet => magnet.fields.kind === "image")?.fields;
-    await expect.poll(async () => (await imageFields())?.display ?? null, { timeout: 90_000 }).toBeTruthy();
-    const picture = await imageFields();
-    const [original] = await filesNamed(assetRoot, picture.asset);
-    assert.ok(original, "the original photo is on disk");
-    const originalSize = await sharp(original).metadata();
+    const listed = async () => {
+      const value = await axi(vault, "glass", "list", "--note", doc, "--vault", vault);
+      const picture = value.magnets.find(magnet => magnet.fields.kind === "image")?.fields;
+      return { picture, directory: path.join(assetRoot, path.basename(value.journal, ".jsonl")) };
+    };
+    await expect.poll(async () => (await listed()).picture?.display ?? null, { timeout: 90_000 }).toBeTruthy();
+    const { picture, directory } = await listed();
+    const originalSize = await sharp(path.join(directory, picture.asset)).metadata();
     assert.deepEqual([originalSize.width, originalSize.height], [4000, 6000], "the original keeps its pixels");
-    let copies = [];
-    await expect.poll(async () => (copies = await filesNamed(assetRoot, picture.display)).length, { timeout: 30_000 }).toBe(1);
-    const copySize = await sharp(await readFile(copies[0])).metadata();
+    const copySize = await sharp(path.join(directory, picture.display)).metadata();
     assert.deepEqual([copySize.width, copySize.height], [1067, 1600], "the light copy keeps the portrait shape");
   });
 
