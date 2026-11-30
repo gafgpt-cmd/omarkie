@@ -1,7 +1,8 @@
-import { AGENTS } from "../../shared/fold-format.mjs";
-import { foldRoute, type FoldSlotSetting, type SlotRoute } from "../../shared/fold-route.mjs";
+import { AGENTS, LEVEL_IDS } from "../../shared/fold-format.mjs";
+import { foldAutoRouteKey, foldRoute, type FoldSlotSetting, type SlotRoute } from "../../shared/fold-route.mjs";
 import { t } from "../i18n";
 import type { Preferences } from "../preferences";
+import { stopLabel } from "./fold/stops";
 
 const shownSlots = ["ladder", "estudio"] as const;
 const agentNames: Record<FoldSlotSetting["agent"], string> = { claude: "Claude Code", codex: "Codex", opencode: "opencode" };
@@ -15,12 +16,23 @@ function place(destination: string) {
 /** Backtick spans in a translated note render as code, so translators keep one sentence. */
 const withCode = (text: string) => text.split("`").map((part, index) => index % 2 ? <code key={index}>{part}</code> : part);
 
-export function FoldSettings({ value, change }: { value: Preferences; change(next: Preferences): void }) {
+export function FoldSettings({ value, change, note }: { value: Preferences; change(next: Preferences): void; note?: { key: string; name: string } }) {
   const update = (slot: (typeof shownSlots)[number], patch: Partial<FoldSlotSetting>) =>
     change({ ...value, foldSlots: { ...value.foldSlots, [slot]: { ...value.foldSlots[slot], ...patch } } });
+  const ladder = foldRoute({ slot: "ladder", preferences: value });
+  const routeKey = foldAutoRouteKey(ladder), destination = ladder.egress.destination;
+  const automatic = !!(note && routeKey && value.foldAutoRefold[note.key] === routeKey);
   return <fieldset data-fold-settings>
     <legend>{t("Fold", { context: "settings" })}</legend>
     <p className="dialog-note">{t("Fold writes shorter lines for each section of a note. Local fold calls no model; a model route is opt-in, slot by slot.")}</p>
+    <label className="workspace-field">{t("Default Fold stop")}
+      <select value={value.foldDefaultStop} onChange={e => {
+        const stop = LEVEL_IDS.find(stop => stop === e.currentTarget.value);
+        if (stop) change({ ...value, foldDefaultStop: stop });
+      }}>
+        {LEVEL_IDS.map(stop => <option key={stop} value={stop}>{stopLabel(stop)}</option>)}
+      </select>
+    </label>
     {shownSlots.map(slot => {
       const setting = value.foldSlots[slot];
       const route = foldRoute({ slot, preferences: value });
@@ -68,6 +80,21 @@ export function FoldSettings({ value, change }: { value: Preferences; change(nex
         </>}
       </div>;
     })}
+    <label className="checkbox-option">
+      <input type="checkbox" checked={automatic} disabled={!note || !routeKey} aria-describedby="fold-auto-refold-note" onChange={e => {
+        if (!note || !routeKey) return;
+        const foldAutoRefold = { ...value.foldAutoRefold };
+        if (e.target.checked) foldAutoRefold[note.key] = routeKey;
+        else delete foldAutoRefold[note.key];
+        change({ ...value, foldAutoRefold });
+      }} />
+      {t("Automatically re-fold this note after saving")}
+    </label>
+    <p className="dialog-note" id="fold-auto-refold-note">
+      {!note ? t("Open a saved note in a vault to enable automatic re-folding for it.")
+        : routeKey && destination ? t("{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.", { note: note.name, model: ladder.model, destination: ladder.connection?.baseUrl.trim() ?? place(destination) })
+        : t("Choose an allowed Ladder model route to re-fold saved changes.")}
+    </p>
     <p className="dialog-note">{t("A vault set to never go online runs only local and loopback routes.")}</p>
   </fieldset>;
 }

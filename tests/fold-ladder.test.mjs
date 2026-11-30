@@ -337,3 +337,41 @@ test("fixtures 1-2: the first written section streams within the local share of 
     await fold.close();
   }
 });
+
+test("Ladder keeps failed sections local and rewrites just stale chunks", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "omarkie-fold-ladder-"));
+  roots.push(root);
+  const section = name => `## ${name}\n\n${Array.from({ length: 7 }, (_, i) => `${name} detail ${String.fromCharCode(97 + i)} anchors this sentence.`).join("\n\n")}`;
+  const markdown = `${section("Alpha")}\n\n${section("Beta")}\n`;
+  const bridge = new FoldBridge();
+  let offline = true;
+  const calls = [], events = [];
+  bridge.submit = async ({ chunk }) => {
+    const name = chunk.units[0].text;
+    calls.push(name);
+    if (offline && name.includes("Beta")) throw Object.assign(new Error("Offline"), { code: "FOLD_ROUTE_DOWN" });
+    return faithful(chunk.units);
+  };
+  const service = new FoldService({ storeDir: root, runner: createFoldRunner({ bridge }) });
+  service.on("progress", event => events.push(event));
+  const input = { noteId: "ladder0note", title: "Ladder", markdown, route: "agent", agent: "opencode", model: "m", outLang: "en" };
+  const snapshot = (source = markdown) => service.get({ noteId: input.noteId, markdown: source });
+  assert.deepEqual((await snapshot()).chunks.map(chunk => chunk.state), ["local", "local"]);
+  assert.equal(calls.length, 0);
+  await assert.rejects(service.run({ ...input, chunkIndexes: [2] }).done, { code: "VALIDATION_ERROR" });
+  assert.equal(calls.length, 0);
+  assert.equal((await service.run(input).done).errors, 1);
+  assert.deepEqual((await snapshot()).chunks.map(chunk => chunk.state), ["written", "local"]);
+  assert.ok(events.some(event => event.phase === "chunk" && event.error?.code === "FOLD_ROUTE_DOWN"));
+
+  offline = false;
+  assert.equal((await service.run(input).done).calls, 1);
+  const revised = markdown.replace("Alpha detail a", "Alpha revised detail a");
+  const stale = await snapshot(revised);
+  assert.deepEqual(stale.chunks.map(chunk => chunk.state), ["stale", "written"]);
+  assert.equal((await service.run({ ...input, markdown: revised, chunkIndexes: [stale.chunks[0].index] }).done).calls, 1);
+  const final = await snapshot(revised);
+  assert.deepEqual(final.chunks.map(chunk => chunk.state), ["written", "written"]);
+  assert.ok(final.fold.written.some(entry => entry.key.by === "model" && entry.key.text.includes("Alpha revised")));
+  await service.close();
+});

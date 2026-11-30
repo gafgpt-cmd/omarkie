@@ -84,3 +84,13 @@ export function foldRoute({ slot, preferences, neverOnline = false }) {
   if (setting.allow !== egress.destination) return { ...base, agent: setting.agent, model, ready: false, code: "FOLD_EGRESS_UNCONFIRMED" };
   return { ...base, agent: setting.agent, model, ready: true, code: null };
 }
+
+export function foldRouteKey(route) {
+  return route.ready ? JSON.stringify([route.route, route.egress.destination, route.model]) : null;
+}
+
+export function foldAutoRouteKey(route) {
+  if (route.slot !== "ladder" || !route.ready) return null;
+  const destination = route.connection ? payloadEndpoint(route.connection.baseUrl)?.url : route.egress.destination;
+  return destination ? JSON.stringify(["ladder", route.route, destination, route.model]) : null;
+}

@@ -61,6 +61,7 @@ test("Fold stays open when the note shrinks under an open Why-this-line answer",
     id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
     stop, setStop(next) { stop = next; }, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+    reportTooShort() {}, ladderModel: { offline: false, state: null, run: null, error: null },
   })));
   try {
     await render(note(12));

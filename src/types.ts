@@ -115,9 +115,10 @@ export type TutorBridgeRequest = { lease: string } & ({ action: "attach" | "deta
   action: "submit"; target: ReadingTarget; question: string; verb: TutorVerb;
 });
 export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; agent?: string; model?: string; egress: FoldEgress; ready: boolean; code: string | null; message: string | null }
-export interface FoldState { noteId: string | null; fold: Fold | null; chunks: { key: string | null; state: string; [field: string]: unknown }[]; stale: number; running: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
-export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; [field: string]: unknown };
-export interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; visible?: string; outLang?: string }
+export interface FoldChunkState { index: number; key: string | null; sectionIds: string[]; unitIds: string[]; state: string }
+export interface FoldState { noteId: string | null; sourceHash: string; fold: Fold | null; chunks: FoldChunkState[]; stale: number; running: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
+export type FoldProgress = { runId: string; noteId: string; slot: Slot; phase: "start" | "chunk" | "done" | "cancelled" | "error"; error?: { message: string; code: string }; chunk?: FoldChunkState; chunks?: FoldChunkState[]; total?: number; calls?: number; ms?: number; warnings?: number; [field: string]: unknown };
+export interface FoldRunRequest { note: string; slot?: "ladder" | "estudio"; sections?: string[]; chunkIndexes?: number[]; sourceHash?: string; vault?: string; routeKey?: string; visible?: string; outLang?: string }
 export interface FoldAskRequest { id: string; note: string; elementId: string; hash: string; stop: "full" | "brief" | "key" | "takeaway" | "topic" }
 export interface FoldAskResult { route: FoldRouteView; answer: GroundedAsk }
 interface FoldVerifyRequest { id: string; note: string; revision: string }
@@ -158,7 +159,7 @@ export interface Host {
   background(): Promise<import("./background").BackgroundAsset | null>;
   chooseBackground(): Promise<import("./background").BackgroundAsset | null>;
   clearBackground(): Promise<unknown>;
-  foldGet?(request: { note: string; slot?: "ladder" | "estudio" }): Promise<FoldState>;
+  foldGet?(request: { note: string; slot?: "ladder" | "estudio"; vault?: string }): Promise<FoldState>;
   foldAsk?(request: FoldAskRequest | { id: string; action: "cancel" }): Promise<FoldAskResult | { cancelled: boolean }>;
   foldVerify?(request: FoldVerifyRequest | { id: string; action: "cancel" }): Promise<FoldVerifyResult | { cancelled: boolean }>;
   foldRun?(request: FoldRunRequest): Promise<{ runId: string; noteId: string; outLang: string; route: FoldRouteView }>;
