@@ -82,6 +82,20 @@ async function walk(page, t, language) {
   await expect(second).toHaveAttribute("data-open", "true");
   await expect(second.getByRole("button", { name: t("Full"), exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => {
+    const edition = document.querySelector(".fold-edition").getBoundingClientRect();
+    const bar = document.querySelector(".fold-bar").getBoundingClientRect();
+    return edition.bottom <= bar.top;
+  }), "UiFoldStudy:D9 Edition has a real clear keyboard viewport above the bar").toBe(true);
+  for (let index = 2; index < 7; index++) {
+    await page.keyboard.press("Tab");
+    const card = cards(page).nth(index);
+    await expect(card).toBeFocused();
+    await expect.poll(() => card.evaluate(node => {
+      const box = node.querySelector(".fold-edition-card-head").getBoundingClientRect();
+      return node.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    }), "UiFoldStudy:D9 each focused card's header is visible").toBe(true);
+  }
   await expect(second).not.toHaveAttribute("data-open", /.*/);
   await expect(view(page)).toBeVisible();
   const work = await readWork(page);

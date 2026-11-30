@@ -468,14 +468,16 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
               aria-disabled={check?.busy || undefined} onClick={() => void study.verify()}>{t("Verify this sheet")}</button> : null}
             {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cells")}>{t("Quiz cells")}</button>}
             {cases.length > 0 && <button ref={casesButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cases")}>{t("Practice cases")}</button>}
-            {openPalace && note && <button type="button" aria-haspopup="dialog" aria-label={t("Add to memory palace")} title={`${t("Add to memory palace")} · Enter`} disabled={busy || stale || !sheet?.checks.lines}
-              onClick={event => {
-                if (!record || !sheet) return;
-                const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
-                  { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
-                openPalace({ file: note, text }, event.currentTarget);
-              }}>{t("Memory palace")}</button>}
-            <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
+            <div className="fold-estudio-layout-tools">
+              {openPalace && note && <button type="button" aria-haspopup="dialog" aria-label={t("Add to memory palace")} title={`${t("Add to memory palace")} · Enter`} disabled={busy || stale || !sheet?.checks.lines}
+                onClick={event => {
+                  if (!record || !sheet) return;
+                  const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
+                    { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
+                  openPalace({ file: note, text }, event.currentTarget);
+                }}>{t("Memory palace")}</button>}
+              <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
+            </div>
           </div>
           {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}
         </header>

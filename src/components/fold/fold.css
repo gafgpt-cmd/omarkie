@@ -245,7 +245,7 @@
 .fold-tray-chip:hover, .fold-tray-chip[aria-expanded="true"] { color: var(--ink); }
 .fold-toast {
   position: absolute;
-  bottom: max(102px, calc(var(--fold-bar-clear, 0px) + 18px)); /* above the bar however tall it wraps */
+  bottom: calc(var(--fold-bar-inset, 0px) + 8px);
   left: 50%;
   z-index: 4;
   display: flex;
@@ -490,7 +490,7 @@
 .fold-sent {
   position: absolute;
   inset-inline: 0;
-  bottom: max(98px, calc(var(--fold-bar-clear, 0px) + 14px));
+  bottom: calc(var(--fold-bar-inset, 0px) + 8px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -512,7 +512,7 @@
 @media (prefers-reduced-motion: reduce) { .fold-unit.fold-landed { animation-duration: 0.6s; } }
 
 /* Nueva edición: only what changed between two editions, one card per changed unit. Kind is a symbol and a word, never colour alone; new words are underlined, gone ones struck through. */
-.fold-edition { --edition-added: var(--success, #458249); --edition-removed: var(--error, #bf566f); --edition-changed: var(--warning, #c88730); flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; outline: none; scroll-padding-block-end: var(--fold-bar-clear, 0px); }
+.fold-edition { --edition-added: var(--success, #458249); --edition-removed: var(--error, #bf566f); --edition-changed: var(--warning, #c88730); flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; outline: none; margin-block-end: var(--fold-bar-clear, 0px); scroll-padding-block: 8px; }
 .fold-edition > * { max-width: 820px; margin-inline: auto; padding-inline: 28px; }
 .fold-edition-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-block: 22px 4px; }
 .fold-edition-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
@@ -531,7 +531,7 @@
 .fold-edition-counts li[data-class="negation"] { border-style: dashed; border-color: var(--edition-removed); }
 .fold-edition-quiet { color: var(--muted); border-style: dashed !important; background: none !important; }
 .fold-edition-state { color: var(--muted); }
-.fold-edition-list { padding-bottom: 140px; }
+.fold-edition-list { padding-bottom: 24px; }
 .fold-edition-section { margin: 18px 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .fold-edition-card {
   margin-block: 8px;
@@ -578,14 +578,14 @@
 .fold-edition-hint { margin: 2px 6px 4px; color: var(--muted); font-size: 12px; }
 .fold-estudio-pane {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--fold-bar-clear, 0px);
   z-index: 1;
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--paper);
   container-type: inline-size;
   outline: none;
-  scroll-padding-block-end: var(--fold-bar-clear, 0px);
+  scroll-padding-block: 42px 8px;
 }
 /* The opaque pane covers the whole fold: skip its rendering while Estudio shows; scroll and state stay. */
 .fold-view[data-stop="estudio"] > .fold-scroller { content-visibility: hidden; }
@@ -594,7 +594,7 @@
   width: 100%;
   max-width: var(--editor-columns, 80ch);
   margin-inline: auto;
-  padding: 24px clamp(14px, 4cqi, 44px) 140px;
+  padding: 24px clamp(14px, 4cqi, 44px);
   font-size: 0.92em;
   line-height: 1.45;
 }
@@ -603,6 +603,12 @@
 .fold-estudio-head { justify-content: space-between; margin-bottom: 8px; }
 .fold-estudio-head h2 { margin: 0; font-size: 1.45em; }
 .fold-estudio-tools, .fold-estudio-state, .fold-estudio-evidence { color: var(--muted); font-size: 0.87em; }
+.fold-estudio-layout-tools { display: flex; gap: 4px; align-items: center; }
+.fold-estudio-layout-tools > button { white-space: nowrap; }
+@container (max-width: 240px) {
+  .fold-estudio-layout-tools { flex-wrap: wrap; }
+  .fold-estudio-layout-tools > button { white-space: normal; }
+}
 .fold-estudio-badge { position: sticky; top: 8px; z-index: 2; width: fit-content; max-width: 100%; box-sizing: border-box; margin-bottom: 8px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fold-estudio-state:not(:empty) { margin-bottom: 10px; }
 .fold-estudio-state [role="alert"] { flex-basis: 100%; color: var(--ink); }
@@ -764,7 +770,7 @@
 .fold-recall [data-grade="miss"] { --recall-grade: var(--error, #bf566f); }
 .fold-recall-cover[data-grade] .exam-answer { border-color: var(--recall-grade); background: color-mix(in srgb, var(--recall-grade) 13%, var(--paper)); }
 .fold-recall-grade { border-inline-start: 2px solid var(--recall-grade); padding-inline-start: 6px; }
-.fold-recall-grade-symbol { font-size: 1.15em; line-height: 1; font-weight: 650; }
+.fold-recall-grade-symbol { font-size: 1.35em; line-height: 1; font-weight: 650; }
 .fold-recall-token { white-space: nowrap; }
 
 .utility-dialog:has(.fold-course) { width: min(900px, calc(100vw - 32px)); }
