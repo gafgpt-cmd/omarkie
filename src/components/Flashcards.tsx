@@ -125,7 +125,18 @@ export default function Flashcards({ id, content, panel, close }: {
   const grades = [t("完全想不起来"), t("错误，看到答案才想起"), t("错误，但答案熟悉"), t("正确，但很费力"), t("正确，略有迟疑"), t("完全正确")];
   const title = session ? t("考考我") : t("学习卡片");
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
-    onKeyDown={event => { if (event.key === "Escape" && !locked.current) { event.stopPropagation(); close(); } }}>
+    onKeyDown={event => {
+      if (event.key === "Escape" && !locked.current) {
+        event.stopPropagation();
+        close();
+      } else if (card && session?.revealed && !locked.current && /^[0-5]$/.test(event.key)
+        && !event.defaultPrevented && !event.repeat && !event.nativeEvent.isComposing
+        && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        void run(() => rate(Number(event.key) as RecallRating));
+      }
+    }}>
     <header><h2>{title}</h2><button type="button" disabled={busy} aria-label={t("关闭{{title}}", { title })} onClick={close}><X size={16} /></button></header>
     <div className="flashcards" aria-busy={loading || busy}>
       {loading && <p role="status">{t("正在读取卡片…")}</p>}
@@ -139,7 +150,7 @@ export default function Flashcards({ id, content, panel, close }: {
             {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{plainHighlights(card.back)}</p></div>}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
-            {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy}
+            {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy} aria-keyshortcuts={String(index)}
               onClick={() => void run(() => rate(index as RecallRating))}>{index} · {grade}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "image": "mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462",
+  "platform": "linux/amd64",
+  "nodeVersion": "26.13.1",
+  "workspace": "/workspace",
+  "artifacts": "/artifacts",
+  "toolchain": "/toolchain"
+}

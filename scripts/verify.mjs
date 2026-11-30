@@ -47,14 +47,19 @@ function run(command) {
 }
 
 function printFailures(failed) {
-  for (const { command, code, signal, notes } of failed) {
-    console.error(`- ${command} (${signal ?? `exit ${code}`})`);
+  for (const { command, code, signal, notes, kind } of failed) {
+    console.error(`- ${command} (${kind === "performance" ? "performance budget" : signal ?? `exit ${code}`})`);
     for (const note of notes) console.error(`    ${note.slice(0, 300)}`);
   }
 }
 
 async function verify() {
-  const secondsByStep = stepDurations(path.join(root, "scripts", "verify-durations"));
+  const directory = path.join(root, "scripts", "verify-durations");
+  const secondsByStep = stepDurations(directory);
+  const budgets = Object.fromEntries(readdirSync(directory).filter(file => file.endsWith(".json"))
+    .map(file => JSON.parse(readFileSync(path.join(directory, file), "utf8")))
+    .filter(entry => Number.isFinite(entry.seconds) && entry.seconds > 0)
+    .map(entry => [entry.command, entry.seconds * 1.25]));
   const all = verifyPlan(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
@@ -69,13 +74,22 @@ async function verify() {
     console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
     const started = performance.now();
     const result = await run(command);
-    seconds[command] = Math.round((performance.now() - started) / 1000);
+    const elapsedSeconds = (performance.now() - started) / 1000;
+    seconds[command] = elapsedSeconds;
     if (result.code !== 0) failed.push({ command, ...result });
+    else if (budgets[command] !== undefined && elapsedSeconds > budgets[command]) {
+      failed.push({
+        command, ...result, kind: "performance",
+        budgetSeconds: budgets[command], elapsedSeconds,
+        notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budgets[command].toFixed(3)} s`],
+      });
+    }
   }
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
     writeFileSync(options.json, JSON.stringify({
       shard: shard?.index ?? 1, of: shard?.count ?? 1, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, steps: list.length, seconds, failed,
+      performance: { ratio: 1.25, budgets, unmeasured: list.filter(command => budgets[command] === undefined) },
     }, null, 2) + "\n", "utf8");
   }
   if (!failed.length) {

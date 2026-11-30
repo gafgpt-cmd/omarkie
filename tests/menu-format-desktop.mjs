@@ -46,7 +46,7 @@ await runMenuAudit(async () => {
     pass(`More checked mark: ${action}`, "Visible checkmark and ARIA state match the active writing mode");
   }
   await fixture("# Other document\n");
-  await menu("Help", "Showcase Examples");
+  await menu(t("帮助"), t("展示示例"));
   await expect(rich().getByRole("heading", { name: /Seven Days on the Lighthouse Coast/ })).toBeVisible();
   pass("Help > Showcase Examples", "Opens the bundled showcase");
   await page.getByRole("button", { name: "space-explainer.md", exact: true }).click({ force: true });
@@ -138,14 +138,14 @@ await runMenuAudit(async () => {
   await page.keyboard.press("Escape"); await page.keyboard.press("F9");
   pass("Typewriter menu check", "Checked mark follows keyboard state");
   await page.locator(".menu-bar").getByRole("button", { name: "File", exact: true }).press("Enter");
-  await expect(page.locator(".menu-bar-panel").getByText("New Window", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".menu-bar-panel").getByText("New Tab", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".menu-bar-panel").getByText(t("新建窗口"), { exact: true })).toHaveCount(0);
+  await expect(page.locator(".menu-bar-panel").getByText(t("新建标签页"), { exact: true })).toHaveCount(0);
   assert.equal(await application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("newWindow") != null), false);
   assert.equal(await application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("newTab") != null), false);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText("New Window", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText("New Tab", { exact: true })).toHaveCount(0);
+  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText(t("新建窗口"), { exact: true })).toHaveCount(0);
+  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText(t("新建标签页"), { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   pass("Unsupported Electron window/tab commands", "Unavailable native window controls are hidden");
   for (const [action, key, className] of [["focus", "F8", "focus-mode"], ["typewriter", "F9", "typewriter-mode"], ["sidebar", "Control+Shift+l", "sidebar-hidden"]]) {

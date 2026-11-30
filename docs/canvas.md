@@ -1,9 +1,8 @@
-# Canvas boards
+# Canvas board
 
 `.canvas` files in the open folder, in the [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) format Obsidian uses.
 
-- Open: **Display → Canvas boards…**, or **Papercut board** in the Learning rail (reopens the board used last in the folder).
-  Explode **Open free board** opens the note's paired board ([document-workflows](document-workflows.md)).
+- Open **Display → Canvas board…** or choose **Canvas board** in the Learning rail to reopen the last board in the folder.
 - Cards: text (Markdown), note (live, optional `#Heading` subpath), link, group. Edges keep sides, ends, colour, label.
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.
@@ -72,4 +71,4 @@ Installed npm dependency, not vendored or ported. Adoption gate:
 - Egress: only URLs in the code are `reactflow.dev` help/attribution strings; never fetched.
 - Attribution badge hidden (`proOptions.hideAttribution`, allowed by the MIT licence); credited here.
 - No telemetry or phone-home in the package.
-- Update owner: whoever bumps the pin re-runs `tests/canvas-desktop.mjs`, `tests/explode-desktop.mjs` and the egress grep.
+- Update owner: whoever bumps the pin re-runs `tests/canvas-desktop.mjs` and the egress grep.

@@ -71,7 +71,7 @@ async function run(language, steps) {
         return popup;
       },
       async pickMapa() {
-        const picker = page.getByRole("dialog", { name: L("Canvas boards"), exact: true });
+        const picker = page.getByRole("dialog", { name: language === "es" ? "Tablero Canvas" : "Canvas board", exact: true });
         await expect(picker).toBeVisible();
         await picker.getByRole("button", { name: /^Mapa/ }).click();
         await expect(ui.dialog).toBeVisible();
@@ -89,7 +89,7 @@ async function run(language, steps) {
 
 await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
   // Open the board from the Learning rail: no board used yet, so the picker asks.
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await pickMapa();
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
   await expect(node("link1")).toContainText("https://example.invalid/guia");
@@ -182,7 +182,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p")?.textContent ?? "")).toContain("La cirugía de hombro");
 
   // Reopen: the board is restored; a note edit updates the live card, never the snapshot.
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(node(clip.id)).toContainText(passage);
   const frozen = (await disk()).nodes.find(item => item.id === clip.id);
@@ -198,7 +198,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
 
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await theme("dark");
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   await capture("board-dark");
@@ -227,7 +227,9 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
 });
 
 await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMapa, display }) => {
-  await display("Canvas boards…");
+  await expect(page.getByRole("button", { name: "Tablero Canvas", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: L("显示"), exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tablero Canvas…", exact: true }).click();
   await pickMapa();
   await capture("board-light");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
@@ -237,7 +239,7 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await capture("selection-light");
   await page.keyboard.press("Escape");
   await theme("dark");
-  await display("Canvas boards…");
+  await display("Canvas board…");
   await pickMapa();
   await capture("board-dark");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();

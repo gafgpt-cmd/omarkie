@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { strFromU8, unzipSync } from "fflate";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 
 // Phone companion on the built PWA: import a synthetic vault, read, search and edit it offline,
 // survive a suspend that kills the tab, export changes as conflict copies, remove it cleanly.
@@ -41,7 +42,7 @@ async function importVault(page, labels) {
   await expect(dialog.locator("dl")).toContainText("field-vault");
   return dialog;
 }
-async function showTree(page, label = "File Tree") {
+async function showTree(page, label = createTranslator("en")("文件树")) {
   await page.locator(".sidebar-switcher").click();
   await page.getByRole("menuitemradio", { name: label, exact: true }).click();
 }
@@ -158,7 +159,7 @@ try {
       await importVault(shot, words);
       await shot.screenshot({ path: path.join(qa, `companion-${locale.slice(0, 2)}-${scheme}.png`) });
       await shot.keyboard.press("Escape");
-      await showTree(shot, locale === "es-ES" ? "Árbol de archivos" : "File Tree");
+      await showTree(shot, createTranslator(locale.slice(0, 2))("文件树"));
       await shot.getByRole("tree").getByRole("button", { name: "index.md", exact: true }).click();
       await shot.screenshot({ path: path.join(qa, `companion-note-${locale.slice(0, 2)}-${scheme}.png`) });
       // Phone width: the reader hides the sidebar to read the note.

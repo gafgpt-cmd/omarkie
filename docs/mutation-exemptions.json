@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "policy": {
+    "scores": "Raw Stryker scores. Rationales never remove mutants from scores or reports. No baseline has been measured.",
+    "sharedSurvivors": "Survived and NoCoverage require a real consumer assertion or an exact equivalent/non-contract proof. Missing coverage alone is never a rationale.",
+    "identity": ["file", "sourceHash", "mutatorName", "replacement", "location"],
+    "sourceHash": "SHA-256 of the exact file.source string in mutation.json, not the instrumented sandbox file.",
+    "requiredRationale": ["category", "reason", "contract", "evidence"],
+    "category": ["equivalent", "non-contract"],
+    "evidence": "Name the consumer assertion or give the complete input-domain equivalence proof. Explain why the exact changed expression cannot alter the named public contract.",
+    "staleness": "A rationale stops applying when the report source or exact mutation changes. Remove it when its mutant is killed.",
+    "incremental": "PRs reuse official per-test-file TAP results. Stryker owns mutated-source and native-test diffs. Unmutated runtime source, helpers, fixtures, dependencies, loaders, configuration, tool versions and Node environment invalidate the outer cache. Full and micro runs force every in-scope mutant. Micro cache is separate."
+  },
+  "scopeBoundaries": {
+    "shared/i18n.mjs": "Filesystem-backed translator initialization, not a pure core transformation.",
+    "shared/plugin-module.mjs": "Plugin package filesystem loading and host translation, not pure core.",
+    "shared/tutor-bridge.cjs": "Transport bridge, not pure core.",
+    "shared/plugin-loader.js": "DOM/plugin runtime adapter, not pure core.",
+    "renderer": "Explicit pure algorithm modules in scripts/stryker.config.mjs. No Electron UI, React components, DOM layout, editor rendering, workers or host adapters are mutated. Native node:test files only; no Vitest shim or custom test runner."
+  },
+  "exemptions": []
+}

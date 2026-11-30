@@ -10,6 +10,8 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
+const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "practice.md");
@@ -147,7 +149,7 @@ try {
   assert.equal(await readFile(file, "utf8"), source, "glass toggles never write the page");
   await learning(false);
   await expect(rich).toHaveAttribute("contenteditable", "true");
-  await setDisplay("Source Code Mode", true);
+  await setDisplay(sourceModeLabel, true);
   await expect(sourceSurface).toBeVisible();
   await sourceSurface.click();
   await page.keyboard.press("Control+Home");
@@ -157,7 +159,7 @@ try {
   const editedSource = `${added}\r\n\r\n${source}`;
   await page.keyboard.press("ControlOrMeta+s");
   await expect.poll(() => readFile(file, "utf8")).toBe(editedSource);
-  await setDisplay("Source Code Mode", false);
+  await setDisplay(sourceModeLabel, false);
   await learning(true);
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(glass).toHaveAttribute("data-glass", "on");

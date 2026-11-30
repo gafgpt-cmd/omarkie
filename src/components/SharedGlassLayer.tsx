@@ -66,11 +66,11 @@ export default function SharedGlassLayer({ root, editor, note }: {
     {error && <p role="alert">{error}</p>}
     {shown.map(magnet => {
       const kind = kindOf(magnet), fields = magnet.fields ?? {};
+      const label = magnetLabel(kind, fields, t);
       const text = kind === "sticky" ? String(fields.text ?? "") : kind === "comment"
         ? (Array.isArray(fields.thread) ? fields.thread.filter(entry => entry && typeof entry.text === "string").map(entry => entry.text).join("\n") : String(fields.text ?? ""))
-        : kind === "card" ? [fields.question, fields.answer].filter(value => typeof value === "string" && value.trim()).join("\n")
-        : kind === "image" ? String(fields.name ?? "") : "";
-      const label = magnetLabel(kind, fields, t);
+        : kind === "card" ? [fields.question, fields.answer].filter(value => typeof value === "string" && value.trim() && value.trim() !== label).join("\n")
+        : "";
       return <aside key={magnet.id} className="shared-glass-card" style={{ left: places[magnet.id].x, top: places[magnet.id].y }} data-kind={kind}>
         <strong>{label}</strong>
         {text && text.trim() !== label && <p>{text}</p>}

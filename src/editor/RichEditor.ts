@@ -794,9 +794,7 @@ export class RichEditor {
       this.tableToolbar.style.left = `${rect.left - parent.left + scroller.scrollLeft}px`;
       const column = this.root.getBoundingClientRect().right - parseFloat(getComputedStyle(this.root).paddingRight);
       this.tableToolbar.style.maxWidth = `${Math.max(0, column - rect.left)}px`;
-      // Rows the tools wrap onto (narrow columns, long labels) push the bar up instead of over the table.
-      const wrapped = (this.tableToolbar.lastElementChild as HTMLElement).offsetTop - (this.tableToolbar.firstElementChild as HTMLElement).offsetTop;
-      this.tableToolbar.style.top = `${Math.max(0, rect.top - parent.top + scroller.scrollTop - 37 - wrapped)}px`;
+      this.tableToolbar.style.top = `${Math.max(0, rect.top - parent.top + scroller.scrollTop - this.tableToolbar.offsetHeight - 14)}px`;
     }
     this.tableHandles.update(table && !this.readOnly ? cell! : null);
   }

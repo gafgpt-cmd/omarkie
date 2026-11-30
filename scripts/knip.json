@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/demo/main.tsx",
+    "src/editor/projectDiagramFrame.ts",
+    "electron/main.mjs",
+    "electron/preload.cjs",
+    "tests/*.test.mjs",
+    "tests/*-desktop.mjs"
+  ],
+  "project": [
+    "src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
+    "electron/**/*.{js,mjs,cjs,ts}",
+    "shared/**/*.{js,mjs,cjs,ts}",
+    "scripts/**/*.{js,mjs,cjs,ts}",
+    "tests/**/*.{js,mjs,cjs,ts}",
+    "*.{js,mjs,cjs,ts}"
+  ],
+  "eslint": { "config": ["scripts/eslint.config.mjs"] },
+  "playwright": { "config": ["tests/bench.config.mjs"] },
+  "includeEntryExports": true,
+  "treatConfigHintsAsErrors": true,
+  "treatTagHintsAsErrors": true
+}

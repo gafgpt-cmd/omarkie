@@ -27,11 +27,13 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const modal = !!cellGrades;
   const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLElement>(null);
   const [selections, setSelections] = useState<ReadonlyMap<string, string>>(() => new Map());
+  const [previews, setPreviews] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
   const position = Math.max(0, Math.min(index, shown.length - 1));
   const item = shown[position];
   const vignette = item?.kind === "case" ? item : undefined;
   const choice = item && selections.get(item.id);
   const isRevealed = !!item && (vignette ? choice !== undefined : revealed.has(item.id));
+  const selectedGrade = item && (cellGrades ?? previews).get(item.id);
   const state = useRef({ shown, index, item, isRevealed, onIndex, onReveal, onGrade, onClose });
   state.current = { shown, index: position, item, isRevealed, onIndex, onReveal, onGrade, onClose };
 
@@ -68,13 +70,18 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     dialog.current?.focus();
   }
 
+  function gradeItem(grade: SrsGrade, item: ExamItem) {
+    if (!modal) setPreviews(current => new Map(current).set(item.id, grade));
+    state.current.onGrade(grade, item);
+  }
+
   function onKey(event: KeyboardEvent | ReactKeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     const current = state.current;
     if (event.key === "Escape") { event.preventDefault(); current.onClose(); return; }
     if (!current.item) return;
     if (event.key === " " || event.key === "Enter") {
-      if (modal && event.target instanceof Element && event.target.closest("button, input")) return;
+      if (event.target instanceof Element && event.target.closest("button, input")) return;
       event.preventDefault();
       if (!current.isRevealed) {
         if (current.item.kind !== "case") current.onReveal(current.item.id);
@@ -89,7 +96,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     } else if (current.item.kind !== "case" && /^[1-4]$/.test(event.key)) {
       event.preventDefault();
       if (!current.isRevealed) current.onReveal(current.item.id);
-      else current.onGrade(grades[Number(event.key) - 1], current.item);
+      else gradeItem(grades[Number(event.key) - 1], current.item);
     }
   }
 
@@ -141,8 +148,8 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     </div>
     {!vignette && <div className="exam-grades" role="group" aria-label={t("Preview grades; due dates do not move")}>
       {grades.map((grade, order) => <button type="button" key={grade} data-exam-grade={grade}
-        aria-pressed={cellGrades && cellGrades.get(item.id) === grade} disabled={!isRevealed}
-        onClick={() => onGrade(grade, item)}>{order + 1} {gradeLabels[grade]}</button>)}
+        aria-pressed={selectedGrade === grade} disabled={!isRevealed}
+        onClick={() => gradeItem(grade, item)}>{order + 1} {gradeLabels[grade]}</button>)}
     </div>}
     {modal && <small className="exam-wait">{t("Practice only · no due dates change")}</small>}
   </>;

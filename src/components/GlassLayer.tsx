@@ -3224,7 +3224,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       {offscreenOpen && offscreen.map(mark => <button key={mark.id} type="button" data-glass-offscreen={mark.id}
         onClick={() => { setSelected(mark.id); setFocusedMagnet(mark.id); }}>{plainMarkName(mark)}</button>)}
     </nav>}
-    <div className="glass-layer" ref={layer} data-glass="on" data-grid={grid.on ? grid.size : "off"}
+    <div className="glass-layer" ref={layer} role="region" aria-label={t("Glass")} data-glass="on" data-grid={grid.on ? grid.size : "off"}
       data-mounted={glassMounts.mounted.size} data-glass-total={glassMounts.total} data-glass-culled={glassMounts.culled}
       onFocusCapture={event => {
         const id = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-magnet]")?.dataset.magnet : undefined;
@@ -3369,7 +3369,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {study.exam && examOpen && <ExamPanel items={examItems} revealed={revealed} index={examIndex} markedOnly={examMarkedOnly}
       onIndex={setExamIndex} onReveal={revealItem} onMarkedOnly={setExamMarkedOnly} onGrade={previewGrade}
       onClose={() => { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); }} />}
-    {!scrub && createPortal(panel, document.body)}
+    {!scrub && createPortal(<div role="complementary" aria-label={t("Pencil case")}>{panel}</div>, document.body)}
     {swapTarget && note && vault && <GlassSwapPanel key={`${swapTarget.id}:${swapOpen}`} note={note} vault={vault} element={swapTarget} live={live}
       onClose={() => setSwapTarget(undefined)}
       onApplied={async markdownChanged => { if (markdownChanged) await reloadNote?.(); await reloadAfterMutation(); }} />}

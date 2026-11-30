@@ -1,0 +1,546 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { copyFile, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, symlink, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const self = fileURLToPath(import.meta.url);
+const manifestPath = path.join(root, "tests/regression-manifest.json");
+const usage = "node scripts/regression-proof.mjs [--list | --self-test] [--scratch <outside-checkout>] [--manifest <file>] [--case <id>]...";
+const environmentError = /ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_DLOPEN_FAILED|NODE_MODULE_VERSION|Cannot find (?:module|package)|SyntaxError:|hookFailed|before hook|after hook|(?:browserType|electron)\.launch:|Failed to launch|Missing X server|error while loading shared libraries|EACCES:|ENOSPC:|JavaScript heap out of memory|(?:spawn(?:Sync)?|execFile) [^\n]+ ENOENT|(?:npm|node|git): (?:not found|command not found)/;
+const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*)?|\.git|node_modules|\.?(?:secrets?|credentials?|private|vaults?)(?:\..*)?)$/i.test(part)
+    && !/^vaults?\.[cm]?[jt]sx?$/i.test(part))
+  && !/(?:^|\/)(?:id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/i.test(name)
+  && /\.(?:[cm]?[jt]sx?|json|css|html|md|txt|base|svg|png|jpe?g|gif|webp|woff2?|ttf|otf|webmanifest|wasm|csv|ya?ml|csl|xml|bib)$/.test(name)
+  && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
+
+export default async function* reporter(source) {
+  for await (const event of source) yield JSON.stringify(event, (_key, value) => value instanceof Error
+    ? { name: value.name, message: value.message, stack: value.stack, code: value.code, failureType: value.failureType,
+      cause: value.cause, errors: value.errors, matcherResult: value.matcherResult && { name: value.matcherResult.name, pass: value.matcherResult.pass } } : value) + "\n";
+}
+
+export function options(args, flakes = false) {
+  if (args.length === 1 && args[0] === "-V") return { version: true };
+  const { values } = parseArgs({ args, strict: true, allowPositionals: false, options: {
+    help: { type: "boolean" }, version: { type: "boolean", short: "v" }, list: { type: "boolean" },
+    "self-test": { type: "boolean" }, scratch: { type: "string" }, manifest: { type: "string" }, case: { type: "string", multiple: true },
+  } });
+  if (values.help || values.version) return values;
+  if (flakes && values["self-test"]) throw new Error("--self-test belongs to regression-proof.mjs");
+  if (values.scratch !== undefined && !values.scratch) throw new Error("--scratch needs a non-empty directory");
+  if (values.list && values.scratch) throw new Error("--list and --scratch are mutually exclusive");
+  if (!values.list && !values.scratch) values.scratch = process.env.OMARKIE_REGRESSION_SCRATCH || tmpdir();
+  return values;
+}
+
+export async function inventory(file = manifestPath, ids, includeControls = false) {
+  const manifest = JSON.parse(await readFile(file, "utf8"));
+  assert.equal(manifest.version, 1, "unsupported regression manifest version");
+  assert.ok(Array.isArray(manifest.cases) && manifest.cases.length, "manifest needs real regression cases");
+  assert.ok(manifest.fixes && typeof manifest.fixes === "object", "manifest needs fix/parent SHAs");
+  if (includeControls) {
+    assert.ok(Array.isArray(manifest.controls), "flake manifest needs its explicit contract controls");
+    manifest.cases = [...manifest.cases, ...manifest.controls.map(entry => ({ ...entry, kind: "contract" }))];
+  }
+  const seen = new Set();
+  const checkedFiles = new Set();
+  const caseKeys = new Set();
+  for (const entry of manifest.cases) {
+    assert.match(entry.id ?? "", /^[a-z0-9][a-z0-9-]+$/, "case needs a stable id");
+    assert.ok(!seen.has(entry.id), `duplicate case ${entry.id}`); seen.add(entry.id);
+    assert.ok(typeof entry.file === "string" && safeFile(entry.file) && entry.file.startsWith("tests/") && entry.file.endsWith(".mjs"), `${entry.id}: unsafe or missing test file`);
+    if (!checkedFiles.has(entry.file)) {
+      assert.ok((await lstat(path.join(root, entry.file))).isFile(), `${entry.id}: test file is missing or symlinked`);
+      checkedFiles.add(entry.file);
+    }
+    assert.ok(["node", "desktop", "gates", "playwright"].includes(entry.runner), `${entry.id}: unknown runner`);
+    assert.ok(typeof entry.name === "string" && entry.name.trim(), `${entry.id}: missing assertion case name`);
+    const key = JSON.stringify([entry.file, entry.name]);
+    assert.ok(!caseKeys.has(key), `${entry.id}: duplicate named regression`); caseKeys.add(key);
+    assert.ok(Object.hasOwn(manifest.fixes, entry.fix), `${entry.id}: missing fix definition`);
+    assert.ok(["locales", "renderer"].includes(entry.build), `${entry.id}: missing official build prerequisite`);
+    if (entry.runner === "desktop") {
+      assert.equal(entry.build, "renderer", `${entry.id}: desktop needs renderer`);
+      for (const key of ["pass", "fail"]) assert.ok(typeof entry[key] === "string" && entry[key], `${entry.id}: missing ${key} assertion evidence`);
+      const messages = Array.isArray(entry.assertion) ? entry.assertion : [entry.assertion];
+      assert.ok(messages.length && messages.every(value => typeof value === "string" && value), `${entry.id}: missing expected consumer assertion message`);
+    }
+    if (entry.runner === "gates" || entry.runner === "playwright") assert.equal(entry.build, "renderer", `${entry.id}: measured UI cases need the renderer`);
+    if (entry.aggregate !== undefined) assert.ok(entry.runner === "gates" && entry.aggregate === "all", `${entry.id}: unsupported measurement aggregation`);
+    if (entry.runner === "playwright") assert.ok(entry.args !== undefined, `${entry.id}: official Playwright cases require CLI arguments`);
+    if (entry.args !== undefined) {
+      assert.ok(entry.runner === "gates" || entry.runner === "playwright", `${entry.id}: CLI arguments need the maintained UI runner`);
+      assert.ok(Array.isArray(entry.args) && entry.args.every(value => typeof value === "string" && value), `${entry.id}: invalid maintained-runner arguments`);
+      assert.equal(entry.args[0], "node_modules/playwright/cli.js", `${entry.id}: use the maintained Playwright CLI`);
+      assert.equal(entry.args[1], "test", `${entry.id}: expected the Playwright test command`);
+    }
+    if (entry.support !== undefined) {
+      assert.ok(Array.isArray(entry.support), `${entry.id}: support must list new test harness files`);
+      for (const name of entry.support) {
+        assert.ok(typeof name === "string" && safeFile(name) && name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs", `${entry.id}: unsafe test harness support`);
+        assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked support ${name}`);
+      }
+    }
+    if (entry.requiresEnv !== undefined) {
+      assert.ok(Array.isArray(entry.requiresEnv) && entry.requiresEnv.every(name => ["OMARKIE_VISUAL_CANONICAL_IMAGE", "OMARKIE_VISUAL_CONTAINER", "SOURCE_DATE_EPOCH"].includes(name)), `${entry.id}: unknown required environment input`);
+    }
+    if (entry.failure) {
+      assert.equal(entry.runner, "node", `${entry.id}: crash metadata needs a named node:test body`);
+      assert.ok(typeof entry.failure.name === "string" && entry.failure.name, `${entry.id}: missing expected error name`);
+      assert.ok(typeof entry.failure.stackIncludes === "string" && entry.failure.stackIncludes, `${entry.id}: missing consumer stack location`);
+    }
+    for (const [key, value] of Object.entries(entry.env ?? {})) {
+      assert.ok(["REGRESSION_ONLY", "GLASS_UI_ONLY", "OMARKIE_VISUAL_PROOF_ONLY", "TZ"].includes(key) && typeof value === "string" && value, `${entry.id}: unsupported environment selector`);
+      if (key === "OMARKIE_VISUAL_PROOF_ONLY") assert.equal(value, "1", `${entry.id}: explicitly enable only measurement proof mode`);
+      else if (key === "TZ") assert.equal(value, "UTC", `${entry.id}: canonical measurements use UTC`);
+      else new RegExp(value);
+    }
+  }
+  for (const [id, fix] of Object.entries(manifest.fixes)) {
+    assert.match(fix.parent ?? "", /^[a-f0-9]{40}$/, `${id}: actual parent SHA required`);
+    assert.ok(fix.commit === null || /^[a-f0-9]{40}$/.test(fix.commit), `${id}: commit must be SHA or null for working changes`);
+  }
+  for (const id of ids ?? []) assert.ok(seen.has(id), `unknown regression case ${id}`);
+  return { ...manifest, cases: ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases };
+}
+
+export async function command(executable, args, cwd, directory, label, env = {}) {
+  const stdout = path.join(directory, `${label}.stdout.log`), stderr = path.join(directory, `${label}.stderr.log`);
+  const out = await open(stdout, "wx"), err = await open(stderr, "wx");
+  const started = new Date().toISOString();
+  try {
+    const result = await new Promise(resolve => {
+      const child = spawn(executable, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", out.fd, err.fd] });
+      child.once("error", error => resolve({ exit: null, signal: null, error: error.message }));
+      child.once("close", (exit, signal) => resolve({ exit, signal }));
+    });
+    return { command: [executable, ...args], cwd, started, ...result, stdout, stderr };
+  } finally { await out.close(); await err.close(); }
+}
+
+async function git(args, directory, label) {
+  const result = await command("git", ["-C", root, ...args], root, directory, label);
+  assert.equal(result.exit, 0, `git ${args[0]} failed; see ${result.stderr}`);
+  return (await readFile(result.stdout, "utf8")).trimEnd();
+}
+
+export function verdict(entry, result, events, text, baseline, playwrightReport) {
+  if (result.signal || result.error || !Number.isInteger(result.exit)) return { ok: false, reason: "command could not finish normally" };
+  if (environmentError.test(text)) return { ok: false, reason: "environment/import/setup failure, not fail-first evidence" };
+  for (const event of events) {
+    if (!event.data?.details?.error) continue;
+    const seen = new Set();
+    for (let error = event.data.details.error; error && typeof error === "object" && !seen.has(error); error = error.cause) {
+      seen.add(error);
+      if (typeof error.message === "string" && environmentError.test(error.message) || typeof error.code === "string" && environmentError.test(error.code))
+        return { ok: false, reason: "environment/import/setup failure in the test's diagnostics, not fail-first evidence" };
+    }
+  }
+  if (entry.runner === "playwright") {
+    if (baseline) return { ok: false, reason: "benchmark contract controls make no fail-first claim" };
+    try {
+      const tests = [];
+      const visit = suite => {
+        for (const spec of suite.specs ?? []) if (spec.title === entry.name) tests.push(...spec.tests);
+        for (const child of suite.suites ?? []) visit(child);
+      };
+      for (const suite of playwrightReport?.suites ?? []) visit(suite);
+      const ok = result.exit === 0 && playwrightReport?.errors?.length === 0 && tests.length === 1
+        && tests[0].expectedStatus === "passed" && tests[0].results.length === 1 && tests[0].results[0].status === "passed"
+        && tests[0].results[0].errors.length === 0;
+      return { ok, reason: "requires one unskipped, unretried official Playwright case to pass",
+        officialCases: tests.map(test => ({ project: test.projectName, expected: test.expectedStatus,
+          attempts: test.results.map(attempt => ({ status: attempt.status, errors: attempt.errors.map(error => error.message) })) })) };
+    } catch (error) { return { ok: false, reason: `invalid official Playwright case data: ${error.message}` }; }
+  }
+  if (entry.runner === "gates") {
+    let measurements;
+    try { measurements = text.split("\n").map(line => line.trimStart()).filter(line => line.startsWith("OMARKIE_REGRESSION_RESULT ")).map(line => JSON.parse(line.slice("OMARKIE_REGRESSION_RESULT ".length))); }
+    catch (error) { return { ok: false, reason: `invalid measured assertion JSON: ${error.message}` }; }
+    if (measurements.some(value => !value || typeof value !== "object" || typeof value.case !== "string"))
+      return { ok: false, reason: "measured assertion metadata needs a named object" };
+    const target = measurements.filter(value => value.case === entry.name);
+    const count = entry.aggregate === "all" ? target.length > 0 : target.length === 1;
+    const known = target.every(value => value.assertion === true && typeof value.ok === "boolean");
+    const ok = count && known && (baseline ? result.exit === 1 && target.some(value => value.ok === false) : result.exit === 0 && target.every(value => value.ok === true));
+    return { ok, reason: ok ? (baseline ? "named measured assertion failed" : "all named measured assertions passed") : "missing, duplicate or mismatched measured assertions", measurements: target };
+  }
+  if (entry.runner === "desktop") {
+    const lines = text.split("\n"), pass = lines.filter(line => line === entry.pass), failed = lines.filter(line => line === entry.fail);
+    let errors;
+    try { errors = lines.filter(line => line.startsWith("OMARKIE_REGRESSION_ERROR ")).map(line => JSON.parse(line.slice("OMARKIE_REGRESSION_ERROR ".length))); }
+    catch (error) { return { ok: false, reason: `invalid named desktop error JSON: ${error.message}` }; }
+    if (errors.some(value => !value || typeof value !== "object" || typeof value.case !== "string"))
+      return { ok: false, reason: "desktop error metadata needs a named object" };
+    const error = errors.find(value => value.case === entry.name);
+    const messages = Array.isArray(entry.assertion) ? entry.assertion : [entry.assertion];
+    const assertion = errors.length === 1 && error?.assertion === true && typeof error.message === "string" && messages.some(value => error.message.includes(value))
+      && typeof error.stack === "string" && error.stack.includes(entry.file);
+    return { ok: baseline ? result.exit === 1 && assertion && failed.length === 1 && pass.length === 0
+      : result.exit === 0 && pass.length === 1 && failed.length === 0 && errors.length === 0, reason: baseline ? "requires the named consumer assertion to fail" : "requires the named consumer case to pass", error };
+  }
+  const outcomes = events.filter(event => ["test:pass", "test:fail"].includes(event.type));
+  const target = outcomes.filter(event => event.data.name === entry.name);
+  const selected = target[0];
+  if (target.length !== 1 || selected.data.skip || selected.data.todo) return { ok: false, reason: "exactly one unskipped named case must execute" };
+  const failed = outcomes.filter(event => event.type === "test:fail");
+  const error = selected.data.details?.error;
+  const causes = [];
+  for (let cause = error?.cause ?? error; cause && typeof cause === "object" && !causes.includes(cause); cause = cause.cause) causes.push(cause);
+  const assertion = error?.failureType === "testCodeFailure" && causes.some((cause, index) =>
+    cause.code === "ERR_ASSERTION" && (index === 0 || typeof cause.stack === "string" && cause.stack.includes(entry.file))
+    || typeof cause.matcherResult?.pass === "boolean" && typeof cause.stack === "string" && cause.stack.includes(entry.file));
+  const consumerCrash = error?.failureType === "testCodeFailure" && entry.failure && causes.some(cause =>
+    cause.name === entry.failure.name && typeof cause.stack === "string"
+    && cause.stack.includes(entry.failure.stackIncludes) && cause.stack.includes(entry.file));
+  const ok = baseline ? result.exit === 1 && selected.type === "test:fail" && failed.length === 1 && (assertion || consumerCrash)
+    : result.exit === 0 && selected.type === "test:pass" && failed.length === 0;
+  return { ok: Boolean(ok), reason: ok ? (baseline ? (consumerCrash ? "named consumer operation crashed as specified" : "named assertion failed") : "named case passed")
+    : `exit=${result.exit}; case=${selected.type}; failure=${error?.failureType ?? "none"}; code=${error?.cause?.code ?? error?.code ?? "none"}`, error };
+}
+
+export async function runCase(entry, cwd, directory, label, baseline, batches = new Map()) {
+  const cacheKey = JSON.stringify([cwd, entry.file, entry.args ?? [], entry.env ?? {}]);
+  let execution = entry.runner === "gates" || entry.runner === "playwright" ? batches.get(cacheKey) : null;
+  if (!execution) {
+    const eventsFile = path.join(directory, `${label}.events.jsonl`);
+    const screenshots = path.join(directory, `${label}-screenshots`);
+    const runtime = path.join(directory, `${label}-runtime`);
+    await mkdir(runtime, { mode: 0o700 });
+    await mkdir(screenshots);
+    await Promise.all(["home", "cache", "config", "data", "state"].map(suffix =>
+      mkdir(path.join(directory, `${label}-${suffix}`), { mode: 0o700 })));
+    const args = entry.runner === "node" ? ["--import", "./tests/setup-language.mjs", "--test", "--test-concurrency=1",
+      `--test-name-pattern=^${entry.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, `--test-reporter=${self}`, `--test-reporter-destination=${eventsFile}`, entry.file]
+      : entry.args ? [...entry.args, "--workers=1", "--retries=0", `--output=${path.join(directory, `${label}-playwright`)}`] : [entry.file];
+    const result = await command(process.execPath, args, cwd, directory, label, {
+      ...entry.env, OMARKIE_EVIDENCE: screenshots, OMARKIE_QA_DIR: screenshots,
+      ...(entry.args && { OMARKIE_BENCH_DIR: screenshots }),
+      XDG_RUNTIME_DIR: runtime,
+      HOME: path.join(directory, `${label}-home`), XDG_CACHE_HOME: path.join(directory, `${label}-cache`),
+      XDG_CONFIG_HOME: path.join(directory, `${label}-config`), XDG_DATA_HOME: path.join(directory, `${label}-data`),
+      XDG_STATE_HOME: path.join(directory, `${label}-state`), TMPDIR: path.join(directory, "tmp"),
+      SWC_NATIVE_BINDING_CACHE: path.join(directory, "swc-cache"), npm_config_cache: path.join(directory, "npm-cache"),
+    });
+    let events = [], metadataError, playwrightReport, playwrightReportFile;
+    try {
+      events = entry.runner === "node" ? (await readFile(eventsFile, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
+      assert.ok(events.every(event => {
+        if (!event || typeof event !== "object" || typeof event.type !== "string") return false;
+        if (event.type === "test:stderr" || event.type === "test:stdout") return typeof event.data?.message === "string";
+        return event.type !== "test:pass" && event.type !== "test:fail" || event.data && typeof event.data === "object";
+      }), "test reporter events need named outcome data");
+      if (entry.args) {
+        playwrightReportFile = path.join(screenshots, "report.json");
+        playwrightReport = JSON.parse(await readFile(playwrightReportFile, "utf8"));
+        assert.ok(Array.isArray(playwrightReport?.suites) && Array.isArray(playwrightReport.errors), "official Playwright report needs suites and errors");
+      }
+    }
+    catch (error) { metadataError = `invalid maintained-runner metadata: ${error.message}`; events = []; }
+    const text = stripVTControlCharacters(await readFile(result.stdout, "utf8") + await readFile(result.stderr, "utf8") + events.filter(event => ["test:stderr", "test:stdout"].includes(event.type)).map(event => event.data.message).join(""));
+    execution = { result, events, text, metadataError, playwrightReport, playwrightReportFile, eventsFile: entry.runner === "node" ? eventsFile : null };
+    if (entry.runner === "gates" || entry.runner === "playwright") batches.set(cacheKey, execution);
+  }
+  return { ...execution.result, selector: entry.env ?? {}, requiredEnvironment: entry.requiresEnv?.length ? Object.fromEntries(entry.requiresEnv.map(name => [name, process.env[name]])) : undefined,
+    mode: entry.env?.OMARKIE_VISUAL_PROOF_ONLY === "1" ? "measurement-only; PNG comparison not run" : undefined,
+    events: execution.eventsFile, playwrightReport: execution.playwrightReportFile,
+    ...(execution.metadataError ? { ok: false, reason: execution.metadataError } : verdict(entry, execution.result, execution.events, execution.text, baseline, execution.playwrightReport)) };
+}
+
+async function appendCanonicalSandboxArgument(source) {
+  const ts = (await import("typescript")).default;
+  const file = ts.createSourceFile("desktop-window.mjs", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  assert.equal(file.parseDiagnostics.length, 0, "parent launcher must parse before compatibility overlay");
+  const declarations = [];
+  const visit = node => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === "headlessArguments") declarations.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  assert.equal(declarations.length, 1, "expected exactly one old headlessArguments declaration");
+  const insertions = [];
+  const arrays = expression => {
+    assert.ok(expression, "old headlessArguments needs an initializer");
+    if (ts.isParenthesizedExpression(expression)) return arrays(expression.expression);
+    if (ts.isConditionalExpression(expression)) { arrays(expression.whenTrue); arrays(expression.whenFalse); return; }
+    assert.ok(ts.isArrayLiteralExpression(expression), "old launcher initializer must have unambiguous array branches");
+    insertions.push({ at: expression.end - 1, text: `${expression.elements.length && !expression.elements.hasTrailingComma ? ", " : ""}"--no-sandbox"` });
+  };
+  arrays(declarations[0].initializer);
+  let patched = source;
+  for (const insertion of insertions.sort((a, b) => b.at - a.at))
+    patched = patched.slice(0, insertion.at) + insertion.text + patched.slice(insertion.at);
+  return { source: patched, insertions, initializerSpan: { start: declarations[0].initializer.getStart(file), end: declarations[0].initializer.end }, typescriptVersion: ts.version };
+}
+
+export async function prepare(manifest, scratch, baselines) {
+  const destination = await realpath(scratch);
+  assert.ok(destination !== root.slice(0, -1) && !destination.startsWith(root), "scratch must be outside the checkout");
+  for (const entry of manifest.cases) for (const name of entry.requiresEnv ?? []) {
+    const value = process.env[name];
+    assert.ok(typeof value === "string" && value, `${entry.id}: required environment input ${name} is missing`);
+    if (name === "SOURCE_DATE_EPOCH") assert.ok(/^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0, `${entry.id}: SOURCE_DATE_EPOCH must be actual positive epoch seconds`);
+    else if (name === "OMARKIE_VISUAL_CONTAINER") assert.equal(value, "1", `${entry.id}: run inside the actual pinned visual container`);
+    else assert.match(value, /^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/i, `${entry.id}: an approved canonical image@sha256:digest is required`);
+  }
+  const directory = await mkdtemp(path.join(destination, "regression-"));
+  await mkdir(path.join(directory, "tmp"));
+  const fixedSha = await git(["rev-parse", "HEAD"], directory, "head");
+  const tracked = (await git(["ls-files", "-z", "--cached"], directory, "tracked")).split("\0").filter(safeFile);
+  const additions = (await git(["ls-files", "-z", "--others", "--exclude-standard"], directory, "additions")).split("\0").filter(safeFile);
+  const files = [...new Set([...tracked, ...additions])].filter(Boolean).sort();
+  const modules = await realpath(path.join(root, "node_modules"));
+  const sourceHash = createHash("sha256");
+  const fixed = path.join(directory, "fixed");
+  await mkdir(fixed);
+  async function exportCommit(sha, target, label) {
+    await mkdir(target, { recursive: true });
+    const tree = (await git(["ls-tree", "-r", "--format=%(objectmode) %(path)", sha], directory, `${label}-tree`)).split("\n");
+    const selected = tree.filter(line => line.startsWith("100") && safeFile(line.slice(line.indexOf(" ") + 1))).map(line => line.slice(line.indexOf(" ") + 1));
+    assert.ok(selected.length, `${sha}: no safe tracked source`);
+    const archive = path.join(directory, `${label}.tar`);
+    await git(["archive", "--format=tar", `--output=${archive}`, sha, "--", ...selected], directory, `${label}-archive`);
+    const extracted = await command("tar", ["-xf", archive, "-C", target], root, directory, `${label}-extract`);
+    assert.equal(extracted.exit, 0, `archive extraction failed: ${extracted.stderr}`);
+    return new Set(selected);
+  }
+  const fixedPaths = await exportCommit(fixedSha, fixed, "fixed");
+  const deleted = [];
+  for (const name of files) {
+    const info = await lstat(path.join(root, name)).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+    if (!info) {
+      deleted.push(name); sourceHash.update(`deleted:${name}\0`);
+      if (fixedPaths.has(name)) {
+        await mkdir(path.dirname(path.join(directory, "deleted", name)), { recursive: true });
+        await rename(path.join(fixed, name), path.join(directory, "deleted", name));
+      }
+      continue;
+    }
+    assert.ok(info.isFile(), `${name}: symlinked or non-regular source cannot be safely exported`);
+    const bytes = await readFile(path.join(root, name)); sourceHash.update(name + "\0").update(bytes);
+    await mkdir(path.dirname(path.join(fixed, name)), { recursive: true });
+    await writeFile(path.join(fixed, name), bytes, { mode: info.mode });
+  }
+  const snapshots = new Map([["fixed", fixed]]), launcherOverlays = [];
+  if (baselines) for (const id of new Set(manifest.cases.map(entry => entry.fix))) {
+    const fix = manifest.fixes[id];
+    const parent = fix.commit ? await git(["rev-parse", `${fix.commit}^`], directory, `${id}-parent`) : fix.parent;
+    assert.equal(parent, fix.parent, `${id}: declared parent differs from Git`);
+    if (!snapshots.has(parent)) {
+      const target = path.join(directory, parent);
+      const parentPaths = await exportCommit(parent, target, parent);
+      const entries = manifest.cases.filter(entry => manifest.fixes[entry.fix].parent === parent);
+      const support = new Set(entries.flatMap(entry => entry.support ?? []));
+      for (const name of support) assert.ok(!parentPaths.has(name), `${name}: support cannot replace pre-existing parent implementation`);
+      // Preserve parent harness/chaos code; only cases and explicitly new test support cross over.
+      for (const name of new Set([...entries.map(entry => entry.file), ...support])) {
+        await mkdir(path.dirname(path.join(target, name)), { recursive: true });
+        await copyFile(path.join(fixed, name), path.join(target, name));
+      }
+      if (process.getuid?.() === 0 && process.env.OMARKIE_VISUAL_CONTAINER === "1") {
+        const name = "tests/desktop-window.mjs", file = path.join(target, name), source = await readFile(file, "utf8");
+        const overlay = await appendCanonicalSandboxArgument(source);
+        await writeFile(file, overlay.source);
+        launcherOverlays.push({ parent, file: name, kind: "canonical-root launcher argument only; original isolation and ozone logic preserved",
+          sourceSha256: createHash("sha256").update(source).digest("hex"), patchedSha256: createHash("sha256").update(overlay.source).digest("hex"),
+          insertions: overlay.insertions, initializerSpan: overlay.initializerSpan, typescriptVersion: overlay.typescriptVersion });
+      }
+      snapshots.set(parent, target);
+    }
+  }
+  for (const [key, target] of snapshots) {
+    const localModules = path.join(target, "node_modules");
+    await mkdir(localModules);
+    for (const name of await readdir(modules)) {
+      if (name.startsWith(".") && name !== ".bin") continue;
+      await symlink(path.join(modules, name), path.join(localModules, name));
+    }
+    for (const name of [".cache", ".vite", ".vite-temp", ".tmp"]) await mkdir(path.join(localModules, name));
+    const entries = key === "fixed" ? manifest.cases : manifest.cases.filter(entry => manifest.fixes[entry.fix].parent === key);
+    const renderer = entries.some(entry => entry.build === "renderer");
+    const result = await command(renderer ? "npm" : process.execPath, renderer ? ["run", "build"] : ["scripts/locales.mjs"], target, directory, `${key}-build`, {
+      npm_config_cache: path.join(directory, "npm-cache"), SWC_NATIVE_BINDING_CACHE: path.join(directory, "swc-cache"),
+    });
+    assert.equal(result.exit, 0, `official ${renderer ? "build" : "locale compilation"} failed; see ${result.stderr}; not regression evidence`);
+  }
+  const snapshot = { fixedSha, workingSourceSha256: sourceHash.digest("hex"), files: files.filter(name => !deleted.includes(name)), deleted, launcherOverlays, node: process.version, manifest };
+  await writeFile(path.join(directory, "snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
+  return { directory, snapshots, snapshot };
+}
+
+export async function save(directory, report) {
+  await writeFile(path.join(directory, "results.json"), JSON.stringify(report, null, 2) + "\n");
+}
+
+export function list(manifest) {
+  console.log(`bin: ${JSON.stringify(path.resolve(process.argv[1]))}\ndescription: Named regression cases and their actual pre-fix parents.`);
+  console.log(`cases[${manifest.cases.length}]{id,runner,baseline}:`);
+  for (const entry of manifest.cases) console.log(`  ${entry.id},${entry.runner},${manifest.fixes[entry.fix].parent}`);
+}
+
+async function selfTest(scratch) {
+  const entry = { runner: "node", name: "consumer behavior" };
+  const event = (type, error) => ({ type, data: { name: entry.name, details: { error } } });
+  const assertion = event("test:fail", { failureType: "testCodeFailure", cause: { code: "ERR_ASSERTION" } });
+  const cyclic = {}; cyclic.self = cyclic;
+  const structuralError = Object.assign(new Error("synthetic assertion"), { code: "ERR_ASSERTION", actual: cyclic, expected: cyclic });
+  for await (const line of reporter([event("test:fail", { failureType: "testCodeFailure", cause: structuralError })]))
+    assert.equal(JSON.parse(line).data.details.error.cause.code, "ERR_ASSERTION");
+  assert.equal(verdict(entry, { exit: 1 }, [assertion], "", true).ok, true);
+  for (const [result, events, text] of [
+    [{ exit: 1 }, [event("test:fail", { failureType: "hookFailed", cause: { code: "ERR_ASSERTION" } })], ""],
+    [{ exit: 1 }, [event("test:fail", { failureType: "testCodeFailure", cause: { code: "ERR_MODULE_NOT_FOUND" } })], ""],
+    [{ exit: 1 }, [], ""], [{ exit: 0 }, [event("test:pass")], ""],
+    [{ exit: 1 }, [assertion], "Cannot find package missing"], [{ exit: null, signal: "SIGTERM" }, [assertion], ""],
+    [{ exit: 1 }, [assertion, assertion], ""],
+    [{ exit: 1 }, [event("test:fail", { failureType: "testCodeFailure", cause: { code: "ERR_ASSERTION", message: "Cannot find package missing" } })], ""],
+  ]) assert.equal(verdict(entry, result, events, text, true).ok, false);
+  assert.equal(verdict(entry, { exit: 0 }, [event("test:pass")], "", false).ok, true);
+  for (const flakes of [false, true]) {
+    const defaults = options([], flakes);
+    assert.notEqual(defaults.list, true, "default invocation must execute, never silently list");
+    assert.equal(defaults.scratch, process.env.OMARKIE_REGRESSION_SCRATCH || tmpdir());
+    assert.equal(options(["--list"], flakes).list, true);
+    assert.equal(options(["--list"], flakes).scratch, undefined);
+    assert.equal(options(["--scratch", scratch ?? tmpdir()], flakes).scratch, scratch ?? tmpdir());
+    assert.throws(() => options(["--scratch", ""], flakes));
+  }
+  assert.throws(() => options(["--typo"]));
+  assert.throws(() => options(["--case"]));
+  assert.throws(() => options(["unexpected-positional"]));
+  assert.throws(() => options(["--list", "--scratch", "/tmp"]));
+  assert.equal(safeFile("shared/.env"), false);
+  assert.equal(safeFile("electron/vault.mjs"), true);
+  assert.equal(safeFile("public/.secrets.json"), false);
+  assert.equal(safeFile("shared/.credentials.json"), false);
+  assert.equal(verdict(entry, { exit: 1 }, [event("test:fail", { code: "ERR_ASSERTION", failureType: "testCodeFailure",
+    cause: { code: "ERR_DLOPEN_FAILED", message: "loading addon" } })], "", true).ok, false);
+  assert.equal(safeFile("tests/chaos/rows/vault.mjs"), true);
+  assert.equal(safeFile("shared/vault.json"), false);
+  assert.equal(safeFile("tests/fixtures/key.pem"), false);
+  assert.equal(safeFile("src/../private/data.json"), false);
+  assert.equal(safeFile("tests/fixtures/bases/reading.base"), true);
+  const crashEntry = { ...entry, file: "tests/consumer.test.mjs", failure: { name: "TypeError", stackIncludes: "src/editor/" } };
+  const crash = event("test:fail", { failureType: "testCodeFailure", cause: { name: "TypeError", stack: "src/editor/RichEditor.ts\nat tests/consumer.test.mjs" } });
+  assert.equal(verdict(crashEntry, { exit: 1 }, [crash], "", true).ok, true);
+  assert.equal(verdict(entry, { exit: 1 }, [crash], "", true).ok, false);
+  const gateEntry = { runner: "gates", name: "measured geometry" };
+  const measured = value => `OMARKIE_REGRESSION_RESULT ${JSON.stringify({ case: gateEntry.name, assertion: true, ok: value })}\n`;
+  assert.equal(verdict(gateEntry, { exit: 1 }, [], measured(false), true).ok, true);
+  assert.equal(verdict(gateEntry, { exit: 0 }, [], measured(true), false).ok, true);
+  assert.equal(verdict(gateEntry, { exit: 1 }, [], measured(true), true).ok, false);
+  assert.equal(verdict(gateEntry, { exit: 1 }, [], "OMARKIE_REGRESSION_RESULT " + JSON.stringify({ case: gateEntry.name, assertion: false, ok: false }), true).ok, false);
+  assert.equal(verdict(gateEntry, { exit: 1 }, [], "", true).ok, false);
+  assert.equal(verdict(gateEntry, { exit: 1 }, [], measured(false) + measured(true), true).ok, false);
+  const aggregate = { ...gateEntry, aggregate: "all" };
+  assert.equal(verdict(aggregate, { exit: 1 }, [], measured(false) + measured(true), true).ok, true);
+  assert.equal(verdict(aggregate, { exit: 0 }, [], measured(true) + measured(true), false).ok, true);
+  assert.equal(verdict(aggregate, { exit: 0 }, [], measured(false) + measured(true), false).ok, false);
+  assert.equal(verdict(aggregate, { exit: 1 }, [], "OMARKIE_REGRESSION_RESULT not-json", true).ok, false);
+  assert.equal(verdict(aggregate, { exit: 1 }, [], "OMARKIE_REGRESSION_RESULT null", true).ok, false);
+  const desktop = { runner: "desktop", name: "visible control", file: "tests/fixture.mjs",
+    pass: "ok visible control", fail: "FAIL visible control", assertion: ["measured width", "actual contrast"] };
+  const desktopError = `OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: desktop.name, assertion: true, message: "actual contrast is too low", stack: "tests/fixture.mjs:1" })}\n`;
+  assert.equal(verdict(desktop, { exit: 1 }, [], `${desktop.fail}\n${desktopError}`, true).ok, true);
+  assert.equal(verdict(desktop, { exit: 1 }, [], desktopError, true).ok, false);
+  assert.equal(verdict(desktop, { exit: 1 }, [], `${desktop.fail}\nOMARKIE_REGRESSION_ERROR null`, true).ok, false);
+  assert.equal(verdict(desktop, { exit: 0 }, [], `${desktop.pass}\n`, false).ok, true);
+  const directory = await mkdtemp(path.join(await realpath(scratch ?? process.env.TMPDIR ?? tmpdir()), "regression-self-test-"));
+  await mkdir(path.join(directory, "tests")); await mkdir(path.join(directory, "tmp"));
+  await writeFile(path.join(directory, "tests/setup-language.mjs"), "");
+  for (const [index, body, baseline, expected, prefix = "", failure] of [
+    [1, "assert.equal(1, 2)", true, true], [2, "assert.equal(1, 1)", false, true],
+    [3, "throw new Error('fixture setup')", true, false],
+    [4, "assert.equal(1, 1)", true, false],
+    [5, "assert.equal(1, 2)", true, false, "import 'nonexistent-proof-self-test';"],
+    [6, "assert.equal(1, 2)", true, false, "before(() => assert.fail('setup'));"],
+    [7, "throw Object.assign(new Error('expected value'), { matcherResult: { pass: false } })", true, true],
+    [8, "assert.equal(dirname(process.env.XDG_RUNTIME_DIR), process.cwd()); assert.equal(statSync(process.env.XDG_RUNTIME_DIR).mode & 0o777, 0o700); assert.equal(statSync(process.env.HOME).isDirectory(), true)", false, true,
+      "import { dirname } from 'node:path'; import { statSync } from 'node:fs';"],
+    [9, "assert.equal(1, 2)", true, false, "const broken = ;"],
+    [10, "JSON.parse('not-json')", true, true, "", { name: "SyntaxError", stackIncludes: "JSON.parse" }],
+    [11, "throw Object.assign(new Error('Property failed'), { cause: Object.assign(new Error('predicate'), { code: 'ERR_ASSERTION' }) })", true, true],
+    [12, "assert.equal(1, 2, 'Cannot find package missing')", true, false],
+  ]) {
+    await writeFile(path.join(directory, `tests/fake-${index}.mjs`), `import test, { before } from 'node:test'; import assert from 'node:assert/strict'; ${prefix} test('consumer behavior', () => { ${body}; });\n`);
+    const result = await runCase({ ...entry, file: `tests/fake-${index}.mjs`, ...(failure && { failure }) }, directory, directory, `fake-${index}`, baseline);
+    assert.equal(result.ok, expected, JSON.stringify(result));
+  }
+  const oldLauncher = 'export const headlessArguments = process.env.OMARKIE_AST_BRANCH ? ["old-ozone"] : []; export const packagedScreenshotArguments = [...headlessArguments, "old-capture"]; export const isolatedEnvironment = () => "old isolation behavior";';
+  const launcher = await appendCanonicalSandboxArgument(oldLauncher);
+  const previousBranch = process.env.OMARKIE_AST_BRANCH;
+  try {
+    for (const enabled of [false, true]) {
+      if (enabled) process.env.OMARKIE_AST_BRANCH = "1"; else delete process.env.OMARKIE_AST_BRANCH;
+      const module = await import(`data:text/javascript;base64,${Buffer.from(launcher.source).toString("base64")}#${enabled}`);
+      assert.deepEqual(module.headlessArguments, enabled ? ["old-ozone", "--no-sandbox"] : ["--no-sandbox"]);
+      assert.deepEqual(module.packagedScreenshotArguments, [...module.headlessArguments, "old-capture"]);
+      assert.equal(module.isolatedEnvironment(), "old isolation behavior");
+    }
+  } finally { if (previousBranch === undefined) delete process.env.OMARKIE_AST_BRANCH; else process.env.OMARKIE_AST_BRANCH = previousBranch; }
+  await assert.rejects(appendCanonicalSandboxArgument("export const unrelated = [];"));
+  await assert.rejects(appendCanonicalSandboxArgument("const headlessArguments = []; { const headlessArguments = []; }"));
+  await assert.rejects(appendCanonicalSandboxArgument("export const headlessArguments = unknown();"));
+  const fakeCli = path.join(directory, "node_modules/playwright/cli.js");
+  await mkdir(path.dirname(fakeCli), { recursive: true });
+  await writeFile(fakeCli, `const assert = require('node:assert/strict');
+assert.ok(process.argv.includes('--workers=1')); assert.ok(process.argv.includes('--retries=0'));
+assert.ok(!process.argv.some(arg => arg.startsWith('--reporter='))); assert.ok(process.argv.some(arg => arg.startsWith('--output=')));
+assert.ok(process.env.OMARKIE_BENCH_DIR.startsWith(process.cwd()));
+require('node:fs').writeFileSync(require('node:path').join(process.env.OMARKIE_BENCH_DIR, 'report.json'),
+  JSON.stringify({errors:[],suites:[{specs:[{title:'fake journey',tests:[{projectName:'fake',expectedStatus:'passed',results:[{status:'passed',errors:[]}]}]}]}]}));
+for (const name of ['first metric', 'second metric'])
+  console.log('\\u001b[2K  OMARKIE_REGRESSION_RESULT ' + JSON.stringify({ case: name, assertion: true, ok: true }));
+`);
+  const cache = new Map(), cliEntry = { runner: "gates", file: "tests/fake.spec.mjs",
+    args: ["node_modules/playwright/cli.js", "test", "--project=first"], name: "first metric" };
+  const first = await runCase(cliEntry, directory, directory, "fake-cli-first", false, cache);
+  assert.equal(first.ok, true, JSON.stringify(first));
+  const second = await runCase({ ...cliEntry, name: "second metric" }, directory, directory, "fake-cli-cached", false, cache);
+  assert.equal(second.ok, true, JSON.stringify(second)); assert.equal(second.stdout, first.stdout);
+  const official = await runCase({ ...cliEntry, runner: "playwright", name: "fake journey" }, directory, directory, "fake-cli-official", false, cache);
+  assert.equal(official.ok, true, JSON.stringify(official)); assert.equal(official.stdout, first.stdout);
+  const skipped = { errors: [], suites: [{ specs: [{ title: "fake journey", tests: [{ expectedStatus: "passed", results: [{ status: "skipped", errors: [] }] }] }] }] };
+  assert.equal(verdict({ runner: "playwright", name: "fake journey" }, { exit: 0 }, [], "", false, skipped).ok, false);
+  const officialEntry = { runner: "playwright", name: "fake journey" };
+  const retried = structuredClone(skipped);
+  retried.suites[0].specs[0].tests[0].results = [{ status: "passed", errors: [] }, { status: "passed", errors: [] }];
+  for (const report of [undefined, { errors: [], suites: [] }, retried,
+    { errors: [], suites: [{ specs: [{ title: "fake journey", tests: [{}] }] }] }])
+    assert.equal(verdict(officialEntry, { exit: 0 }, [], "", false, report).ok, false);
+  assert.equal(verdict(officialEntry, { exit: 1 }, [], "", true, retried).ok, false);
+  const changed = await runCase({ ...cliEntry, args: ["node_modules/playwright/cli.js", "test", "--project=second"] }, directory, directory, "fake-cli-changed", false, cache);
+  assert.equal(changed.ok, true, JSON.stringify(changed)); assert.notEqual(changed.stdout, first.stdout);
+  console.log(`self_test: pass\nevidence: ${JSON.stringify(directory)}`);
+}
+
+async function main() {
+  let config;
+  try { config = options(process.argv.slice(2)); } catch (error) { console.log(`error: ${JSON.stringify(error.message)}\nhelp: ${JSON.stringify(usage)}`); process.exitCode = 2; return; }
+  if (config.version) { console.log("1.0.0"); return; }
+  if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
+  if (config["self-test"]) { await selfTest(config.scratch); return; }
+  const manifest = await inventory(config.manifest, config.case);
+  if (config.list) { list(manifest); return; }
+  const { directory, snapshots, snapshot } = await prepare(manifest, config.scratch, true);
+  const report = { kind: "fail-first", snapshot, cases: [] };
+  const batches = new Map();
+  for (const entry of manifest.cases) {
+    const parent = manifest.fixes[entry.fix].parent;
+    const fixed = await runCase(entry, snapshots.get("fixed"), directory, `${entry.id}-fixed`, false, batches);
+    const before = await runCase(entry, snapshots.get(parent), directory, `${entry.id}-parent`, true, batches);
+    report.cases.push({ id: entry.id, test: entry.name, file: entry.file, parent, before, fixed, ok: before.ok && fixed.ok });
+    await save(directory, report);
+  }
+  console.log(`result: ${report.cases.every(entry => entry.ok) ? "pass" : "fail"}\ncases: ${report.cases.length}\nevidence: ${JSON.stringify(path.join(directory, "results.json"))}`);
+  if (report.cases.some(entry => !entry.ok)) process.exitCode = 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === self) await main().catch(error => {
+  console.log(`error: ${JSON.stringify(error.message)}\nhelp: ${JSON.stringify(usage)}`); process.exitCode = 1;
+});

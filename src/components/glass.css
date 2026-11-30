@@ -1067,11 +1067,10 @@
 .glass-cutout {
   position: absolute;
   z-index: 3;
-  background: var(--paper, #fff);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink, #333) 18%, transparent), 0 2px 4px #0000001f, 0 10px 20px -14px #00000066;
+  background: var(--sidebar);
+  box-shadow: 0 0 0 3px var(--sidebar), 0 0 0 4px var(--border), 0 2px 4px #00000040, 0 10px 20px -14px #00000080;
   pointer-events: auto;
 }
-[data-appearance="dark"] .glass-cutout { background: #26241f; box-shadow: 0 0 0 1px #ffffff33, 0 2px 4px #00000066, 0 10px 20px -14px #000000cc; }
 .glass-cutout-frame { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; }
 .glass-cutout-image { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .glass-cutout-badge {
@@ -1083,7 +1082,7 @@
   gap: 4px;
   padding: 2px 6px;
   border-radius: 3px;
-  background: color-mix(in srgb, var(--paper, #fff) 86%, transparent);
+  background: var(--sidebar);
   color: var(--ink, #333);
   font: 10px/1.2 var(--interface-font, system-ui, sans-serif);
 }
@@ -1117,7 +1116,7 @@ html.glass-capturing .glass-layer { display: none !important; }
 }
 .glass-back button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--accent, #326eaa); font: 11px var(--interface-font, system-ui, sans-serif); cursor: pointer; }
 .glass-back button:hover { background: color-mix(in srgb, var(--accent, #326eaa) 12%, transparent); }
-.glass-cutout-grip { position: absolute; right: 2px; bottom: 2px; width: 12px; height: 12px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, #ffffffcc 55% 68%, transparent 68%); }
+.glass-cutout-grip { position: absolute; right: 2px; bottom: 2px; width: 12px; height: 12px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 55%, var(--ink) 55% 68%, transparent 68%); filter: drop-shadow(0 0 1px var(--paper)); }
 
 /* G14: image labels ride on the picture; hiding them turns the image into an occlusion quiz. */
 .glass-label { position: absolute; z-index: 6; pointer-events: auto; font: 12px/1.2 var(--interface-font, system-ui, sans-serif); }
@@ -1161,6 +1160,7 @@ html.glass-capturing .glass-layer { display: none !important; }
 .study-due { gap: 4px; }
 .study-due strong { color: var(--accent, #326eaa); }
 .study-due small { color: var(--muted, #777); }
+aside.exam-panel .exam-grades button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); color: var(--ink); }
 button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .bubble-mark { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted, #777); font: inherit; cursor: pointer; }
 .bubble-mark:hover, .bubble-mark[aria-pressed="true"] { color: var(--warning, #b26a00); background: color-mix(in srgb, var(--warning, #b26a00) 10%, transparent); }

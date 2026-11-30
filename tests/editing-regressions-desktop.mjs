@@ -22,10 +22,15 @@ await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1,
 
 let app, page; const errors = [], failures = [];
 const mod = process.platform === "darwin" ? "Meta" : "Control";
+const only = process.env.REGRESSION_ONLY ? new RegExp(process.env.REGRESSION_ONLY) : null;
+let selected = 0;
 
 async function check(label, run) {
+  if (only && !only.test(label)) return;
+  selected += 1;
   try { await run(); console.log("PASS: " + label); }
   catch (error) {
+    console.log(`OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: label, name: error.name, code: error.code, assertion: error.code === "ERR_ASSERTION" || Boolean(error.matcherResult), message: error.message, stack: error.stack })}`);
     failures.push(label); console.log("FAIL: " + label + "\n" + (error.stack || error));
     await page?.screenshot({ path: path.join(qa, `failure-${failures.length}.png`) }).catch(() => {});
   }
@@ -142,5 +147,7 @@ await session(profile, async ({ rich, banner }) => {
 });
 
 await check("no renderer errors", async () => assert.deepEqual(errors, []));
+assert.ok(selected > 0, `REGRESSION_ONLY matched no cases: ${process.env.REGRESSION_ONLY ?? "(all)"}`);
+if (only) assert.deepEqual(errors, []);
 assert.deepEqual(failures, [], "failed cases");
 console.log("editing-regressions-desktop: ok");
