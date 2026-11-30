@@ -294,6 +294,15 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       let reached = false;
       for (let step = 0; step < 160 && !reached; step++) { await page.keyboard.press("Tab"); reached = await focusInside(page, ".glass-tray"); }
       assert.ok(reached, "160 Tabs never reach the pencil case");
+      const tray = page.locator(".glass-tray");
+      const stop = tray.locator("button[tabindex='0']");
+      const previous = await stop.elementHandle();
+      await expect(tray.locator("button[tabindex='0']")).toHaveCount(1);
+      await page.keyboard.press("ArrowRight");
+      assert.ok(await focusInside(page, ".glass-tray"));
+      assert.ok(previous && !await previous.evaluate(button => button === document.activeElement), "an arrow key moves within the pencil case");
+      await page.keyboard.press("Tab");
+      assert.equal(await focusInside(page, ".glass-tray"), false, "Tab leaves after one toolbar stop");
       await page.keyboard.press("Escape");
     });
 
@@ -349,7 +358,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.evaluate(() => { document.activeElement?.blur(); });
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-glass-xray]")).toHaveCount(0);
-      assert.notEqual(await active(page), "BODY");
+      await expect(trigger).toBeFocused();
       const frames = await page.evaluate(async () => {
         const frames = [];
         for (let frame = 0; frame < 12; frame++) {
@@ -368,14 +377,15 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     await check("G11 merge dialog: focus moves in, Esc closes, focus is not dropped", async () => {
       const note = page.locator('.glass-note[data-magnet="s-two"]');
       await note.focus();
-      await note.locator("[data-glass-merge]").focus();
+      const trigger = note.locator("[data-glass-merge]");
+      await trigger.focus();
       await page.keyboard.press("Enter");
       await expect(page.locator("[data-glass-merge-dialog]")).toBeVisible({ timeout: 10_000 });
       assert.ok(await focusInside(page, "[data-glass-merge-dialog]"), `focus on ${await active(page)}`);
       for (let step = 0; step < 8; step++) { await page.keyboard.press("Tab"); assert.ok(await focusInside(page, "[data-glass-merge-dialog]"), "Tab left the merge dialog"); }
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-glass-merge-dialog]")).toHaveCount(0);
-      assert.notEqual(await active(page), "BODY");
+      await expect(trigger).toBeFocused();
     });
 
     await check("G11 the trash popover takes focus; deleting a focused sticky keeps focus off the body", async () => {
@@ -393,6 +403,18 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.locator('[data-glass-restore], [data-glass-trash]').first().count();
       await page.evaluate(async note => window.desktop.glass({ note, action: "restore", magnet: "s-two" }), doc);
       await reload(page);
+    });
+
+    await check("G11 the scrub dialog closes from outside and restores its remounted trigger", async () => {
+      const trigger = page.locator("[data-glass-scrub-open]");
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".glass-scrub[role=dialog]")).toBeVisible();
+      await expect(page.locator("[data-glass-scrub-range]")).toBeFocused();
+      await page.evaluate(() => document.activeElement.blur());
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".glass-scrub[role=dialog]")).toHaveCount(0);
+      await expect(trigger).toBeFocused();
     });
 
     await check("G14 a drag with a locked Ink layer says so and selects no text", async () => {
@@ -708,9 +730,9 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       assert.equal(await tray.locator("button").evaluateAll(buttons => buttons.filter(button => !button.disabled && button.tabIndex === 0).length), 1,
         "the pencil case exposes exactly one native Tab stop");
       await tray.locator("button[tabindex='0']").focus();
-      const first = await active(page);
+      const first = await tray.locator("button[tabindex='0']").elementHandle();
       await page.keyboard.press("ArrowRight");
-      assert.notEqual(await active(page), first, "Right moves to the next enabled tool");
+      assert.ok(first && !await first.evaluate(button => button === document.activeElement), "Right moves to the next enabled tool");
       await page.keyboard.press("End");
       assert.equal(await tray.evaluate(element => document.activeElement === [...element.querySelectorAll("button:not(:disabled)")].at(-1)), true);
       await page.keyboard.press("Home");
