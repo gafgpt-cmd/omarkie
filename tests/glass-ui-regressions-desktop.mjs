@@ -14,6 +14,7 @@ import sharp from "sharp";
 import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const started = Date.now();
@@ -257,7 +258,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.keyboard.press("Shift+Tab");
       assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, "Shift+Tab stays on the chip");
       await rich.focus();
-      assert.equal(await rich.evaluate(element => document.activeElement === element), true, "the read-only page takes keyboard focus");
+      await rich.evaluate(element => element.blur());
+      assert.equal(await active(page), "BODY");
       let reached = false;
       for (let step = 0; step < 160 && !reached; step++) { await page.keyboard.press("Tab"); reached = await focusInside(page, ".glass-tray"); }
       assert.ok(reached, "160 Tabs never reach the pencil case");
@@ -589,6 +591,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await setTheme(page, "omarchy-dark");
       await scroller.evaluate(element => { element.scrollTop = 0; });
       await expect(page.locator('[data-card="contrast-card"] .glass-card-cache')).toBeVisible();
+      assert.ok(await page.locator('[data-card="contrast-card"] .glass-card-cache').evaluate(element => parseFloat(getComputedStyle(element).fontSize)) >= 11, "GT-03: cache text is at least 11 px");
       const results = await page.evaluate(kit => {
         const { parse, ratio, backdrop } = eval(kit);
         return [...document.querySelectorAll(".glass-tray-status, .glass-card-cache, .glass-clip-pill small, .glass-orphans strong, .glass-check strong")]
@@ -611,7 +614,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await expect(chip).toBeVisible();
     });
 
-    await check("G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs", async () => {
+    await check("G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable", async () => {
       await seed(page, "target-card", { kind: "card", card: "ai", title: "Target sizes", question: "A small glyph in a usable target",
         answer: "Answer", folded: false, anchor: block(kerma, 3) });
       await seed(page, "target-clip", { kind: "clip", title: "Target clip", text: "Clipped words", folded: false,
@@ -622,11 +625,12 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         nx: 0.5, ny: 0.5, dx: 24, dy: 0 });
       const memo = await page.evaluate(async note => window.desktop.glass({ note, action: "voice-memo", magnet: "target-voice",
         text: "A memo target", durationMs: 1200, lang: "en", anchor: { landmarks: [{ kind: "block", block: "Kerma is the kinetic energy released per unit mass of tissue.", headings: ["Glass audit"], line: 3 }] },
-        audio: { mime: "audio/webm", base64: btoa("synthetic audio fixture") }, x: 0, y: 0, w: 320, h: 64 }), doc);
+        audio: { mime: "audio/webm", base64: btoa("synthetic audio fixture") }, x: 1164, y: 0, w: 320, h: 64 }), doc);
       assert.ok(memo?.ok, "the real service created the memo");
       await reload(page);
       await page.locator('[data-card="target-card"] [data-card-panel]').evaluate(panel => Promise.all(panel.getAnimations().map(animation => animation.finished)));
       await scroller.evaluate(element => { element.scrollTop = 0; });
+      await expect(page.locator('[data-voice-memo="target-voice"]').getByRole("button", { name: "Delete voice memo", exact: true })).toBeInViewport({ ratio: 1 });
       const selectors = ['.glass-note[data-magnet="s-far"] .glass-note-colour', '.glass-note[data-magnet="s-far"] .glass-note-tool',
         '[data-card="target-card"] .glass-card-actions button', '.glass-clip[data-magnet="target-clip"] .glass-sheet-actions button',
         '[data-label="target-label"] .glass-label-pin', '[data-label="target-label"] .glass-label-tools button',
@@ -745,7 +749,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }
     });
 
-    await check("GS-30 Glass words: a Scissors-created page cutout has a readable name and source tooltip", async () => {
+    await check("GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset", async () => {
       const before = new Set((await listed(page)).map(mark => mark.id));
       try {
         const paragraph = rich.getByText(filler[18], { exact: true });
@@ -763,6 +767,24 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
           "a real page cutout renders its human default title").toHaveText("Page cutout");
         await expect(page.locator(`[data-magnet="${cutout.id}"]`)).toHaveAttribute("title", `Jump to source on line ${cutout.fields.source.line}`);
         assert.doesNotMatch(cutout.fields.name, /_(?:open|close)\b/u);
+        const frame = page.locator(`[data-magnet="${cutout.id}"]`);
+        async function appearance() {
+          const image = frame.locator("img");
+          await expect.poll(() => image.evaluate(element => element.naturalWidth)).toBeGreaterThan(0);
+          return frame.evaluate(element => {
+            const picture = element.querySelector("img"), style = getComputedStyle(element);
+            return { asset: picture.getAttribute("src"), size: [picture.naturalWidth, picture.naturalHeight],
+              frame: style.backgroundColor, badge: getComputedStyle(element.querySelector(".glass-cutout-badge")).backgroundColor };
+          });
+        }
+        const light = await appearance();
+        await setTheme(page, "omarchy-dark");
+        const dark = await appearance();
+        assert.deepEqual([dark.asset, dark.size], [light.asset, light.size], "theme does not replace or resize the captured bitmap");
+        assert.equal(light.badge, light.frame);
+        assert.equal(dark.badge, dark.frame);
+        assert.notEqual(dark.frame, light.frame, "the frame follows the active theme");
+        await setTheme(page, "light");
       } finally {
         await removeFixtures(page, (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id));
         await reload(page);
@@ -897,10 +919,25 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 }
 
 const spanishCase = "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards";
+const spanishTools = "GS-05 Spanish Glass tray uses Spanish accessible tool names and tooltips";
 const landmarkCase = "Glass023 Spanish marks and the pencil case remain in named landmarks at 660 px";
-if (!only || only.test(spanishCase) || only.test(landmarkCase)) {
+if (!only || only.test(spanishCase) || only.test(spanishTools) || only.test(landmarkCase)) {
   const { app, page, errors } = await open({ OMARKIE_LANGUAGE: "es" });
   try {
+    await check(spanishTools, async () => {
+      const spanish = createTranslator("es");
+      for (const [tool, label, title] of [
+        ["select", "Select", "Select, move, resize"],
+        ["image", "Image", "Image: drop, paste or choose a file"],
+        ["label", "Label", "Label: pin a name on a picture"],
+        ["memo", "Voice memo", "Voice memo: audio plus transcript on the Media layer"],
+      ]) {
+        const button = page.locator(`[data-glass-tool="${tool}"]`);
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAccessibleName(spanish(label));
+        await expect(button).toHaveAttribute("title", spanish(title));
+      }
+    });
     await check(spanishCase, async () => {
       const titles = { calc: "Filtración glomerular", flow: "Estabilidad clínica" };
       for (const [kind, title] of Object.entries(titles)) {

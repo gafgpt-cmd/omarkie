@@ -826,7 +826,7 @@
 }
 .glass-card-actions button:hover, .glass-card-actions button:focus-visible { border-color: var(--border, #ccc); color: var(--ink, #333); }
 .glass-card-actions button:focus-visible { outline: var(--focus-ring, 2px solid var(--accent, #326eaa)); outline-offset: 2px; }
-.glass-card-source { margin: 6px 0 0; color: var(--muted, #777); font-size: 10px; overflow-wrap: anywhere; }
+.glass-card-source { margin: 6px 0 0; color: var(--muted, #777); font-size: 11px; overflow-wrap: anywhere; }
 .glass-card-panel .payload-result { margin-top: 6px; font-size: 12px; }
 .glass-card-panel .payload-result > :first-child { margin-top: 0; }
 .glass-card-panel .payload-result > :last-child { margin-bottom: 0; }
@@ -834,7 +834,7 @@
 .glass-card-question { margin: 6px 0 0; font-style: italic; }
 .glass-card-question::before { content: "? "; color: var(--accent, #326eaa); font-style: normal; }
 .glass-card-fold-line { margin: 6px 0 0; font-weight: 600; }
-.glass-card-stop { display: inline-block; margin-inline-end: 6px; padding: 0 6px; border: 1px solid var(--border, #ddd); border-radius: 999px; color: var(--muted, #777); font-size: 10px; font-weight: 400; vertical-align: 1px; }
+.glass-card-stop { display: inline-block; margin-inline-end: 6px; padding: 0 6px; border: 1px solid var(--border, #ddd); border-radius: 999px; color: var(--muted, #777); font-size: 11px; font-weight: 400; vertical-align: 1px; }
 .glass-card-panel .glass-card-evidence { margin: 6px 0 0; padding-inline-start: 9px; border-inline-start: 3px solid var(--accent, #326eaa); color: var(--ink, #333); }
 .glass-card-empty { margin: 8px 0 0; color: var(--muted, #777); }
 .glass-card-flags { margin-top: 8px; padding: 6px 8px; border: 1px dashed color-mix(in srgb, var(--warning, #9a6700) 55%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--warning, #9a6700) 7%, transparent); font-size: 11px; }
@@ -847,7 +847,7 @@
 .glass-card-ask { height: 24px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--accent, #326eaa) 55%, transparent); border-radius: 999px; background: none; color: var(--accent, #326eaa); font: 11px/1 inherit; cursor: pointer; }
 .glass-card-ask:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, #326eaa) 8%, transparent); }
 .glass-card-ask:disabled { opacity: 0.55; cursor: default; }
-.glass-card-cache { color: var(--muted, #777); font-size: 9.5px; text-align: right; }
+.glass-card-cache { color: var(--muted, #777); font-size: 11px; text-align: right; }
 .glass-card-menu { margin-top: 7px; border-top: 1px solid var(--border, #ddd); }
 .glass-card-choice { border-bottom: 1px solid var(--border, #ddd); }
 .glass-card-choice:last-child { border-bottom: 0; }
@@ -856,7 +856,7 @@
 .glass-card-choice[aria-expanded] > button svg { transition: transform 120ms ease; }
 .glass-card-choice > button[aria-expanded="true"] svg { transform: rotate(180deg); }
 .glass-card-choice .payload-result { margin: 0 0 8px; }
-.glass-card-page { margin: 8px 0 0; color: var(--accent, #326eaa); font-size: 10px; overflow-wrap: anywhere; }
+.glass-card-page { margin: 8px 0 0; color: var(--accent, #326eaa); font-size: 11px; overflow-wrap: anywhere; }
 .glass-card-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
 .study-scrap.glass-prompt { padding: 9px 12px; border-radius: 3px 9px 9px 3px; background: color-mix(in srgb, var(--accent) 7%, var(--paper)); }
 .glass-prompt .glass-card-heading { color: var(--muted); font-size: 11px; font-weight: 600; }
@@ -1075,7 +1075,7 @@
   border-radius: 3px;
   background: var(--sidebar);
   color: var(--ink, #333);
-  font: 10px/1.2 var(--interface-font, system-ui, sans-serif);
+  font: 11px/1.2 var(--interface-font, system-ui, sans-serif);
 }
 .glass-cutout[data-selected] { outline: 2px solid var(--accent, #326eaa); outline-offset: 3px; }
 .glass-cutout-missing { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted, #777); font: 11px var(--interface-font, system-ui, sans-serif); }
