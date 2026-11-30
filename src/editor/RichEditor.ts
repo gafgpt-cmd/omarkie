@@ -1372,7 +1372,7 @@ export class RichEditor {
       return;
     }
     const node = this.model.nodeAt(from),
-      lineStart = this.model.text.lastIndexOf("\n", from - 1) + 1;
+      lineStart = from > 0 ? this.model.text.lastIndexOf("\n", from - 1) + 1 : 0;
     const line = this.model.text.slice(
       lineStart,
       this.model.text.indexOf("\n", lineStart) < 0
@@ -1392,7 +1392,7 @@ export class RichEditor {
         return;
       }
     }
-    const opening = /^(\s*(?:>\s*)*(?:(?:[-+*]|\d+[.)])\s+)?)(`{3,}|~{3,})[^\n]*$/.exec(line);
+    const opening = /^(\s*(?:>\s*)*(?:(?:[-+*]|\d+[.)])\s+)?)(`{3,}(?=[^`\n]*$)|~{3,})[^\n]*$/.exec(line);
     if (!soft && from === to && from === lineStart + line.length && node?.kind !== "frontmatter") {
       if (opening) { const prefix = opening[1].replace(/(?:[-+*]|\d+[.)])\s+$/, marker => " ".repeat(marker.length)), at = from + 1 + prefix.length; if (this.model.replace(from, to, `\n${prefix}\n${prefix}${opening[2]}`, "structure", { anchor: at, head: at })) this.publish(); return; }
       if (line.trim() === "$$") { const at = lineStart + 3; if (this.model.replace(lineStart, to, "$$\n\n$$", "structure", { anchor: at, head: at })) this.publish(); return; }
@@ -1455,7 +1455,7 @@ export class RichEditor {
       return;
     }
     const selection = this.bookmark(), from = Math.min(selection.anchor, selection.head), to = Math.max(selection.anchor, selection.head),
-      start = this.model.text.lastIndexOf("\n", from - 1) + 1;
+      start = from > 0 ? this.model.text.lastIndexOf("\n", from - 1) + 1 : 0;
     if (back || this.model.text.slice(from, to).includes("\n") || /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])[ \t]/.test(this.model.text.slice(start))) {
       this.model.selection = selection;
       if (applyBlockCommand(this.model, back ? "outdent" : "indent", {}, this.tabSize)) this.publish();
@@ -1827,8 +1827,10 @@ export class RichEditor {
     let from = Math.min(selection.anchor, selection.head), to = Math.max(selection.anchor, selection.head);
     const node = this.model.nodeAt(from);
     if (from === to && node && ["paragraph_open", "empty"].includes(node.kind)) { from = node.from; to = node.to; }
-    const raw = this.model.text.slice(from, to), width = Math.max(3, ...[...raw.matchAll(/`+/g)].map(match => match[0].length + 1)), marker = "`".repeat(width), at = from + width + 1 + Math.max(0, Math.min(raw.length, selection.head - from));
-    if (this.model.replace(from, to, `${marker}\n${raw}\n${marker}`, "block-format", { anchor: at, head: at })) this.publish();
+    // Fence markers need their own lines; a selection inside a line is split off from the text around it.
+    const text = this.model.text, lead = from > 0 && text[from - 1] !== "\n" ? "\n" : "", trail = to < text.length && text[to] !== "\n" ? "\n" : "";
+    const raw = text.slice(from, to), width = Math.max(3, ...[...raw.matchAll(/`+/g)].map(match => match[0].length + 1)), marker = "`".repeat(width), at = from + lead.length + width + 1 + Math.max(0, Math.min(raw.length, selection.head - from));
+    if (this.model.replace(from, to, `${lead}${marker}\n${raw}\n${marker}${trail}`, "block-format", { anchor: at, head: at })) this.publish();
   }
   undo() {
     this.releaseFence();

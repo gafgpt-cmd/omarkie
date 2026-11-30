@@ -72,7 +72,7 @@ export async function portableHtml(content: HTMLElement, title: string, fixed?: 
   }));
   clone.innerHTML = DOMPurify.sanitize(clone.innerHTML, { ADD_URI_SAFE_ATTR: ["src"] });
   const safeTitle = title.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
-  return exportHtml(clone, fixed).replace(/<link rel="stylesheet"[^>]+\/>/g, "").replace("<head>", `<head><title>${safeTitle}</title><style>${styles.join("\n")}</style>`);
+  return exportHtml(clone, fixed).replace(/<link rel="stylesheet"[^>]+\/>/g, "").replace("<head>", () => `<head><title>${safeTitle}</title><style>${styles.join("\n")}</style>`);
 }
 
 async function diagramPNG(svg: SVGSVGElement) {

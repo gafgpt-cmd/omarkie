@@ -186,7 +186,7 @@ export function renderNode(
   };
   if (node.kind === "empty") {
     const id = leaf(node.source);
-    holder.innerHTML = `<p><span data-leaf="${id}">${node.source ? `<span class="md-space">${node.source}</span>` : "<br />"}</span></p>`;
+    holder.innerHTML = `<p><span data-leaf="${id}">${node.source ? `<span class="md-space">${escapeHtml(node.source)}</span>` : "<br />"}</span></p>`;
   } else if ((node.kind === "fence" || /^\$\$\s*$/.test(node.source)) && !node.source.includes("\n")) {
     const id = leaf(node.source); holder.innerHTML = `<p><span data-leaf="${id}" class="md-fence-opening">${escapeHtml(node.source)}</span></p>`;
   } else if (node.kind === "blockquote_open" && /^\s*(?:>\s*)+$/.test(node.source)) {
@@ -198,7 +198,7 @@ export function renderNode(
     const id = leaf(node.source, null, "code");
     holder.innerHTML = `<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre>`;
   } else if (node.kind === "footnote_definition") {
-    const definition = /^(\[\^([^\]]+)\]:[ \t]*)([\s\S]*)$/.exec(node.source)!;
+    const definition = /^( {0,3}\[\^([^\]]+)\]:[ \t]*)([\s\S]*)$/.exec(node.source)!;
     pointer = definition[1].length;
     const id = leaf(definition[3]), number = (environment.footnoteNumbers as Record<string, number>)?.[definition[2]] || definition[2];
     holder.innerHTML = `<aside class="md-footnote-definition" id="fn-${encodeURIComponent(definition[2])}"><span class="footnote-label md-ui" contenteditable="false">${escapeHtml(String(number))}.</span><span data-leaf="${id}">${tokenInlineHtml(definition[3], documentId, environment) || "<br />"}</span></aside>`;
@@ -276,11 +276,8 @@ export function tableRowCells(line: string) {
   const cells: { raw: string; start: number; end: number }[] = [];
   let start = /^\s*\|/.test(line) ? line.indexOf("|") + 1 : 0;
   for (let i = start; i <= line.length; i++) {
-    if (line[i] === "\\" && i + 1 < line.length) {
-      i++;
-      continue;
-    }
-    if (i === line.length || line[i] === "|") {
+    // markdown-it's rule: a pipe directly after a backslash is cell text, whatever precedes the backslash.
+    if (i === line.length || (line[i] === "|" && line[i - 1] !== "\\")) {
       if (i === line.length && !line.slice(start).trim() && /\|\s*$/.test(line))
         break;
       const original = line.slice(start, i),
