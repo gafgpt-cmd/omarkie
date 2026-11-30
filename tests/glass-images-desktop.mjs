@@ -279,6 +279,9 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
 
     // Resize; Shift keeps the picture's ratio.
     const moved = await storedFields();
+    const handles = await firstFrame.locator("[data-glass-handle]").evaluateAll(elements => elements.map(element => [element.offsetWidth, element.offsetHeight]));
+    assert.equal(handles.length, 2);
+    assert.ok(handles.every(([width, height]) => width >= 24 && height >= 24), `GS-15: resize and rotate targets: ${JSON.stringify(handles)}`);
     await pointerDrag(page, firstFrame.locator('[data-glass-handle="se"]'), 80, 20);
     await expect.poll(async () => (await storedFields()).w, { timeout: 15_000 }).toBeGreaterThan(moved.w + 60);
     const sized = await storedFields();
