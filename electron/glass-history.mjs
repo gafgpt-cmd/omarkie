@@ -159,15 +159,15 @@ export class GlassHistory {
     await this.capture(file, changes);
   }
 
-  async captureFile(file, content, noteName) {
+  async captureFile(file, content, noteName, created = false) {
     if (!this.active) return;
     const note = this.service.notesByPath.get(noteName);
     if (!note) return;
     const journal = this.service.journalFor(note);
     const transaction = await this.transaction(journal);
-    const before = await readFile(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+    const before = created ? null : await readFile(file).catch(error => { if (error.code === "ENOENT") return null; throw error; });
     const after = Buffer.isBuffer(content) ? content : Buffer.from(content);
-    if (!before || before.equals(after)) return;
+    if (!created && (!before || before.equals(after))) return;
     const event = { asset: file, source: path.relative(this.service.root, file).split(path.sep).join("/").normalize("NFC") === noteName,
       file: journal, forward: after, inverse: before };
     transaction.events.push(event);
@@ -186,7 +186,7 @@ export class GlassHistory {
       const journal = this.service.journalFor(note);
       const events = direction === "undo" ? [...entry.events].reverse() : entry.events;
       const expectedFiles = new Map();
-      for (const event of events) if (event.asset) {
+      for (const event of events) if (event.asset && event.inverse !== null) {
         const file = event.source ? sourceFile : event.asset;
         if (!expectedFiles.has(file)) expectedFiles.set(file, direction === "undo" ? event.forward : event.inverse);
       }
@@ -201,7 +201,8 @@ export class GlassHistory {
       }
       for (const event of events) {
         const records = direction === "undo" ? event.inverse : event.forward;
-        if (event.asset) await this.service.writeHistoryFile(event.source ? sourceFile : event.asset, records, journal);
+        if (event.asset && event.inverse === null) await this.service.replaySwapAttachment(event.asset, event.forward, direction === "undo");
+        else if (event.asset) await this.service.writeHistoryFile(event.source ? sourceFile : event.asset, records, journal);
         else for (const record of records) await this.service.appendRecord(journal, { ...record, hlc: this.service.clock.next(), device: this.service.deviceName });
       }
       source.pop();

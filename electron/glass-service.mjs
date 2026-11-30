@@ -135,13 +135,14 @@ function swapDownloadHosts() {
 }
 
 export class GlassService {
-  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {}, t, language }) {
+  constructor({ root, appData, device, host = os.hostname(), now = Date.now, faults = {}, t, language, trashItem }) {
     if (!root || !appData) throw new Error("Glass storage needs a vault root and an app data folder.");
     this.root = root;
     this.appData = appData;
     this.host = host;
     this.now = now;
     this.faults = faults;
+    this.trashItem = trashItem;
     this.t = t ?? createTranslator(resolveLanguage(language ?? process.env.OMARKIE_LANGUAGE ?? "en"));
     this.deviceName = device;
     this.pending = [];
@@ -2152,6 +2153,7 @@ export class GlassService {
     note = await this.identify(name);
     journal = this.journalFor(note);
     let magnetId = null, undoRel = null, assetWritten = false;
+    let discardAttachment;
     if (mode === "replace") {
       undoRel = `assets/${path.basename(journal, ".jsonl")}/undo-${swapId}.md`;
       await mkdir(path.dirname(path.join(this.storeDir, ...undoRel.split("/"))), { recursive: true, mode: 0o700 });
@@ -2162,10 +2164,15 @@ export class GlassService {
           const existing = await readFile(attachment.abs).catch(error => { if (error.code === "ENOENT") return null; throw error; });
           if (existing && !existing.equals(attachment.bytes))
             throw Object.assign(new Error("A different picture already has that name; choose the candidate again."), { code: "NOTE_WRITE_CONFLICT" });
-          if (!existing) { await writeBytesAtomic(attachment.abs, attachment.bytes); assetWritten = true; }
+          if (!existing) {
+            if (this.trashItem) discardAttachment = await this.history.captureFile(attachment.abs, attachment.bytes, name, true);
+            await writeBytesAtomic(attachment.abs, attachment.bytes);
+            assetWritten = true;
+          }
         }
         await this.writeNoteBytes(file, buffer, name);
       } catch (error) {
+        discardAttachment?.();
         if (assetWritten && attachment) await unlink(attachment.abs).catch(() => {});
         throw error;
       }
@@ -2688,6 +2695,21 @@ export class GlassService {
     await writeBytesAtomic(file, bytes);
     await this.appendRecord(journal, { op: "history-file", path: relative(this.root, file), hash: hashBytes(bytes),
       hlc: this.clock.next(), device: this.deviceName });
+  }
+
+  async replaySwapAttachment(file, bytes, undo) {
+    const parent = path.dirname(file);
+    if (await realpath(parent).catch(missing) !== parent) {
+      if (undo) return;
+      throw new Error("The replacement picture's folder changed. Redo did not write it.");
+    }
+    const item = await info(file);
+    const unchanged = item?.isFile() && item.size === bytes.length && (await readLimited(file, bytes.length, null).catch(missing))?.equals(bytes);
+    if (undo) {
+      if (unchanged) await this.trashItem(file);
+    } else if (!unchanged) {
+      await writeFile(file, bytes, { flag: "wx", mode: 0o600 });
+    }
   }
 
   enqueueMutation(input, work) {
@@ -3228,12 +3250,12 @@ async function readJson(file) {
   catch (error) { if (["ENOENT", "EISDIR", "ELOOP"].includes(error.code) || error instanceof SyntaxError) return null; throw error; }
 }
 
-async function readLimited(file, limit) {
+async function readLimited(file, limit, encoding = "utf8") {
   const handle = await open(file, constants.O_RDONLY | noFollow);
   try {
     const metadata = await handle.stat();
     if (!metadata.isFile() || metadata.size > limit) throw new Error("Glass file is too large.");
-    return await handle.readFile("utf8");
+    return await handle.readFile(encoding);
   } finally { await handle.close(); }
 }
 
