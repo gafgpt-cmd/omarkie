@@ -144,7 +144,7 @@ try {
   await page.keyboard.press("ControlOrMeta+n");
   await expect(rich).toBeVisible();
   await drawer.click();
-  await sidebar.getByRole("complementary", { name: "Layers" }).getByRole("button", { name: "Files", exact: true }).click();
+  await sidebar.getByRole("region", { name: "Layers", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
   await sidebar.getByRole("button", { name: "synthetic.md", exact: true }).click();
   await expect(source).toContainText(selection);
   await page.getByRole("button", { name: "Learning mode", exact: true }).click();

@@ -36,7 +36,7 @@ try {
   const page = await app.firstWindow();
   const error = []; page.on("pageerror", err => error.push(err.message));
   const button = (where, name) => where.getByRole("button", { name, exact: true });
-  const sidebar = page.locator(".sidebar"), rail = sidebar.getByRole("complementary", { name: "Layers" });
+  const sidebar = page.locator(".sidebar"), rail = sidebar.getByRole("region", { name: "Layers", exact: true });
   const panel = page.getByRole("complementary", { name: "Tutor" }), verbs = panel.getByRole("group", { name: "Tutor actions" });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const reply = panel.getByRole("region", { name: "Tutor answer" });
@@ -66,6 +66,29 @@ try {
   await toggle.press("Enter");
   await expect(rail).toBeVisible();
   assert.equal(await rail.evaluate(el => !!el.closest(".sidebar")), true);
+  const journal = path.join(vault, ".omarkie", "store.jsonl");
+  const rows = async () => (await readFile(journal, "utf8")).trim().split("\n").map(line => JSON.parse(line).entry);
+  const marked = () => page.evaluate(() => Array.from(CSS.highlights.get("study-amber") ?? [], range => range.toString()));
+  await rich.getByText(paragraph, { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  await button(selection, "Highlight: amber").press("Enter");
+  await expect.poll(marked).toEqual([paragraph]);
+  const mark = (await rows()).find(item => item?.type === "mark");
+  const undo = button(rail, "Undo"), redo = button(rail, "Redo");
+  await undo.press("Enter");
+  await expect.poll(marked).toEqual([]);
+  const removed = (await rows()).at(-1);
+  assert.equal(removed.id, mark.id);
+  assert.equal(removed.deleted, true);
+  await redo.press("Enter");
+  await expect.poll(marked).toEqual([paragraph]);
+  const { at: redoTime, ...replayed } = (await rows()).at(-1);
+  const { at: markTime, ...original } = mark;
+  assert.ok(redoTime >= markTime);
+  assert.deepEqual(replayed, original);
+  await toggle.press("Enter"); await toggle.press("Enter");
+  await expect.poll(marked).toEqual([paragraph]);
+  assert.equal(await readFile(file, "utf8"), source);
   await page.keyboard.press("ControlOrMeta+,");
   const options = page.getByRole("dialog", { name: "Preferences" });
   if (process.platform === "linux") {
@@ -96,8 +119,6 @@ try {
   await expect(reply).toContainText("drawn level");
   await button(reply, "Stick on paragraph").press("Enter");
   await expect(button(reply, "Pinned to paragraph")).toBeDisabled();
-  const journal = path.join(vault, ".omarkie", "store.jsonl");
-  const rows = async () => (await readFile(journal, "utf8")).trim().split("\n").map(line => JSON.parse(line).entry);
   const history = await rows();
   assert.equal(history.find(item => item?.body?.includes("drawn level")).stackOf, history.find(item => item?.body?.includes("same height")).id);
 
