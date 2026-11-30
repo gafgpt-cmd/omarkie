@@ -127,7 +127,7 @@ async function run(language) {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
     await stop(page, "1", "full");
-    const toggle = page.getByRole("button", { name: t("How it grew"), exact: true });
+    const toggle = page.locator(".fold-actions-panel .fold-growth-toggle");
     await expect(toggle.locator("span")).toHaveText(t("Growth"));
 
     // No renderer task spends over 50 ms of CPU while it opens, steps or plays; a shared dev host relaxes it like the other budgets.

@@ -60,6 +60,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await learning(page, t);
     const memory = fold(page, t).getByRole("button", exact(t("Memory fold")));
+    const actions = fold(page, t).locator(".fold-actions-toggle");
     const dialog = page.getByRole("dialog", exact(t("Teach-back")));
     const button = key => dialog.getByRole("button", exact(t(key)));
     const input = dialog.getByRole("textbox", exact(t("Your explanation")));
@@ -73,6 +74,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
 
     for (const appearance of ["light", "dark"]) {
       await theme(page, t, `omarchy-${appearance}`);
+      await actions.press("Enter");
       await expect(memory).toBeVisible();
       await memory.press("Enter");
       await page.getByRole("dialog", exact(t("Memory fold"))).getByRole("button", exact(t("Teach-back"))).press("Enter");
@@ -143,7 +145,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
       }
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(memory).toBeFocused();
+      await expect(actions).toBeFocused();
       if (withVoice) await writeFile(failure, "ok");
     }
     assert.equal(await readFile(file, "utf8"), source);
