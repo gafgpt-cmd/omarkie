@@ -934,7 +934,7 @@ if (!only || only.test(spanishCase) || only.test(landmarkCase)) {
     await check(landmarkCase, async () => {
       const id = "landmark-flow", title = "Diagrama sintético accesible", choice = "Conservar contenido";
       await seed(page, id, { kind: "card", card: "flow", title, folded: true,
-        anchor: block("New preface paragraph inserted by the edition.", 3),
+        anchor: block("New preface paragraph inserted by the edition.", 3), citation: "Protocolo sintético §1",
         flow: { question: "¿Qué permanece en la marca?", choices: [{ label: choice, next: { result: "Contenido conservado." } }] } });
       try {
         await reload(page);
