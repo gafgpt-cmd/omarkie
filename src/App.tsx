@@ -157,6 +157,7 @@ export default function App() {
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [cleanId, setCleanId] = useState<string | null>(null);
   const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
+  const [foldTooShort, setFoldTooShort] = useState(false);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
@@ -1207,6 +1208,7 @@ export default function App() {
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
+              reportTooShort={setFoldTooShort}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
               reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; setFoldId(null); }} marks={foldMarks}
@@ -1221,7 +1223,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? clips => openCanvas(clips, true) : undefined} tutorRequest={tutorRequest}
