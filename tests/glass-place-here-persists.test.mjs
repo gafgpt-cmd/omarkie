@@ -371,7 +371,7 @@ test("Shared Undo warns without writing after an external edit, then explicitly 
   t.after(() => view.close());
   await view.click("[data-glass-undo]");
   assert.deepEqual(await readFile(file), external, "the first press never overwrites the external edit");
-  assert.match(view.find(".glass-notice").textContent, /Press Undo again/u);
+  assert.equal(view.find(".glass-notice")?.getAttribute("role"), "status", "the external-edit warning is announced before undo can overwrite it");
   assert.equal(view.count('[data-magnet="conflict-note"]'), 0);
   await view.click("[data-glass-undo]");
   assert.deepEqual(await readFile(file), original, "only the explicit second press forces the recorded original bytes");
