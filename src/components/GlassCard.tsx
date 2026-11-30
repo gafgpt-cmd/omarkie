@@ -168,9 +168,12 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
   }
 
   const answer = card.answer.trim();
+  const title = cardTitle(card);
+  const heading = card.card === "fold" && title === cardTitle({ card: "fold", question: card.question })
+    ? kindLabel(card.card) : title;
   return <section className="glass-card-panel" data-card-panel ref={panel}>
     <header className="glass-card-head">
-      <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{cardTitle(card)}</span>
+      <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{heading}</span>
       <div className="glass-card-actions">
         <button type="button" data-card-mark aria-label={t("Mark for exam")} title={card.marked ? t("Marked for exam") : t("Mark for exam")}
           aria-pressed={card.marked} onClick={() => onMark(!card.marked)}>★</button>
