@@ -826,6 +826,7 @@
   "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.": "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.",
   "Choose an allowed Ladder model route to re-fold saved changes.": "Choose an allowed Ladder model route to re-fold saved changes.",
   "Source moved": "Source moved",
+  "Red flag": "Red flag",
   "Source · line {{line}}": "Source · line {{line}}",
   "Source: {{name}}": "Source: {{name}}",
   "Spaced Repetition": "Spaced Repetition",

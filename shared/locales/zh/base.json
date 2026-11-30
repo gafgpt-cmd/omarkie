@@ -785,6 +785,7 @@
   "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.": "{{note}}：已有模型折叠结果中，只有更改的段落才会发送到 {{destination}} 的 {{model}}。始终离线的资料库不会自动重新折叠。",
   "Choose an allowed Ladder model route to re-fold saved changes.": "选择允许的层级模型路由，以重新折叠已保存的更改。",
   "Source moved": "来源已变动",
+  "Red flag": "警示",
   "Source · line {{line}}": "原文 · 第 {{line}} 行",
   "Source: {{name}}": "来源：{{name}}",
   "Spaced Repetition": "间隔重复",

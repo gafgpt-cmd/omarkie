@@ -10,6 +10,7 @@ import { fold, laidOut, launch, learning, openFold, resize, rich, settle, shoote
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
 const lines = ward.split("\n"), lineOf = start => lines.findIndex(line => line.startsWith(start)) + 1;
 const DEFINITION = lineOf("Acute decompensated heart failure is"), ASSESSMENT = lineOf("Assess perfusion");
+const WARNING = lineOf("Do not give fluids"), DOSE = lineOf("Intravenous furosemide");
 const definition = lines[DEFINITION - 1];
 const evidence = process.env.OMARKIE_QA_DIR ?? await mkdtemp(path.join(os.tmpdir(), "omarkie-fold-evidence-shots-"));
 await mkdir(evidence, { recursive: true });
@@ -97,6 +98,7 @@ try {
   await expect(card).toBeVisible();
   await expect(card).toContainText(definition);
   await expect(card).toContainText(t("Source · line {{line}}", { line: DEFINITION }));
+  await expect(card.locator(".fold-peek-role")).toHaveCount(0);
   await expect(card.getByRole("button", { name: t("Open in editor"), exact: true })).toBeVisible();
   await expect(card.locator("kbd")).toHaveText(["?", "⇧↵"]);
   await expect(card.getByRole("button", { name: t("Why this line?"), exact: true })).toBeVisible();
@@ -107,6 +109,38 @@ try {
   await expect(view).toBeVisible();
   await expect(definitionUnit).toBeFocused();
   near(await top(definitionUnit), y0, 1, "closing the peek keeps the line's y");
+
+  // Tab uses the current line as the document's single stop; arrows move that stop.
+  const lineStops = view.locator(".fold-scroller .fold-unit[tabindex='0']");
+  await expect(lineStops).toHaveCount(1);
+  await page.keyboard.press("Shift+Tab");
+  await expect(definitionUnit).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(definitionUnit).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const nextUnit = unit(page, lineOf("## Initial assessment"));
+  await expect(nextUnit).toBeFocused();
+  await expect(lineStops).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(view.locator(".fold-scroller .fold-unit:focus")).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(nextUnit).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(definitionUnit).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText(definition);
+  await page.keyboard.press("Escape");
+
+  await focusUnit(page, WARNING);
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Do not give fluids");
+  await expect(card.locator(".fold-peek-role")).toHaveText("Red flag");
+  await page.keyboard.press("Escape");
+  await focusUnit(page, DOSE);
+  await page.keyboard.press("Enter");
+  await expect(card).toContainText("Intravenous furosemide");
+  await expect(card.locator(".fold-peek-role")).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // One peek at a time; Alt+click toggles it too.
   await focusUnit(page, DEFINITION);
@@ -217,7 +251,7 @@ try {
   const handle = divider(page, t);
   await expect(handle).toBeFocused();
   await expect(handle).toHaveAttribute("aria-valuetext", t("{{percent}}% shows Full", { percent: 50 }));
-  await expect(page.getByRole("button", { name: t("Corte"), exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(view.locator(".fold-cut-toggle").first()).toHaveAttribute("aria-pressed", "true");
   await settle(page);
   await page.keyboard.press("Home");
   await expect(handle).toHaveAttribute("aria-valuenow", "0");
@@ -252,8 +286,10 @@ try {
   await settle(page);
   assert.equal(await page.locator(".fold-cut, .fold-cut-gone, .fold-cut-block").count(), 0);
   assert.deepEqual(new Set((await words(page)).filter(word => word.shown).map(word => word.index)), keyShown);
+  await view.locator(".fold-actions-toggle").click();
   await page.getByRole("button", { name: t("Corte"), exact: true }).click();
   await expect(view).toHaveAttribute("data-cut", "true");
+  await view.locator(".fold-actions-toggle").click();
   await page.getByRole("button", { name: t("Corte"), exact: true }).click();
   await expect(view).not.toHaveAttribute("data-cut", "true");
 
@@ -272,8 +308,14 @@ try {
   await expect(card).toContainText(`Fuente · línea ${DEFINITION}`);
   await expect(card.getByRole("button", { name: "Abrir en editor", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
+  await focusUnit(page, WARNING);
+  await page.keyboard.press("Enter");
+  await expect(card.locator(".fold-peek-role")).toHaveText("Bandera roja");
+  await page.keyboard.press("Escape");
+  await page.locator(".fold-actions-toggle").click();
   await expect(page.getByRole("button", { name: "Corte", exact: true })).toHaveAttribute("title", "Comparar con Completo · C");
+  await page.locator(".fold-actions-toggle").press("Escape");
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
-console.log("PASS: evidence peek keeps stop and y, Shift+Enter reveal flashes and Esc returns, Rayos X lens without layout shift (Alt, keyboard, pen, marks), Corte divider Home=stop End=Full tinted, EN/ES baselines.");
+console.log("PASS: roving Fold line focus and native Tab order; source role and evidence peek; editor reveal, Rayos X, Corte, and EN/ES baselines.");

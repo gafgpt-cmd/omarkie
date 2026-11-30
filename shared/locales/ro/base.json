@@ -833,6 +833,7 @@
   "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.": "{{note}}: doar secțiunile modificate dintr-o pliere existentă sunt trimise către {{model}} la {{destination}}. Seifurile fără acces la rețea nu se repliază automat.",
   "Choose an allowed Ladder model route to re-fold saved changes.": "Alege o rută de model permisă pentru a replia modificările salvate.",
   "Source moved": "Sursa s-a mutat",
+  "Red flag": "Semnal de alarmă",
   "Source · line {{line}}": "Sursă · rândul {{line}}",
   "Source: {{name}}": "Sursă: {{name}}",
   "Spaced Repetition": "Repetiție spațiată",

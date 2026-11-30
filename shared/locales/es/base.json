@@ -831,6 +831,7 @@
   "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.": "{{note}}: solo las secciones modificadas de un plegado existente se envían a {{model}} en {{destination}}. Las bóvedas sin conexión no se vuelven a plegar automáticamente.",
   "Choose an allowed Ladder model route to re-fold saved changes.": "Elige una ruta de modelo permitida para volver a plegar los cambios guardados.",
   "Source moved": "La fuente cambió",
+  "Red flag": "Bandera roja",
   "Source · line {{line}}": "Fuente · línea {{line}}",
   "Source: {{name}}": "Fuente: {{name}}",
   "Spaced Repetition": "Repetición espaciada",

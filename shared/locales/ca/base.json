@@ -833,6 +833,7 @@
   "{{note}}: only changed sections of an existing model fold go to {{model}} at {{destination}}. Never-online vaults do not re-fold automatically.": "{{note}}: només les seccions modificades d’un plegat existent s’envien a {{model}} a {{destination}}. Les voltes sense connexió no es tornen a plegar automàticament.",
   "Choose an allowed Ladder model route to re-fold saved changes.": "Tria una ruta de model permesa per tornar a plegar els canvis desats.",
   "Source moved": "La font ha canviat",
+  "Red flag": "Senyal d’alarma",
   "Source · line {{line}}": "Font · línia {{line}}",
   "Source: {{name}}": "Font: {{name}}",
   "Spaced Repetition": "Repetició espaiada",

@@ -7,13 +7,14 @@ import { quoteRange, type StudyMark } from "../learning-overlays";
 export const LENS_RADIUS = 120;
 
 // Unfold-to-evidence: the line's Full source, inline under it. Local stops quote the unit's own words.
-export function FoldEvidence({ html, line, open, ask }: { html: string; line: number; open(): void; ask(): void }) {
+export function FoldEvidence({ html, line, redFlag, open, ask }: { html: string; line: number; redFlag: boolean; open(): void; ask(): void }) {
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { void renderMath(body.current!).catch(() => {}); }, [html]);
   return <div className="fold-peek-card" role="group" aria-label={t("Evidence")}>
     <div ref={body} className="fold-peek-quote" dangerouslySetInnerHTML={{ __html: html }} />
     <p className="fold-peek-meta">
       <span>{t("Source · line {{line}}", { line })}</span>
+      {redFlag && <span className="fold-peek-role">{t("Red flag")}</span>}
       <button type="button" className="fold-peek-open" onClick={ask}>{t("Why this line?")} <kbd aria-hidden="true">?</kbd></button>
       <button type="button" className="fold-peek-open" onClick={open}>{t("Open in editor")} <kbd aria-hidden="true">⇧↵</kbd></button>
     </p>
