@@ -895,7 +895,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 }
 
 const spanishCase = "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards";
-if (!only || only.test(spanishCase)) {
+const landmarkCase = "Glass023 Spanish marks and the pencil case remain in named landmarks at 660 px";
+if (!only || only.test(spanishCase) || only.test(landmarkCase)) {
   const { app, page, errors } = await open({ OMARKIE_LANGUAGE: "es" });
   try {
     await check(spanishCase, async () => {
@@ -928,6 +929,40 @@ if (!only || only.test(spanishCase)) {
         assert.ok(box.scroll <= box.client, `${kind} title is clipped horizontally`);
         assert.ok(box.top >= box.panelTop && box.bottom <= box.panelBottom, `${kind} full title is inside the expanded panel`);
         await pill.click();
+      }
+    });
+    await check(landmarkCase, async () => {
+      const id = "landmark-flow", title = "Diagrama sintético accesible", choice = "Conservar contenido";
+      await seed(page, id, { kind: "card", card: "flow", title, folded: true,
+        anchor: block("New preface paragraph inserted by the edition.", 3),
+        flow: { question: "¿Qué permanece en la marca?", choices: [{ label: choice, next: { result: "Contenido conservado." } }] } });
+      try {
+        await reload(page);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(660, 500));
+        await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([660, 500]);
+        const card = page.locator(`[data-card="${id}"]`), tray = page.locator(".glass-tray");
+        await card.locator("[data-card-pill]").scrollIntoViewIfNeeded();
+        await card.locator("[data-card-pill]").click();
+        await expect(card.locator(".glass-card-heading")).toHaveText(title);
+        await expect(card.getByRole("button", { name: choice, exact: true })).toBeVisible();
+        await expect(page.locator(".glass-layer")).toHaveRole("region");
+        await expect(page.locator(".glass-layer")).toHaveAccessibleName(/\S/u);
+        await expect(tray).toHaveRole("toolbar");
+        const controls = page.getByRole("complementary").filter({ has: tray });
+        await expect(controls).toHaveCount(1);
+        await expect(controls).toHaveAccessibleName(/\S/u);
+        await page.evaluate(axe.source);
+        const violations = await page.evaluate(async () => {
+          const report = await window.axe.run(document, { runOnly: { type: "rule", values: ["region", "landmark-unique", "aria-allowed-role"] } });
+          return report.violations.map(violation => ({ id: violation.id, targets: violation.nodes.map(node => node.target) }));
+        });
+        assert.deepEqual(violations, [], "real Glass content and its portalled pencil case belong to accessible named landmarks");
+        assert.equal((await listed(page)).find(mark => mark.id === id)?.fields.title, title, "the marked content remains persisted");
+        await expect(card.getByRole("button", { name: choice, exact: true })).toBeVisible();
+        await shoot(page, "glass023-spanish-narrow-landmarks");
+      } finally {
+        await removeFixtures(page, [id]);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
       }
     });
     assert.deepEqual(errors, []);

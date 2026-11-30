@@ -63,18 +63,26 @@ try {
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(reveal).toBeFocused();
   await expect(study).not.toContainText(saved[0].back);
+  await page.keyboard.press("5");
+  await expect(reveal).toBeFocused();
+  await expect(study).toContainText("Rated: 0 · Remaining: 6");
+  const firstGrade = study.getByRole("button", { name: /No recall/ });
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
-  await study.getByRole("button", { name: /No recall/ }).click();
-  await expect(study).toContainText("Rated: 1 · Remaining: 6");
-  for (let n = 0; n < saved.length; n++) {
+  for (let grade = 0; grade <= 5; grade++) {
+    if (grade !== 0) await reveal.click();
+    await expect(firstGrade).toBeFocused();
+    await page.keyboard.press(String(grade));
+    await expect(study).toContainText(`Rated: ${grade + 1} · Remaining: ${6 - Math.max(0, grade - 3)}`);
+  }
+  for (let n = 0; n < 4; n++) {
     await reveal.click();
     await study.getByRole("button", { name: /Perfect recall/ }).click();
   }
   await expect(study).toContainText("Review complete.");
   const answers = (await journal()).filter(entry => entry.type === "answer");
-  assert.deepEqual(answers.map(entry => entry.rating), [0, 5, 5, 5, 5, 5, 5]);
-  assert.equal(answers.at(-1).cardId, answers[0].cardId);
+  assert.deepEqual(answers.map(entry => entry.rating), [0, 1, 2, 3, 4, 5, 5, 5, 5, 5]);
+  assert.deepEqual(answers.slice(6).map(entry => entry.cardId), answers.slice(0, 4).map(entry => entry.cardId));
   assert.equal(await readFile(file, "utf8"), source);
   await study.getByRole("button", { name: "Back to cards", exact: true }).click();
   await closeCards.click();
@@ -85,5 +93,5 @@ try {
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(study).toContainText("No new or due cards in this vault.");
   assert.deepEqual(errors, []);
-  console.log("PASS: lazy flashcards, selection and highlight drafts, recall loop, durable ratings, unchanged Markdown");
+  console.log("PASS: lazy flashcards, selection and highlight drafts, 0–5 keyboard grading, durable ratings, unchanged Markdown");
 } finally { await app.close(); }

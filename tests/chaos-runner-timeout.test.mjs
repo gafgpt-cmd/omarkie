@@ -20,7 +20,8 @@ function chaos(t, rows, args = []) {
   const json = path.join(root, "result.json");
   // The spawn deadline only ends a runner that would otherwise never exit; a healthy one is done in about a second.
   const run = spawnSync(process.execPath, [path.join(root, "chaos", "run.mjs"), "--group", "regressions", "--json", json, ...args],
-    { cwd: root, encoding: "utf8", timeout: 120_000 });
+    { cwd: root, encoding: "utf8", timeout: 5_000 });
+  if (run.stderr) process.stderr.write(run.stderr);
   let summary = null;
   try { summary = JSON.parse(readFileSync(json, "utf8")); } catch {}
   return { run, summary };

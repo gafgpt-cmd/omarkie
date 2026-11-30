@@ -18,7 +18,7 @@ import {
   Smartphone,
   NotebookTabs,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { commandGroups, commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { version } from "../../package.json";
@@ -39,6 +39,7 @@ interface Props {
   payload?: { open: boolean; show(): void };
   cockpit?: { open: boolean; show(): void };
   sync?: { open: boolean; show(): void; companion?: boolean };
+  children: ReactNode;
 }
 export function Toolbar(props: Props) {
   const [open, setOpen] = useState(false),
@@ -91,6 +92,7 @@ export function Toolbar(props: Props) {
           </button>
         </div>}
       </header>
+      {props.children}
       <nav className="quick-actions" aria-label={t("编辑操作")}>
         <button
           className="icon-button sidebar-toggle"

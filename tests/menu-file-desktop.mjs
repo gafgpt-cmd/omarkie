@@ -276,17 +276,19 @@ await runMenuAudit(async () => {
   await expect.poll(() => application.evaluate(() => globalThis.revealedAuditFile)).toBe(path.join(workspace, "context.md"));
   pass("Context: Show in Folder", "Native shell receives actual file path", "Shell boundary verified; file manager UI unavailable in hidden run");
   await command("file-tree");
+  // The sort controls sit in a "Sort" group beside the File actions menu: a role=menu may only own menu items.
+  const sortGroup = async () => { await context(); return page.getByRole("group", { name: t("排序"), exact: true }); };
   for (const value of ["natural", "name", "modified", "created"]) {
-    const popup = await context(); await popup.getByLabel(t("文件排序"), { exact: true }).selectOption(value);
+    const popup = await sortGroup(); await popup.getByLabel(t("文件排序"), { exact: true }).selectOption(value);
     await expect(popup.getByLabel(t("文件排序"), { exact: true })).toHaveValue(value);
     const ordered = await page.getByRole("tree").locator("button.tree-entry").allTextContents();
     assert.equal(ordered.indexOf("2.md") < ordered.indexOf("10.md"), value !== "name");
     await page.keyboard.press("Escape");
     pass(`Context: Sort ${value}`, "Actual file order follows selected sorting rule");
   }
-  await (await context()).getByLabel(t("文件排序"), { exact: true }).selectOption("natural"); await page.keyboard.press("Escape");
+  await (await sortGroup()).getByLabel(t("文件排序"), { exact: true }).selectOption("natural"); await page.keyboard.press("Escape");
   for (const label of ["降序", "文件夹优先"]) {
-    const popup = await context(), field = popup.getByLabel(t(label), { exact: true });
+    const popup = await sortGroup(), field = popup.getByLabel(t(label), { exact: true });
     const before = await field.isChecked(); await field.setChecked(!before, { force: true });
     await expect(field).toHaveAttribute("type", "checkbox");
     assert.equal(await field.isChecked(), !before); await page.keyboard.press("Escape");
@@ -514,7 +516,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
-    const picker = page.getByRole('dialog', { name: t('Canvas boards'), exact: true });
+    const picker = page.getByRole('dialog', { name: t('Canvas board'), exact: true });
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');

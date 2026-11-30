@@ -11,6 +11,8 @@ import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
+const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-elements-"));
 const vault = path.join(home, "vault"), doc = "elements.md", file = path.join(vault, doc);
@@ -260,7 +262,7 @@ try {
   // Editing still works with glass on: leave reading view, type in the source surface, undo.
   await display("Learning mode", false);
   await expect(rich).toHaveAttribute("contenteditable", "true");
-  await display("Source Code Mode", true);
+  await display(sourceModeLabel, true);
   const sourceSurface = page.locator(".document-editor:not([hidden]) .cm-content");
   await expect(sourceSurface).toBeVisible();
   await sourceSurface.click();
@@ -269,7 +271,7 @@ try {
   await expect.poll(() => page.evaluate(() => document.querySelector(".cm-content")?.textContent?.startsWith("Typed while glass was on."))).toBe(true);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => page.evaluate(() => document.querySelector(".cm-content")?.textContent?.startsWith("# Element boxes"))).toBe(true);
-  await display("Source Code Mode", false);
+  await display(sourceModeLabel, false);
   await display("Learning mode", true);
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");

@@ -95,8 +95,8 @@ export class TableHandles {
     this.grips.column.hidden = !cell || !table;
     if (!cell || !table || !row) { this.closePicker(false); return; }
     const tableRect = table.getBoundingClientRect(), rowRect = row.getBoundingClientRect(), header = table.rows[0]?.cells[cell.cellIndex];
-    if (row.rowIndex >= 1) this.place(this.grips.row, rowRect, tableRect.left - rowRect.left - 16, rowRect.height / 2 - 9);
-    if (header) { const rect = header.getBoundingClientRect(); this.place(this.grips.column, rect, rect.width / 2 - 9, -6); }
+    if (row.rowIndex >= 1) this.place(this.grips.row, rowRect, tableRect.left - rowRect.left - 26, rowRect.height / 2 - 12);
+    if (header) { const rect = header.getBoundingClientRect(); this.place(this.grips.column, rect, rect.width / 2 - 12, -12); }
     if (!this.picker.hidden && table.dataset.cid !== this.size.cid) this.closePicker(false);
   }
   destroy() {

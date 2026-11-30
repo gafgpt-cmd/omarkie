@@ -11,7 +11,9 @@ import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+const sourceModeLabel = createTranslator("en")("源码模式");
 
 // G7: the pencil. Pen, highlighter and eraser over a real page, split per element box,
 // pressure and palm rejection, undo per stroke, persistence, and a 2,000-stroke budget.
@@ -112,7 +114,7 @@ async function glassMenu(page, on) {
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
-  await flip(page, "Source Code Mode", async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
+  await flip(page, sourceModeLabel, async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);

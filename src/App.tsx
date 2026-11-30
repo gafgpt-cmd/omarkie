@@ -1048,7 +1048,7 @@ export default function App() {
         sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
-      />
+      >
       {glassOffer && (
         <div className="glass-banner" role="status">
           <span>{t("{{count}} notes here already have glass on this computer.", { count: glassOffer.count })}</span>
@@ -1080,6 +1080,7 @@ export default function App() {
         theme={theme}
         toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
       />
+      </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (

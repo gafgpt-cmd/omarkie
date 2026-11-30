@@ -1,0 +1,63 @@
+# Testing
+
+## Start
+
+- Install the Node version pinned in `tests/visual-runtime.json`.
+- Run `npm ci`.
+- Install Semgrep 1.187.0 in an isolated environment.
+- Run `npm run lint` for types, ESLint, Knip, security and spec traceability.
+- Run `npm run verify` for the existing unit and desktop battery.
+- Run `npm run test:bench` for verification, coverage, mutation, approved visuals, regression proof and five repeat runs.
+
+## Isolation
+
+- Synthetic vaults only. Never use a personal vault.
+- Desktop tests launch the real Electron app through Playwright `_electron`.
+- One desktop worker per job. No retries hiding failures.
+- Keep evidence outside the checkout with `OMARKIE_BENCH_DIR`.
+- Local canonical runs need rootless Podman and a self-contained Node distribution.
+- `tests/visual-runtime.json` pins the image digest, architecture and Node version.
+- The complete local bench mounts linked-worktree Git metadata read-only for parent-commit proof.
+
+## Glass and Fold
+
+- `npm run test:visual` compares approved references and runs axe on captured views.
+- Projects cover ES/EN, every bundled theme, desktop/narrow layouts and 100%/200% zoom.
+- First references require an explicit `SOURCE_DATE_EPOCH` and `OMARKIE_VISUAL_UPDATE=1`.
+- Review raw captures before approving `tests/visual-baselines/approval.json`.
+- Later comparisons reuse the captured epoch. Do not substitute the current date.
+- `OMARKIE_VISUAL_PROOF_ONLY=1` measures actual UI without comparing references. It is not a visual-regression pass.
+- Only active audio counters may be masked. Raw evidence stays unmasked.
+- Recording stop, save, cancel, playback and persistence remain functional assertions.
+- Fonts, colors, target sizes, focus, overflow and contrast remain audited.
+- Physical refresh-rate claims require appropriate hardware evidence, not a software-rendered frame average.
+
+## Core evidence
+
+- `npm run test:properties`: deterministic fast-check properties.
+- `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
+- Coverage baseline updates require a successful measured run. Never invent starting percentages.
+- `npm run test:mutation`: incremental Stryker PR gate.
+- `npm run test:mutation:full`: complete core mutation run; also scheduled weekly.
+- `npm run test:mutation:micro`: small mutation check while developing.
+- Shared survivors need an exact source fingerprint and an equivalence rationale.
+- `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
+- `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
+- `--list` inventories proof cases only. It never counts as execution.
+
+## Security and traceability
+
+- Semgrep uses maintained JavaScript, TypeScript, React, Node, secrets and Electron rules.
+- Metrics and version checks are disabled. Parser errors and timeouts fail closed.
+- Security reports retain finding metadata, not matched secret text.
+- Dependency audit findings fail the gate.
+- `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
+- A syntactic mapping check does not replace independent semantic review.
+- Missing measurements, unapproved references and captain decisions are not green results.
+
+## CI
+
+- Required PR jobs cover the existing battery, strict static checks, coverage, mutation, regression proof, repeat runs and visual shards.
+- Bench jobs use free GitHub-hosted Linux runners.
+- Full mutation runs weekly and by manual dispatch.
+- Artifacts preserve failures as well as successful evidence.

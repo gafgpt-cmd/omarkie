@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { conceptMatcher, type ConceptMatcher } from "../../shared/concepts.mjs";
+import { speechText } from "../editor/markdown";
 import { host } from "../host";
 import { t } from "../i18n";
 import "./concept-cards.css";
@@ -93,6 +94,6 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       <button type="button" className="concept-source" onClick={() => void navigate(source)}>{source.path}:{source.line}</button>
     </section>)}
     <h3>{t("反向链接")}</h3>
-    {card.backlinks.length ? <ul>{card.backlinks.map(source => <li key={`${source.path}:${source.line}`}><button type="button" onClick={() => void navigate(source)}>{source.path}:{source.line}</button><p>{source.text}</p></li>)}</ul> : <p>{t("No backlinks")}</p>}
+    {card.backlinks.length ? <ul>{card.backlinks.map(source => <li key={`${source.path}:${source.line}`}><button type="button" onClick={() => void navigate(source)}>{source.path}:{source.line}</button><p>{speechText(source.text)}</p></li>)}</ul> : <p>{t("No backlinks")}</p>}
   </aside>;
 }

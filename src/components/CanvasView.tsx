@@ -715,7 +715,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
     } catch (failure) { setError(errorText(failure)); }
     finally { pending.current = false; setBusy(false); }
   }
-  const title = study ? t("Memory palace") : t("Canvas boards");
+  const title = study ? t("Memory palace") : t("Canvas board");
   const dismiss = () => { if (!pending.current) close(); };
   return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
     <section ref={picker} className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>

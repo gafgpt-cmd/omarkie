@@ -220,8 +220,8 @@ test("GS12 GS11 exam takes and restores focus", async () => {
 
 test("GS21 GS11 board picker traps Tab and restores focus", async () => {
     // GS-21: the picker keeps Tab inside and gives focus back on Escape.
-    const board = page.getByRole("button", { name: "Papercut board", exact: true });
-    const picker = page.getByRole("dialog", { name: "Canvas boards", exact: true });
+    const board = page.getByRole("button", { name: "Canvas board", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     await board.click();
     await expect(picker).toBeVisible();
     await expect(picker.getByRole("textbox", { name: "New board name", exact: true })).toBeVisible();
@@ -232,12 +232,12 @@ test("GS21 GS11 board picker traps Tab and restores focus", async () => {
     await soft(() => expect(picker).toHaveCount(0, { timeout: 3000 }), "GS-21: Escape after Tab did not close the picker");
     if (await picker.count()) await picker.getByRole("button", { name: "Close", exact: true }).click();
     await expect(picker).toHaveCount(0);
-    check(await focused(page, ".study-board"), "GS-11: closing the board picker did not return focus to Papercut board");
+    check(await focused(page, ".study-board"), "GS-11: closing the board picker did not return focus to Canvas board");
 });
 
 test("S1 GS21 board traps Tab and closes to its opener", async () => {
-    const board = page.getByRole("button", { name: "Papercut board", exact: true });
-    const picker = page.getByRole("dialog", { name: "Canvas boards", exact: true });
+    const board = page.getByRole("button", { name: "Canvas board", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     // GS-21 / S1: a board just opened has focus, keeps Tab inside, and Escape (nothing selected) closes it to the opener.
     await board.click();
     await picker.getByRole("textbox", { name: "New board name", exact: true }).fill("Alpha");
@@ -250,7 +250,7 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
     await soft(() => expect(alpha).toHaveCount(0, { timeout: 3000 }), "S1: Escape on the board just opened (nothing selected) did not close it");
     if (await alpha.count()) await alpha.getByRole("button", { name: "Close board", exact: true }).click();
     await expect(alpha).toHaveCount(0);
-    check(await focused(page, ".study-board"), "S1/GS-11: closing the board did not return focus to Papercut board");
+    check(await focused(page, ".study-board"), "S1/GS-11: closing the board did not return focus to Canvas board");
     // The rail reopens the last board: Tab stays inside it.
     await board.click();
     await expect(alpha).toBeVisible();
@@ -262,11 +262,11 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
 });
 
 test("GS20 first board card fits at natural size", async () => {
-    const board = page.getByRole("button", { name: "Papercut board", exact: true });
-    const picker = page.getByRole("dialog", { name: "Canvas boards", exact: true });
+    const board = page.getByRole("button", { name: "Canvas board", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     // GS-20: the first Text card on an empty board fits at 100%, not 400%.
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
-    await page.getByRole("menuitem", { name: "Canvas boards…", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Canvas board…", exact: true }).click();
     await picker.getByRole("textbox", { name: "New board name", exact: true }).fill("Beta");
     await page.keyboard.press("Enter");
     const beta = page.getByRole("dialog", { name: "Beta.canvas", exact: true });

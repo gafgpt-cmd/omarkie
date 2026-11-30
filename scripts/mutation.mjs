@@ -1,0 +1,199 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import config, { artifacts, heapMB, outsideCheckout, root } from "./stryker.config.mjs";
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+const json = file => JSON.parse(readFileSync(file, "utf8"));
+const require = createRequire(import.meta.url);
+const statusNames = ["Killed", "Timeout", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Ignored", "Pending"];
+const unresolved = new Set(["Survived", "NoCoverage"]);
+const manifestPath = path.join(root, "docs/mutation-exemptions.json");
+
+function selectedFiles(patterns) {
+  return [...globSync(patterns.filter(pattern => !pattern.startsWith("!")), {
+    cwd: root,
+    exclude: patterns.filter(pattern => pattern.startsWith("!")).map(pattern => pattern.slice(1)),
+  })].sort();
+}
+
+function fingerprint(files, environment) {
+  const hash = createHash("sha256").update(JSON.stringify(environment));
+  for (const [name, bytes] of files) hash.update(name).update("\0").update(bytes).update("\0");
+  return hash.digest("hex");
+}
+
+function incrementalInputs(files, modules, tests) {
+  const strykerOwned = new Set([...modules, ...tests]);
+  return files.filter(file => !strykerOwned.has(file));
+}
+
+function exemptionMatches(entry, mutant) {
+  return entry.file === mutant.file && entry.sourceHash === mutant.sourceHash &&
+    entry.mutatorName === mutant.mutatorName && entry.replacement === mutant.replacement &&
+    JSON.stringify(entry.location) === JSON.stringify(mutant.location);
+}
+
+function validateExemptions(manifest) {
+  assert.equal(manifest.schemaVersion, 1);
+  assert(Array.isArray(manifest.exemptions));
+  for (const entry of manifest.exemptions) {
+    assert(entry.file.startsWith("shared/") && !entry.file.includes("..") && !/[?*{}]/.test(entry.file), "Exemption must name one shared module");
+    assert(/^[a-f0-9]{64}$/.test(entry.sourceHash), "Exemption must bind the exact report source");
+    assert(["equivalent", "non-contract"].includes(entry.category));
+    for (const field of ["mutatorName", "reason", "contract", "evidence"]) assert(typeof entry[field] === "string" && entry[field].trim(), `Missing exemption ${field}`);
+    assert(typeof entry.replacement === "string");
+    for (const end of ["start", "end"]) {
+      assert(Number.isInteger(entry.location?.[end]?.line) && entry.location[end].line > 0);
+      assert(Number.isInteger(entry.location?.[end]?.column) && entry.location[end].column >= 0);
+    }
+  }
+}
+
+function summarize(report, manifest, expectedModules) {
+  validateExemptions(manifest);
+  const survivors = [];
+  const modules = [];
+  const used = new Set();
+  for (const [file, result] of Object.entries(report.files).sort(([a], [b]) => a.localeCompare(b))) {
+    const counts = Object.fromEntries(statusNames.map(status => [status, 0]));
+    for (const mutant of result.mutants) {
+      assert(statusNames.includes(mutant.status), `Unknown mutant status: ${mutant.status}`);
+      counts[mutant.status]++;
+      if (!unresolved.has(mutant.status)) continue;
+      const survivor = { file, sourceHash: sha256(result.source), ...mutant };
+      const matches = manifest.exemptions.filter(entry => exemptionMatches(entry, survivor));
+      assert(matches.length <= 1, `Duplicate exemption: ${file}:${mutant.id}`);
+      if (matches.length) {
+        survivor.rationale = matches[0];
+        used.add(matches[0]);
+      }
+      survivors.push(survivor);
+    }
+    const detected = counts.Killed + counts.Timeout;
+    const total = detected + counts.Survived + counts.NoCoverage;
+    modules.push({ file, score: total ? detected * 100 / total : null, detected, total, counts });
+  }
+  for (const file of expectedModules) if (!modules.some(module => module.file === file)) {
+    modules.push({ file, score: null, detected: 0, total: 0, counts: Object.fromEntries(statusNames.map(status => [status, 0])) });
+  }
+  modules.sort((a, b) => a.file.localeCompare(b.file));
+  const unreviewed = survivors.filter(mutant => mutant.file.startsWith("shared/") && !mutant.rationale);
+  const stale = manifest.exemptions.filter(entry => expectedModules.includes(entry.file) && !used.has(entry));
+  return { modules, survivors, unreviewed, stale, pending: modules.reduce((total, module) => total + module.counts.Pending, 0) };
+}
+
+function selfTest() {
+  const location = { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } };
+  const report = { files: { "shared/probe.mjs": { source: "x", mutants: statusNames.map((status, id) => ({ id: String(id), status, mutatorName: "BooleanLiteral", replacement: "false", location })) } } };
+  const empty = { schemaVersion: 1, exemptions: [] };
+  const summary = summarize(report, empty, ["shared/probe.mjs", "src/empty.ts"]);
+  assert.equal(summary.modules[0].score, 50);
+  assert.equal(summary.modules[1].score, null);
+  assert.equal(summary.unreviewed.length, 2);
+  assert.equal(summary.pending, 1);
+  const exemption = { file: "shared/probe.mjs", sourceHash: sha256("x"), mutatorName: "BooleanLiteral", replacement: "false", location, category: "equivalent", reason: "Both branches return the same public value for every valid input.", contract: "Public return value", evidence: "Exact branch equivalence proof" };
+  assert.equal(summarize(report, { ...empty, exemptions: [exemption] }, []).unreviewed.length, 0);
+  assert.equal(summarize(report, { ...empty, exemptions: [{ ...exemption, sourceHash: sha256("changed") }] }, ["shared/probe.mjs"]).stale.length, 1);
+  assert.throws(() => validateExemptions({ ...empty, exemptions: [{ ...exemption, file: "shared/*.mjs" }] }));
+  assert.notEqual(fingerprint([["package-lock.json", "one"]], []), fingerprint([["package-lock.json", "two"]], []));
+  assert.notEqual(fingerprint([["loader.mjs", "one"]], []), fingerprint([["loader.mjs", "two"]], []));
+  assert.notEqual(fingerprint([], ["node-a"]), fingerprint([], ["node-b"]));
+  const cacheFiles = new Map([["shared/probe.mjs", "source"], ["tests/probe.test.mjs", "test"], ["tests/helper.mjs", "helper"], ["scripts/loader.mjs", "loader"], ["scripts/stryker.config.mjs", "config"], ["package-lock.json", "dependencies"]]);
+  const cacheKey = (files, environment = []) => fingerprint(
+    incrementalInputs([...files.keys()], ["shared/probe.mjs"], ["tests/probe.test.mjs"]).map(file => [file, files.get(file)]),
+    environment,
+  );
+  const originalKey = cacheKey(cacheFiles);
+  for (const file of ["shared/probe.mjs", "tests/probe.test.mjs"]) {
+    const changed = new Map(cacheFiles).set(file, "changed");
+    assert.equal(cacheKey(changed), originalKey, `Stryker owns diffing ${file}`);
+  }
+  for (const file of ["tests/helper.mjs", "scripts/loader.mjs", "scripts/stryker.config.mjs", "package-lock.json"]) {
+    const changed = new Map(cacheFiles).set(file, "changed");
+    assert.notEqual(cacheKey(changed), originalKey, `Outer cache must track ${file}`);
+  }
+  assert.notEqual(cacheKey(cacheFiles, ["node-a"]), cacheKey(cacheFiles, ["node-b"]));
+  assert.throws(() => outsideCheckout(root));
+  assert.throws(() => outsideCheckout(path.join(root, "reports")));
+  assert.throws(() => outsideCheckout(path.dirname(root)));
+  assert.equal(config.concurrency, 1);
+  assert.equal(config.coverageAnalysis, "perTest");
+  assert.equal(config.cleanTempDir, false);
+  assert.deepEqual(config.reporters, ["clear-text", "json"]);
+  console.log("Mutation config/report/cache self-checks passed (synthetic fixtures, not mutation evidence).");
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  assert(args.length <= 1 && [undefined, "--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(args[0]), "Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help]");
+  if (args[0] === "--help") {
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results; full mode reruns all mutants; micro mode exercises study-sections only.");
+    return;
+  }
+  if (args[0] === "--self-test") return selfTest();
+  const micro = args[0] === "--micro";
+  const full = args[0] === "--full" || micro;
+  const scope = micro ? ["shared/study-sections.mjs"] : config.mutate;
+  const tests = micro ? ["tests/study-sections.test.mjs"] : config.tap.testFiles;
+  const modules = selectedFiles(scope);
+  const testPaths = selectedFiles(tests);
+  assert(modules.length && testPaths.length, "Mutation scope and native tests must be nonempty");
+  validateExemptions(json(manifestPath));
+  const versions = ["@stryker-mutator/core", "@stryker-mutator/tap-runner"].map(name => {
+    const metadata = json(require.resolve(`${name}/package.json`));
+    assert.equal(metadata.version, "10.1.1", `${name} must be pinned to 10.1.1`);
+    return `${name}@${metadata.version}`;
+  });
+  // Stryker diffs mutated modules and native tests; fingerprint everything it cannot diff.
+  const inputs = incrementalInputs(selectedFiles(["package*.json", "*config*", "scripts/**", "shared/**", "src/**", "electron/**", "tests/**", "docs/mutation-exemptions.json", "!tests/visual-baselines/**"]), modules, testPaths)
+    .filter(file => statSync(path.join(root, file)).isFile());
+  const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, scope, tests, "zh", "UTC", heapMB]);
+  const output = path.join(artifacts, micro ? "micro" : "core");
+  const cache = path.join(output, "cache", key, "incremental.json");
+  const plan = { mode: micro ? "micro" : full ? "full" : "pr", key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
+  if (args[0] === "--check") {
+    console.log(JSON.stringify(plan, null, 2));
+    return;
+  }
+  mkdirSync(output, { recursive: true });
+  outsideCheckout(realpathSync(output));
+  const temporary = path.join(output, "tmp");
+  mkdirSync(temporary, { recursive: true });
+  writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
+  const cli = path.join(path.dirname(require.resolve("@stryker-mutator/core/package.json")), "bin/stryker.js");
+  const runConfig = path.join(output, "stryker.config.json");
+  writeFileSync(runConfig, JSON.stringify({
+    ...config,
+    $schema: path.join(root, "node_modules/@stryker-mutator/core/schema/stryker-schema.json"),
+    mutate: scope,
+    tap: { ...config.tap, testFiles: tests },
+    force: full,
+    incrementalFile: cache,
+    tempDirName: path.join(output, "sandboxes"),
+    jsonReporter: { fileName: path.join(output, "mutation.json") },
+  }, null, 2) + "\n");
+  const result = spawnSync(process.execPath, [`--max-old-space-size=${heapMB}`, cli, "run", runConfig],
+    { cwd: root, stdio: "inherit", env: { ...process.env, NODE_OPTIONS: `--max-old-space-size=${heapMB}`, OM_MUTATION_ARTIFACT_DIR: artifacts, OMARKIE_LANGUAGE: "zh", TZ: "UTC", TMPDIR: temporary, TMP: temporary, TEMP: temporary } });
+  if (result.error) throw result.error;
+  if (result.signal) throw new Error(`Stryker terminated by ${result.signal}`);
+  if (result.status !== 0) {
+    process.exitCode = result.status || 1;
+    return;
+  }
+  const summary = summarize(json(path.join(output, "mutation.json")), json(manifestPath), modules);
+  writeFileSync(path.join(output, "module-scores.json"), JSON.stringify(summary.modules, null, 2) + "\n");
+  writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: summary.survivors, unreviewed: summary.unreviewed, stale: summary.stale, pending: summary.pending }, null, 2) + "\n");
+  for (const module of summary.modules) console.log(`${module.file}: ${module.score === null ? "n/a (no scored mutants)" : module.score.toFixed(2) + "%"} (${module.detected}/${module.total})`);
+  assert.equal(summary.pending, 0, "Incomplete mutation report");
+  assert.equal(summary.stale.length, 0, "Remove stale or source-mismatched mutation exemptions");
+  assert.equal(summary.unreviewed.length, 0, "Shared survivors require real tests or exact equivalent/non-contract rationale; see survivors.json");
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  try { main(); } catch (error) { console.error(error.message); process.exitCode = 1; }
+}

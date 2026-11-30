@@ -7,6 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
+const t = createTranslator("en");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-obsidian-ports-"));
 const vault = path.join(home, "vault");
@@ -35,7 +37,7 @@ try {
   const results = rich.locator(".dataview-result");
   async function manager() {
     await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Plugin Manager…", exact: true }).click();
+    await page.getByRole("menuitem", { name: t("插件管理…"), exact: true }).click();
     return page.getByRole("dialog", { name: "Plugin Manager", exact: true });
   }
   async function toggle(name, enabled) {

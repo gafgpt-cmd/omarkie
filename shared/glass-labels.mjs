@@ -69,35 +69,36 @@ export function labelBox(pin, dx, dy) {
 // G18 labels and reading order: shared by the export builder and the export dialog,
 // so the cheatsheet order on screen is the order written to disk.
 import { stickerName } from "./glass-art.mjs";
+import { cardTitle } from "./glass-cards.mjs";
+import { sheetTitle } from "./glass-clips.mjs";
 
 const identity = text => text;
 
 export const kindOf = magnet => magnet?.fields?.kind ?? magnet?.kind ?? "";
+
+const itemName = value => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 80).toWellFormed() : "";
 
 const label = (kind, fields, translate) => {
   const t = translate ?? identity;
   if (kind === "sticky") return String(fields.text ?? "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || t("Sticky note");
   if (kind === "comment") return t("Comment");
   if (kind === "card") {
-    const title = String(fields.title ?? "").trim();
-    if (title) return title.slice(0, 60);
-    return fields.card === "menu" ? t("Menu card") : fields.card === "ai" ? t("AI card") : t("Card");
+    const title = itemName(fields.title) || itemName(fields.question) || itemName(fields.choices?.[0]?.label)
+      || itemName(fields.flow?.question) || itemName(fields.formula);
+    if (title) return title;
+    if (fields.card === "static" && itemName(fields.link)) return itemName(cardTitle(fields));
+    return t(fields.card === "prompt" ? "Review prompt" : fields.card === "menu" ? "Menu card" : fields.card === "ai" ? "AI card" : "Card");
   }
   if (kind === "image") return String(fields.name ?? "").trim() || t("Picture");
   if (kind === "ink") return t("Ink");
   if (kind === "sticker") return t(stickerName(fields.sticker));
   if (kind === "arrow") return t("Arrow");
-  if (translate) {
-    const title = kind === "label" ? fields.text ?? fields.label : kind === "cutout" ? fields.name : fields.title ?? fields.label;
-    if (typeof title === "string" && title.trim()) return title.trim().slice(0, 60);
-    if (kind === "label") return t("Label");
-    if (kind === "voice") return t("Voice memo");
-    if (kind === "clip") return t("Clip");
-    if (kind === "extra-page") return t("Extra page");
-    if (kind === "cutout") return t("Cutout");
-    return t("Magnet");
-  }
-  return kind ? `${kind} magnet` : "Magnet";
+  if (kind === "label") return itemName(fields.text) || itemName(fields.label) || t("Label");
+  if (kind === "voice") return t("Voice memo");
+  if (kind === "clip") return itemName(fields.title) || (itemName(fields.text) ? itemName(sheetTitle({ text: fields.text })) : t("Clipped page"));
+  if (kind === "extra-page") return itemName(fields.title) || t("Extra page");
+  if (kind === "cutout") return itemName(fields.name) || t("Cutout");
+  return itemName(fields.title) || itemName(fields.label) || (translate || !kind ? t("Magnet") : `${kind} magnet`);
 };
 export const magnetLabel = (kind, fields = {}, translate) => label(kind, fields, translate);
 

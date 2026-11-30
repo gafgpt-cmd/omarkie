@@ -11,6 +11,12 @@ import type { BackgroundAsset } from "../background";
 import type { SmartStyle } from "../editor/smartPunctuation";
 import { t, language, languages, languageChoice, languageKey } from "../i18n";
 import { grammarDefault, grammarEndpoint } from "../../shared/grammar.mjs";
+const dictionaryNames = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
+function dictionaryName(code: string) {
+  try { return dictionaryNames.of(code) ?? code; }
+  catch { return code; }
+}
+
 export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, background, chooseBackground, clearBackground, plugins, close }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void }) {
   const [conversion, setConversion] = useState<{ pandoc: string; word: boolean; libreOffice?: string }>({ pandoc: "", word: false }), [error, setError] = useState("");
   useEffect(() => { void host.conversionSettings().then(setConversion).catch(e => setError(e.message)); }, []);
@@ -45,7 +51,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
       <label>{t("缩进宽度")}<select aria-label={t("缩进宽度")} value={value.tabSize} onChange={e => change({ ...value, tabSize: Number(e.target.value) })}><option value={2}>{t("2 个空格")}</option><option value={4}>{t("4 个空格")}</option></select></label>
     </div></fieldset>
     <fieldset><legend>{t("输入与 Markdown 扩展")}</legend>{options.map(([key, label]) => <label className="checkbox-option" key={key}><input name={key} type="checkbox" checked={value[key]} onChange={e => change({ ...value, [key]: e.target.checked })} />{label}</label>)}<label className="workspace-field">{t("Smart punctuation")}<select aria-label={t("Smart punctuation")} aria-describedby="smart-punctuation-note" value={value.smartPunctuation} onChange={e => change({ ...value, smartPunctuation: e.target.value as SmartStyle })}><option value="off">{t("已关闭")}</option><option value="en">English “ ” ‘ ’</option><option value="es">Español « » ‘ ’</option><option value="ca">Català « » ‘ ’</option></select></label><p className="dialog-note" id="smart-punctuation-note">{t("Quotes, dashes and ellipses in reading mode and exports. The note keeps its straight punctuation.")}</p></fieldset>
-    <fieldset><legend>{t("拼写检查语言")}</legend><select multiple aria-label={t("拼写检查语言")} disabled={!value.spellcheck} value={value.spellcheckLanguages} onChange={e => change({ ...value, spellcheckLanguages: Array.from(e.target.selectedOptions, option => option.value) })}>{[...new Set(["en-US", "es-ES", "ca", "ro-RO", ...spellLanguages])].sort().map(code => <option key={code} value={code}>{code}</option>)}</select><p className="dialog-note">{t("内置词典可离线使用，无需联网下载。macOS 使用系统拼写检查语言。")}</p></fieldset>
+    <fieldset><legend>{t("拼写检查语言")}</legend><select multiple aria-label={t("拼写检查语言")} disabled={!value.spellcheck} value={value.spellcheckLanguages} onChange={e => change({ ...value, spellcheckLanguages: Array.from(e.target.selectedOptions, option => option.value) })}>{[...new Set(["en-US", "es-ES", "ca", "ro-RO", ...spellLanguages])].sort().map(code => <option key={code} value={code}>{dictionaryName(code)}</option>)}</select><p className="dialog-note">{t("内置词典可离线使用，无需联网下载。macOS 使用系统拼写检查语言。")}</p></fieldset>
     <fieldset><legend>{t("图片")}</legend>
       <label className="workspace-field">{t("Standalone image scale limit")}<select value={value.standaloneImageScale} onChange={e => { const scale = standaloneImageScales[e.currentTarget.selectedIndex]; if (scale !== undefined) change({ ...value, standaloneImageScale: scale }); }}>
         {standaloneImageScales.map(scale => <option key={scale} value={scale}>{scale === 1 ? t("Off (natural size)") : `${scale.toLocaleString(language)}×`}</option>)}

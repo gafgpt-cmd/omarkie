@@ -152,7 +152,9 @@ export default function StudyCockpit({ vault, close, openSource }: { vault: stri
       {jumpError && <p className="cockpit-error" role="alert">{jumpError}</p>}
       {snapshot && <div className="cockpit-grid">
         <Lane id="due" icon={<NotebookTabs size={16} aria-hidden="true" />} title={t("Due cards")} empty={t("No cards due")} rows={snapshot.due}
-          action={snapshot.due.length > 0 && <button className="cockpit-review" type="button" onClick={event => start(event.currentTarget)}>{t("Review due cards")}</button>}
+          action={snapshot.due.length > 0 && <div className="dialog-actions cockpit-review">
+            <button className="primary-button" type="button" onClick={event => start(event.currentTarget)}>{t("Review due cards")}</button>
+          </div>}
           row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
         <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
           row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} onClick={() => void jump(spot)}>

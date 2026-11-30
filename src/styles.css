@@ -76,6 +76,8 @@ svg {
   flex-shrink: 0;
 }
 .app-shell {
+  --statusbar-bottom: 10px;
+  --statusbar-line-height: 20px;
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   grid-template-rows: 28px minmax(0, 1fr);
@@ -216,8 +218,7 @@ svg {
   flex-shrink: 0;
   display: flex;
   justify-content: center;
-  align-items: flex-start;
-  padding-top: 0;
+  align-items: center;
 }
 .sidebar-switcher {
   display: flex;
@@ -225,12 +226,10 @@ svg {
   gap: 6px;
   font-size: 14px;
   line-height: 20px;
-  padding: 0 5px 4px;
-  position: relative;
+  padding: 2px 5px;
 }
 .sidebar-switcher svg {
-  position: absolute;
-  right: -14px;
+  flex: none;
   opacity: 0;
 }
 .sidebar-switcher:hover {
@@ -242,7 +241,7 @@ svg {
 }
 .sidebar-switcher-menu {
   position: absolute;
-  top: 25px;
+  top: calc(100% - 2px);
   left: 50%;
   transform: translateX(-50%);
   min-width: 120px;
@@ -512,11 +511,11 @@ svg {
   gap: 12px;
   position: fixed;
   right: 16px;
-  bottom: 10px;
+  bottom: var(--statusbar-bottom);
   z-index: 10;
   color: var(--muted);
   font-size: 12px;
-  line-height: 20px;
+  line-height: var(--statusbar-line-height);
   background: var(--paper);
   padding: 0 3px;
 }
@@ -1225,6 +1224,8 @@ svg {
   display: none;
 }
 .table-tools button {
+  min-width: 24px;
+  min-height: 24px;
   font-size: 11px;
   padding: 4px 7px;
 }
@@ -1237,8 +1238,8 @@ svg {
   z-index: 24;
   display: grid;
   place-items: center;
-  width: 14px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   color: var(--muted);
   background: var(--paper);
@@ -1246,10 +1247,6 @@ svg {
   border-radius: 4px;
   cursor: grab;
   touch-action: none;
-}
-.table-grip-column {
-  width: 18px;
-  height: 12px;
 }
 .table-grip svg {
   width: 8px;
@@ -1359,7 +1356,7 @@ svg {
 }
 @media (max-width: 760px) {
   .rich-document {
-    padding-left: 20px;
+    padding-left: 26px;
     padding-right: 20px;
   }
   .table-tools {

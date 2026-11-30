@@ -9,13 +9,15 @@ import { fileURLToPath } from "node:url";
 const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
 
 // Runs the real verify runner over a throwaway project whose only step is the given script.
-function verifyStep(t, source) {
+function verifyStep(t, source, seconds) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
   for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
   writeFileSync(path.join(root, "step.mjs"), source);
-  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": `"${process.execPath}" step.mjs` } }));
+  const command = `"${process.execPath}" step.mjs`;
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
+  if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8" });
   return { run, result: JSON.parse(readFileSync(result, "utf8")) };
@@ -62,4 +64,16 @@ test("a step whose last line has no newline still gets its first error noted", t
   `);
   assert.equal(run.status, 1);
   assert.deepEqual(result.failed[0].notes, ["FAIL: no trailing newline"]);
+});
+
+test("a successful step over its recorded duration fails before elapsed time rounds to zero", t => {
+  const { run, result } = verifyStep(t, "process.stdout.write('completed');", 0.000001);
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /completed/);
+  assert.equal(result.failed[0].kind, "performance");
+  assert.equal(result.failed[0].code, 0);
+  assert.equal(result.failed[0].budgetSeconds, 0.000001 * 1.25);
+  assert.ok(result.failed[0].elapsedSeconds > result.failed[0].budgetSeconds);
+  assert.equal(result.seconds[result.failed[0].command], result.failed[0].elapsedSeconds);
+  assert.match(run.stderr, /VERIFY FAIL/);
 });

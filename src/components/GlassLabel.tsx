@@ -71,7 +71,7 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
           title={t("Drag to move; double-click to edit")}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onDoubleClick={event => { event.stopPropagation(); onEdit(true); }}>
         {/* The name is the button; its tools sit beside it, never inside another control. */}
-        <span className="glass-label-name" role="button" tabIndex={0}
+        <span className="glass-label-name" role="button" tabIndex={0} title={label.text || t("Label")}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); onEdit(true); }
             else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); onDelete(); }

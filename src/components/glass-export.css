@@ -1,8 +1,15 @@
+.utility-dialog:has(> .glass-export-modes) {
+  --glass-export-edge: clamp(12px, 8dvh, 48px);
+  align-self: flex-start;
+  margin-block-start: var(--glass-export-edge);
+  max-block-size: calc(100dvh - var(--glass-export-edge) * 2);
+  scrollbar-gutter: stable;
+}
 .glass-export-modes { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 4px; }
 .utility-dialog fieldset.glass-export-modes > label { display: flex; flex-direction: row; align-items: center; gap: 8px; margin: 0; }
 .utility-dialog .glass-export-modes input[type=radio] { width: auto; margin: 0; }
 .glass-export-format { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
-.glass-export-format label { display: flex; align-items: center; gap: 8px; }
+.utility-dialog .glass-export-format > label:not(.checkbox-option) { align-items: stretch; gap: 4px; margin: 0; }
 .glass-export-order { margin: 8px 0; }
 .glass-export-order ol { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
 .glass-export-order li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-bottom: 1px solid var(--border); background: var(--paper); }
