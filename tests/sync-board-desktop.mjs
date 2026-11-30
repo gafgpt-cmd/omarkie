@@ -183,9 +183,13 @@ try {
   const scene = JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8"));
   await resize(1440);
   const noteBeforeWidgets = await readFile(record.path);
-  await assertNativeBoardWidgets(page);
+  await assertNativeBoardWidgets(page, capture);
   assert.deepEqual(await readFile(record.path), noteBeforeWidgets, "native widget interaction never rewrites the note");
   await capture("board-light-1440");
+  await resize(660);
+  const mobileMenu = page.getByTestId("main-menu-trigger").filter({ visible: true });
+  await expect(mobileMenu).toHaveAccessibleName("Canvas board menu");
+  await capture("board-light-mobile-menu");
   await resize(720);
   await capture("board-light-720");
   await resize(1440);

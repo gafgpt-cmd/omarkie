@@ -16,9 +16,9 @@ const literal = (value: Node | undefined, name: string, text: string) => {
 export function adaptExcalidrawWidgets(code: string, widgetModule: string): string {
   const ast = parse(code, { sourceType: "module", attachComment: false });
   const edits: Edit[] = [], functions: Node[] = [], ancestors: Node[] = [];
-  const found: Record<string, number> = { color: 0, font: 0, shade: 0, emptyShade: 0, menu: 0, fontTrigger: 0, popup: 0, colorPopup: 0, fontPopup: 0 };
-  const translate = "__omarkieNativeWidgetT", button = "__omarkieNativeFontButton", dialogLabel = "__omarkieNativeDialogLabel";
-  let popupComponent: string | undefined;
+  const found: Record<string, number> = { color: 0, font: 0, shade: 0, emptyShade: 0, menu: 0, fontTrigger: 0, popup: 0, colorPopup: 0, fontPopup: 0, list: 0, fontList: 0 };
+  const translate = "__omarkieNativeWidgetT", button = "__omarkieNativeFontButton", dialogLabel = "__omarkieNativeDialogLabel", listRole = "__omarkieNativeListRole";
+  let popupComponent: string | undefined, listComponent: string | undefined;
   function fail(message: string): never { throw new Error(`Unsupported Excalidraw 0.18.1 widget shape: ${message}`); }
   const text = (value: Node | undefined) => {
     if (!value || typeof value.start !== "number" || typeof value.end !== "number") return fail("missing source range");
@@ -41,7 +41,7 @@ export function adaptExcalidrawWidgets(code: string, widgetModule: string): stri
     const isFunction = current.type === "ArrowFunctionExpression" || current.type === "FunctionExpression" || current.type === "FunctionDeclaration";
     if (isFunction) functions.push(current);
     ancestors.push(current);
-    if (!callers && current.type === "Identifier" && (current.name === translate || current.name === button || current.name === dialogLabel)) fail("reserved binding exists");
+    if (!callers && current.type === "Identifier" && (current.name === translate || current.name === button || current.name === dialogLabel || current.name === listRole)) fail("reserved binding exists");
     if (current.type === "ObjectExpression") {
       const args = list(parent, "arguments"), tag = parent?.type === "CallExpression" && args[1] === current ? args[0] : undefined;
       if (callers) {
@@ -49,6 +49,11 @@ export function adaptExcalidrawWidgets(code: string, widgetModule: string): stri
           const font = literal(current, "className", "properties-content");
           insertProperty(current, font ? `${translate}("Font picker")` : labelBinding(functions.at(-1)));
           found[font ? "fontPopup" : "colorPopup"]++;
+        }
+        if (tag?.type === "Identifier" && tag.name === listComponent && literal(current, "className", "dropdown-menu fonts manual-hover")) {
+          if (property(current, "role")) fail("font choice group already has a role");
+          edits.push({ start: current.start + 1, end: current.start + 1, text: 'role: "group", ' });
+          found.fontList++;
         }
       } else {
         const color = literal(current, "className", "color-picker-container"), font = literal(current, "className", "FontPicker__container");
@@ -78,6 +83,15 @@ export function adaptExcalidrawWidgets(code: string, widgetModule: string): stri
           found.menu++;
         }
         const classes = field(property(current, "className"), "value");
+        if (classes?.type === "CallExpression" && list(classes, "arguments")[0]?.value === "ScrollableList__wrapper") {
+          const pattern = list(functions.at(-1), "params")[0], role = field(property(current, "role"), "value");
+          const binding = field(ancestors.findLast(item => item.type === "VariableDeclarator"), "id");
+          if (tag?.value !== "div" || pattern?.type !== "ObjectPattern" || property(pattern, "role") || role?.type !== "StringLiteral" || role.value !== "menu" || binding?.type !== "Identifier" || typeof binding.name !== "string") fail("font choice group structure");
+          listComponent = binding.name;
+          edits.push({ start: pattern.start + 1, end: pattern.start + 1, text: `role: ${listRole} = "menu", ` });
+          edits.push({ start: role.start, end: role.end, text: listRole });
+          found.list++;
+        }
         if (classes?.type === "CallExpression" && list(classes, "arguments")[0]?.value === "focus-visible-none" && property(current, "onCloseAutoFocus") && property(current, "data-prevent-outside-click")) {
           if (tag?.type !== "MemberExpression" || field(tag, "property")?.name !== "Content") fail("Radix popup content");
           const parameters = list(functions.at(-1), "params"), pattern = parameters[0];
@@ -120,7 +134,7 @@ export function adaptExcalidrawWidgets(code: string, widgetModule: string): stri
     if (isFunction) functions.pop();
   }
   visit(ast);
-  if (!popupComponent) fail("missing popup component");
+  if (!popupComponent || !listComponent) fail("missing popup or scrollable list component");
   visit(ast, undefined, true);
   for (const name in found) if (found[name] !== 1) fail(`${name} count ${found[name]}`);
   const importOffset = ast.program.body[0]?.start ?? code.length;
