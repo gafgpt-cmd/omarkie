@@ -217,9 +217,10 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     // Paste works on the same path; a second picture joins the first.
     await pasteFile(page, photo, "Pasted photo.png");
     await expect(frame).toHaveCount(2, { timeout: 20_000 });
+    const pasted = page.locator(".glass-image").last();
+    await expect(pasted.locator("[data-glass-image-source]")).toBeVisible({ timeout: 20_000 });
     listed = await axiIn(vault, env, "glass", "list", "--note", doc);
     assert.ok(listed.magnets.some(magnet => magnet.fields.asset === "Pasted photo.png"));
-    const pasted = page.locator(".glass-image").last();
     await clickFrameBody(pasted);
     await pasted.locator("[data-glass-trash-image]").click();
     await expect(page.locator(".glass-image")).toHaveCount(1);
