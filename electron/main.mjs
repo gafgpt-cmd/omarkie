@@ -39,7 +39,8 @@ const pluginHost = () => import("./plugins.mjs");
 const resources = () => import("./resources.mjs");
 const backgrounds = () => import("./background.mjs");
 const glassExports = () => import("./glass-export.mjs");
-// OMARKIE_DEBUG_LOG=<file>: Glass startup, dirty/save timings and main-process stalls.
+// OMARKIE_DEBUG_LOG=<file>: startup marks, Glass startup steps, dirty/save timings, photo requests and
+// main/renderer stalls, one line each; off by default.
 const debugLogFile = process.env.OMARKIE_DEBUG_LOG?.trim();
 function debugLog(...parts) {
   if (!debugLogFile) return;
@@ -50,6 +51,7 @@ const traceStartup = process.env.OMARKIE_TRACE_STARTUP === "1";
 // Epoch-stamped stages for tests/perf-desktop.mjs; process start is performance.timeOrigin.
 const startupTrace = traceStartup ? (globalThis.omarkieStartupTrace = []) : null;
 function startupMark(name, detail) {
+  debugLog("startup", name, `${Math.round(performance.now())}ms`, detail ? JSON.stringify(detail) : "");
   if (!traceStartup || startupTrace.length > 200) return;
   performance.mark(`omarkie:${name}`);
   startupTrace.push({ name, at: performance.timeOrigin + performance.now(), ...detail });
@@ -81,6 +83,15 @@ const readiness = globalThis.omarkieReadiness = {
 if (debugLogFile) {
   let tick = performance.now();
   setInterval(() => { const now = performance.now(), late = now - tick - 100; if (late > 250) debugLog("main-stall", `${Math.round(late)}ms`); tick = now; }, 100).unref();
+  // A busy renderer main thread delays input handling and the autosave timer alike.
+  let probing = false;
+  setInterval(() => {
+    const contents = window?.webContents;
+    if (probing || !contents || contents.isDestroyed() || contents.isLoading()) return;
+    probing = true;
+    const began = performance.now();
+    contents.executeJavaScript("0").then(() => { const late = performance.now() - began; if (late > 250) debugLog("renderer-stall", `${Math.round(late)}ms`); }, () => {}).finally(() => { probing = false; });
+  }, 250).unref();
 }
 // Tests hold Glass startup back after the bridge binds to model a slow machine.
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;
@@ -1080,7 +1091,7 @@ app
     let tracedAssets = 0;
     protocol.handle("omarkie-asset", async (request) => {
       try {
-        const traced = traceStartup && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
+        const traced = (traceStartup || debugLogFile) && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
         mark("photo-request");
         const url = new URL(request.url), width = Number(url.searchParams.get("preview"));
         const [id, ...rest] = url.pathname.slice(1).split("/");
