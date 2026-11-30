@@ -79,6 +79,11 @@ async function run(language, steps) {
           return [style.outlineStyle, style.outlineWidth, style.fontFamily === getComputedStyle(document.documentElement).fontFamily];
         }), ["solid", "2px", true], "D17/D18/GS14: Canvas name uses the theme focus ring and font");
         await expect(picker).toBeVisible();
+        const primary = picker.getByRole("button", { name: L("New board"), exact: true });
+        assert.deepEqual(await primary.evaluate(button => {
+          const style = getComputedStyle(button);
+          return [style.borderRadius, style.paddingInlineStart, style.fontFamily === getComputedStyle(document.documentElement).fontFamily];
+        }), ["4px", "18px", true], "D18: New board uses shared primary action spacing and theme font");
         await picker.getByRole("button", { name: /^Mapa/ }).click();
         await expect(ui.dialog).toBeVisible();
       },
@@ -97,6 +102,8 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   // Open the board from the Learning rail: no board used yet, so the picker asks.
   await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await pickMapa();
+  await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
+  assert.deepEqual(await page.evaluate(async () => (await window.axe.run({ runOnly: ["landmark-no-duplicate-banner"] })).violations.flatMap(issue => issue.nodes.map(node => node.target))), []);
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
   await expect(node("link1")).toContainText("https://example.invalid/guia");
   await expect(node("text1").locator("strong")).toHaveText("Repaso");
