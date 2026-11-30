@@ -1,0 +1,146 @@
+// Real-app regressions for editor and host fixes that unit tests reach only below the UI:
+// a restored disk conflict that ends, Enter after a lone CR in source mode, an IME commit in source mode
+// followed by rich mode, and Code Block on a word selected inside a paragraph.
+import { _electron as electron, expect } from "playwright/test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import path from "node:path";
+import os from "node:os";
+import { digest } from "../electron/store.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { appReady, ceiling, readinessReport, saved } from "./app-readiness.mjs";
+
+const data = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-editing-regressions-")));
+const profile = path.join(data, "profile"), editing = path.join(data, "editing-profile"), vault = path.join(data, "vault"); await mkdir(profile); await mkdir(editing); await mkdir(vault);
+const qa = process.env.OMARKIE_QA_DIR || path.join(data, "evidence"); await mkdir(qa, { recursive: true });
+
+// The session holds an unsaved draft of a note that another program changed while the app was closed.
+const conflictFile = path.join(vault, "conflict.md"), copyFile = path.join(vault, "conflict-copy.md");
+const original = "# Conflict note\n\nOriginal line.\n", draft = "# Conflict note\n\nUnsaved draft line.\n", external = "# Conflict note\n\nChanged by another program.\n";
+await writeFile(conflictFile, external);
+await writeFile(path.join(profile, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: conflictFile, name: "conflict.md", content: draft, savedContent: original, diskHash: digest(Buffer.from(original)), encoding: "utf-8", bom: false, lineEnding: "\n" }] }));
+
+let app, page; const errors = [], failures = [];
+const mod = process.platform === "darwin" ? "Meta" : "Control";
+
+async function check(label, run) {
+  try { await run(); console.log("PASS: " + label); }
+  catch (error) {
+    failures.push(label); console.log("FAIL: " + label + "\n" + (error.stack || error));
+    await page?.screenshot({ path: path.join(qa, `failure-${failures.length}.png`) }).catch(() => {});
+  }
+}
+
+// Each launch has its own profile: a save refused in one document counts as a failed save for the whole app,
+// so the conflict flow would otherwise decide the outcome of the editing cases too.
+async function session(directory, body) {
+  const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: "zh" }); delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
+  try {
+  app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env, timeout: 60_000 });
+  page = await app.firstWindow(); page.setDefaultTimeout(ceiling); page.on("pageerror", error => errors.push(error.message));
+  await fullSize(app, page); await appReady(app, page);
+  const surface = page.locator(".document-editor:not([hidden])"), rich = surface.locator(".rich-document"), source = surface.locator(".source-surface .cm-content");
+  const toggle = page.locator(".source-toggle"), banner = page.locator(".conflict-banner[role=alert]");
+  const cdp = await page.context().newCDPSession(page);
+  // The editor keeps an empty paragraph after the last block for the caret; it is not document text.
+  const prose = rich.locator(":scope > p").filter({ hasText: /\S/ });
+
+  async function mode(wanted) {
+    const target = wanted === "source" ? source : rich;
+    if (!await target.isVisible()) await toggle.click();
+    await expect(target).toBeVisible();
+  }
+  async function open(name, bytes) {
+    const file = path.join(vault, name); await writeFile(file, bytes);
+    await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, file);
+    await page.getByRole("button", { name: "更多操作", exact: true }).click(); await page.getByRole("menuitem", { name: "打开文件", exact: true }).click();
+    await expect(page.locator(".document-title")).toContainText(name);
+    return file;
+  }
+
+  await body({ surface, rich, source, prose, banner, cdp, mode, open });
+  if (failures.length) console.error(JSON.stringify(await readinessReport(app, page)));
+  } finally { if (app) { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await app.close().catch(() => {}); app = undefined; } }
+}
+
+await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {
+  await check("source mode: Enter right after a lone CR keeps two line breaks on disk", async () => {
+    const before = "first\rsecond\n", file = await open("lone-cr.md", before);
+    await mode("source");
+    await expect(source.locator(".cm-line")).toHaveText(["first", "second", ""]);
+    await source.click(); await page.keyboard.press(`${mod}+Home`); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Home");
+    await saved(app, file, text => text !== before, () => page.keyboard.press("Enter"));
+    await expect(source.locator(".cm-line")).toHaveText(["first", "", "second", ""]);
+    const bytes = await readFile(file);
+    // Read back by any Markdown tool: CR, CRLF = two breaks, three lines.
+    assert.deepEqual(bytes.toString("latin1").split(/\r\n|\r|\n/), ["first", "", "second", ""], `bytes on disk ${JSON.stringify(bytes.toString("latin1"))}`);
+    assert.equal(bytes.toString("latin1"), "first\r\r\nsecond\n");
+  });
+
+  await check("source mode IME commit over a selection, then rich mode renders the committed text", async () => {
+    const before = "hello world wonderful\n", after = "你 world wonderful\n", file = await open("ime.md", before);
+    await mode("source");
+    await expect(source.locator(".cm-line").first()).toHaveText("hello world wonderful");
+    await source.click(); await page.keyboard.press(`${mod}+Home`);
+    for (let index = 0; index < 5; index++) await page.keyboard.press("Shift+ArrowRight");
+    assert.equal(await page.evaluate(() => getSelection().toString()), "hello");
+    await cdp.send("Input.imeSetComposition", { text: "n", selectionStart: 1, selectionEnd: 1 });
+    await cdp.send("Input.imeSetComposition", { text: "ni", selectionStart: 2, selectionEnd: 2 });
+    await expect(source.locator(".cm-line").first()).toHaveText("ni world wonderful");
+    assert.equal(await readFile(file, "utf8"), before, "marked text is not saved");
+    await saved(app, file, after, () => cdp.send("Input.insertText", { text: "你" }));
+    await mode("rich");
+    await expect(prose).toHaveText(["你 world wonderful"]);
+    assert.equal(await readFile(file, "utf8"), after);
+  });
+
+  await check("rich mode: Code Block from the menu fences only the selected word", async () => {
+    const before = "# Fence\n\nalpha beta gamma\n\nSecond paragraph stays prose.\n", file = await open("code-block.md", before);
+    await mode("rich");
+    const paragraph = rich.locator(":scope > p", { hasText: "alpha beta gamma" }); await expect(paragraph).toBeVisible();
+    const box = await paragraph.evaluate(element => {
+      const node = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode(), range = document.createRange(), start = node.data.indexOf("beta");
+      range.setStart(node, start); range.setEnd(node, start + 4);
+      const { left, top, width, height } = range.getBoundingClientRect(); return { x: left + width / 2, y: top + height / 2 };
+    });
+    await page.mouse.dblclick(box.x, box.y);
+    await expect.poll(() => page.evaluate(() => getSelection().toString().trim())).toBe("beta");
+    // A double click may take the following space; the command is for the word alone.
+    if (await page.evaluate(() => getSelection().toString()) !== "beta") await page.keyboard.press("Shift+ArrowLeft");
+    assert.equal(await page.evaluate(() => getSelection().toString()), "beta");
+    const opener = page.locator(".menu-bar").getByRole("button", { name: "段落", exact: true });
+    await opener.press("Enter"); await expect(opener).toHaveAttribute("aria-expanded", "true");
+    const item = page.locator(".menu-bar-panel").getByRole("menuitem", { name: "代码块", exact: true });
+    await expect(item).toBeEnabled();
+    const disk = await saved(app, file, text => text !== before, () => item.press("Enter"));
+    assert.equal(disk, "# Fence\n\nalpha \n```\nbeta\n```\n gamma\n\nSecond paragraph stays prose.\n");
+    await expect(rich.locator(".fence-body:visible")).toHaveCount(1);
+    await expect(rich.locator(".fence-body:visible")).toHaveText("beta");
+    await expect(prose).toHaveText([/^alpha\s*$/, /^\s*gamma$/, "Second paragraph stays prose."]);
+    await expect(rich.locator(":scope > h1")).toHaveText("Fence");
+  });
+
+});
+
+await session(profile, async ({ rich, banner }) => {
+  await check("restored conflict: saving a copy ends the conflict and the next edit autosaves", async () => {
+    await expect(banner).toContainText("文件在磁盘上已改变");
+    await expect(rich).toContainText("Unsaved draft line.");
+    await app.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, copyFile);
+    await saved(app, copyFile, draft, () => banner.getByRole("button", { name: "另存副本", exact: true }).click());
+    await expect(banner).toHaveCount(0);
+    await expect(page.locator(".document-title")).toContainText("conflict-copy.md");
+    const paragraph = rich.locator("p", { hasText: "Unsaved draft line." });
+    await paragraph.click(); await page.keyboard.press("End");
+    const next = draft.replace("line.", "line. Later edit");
+    await saved(app, copyFile, next, () => page.keyboard.type(" Later edit"));
+    await expect(banner).toHaveCount(0);
+    assert.equal(await page.getByRole("alert").filter({ hasText: "磁盘冲突尚未解决" }).count(), 0);
+    assert.equal(await readFile(conflictFile, "utf8"), external, "the other program's version stays untouched");
+  });
+
+});
+
+await check("no renderer errors", async () => assert.deepEqual(errors, []));
+assert.deepEqual(failures, [], "failed cases");
+console.log("editing-regressions-desktop: ok");

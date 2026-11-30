@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { access, lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import { constants, watch } from "node:fs";
 import path from "node:path";
@@ -50,6 +51,23 @@ async function stateFiles(root, appData) {
   return writable ? [inside, outside] : [outside, inside];
 }
 
+// A read-only vault that never held glass has no app data store yet: the service opens one on its
+// first glass write, under the vault id the registry remembers for the folder. Remembering an id
+// now gives the switches that same place, so Glass can be turned on before anything was written.
+async function reserveStore(root, appData) {
+  if (!(await directory(root))) return null;
+  const file = path.join(appData, "glass-vaults", "roots.json");
+  const canonical = await realpath(root).catch(() => root);
+  let registry = null;
+  try { registry = JSON.parse(await readFile(file, "utf8")); } catch { registry = null; }
+  if (!registry || typeof registry !== "object" || Array.isArray(registry)) registry = {};
+  const vaultId = vaultIdOf(registry[canonical]?.vaultId) ?? randomUUID();
+  registry[canonical] = { vaultId, mode: "outside", updatedAt: new Date().toISOString() };
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await atomicWrite(file, `${JSON.stringify(registry, null, 2)}\n`);
+  return path.join(appData, "glass-vaults", vaultId, "glass", "vault.json");
+}
+
 // One vault file: the overlay switch, the "never online" switch and the shared layer for this vault.
 export async function readGlassSettings(root, { appData } = {}) {
   for (const file of await stateFiles(root, appData)) {
@@ -82,8 +100,13 @@ async function saveGlassSettings(root, patch, { appData } = {}) {
   };
   // A read-only vault refuses the vault copy; the app data store is the writable one there.
   let refusal = null;
-  for (const file of await stateFiles(root, appData)) {
+  const files = await stateFiles(root, appData);
+  const places = files.map(file => () => file);
+  if (appData && files.length === 1) places.push(() => reserveStore(root, appData));
+  for (const place of places) {
     try {
+      const file = await place();
+      if (!file) continue;
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       await atomicWrite(file, `${JSON.stringify(next)}\n`);
       return next;
