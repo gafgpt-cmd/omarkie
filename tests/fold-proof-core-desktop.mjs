@@ -134,14 +134,22 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
     const [from, y] = await centre("key"), [brief] = await centre("brief"), [full] = await centre("full");
     await page.mouse.move(from, y);
     await page.mouse.down();
-    await page.mouse.move((from + brief) / 2, y, { steps: 6 });
-    const mid = await moving(page);
-    measure("scrub_words_moving", mid.moved); measure("scrub_words_dissolving", mid.faded);
-    // glass-fold-magic §1: between two stops words dissolve and survivors glide; reduced motion moves nothing.
-    if (variant.reducedMotion) assert.equal(mid.moved, 0, "no word is displaced mid-scrub under reduced motion");
-    else assert.ok(mid.moved > 0 && mid.faded > 0, `mid-scrub the page is between the two stops: ${JSON.stringify(mid)}`);
-    await page.mouse.move(full, y, { steps: 10 });
-    await page.mouse.up();
+    try {
+      await page.mouse.move((from + brief) / 2, y, { steps: 6 });
+      // The engine may need three frames to lay out both ends of a new segment before painting it.
+      if (!variant.reducedMotion) {
+        await expect.poll(async () => {
+          const { moved, faded } = await moving(page);
+          return moved > 0 && faded > 0;
+        }, { message: "mid-scrub words glide and dissolve between the two stops" }).toBe(true);
+      }
+      const mid = await moving(page);
+      measure("scrub_words_moving", mid.moved); measure("scrub_words_dissolving", mid.faded);
+      if (variant.reducedMotion) assert.equal(mid.moved, 0, "no word is displaced mid-scrub under reduced motion");
+      await page.mouse.move(full, y, { steps: 10 });
+    } finally {
+      await page.mouse.up();
+    }
     await expect(view(page)).toHaveAttribute("data-stop", "full");
     await expect(track(page)).toHaveAttribute("aria-valuenow", "1");
     await settle(page);
@@ -155,20 +163,27 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
   const atKey = byLine(at.key), atBrief = byLine(at.brief), only = { ...atKey, [probe]: atBrief[probe] };
   // The probe paragraph must differ between Key and Brief, or "only this paragraph changed" proves nothing.
   assert.notEqual(atKey[probe], atBrief[probe], "fixture paragraph differs between Key and Brief");
-  const over = async line => { const box = await unit(page, line).boundingBox(); return [box.x + 100, box.y + 10]; };
+  const over = async line => {
+    const paragraph = unit(page, line);
+    await paragraph.scrollIntoViewIfNeeded();
+    const box = await paragraph.boundingBox(), point = [box.x + Math.min(100, box.width / 2), box.y + Math.min(10, box.height / 2)];
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".fold-unit")?.dataset.line, point);
+    assert.equal(hit, String(line), "the gesture lands on the exposed paragraph");
+    return point;
+  };
+  const controlScroll = async delta => {
+    await page.keyboard.down("Control");
+    try { await page.mouse.wheel(0, delta); } finally { await page.keyboard.up("Control"); }
+  };
   await check("Ctrl+scroll on one paragraph folds only that paragraph", async () => {
     await page.mouse.move(...await over(probe));
-    await page.keyboard.down("Control");
-    await page.mouse.wheel(0, -120);
-    await page.keyboard.up("Control");
+    await controlScroll(-120);
     // glass-fold-magic §1: "`Ctrl`+scroll on one paragraph"; zooming in shows more of that paragraph, like a map.
     await expect.poll(() => lineTexts(page)).toEqual(only);
     // ...and the page's own level did not move.
     await expect(view(page)).toHaveAttribute("data-stop", "key");
     await expect(track(page)).toHaveAttribute("aria-valuenow", "3");
-    await page.keyboard.down("Control");
-    await page.mouse.wheel(0, 120);
-    await page.keyboard.up("Control");
+    await controlScroll(120);
     await expect.poll(() => lineTexts(page)).toEqual(atKey);
   });
   const session = await page.context().newCDPSession(page);
@@ -198,9 +213,7 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
     await pinch(...margin, 0.5);
     await expect(view(page)).toHaveAttribute("data-stop", "key");
     await page.mouse.move(...margin);
-    await page.keyboard.down("Control");
-    await page.mouse.wheel(0, 120);
-    await page.keyboard.up("Control");
+    await controlScroll(120);
     // Ctrl+scroll away from any paragraph is the same whole-page gesture.
     await expect(view(page)).toHaveAttribute("data-stop", "takeaway");
   });

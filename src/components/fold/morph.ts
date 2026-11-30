@@ -308,14 +308,17 @@ export class FoldEngine {
     return crossing;
   }
 
-  private pieces(units: FoldUnitView[]) {
+  private pieces(units: FoldUnitView[], scrubbing = false) {
     const elements: HTMLElement[] = [];
-    // Few long paragraphs can contain thousands of words while staying below the unit cutoff.
-    // Bound the actual FLIP targets as well; both layouts use these same source units.
-    const words = this.wordMorph && units.reduce((count, unit) => count + (unit.kind === "words" ? unit.tokens.length : 1), 0) <= WORD_MORPH_LIMIT;
+    let wordsLeft = this.wordMorph ? WORD_MORPH_LIMIT : 0;
+    if (!scrubbing && wordsLeft && units.reduce((count, unit) => count + (unit.kind === "words" ? unit.tokens.length : 1), 0) > wordsLeft) wordsLeft = 0;
     for (const unit of units) {
+      // During scrub, one dense block must not turn off interpolation for all the smaller blocks on screen.
+      // Charge the same tokens at both endpoints, including in units currently hidden.
+      const count = unit.kind === "words" ? unit.tokens.length : 0, useWords = count > 0 && count <= wordsLeft;
+      if (useWords) wordsLeft -= count;
       if (unit.root.classList.contains("fold-off")) continue;
-      if (unit.kind === "words" && words) {
+      if (unit.kind === "words" && useWords) {
         for (const token of unit.tokens) { if (!token.classList.contains("fold-off")) elements.push(token); }
         if (this.peek && unit.root.contains(this.peek)) elements.push(this.peek);
         elements.push(...unit.root.querySelectorAll<HTMLElement>(".fold-rider"));
@@ -407,13 +410,13 @@ export class FoldEngine {
     const target = nearestStop(this.value, STOPS.length);
     this.land();
     if (!this.segment || this.cutting) { this.switchTo(target); return target; }
-    const near = this.near(), before = this.measure(this.pieces(near));
+    const near = this.near(), before = this.measure(this.pieces(near, true));
     const anchor = this.anchor(near, () => this.stop, () => target), anchorTop = anchor?.root.getBoundingClientRect().top;
     this.endSegment();
     this.stop = target; this.value = target;
     const origins = this.commit(target);
     this.hold(anchor, anchorTop);
-    this.glide(before, this.pieces(near), origins);
+    this.glide(before, this.pieces(near, true), origins);
     return target;
   }
 
@@ -452,7 +455,7 @@ export class FoldEngine {
 
   private prepare(from: number, to: number): Segment {
     const near = this.near(), anchor = this.anchor(near, () => from, () => to);
-    const pieces = this.pieces(near), before = this.measure(pieces), anchorTop = anchor?.root.getBoundingClientRect().top ?? 0;
+    const pieces = this.pieces(near, true), before = this.measure(pieces), anchorTop = anchor?.root.getBoundingClientRect().top ?? 0;
     for (const unit of near) applyStop(unit, to);
     const offset = anchor ? anchor.root.getBoundingClientRect().top - anchorTop : 0;
     const moves: Move[] = [], fades: HTMLElement[] = [];
