@@ -72,6 +72,12 @@ async function run(language, steps) {
       },
       async pickMapa() {
         const picker = page.getByRole("dialog", { name: language === "es" ? "Tablero Canvas" : "Canvas board", exact: true });
+        const name = picker.getByRole("textbox", { name: L("New board name"), exact: true });
+        await expect(name).toBeFocused();
+        assert.deepEqual(await name.evaluate(input => {
+          const style = getComputedStyle(input);
+          return [style.outlineStyle, style.outlineWidth, style.fontFamily === getComputedStyle(document.documentElement).fontFamily];
+        }), ["solid", "2px", true], "D17/D18/GS14: Canvas name uses the theme focus ring and font");
         await expect(picker).toBeVisible();
         await picker.getByRole("button", { name: /^Mapa/ }).click();
         await expect(ui.dialog).toBeVisible();
@@ -94,11 +100,15 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
   await expect(node("link1")).toContainText("https://example.invalid/guia");
   await expect(node("text1").locator("strong")).toHaveText("Repaso");
+  async function labelClearsHeader() {
+    await expect.poll(() => dialog.locator(".canvas-group-label").evaluate(label => {
+      const box = label.getBoundingClientRect();
+      return label.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }), { message: "D22: the Canvas group title is visible and not covered by the header" }).toBe(true);
+  }
+  await labelClearsHeader();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
-  await expect.poll(async () => dialog.evaluate(root => {
-    const frame = root.querySelector(".canvas-flow").getBoundingClientRect(), label = root.querySelector(".canvas-group-label").getBoundingClientRect();
-    return label.top >= frame.top && label.bottom <= frame.bottom && label.left >= frame.left && label.right <= frame.right;
-  })).toBe(true);
+  await labelClearsHeader();
   const scroll = node("text1").locator(".canvas-markdown");
   await scroll.focus();
   await page.keyboard.press("End");

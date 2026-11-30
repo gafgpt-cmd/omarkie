@@ -164,6 +164,7 @@ try {
 
   await resize(720);
   await expect(look).toBeVisible(); await expect(rail).toBeHidden();
+  await button(look, "Layers").click();
   await expect(confidence("Solid", look)).toBeVisible();
   await tutor.press("Enter"); await expect(panel).toBeVisible(); await screenshot("720-tutor");
   await toggleSidebar.press("Enter"); await expect(rail).toBeVisible(); await expect(panel).toHaveCount(0);

@@ -131,6 +131,7 @@ try {
   await expect(tab(one)).toBeVisible();
   await resize(720);
   await expect(sheets).toBeHidden();
+  await sheetChips.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(sheetChips.getByRole("button", { name: "Notes", pressed: true, exact: true })).toBeVisible();
   const [chips, pageBox] = await Promise.all([sheetChips.boundingBox(), rich.boundingBox()]);
   assert.ok(chips.y + chips.height <= pageBox.y && chips.width > 600);

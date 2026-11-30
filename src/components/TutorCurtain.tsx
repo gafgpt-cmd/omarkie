@@ -5,7 +5,7 @@ import type { ReadingTarget } from "../../shared/reading-store.ts";
 import { host } from "../host";
 import { t } from "../i18n";
 import type { Preferences } from "../preferences";
-import { PayloadNotice, payloadConnection, renderPayload, validPayloadSource } from "./payload-controls";
+import { PayloadNotice, payloadConnection, renderPayload, renderPayloadInline, validPayloadSource } from "./payload-controls";
 import type { LiveTutor } from "./tutor-live";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import "./payload.css";
@@ -38,6 +38,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   const busy = payloadBusy || live?.status === "queued" || live?.status === "seen" || live?.status === "working";
   const canSend = localRoute || !!connection;
   const validSource = useMemo(() => validPayloadSource(source), [source]);
+  const sourcePreview = useMemo(() => anchor ? { quote: renderPayloadInline(anchor.quote), text: renderPayload(source) } : null, [anchor, source]);
   const answer = useMemo(() => reply ? renderPayload(reply.body) : "", [reply]);
   useLayoutEffect(() => {
     active.current = true; panel.current?.focus();
@@ -91,7 +92,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
         <p>{live?.owner ? t("Connected: {{agent}}", { agent: live.owner }) : t("Queue a question, then run")} {!live?.owner && <code>omarkie-axi poll --wait</code>}</p>
       </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
-      {anchor ? <details className="tutor-source"><summary>{anchor.quote}</summary><p>{source}</p></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
+      {sourcePreview ? <details className="tutor-source"><summary dangerouslySetInnerHTML={{ __html: sourcePreview.quote }} />
+        <div dangerouslySetInnerHTML={{ __html: sourcePreview.text }} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
       {anchor && !validSource && <p className="form-error">{t("Select non-empty text up to 24 KB.")}</p>}
       <div className="study-actions tutor-verbs" role="group" aria-label={t("Tutor actions")}>
         {modes.map(verb => <button type="button" key={verb} aria-pressed={verb === mode} disabled={!anchor || busy} onClick={() => choose(verb)}>{t(tutorLabels[verb])}</button>)}
@@ -114,7 +116,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       {proposals.length > 0 && <p>{t("Drafted on the Proposals sheet. The note is unchanged.")}</p>}
       {(error || writeError || localRoute && live?.problem) && <p role="alert" className="form-error">{error || writeError || live?.problem}</p>}
       {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>
-        <q>{reply.anchor.quote}</q>
+        <q dangerouslySetInnerHTML={{ __html: renderPayloadInline(reply.anchor.quote) }} />
         {reply.text && <p>{reply.text}</p>}
         <div className="payload-result" dangerouslySetInnerHTML={{ __html: answer }} />
         <div className="study-actions">

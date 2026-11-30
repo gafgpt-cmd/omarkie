@@ -47,6 +47,7 @@ for (const [language] of languages) {
   const application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
   try {
     const page = await application.firstWindow();
+    await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
     const rich = page.locator(".document-editor:not([hidden]) .rich-document");
     const button = (root, key, args) => root.getByRole("button", { name: label(key, args), exact: true });
     await expect(page.locator("html")).toHaveAttribute("lang", language);

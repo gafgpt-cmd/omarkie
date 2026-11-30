@@ -15,9 +15,10 @@ const es = JSON.parse(await readFile(new URL("../shared/locales/es/shell.json", 
 const pass = label => console.log("PASS:", label);
 const filler = Array.from({ length: 14 }, (_, index) => `Paragraph ${index + 1} keeps the page long enough to select words near the bottom edge of the window.`).join("\n\n");
 const notes = {
-  "find.md": `# Find\n\nPlain one and Plain two and Plain three.\n\n- [ ] Buy milk\n- [x] Water plants\n\n${filler}\n`,
+  "find.md": `# Find\n\nPlain one and Plain two and Plain three.\n\n- [ ] Buy milk\n- [x] Water plants\n\n$$\nx^2+y^2=z^2\n$$\n\n${filler}\n`,
   "tables.md": "# Table\n\n| Drug | Starting dose | Maximum dose | Monitoring | Notes |\n|---|---|---|---|---|\n| Furosemide | 20 mg | 600 mg | Potassium | Give in the morning so night-time diuresis does not wake the patient |\n| Spironolactone | 12.5 mg | 50 mg | Potassium and creatinine | Hold when potassium rises above five or creatinine keeps climbing |\n",
   "contrast.md": "---\ntitle: Example\n---\n# Contrast\n\n[A reference](https://example.test/reference) and an inline `code sample`.\n\n```js\n// A source comment\nconst total = 3;\nconsole.log(\"sample\");\n```\n",
+  "study.md": "# Study\n\n[toc]\n\n## Review plan\n\nThe **review target** is a worked example.\n",
   "a-very-long-file-name-that-keeps-going-well-past-the-sidebar-width-for-the-tree.md": "# Long\n",
   ...Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`graph-note-${index}-with-a-long-name-that-must-not-cover-its-neighbours.md`, `# Graph note ${index}\n`])),
 };
@@ -102,6 +103,68 @@ test("D1 rich find Enter cycles matches without editing or moving focus", async 
   pass("D1 rich find: Enter ×4 steps 1/3→2/3→3/3→1/3, focus stays in the field, text and file bytes unchanged");
 });
 
+
+test("T5 rich find tabs through Replace before Close", async () => {
+  await page.keyboard.press("Control+f");
+  const bar = page.getByRole("search");
+  const find = bar.getByRole("textbox", { name: t("查找内容") });
+  const replace = bar.getByRole("textbox", { name: t("替换内容") });
+  const close = bar.getByRole("button", { name: t("关闭查找") });
+  await expect(find).toBeFocused();
+  const visited = [];
+  for (let count = 0; count < 12; count++) {
+    await page.keyboard.press("Tab");
+    if (await replace.evaluate(element => document.activeElement === element)) visited.push("replace");
+    if (await close.evaluate(element => document.activeElement === element)) { visited.push("close"); break; }
+  }
+  assert.deepEqual(visited, ["replace", "close"]);
+});
+
+test("T5 Table size Escape returns to the button without changing the table", async () => {
+  await openNote("tables.md");
+  await rich().locator("td").nth(1).click();
+  const trigger = page.locator(".table-tools").getByRole("button", { name: t("Table size"), exact: true });
+  await trigger.press("Enter");
+  const picker = page.getByRole("dialog", { name: t("Table size"), exact: true });
+  await picker.getByRole("spinbutton").press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused({ timeout: 2_000 });
+  await expect(rich().locator("table tr")).toHaveCount(3);
+});
+
+test("T5 generated TOC hides its source marker in Learning", async () => {
+  await openNote("study.md");
+  await page.keyboard.press("Control+Shift+Y");
+  const toc = rich().getByRole("navigation", { name: t("正文目录") });
+  await expect(toc.getByRole("link", { name: "Review plan" })).toBeVisible();
+  await expect(rich().getByText("[toc]", { exact: true })).toBeHidden({ timeout: 2_000 });
+  assert.match(await readFile(path.join(folder, "study.md"), "utf8"), /^\[toc\]$/m);
+});
+
+test("T5 Learning has one Layers title and visibly bordered preview controls", async () => {
+  await page.keyboard.press("Control+Shift+Y");
+  const sidebar = page.locator(".sidebar");
+  await expect(sidebar.locator(".sidebar-switcher")).toHaveText(t("Layers"));
+  const rail = sidebar.getByRole("region", { name: t("Layers") });
+  await expect(rail.getByRole("heading", { name: t("Layers"), exact: true })).toHaveCount(0);
+  for (const name of [t("即时渲染"), t("清理转换文本…")]) {
+    const button = rail.getByRole("button", { name, exact: true });
+    assert.equal(await button.evaluate(element => getComputedStyle(element).borderTopStyle), "solid", name);
+  }
+});
+
+test("T5 Tutor renders markdown emphasis in its source quote", async () => {
+  await openNote("study.md");
+  await page.keyboard.press("Control+Shift+Y");
+  await rich().locator("strong").filter({ hasText: "review target" }).click();
+  await page.getByRole("button", { name: t("Tutor"), exact: true }).click();
+  const tutor = page.getByRole("complementary", { name: t("Tutor"), exact: true });
+  await expect(tutor.locator("summary strong")).toHaveText("review target", { timeout: 2_000 });
+  await tutor.locator("summary").click();
+  await expect(tutor.locator("details p strong")).toHaveText("review target");
+});
+
 test("D17 rich find has the accent focus ring", async () => {
   await page.keyboard.press("Control+f"); await expect(page.locator(".rich-search input").first()).toBeFocused();
   // D17: the find field shows the app's 2 px accent ring, not the UA ring.
@@ -120,6 +183,12 @@ test("D25 task checkboxes expose their item text", async () => {
   await expect(rich().getByRole("checkbox", { name: "Buy milk", exact: true })).toHaveCount(1);
   await expect(rich().getByRole("checkbox", { name: "Water plants", exact: true })).toHaveCount(1);
   pass("D25 task checkboxes carry their item text as accessible name");
+});
+
+test("D25 MathJax exposes the rendered equation by its TeX", async () => {
+  const equation = rich().getByRole("img", { name: "x^2+y^2=z^2", exact: true });
+  await expect(equation).toBeVisible();
+  assert.equal(await equation.evaluate(node => node.tagName.toLowerCase()), "svg");
 });
 
 test("D8 menu items are not covered by quick actions", async () => {
@@ -210,6 +279,23 @@ test("D26 preference action buttons have matching borders", async () => {
   pass("D26 Manage Plugins… and Choose Pandoc… have the 1px button border");
 });
 
+test("D19 theme previews start at the same height in each row", async () => {
+  await page.keyboard.press("Control+,");
+  const grid = page.getByRole("group", { name: t("内置主题"), exact: true });
+  await expect(grid).toBeVisible();
+  const rows = await grid.evaluate(group => {
+    const rows = new Map();
+    for (const card of group.querySelectorAll("button")) {
+      const row = Math.round(card.getBoundingClientRect().top);
+      if (!rows.has(row)) rows.set(row, []);
+      rows.get(row).push(card.querySelector(".theme-preview").getBoundingClientRect().top);
+    }
+    return Array.from(rows.values()).filter(row => row.length > 1);
+  });
+  assert.ok(rows.length > 1, "the real theme grid spans multiple rows");
+  for (const row of rows) assert.ok(Math.max(...row) - Math.min(...row) <= 1, `preview tops: ${row.join(", ")}`);
+});
+
 test("D4 sidebar footer remains clear with Payload and Learning", async () => {
   // D4: quick actions and the sidebar footer never overlap; Payload adds a quick action.
   await page.keyboard.press("Escape"); await expect(page.locator(".utility-dialog")).toHaveCount(0);
@@ -272,26 +358,39 @@ test("D3 D23 selected file tree rows remain readable and bounded", async () => {
   await page.keyboard.press("Control+Shift+2");
 });
 
-test("D11 D15 D24 muted and selected UI text meets contrast", async () => {
-  // D11/D15/D24: --muted reaches 4.5:1 on --paper and --sidebar in every built-in theme; selected quick-open rows and Compare versions too.
+test("D11 D15 muted and selected UI text meets contrast", async () => {
   const report = {};
   for (const id of themes) {
     await theme(id);
     await page.keyboard.press("Control+p"); await expect(page.locator(".quick-open-results button[aria-selected=true]")).toHaveCount(1);
     const ratios = await page.evaluate(() => {
       const probe = background => { const element = document.createElement("div"); element.style.cssText = `color:var(--muted);background:${background}`; element.textContent = "x"; document.body.append(element); const ratio = window.__contrast(element); element.remove(); return ratio; };
-      const compare = document.createElement("div"); compare.className = "utility-dialog"; compare.innerHTML = '<div class="version-pane"><header><span>Disk</span></header><div class="version-lines"><ol><li data-changed><span class="version-number">1</span><span class="version-text">x</span></li></ol></div></div>'; document.body.append(compare);
-      const header = window.__contrast(compare.querySelector("header span")), changed = window.__contrast(compare.querySelector(".version-number")); compare.remove();
-      const small = document.querySelector(".quick-open-results button[aria-selected=true] small");
-      return { paper: probe("var(--paper)"), sidebar: probe("var(--sidebar)"), selected: small ? window.__contrast(small) : null, header, changed };
+      const selected = document.querySelector(".quick-open-results button[aria-selected=true] small");
+      return { paper: probe("var(--paper)"), sidebar: probe("var(--sidebar)"), selected: selected ? window.__contrast(selected) : null };
     });
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+,");
+    const selectedTheme = page.locator(".theme-choice[aria-pressed=true] .theme-choice-note");
+    await expect(selectedTheme).toBeVisible();
+    ratios.themeNote = await selectedTheme.evaluate(note => window.__contrast(note));
     await page.keyboard.press("Escape");
     report[id] = ratios;
     assert.ok(ratios.paper >= 4.5 && ratios.sidebar >= 4.5, `${id} muted ${JSON.stringify(ratios)}`);
-    assert.ok(ratios.selected >= 4.5 && ratios.header >= 4.5 && ratios.changed >= 4.5, `${id} selected rows ${JSON.stringify(ratios)}`);
+    assert.ok(ratios.selected >= 4.5 && ratios.themeNote >= 4.5, `${id} selected rows ${JSON.stringify(ratios)}`);
   }
   console.log("muted contrast", JSON.stringify(report));
-  pass(`D11/D15/D24 --muted ≥4.5:1 on paper and sidebar; selected/compare rows ≥4.5:1 in all ${themes.length} themes`);
+  pass(`D11/D15 muted and selected rows ≥4.5:1 in all ${themes.length} themes`);
+});
+
+test("D24 Compare versions headers and changed-line numbers meet contrast", async () => {
+  await writeFile(path.join(folder, "find.sync-conflict-20200101-000000-OTHER01.md"), "# Find\n\nAn incoming change.\n");
+  await page.locator(".sync-banner").getByRole("button", { name: t("Compare versions"), exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: t("Compare versions"), exact: true });
+  await expect(dialog.getByText("An incoming change.", { exact: true })).toBeVisible();
+  for (const selector of [".version-pane header span", "[data-changed] .version-number"]) {
+    const ratios = await dialog.locator(selector).evaluateAll(nodes => nodes.map(node => window.__contrast(node)));
+    assert.ok(ratios.length >= 2 && ratios.every(ratio => ratio >= 4.5), `${selector}: ${ratios.join(", ")}`);
+  }
 });
 
 test("D11 D25 rendered document tokens meet contrast", async () => {
@@ -377,6 +476,26 @@ test("D21 Clean preview scrolls by keyboard", async () => {
   await expect(cleanScroll).toHaveCount(0);
   pass("D21 quick actions have a landmark; Clean preview scrolls by keyboard");
   await theme("light");
+});
+
+test("T12 compact Learning starts collapsed at 720 × 900", async () => {
+  await resize(720, 900);
+  await page.keyboard.press("Control+Shift+Y");
+  const layers = page.getByRole("group", { name: "Layers", exact: true });
+  const toggle = layers.getByRole("button", { name: "Layers", exact: true });
+  const cards = layers.getByRole("button", { name: "Study cards", exact: true });
+  await expect(toggle).toBeVisible({ timeout: 2_000 });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(cards).toBeHidden();
+  const heading = rich().getByRole("heading", { name: "Find", exact: true });
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  const box = await layers.boundingBox();
+  assert.ok(box.height <= 48, `collapsed controls take ${box.height}px`);
+  await toggle.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(cards).toBeVisible();
+  await toggle.press("Space");
+  await expect(cards).toBeHidden();
 });
 
 test("D10 tables avoid unnecessary word breaks", async () => {

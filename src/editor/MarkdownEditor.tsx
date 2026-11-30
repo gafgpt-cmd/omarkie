@@ -849,15 +849,6 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
               </button>
               <span role="status">{searchStatus}</span>
               {([["caseSensitive", t("区分大小写")], ["wholeWord", t("全词匹配")], ["regex", t("正则表达式")]] as const).map(([key, label]) => <button key={key} aria-label={label} aria-pressed={searchOptions[key]} className={searchOptions[key] ? "search-option-active" : ""} onClick={() => { setSearchOptions(previous => ({ ...previous, [key]: !previous[key] })); setSearchStatus(""); }}>{key === "caseSensitive" ? "Aa" : key === "wholeWord" ? "W" : ".*"}</button>)}
-              <button
-                onClick={() => {
-                  setSearchOpen(false);
-                  rich.current?.restore();
-                }}
-                aria-label={t("关闭查找")}
-              >
-                ×
-              </button>
             </div>
             <div>
               <input
@@ -868,6 +859,15 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
               />
               <button disabled={readOnly} onClick={() => replaceMatch()}>{t("替换")}</button>
               <button disabled={readOnly} onClick={() => replaceMatch(true)}>{t("全部替换")}</button>
+              <button
+                onClick={() => {
+                  setSearchOpen(false);
+                  rich.current?.restore();
+                }}
+                aria-label={t("关闭查找")}
+              >
+                ×
+              </button>
             </div>
           </div>
         )}

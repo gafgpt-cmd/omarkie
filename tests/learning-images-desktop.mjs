@@ -152,6 +152,7 @@ try {
   const plugins = JSON.parse(await readFile(path.join(tmp, "plugin-preferences.json"), "utf8"));
   assert.equal(plugins.learning_mode.enabled, true);
   app = await launch(); page = await app.firstWindow(); observe();
+  await resize(1440);
   await expect(button(page, "Learning mode")).toHaveAttribute("aria-pressed", "true");
   await expect(paragraph(second).getByRole("img", { name: local, exact: true })).toBeVisible();
   await expect(image(local)).toHaveAttribute("data-side", "right");

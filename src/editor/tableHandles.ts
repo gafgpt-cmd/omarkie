@@ -185,7 +185,7 @@ export class TableHandles {
   private closePicker(returnFocus: boolean) {
     if (this.picker.hidden) return;
     this.picker.hidden = true; this.picker.removeAttribute("role"); this.sizeButton.setAttribute("aria-expanded", "false");
-    if (returnFocus && this.cell?.isConnected) this.cell.closest<HTMLElement>("[contenteditable=true]")?.focus({ preventScroll: true });
+    if (returnFocus) this.sizeButton.focus({ preventScroll: true });
   }
   private pick(rows: number, columns: number) {
     rows = Math.max(2, Math.min(tableLimits.rows, rows)); columns = Math.max(1, Math.min(tableLimits.columns, columns));
