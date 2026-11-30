@@ -86,6 +86,18 @@ async function walk(page, t, language) {
   await expect(view(page)).toBeVisible();
   const work = await readWork(page);
   assertWorkBudget({ work: work.events, longTasks: work.longTasks, gesture: `${language} edition keyboard path`, minimum: 0, p95: 16, longest: stableHost() ? 50 : 500 });
+  if (language === "es") {
+    await page.emulateMedia({ forcedColors: "active" });
+    await view(page).focus();
+    await page.keyboard.press("ArrowDown");
+    const card = cards(page).first();
+    await expect(card).toBeFocused();
+    assert.deepEqual(await card.evaluate(node => {
+      const style = getComputedStyle(node);
+      return [style.outlineStyle, style.outlineWidth, style.outlineColor !== style.backgroundColor];
+    }), ["solid", "2px", true], "UiFoldStudy:D16 forced colours leave a visible ring on Edition cards");
+    await page.emulateMedia({ forcedColors: null });
+  }
   await shots(page, t, language);
   await view(page).focus();
   await page.keyboard.press("Escape");

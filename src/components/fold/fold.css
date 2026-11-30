@@ -731,7 +731,11 @@
 .estudio-exam .exam-choices { display: grid; }
 .estudio-exam .exam-choices button { text-align: start; font-size: inherit; padding: 6px 10px; }
 .exam-choices button:hover:not(:disabled), .exam-choices button[data-correct] { border-color: var(--accent); }
-.exam-choices button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.exam-panel:is(.estudio-exam, .fold-patient):focus-visible,
+.exam-panel:is(.estudio-exam, .fold-patient) :is(button, input, textarea, select, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .exam-choices button:disabled { cursor: default; }
 .estudio-exam .exam-source { display: grid; gap: 4px; margin-top: 8px; }
 
@@ -796,7 +800,6 @@
 .exam-panel.fold-patient { display: none; inset-block: clamp(12px, 12dvh, 120px) auto; width: min(650px, calc(100vw - 24px)); max-height: 82dvh; padding: 16px; }
 .exam-panel.fold-patient[open] { display: block; }
 .fold-patient .exam-head { font-size: 15px; }
-.fold-patient .exam-head strong:focus { outline: none; }
 .fold-patient-intro { color: var(--muted); margin: 8px 0 12px; }
 .fold-patient details { margin-block-end: 10px; }
 .fold-patient summary { width: fit-content; cursor: pointer; color: var(--accent); }
@@ -804,7 +807,6 @@
 .fold-patient-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .fold-patient-fields label { display: grid; min-width: 0; gap: 4px; align-content: start; font-weight: 600; }
 .fold-patient textarea { box-sizing: border-box; width: 100%; resize: vertical; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 400; }
-.fold-patient :is(summary, textarea, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .fold-patient-sheet { padding: clamp(12px, 4vw, 24px); border: 1px solid var(--border); border-radius: 8px; font-size: 15px; }
 .fold-patient-sheet h2 { margin: 0 0 14px; font: 650 1.7em/1.2 var(--interface-font); }
 .fold-patient-sheet h3, .fold-patient-sheet p { margin: 0; }

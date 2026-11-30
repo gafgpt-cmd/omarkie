@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
+import axe from "axe-core";
 import electron from "electron";
 import { expect } from "playwright/test";
 import { fold, laidOut, launch, learning, openFold, shooter, theme } from "./fold-desktop.mjs";
@@ -23,6 +24,14 @@ const capture = shooter(evidence, evidence);
 
 const unit = (page, line) => page.locator(`.fold-unit[data-line="${line}"]`);
 const card = (page, t) => page.getByRole("group", { name: t("Why this line?"), exact: true });
+async function noSkippedHeadings(ask) {
+  await ask.page().evaluate(axe.source);
+  const skipped = await ask.evaluate(async node => {
+    const result = await axe.run(document, { runOnly: ["heading-order"] });
+    return result.violations.flatMap(rule => rule.nodes.filter(({ target }) => node.contains(document.querySelector(target[0]))).map(({ target }) => target[0]));
+  });
+  assert.deepEqual(skipped, [], "UiFoldStudy:D18 Ask has no skipped headings");
+}
 const top = locator => locator.evaluate(element => element.getBoundingClientRect().top);
 async function focusUnit(page, line) {
   await unit(page, line).evaluate(element => element.focus({ preventScroll: true }));
@@ -86,6 +95,7 @@ try {
   await expect(ask.locator(".fold-ask-chips")).toContainText(t("Number"));
   await exactQuotes(ask);
   await expect(ask).toContainText(t("Source · line {{line}}", { line: DEFINITION }));
+  await noSkippedHeadings(ask);
   // The default route is local: the card says so and offers no model.
   await expect(ask.locator(".fold-ask-model")).toHaveText(t("This slot folds locally: no model is called. Choose a route in Preferences → Fold."));
   await expect(ask.getByRole("button", { name: /^Ask / })).toHaveCount(0);
@@ -187,6 +197,7 @@ try {
   await expect(ai).toBeFocused();
   await expect(ai.locator("q")).toHaveText([DROPPED]);
   await expect(ai).toContainText(t("Quotes not found in the note were left out: {{number}}.", { number: 1 }));
+  await noSkippedHeadings(ask);
   await exactQuotes(ai);
   await capture(page, "ask-ai-es-light", { reset: false, baseline: false });
   await page.keyboard.press("Escape");

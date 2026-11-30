@@ -7,6 +7,7 @@ import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { fold, learning, openFold, resize, slider, theme } from "./fold-desktop.mjs";
+import { focusRing } from "./fold-hardening-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
 
 const examples = {
@@ -62,7 +63,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     const dialog = page.getByRole("dialog", exact(t("Teach-back")));
     const button = key => dialog.getByRole("button", exact(t(key)));
     const input = dialog.getByRole("textbox", exact(t("Your explanation")));
-    const heading = dialog.getByRole("heading", exact(`${t("Local check")} · ${t("Key")}`));
+    const heading = dialog.getByRole("heading", exact(language === "es" ? "Comprobación local · Clave" : "Local check · Key"));
     const shot = async (appearance, state) => {
       if (evidence) await page.screenshot({ path: path.join(evidence, `${language}-${appearance}-${state}.png`) });
     };
@@ -75,9 +76,11 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
       await expect(memory).toBeVisible();
       await memory.press("Enter");
       await page.getByRole("dialog", exact(t("Memory fold"))).getByRole("button", exact(t("Teach-back"))).press("Enter");
-      await expect(input).toBeFocused();
+      await focusRing(input);
       await expect(dialog.locator("q")).toHaveCount(0);
-      await dialog.getByRole("combobox", exact(t("Topic"))).press("End");
+      const topic = dialog.getByRole("combobox", exact(t("Topic")));
+      await topic.press("End");
+      await focusRing(topic);
       await expect(dialog.getByRole("option", { selected: true })).toHaveText(example.sections[1]);
 
       if (withVoice) {
@@ -102,7 +105,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
 
       if (appearance === "light") await watchWork(page);
       await input.press("Enter");
-      await expect(heading).toBeFocused();
+      await focusRing(heading);
       if (appearance === "light") {
         const { longTasks } = await readWork(page);
         assertWorkBudget({ work: [], longTasks, minimum: 0, gesture: `Teach-back ${language}` });

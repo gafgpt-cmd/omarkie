@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import path from "node:path";
+import axe from "axe-core";
 import { expect } from "playwright/test";
 import { launch, rich, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
@@ -93,6 +94,12 @@ for (const language of ["en", "es"]) {
       await expect(weak.getByRole("link")).toHaveCount(1);
       await expect(weak.getByRole("link")).toContainText(fsrsCue);
       await expect(table.getByRole("cell").filter({ hasNot: page.getByRole("link") })).toHaveCount(0);
+      if (language === "es" && scheme === "light") {
+        await page.evaluate(axe.source);
+        const rules = await sheet.evaluate(async node => (await axe.run(node, { runOnly: ["color-contrast"] })).violations.map(
+          ({ nodes }) => nodes.flatMap(({ target }) => target)).flat());
+        assert.deepEqual(rules, [], "UiFoldStudy:D11 light Course metadata, cells and pager pass AA");
+      }
       const nextPage = sheet.getByRole("region", { name: t("High yield"), exact: true })
         .getByRole("button", { name: t("Next"), exact: true });
       await expect(nextPage).toBeEnabled();
