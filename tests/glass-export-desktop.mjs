@@ -266,3 +266,5 @@ try {
 } finally {
   await app.close();
 }
+
+await import("./axi-glass-import-desktop.mjs");

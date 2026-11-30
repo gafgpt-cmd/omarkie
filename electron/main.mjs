@@ -358,6 +358,17 @@ async function syncGlassNow(folder) {
     throw error;
   } finally { started(); }
 }
+async function importLiveGlassBundle(bundle) {
+  const runtime = glassRuntime;
+  if (!runtime.service) throw runtime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+  const imported = await runtime.service.importBundle(bundle);
+  if (runtime === glassRuntime) {
+    void runtime.sync?.scan("sync").catch(() => {});
+    window?.webContents.send("glass:changed", { note: imported.note, action: "import" });
+  }
+  return imported;
+}
+
 function serveGlassBridge(request, send) {
   if (request?.op === "sync") {
     if (request.action !== "status" && request.action !== "now") return send({ error: "Sync bridge supports status or now." });
@@ -383,6 +394,11 @@ function serveGlassBridge(request, send) {
     glassOcrRegion(payload).then(result => send({ ...result, note: payload.note, region: payload.magnet }), error => send({ error: error.message }));
     return;
   }
+  if (payload.action === "import-bundle") {
+    if (typeof payload.bundle !== "string" || !path.isAbsolute(payload.bundle)) return send({ error: "An absolute Glass bundle path is required." });
+    importLiveGlassBundle(payload.bundle).then(send, error => send({ error: error.message, code: error.code }));
+    return;
+  }
   if (!glassRuntime.service) return send({ error: glassRuntime.error?.message ?? "Glass storage is not open." });
   const folder = glassRuntime.folder;
   Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
@@ -400,7 +416,12 @@ async function bindGlassBridge(folder, root = glassRuntime.root) {
           foldHost().then(host => host.bridge.client(request, send, waitId), error => send({ error: error.message }));
           return;
         }
-        void ready.then(() => serveGlassBridge(request, send));
+        void ready.then(() => {
+          if (request?.action === "import-bundle" && root !== glassRuntime.root) {
+            return send({ error: "The vault changed before Glass could import the bundle." });
+          }
+          serveGlassBridge(request, send);
+        });
       },
       stopWait(waitId, timedOut) { void foldRuntime?.then(host => host.bridge.stopWait(waitId, timedOut)).catch(() => {}); },
       bind() { return {}; }, unbind() { return 0; },
@@ -682,10 +703,7 @@ const handlers = {
     const result = await dialog.showOpenDialog(window, { title: t("导入玻璃导出包"), properties: ["openDirectory"] });
     if (result.canceled) return null;
     await syncGlass();
-    if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
-    const imported = await glassRuntime.service.importBundle(result.filePaths[0]);
-    void glassRuntime.sync?.scan("sync").catch(() => {});
-    window?.webContents.send("glass:changed", { note: imported.note, action: "import" });
+    const imported = await importLiveGlassBundle(result.filePaths[0]);
     return { ...imported, display: imported.note };
   },
   // Whole decks in and out of the study queue. The file is picked here, in a native dialog, so the
