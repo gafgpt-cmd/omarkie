@@ -794,6 +794,7 @@
 .glass-card-chevron { flex: none; transition: transform 130ms ease; }
 [data-folded] .glass-card-chevron { transform: rotate(-90deg); }
 .glass-card-panel {
+  box-sizing: border-box;
   position: absolute;
   top: 0;
   right: calc(100% + 8px);
