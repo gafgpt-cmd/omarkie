@@ -399,6 +399,13 @@ export default function App() {
       const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
       if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
       if (reveal) {
+        if (reveal.audio && scroller) {
+          for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
+            if (audio.getAttribute("src") !== reveal.audio.src) continue;
+            audio.currentTime = reveal.audio.time;
+            break;
+          }
+        }
         const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
         const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
         if (block) {
@@ -420,7 +427,7 @@ export default function App() {
   // Reopen the fold at the same stop, the revealed line back at its y and focused.
   function returnToFold() {
     if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
-    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase };
+    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase, audio: foldReturn.audio };
     setFoldReturn(null);
     if (cleanVisible) setCleanId(null);
     setFoldId(foldReturn.id);
@@ -1202,7 +1209,7 @@ export default function App() {
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
-              reveal={(line, y, estudioCase) => { foldReveal.current = { id: active.id, line, y, estudioCase }; setFoldId(null); }} marks={foldMarks}
+              reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; setFoldId(null); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}

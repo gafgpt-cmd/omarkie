@@ -180,11 +180,6 @@ async function clase(context) {
     // Estudio: a cell of the sheet goes back to the sentence of the transcript it came from.
     const cell = 2, rows = SAID.map((_, index) => rowOf(lecture.first(index)));
     const pane = await writeSheet(context, copy.write, rows);
-    await page.evaluate(() => {
-      // Every seek of any audio element from here on (media events do not bubble; they are seen while capturing).
-      window.__proofJumps = [];
-      document.addEventListener("seeked", event => window.__proofJumps.push(event.target.currentTime), true);
-    });
     await tabToCell(page, rows[cell].label);
     await page.keyboard.press("Enter");
     const evidence = pane.locator(".fold-estudio-evidence");
@@ -193,6 +188,7 @@ async function clase(context) {
       await expect(evidence.locator("q")).toHaveText(lecture.first(cell));
       await expect(evidence.getByRole("button")).toContainText(copy.source(lecture.lineOf(cell)));
       assert.equal(await evidence.getAttribute("aria-label"), copy.evidence);
+      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.05);
       // Return to source: Shift+Enter opens the note on that stamped paragraph, flashed and on screen.
       await page.keyboard.press("Shift+Enter");
       await expect(view(page)).toHaveCount(0);
@@ -202,18 +198,17 @@ async function clase(context) {
       await expect(page.getByRole("button", { name: copy.back, exact: true })).toBeVisible();
     });
     await gate("estudio-cell-audio", async () => {
-      // glass-fold-magic "Clase plegada": "every Estudio cell jumps to that second of audio". Opening the cell and going
-      // to its source must leave the lecture at the second of the cell's sentence.
-      const jumps = await page.evaluate(() => window.__proofJumps), positions = await page.locator("audio").evaluateAll(list => list.map(audio => audio.currentTime));
-      measure("estudio-cell-audio", "seeks", jumps.length);
+      const audio = rich(page).locator("audio");
+      await expect(audio).toHaveCount(1);
+      await expect.poll(async () => Math.abs(await audio.evaluate(element => element.currentTime) - SAID[cell])).toBeLessThanOrEqual(0.05);
       measure("estudio-cell-audio", "expected", SAID[cell], "s");
-      measure("estudio-cell-audio", "audio-position", positions.length ? positions.map(time => time.toFixed(2)).join("/") : "none", "s");
-      assert.ok([...jumps, ...positions].some(time => Math.abs(time - SAID[cell]) <= 0.25), `no audio at ${SAID[cell]} s: seeks ${JSON.stringify(jumps)}, positions ${JSON.stringify(positions)}`);
+      measure("estudio-cell-audio", "source-position", await audio.evaluate(element => element.currentTime), "s");
     });
     await gate("estudio-back", async () => {
       // Esc returns to the sheet, with the keys still in the fold.
       await page.keyboard.press("Escape");
       await expect(view(page)).toHaveAttribute("data-stop", "estudio");
+      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.05);
       assert.ok(await focusInFold(page), "focus is outside the fold after coming back");
     });
   }));
