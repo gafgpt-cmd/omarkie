@@ -67,7 +67,7 @@ interface Lens { unit: FoldUnitView; x: number; y: number }
 interface Pick { unit: WordUnit; quote: string; x: number; y: number }
 interface Deck { marks: readonly FoldMark[]; label: string; chip: HTMLElement; x: number; y: number }
 interface Grip { unit: FoldUnitView; top: number; left: number }
-interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[] }
+interface Menu { from: HTMLElement; payload: FoldPayload; x: number; y: number; targets: FoldTarget[] }
 type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
@@ -856,24 +856,24 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return foldPayload({ note, title, stop: at, by: "author", line: unit.unit.line, endLine: unit.unit.endLine, headings: unit.unit.headings,
       text: entry.stops[at] || entry.stops.full, quote: entry.stops.full });
   }
-  async function send(unit: FoldUnitView, target: FoldTarget, payload = payloadOf(unit)) {
+  async function send(from: HTMLElement, target: FoldTarget, payload: FoldPayload) {
     const api = out();
     if (!api) return;
     try {
       const sent = await api.send(payload, target);
       const undo = sent.undo && (async () => { try { await sent.undo!(); } catch (error) { setNotice({ message: failure(error), error: true }); } });
-      const show = sent.line === undefined ? undefined : () => reveal(sent.line!, unit.root.isConnected ? unit.root.getBoundingClientRect().top : 0);
-      setNotice({ message: sent.message, undo, show, from: unit.root });
+      const show = sent.line === undefined ? undefined : () => reveal(sent.line!, from.isConnected ? from.getBoundingClientRect().top : 0);
+      setNotice({ message: sent.message, undo, show, from });
     } catch (error) { setNotice({ message: failure(error), error: true }); }
   }
-  function openMenu(unit: FoldUnitView) {
-    const rect = unit.root.getBoundingClientRect(), box = section.current!.getBoundingClientRect();
-    setMenu({ unit, x: Math.round(Math.max(8, Math.min(rect.left - box.left, box.width - 268))), y: Math.round(rect.bottom - box.top + 4), targets: out()?.targets() ?? [] });
+  function openMenu(from: HTMLElement, payload: FoldPayload) {
+    const rect = from.getBoundingClientRect(), box = section.current!.getBoundingClientRect();
+    setMenu({ from, payload, x: Math.round(Math.max(8, Math.min(rect.left - box.left, box.width - 268))), y: Math.round(rect.bottom - box.top + 4), targets: out()?.targets() ?? [] });
   }
   function closeMenu() {
     const open = menu;
     setMenu(null);
-    if (open?.unit.root.isConnected) open.unit.root.focus({ preventScroll: true });
+    if (open?.from.isConnected) open.from.focus({ preventScroll: true });
   }
   function dismissNotice(notice: FoldNotice) {
     const root = section.current, from = notice.from;
@@ -884,9 +884,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       : root?.querySelector<HTMLElement>(".fold-estudio-pane") ?? article.current;
     target?.focus({ preventScroll: true });
   }
-  function copyLine(unit: FoldUnitView) {
+  function copyLine(payload: FoldPayload) {
     // execCommand fires copy at the selection, or at the body when there is none; the document sees it either way.
-    const payload = payloadOf(unit);
     const write = (event: ClipboardEvent) => { if (event.clipboardData) { writeFoldTransfer(event.clipboardData, payload); event.preventDefault(); } };
     document.addEventListener("copy", write, true);
     const copied = document.execCommand("copy");
@@ -934,7 +933,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     event.preventDefault(); event.stopPropagation();
     const payload = readFoldTransfer(event.dataTransfer);
     dragEnd();
-    if (payload) void send(source, target, payload);
+    if (payload) void send(source.root, target, payload);
   });
   useEffect(() => {
     const over = (event: DragEvent) => zoneOver(event), drop = (event: DragEvent) => zoneDrop(event);
@@ -962,7 +961,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       if (!source) return;
       event.preventDefault(); event.stopPropagation();
       dragEnd();
-      if (page && payload) void send(source, page, payload);
+      if (page && payload) void send(source.root, page, payload);
       else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
     }}
     onCopy={event => {
@@ -1004,7 +1003,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if (key === "[") pick(estudioShown ? localLast : Math.max(0, index - 1));
     else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), index + 1));
     else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
-    else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit);
+    else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit.root, payloadOf(unit));
     else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic,input')) moveFocus(key === "ArrowDown" ? 1 : -1);
     else handled = false;
     if (handled) { event.preventDefault(); event.stopPropagation(); }
@@ -1028,6 +1027,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         dragStart(event, unit, foldPayload({ note, title, stop: "estudio", by: "model", line: source.line,
           endLine: unit.unit.endLine, headings: [...source.headings], text, quote }));
       }}
+      sendSource={(button, source, text, quote) => {
+        const unit = engine.current?.units[source.unit];
+        if (unit) openMenu(button, foldPayload({ note, title, stop: "estudio", by: "model", line: source.line,
+          endLine: unit.unit.endLine, headings: [...source.headings], text, quote }));
+      }}
       resumeCase={caseResume.current} source={start.focus && !start.estudioCase ? start : undefined}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
@@ -1038,7 +1042,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       <article ref={article} className="rich-document fold-document" tabIndex={0} aria-label={t("Fold view")} data-marks={shown.length ? "" : undefined} />
       {grip && grip.unit.root.isConnected && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
-        onDragStart={event => dragStart(event, grip.unit)} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
+        onDragStart={event => dragStart(event, grip.unit)} onClick={() => openMenu(grip.unit.root, payloadOf(grip.unit))}><GripVertical size={14} aria-hidden="true" /></button>}
       {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
         uncarded={feed.uncarded} makeCards={feed.makeCards}
         personal={{ weak: personal.spots.length, doubts: personal.doubts.length, study: () => pick(STOPS.length) }} />, strip)}
@@ -1055,8 +1059,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {cut && index > 0 && !topicShown && !estudioShown && <CompareSlider overlay value={cutValue} direction="horizontal" before={t("Full")} after={level}
       label={t("Divider between Full and {{level}}", { level })} valueText={value => t("{{percent}}% shows Full", { percent: value })}
       onChange={moveCut} onCommit={moveCut} />}
-    {menu && <FoldSendMenu x={menu.x} y={menu.y} targets={menu.targets} close={closeMenu} copy={() => copyLine(menu.unit)}
-      pick={target => { const unit = menu.unit; closeMenu(); void send(unit, target); }} />}
+    {menu && <FoldSendMenu x={menu.x} y={menu.y} targets={menu.targets} close={closeMenu} copy={() => copyLine(menu.payload)}
+      pick={target => { closeMenu(); void send(menu.from, target, menu.payload); }} />}
     {notice && <FoldSentNote notice={notice} dismiss={() => dismissNotice(notice)} />}
     {picking && <div className="fold-pick" role="group" aria-label={t("选区操作")} style={{ left: picking.x, top: picking.y }}>
       <div role="group" aria-label={t("高亮")}>{COLOURS.map(colour => {

@@ -102,6 +102,7 @@ interface EvidenceControls {
   checks: ReadonlyMap<string, SheetVerificationCell> | undefined;
   seekSource(line: number): void;
   dragSource(event: DragEvent<HTMLButtonElement>, source: Source, text: string, quote: string): void;
+  sendSource(button: HTMLButtonElement, source: Source, text: string, quote: string): void;
 }
 const Controls = createContext<EvidenceControls | null>(null);
 
@@ -140,7 +141,7 @@ function PublishedSources({ cells }: { cells: readonly SheetVerificationCell[] }
 function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; run?: EstudioCaseRun; children: ReactNode;
 }) {
-  const { opened, setOpened, projection, reveal, weak, checks, seekSource, dragSource } = useContext(Controls)!;
+  const { opened, setOpened, projection, reveal, weak, checks, seekSource, dragSource, sendSource } = useContext(Controls)!;
   const check = checks?.get(id);
   const forgot = evidence.some(entry => isWeak(weak, entry));
   const open = opened === id;
@@ -150,6 +151,11 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   function show(line: number) {
     if (trigger.current) reveal(line, trigger.current.getBoundingClientRect().top, id, run);
   }
+  function excerpt(button: HTMLButtonElement) {
+    const copy = button.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".fold-estudio-stars,.fold-estudio-weak,.fold-estudio-marks").forEach(node => node.remove());
+    return copy.textContent ?? "";
+  }
   return <div className="fold-estudio-fact" onKeyDown={event => {
     if (event.key === "Escape" && open) { event.stopPropagation(); event.preventDefault(); setOpened(null); trigger.current?.focus(); }
     else if (event.key === "Enter" && event.shiftKey && event.target === trigger.current) {
@@ -158,12 +164,16 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   }}>
     <button ref={trigger} type="button" className="fold-estudio-trigger" data-fact={id}
       data-source-line={first && projection.sources.get(first)?.line} aria-label={label} aria-expanded={open}
+      aria-keyshortcuts={first ? "D" : undefined}
       draggable={!!first} onDragStart={event => {
         const source = first && projection.sources.get(first);
         if (!source) { event.preventDefault(); return; }
-        const copy = event.currentTarget.cloneNode(true) as HTMLElement;
-        copy.querySelectorAll(".fold-estudio-stars,.fold-estudio-weak,.fold-estudio-marks").forEach(node => node.remove());
-        dragSource(event, source, copy.textContent ?? "", evidence.map(entry => entry.quote).join("\n"));
+        dragSource(event, source, excerpt(event.currentTarget), evidence.map(entry => entry.quote).join("\n"));
+      }} onKeyDown={event => {
+        if (!first || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+        if (!["d", "D", "ContextMenu"].includes(event.key) && !(event.key === "F10" && event.shiftKey)) return;
+        event.preventDefault(); event.stopPropagation();
+        sendSource(event.currentTarget, projection.sources.get(first)!, excerpt(event.currentTarget), evidence.map(entry => entry.quote).join("\n"));
       }}
       aria-description={label && check ? t(check.supported ? "AI reports support" : "Unverified") : undefined}
       title={`${evidence.map(entry => entry.quote).join("\n")} · Enter · ⇧↵`} onClick={() => {
@@ -266,7 +276,7 @@ function Flow({ flow, index, available, run, update }: {
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
   openFull(mark?: FoldMark): void; reveal(line: number, y: number, resume: EstudioCaseResume): void; resumeCase?: EstudioCaseResume;
   source?: { line: number };
@@ -274,7 +284,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   reason: string;
   // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
   personal: Personal;
-  seekSource: EvidenceControls["seekSource"]; dragSource: EvidenceControls["dragSource"];
+  seekSource: EvidenceControls["seekSource"]; dragSource: EvidenceControls["dragSource"]; sendSource: EvidenceControls["sendSource"];
 }) {
   const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
   const [caseRun, setCaseRun] = useState(resumeCase?.run ?? null);
@@ -405,7 +415,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
-      <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource }}>
+      <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource, sendSource }}>
         {record && <div className="fold-estudio-badge">{sheet
           ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓",
             checked: sheet.checks.lines, total: sheet.checks.lines + sheet.checks.dropped.length })
