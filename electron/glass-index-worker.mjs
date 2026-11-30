@@ -5,8 +5,9 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { studySections } from "../shared/study-sections.mjs";
 import { cockpitCards, parseStudyText } from "../shared/srs-core.mjs";
+import { conceptDefinitions, conceptKey, conceptMentions, unspacedTerm } from "../shared/concepts.mjs";
 
-const schemaVersion = 3;
+const schemaVersion = 4;
 let db = null;
 
 const schema = `
@@ -49,6 +50,12 @@ CREATE TABLE IF NOT EXISTS search_docs (
   UNIQUE(kind, item_id)
 );
 CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);
+CREATE TABLE IF NOT EXISTS concepts (
+  key TEXT NOT NULL, term TEXT NOT NULL, path TEXT NOT NULL,
+  element TEXT NOT NULL, line INTEGER NOT NULL, definition TEXT NOT NULL,
+  PRIMARY KEY(key, path, element)
+);
+CREATE INDEX IF NOT EXISTS concepts_path ON concepts(path);
 CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
   title, body, tokenize = 'unicode61 remove_diacritics 2'
 );
@@ -59,7 +66,7 @@ function open(dbPath) {
   db = new DatabaseSync(dbPath);
   const version = db.prepare("PRAGMA user_version").get()?.user_version ?? 0;
   if (version !== schemaVersion) {
-    for (const table of ["search_fts", "search_docs", "magnets", "notes", "files", "study_sections"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
+    for (const table of ["concepts", "search_fts", "search_docs", "magnets", "notes", "files", "study_sections"]) db.exec(`DROP TABLE IF EXISTS ${table}`);
     db.exec(schema);
     db.exec(`PRAGMA user_version = ${schemaVersion}`);
   } else db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; CREATE INDEX IF NOT EXISTS files_note ON files(note_id); CREATE INDEX IF NOT EXISTS files_kind ON files(kind); CREATE INDEX IF NOT EXISTS notes_path ON notes(path); CREATE INDEX IF NOT EXISTS magnets_note ON magnets(note_id); CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);");
@@ -84,11 +91,16 @@ function indexFiles(files) {
     const putSections = db.prepare("INSERT OR REPLACE INTO study_sections(path, sections) VALUES (?, ?)");
     const insertSearch = db.prepare("INSERT INTO search_fts(rowid, title, body) VALUES (?, ?, ?)");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
+    const removeConcepts = db.prepare("DELETE FROM concepts WHERE path = ?");
+    const insertConcept = db.prepare("INSERT OR REPLACE INTO concepts(key, term, path, element, line, definition) VALUES (?, ?, ?, ?, ?, ?)");
     for (const file of files) {
       upsert.run(file.path, file.kind ?? "other", file.size ?? 0, file.mtime ?? 0, file.hash ?? null, file.noteId ?? null);
       if (file.text === undefined) continue;
       putSections.run(file.path, JSON.stringify(studySections(file.text)));
       const title = file.title ?? "", body = file.text.slice(0, 512 * 1024), existing = findDoc.get(file.path);
+      removeConcepts.run(file.path);
+      for (const row of conceptDefinitions(body, file.path))
+        insertConcept.run(row.key, row.term, row.path, row.element, row.line, row.definition);
       if (existing) {
         dropSearch.run(existing.id);
         updateDoc.run(file.noteId ?? null, title, body, existing.id);
@@ -109,9 +121,11 @@ function removeFiles(paths) {
     const removeSections = db.prepare("DELETE FROM study_sections WHERE path = ?");
     const findDoc = db.prepare("SELECT id FROM search_docs WHERE kind = 'note' AND item_id = ?");
     const removeDoc = db.prepare("DELETE FROM search_docs WHERE id = ?");
+    const removeConcepts = db.prepare("DELETE FROM concepts WHERE path = ?");
     const dropSearch = db.prepare("DELETE FROM search_fts WHERE rowid = ?");
     for (const file of paths) {
       remove.run(file);
+      removeConcepts.run(file);
       removeSections.run(file);
       const doc = findDoc.get(file);
       if (!doc) continue;
@@ -207,6 +221,29 @@ function sectionsAfter(after = "") {
   return { notes: rows.map(row => ({ note: row.path, sections: JSON.parse(row.sections) })), next: more ? rows.at(-1).path : null };
 }
 
+function concepts(term) {
+  if (typeof term !== "string" || !term.trim()) return { terms: db.prepare("SELECT DISTINCT term FROM concepts ORDER BY term").all().map(row => row.term) };
+  if (term.length > 120) throw new Error("Concept term is too long.");
+  const definitions = db.prepare("SELECT term, path, element, line, definition FROM concepts WHERE key = ? ORDER BY path, line").all(conceptKey(term));
+  if (!definitions.length) return { definitions: [], backlinks: [] };
+  const aliases = db.prepare(`SELECT DISTINCT alias.term FROM concepts alias JOIN concepts target
+    ON alias.path = target.path AND alias.element = target.element WHERE target.key = ?`).all(conceptKey(term)).map(row => row.term);
+  const spaced = aliases.filter(value => !unspacedTerm(value)), plain = aliases.filter(unspacedTerm);
+  const candidates = new Map();
+  if (spaced.length) for (const row of db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts
+    JOIN search_docs docs ON docs.id = search_fts.rowid WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY docs.item_id LIMIT 200`)
+    .all(spaced.map(value => `"${value.replaceAll('"', '""')}"`).join(" OR "))) candidates.set(row.path, row);
+  for (const value of plain) for (const row of db.prepare("SELECT item_id AS path, body FROM search_docs WHERE kind = 'note' AND instr(body, ?) > 0 ORDER BY item_id LIMIT 200").all(value)) candidates.set(row.path, row);
+  const backlinks = [];
+  for (const candidate of [...candidates.values()].sort((a, b) => a.path.localeCompare(b.path))) {
+    if (definitions.some(row => row.path === candidate.path)) continue;
+    for (const mention of conceptMentions(candidate.body, aliases)) backlinks.push({ path: candidate.path, ...mention });
+    if (backlinks.length >= 50) break;
+  }
+  backlinks.length = Math.min(backlinks.length, 50);
+  return { definitions, backlinks };
+}
+
 function close() {
   db?.close();
   db = null;
@@ -222,6 +259,7 @@ const operations = {
   find: ({ query, limit }) => find(query, limit),
   "study-sections": ({ after }) => sectionsAfter(after),
   "study-cards": ({ text, now }) => cockpitCards(parseStudyText(text), now),
+  concepts: ({ term }) => concepts(term),
   locate: ({ target }) => locate({ target }),
   file: ({ path: pathName }) => file(pathName),
   snapshot: () => snapshot(),
