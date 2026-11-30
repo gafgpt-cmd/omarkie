@@ -159,7 +159,7 @@ export class GlassHistory {
     await this.capture(file, changes);
   }
 
-  async captureFile(file, content, noteName, created = false) {
+  async captureFile(file, content, noteName, created = null) {
     if (!this.active) return;
     const note = this.service.notesByPath.get(noteName);
     if (!note) return;
@@ -169,7 +169,7 @@ export class GlassHistory {
     const after = Buffer.isBuffer(content) ? content : Buffer.from(content);
     if (!created && (!before || before.equals(after))) return;
     const event = { asset: file, source: path.relative(this.service.root, file).split(path.sep).join("/").normalize("NFC") === noteName,
-      file: journal, forward: after, inverse: before };
+      file: journal, forward: after, inverse: before, created };
     transaction.events.push(event);
     return () => transaction.events.splice(transaction.events.indexOf(event), 1);
   }
@@ -181,6 +181,7 @@ export class GlassHistory {
     const source = stack?.[direction];
     const entry = source?.at(-1);
     this.lastEntry = null;
+    let message;
     if (entry) {
       await this.service.initialize();
       const journal = this.service.journalFor(note);
@@ -201,8 +202,12 @@ export class GlassHistory {
       }
       for (const event of events) {
         const records = direction === "undo" ? event.inverse : event.forward;
-        if (event.asset && event.inverse === null) await this.service.replaySwapAttachment(event.asset, event.forward, direction === "undo");
-        else if (event.asset) await this.service.writeHistoryFile(event.source ? sourceFile : event.asset, records, journal);
+        if (event.asset && event.inverse === null) {
+          if (direction === "undo") {
+            try { await this.service.replaySwapAttachment(event, true); }
+            catch { message = this.service.t("The note was restored, but the replacement image could not be moved to Trash."); }
+          } else await this.service.replaySwapAttachment(event, false);
+        } else if (event.asset) await this.service.writeHistoryFile(event.source ? sourceFile : event.asset, records, journal);
         else for (const record of records) await this.service.appendRecord(journal, { ...record, hlc: this.service.clock.next(), device: this.service.deviceName });
       }
       source.pop();
@@ -210,6 +215,7 @@ export class GlassHistory {
       this.service.notify();
     }
     return { ...await this.service.list({ note: normalized }), ...this.state(normalized), changed: !!entry,
-      markdownChanged: !!entry?.events.some(event => event.source), saved: this.service.pending.length === 0 };
+      markdownChanged: !!entry?.events.some(event => event.source), saved: this.service.pending.length === 0,
+      ...(message ? { message } : {}) };
   }
 }

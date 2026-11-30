@@ -2160,14 +2160,21 @@ export class GlassService {
       await writeBytesAtomic(path.join(this.storeDir, ...undoRel.split("/")), before);
       try {
         if (attachment) {
-          await mkdir(path.dirname(attachment.abs), { recursive: true, mode: 0o700 });
-          const existing = await readFile(attachment.abs).catch(error => { if (error.code === "ENOENT") return null; throw error; });
-          if (existing && !existing.equals(attachment.bytes))
+          const parent = path.dirname(attachment.abs);
+          let ancestor = parent;
+          while (ancestor !== this.root && !await info(ancestor)) ancestor = path.dirname(ancestor);
+          if (await realpath(ancestor) !== ancestor) throw new Error("The replacement picture's folder is a symbolic link.");
+          await mkdir(parent, { recursive: true, mode: 0o700 });
+          if (await realpath(parent) !== parent) throw new Error("The replacement picture's folder is a symbolic link.");
+          const item = await info(attachment.abs);
+          const existing = item?.isFile() && item.size === attachment.bytes.length
+            ? await readLimited(attachment.abs, item.size, null) : null;
+          if (item && !existing?.equals(attachment.bytes))
             throw Object.assign(new Error("A different picture already has that name; choose the candidate again."), { code: "NOTE_WRITE_CONFLICT" });
-          if (!existing) {
-            if (this.trashItem) discardAttachment = await this.history.captureFile(attachment.abs, attachment.bytes, name, true);
-            await writeBytesAtomic(attachment.abs, attachment.bytes);
+          if (!item) {
+            await writeBytesAtomic(attachment.abs, attachment.bytes, true);
             assetWritten = true;
+            if (this.trashItem) discardAttachment = await this.history.captureFile(attachment.abs, attachment.bytes, name, await info(attachment.abs));
           }
         }
         await this.writeNoteBytes(file, buffer, name);
@@ -2697,18 +2704,22 @@ export class GlassService {
       hlc: this.clock.next(), device: this.deviceName });
   }
 
-  async replaySwapAttachment(file, bytes, undo) {
-    const parent = path.dirname(file);
-    if (await realpath(parent).catch(missing) !== parent) {
-      if (undo) return;
-      throw new Error("The replacement picture's folder changed. Redo did not write it.");
-    }
+  async replaySwapAttachment(event, undo) {
+    const file = event.asset, bytes = event.forward, parent = path.dirname(file);
+    if (await realpath(parent).catch(missing) !== parent)
+      throw new Error("The replacement picture's folder changed.");
     const item = await info(file);
     const unchanged = item?.isFile() && item.size === bytes.length && (await readLimited(file, bytes.length, null).catch(missing))?.equals(bytes);
+    const owned = unchanged && event.created?.dev === item.dev && event.created?.ino === item.ino &&
+      event.created?.birthtimeMs === item.birthtimeMs;
     if (undo) {
-      if (unchanged) await this.trashItem(file);
-    } else if (!unchanged) {
-      await writeFile(file, bytes, { flag: "wx", mode: 0o600 });
+      if (owned) await this.trashItem(file);
+      event.created = null;
+    } else if (unchanged) {
+      if (!owned) event.created = null;
+    } else {
+      await writeBytesAtomic(file, bytes, true);
+      event.created = await info(file);
     }
   }
 
@@ -3274,13 +3285,14 @@ async function writeFileAtomic(file, content) {
 }
 
 // Merge down writes bytes, not strings: a note may carry any encoding, BOM and line endings.
-async function writeBytesAtomic(file, bytes) {
+async function writeBytesAtomic(file, bytes, exclusive = false) {
   const temporary = `${file}.${randomUUID()}.tmp`;
-  const existing = await info(file).catch(() => undefined);
+  const existing = exclusive ? null : await info(file).catch(() => undefined);
   try {
     const handle = await open(temporary, "wx", existing ? existing.mode & 0o777 : 0o600);
     try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
-    await rename(temporary, file);
+    if (exclusive) await copyFile(temporary, file, constants.COPYFILE_EXCL);
+    else await rename(temporary, file);
   } finally { await unlink(temporary).catch(() => {}); }
 }
 

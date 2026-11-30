@@ -933,7 +933,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     }
     historyConflict.current = undefined;
     if (value.changed === false) return;
-    setNotice(""); setMergeDone(false); setChip(null); setSwapTarget(undefined);
+    setNotice(value.message ?? ""); setMergeDone(false); setChip(null); setSwapTarget(undefined);
     setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined);
     if (value.markdownChanged) await reloadNote?.();
     await load();

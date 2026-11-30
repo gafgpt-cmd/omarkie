@@ -40,6 +40,11 @@ const tutor = JSON.stringify({
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en",
   OMARKIE_ENHANCE: JSON.stringify(["node", script("enhance")]), OMARKIE_STT: JSON.stringify(["node", script("stt")]),
   OMARKIE_SWAP_SEARCH: search, OMARKIE_TUTOR_STUB: tutor });
+if (process.platform === "linux") {
+  // GLib uses HOME to decide whether the volume supports the home Trash.
+  env.HOME = home;
+  await mkdir(env.XDG_DATA_HOME, { recursive: true });
+}
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
 async function axi(...args) {
@@ -211,6 +216,9 @@ try {
     assert.ok(downloaded, "GT-07: Replace creates the downloaded picture");
     const localPicture = path.join(vault, downloaded);
     await undo();
+    await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
+    await expect(page.locator("[data-glass-redo]")).toBeEnabled();
+    assert.equal(await page.locator(".glass-notice").filter({ hasText: "could not be moved to Trash" }).count(), 0);
     const trashed = path.join(env.XDG_DATA_HOME, "Trash", "files", downloaded);
     await expect.poll(async () => (await readFile(trashed).catch(() => null))?.equals(better)).toBe(true);
     await assert.rejects(readFile(localPicture), { code: "ENOENT" });

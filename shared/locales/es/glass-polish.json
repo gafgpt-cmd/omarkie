@@ -27,6 +27,7 @@
   "Page element": "Elemento de página",
   "Undo Glass change": "Deshacer cambio en Glass",
   "Redo Glass change": "Rehacer cambio en Glass",
+  "The note was restored, but the replacement image could not be moved to Trash.": "Se ha restaurado la nota, pero no se ha podido mover la imagen de reemplazo a la papelera.",
   "Nothing was transcribed.": "No se ha transcrito nada.",
   "Saved {{note}}": "Guardado: {{note}}",
   "The lecture was not saved.": "No se ha guardado la clase.",

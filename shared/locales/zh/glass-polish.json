@@ -27,6 +27,7 @@
   "Page element": "页面元素",
   "Undo Glass change": "撤销玻璃层更改",
   "Redo Glass change": "重做玻璃层更改",
+  "The note was restored, but the replacement image could not be moved to Trash.": "已恢复笔记，但无法将替换图片移到回收站。",
   "Nothing was transcribed.": "没有转录内容。",
   "Saved {{note}}": "已保存：{{note}}",
   "The lecture was not saved.": "讲座未保存。",
