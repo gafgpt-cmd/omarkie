@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { OPENING, topicCardAt, topicCards, type FoldTopic as Topic, type TopicItem, type TopicSection } from "../../../shared/fold-topic.mjs";
 import type { RawMeta } from "../../../shared/fold-units.mjs";
 import { clockLabel } from "../../../shared/voice.mjs";
 import { renderMarkdownEach } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
 import { t } from "../../i18n";
+import { ModelText, TopicModelLines } from "./FoldLadder";
 import { stopLabel } from "./stops";
 
 export type TopicView = "cards" | "map";
@@ -89,19 +90,22 @@ const markAdded = (html: string) => html.split(/(<[^>]*>)/).map(part => {
 }).join("");
 
 function Item({ item, html }: { item: TopicItem; html(markdown: string): string }) {
+  const model = useContext(TopicModelLines)?.get(item.unitId);
   if (item.kind === "raw") return <div className="fold-topic-raw" data-raw={item.raw.class}>
     <span aria-hidden="true">{RAW_GLYPH[item.raw.class]}</span> {rawLabel(item.raw)}
   </div>;
-  if (item.time === null) return <div className="fold-topic-line" dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />;
-  return <div className="fold-topic-line" data-anchor={item.unitId} data-time={item.time}>
-    <Time time={item.time} /><div dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />
+  if (!model && item.time === null) return <div className="fold-topic-line" dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />;
+  return <div className="fold-topic-line" data-anchor={item.time === null ? undefined : item.unitId} data-time={item.time ?? undefined}>
+    {item.time !== null && <Time time={item.time} />}<div dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />
+    <ModelText model={model} stop="topic" />
   </div>;
 }
 
 function Heading({ section, html, id, className }: { section: TopicSection; html(markdown: string): string; id?: string; className: string }) {
+  const model = useContext(TopicModelLines)?.get(section.id);
   return section.heading === null
     ? <div className={className} id={id}>{t("Opening")}</div>
-    : <div className={className} id={id} dangerouslySetInnerHTML={{ __html: markAdded(inline(html(section.heading))) }} />;
+    : <><div className={className} id={id} dangerouslySetInnerHTML={{ __html: markAdded(inline(html(section.heading))) }} /><ModelText model={model} stop="topic" /></>;
 }
 
 // ◌ a section the reader never opened (Tu pliegue, fold-design §9.2): local reading only, never the model.

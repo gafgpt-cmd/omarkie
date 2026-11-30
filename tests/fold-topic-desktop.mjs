@@ -121,6 +121,7 @@ async function noLongTask(page, gesture, act) {
 }
 
 async function capture(page, name) {
+  await page.mouse.move(0, 0);
   await page.evaluate(() => {
     const topic = document.querySelector(".fold-topic");
     topic.scrollTop = 0;
@@ -132,6 +133,7 @@ async function capture(page, name) {
   await checkShot(shot, baselines, name);
 }
 async function shots(app, page, t, language) {
+  await theme(page, t, "omarchy-light");
   for (const width of [1440, 720]) {
     await resize(app, page, width);
     for (const view of ["cards", "map"]) {

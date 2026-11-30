@@ -732,6 +732,7 @@ async function offlineFirst(language, fx) {
     const next = dialog.getByRole("button", { name: new RegExp(`^(${[t("Next"), t("Next round"), t("Finish")].map(escape).join("|")})$`) });
     const done = dialog.getByText(t("Recall complete"), { exact: true }), source = wordsOf(fx.markdown);
     const round = async answers => {
+      await fold(page, t).locator(".fold-actions-toggle").press("Enter");
       await memory.focus();
       await page.keyboard.press("Enter");
       const seen = [];
@@ -969,6 +970,8 @@ async function reversible(language, fx, other) {
     before = await steadyState(page);
     const memory = fold(page, t).getByRole("button", { name: t("Memory fold"), exact: true }), dialog = page.getByRole("dialog", { name: t("Memory fold"), exact: true });
     const box = dialog.getByRole("textbox", { name: t("Your answer"), exact: true }), covered = dialog.getByRole("img", { name: t("Answer covered"), exact: true });
+    const actions = fold(page, t).locator(".fold-actions-toggle");
+    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     await expect(covered).toBeVisible();
@@ -980,6 +983,7 @@ async function reversible(language, fx, other) {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     const foldBack = await returns(page, before);
+    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     const again = { cue: await dialog.locator(".fold-recall-cue").innerText(), covered: await covered.count(), answer: await box.inputValue(), graded: await dialog.locator(".fold-recall-grade").count() };
@@ -1147,7 +1151,11 @@ async function feelsPhysical(language, fx) {
     });
     const scrolled = () => page.locator(".fold-scroller").evaluate(scroller => Math.round(scroller.scrollTop));
     const leaving = await place(), leftAt = await scrolled();
+    const committed = () => page.evaluate(() => performance.getEntriesByName("omarkie:fold-commit").length);
+    const beforeTopic = await committed();
     await stop(page, "5", "topic");
+    await settle(page);
+    await page.locator(".fold-track").press("5");
     await settle(page);
     await stop(page, "4", "takeaway");
     await settle(page);
@@ -1157,6 +1165,10 @@ async function feelsPhysical(language, fx) {
     report(name, `${fx.id}/takeaway-topic-takeaway`, { "lines-on-screen-before": JSON.stringify(leaving.map(entry => entry.line).join(",")), "lines-on-screen-after": JSON.stringify(back.map(entry => entry.line).join(",")), "scroll-before": `${leftAt}px`, "scroll-after": `${await scrolled()}px`, "anchor-line": steadiest?.line ?? "none", "anchor-shift-at-rest": Number.isFinite(roundTrip) ? `${roundTrip.toFixed(2)}px` : "lost" });
     // Rule: the same holds through Topic and back: the reader returns to the line they left.
     gate(roundTrip <= ANCHOR_SHIFT, `${name} ${fx.id}/takeaway-topic-takeaway: after Topic and back ${steadiest ? `the steadiest line (source line ${steadiest.line}) moved ${roundTrip.toFixed(2)}px` : `none of the lines the reader left (${leaving.map(entry => entry.line).join(",")}) is on screen (now ${back.map(entry => entry.line).join(",")})`}`);
+    gate(shared.length === leaving.length && back.length === leaving.length &&
+      shared.every(line => line.shift <= ANCHOR_SHIFT) && await scrolled() === leftAt,
+    `${name} ${fx.id}/takeaway-topic-takeaway: returning to the same stop restores every visible line and the previous scroll offset`);
+    gate(await committed() === beforeTopic, `${name} ${fx.id}/takeaway-topic-takeaway: Topic did not reflow the covered page`);
 
     const work = await readWork(page), slowest = Math.max(0, ...work.longTasks.map(task => task.cpu)), app50 = await page.evaluate(() => performance.getEntriesByName("omarkie:fold-commit").map(entry => entry.duration));
     report(name, fx.id, { switches: commits.length, "key-to-committed-frame-max": `${Math.max(...commits).toFixed(1)}ms`, "key-to-committed-frame-median": `${[...commits].sort((a, b) => a - b)[Math.floor(commits.length / 2)].toFixed(1)}ms`, "anchor-shift-max": `${Math.max(...shifts).toFixed(2)}px`, "slowest-task-cpu": `${slowest.toFixed(0)}ms`, "app-commit-measure-max": `${Math.max(0, ...app50).toFixed(1)}ms`, "strict-budgets": stableHost() });

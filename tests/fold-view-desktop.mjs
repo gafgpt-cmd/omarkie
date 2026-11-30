@@ -31,8 +31,10 @@ async function quickOpen(page, t, name) {
 }
 const commits = page => page.evaluate(() => performance.getEntriesByName("omarkie:fold-commit").map(entry => entry.duration));
 async function shots(app, page, t, language) {
+  await theme(page, t, "omarchy-light");
   for (const width of [1440, 720]) {
     await resize(app, page, width);
+    await page.mouse.move(0, 0);
     await capture(page, `fold-${language}-light-${width}`);
     await theme(page, t, "omarchy-dark");
     await expect(fold(page, t)).toBeVisible();
@@ -46,7 +48,7 @@ let { app, page, errors, t } = await launch("en");
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  const toggle = page.locator(".fold-rail").getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
+  const toggle = page.locator(".study-fold-rail").getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await openFold(page, t);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -104,6 +106,7 @@ try {
   await stop(page, "3", "key", 3);
   await stop(page, "6", "key", 3);
   await expect(bar).toHaveAttribute("aria-description", "Estudio needs a model");
+  await expect(view.getByRole("status").filter({ hasText: t("Estudio needs a model") })).toBeVisible();
   await bar.focus();
   await stop(page, "ArrowRight", "takeaway", 4);
   await stop(page, "Home", "full", 1);
@@ -112,6 +115,7 @@ try {
   await page.locator(".fold-stop[data-stop='key']").click();
   await expect(view).toHaveAttribute("data-stop", "key");
   await settle(page);
+  await expect(page.locator(".fold-sent")).toHaveCount(0);
   await page.locator(".fold-document").focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("fold-unit"))).toBe(true);
@@ -119,7 +123,6 @@ try {
   console.log(`fold commit, fixture 1: max ${Math.max(...wardCommits).toFixed(1)} ms over ${wardCommits.length}`);
   assert.ok(Math.max(...wardCommits) <= COMMIT_BUDGET, `a stop change took ${Math.max(...wardCommits).toFixed(1)} ms`);
 
-  await stop(page, "6", "key", 3);
   await shots(app, page, t, "en");
 
   // Esc gives the page back at the fold's top line; focus returns to the toggle; the stop is remembered.
@@ -239,8 +242,9 @@ try {
   await expect(slider(page, t)).toHaveAttribute("aria-valuetext", /^Clave, \d+ % de las palabras$/);
   await stop(page, "3", "key", 3);
   await expect(page.locator(".fold-bar-note")).toHaveCount(0);
-  await stop(page, "6", "key", 3);
   await shots(app, page, t, "es");
+  await stop(page, "6", "key", 3);
+  await expect(fold(page, t).getByRole("status").filter({ hasText: t("Estudio needs a model") })).toBeVisible();
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 console.log("PASS: fold view opens at Key, keys and slider move stops, words keep identity, motion and reduced motion, too-short state, scrub, commit under 50 ms, EN/ES baselines.");
