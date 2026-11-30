@@ -553,7 +553,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                 <tbody>{sheet.numeros.map((item, index) => {
                   const value = [item.value, item.unit].filter(Boolean).join(" ");
                   return <tr key={index}><th scope="row"><Fact id={`number-${index}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
-                    <td><Fact id={`number-${index}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
+                    <td className="fold-estudio-value"><Fact id={`number-${index}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
                     <td><Fact id={`number-${index}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
                 })}</tbody>
               </table></div></Block>}

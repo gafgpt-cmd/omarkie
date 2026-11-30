@@ -396,7 +396,9 @@
 .fold-cut-toggle:focus-visible, .fold-edition-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-cut-toggle:disabled, .fold-edition-toggle:disabled { opacity: 0.55; cursor: default; }
 .fold-growth-icon { display: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.fold-play, .fold-export { border: 0; background: none; font: inherit; cursor: pointer; }
+.fold-play, .fold-export { border: 0; background: none; cursor: pointer; }
+.fold-play, .fold-view:not([data-stop="estudio"]) .fold-export { font: inherit; }
+.fold-view[data-stop="estudio"] .fold-export { font-family: inherit; }
 .fold-play:focus-visible, .fold-export:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-export, .fold-listen { place-items: center; }
 .fold-export:disabled { opacity: 0.55; cursor: default; }
@@ -595,11 +597,11 @@
 .fold-estudio-page {
   box-sizing: border-box;
   width: 100%;
-  max-width: var(--editor-columns, 80ch);
+  max-width: max(var(--editor-columns, 80ch), 100ch);
   margin-inline: auto;
-  padding: 24px clamp(14px, 4cqi, 44px);
+  padding: 16px clamp(12px, 2cqi, 28px);
   font-size: 0.92em;
-  line-height: 1.45;
+  line-height: 1.35;
 }
 .fold-estudio-pane[data-wide] .fold-estudio-page { max-width: 1440px; }
 .fold-estudio-head, .fold-estudio-tools, .fold-estudio-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
@@ -626,13 +628,13 @@
   }
 }
 .fold-estudio-block {
-  margin-block: 0 10px;
-  padding: 8px 10px;
+  margin-block: 0 6px;
+  padding: 5px 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: color-mix(in srgb, var(--sidebar) 44%, var(--paper));
 }
-.fold-estudio-block h3 { margin: 0 0 4px; font-size: 0.95em; }
+.fold-estudio-block h3 { margin: 0 0 2px; font-size: 0.95em; }
 .fold-estudio-block ul, .fold-estudio-block ol { margin: 0; padding: 0; list-style: none; }
 .fold-estudio-warning .fold-estudio-block { border-inline-start: 3px solid var(--warning, var(--accent)); }
 .fold-estudio-card-actions, .fold-estudio-card { display: flex; align-items: center; gap: 6px 10px; }
@@ -654,7 +656,7 @@
   position: relative;
   display: block;
   width: 100%;
-  padding: 3px 6px;
+  padding: 1px 5px;
   border: 0;
   border-radius: 3px;
   background: transparent;
@@ -691,6 +693,7 @@
 .fold-estudio-table thead th { padding: 2px 6px; color: var(--muted); }
 .fold-estudio-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
 .fold-estudio-table mark { padding-inline: 3px; background: color-mix(in srgb, var(--warning, var(--accent)) 28%, var(--paper)); color: var(--ink); font-weight: 650; }
+.fold-estudio-value { white-space: nowrap; }
 .fold-estudio-diagram { position: relative; padding-inline-end: 2.25rem; }
 .fold-estudio-diagram > svg { position: absolute; inset: 0 0 auto auto; inset-inline: auto 0; inline-size: 2.25rem; block-size: 100%; color: var(--accent); pointer-events: none; overflow: visible; }
 .fold-estudio-diagram > svg:dir(rtl) { transform: scaleX(-1); }

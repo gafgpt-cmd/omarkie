@@ -86,10 +86,12 @@ const measure = (page, items) => page.evaluate(async items => {
       : trigger.closest(".fold-estudio-card") ? "card" : "bullet",
     section: heading(trigger), text: squash(words(trigger).map(node => node.nodeValue).join(" ")), lines: lines(trigger), width: Math.round(trigger.getBoundingClientRect().width),
   }));
-  const blocks = [...sheet.querySelectorAll(".fold-estudio-grid > *")].filter(block => getComputedStyle(block).columnSpan !== "all"), columns = [];
-  for (const block of blocks) {
-    const box = block.getBoundingClientRect();
-    if (!columns.some(column => Math.abs(column.left - box.left) <= 1)) columns.push({ left: box.left, right: box.right });
+  const blocks = [...sheet.querySelectorAll(".fold-estudio-grid > *")].filter(block => getComputedStyle(block).columnSpan !== "all");
+  const columns = [];
+  for (const block of blocks) for (const box of block.getClientRects()) {
+    const column = columns.find(column => Math.abs(column.left - box.left) <= 1);
+    if (column) column.bottom = Math.max(column.bottom, box.bottom);
+    else columns.push({ left: box.left, right: box.right, bottom: box.bottom });
   }
   columns.sort((a, b) => a.left - b.left);
   const sideBySide = columns.length === 2 && columns[1].left >= columns[0].right;
@@ -130,6 +132,8 @@ const measure = (page, items) => page.evaluate(async items => {
     clear: Math.round(Math.min(view.bottom, ...covers.map(box => box.top)) - view.top),
     sheetHeight: Math.round(last - view.top + pane.scrollTop), sheetWidth: pane.scrollWidth, paneBottom: Math.round(view.bottom), windowHeight: innerHeight,
     pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide, cardsSpan,
+    columnRag: sideBySide ? Math.round(Math.abs(columns[0].bottom - columns[1].bottom)) : null,
+    splitNumbers: [...sheet.querySelectorAll('[data-fact^="number-"][data-fact$="-value"]')].filter(node => lines(node) !== 1).length,
     sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
     tables: [...sheet.querySelectorAll(".fold-estudio-table")].map(table => ({ name: table.querySelector("table").getAttribute("aria-label"), overflow: table.scrollWidth - table.clientWidth })),
     outside: [...sheet.querySelectorAll(".fold-estudio-block, .fold-estudio-head")].filter(block => {
@@ -208,6 +212,16 @@ try {
             `${subject}: the Estudio pane is not the visible scroll viewport (${JSON.stringify([m.scrolls, m.paneBottom, m.viewport])})`);
           if (layout === "wide") assert.ok(m.sideBySide, `${subject}: Wide at 1440 px lays the sheet out in two columns`);
           if (layout === "wide") gate(m.cardsSpan, `layout ${subject}: Study cards must follow and span both physical columns`);
+          if (layout === "wide" && ["01-adhf-ward-guide", "03-hipertermia-maligna"].includes(fixture.id)) {
+            report("balance", subject, { "column-rag": `${m.columnRag}px` });
+            gate(m.columnRag <= 180, `UiFoldStudy:T2 ${subject}: column ends differ by ${m.columnRag}px`);
+            for (const label of ["Buzzwords", "Source gaps"]) {
+              const block = study.getByRole("heading", { name: t(label), exact: true });
+              if (await block.count()) gate(await block.evaluate(heading => getComputedStyle(heading.parentElement).columnSpan === "none"),
+                `UiFoldStudy:T2 ${subject}: ${label} sits inside the columns`);
+            }
+          }
+          gate(m.splitNumbers === 0, `UiFoldStudy:D6 ${subject}: ${m.splitNumbers} quantity and unit pairs split across lines`);
           report("layout", subject, { "viewport-height": `${m.viewport}px`, "viewport-clear-of-bar": `${m.clear}px`, "viewport-width": `${m.viewportWidth}px`, "page-width": `${m.pageWidth}px`, chunks });
 
           // Gate 1 (spec: one screen per chunk): the whole sheet takes at most one viewport per source chunk.

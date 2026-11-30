@@ -96,6 +96,16 @@ function starContrast(star) {
   });
 }
 
+async function expectThemeFont(locator) {
+  await expect.poll(() => locator.evaluate(node => {
+    const normalize = value => value.replaceAll(/["'\s]/g, "").toLowerCase();
+    const root = getComputedStyle(document.documentElement);
+    const font = normalize(root.getPropertyValue("--interface-font"));
+    return font.length > 0 && font === normalize(root.getPropertyValue("--chrome-font")) &&
+      normalize(getComputedStyle(node).fontFamily) === font;
+  }), "UiFoldStudy:T11 uses the active theme font").toBe(true);
+}
+
 try {
   for (const [language, d] of Object.entries(examples)) {
     const source = `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}\n\n${d.background}\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
@@ -195,7 +205,13 @@ try {
         await theme(page, t, "omarchy-light");
       }
       assert.deepEqual(requests.slice(before), [call, call], "only explicit retry calls after a disconnect");
-      await expect(fold(page, t).locator(".fold-toast")).toHaveCount(0, { timeout: 10_000 });
+      const mismatched = await level.evaluate(track => {
+        const size = node => getComputedStyle(node).fontSize;
+        const stop = size(track.querySelector(".fold-estudio"));
+        return [...track.parentElement.querySelectorAll("button.fold-stop")]
+          .filter(button => size(button) !== stop).map(button => button.title);
+      });
+      assert.deepEqual(mismatched, [], "UiFoldStudy:D7 Estudio bar actions use the stop size");
       await onScreen(study.getByRole("button", { name: d.wide, exact: true }));
       if (language === "en" || language === "es") {
         const palace = study.getByRole("button", { name: language === "es" ? "Añadir al palacio de la memoria" : "Add to memory palace", exact: true });
@@ -207,6 +223,13 @@ try {
           "UiFoldStudy:T3 the short bilingual controls stay adjacent at 200%");
       }
       await audit?.("Grounded Estudio at 200%");
+      if (language === "en" || language === "es") {
+        for (const preset of ["omarchy-dark", "omarchy-light"]) {
+          await theme(page, t, preset);
+          await expectThemeFont(study);
+          await expectThemeFont(fold(page, t).locator(".fold-bar"));
+        }
+      }
       await zoom(app, page, 1);
       if (language === "es") {
         const rail = page.locator(".study-rail");
@@ -253,6 +276,7 @@ try {
         await study.getByRole("button", { name: "Quiz cells", exact: true }).press("Enter");
         const exam = page.getByRole("dialog", { name: "Estudio exam" });
         await expect(exam.locator("[data-exam-cue]")).toHaveText(`${d.table} · ${d.left} · ${d.column}`);
+        await expectThemeFont(exam);
         await expect(exam.locator("[data-exam-answer]")).toHaveCount(0);
         await page.keyboard.press("Space");
         await expect(exam.locator("[data-exam-answer]")).toHaveText(d.leftAction);
@@ -308,6 +332,18 @@ try {
       await wide.press("Space");
       await expect(wide).toHaveAttribute("aria-pressed", "true");
       await expect.poll(async () => { const [left, right] = await columns(); return left < right; }).toBe(true);
+      if (language === "en") {
+        const columnCount = () => study.locator(".fold-estudio-grid").evaluate(node => Number(getComputedStyle(node).columnCount));
+        await resize(app, page, 1100);
+        await expect.poll(columnCount, "UiFoldStudy:D6 a visible sidebar leaves the 1100px viewport too narrow for two columns").toBe(1);
+        await page.keyboard.press("Control+Shift+L");
+        await expect.poll(columnCount, "UiFoldStudy:D6 the cleared pane uses two columns at 1100px").toBe(2);
+        await resize(app, page, 1099);
+        await expect.poll(columnCount, "UiFoldStudy:D6 Wide stays in one column below 1100px even with room").toBe(1);
+        await resize(app, page, 1440);
+        await page.keyboard.press("Control+Shift+L");
+        await expect.poll(columnCount).toBe(2);
+      }
       for (const width of [1440, 720]) {
         if (width === 720) {
           await resize(app, page, width);
