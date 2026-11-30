@@ -46,7 +46,7 @@ before(async () => {
       return request.mode === "load" ? { ok: true, value: { scene: blank() } } : board.reply(request);
     },
   };
-  for (const key of ["window", "document", "Node", "HTMLElement", "Element", "localStorage"]) expose(key, window[key]);
+  for (const key of ["window", "document", "Node", "HTMLElement", "Element", "localStorage", "MutationObserver"]) expose(key, window[key]);
   expose("getComputedStyle", window.getComputedStyle.bind(window));
   server = await createServer({
     configFile: false, plugins: [canvas, react()], appType: "custom", ssr: { noExternal: [/^@excalidraw\//] },
