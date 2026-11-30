@@ -1,7 +1,7 @@
-.shared-glass-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.shared-glass-layer { margin-block-start: 24px; font: 13px/1.4 var(--interface-font); }
+.shared-glass-layer summary { cursor: pointer; color: var(--ink); }
 .shared-glass-card {
-  position: absolute;
-  width: 236px;
+  margin-block-start: 6px;
   padding: 6px 8px;
   border: 1px dashed var(--accent);
   border-radius: 6px;
@@ -9,10 +9,11 @@
   color: var(--ink);
   font-size: 12px;
   line-height: 1.35;
-  pointer-events: auto;
+  overflow-wrap: anywhere;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
 }
 .shared-glass-card strong { display: block; font-size: 11px; color: var(--accent); }
 .shared-glass-card p { margin: 2px 0; white-space: pre-wrap; }
 .shared-glass-card small { color: var(--muted); }
-.shared-glass-layer [role="alert"] { pointer-events: auto; margin: 8px; }
+.shared-glass-layer button { margin-inline-start: 8px; color: var(--accent); font: inherit; cursor: pointer; }
+.shared-glass-layer button:focus-visible, .shared-glass-layer summary:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
