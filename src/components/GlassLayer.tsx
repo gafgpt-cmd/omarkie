@@ -147,6 +147,7 @@ interface GlassReply extends GlassHistoryState {
   layers?: Partial<Record<GlassLayerId, { visible?: boolean; locked?: boolean; opacity?: number }>>;
   counts?: Record<string, number>;
   points?: ScrubPoint[];
+  previews?: GlassMagnet[][];
   at?: number;
   lines?: number;
 }
@@ -180,6 +181,11 @@ interface MagicChip {
   revert: () => void;
 }
 interface ScrubPoint { at: number; events: number; kinds: string[] }
+interface ScrubSession {
+  note: string;
+  points: ScrubPoint[];
+  previews?: GlassMagnet[][];
+}
 interface ScrubView {
   points: ScrubPoint[];
   index: number;
@@ -455,9 +461,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [ocrMode, setOcrMode] = useState(false);
   const [scrub, setScrub] = useState<ScrubView | null>(null);
   const [playing, setPlaying] = useState(false);
-  const scrubRef = useRef<ScrubView | null>(null);
-  scrubRef.current = scrub;
-  const scrubFrame = useRef(0);
+  const scrubSession = useRef<ScrubSession | null>(null);
+  const scrubRequest = useRef(0);
   const [xray, setXray] = useState<XrayView>();
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
   const lensFrame = useRef(0);
@@ -891,7 +896,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const path = latest.current.note;
     if (!path || !scope || owner.current !== scope) return;
     const mine = ++loadSeq.current;
-    const current = () => owner.current === scope && mine === loadSeq.current && path === latest.current.note;
+    const current = () => owner.current === scope && mine === loadSeq.current && path === latest.current.note && !scrubSession.current;
     await queueGlassRead(scope, current, async fresh => {
       try {
         const value = await glassCall({ note: path, action: "list" });
@@ -965,6 +970,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     window.addEventListener("omarkie:glass-history", onHistory);
     return () => {
       owner.current = undefined; loadSeq.current += 1; stop?.();
+      scrubRequest.current += 1;
+      scrubSession.current = null;
+      setScrub(null);
+      setPlaying(false);
       window.removeEventListener("focus", onFocus); window.removeEventListener("omarkie:glass-history", onHistory);
     };
   }, [acceptHistory, load, scope, vault]);
@@ -2295,44 +2304,53 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, []);
 
   // Time scrub: the journal's HLC order replayed as glass states, read-only until "return to now".
-  const replayScrub = useCallback(async (points: ScrubView["points"], index: number) => {
-    if (!latest.current.note) return;
-    const point = points[Math.max(0, Math.min(points.length - 1, index))];
-    const value = await glassCall({ note: latest.current.note, action: "scrub", at: point.at });
-    const counts = applyMagnets(value.magnets ?? []);
-    setScrub({ points, index, at: point.at, marks: counts.marks, bubbles: counts.bubbles });
-  }, [applyMagnets, glassCall]);
+  const showScrub = useCallback((session: ScrubSession, index: number, magnets: readonly GlassMagnet[]) => {
+    const counts = applyMagnets(magnets);
+    setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
+  }, [applyMagnets]);
 
   const openScrub = useCallback(async () => {
-    if (!latest.current.note) return;
+    const note = latest.current.note;
+    if (!note || scrubSession.current) return;
+    const mine = ++scrubRequest.current;
+    const current = () => mine === scrubRequest.current && owner.current === scope && latest.current.note === note;
     try {
-      const value = await glassCall({ note: latest.current.note, action: "timeline" });
-      const points = Array.isArray(value.points) ? value.points as ScrubView["points"] : [];
+      const value = await glassCall({ note, action: "timeline", previews: true });
+      if (!current()) return;
+      const points = value.points ?? [];
       if (!points.length) { setNotice("No glass history to replay yet."); return; }
+      const index = points.length - 1;
+      const magnets = value.previews?.[index] ??
+        (await glassCall({ note, action: "scrub", at: points[index].at })).magnets ?? [];
+      if (!current()) return;
+      const session = { note, points, previews: value.previews };
+      scrubSession.current = session;
       setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined); setChip(null); setTool("select");
-      await replayScrub(points, points.length - 1);
-    } catch (error) { setNotice(message(error)); }
-  }, [glassCall, replayScrub]);
+      showScrub(session, index, magnets);
+    } catch (error) { if (current()) setNotice(message(error)); }
+  }, [glassCall, scope, showScrub]);
 
   const scrubTo = useCallback((index: number) => {
-    const current = scrubRef.current;
-    if (!current) return;
-    if (scrubFrame.current) cancelAnimationFrame(scrubFrame.current);
-    scrubFrame.current = requestAnimationFrame(() => {
-      scrubFrame.current = 0;
-      void replayScrub(current.points, index);
+    const session = scrubSession.current;
+    if (!session) return;
+    const mine = ++scrubRequest.current;
+    const magnets = session.previews?.[index];
+    if (magnets) { showScrub(session, index, magnets); return; }
+    void glassCall({ note: session.note, action: "scrub", at: session.points[index].at }).then(value => {
+      if (mine === scrubRequest.current) showScrub(session, index, value.magnets ?? []);
+    }, error => {
+      if (mine === scrubRequest.current) setNotice(message(error));
     });
-  }, [replayScrub]);
+  }, [glassCall, showScrub]);
 
   const returnToNow = useCallback(() => {
-    if (scrubFrame.current) cancelAnimationFrame(scrubFrame.current);
-    scrubFrame.current = 0;
-    setScrub(null); scrubRef.current = null;
+    scrubRequest.current += 1;
+    scrubSession.current = null;
+    setScrub(null);
+    setPlaying(false);
     setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined);
     void load();
   }, [load]);
-
-  useEffect(() => () => { if (scrubFrame.current) cancelAnimationFrame(scrubFrame.current); }, []);
 
   useEffect(() => {
     if (!playing || !scrub) return;
@@ -2424,10 +2442,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return () => window.removeEventListener("keydown", onKey, true);
   }, [askHere]);
 
-  // Leaving the page (or a note switch) never leaves a stale magic chip or a scrubbed view.
-  useEffect(() => {
-    if (!note) { setChip(null); setScrub(null); }
-  }, [note]);
+  useEffect(() => { if (!note) setChip(null); }, [note]);
 
   const restore = useCallback(async (magnet: GlassMagnet) => {
     const value = await send({ action: "restore", magnet: magnet.id });
@@ -2635,7 +2650,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     { modal: true, fallback: () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]') });
   useDialogFocus(trashBox, openTrash, () => setOpenTrash(false), { fallback: () => document.querySelector<HTMLElement>("[data-glass-trash]") });
   const scrubBox = useRef<HTMLDivElement>(null), boardBox = useRef<HTMLElement>(null);
-  useDialogFocus(scrubBox, !!scrub, () => { setPlaying(false); returnToNow(); },
+  useDialogFocus(scrubBox, !!scrub, returnToNow,
     { fallback: () => document.querySelector<HTMLElement>("[data-glass-scrub-open]") });
   useDialogFocus(boardBox, boardPicker, () => setBoardPicker(false), { modal: true,
     fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") });
@@ -3392,7 +3407,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       <output data-glass-scrub-at={`${scrub.index + 1}/${scrub.points.length}`}>{new Date(scrub.at).toLocaleTimeString()}</output>
       <button type="button" data-glass-scrub-play aria-pressed={playing} disabled={scrub.index >= scrub.points.length - 1}
         onClick={() => setPlaying(value => !value)}>{t(playing ? "Pause" : "Play")}</button>
-      <button type="button" data-glass-scrub-now onClick={() => { setPlaying(false); returnToNow(); }}>{t("Return to now")}</button>
+      <button type="button" data-glass-scrub-now onClick={returnToNow}>{t("Return to now")}</button>
     </div>, document.body)}
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
       <header>

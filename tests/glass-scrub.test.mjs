@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { journalTimeline, magnetsAt, parseScrubTime } from "../shared/glass-scrub.mjs";
+import { journalTimeline, magnetsAt, parseScrubTime, scrubPreviews } from "../shared/glass-scrub.mjs";
 
 const clock = (t, counter = 0) => `${t.toString(16)}-${counter}`;
 const set = (magnetId, field, value, t, counter = 0) => JSON.stringify({ op: "set", magnetId, field, value, hlc: clock(t, counter), device: "device-a" });
@@ -41,6 +41,27 @@ test("scrub at a moment only replays records at or before it", () => {
 test("scrub stops before a delete, then the delete removes the mark", () => {
   assert.equal(magnetsAt(journal, 3999).magnets.some(magnet => magnet.id === "m-a"), true);
   assert.equal(magnetsAt(journal, 4000).magnets.some(magnet => magnet.id === "m-a"), false);
+});
+
+test("a prepared session replays the same ordered states including deletion and restore", () => {
+  const lines = [
+    ...journal.trimEnd().split("\n").reverse(),
+    JSON.stringify({ op: "restore", magnetId: "m-a", hlc: clock(5000), device: "device-a" }),
+  ];
+  const { points } = journalTimeline(lines);
+  const prepared = scrubPreviews(lines, points);
+  assert.deepEqual(prepared, points.map(({ at }) => magnetsAt(lines, at).magnets));
+  assert.equal(prepared[points.findIndex(({ at }) => at === 5000)].find(({ id }) => id === "m-a").fields.text, "second");
+});
+
+test("large histories still support an exact replay without cloning every snapshot", () => {
+  const lines = Array.from({ length: 65 }, (_, i) => set("m-a", "text", `edit ${i}`, 1000 + i));
+  assert.equal(scrubPreviews(lines, journalTimeline(lines).points), undefined);
+  assert.equal(magnetsAt(lines, 1032).magnets[0].fields.text, "edit 32");
+  const text = "a".repeat(600_000);
+  const large = [set("m-a", "text", text, 1000), set("m-a", "kind", "sticky", 1001)];
+  assert.equal(scrubPreviews(large, journalTimeline(large).points), undefined);
+  assert.equal(magnetsAt(large, 1001).magnets[0].fields.text, text);
 });
 
 test("scrub never rewrites the journal", () => {
