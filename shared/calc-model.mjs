@@ -9,7 +9,8 @@ export const calcLimits = {
 // while every result is shown in the unit the card carries.
 const engineUnit = value => String(value ?? "").replaceAll("µg", "ug").replaceAll("μg", "ug")
   .replaceAll("mcg", "ug").replaceAll("µ", "u").replaceAll("μ", "u");
-const engineFormula = value => String(value ?? "").replaceAll("µg", "ug").replaceAll("μg", "ug").replaceAll("mcg", "ug");
+// A formula holds input keys, never units: rewriting "mcg" there would rename an input such as dose_mcg.
+const engineFormula = value => String(value ?? "").replaceAll("µg", "ug").replaceAll("μg", "ug");
 const label = input => input?.label?.trim() || input?.key || "input";
 
 let mathPromise;

@@ -23,18 +23,29 @@ export default function GlassVoice({ memo, place, note, selected, onSelect, onDe
 }) {
   const [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [error, setError] = useState("");
   const audio = useRef<HTMLAudioElement | undefined>(undefined), url = useRef("");
+  const opening = useRef(false), shown = useRef(false);
 
-  useEffect(() => () => {
-    audio.current?.pause();
-    if (url.current) URL.revokeObjectURL(url.current);
-    url.current = "";
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      audio.current?.pause();
+      if (url.current) URL.revokeObjectURL(url.current);
+      url.current = "";
+    };
   }, []);
 
   async function toggle() {
+    // One load at a time: a second press while the recording loads would start a second, unstoppable player.
+    if (opening.current) return;
     setError("");
     try {
       if (!audio.current || !url.current) {
-        url.current = await audioUrl(note, memo.id);
+        opening.current = true;
+        let opened: string;
+        try { opened = await audioUrl(note, memo.id); } finally { opening.current = false; }
+        if (!shown.current) { URL.revokeObjectURL(opened); return; }
+        url.current = opened;
         const element = new Audio(url.current);
         element.addEventListener("timeupdate", () => setPosition(element.currentTime * 1000));
         element.addEventListener("ended", () => { setPlaying(false); setPosition(0); });

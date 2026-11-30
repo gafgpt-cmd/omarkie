@@ -85,7 +85,15 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   const owner = useRef(false);
   useLayoutEffect(() => {
     owner.current = true;
-    return () => { owner.current = false; };
+    return () => {
+      owner.current = false;
+      // Closing the panel mid-recording releases the microphone; nothing is sent for transcription.
+      const media = recorder.current;
+      if (!media || media.state === "inactive") return;
+      media.onstop = null;
+      media.stop();
+      media.stream.getTracks().forEach(track => track.stop());
+    };
   }, []);
   const glassCall = useCallback((request: Record<string, unknown>) => {
     if (!owner.current) return Promise.reject(new Error(t("Glass storage is not available here.")));
@@ -172,6 +180,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     setNotice("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!owner.current) { stream.getTracks().forEach(track => track.stop()); return; }
       const media = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "" });
       chunks.current = [];
       media.ondataavailable = event => { if (event.data.size) chunks.current.push(event.data); };

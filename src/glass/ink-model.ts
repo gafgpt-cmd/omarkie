@@ -117,13 +117,15 @@ export function resolveBox(block: HTMLElement, ref: InkBoxRef): HTMLElement | un
   if (ref.kind === "block") return block;
   if (ref.kind === "item") {
     const items = Array.from(block.querySelectorAll<HTMLElement>("li"));
-    const byText = ref.text ? items.find(item => boxText(item) === ref.text) : undefined;
-    return byText ?? items[ref.index] ?? block;
+    const byIndex = items[ref.index];
+    // The drawn item wins while it still holds its text; a duplicate elsewhere must not steal the ink.
+    if (!ref.text || (byIndex && boxText(byIndex) === ref.text)) return byIndex ?? block;
+    return items.find(item => boxText(item) === ref.text) ?? byIndex ?? block;
   }
   const cells = Array.from(block.querySelectorAll<HTMLElement>("td, th"));
-  const byText = ref.text ? cells.find(cell => boxText(cell) === ref.text) : undefined;
   const byGrid = (block as HTMLTableElement).rows?.[ref.row]?.cells?.[ref.col] as HTMLElement | undefined;
-  return byText ?? byGrid ?? block;
+  if (!ref.text || (byGrid && boxText(byGrid) === ref.text)) return byGrid ?? block;
+  return cells.find(cell => boxText(cell) === ref.text) ?? byGrid ?? block;
 }
 
 // Resolve every part against the live page; `origin` is the ink SVG's own rect and each

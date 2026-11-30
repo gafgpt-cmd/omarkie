@@ -88,6 +88,8 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
   const scroller = root.parentElement!;
   const cache = useRef<{ text: string; elements: PageElement[] } | undefined>(undefined);
   const saved = useMemo(() => magnets.flatMap(magnet => bubbleFrom(magnet) ?? []), [magnets]);
+  const latestSaved = useRef(saved);
+  latestSaved.current = saved;
   const [draft, setDraft] = useState<Bubble>();
   const [openId, setOpenId] = useState<string>(), [question, setQuestion] = useState(""), [sentText, setSentText] = useState("");
   const [xray, setXray] = useState(false), [confirmed, setConfirmed] = useState<Set<string>>(new Set());
@@ -171,7 +173,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     const said = question.trim();
     if (!target || !said) return;
     const entry: Entry = { role: "you", text: said, at: new Date().toISOString() };
-    const bubble: Bubble = { ...target, text: said, thread: [...target.thread, entry] };
+    const bubble: Bubble = { ...target, text: said, thread: [...target.thread, entry].slice(-maxEntries) };
     try { await store(bubble, !saved.some(item => item.id === bubble.id)); setDraft(undefined); }
     catch { /* the draft stays in memory */ }
   }
@@ -285,7 +287,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     const target: ReadingTarget = { block: payload.text, quote: payload.quote, line: payload.line, headings: payload.headings };
     const asked_at = new Date().toISOString();
     const mine: Entry = { role: "you", text: asked, at: asked_at };
-    const bubble: Bubble = { ...current.bubble, text: asked, thread: [...current.bubble.thread, mine] };
+    const bubble: Bubble = { ...current.bubble, text: asked, thread: [...current.bubble.thread, mine].slice(-maxEntries) };
     setError(""); setAsking(true);
     try {
       await store(bubble, !saved.some(item => item.id === bubble.id));
@@ -293,7 +295,9 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
       const reply = await live.send({ anchor: target, verb: "answer", context: payload.neighbours }, asked, "bubble");
       if (!reply) { setError(t("The agent did not reply. Your question is saved in the bubble.")); return; }
       const answer: Entry = { role: "agent", text: reply.body, at: new Date().toISOString() };
-      await store({ ...bubble, thread: [...bubble.thread, answer].slice(-maxEntries) });
+      // The star may have changed while the agent was answering; the answer must not undo it.
+      const marked = latestSaved.current.find(item => item.id === bubble.id)?.marked ?? bubble.marked;
+      await store({ ...bubble, marked, thread: [...bubble.thread, answer].slice(-maxEntries) });
       setQuestion("");
       setXray(false);
     } catch (failure) { setError(t((failure as Error).message)); }
@@ -306,7 +310,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     const said = question.trim();
     if (!said) return;
     const next: Entry = { role: "you", text: said, at: new Date().toISOString() };
-    const bubble: Bubble = { ...current.bubble, text: said, thread: [...current.bubble.thread, next] };
+    const bubble: Bubble = { ...current.bubble, text: said, thread: [...current.bubble.thread, next].slice(-maxEntries) };
     setError("");
     try {
       await store(bubble, !saved.some(item => item.id === bubble.id));

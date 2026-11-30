@@ -3,7 +3,7 @@
 import { normalizeText } from "./anchor-core.mjs";
 
 const nestedKinds = new Set(["list-item", "table-cell", "image", "embed"]);
-const mediaPattern = /!\[[^\]\n]*\]\(([^) \n]+)(?:[ \n][^)\n]*)?\)|!\[\[([^\]\n]+)\]\]/gu;
+const mediaPattern = /!\[[^\]\n]*\](?=\()|!\[\[([^\]\n|]+)(?:\|[^\]\n]*)?\]\]/gu;
 const neighbourLimit = 400;
 const quoteLimit = 240;
 
@@ -12,10 +12,23 @@ function short(text, limit) {
   return clean.length <= limit ? clean : `${clean.slice(0, limit).toWellFormed()}…`;
 }
 
+// The path of `![alt](path "title")` from its opening parenthesis: angle-bracketed, or up to the balanced close, less a title.
+function destination(text, open) {
+  const from = open + 1;
+  if (text[from] === "<") return text.slice(from + 1, Math.max(from + 1, text.indexOf(">", from)));
+  let depth = 0, to = from;
+  for (; to < text.length && text[to] !== "\n"; to++) {
+    if (text[to] === "\\") to++;
+    else if (text[to] === "(") depth++;
+    else if (text[to] === ")" && !depth--) break;
+  }
+  return text[to] === ")" ? text.slice(from, to).replace(/[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\))[ \t]*$/u, "") : "";
+}
+
 function imageNames(markdown) {
-  const names = [];
-  for (const match of String(markdown ?? "").matchAll(mediaPattern)) {
-    const raw = (match[1] ?? match[2] ?? "").trim();
+  const names = [], text = String(markdown ?? "");
+  for (const match of text.matchAll(mediaPattern)) {
+    const raw = (match[1] ?? destination(text, match.index + match[0].length)).trim();
     if (!raw) continue;
     const name = raw.split(/[\\/]/u).at(-1);
     if (name && !names.includes(name)) names.push(name);

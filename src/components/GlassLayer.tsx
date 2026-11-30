@@ -730,7 +730,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const box = labelBox(label, places, elementBoxes.current);
       return box ? [label.id, Math.round(labelPoint(box, label.nx, label.ny).x), Math.round(labelPoint(box, label.nx, label.ny).y)] : [label.id, null];
     });
-    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, tileList ?? null]);
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, tileList ?? null, checks]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
     setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, ...(tileList ? { tiles: tileList } : {}) });
@@ -770,7 +770,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const nextTraces: TraceMark[] = [], nextSheetLabels: SheetLabel[] = [], nextMeasures: MeasureMark[] = [], nextCompares: CompareMark[] = [];
     const nextVoices: VoiceMemo[] = [];
     const nextTimelines: TimelineMark[] = [], nextTimestamps: TimestampMark[] = [], nextTiles: TileMark[] = [];
-    const landmarks: GlassMagnet[] = [], nextComments: GlassMagnet[] = [], nextInk: GlassMagnet[] = [];
+    const landmarks: GlassMagnet[] = [], nextComments: GlassMagnet[] = [], nextInk: GlassMagnet[] = [], nextBoards: BoardMark[] = [];
     for (const magnet of incoming) {
       // A lifted mark keeps its kind in fields while the journal line names the lift itself.
       const kind = (magnet.fields?.kind as string | undefined) ?? magnet.kind;
@@ -827,7 +827,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         if (tile) nextTiles.push(tile);
       } else if (kind === "comment") nextComments.push(magnet);
       else if (kind === "ink") nextInk.push(magnet);
-      else landmarks.push(magnet);
+      else {
+        const board = boardFromMagnet(magnet);
+        if (board) nextBoards.push(board);
+        landmarks.push(magnet);
+      }
     }
     setMagnets(stickies);
     setImages(nextImages);
@@ -835,6 +839,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setArrows(nextArrows);
     setCards(previous => JSON.stringify(previous) === JSON.stringify(nextCards) ? previous : nextCards);
     setLandmarks(previous => JSON.stringify(previous) === JSON.stringify(landmarks) ? previous : landmarks);
+    setBoards(previous => JSON.stringify(previous) === JSON.stringify(nextBoards) ? previous : nextBoards);
     setComments(previous => JSON.stringify(previous) === JSON.stringify(nextComments) ? previous : nextComments);
     setInk(previous => !previous.length && !nextInk.length ? previous : nextInk);
     setLabels(previous => JSON.stringify(previous) === JSON.stringify(nextLabels) ? previous : nextLabels);
@@ -903,12 +908,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   useEffect(() => {
     const request = boardRequest;
     if (!request || request.note !== note || handledBoard.current === request.at) return;
-    handledBoard.current = request.at;
-    if (!boardEnabled) { setNotice("Enable the Board add-on in Settings first."); return; }
+    if (!boardEnabled) { handledBoard.current = request.at; setNotice("Enable the Board add-on in Settings first."); return; }
     const board = boards.find(item => item.id === request.magnet);
+    // Boards arrive with the first list; a link that just opened this note waits for it.
+    if (!board && !layout.loaded) return;
+    handledBoard.current = request.at;
     if (!board) { setNotice("Board not found in this note."); return; }
     setBoardOpen({ id: board.id, name: board.name });
-  }, [boardRequest, boards, note, boardEnabled]);
+  }, [boardRequest, boards, note, boardEnabled, layout.loaded]);
 
   useEffect(() => {
     const surface = layer.current;
@@ -985,6 +992,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (patch.answerAt !== undefined) fields.answerAt = patch.answerAt;
     if (patch.title !== undefined) fields.title = patch.title;
     if (patch.proposed !== undefined) fields.proposed = patch.proposed;
+    if (patch.marked !== undefined) fields.marked = patch.marked;
     if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
   }, [send]);
 
@@ -2057,6 +2065,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setArrows(current => current.filter(item => item.id !== id));
     setCards(current => current.filter(item => item.id !== id));
     setLabels(current => current.filter(item => item.id !== id));
+    setClips(current => current.filter(item => item.id !== id));
+    setExtraPages(current => current.filter(item => item.id !== id));
+    setCutouts(current => current.filter(item => item.id !== id));
+    setVoices(current => current.filter(item => item.id !== id));
     setTraces(current => current.filter(item => item.id !== id && item.image !== id));
     setSheetLabels(current => current.filter(item => item.id !== id && item.image !== id));
     setMeasures(current => current.filter(item => item.id !== id && item.image !== id));
@@ -2644,7 +2656,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const placeHere = useCallback((id: string, line: number | null) => {
     const block = line === null ? undefined : blocks.current.find(item => item.line === line);
     if (!block) { setNotice("That paragraph is not on screen; scroll to it first."); return; }
-    const anchor = captureAnchor(block, blocks.current);
+    // Sticky notes, stickers and voice memos are stored on one block anchor, as when they were made.
+    const held = latest.current;
+    const blockOnly = [...held.magnets, ...held.stickers, ...held.voices].some(item => item.id === id);
+    const anchor = blockOnly ? anchorOf(block) : captureAnchor(block, blocks.current);
     setMagnets(current => current.map(item => item.id === id ? { ...item, anchor } : item));
     // The user decided; stop asking about this mark until the text changes under it again.
     setKept(current => new Set(current).add(id));

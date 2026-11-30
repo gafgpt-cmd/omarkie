@@ -44,7 +44,9 @@ export function parseTime(text: string): number | null {
 
 export function formatTime(seconds: number, withHours = false): string {
   const safe = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
-  const whole = Math.floor(safe), rest = Math.floor((safe - whole) * 10);
+  // Whole tenths from rounded milliseconds: 8.2 - 8 is 0.1999… in floating point and printed ".1".
+  const tenths = Math.floor(Math.round(safe * 1000) / 100);
+  const whole = Math.floor(tenths / 10), rest = tenths % 10;
   const h = Math.floor(whole / 3600), m = Math.floor((whole % 3600) / 60), s = whole % 60;
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${withHours || h > 0 ? `${h}:` : ""}${pad(m)}:${pad(s)}${rest ? `.${rest}` : ""}`;

@@ -86,7 +86,9 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
 }) {
   const [label, setLabel] = useState(arrow.label);
   useEffect(() => setLabel(arrow.label), [arrow.label]);
-  const commit = () => { if (label !== arrow.label) onUpdate(arrow.id, { label }); };
+  // Enter and Escape settle the edit themselves; the blur they cause must not save again.
+  const settled = useRef(false);
+  const commit = () => { if (!settled.current && label !== arrow.label) onUpdate(arrow.id, { label }); };
   return <div className="glass-arrow-tools" role="group" aria-label="Arrow" data-arrow-tools={arrow.id} data-glass-layer="notes"
     style={{ left: `${clamp(route.label.x, 132, Math.max(132, view.width - 132))}px`, top: `${clamp(route.label.y, view.top + 10, view.top + view.height - 96)}px` }}>
     <div className="glass-arrow-row">
@@ -103,8 +105,12 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
       <input className="glass-arrow-label-input" aria-label="Arrow label" placeholder="Label" value={label} maxLength={240} data-arrow-label
         onChange={event => setLabel(event.target.value)} onBlur={commit}
         onKeyDown={event => {
-          if (event.key === "Enter") { event.preventDefault(); commit(); event.currentTarget.blur(); }
-          else if (event.key === "Escape") { event.preventDefault(); setLabel(arrow.label); event.currentTarget.blur(); }
+          if (event.key !== "Enter" && event.key !== "Escape") return;
+          event.preventDefault();
+          if (event.key === "Enter") commit(); else setLabel(arrow.label);
+          settled.current = true;
+          event.currentTarget.blur();
+          settled.current = false;
         }} />
       <button type="button" data-arrow-delete aria-label="Delete arrow" title="Delete arrow" onClick={() => onDelete(arrow.id)}>×</button>
       <button type="button" aria-label="Close arrow tools" title="Close" onClick={() => onSelect(undefined)}>✕</button>
