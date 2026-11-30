@@ -133,8 +133,9 @@ async function offline(run, sink, subject) {
 }
 
 // What the window showed at a measured state, or when a session could not go on.
-const shot = (run, name) => mkdir("test-results/glass-rules", { recursive: true })
-  .then(() => run.page.screenshot({ path: `test-results/glass-rules/${name}.png` })).catch(() => {});
+const shots = process.env.OMARKIE_EVIDENCE ?? "test-results/glass-rules";
+const shot = (run, name) => mkdir(shots, { recursive: true })
+  .then(() => run.page.screenshot({ path: path.join(shots, `${name}.png`) })).catch(() => {});
 
 async function language(lang, sink) {
   const n = corpus[lang], notes = { [n.note]: source(n), [n.other]: n.reference };
@@ -284,16 +285,19 @@ async function language(lang, sink) {
         await page.keyboard.press("Escape");
         await chip.focus();
         await page.keyboard.press("Delete");
-        if (await chip.count()) {
-          await page.keyboard.press("Enter");
-          await expect(page.locator(`[data-bubble-panel="${id}"]`)).toBeVisible();
-          const remove = page.locator(`[data-bubble-panel="${id}"]`).getByRole("button", { name: /delete|trash|remove|eliminar|papelera|quitar|borrar/i });
-          if (await remove.count()) await remove.first().click();
-          else await page.locator(`[data-bubble-panel="${id}"] .bubble-close`).click();
-        }
-        await expect(chip, "the comment leaves the page (Delete on the chip does nothing and its panel has no delete)").toHaveCount(0, { timeout: 2_000 });
+        await expect(chip, "Delete moves the focused comment to Glass trash").toHaveCount(0);
       });
-      if (!await chip.count()) await g.check("reversible", `${lang}-bubble-redo`, async () => { await glass.restore(page, id); await expect(chip).toHaveCount(1); });
+      await g.check("reversible", `${lang}-bubble-redo`, async () => {
+        await glass.restore(page, id);
+        await glass.paragraph(page, n.d).scrollIntoViewIfNeeded();
+        await expect(chip).toBeVisible();
+        await chip.focus();
+        await expect(chip).toBeFocused();
+        await page.keyboard.press("Enter");
+        const panel = page.locator(`[data-bubble-panel="${id}"]`);
+        await expect(panel).toContainText(n.question);
+        await panel.getByRole("button", { name: t("Close comment"), exact: true }).click();
+      });
       await stamp("bubble-undo");
     }
 
@@ -356,9 +360,9 @@ async function language(lang, sink) {
         await page.locator("[data-glass-undo]").click();
         await expect.poll(() => glass.sha(file), "shared Undo restores the original bytes again").toBe(before);
       });
-      const now = await page.locator(".glass-note").evaluateAll((nodes, words) => nodes.find(node => node.querySelector("textarea")?.value === words)?.dataset.magnet, n.merge);
-      assert.ok(now, "the merged sticky note is back on the glass");
-      add("sticky-2", "px", now, `.glass-note[data-magnet="${now}"]`, { text: n.d, words: n.merge });
+      const restored = page.locator(`.glass-note[data-magnet="${id}"]`);
+      await expect(restored.locator(".glass-note-text"), "the merged sticky note is back on the glass").toHaveValue(n.merge);
+      add("sticky-2", "px", id, `.glass-note[data-magnet="${id}"]`, { text: n.d, words: n.merge });
       await page.keyboard.press("Escape");
       await glass.glassSaved(page);
       // Never writes the note: after the round trip only the timestamp of the merged note may differ.
