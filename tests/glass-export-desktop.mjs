@@ -59,7 +59,9 @@ await mkdir(path.join(vault, ".omarkie", "share", "glass"), { recursive: true })
 const own = await readdir(path.join(vault, ".omarkie", "glass"));
 const journal = own.find(name => name.endsWith(".jsonl"));
 assert.ok(journal, "own journal exists for the shared fixture");
-await writeFile(path.join(vault, ".omarkie", "share", "glass", journal), await readFile(path.join(vault, ".omarkie", "glass", journal)));
+const sharedJournal = path.join(vault, ".omarkie", "share", "glass", journal);
+const sharedBytes = await readFile(path.join(vault, ".omarkie", "glass", journal));
+await writeFile(sharedJournal, sharedBytes);
 await writeFile(path.join(vault, ".omarkie", "share", "notes.jsonl"), await readFile(path.join(vault, ".omarkie", "notes.jsonl")));
 const before = await checksums(vault);
 
@@ -130,6 +132,14 @@ try {
   const sharedText = await shared.first().innerText();
   assert.match(sharedText, /Shared · read-only/);
   await sharedCardsClearSource(shared);
+  const spacing = shared.filter({ hasText: "Spacing" });
+  await expect(spacing).toHaveCount(1);
+  const sharedToggle = page.locator(".shared-glass-layer summary");
+  await sharedToggle.click();
+  await expect(spacing).toBeHidden();
+  await sharedToggle.click();
+  await spacing.getByRole("button", { name: "Jump to source" }).click();
+  await expect(page.locator(".rich-document").getByText(second, { exact: true })).toBeInViewport();
 
   const exportDialog = await openExport();
   const cheatsheetMode = exportDialog.getByRole("radio", { name: "Cheatsheet" });
@@ -140,6 +150,8 @@ try {
   assert.deepEqual(await topEdges(), initialEdges, "GT-04: choosing a mode doesn't move the dialog or its radios");
   const orderList = page.locator(".glass-export-order li");
   await expect(orderList).toHaveCount(4);
+  const arrowSizes = await orderList.locator("button").evaluateAll(buttons => buttons.map(button => [button.offsetWidth, button.offsetHeight]));
+  assert.ok(arrowSizes.length > 0 && arrowSizes.every(([width, height]) => width >= 24 && height >= 24), "GS-31: export move targets are at least 24 px");
   const titles = () => page.locator(".glass-export-order li > span:not(.glass-export-grip)").allInnerTexts();
   const [a, b] = await titles();
   await orderList.nth(1).getByRole("button", { name: "Move up" }).click();
@@ -211,8 +223,7 @@ try {
   const afterImport = await axi("glass", "list", "--note", "practice.md", "--vault", vault);
   assert.equal(afterImport.magnets.length, 4, "bundle import restores every magnet");
 
-  const sharedChecksum = createHash("sha256").update(await readFile(path.join(vault, ".omarkie", "share", "glass", journal))).digest("hex");
-  assert.equal(createHash("sha256").update(await readFile(path.join(vault, ".omarkie", "share", "glass", journal))).digest("hex"), sharedChecksum, "shared layer never writes");
+  assert.deepEqual(await readFile(sharedJournal), sharedBytes, "showing, folding and jumping from shared glass never writes to it");
 
   // Flattened Markdown renders in the app preview with its relative images resolved.
   await openNext(path.join(out, "practice-flat.md"));
