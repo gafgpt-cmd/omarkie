@@ -124,12 +124,17 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const lines = new Set(context.nodes.filter(node => node.kind === "paragraph_open").map(node => node.line));
     return readingBlocks(context).filter(block => lines.has(block.line));
   }, [context]);
+  // The read in flight, for a reader that must not work from the state before the reader's own last write.
+  const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
   useEffect(() => {
+    studyRead.current = undefined;
     if (!saved || !ready) return;
     const context = getContext()?.readingContext();
     if (!context) return;
     let current = true;
-    void store(id, { action: "study", blocks: readingBlocks(context) }).then(result => {
+    const read = store(id, { action: "study", blocks: readingBlocks(context) });
+    studyRead.current = read.catch(() => undefined);
+    void read.then(result => {
       if (current) { studiedNodes.current = context.nodes; setStudy(result); }
     }).catch(error => { if (current) setError(t(error.message)); });
     return () => { current = false; };
@@ -450,8 +455,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   foldActions.current = { highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth };
   function makeCards() { openCard(undefined, undefined, highlights); }
   const published = useRef("");
-  const highlightMark = (entry: Extract<typeof study.entries[number], { type: "mark" }>): FoldMark =>
-    ({ id: entry.id, kind: "highlight", line: locations.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote,
+  const highlightMark = (entry: Extract<typeof study.entries[number], { type: "mark" }>, lines = locations): FoldMark =>
+    ({ id: entry.id, kind: "highlight", line: lines.get(entry.id) ?? null, colour: entry.colour, quote: entry.anchor.quote,
       occurrence: quoteOccurrence(entry.anchor.block, entry.anchor.quote, entry.start) });
   useEffect(() => {
     if (!foldOpen) return;
@@ -490,9 +495,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   // and the note's cards, each riding its magnet's line. Read-only.
   async function foldGrowth(): Promise<FoldGrowth | null> {
     const items: FoldGrowth["items"] = [];
-    for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) {
+    // A highlight made a moment ago is still on its way back from the store: the history is read once, so it waits for that.
+    const fresh = await studyRead.current ?? study;
+    const lines = fresh === study ? locations : new Map(fresh.locations.map(({ id, line }) => [id, line]));
+    for (const entry of fresh.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) {
       const at = Date.parse(entry.at);
-      if (Number.isFinite(at)) items.push({ mark: highlightMark(entry), lives: [[at, null]] });
+      if (Number.isFinite(at)) items.push({ mark: highlightMark(entry, lines), lives: [[at, null]] });
     }
     if (foldGlass && note) {
       type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null;
