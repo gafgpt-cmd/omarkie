@@ -738,13 +738,6 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   const [error, setError] = useState("");
   const wanted = request.file ?? (request.last ? localStorage.getItem(lastBoardKey(vault)) ?? undefined : undefined);
   const [file, setFile] = useState(wanted);
-  // Read before the picker's autofocus moves focus: closing gives it back to this opener.
-  const [opener] = useState(() => document.activeElement);
-  useLayoutEffect(() => () => {
-    const now = document.activeElement;
-    if (now && now !== document.body && !now.closest(".board-picker-backdrop, .canvas-backdrop")) return;
-    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
-  }, [opener]);
   useEffect(() => {
     document.documentElement.classList.add("board-open");
     return () => { document.documentElement.classList.remove("board-open"); };
