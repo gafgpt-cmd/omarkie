@@ -167,6 +167,8 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
   }
   const overlays = new Map(groups.map(group => [group.line, group]));
   for (const [line, badges] of grouped) {
+    // A tentative match must not push an already placed badge away from its text.
+    badges.sort((a, b) => Number(a.state === "check") - Number(b.state === "check"));
     const group = overlays.get(line);
     overlays.set(line, { line, tabs: group?.tabs, marks: group?.marks ?? [], tucks: <>
       <div className="glass-magnet-row">{badges.map(item =>
