@@ -27,6 +27,7 @@
   "Page element": "Element de pàgina",
   "Undo Glass change": "Desfés el canvi a Glass",
   "Redo Glass change": "Refés el canvi a Glass",
+  "The note was restored, but the replacement image could not be moved to Trash.": "S'ha restaurat la nota, però no s'ha pogut moure la imatge de substitució a la paperera.",
   "Nothing was transcribed.": "No s'ha transcrit res.",
   "Saved {{note}}": "Desat: {{note}}",
   "The lecture was not saved.": "No s'ha desat la classe.",

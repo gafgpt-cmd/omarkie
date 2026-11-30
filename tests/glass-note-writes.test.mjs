@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -108,9 +108,11 @@ test("a note saved while a picture candidate downloads is not reverted", async (
 test("GT-07: undo trashes the replacement it owns and redo restores it", async () => {
   const note = "picture.md", source = "![Original](original.png)\n", prior = Buffer.from("A file with the same proposed name");
   const picture = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#456789" } }).png().toBuffer();
-  let trashPath;
-  const { home, root, service } = await vault({ [note]: source, "original.png": png, "Replacement.png": prior },
-    { trashItem: file => rename(file, trashPath) });
+  let trashPath, trashAvailable = true;
+  const { home, root, service } = await vault({ [note]: source, "original.png": png, "Replacement.png": prior }, {
+    language: "en",
+    trashItem: file => trashAvailable ? rename(file, trashPath) : Promise.reject(new Error("System Trash unavailable")),
+  });
   trashPath = path.join(home, "trashed.png");
   try {
     const element = markdownElements(source).find(row => row.kind === "image");
@@ -131,10 +133,47 @@ test("GT-07: undo trashes the replacement it owns and redo restores it", async (
     await service.request({ action: "redo", note });
     assert.equal(await readFile(document, "utf8"), swapped);
     assert.deepEqual(await readFile(asset), picture);
+    trashAvailable = false;
+    const restored = await service.request({ action: "undo", note });
+    assert.equal(restored.changed, true);
+    assert.equal(restored.markdownChanged, true);
+    assert.equal(restored.canRedo, true);
+    assert.match(restored.message, /could not be moved to Trash/);
+    assert.equal(await readFile(document, "utf8"), source);
+    assert.deepEqual(await readFile(asset), picture, "a failed Trash move does not delete the image");
+    await service.request({ action: "redo", note });
+    trashAvailable = true;
+    await service.request({ action: "undo", note });
+    await assert.rejects(readFile(asset), { code: "ENOENT" });
+    await writeFile(asset, picture);
+    await service.request({ action: "redo", note });
+    await service.request({ action: "undo", note });
+    assert.deepEqual(await readFile(asset), picture, "do not trash an identical copy the reader created after Undo");
+    await service.request({ action: "redo", note });
     await writeFile(asset, prior);
     await service.request({ action: "undo", note });
     assert.equal(await readFile(document, "utf8"), source);
     assert.deepEqual(await readFile(asset), prior, "do not trash a picture the reader changed after Replace");
+  } finally { await service.close(); }
+});
+
+test("Replace refuses a linked attachment folder before changing the note or linked directory", async () => {
+  const note = "picture.md", source = "![Original](original.png)\n";
+  const { root, service } = await vault({
+    [note]: source, "original.png": png, ".obsidian/app.json": JSON.stringify({ attachmentFolderPath: "linked/pics" }),
+  });
+  const target = path.join(root, "real");
+  try {
+    await mkdir(target);
+    await symlink(target, path.join(root, "linked"), "junction");
+    const element = markdownElements(source).find(row => row.kind === "image");
+    const picture = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#456789" } }).png().toBuffer();
+    await assert.rejects(service.request({ action: "swap-apply", note, element: element.id, mode: "replace", approved: true,
+      candidate: { id: "candidate", kind: "find", title: "Replacement", source: "commons", bytesBase64: picture.toString("base64"), width: 200, height: 200,
+        sourceUrl: "https://example.test/picture", licence: { code: "by", version: "4.0", attribution: "Fixture artist" } } }),
+    /symbolic link/);
+    assert.equal(await readFile(path.join(root, note), "utf8"), source);
+    assert.deepEqual(await readdir(target), []);
   } finally { await service.close(); }
 });
 
