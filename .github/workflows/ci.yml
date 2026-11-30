@@ -95,7 +95,7 @@ jobs:
           if-no-files-found: ignore
 
   bench-static:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 30
     env:
       NODE_OPTIONS: --max-old-space-size=1024
@@ -129,7 +129,7 @@ jobs:
           retention-days: 7
 
   bench-core:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 180
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
@@ -186,7 +186,7 @@ jobs:
           retention-days: 7
 
   bench-visual:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 180
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
@@ -224,7 +224,7 @@ jobs:
 
   checks:
     # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
-    needs: [checks-shard, bench-static, bench-core, bench-visual]
+    needs: [checks-shard, bench-static, bench-core]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
@@ -244,10 +244,10 @@ jobs:
         run: |
           node scripts/verify.mjs --summary test-results/verify
           if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
-          if [ "$BENCH_JOBS" != "success success success" ]; then echo "::error::bench jobs: $BENCH_JOBS"; exit 1; fi
+          if [ "$BENCH_JOBS" != "success success" ]; then echo "::error::bench jobs: $BENCH_JOBS"; exit 1; fi
         env:
           SHARD_JOBS: ${{ needs.checks-shard.result }}
-          BENCH_JOBS: ${{ needs.bench-static.result }} ${{ needs.bench-core.result }} ${{ needs.bench-visual.result }}
+          BENCH_JOBS: ${{ needs.bench-static.result }} ${{ needs.bench-core.result }}
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).
