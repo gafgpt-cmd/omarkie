@@ -1,0 +1,4 @@
+{
+  "command": "node tests/editing-regressions-desktop.mjs",
+  "seconds": 20
+}
