@@ -27,6 +27,26 @@ async function glassCall(request: Record<string, unknown>) {
   return reply.value ?? {};
 }
 
+function CardPicture({ note, target }: { note: string; target: string }) {
+  const [source, setSource] = useState("");
+  useEffect(() => {
+    let live = true;
+    setSource("");
+    void window.desktop?.anki?.("picture", { note, target }).then((reply: { ok?: boolean; value?: string } | null) => { if (live && reply?.ok && reply.value) setSource(reply.value); }).catch(() => {});
+    return () => { live = false; };
+  }, [note, target]);
+  return source ? <img className="srs-picture" data-srs-picture src={source} alt="" /> : null;
+}
+
+// An imported Anki card keeps its line breaks, and a picture on a line of its own comes from the vault.
+function CardText({ card, text }: { card: SrsCard; text: string }) {
+  if (card.source !== "anki") return <>{text}</>;
+  return <>{text.split("\n").map((line, index) => {
+    const picture = /^!\[[^\]]*\]\(([^)\s]+)\)$/.exec(line);
+    return picture ? <CardPicture key={index} note={card.note} target={picture[1]} /> : <span key={index} className="srs-line">{line}</span>;
+  })}</>;
+}
+
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
 // With `notes` the panel sits inside its caller and reviews only those notes; `start` is the card to show first.
 export default function SrsPanel({ close, openSource, notes, start }: {
@@ -42,6 +62,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [rescuing, setRescuing] = useState(false);
+  const [ankiNote, setAnkiNote] = useState("");
   // The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
   const plan = useMemo(() => {
     const budget = minutes * 60_000, lead = due.due.find(card => card.id === start && card.dueIn <= 0);
@@ -115,6 +136,27 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     finally { locked.current = false; setBusy(false); }
   }
 
+  async function anki(action: "import" | "export") {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true); setError(""); setAnkiNote("");
+    try {
+      const reply = await window.desktop?.anki?.(action);
+      if (!reply?.ok) throw new Error(reply?.error || t("Study storage is not available here."));
+      const value = reply.value;
+      // No value: the file dialog was cancelled.
+      if (!value) return;
+      if (action === "export") { setAnkiNote(t("{{count}} cards exported", { count: value.exported })); return; }
+      setAnkiNote([
+        value.imported || !value.existing ? t("{{count}} cards imported", { count: value.imported }) : "",
+        value.existing ? t("{{count}} cards were already here", { count: value.existing }) : "",
+        value.skipped ? t("{{count}} cards left out: nothing to ask as text", { count: value.skipped }) : "",
+      ].filter(Boolean).join(" · "));
+      if (value.imported) { setIndex(0); setRevealed(false); await refresh(); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
+    finally { locked.current = false; setBusy(false); }
+  }
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -126,7 +168,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue]")) return;
+        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue], [data-anki]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -162,9 +204,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       {t("{{selected}} / {{due}} due · about {{minutes}} min", { selected: plan.cards.length, due: due.count, minutes: Math.ceil(plan.estimatedMs / 60_000) })}
     </p>
     {card ? <>
-      <p className="srs-front" data-srs-front>{card.front}</p>
+      <p className="srs-front" data-srs-front><CardText card={card} text={card.front} /></p>
       {revealed
-        ? <p className="srs-back" data-srs-back>{card.back || t("No answer stored.")}</p>
+        ? <p className="srs-back" data-srs-back>{card.back ? <CardText card={card} text={card.back} /> : t("No answer stored.")}</p>
         : <p className="srs-wait" data-srs-wait>{t("Space to reveal")}</p>}
       <div className="srs-grades" role="group" aria-label={t("Grade this card")}>
         {grades.map((value, order) => <button type="button" key={value} data-srs-grade={value} disabled={busy}
@@ -188,6 +230,11 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         : due.count ? t("No due card fits this budget. Choose more minutes.")
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
       <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
+    </div>}
+    {!inline && <div className="srs-actions srs-anki">
+      <button type="button" data-anki="import" disabled={busy} onClick={() => void anki("import")}>{t("Import from Anki…")}</button>
+      <button type="button" data-anki="export" disabled={busy} onClick={() => void anki("export")}>{t("Export to Anki…")}</button>
+      {ankiNote && <span className="srs-hint" role="status" data-anki-note>{ankiNote}</span>}
     </div>}
     {error && <p className="srs-error" role="alert">{error}</p>}
   </aside>;
