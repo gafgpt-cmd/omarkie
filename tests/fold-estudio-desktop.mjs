@@ -195,6 +195,16 @@ try {
         await expect(table).toBeVisible();
       }
 
+      const connector = study.locator(".fold-estudio-diagram path[data-edge='0-1']");
+      await expect.poll(() => connector.evaluate(path => {
+        const svg = path.ownerSVGElement;
+        const [origin, destination] = [...svg.previousElementSibling.querySelectorAll(".fold-estudio-step .fold-estudio-trigger")];
+        const start = path.getPointAtLength(0).matrixTransform(path.getScreenCTM());
+        const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+        const [a, b] = [origin.getBoundingClientRect(), destination.getBoundingClientRect()];
+        const linked = (point, box) => Math.abs(point.x - box.right) <= 2 && Math.abs(point.y - (box.top + box.height / 2)) <= 1;
+        return linked(start, a) && linked(end, b);
+      }), "UiFoldStudy:S4 the SVG arrow connects the rendered steps").toBe(true);
       const arrow = study.getByRole("button", { name: `${d.first} → ${d.next}`, exact: true });
       await arrow.press("Enter");
       const peek = study.getByRole("group", { name: t("Evidence"), exact: true });
@@ -230,6 +240,7 @@ try {
       await app.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, exported);
       await exportButton.press("Enter");
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("{{format}} 已导出。", { format: "Markdown" }) })).toBeVisible();
+      await expect(exportButton, "UiFoldStudy:D10 Markdown export leaves keyboard focus on its button").toBeFocused();
       const markdown = await readFile(exported, "utf8");
       assert.ok(markdown.includes(d.lead) && markdown.includes("```mermaid"));
       if (language === "en" || language === "es") {
@@ -243,6 +254,7 @@ try {
           await slidesButton.press("Enter");
           await expect(fold(page, t).getByRole("status").filter({ hasText: t("Marp slides exported.") })).toBeVisible();
           await expect(slidesButton).toBeEnabled();
+          await expect(slidesButton, "UiFoldStudy:D10 Marp export leaves keyboard focus on its button").toBeFocused();
           const slides = await readFile(file, "utf8");
           // The deck speaks the interface language: its footer names the AI, its evidence heading is the pane's own word.
           assert.ok(slides.includes(`footer: '${t("AI")} · ${t("Estudio")}'`), `Marp footer in ${language}`);

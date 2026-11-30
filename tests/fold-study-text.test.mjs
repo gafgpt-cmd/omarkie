@@ -137,17 +137,28 @@ test("teach-back quotes plain text and grades against the Markdown source", asyn
 });
 
 for (const mode of ["recall", "teach-back"]) {
-  test(`${mode}: a microphone that fails to start shows the translated message`, async () => {
+  test(`D10: ${mode} keeps microphone focus when capture fails to start`, async () => {
+    const media = window.navigator.mediaDevices, original = media.getUserMedia;
+    let rejectCapture;
+    media.getUserMedia = () => new Promise((_, reject) => { rejectCapture = reject; });
     const root = await mount(createElement(FoldRecall, { ladder: foldDocumentLadder(note), title: "Ward", note: "Ward.md", canAccept: true, close() {} }));
     try {
       const dialog = document.querySelector(".fold-recall");
-      await act(async () => {});
       if (mode === "teach-back") await click(dialog.querySelector(".fold-teach-toggle"));
-      const mic = button(dialog, t("Speak your answer")) ?? [...dialog.querySelectorAll("button")].find(item => item.textContent.includes(t("Speak your answer")));
+      const mic = [...dialog.querySelectorAll("button")].find(item =>
+        item.getAttribute("aria-label") === t("Speak your answer") || item.textContent === t("Speak your answer"));
+      mic.focus();
       await click(mic);
-      await act(async () => {});
+      assert.equal(mic.disabled, false, "a pending microphone does not surrender native focus");
+      assert.equal(mic.getAttribute("aria-disabled"), "true");
+      await act(async () => rejectCapture(new Error("Could not start audio source")));
       assert.equal(dialog.querySelector(".srs-error")?.textContent, t("Could not start the microphone. Check its permission or type your explanation."));
-    } finally { await act(async () => root.unmount()); }
+      assert.ok(document.activeElement === mic, "the user can retry without tabbing back to the microphone");
+      assert.equal(mic.getAttribute("aria-disabled"), null);
+    } finally {
+      media.getUserMedia = original;
+      await act(async () => root.unmount());
+    }
   });
 }
 

@@ -120,7 +120,7 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
           <button type="submit" disabled={!answer.trim() || voice.phase !== "idle"}>{t("Check my answer")}</button>
           <button type="button" disabled={voice.phase !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
           {voice.ready && <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
-            disabled={voice.phase === "starting" || voice.phase === "transcribing"} onClick={() => void voice.toggle()}>
+            aria-disabled={voice.phase === "starting" || voice.phase === "transcribing" || undefined} onClick={() => void voice.toggle()}>
             {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           </button>}
           {voice.status && <span role="status">{voice.status}</span>}

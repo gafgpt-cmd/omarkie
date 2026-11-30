@@ -26,6 +26,17 @@ try {
   const shown = await scrap.evaluate(element => ({ line: element.querySelector(".study-fold-line").textContent, quote: element.querySelector("q").textContent, label: element.getAttribute("aria-label") }));
   assert.deepEqual([shown.line, shown.quote, shown.label].filter(text => text.includes("**")), [], JSON.stringify(shown));
   assert.ok(shown.label.startsWith("Acute decompensated heart failure"), JSON.stringify(shown));
+  const body = page.locator(".study-tray").getByRole("article", { name: shown.label, exact: true });
+
+  const heading = page.locator(`.fold-unit[data-line="${lines.indexOf("## Definition and diagnosis") + 1}"]`);
+  await heading.evaluate(element => element.focus({ preventScroll: true }));
+  await page.keyboard.press("d");
+  await menu.getByRole("menuitem", { name: t("Loose scraps"), exact: true }).press("Enter");
+  const keptHeading = page.locator(".study-tray").getByRole("article", { name: "Definition and diagnosis", exact: true });
+  await expect(keptHeading.locator(".study-fold-line")).toHaveText("Definition and diagnosis");
+  await expect(keptHeading.locator("q"), "a heading identical to its evidence is not shown twice").toHaveCount(0);
+  await body.getByRole("button", { name: t("Fold"), exact: true }).press("Enter");
+  await expect(body.locator(".study-snippet")).toHaveText(shown.line);
   assert.deepEqual(errors, []);
   console.log("PASS: tray scrap shows its fold line, quote and accessible name without Markdown markers");
   console.log("tray-plain-text-desktop: ok");

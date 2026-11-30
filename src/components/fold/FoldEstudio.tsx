@@ -1,4 +1,4 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
@@ -106,12 +106,13 @@ interface EvidenceControls {
 }
 const Controls = createContext<EvidenceControls | null>(null);
 
-function EvidenceList({ evidence, show, shortcut = false }: {
-  evidence: readonly PersonalQuote[]; show(line: number, button: HTMLButtonElement): void; shortcut?: boolean;
+function EvidenceList({ evidence, show, shortcut }: {
+  evidence: readonly PersonalQuote[]; show(line: number, button: HTMLButtonElement): void; shortcut?: PersonalQuote;
 }) {
   const { projection } = useContext(Controls)!;
+  const entries = shortcut && shortcut !== evidence[0] ? [shortcut, ...evidence.filter(entry => entry !== shortcut)] : evidence;
   return <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
-    {evidence.map((entry, index) => {
+    {entries.map((entry, index) => {
       const source = projection.sources.get(entry);
       return <div key={index}><q>{entry.quote}</q>
         {source ? <button type="button" title={`${t("Open in editor")} · Enter${shortcut && index === 0 ? " · ⇧↵" : ""}`} onClick={event => show(source.line, event.currentTarget)}>
@@ -142,7 +143,7 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; run?: EstudioCaseRun; children: ReactNode;
 }) {
   const { opened, setOpened, projection, reveal, weak, checks, seekSource, dragSource, sendSource } = useContext(Controls)!;
-  const check = checks?.get(id);
+  const supported = checks?.get(id)?.supported ? t("AI reports support") : undefined;
   const forgot = evidence.some(entry => isWeak(weak, entry));
   const open = opened === id;
   const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
@@ -153,7 +154,7 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
   }
   function excerpt(button: HTMLButtonElement) {
     const copy = button.cloneNode(true) as HTMLElement;
-    copy.querySelectorAll(".fold-estudio-stars,.fold-estudio-weak,.fold-estudio-marks").forEach(node => node.remove());
+    copy.querySelectorAll(".fold-estudio-stars,.fold-estudio-weak,.fold-estudio-marks,.fold-estudio-supported").forEach(node => node.remove());
     return copy.textContent ?? "";
   }
   return <div className="fold-estudio-fact" onKeyDown={event => {
@@ -175,17 +176,18 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
         event.preventDefault(); event.stopPropagation();
         sendSource(event.currentTarget, projection.sources.get(first)!, excerpt(event.currentTarget), evidence.map(entry => entry.quote).join("\n"));
       }}
-      aria-description={label && check ? t(check.supported ? "AI reports support" : "Unverified") : undefined}
-      title={`${evidence.map(entry => entry.quote).join("\n")} · Enter · ⇧↵`} onClick={() => {
+      aria-description={supported}
+      title={`${evidence.map(entry => entry.quote).join("\n")} · Enter${first ? " · ⇧↵" : ""}`} onClick={() => {
         setOpened(open ? null : id);
         if (!open && first) seekSource(projection.sources.get(first)!.line);
       }}>
       {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+      {supported && <span className="fold-estudio-supported" aria-hidden="true" title={supported}>✓</span>}
       {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
         className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
     </button>
-    {open && <EvidenceList evidence={evidence} show={show} shortcut />}
+    {open && <EvidenceList evidence={evidence} show={show} shortcut={first} />}
   </div>;
 }
 
@@ -239,38 +241,75 @@ function Flow({ flow, index, available, run, update }: {
   const graph = useMemo(() => available ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
     [available, flow, projection.sources]);
   const start = useRef<HTMLButtonElement>(null), wasPlaying = useRef(false);
+  const diagram = useRef<SVGSVGElement>(null), arrow = useId();
+  const { routes, outgoing } = useMemo(() => {
+    const positions = new Map(flow.nodes.map((node, at) => [node.id, at]));
+    const routes = flow.edges.map(edge => ({ from: positions.get(edge.from)!, to: positions.get(edge.to)!, label: edge.label }));
+    const outgoing = new Map<number, typeof routes>();
+    for (const route of routes) {
+      const list = outgoing.get(route.from);
+      if (list) list.push(route); else outgoing.set(route.from, [route]);
+    }
+    return { routes, outgoing };
+  }, [flow]);
   const playing = !!graph && run?.flow === index && run.version === graph.version;
   useLayoutEffect(() => {
     if (wasPlaying.current && !playing && !run) start.current?.focus();
     wasPlaying.current = playing;
   }, [playing, run]);
+  useLayoutEffect(() => {
+    const svg = diagram.current;
+    if (!svg || !routes.length) return;
+    const list = svg.previousElementSibling!;
+    const steps = [...list.querySelectorAll<HTMLElement>(".fold-estudio-step .fold-estudio-trigger")];
+    const links = svg.querySelectorAll<SVGPathElement>("path[data-edge]");
+    const draw = () => {
+      const bounds = svg.getBoundingClientRect();
+      const centres = steps.map(step => {
+        const { top, height } = step.getBoundingClientRect();
+        return top - bounds.top + height / 2;
+      });
+      routes.forEach(({ from, to }, index) => {
+        const x = bounds.width * (0.4 + 0.11 * (index % 5));
+        const loop = from === to ? 4 : 0;
+        links[index].setAttribute("d", `M 0 ${centres[from] - loop} H ${x} V ${centres[to] + loop} H 1`);
+      });
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(list);
+    for (const step of steps) observer.observe(step);
+    return () => observer.disconnect();
+  }, [routes, playing]);
   const heading = `${t("Flow")} · ${flow.title}`;
   if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
 
-  const nodes = new Map(flow.nodes.map((node, at) => [node.id, { ...node, at }]));
-  const outgoing = new Map<string, typeof flow.edges>();
-  for (const edge of flow.edges) {
-    const list = outgoing.get(edge.from);
-    if (list) list.push(edge); else outgoing.set(edge.from, [edge]);
-  }
   return <Block heading={heading}>
     {graph && <div className="fold-estudio-card-actions">
       <button ref={start} type="button" onClick={() => update({ flow: index, version: graph.version, at: graph.start })}>{t("Start case")}</button>
     </div>}
-    <ol className="fold-estudio-flow">
-      {flow.nodes.map((node, at) => <li key={node.id}>
-        {/* The list numbers the steps; the visible number stays out of the step's name ("1Not on…"). */}
-        <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
-        {outgoing.get(node.id)?.map(edge => {
-          const to = nodes.get(edge.to)!;
-          return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${to.at}`} evidence={[...new Set([...node.evidence, ...to.evidence])]}
-            label={`${node.text} → ${to.text}${edge.label ? ` · ${edge.label}` : ""}`}>
-            <span className="fold-estudio-arrow"><svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true"><path d="M1 7h21m-6-5 6 5-6 5" /></svg>
-              {edge.label && <span>{edge.label}</span>}{to.at !== at + 1 && <span className="fold-estudio-node">{to.at + 1}</span>}</span>
-          </Fact>;
-        })}
-      </li>)}
-    </ol>
+    <div className="fold-estudio-diagram">
+      <ol className="fold-estudio-flow">
+        {flow.nodes.map((node, at) => <li key={node.id}>
+          <div className="fold-estudio-step">
+            <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
+          </div>
+          {outgoing.get(at)?.map(edge => {
+            const to = flow.nodes[edge.to];
+            return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${edge.to}`} evidence={[...new Set([...node.evidence, ...to.evidence])]}
+              label={`${node.text} → ${to.text}${edge.label ? ` · ${edge.label}` : ""}`}>
+              <span className="fold-estudio-arrow"><span className="fold-estudio-node" aria-hidden="true">→ {edge.to + 1}</span>{edge.label}</span>
+            </Fact>;
+          })}
+        </li>)}
+      </ol>
+      <svg ref={diagram} aria-hidden="true">
+        <defs><marker id={arrow} viewBox="0 0 5 6" markerWidth="5" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0 0L5 3L0 6Z" fill="currentColor" />
+        </marker></defs>
+        {routes.map(({ from, to }) => <path key={`${from}-${to}`} data-edge={`${from}-${to}`} markerEnd={`url(#${arrow})`} />)}
+      </svg>
+    </div>
   </Block>;
 }
 
@@ -303,6 +342,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
+  const checked = sheet?.checks.lines ?? 0, total = checked + (sheet?.checks.dropped.length ?? 0);
   // Back from the editor: the pane at the same y and the cell that jumped focused (a playing case focuses its own step).
   const resume = useRef(resumeCase);
   useLayoutEffect(() => {
@@ -349,7 +389,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
 
   async function accept(cards: typeof pending) {
     if (!api || !canAccept || accepting.current) return;
-    acceptedFrom.current = document.activeElement?.closest(".fold-estudio-card") ?? null;
+    acceptedFrom.current = document.activeElement?.closest(".fold-estudio-card, .fold-estudio-cards") ?? null;
     accepting.current = true; setSaving(true); setCardError("");
     const added: string[] = [], reversible: typeof pending = [];
     try {
@@ -405,8 +445,10 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     if (saving) return;
     acceptedFrom.current = null;
     if (!document.activeElement || document.activeElement === document.body) {
-      if (card?.isConnected) (card.lastElementChild as HTMLElement | null)?.focus();
-      else undoButton.current?.focus();
+      if (card?.isConnected) {
+        const target = card.matches(".fold-estudio-card") ? card.lastElementChild : card.querySelector("h3");
+        (target as HTMLElement | null)?.focus();
+      } else undoButton.current?.focus();
     }
   }, [saving]);
 
@@ -416,9 +458,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
       <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource, sendSource }}>
-        {record && <div className="fold-estudio-badge">{sheet
-          ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓",
-            checked: sheet.checks.lines, total: sheet.checks.lines + sheet.checks.dropped.length })
+        {record && <div className="fold-estudio-badge">{sheet && total
+          ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓", checked, total })
           : t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}</div>}
         <header className="fold-estudio-head">
           <h2>{title}</h2>
@@ -524,7 +565,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             {sheet.gaps.map((item, index) => <li key={`gap-${index}`}><Fact id={`gap-${index}`} evidence={item.evidence}>{item.text}</Fact></li>)}
             {sheet.checks.dropped.map((item, index) => <li key={`dropped-${index}`}><Fact id={`dropped-${index}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact></li>)}
           </ul></Block>}
-          {sheet.cards.length > 0 && <Block className="fold-estudio-cards" heading={`${t("Study cards")} (${sheet.cards.length})`}>
+          {sheet.cards.length > 0 && <section className="fold-estudio-block fold-estudio-cards">
+            <h3 tabIndex={-1}>{t("Study cards")} ({sheet.cards.length})</h3>
             <div className="fold-estudio-card-actions">
               {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
                 {t("Accept all {{count}}", { count: pending.length })}</button>}
@@ -538,7 +580,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                   onClick={() => { if (draft) void accept([draft]); }}>{t("Accept")}</button>}
               </li>;
             })}</ul>
-          </Block>}
+          </section>}
           </div>
         </>}
         {check?.cells && <details className="fold-estudio-verify">

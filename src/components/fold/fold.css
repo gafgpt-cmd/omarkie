@@ -663,6 +663,7 @@
 .fold-estudio-sources a { color: var(--accent); }
 .fold-estudio-sources time { white-space: nowrap; }
 .fold-estudio-stars { margin-inline-start: 0.3em; color: color-mix(in srgb, var(--accent) 80%, var(--ink)); white-space: nowrap; }
+.fold-estudio-supported { margin-inline-start: 0.35em; color: var(--muted); font-weight: 700; }
 .fold-estudio-weak { margin-inline-start: 0.3em; color: var(--error, #bf566f); }
 .fold-estudio-weak-list > li { flex-wrap: wrap; }
 .fold-estudio-weak-list small { color: var(--muted); }
@@ -681,8 +682,11 @@
 .fold-estudio-table thead th { padding: 2px 6px; color: var(--muted); }
 .fold-estudio-table tbody tr:last-child > :is(th, td) { border-bottom: 0; }
 .fold-estudio-table mark { padding-inline: 3px; background: color-mix(in srgb, var(--warning, var(--accent)) 28%, var(--paper)); color: var(--ink); font-weight: 650; }
-.fold-estudio-flow, .fold-estudio-flow li { display: flex; flex-wrap: wrap; align-items: start; gap: 2px; }
-.fold-estudio-flow li { max-width: 100%; }
+.fold-estudio-diagram { position: relative; padding-inline-end: 2.25rem; }
+.fold-estudio-diagram > svg { position: absolute; inset: 0 0 auto auto; inset-inline: auto 0; inline-size: 2.25rem; block-size: 100%; color: var(--accent); pointer-events: none; overflow: visible; }
+.fold-estudio-diagram > svg:dir(rtl) { transform: scaleX(-1); }
+.fold-estudio-diagram path[data-edge] { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.fold-estudio-flow > li + li { margin-block-start: 2px; }
 .fold-estudio-node {
   padding: 0 0.36em;
   margin-inline-end: 0.35em;
@@ -692,7 +696,7 @@
   font-variant-numeric: tabular-nums;
 }
 .fold-estudio-arrow { display: inline-flex; gap: 4px; align-items: center; font-size: 0.84em; }
-.fold-estudio-arrow svg { fill: none; stroke: currentColor; stroke-width: 1.5; color: var(--accent); flex: none; }
+.fold-estudio-arrow .fold-estudio-node { color: var(--accent); }
 .fold-estudio-case {
   padding-inline-start: 10px;
   border-inline-start: 2px solid var(--accent);
@@ -743,6 +747,7 @@
 .exam-panel.fold-recall { inset-block: clamp(12px, 12dvh, 120px) auto; width: min(560px, calc(100vw - 24px)); max-height: 82dvh; }
 .fold-recall-cue { margin-block: 12px 8px; white-space: pre-wrap; }
 .fold-recall textarea { box-sizing: border-box; width: 100%; display: block; resize: vertical; padding: 6px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--border); border-radius: 4px; }
+.fold-recall .exam-actions button[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .fold-recall-input-actions[aria-hidden="true"] { visibility: hidden; }
 .fold-recall-cover { display: grid; margin-block: 8px; }
 .fold-recall-cover > * { grid-area: 1 / 1; margin: 0; }
