@@ -12,6 +12,7 @@ import { decode } from "@toon-format/toon";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
+import { assertNativeBoardWidgets } from "./native-board-widgets.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" });
 const tokenStub = { readToken: async () => null, hasToken: async () => false, keychain: () => ({ available: true, backend: "os", secure: true }) };
@@ -180,6 +181,10 @@ try {
   await expect.poll(async () => JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8")).elements.length, { timeout: 20_000 }).toBeGreaterThan(0);
   await expect(page.locator(".board-status")).not.toContainText("Saving", { timeout: 10_000 });
   const scene = JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8"));
+  await resize(1440);
+  const noteBeforeWidgets = await readFile(record.path);
+  await assertNativeBoardWidgets(page);
+  assert.deepEqual(await readFile(record.path), noteBeforeWidgets, "native widget interaction never rewrites the note");
   await capture("board-light-1440");
   await resize(720);
   await capture("board-light-720");

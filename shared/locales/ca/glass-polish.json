@@ -29,5 +29,8 @@
   "Redo Glass change": "Refés el canvi a Glass",
   "Nothing was transcribed.": "No s'ha transcrit res.",
   "Saved {{note}}": "Desat: {{note}}",
-  "The lecture was not saved.": "No s'ha desat la classe."
+  "The lecture was not saved.": "No s'ha desat la classe.",
+  "Font picker": "Selector de tipus de lletra",
+  "Canvas board menu": "Menú del tauler Canvas",
+  "Shade {{number}}": "To {{number}}"
 }

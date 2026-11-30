@@ -29,5 +29,8 @@
   "Redo Glass change": "Rehacer cambio en Glass",
   "Nothing was transcribed.": "No se ha transcrito nada.",
   "Saved {{note}}": "Guardado: {{note}}",
-  "The lecture was not saved.": "No se ha guardado la clase."
+  "The lecture was not saved.": "No se ha guardado la clase.",
+  "Font picker": "Selector de fuentes",
+  "Canvas board menu": "Menú del tablero Canvas",
+  "Shade {{number}}": "Tono {{number}}"
 }

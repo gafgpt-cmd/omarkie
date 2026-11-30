@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { typoraPlugins } from "./scripts/plugin-build.mjs";
 import { excalidrawOverlayVersion, overlayExcalidrawSpanish } from "./src/excalidraw-es.ts";
+import { adaptExcalidrawWidgets } from "./src/excalidraw-widget-build.ts";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const excalidrawFonts = path.join(projectRoot, "node_modules/@excalidraw/excalidraw/dist/prod/fonts");
@@ -13,12 +14,14 @@ const fontTypes: Record<string, string> = { ".woff2": "font/woff2", ".woff": "fo
 
 export function excalidrawSpanishCatalog(vendorRoot: string): Plugin {
   const catalogs = new Map<string, string>();
+  const widgetEntries = new Set<string>();
   return {
     name: "omarkie-excalidraw-es",
     apply: "build",
     enforce: "pre",
     async buildStart() {
       catalogs.clear();
+      widgetEntries.clear();
       const root = realpathSync(vendorRoot);
       const metadata = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
       if (metadata.name !== "@excalidraw/excalidraw" || metadata.version !== excalidrawOverlayVersion) {
@@ -31,7 +34,7 @@ export function excalidrawSpanishCatalog(vendorRoot: string): Plugin {
           if (matches.length !== 1) throw new Error(`Expected one Excalidraw ${mode}/${locale} catalog, found ${matches.length}.`);
           return realpathSync(path.join(folder, matches[0]));
         };
-        return { english: resolve("en"), spanish: resolve("es-ES") };
+        return { english: resolve("en"), spanish: resolve("es-ES"), entry: path.join(root, "dist", mode, "index.js") };
       });
       for (const files of modules) {
         const [english, spanish] = await Promise.all([
@@ -46,11 +49,16 @@ export function excalidrawSpanishCatalog(vendorRoot: string): Plugin {
         // Excalidraw reads the imported namespace, so new sections need named exports too.
         const code = `const translation = ${JSON.stringify(translation)};\n${names.map(name => `export const ${name} = translation[${JSON.stringify(name)}];`).join("\n")}\nexport default translation;\n`;
         catalogs.set(normalizePath(files.spanish), code);
+        widgetEntries.add(normalizePath(realpathSync(files.entry)));
       }
     },
     load(id) {
       const code = catalogs.get(normalizePath(id.split("?", 1)[0]));
       return code === undefined ? null : { code, map: null };
+    },
+    transform(code, id) {
+      if (!widgetEntries.has(normalizePath(id.split("?", 1)[0]))) return null;
+      return { code: adaptExcalidrawWidgets(code, normalizePath(path.join(projectRoot, "src/excalidraw-widgets.tsx"))), map: null };
     },
   };
 }
