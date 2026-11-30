@@ -250,8 +250,9 @@ async function outsideVault() {
   await writeFile(path.join(folder, "map.md"), text);
   await mkdir(path.join(data, "glass-vaults", vaultId), { recursive: true });
   await writeFile(path.join(data, "glass-vaults", vaultId, "settings.json"), JSON.stringify({ version: 1, vaultId, mode: "outside" }));
-  const service = await new GlassService({ root: folder, appData: data, device: "outside-device" }).open();
-  return { root, folder, data, service };
+  const service = await new GlassService({ root: folder, appData: data, device: "outside-device" }).open({ passive: false });
+  await service.close();
+  return { root, folder, data };
 }
 
 test("export and import follow a glass store that lives in app data", async () => {
