@@ -47,6 +47,14 @@ function CardText({ card, text }: { card: SrsCard; text: string }) {
   })}</>;
 }
 
+// The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
+function sessionPlan(due: readonly SrsCard[], minutes: number, start?: string) {
+  const budget = minutes * 60_000, lead = due.find(card => card.id === start && card.dueIn <= 0);
+  if (!lead) return reviewPlan(due, budget);
+  const rest = reviewPlan(due.filter(card => card !== lead), budget - lead.answerMs);
+  return { cards: [lead, ...rest.cards], estimatedMs: lead.answerMs + rest.estimatedMs };
+}
+
 // Review flow: Space reveals, 1-4 grades. Each answer is written before the next card shows.
 // With `notes` the panel sits inside its caller and reviews only those notes; `start` is the card to show first.
 export default function SrsPanel({ close, openSource, notes, start }: {
@@ -63,13 +71,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [error, setError] = useState("");
   const [rescuing, setRescuing] = useState(false);
   const [ankiNote, setAnkiNote] = useState("");
-  // The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
-  const plan = useMemo(() => {
-    const budget = minutes * 60_000, lead = due.due.find(card => card.id === start && card.dueIn <= 0);
-    if (!lead) return reviewPlan(due.due, budget);
-    const rest = reviewPlan(due.due.filter(card => card !== lead), budget - lead.answerMs);
-    return { cards: [lead, ...rest.cards], estimatedMs: lead.answerMs + rest.estimatedMs };
-  }, [due.due, minutes, start]);
+  const plan = useMemo(() => sessionPlan(due.due, minutes, start), [due.due, minutes, start]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
@@ -99,6 +101,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (only) { next.due = next.due.filter(card => only.has(card.note)); next.count = next.due.length; }
       setDue(next);
       window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+      return next;
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   }, []);
 
@@ -185,7 +188,16 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   }, [grade, inline]);
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
-  if (rescuing && card) return <LeechRescue id={card.id} close={() => { setRescuing(false); setRevealed(false); void refresh(); }} />;
+  if (rescuing && card) return <LeechRescue id={card.id} close={() => {
+    setRescuing(false); setRevealed(false);
+    // Answered cards have left the list that is read again: go on at the first card this session has not passed.
+    const passed = new Set(plan.cards.slice(0, index).map(item => item.id));
+    void refresh().then(next => {
+      if (!next) return;
+      const cards = sessionPlan(next.due, minutes, start).cards, at = cards.findIndex(item => !passed.has(item.id));
+      setIndex(at < 0 ? Math.max(index, cards.length) : at);
+    });
+  }} />;
   const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>

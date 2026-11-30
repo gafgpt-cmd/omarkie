@@ -102,7 +102,8 @@ export async function listenBridge(root, broker, kind = "bridge") {
     const waitId = randomBytes(16).toString("hex");
     socket.on("error", () => socket.destroy());
     socket.once("close", () => { sockets.delete(socket); broker.stopWait(waitId, false); });
-    socket.setTimeout(3_000, () => socket.destroy());
+    const drop = () => socket.destroy();
+    socket.setTimeout(3_000, drop);
     // A frame past the limit would read as "bridge unavailable" on the client; name the real cause.
     const result = packet => {
       if (socket.destroyed) return;
@@ -115,7 +116,9 @@ export async function listenBridge(root, broker, kind = "bridge") {
       if (!request || typeof request.token !== "string" || !/^[a-f0-9]{64}$/.test(request.token) || !timingSafeEqual(code, Buffer.from(request.token, "hex"))) {
         result({ error: "Unauthorized Tutor bridge request." }); return;
       }
-      socket.setTimeout(pollTimeout, () => broker.stopWait(waitId, true));
+      // The pre-auth limit must not fire first: it would close the socket before the broker's empty answer is sent.
+      socket.off("timeout", drop);
+      socket.setTimeout(pollTimeout, () => { broker.stopWait(waitId, true); if (!socket.writableEnded) socket.destroy(); });
       broker.client(request, result, waitId);
     }, () => result({ error: "Invalid Tutor bridge frame." }));
   });

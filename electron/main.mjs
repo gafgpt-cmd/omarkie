@@ -428,7 +428,7 @@ async function syncGlassWatch() {
   const { watchGlass } = await import("./glass-state.mjs");
   if (glassWatch.folder !== folder) return;
   glassWatch.root = root;
-  glassWatch.close = await watchGlass(root, visible => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible }); });
+  glassWatch.close = await watchGlass(root, visible => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible }); }, { appData: app.getPath("userData") });
 }
 function releaseBibliography() { bibliography?.close(); bibliography = undefined; }
 async function vaultBibliography(folder) {

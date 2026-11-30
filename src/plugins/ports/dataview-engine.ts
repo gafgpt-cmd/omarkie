@@ -152,7 +152,8 @@ export function formatDate(date: DvDate, format: string, locale: string): string
     HH: () => pad(date.hour, 2), H: () => String(date.hour), hh: () => pad(date.hour % 12 || 12, 2), h: () => String(date.hour % 12 || 12),
     mm: () => pad(date.minute, 2), m: () => String(date.minute), ss: () => pad(date.second, 2), s: () => String(date.second), SSS: () => pad(date.millisecond, 3),
     a: () => new Intl.DateTimeFormat(locale, { hour: "numeric", hour12: true }).formatToParts(value).find(part => part.type === "dayPeriod")?.value ?? (date.hour < 12 ? "AM" : "PM"),
-    WW: () => pad(date.weekyear, 2), W: () => String(date.weekyear), ooo: () => pad((value.getTime() - new Date(date.year, 0, 1).getTime()) / 86_400_000 + 1, 3),
+    // Calendar days, rounded: a local day is 23 or 25 hours long when the clocks change.
+    WW: () => pad(date.weekyear, 2), W: () => String(date.weekyear), ooo: () => pad(Math.round((date.startOfDay().ms - DvDate.local(date.year).ms) / 86_400_000) + 1, 3),
     D: () => name({ dateStyle: "short" }), DD: () => name({ dateStyle: "medium" }), DDD: () => name({ dateStyle: "long" }), DDDD: () => name({ dateStyle: "full" }),
     t: () => name({ timeStyle: "short" }), T: () => name({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
   };
@@ -267,8 +268,11 @@ function dateDifference(left: DvDate, right: DvDate): Duration {
   const sign = left.ms >= right.ms ? 1 : -1, [late, early] = sign > 0 ? [left, right] : [right, left];
   let months = (late.year - early.year) * 12 + (late.month - early.month);
   if (early.plus(new Duration(months)).ms > late.ms) months--;
-  const anchor = early.plus(new Duration(months)), rest = late.ms - anchor.ms, days = Math.floor(rest / DAY);
-  return new Duration(sign * months, sign * days, sign * (rest - days * DAY));
+  // Days are calendar days, as in DvDate.plus: fixed 24-hour days drift by an hour across a clock change.
+  const anchor = early.plus(new Duration(months));
+  let days = Math.round((late.startOfDay().ms - anchor.startOfDay().ms) / DAY);
+  if (anchor.plus(new Duration(0, days)).ms > late.ms) days--;
+  return new Duration(sign * months, sign * days, sign * (late.ms - anchor.plus(new Duration(0, days)).ms));
 }
 
 function repeat(text: string, count: number) {

@@ -25,7 +25,8 @@ function versionOf(name) {
 export function commonsLicence(short, full, url) {
   const name = `${short ?? ""} ${full ?? ""}`.toLowerCase();
   const version = versionOf(name);
-  if (/cc0|public domain|pd-/.test(name)) return { code: "cc0", version: version, url: url || "https://creativecommons.org/publicdomain/zero/1.0/", required: false };
+  // The "0" of CC0 and the years of a PD tag are part of the name, not a version: only a number after "CC0" is one.
+  if (/cc0|public domain|pd-/.test(name)) return { code: "cc0", version: /cc0[ -]?(\d+(?:\.\d+)?)/.exec(name)?.[1] ?? null, url: url || "https://creativecommons.org/publicdomain/zero/1.0/", required: false };
   if (/by-sa/.test(name)) return { code: "by-sa", version, url: url || null, required: true };
   if (/by-nd|no ?deriv/.test(name)) return { code: "by-nd", version, url: url || null, required: true };
   if (/by-nc/.test(name)) return { code: /sa/.test(name) ? "by-nc-sa" : "by-nc", version, url: url || null, required: true };
@@ -92,6 +93,8 @@ export async function searchCommons(query, { fetchImpl = fetch, limit = 3, signa
   address.searchParams.set("gsrlimit", String(Math.max(1, Math.min(limit, 8))));
   address.searchParams.set("prop", "imageinfo");
   address.searchParams.set("iiprop", "url|size|extmetadata");
+  // Commons only returns `thumburl` when a width is asked for; without it the preview would fetch the original.
+  address.searchParams.set("iiurlwidth", "600");
   address.searchParams.set("iiextmetadatafilter", "ObjectName|Artist|Credit|LicenseShortName|License|LicenseUrl|UsageTerms|AttributionRequired|ImageDescription");
   const data = await getJson(address, fetchImpl, signal);
   const rows = Array.isArray(data?.query?.pages) ? data.query.pages : [];

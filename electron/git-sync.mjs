@@ -307,9 +307,17 @@ export class GitSync {
     await git.writeRef({ fs: this.fs ?? nodeFs, dir: this.root, ref: `refs/remotes/origin/${branch}`, value: oid, force: true });
   }
 
+  // A fast-forward writes only the paths the remote changed. Forcing the whole tree would discard a note saved
+  // since the local commit, and would swap this machine's locks for the ones another machine committed.
   async #fastForward(branch, oid) {
+    const from = await this.#tree(await this.#head()), to = await this.#tree(oid);
+    const paths = [...new Set([...from.keys(), ...to.keys()])];
+    // A first pull has nothing local to keep: the whole tree is checked out, unless it carries a lock.
+    const filepaths = from.size || paths.some(filepath => machineLocal.test(filepath))
+      ? paths.filter(filepath => !machineLocal.test(filepath) && (from.get(filepath)?.oid !== to.get(filepath)?.oid || from.get(filepath)?.mode !== to.get(filepath)?.mode))
+      : undefined;
     await this.#writeRemoteRefs(branch, oid);
-    await git.checkout({ fs: this.fs ?? nodeFs, dir: this.root, ref: branch, force: true });
+    await git.checkout({ fs: this.fs ?? nodeFs, dir: this.root, ref: branch, force: true, filepaths });
   }
 
   async #tree(oid) {
@@ -347,6 +355,8 @@ export class GitSync {
     const deletes = new Set();
     const conflicts = [];
     const journals = [];
+    // Paths where this machine's side stands: the remote commit alone does not describe the result.
+    let kept = 0;
     const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
     for (const filepath of paths) {
       if (machineLocal.test(filepath)) continue;
@@ -357,17 +367,18 @@ export class GitSync {
       if (same(l, r)) continue;
       if (!l) {
         if (!b) { writes.set(filepath, await this.#readBlob(r.oid)); continue; }
-        if (same(b, r)) { continue; }
+        if (same(b, r)) { kept += 1; continue; }
         conflicts.push({ path: filepath, reason: "deleted locally, changed remotely" });
         continue;
       }
       if (!r) {
-        if (!b || same(b, l)) { deletes.add(filepath); continue; }
+        if (!b) { kept += 1; continue; }
+        if (same(b, l)) { deletes.add(filepath); continue; }
         conflicts.push({ path: filepath, reason: "changed locally, deleted remotely" });
         continue;
       }
       if (same(b, l)) { writes.set(filepath, await this.#readBlob(r.oid)); continue; }
-      if (same(b, r)) continue;
+      if (same(b, r)) { kept += 1; continue; }
       if (filepath === settingsPath) {
         let localText = null;
         try { localText = await readFile(path.join(this.root, ...filepath.split("/")), "utf8"); } catch { localText = null; }
@@ -388,7 +399,7 @@ export class GitSync {
       }
       conflicts.push({ path: filepath, reason: "changed on both sides" });
     }
-    if (conflicts.length) return { conflicts, writes: new Map(), deletes: new Set(), journals: [], merged: false };
+    if (conflicts.length) return { conflicts, writes: new Map(), deletes: new Set(), journals: [], kept: 0, merged: false };
     for (const filepath of deletes) {
       await unlink(path.join(this.root, ...filepath.split("/"))).catch(error => { if (error.code !== "ENOENT") throw error; });
       await git.remove({ fs: this.fs ?? nodeFs, dir: this.root, filepath });
@@ -399,7 +410,7 @@ export class GitSync {
       await writeFile(target, content);
       await git.add({ fs: this.fs ?? nodeFs, dir: this.root, filepath });
     }
-    return { conflicts: [], writes, deletes, journals, merged: true };
+    return { conflicts: [], writes, deletes, journals, kept, merged: true };
   }
 
   async #mergeCommit(branch, localOid, remoteOid) {
@@ -407,7 +418,7 @@ export class GitSync {
     if (merged.conflicts.length) {
       return { state: "conflict", conflicts: merged.conflicts, pulled: 0, journals: [], pushed: false };
     }
-    if (!merged.writes.size && !merged.deletes.size) {
+    if (!merged.writes.size && !merged.deletes.size && !merged.kept) {
       await this.#fastForward(branch, remoteOid);
       return { state: "ok", conflicts: [], pulled: 0, journals: [], pushed: false };
     }

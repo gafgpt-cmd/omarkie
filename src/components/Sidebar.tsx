@@ -127,7 +127,7 @@ export function Sidebar(props: Props) {
           <>
             <div className="sidebar-section-label">
               <span>
-                {props.folder ? props.folder.split("/").at(-1) : t("打开的文档")}
+                {props.folder ? props.folder.slice(props.folder.lastIndexOf(props.folder.startsWith("/") ? "/" : "\\") + 1) : t("打开的文档")}
               </span>
               <div>
                 <button

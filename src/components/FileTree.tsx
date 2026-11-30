@@ -15,7 +15,8 @@ export function FileTree({ files, folder, activePath, open, context, move, sort,
   const [closed, setClosed] = useState(new Set<string>()), root = useRef<HTMLDivElement>(null);
   const children = useMemo(() => {
     const groups = new Map<string, FileEntry[]>();
-    for (const file of sortFiles(files, sort, descending, foldersFirst)) { const parent = file.relative.split("/").slice(0, -1).join("/"); groups.set(parent, [...(groups.get(parent) || []), file]); }
+    // Group by the folder's own path: the relative path uses the platform separator, "\" on Windows.
+    for (const file of sortFiles(files, sort, descending, foldersFirst)) { const parent = file.relative === file.name ? "" : file.path.slice(0, -file.name.length - 1); groups.set(parent, [...(groups.get(parent) || []), file]); }
     return groups;
   }, [files, sort, descending, foldersFirst]);
   const toggle = (path: string, expanded: boolean) => setClosed(previous => { const next = new Set(previous); expanded ? next.add(path) : next.delete(path); return next; });
@@ -28,7 +29,7 @@ export function FileTree({ files, folder, activePath, open, context, move, sort,
         if (event.key === "ArrowRight" && directory) { event.preventDefault(); expanded ? buttons[index + 1]?.focus() : toggle(file.path, false); }
         if (event.key === "ArrowLeft") { event.preventDefault(); if (directory && expanded) toggle(file.path, true); else { const parent = event.currentTarget.dataset.parent; buttons.find(button => button.dataset.path === parent)?.focus(); } }
       }}>{directory ? <><ChevronRight size={12} className={expanded ? "tree-chevron-open" : ""} /><Folder size={16} /></> : <><span style={{ width: 12 }} />{conflictCopy(file.name) ? <Files size={16} className="tree-conflict-copy" aria-label={t("Another version")} /> : <FileText size={16} />}</>}<span>{file.name}</span></button>
-      {directory && expanded && <div role="group">{children.get(file.relative)?.map(child => node(child, depth + 1))}</div>}
+      {directory && expanded && <div role="group">{children.get(file.path)?.map(child => node(child, depth + 1))}</div>}
     </div>;
   }
   return <div ref={root} role="tree" aria-label={t("文件树")} onDragOver={event => { if (event.dataTransfer.types.includes("application/x-omarkie-file")) event.preventDefault(); }} onDrop={event => { const path = event.dataTransfer.getData("application/x-omarkie-file"); if (path && folder) { event.preventDefault(); move(path, folder); } }}>{children.get("")?.map(file => node(file, 0))}</div>;
