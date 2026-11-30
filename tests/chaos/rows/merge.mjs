@@ -119,6 +119,11 @@ export const rows = [
         const listed = await reopened.request({ action: "list", note: "map.md" });
         const texts = listed.magnets.map(magnet => magnet.fields.text).sort();
         assert.deepEqual(texts, ["base", "drive", "dropbox", "second", "syncthing"]);
+        // A passive reader shows the union but changes no file; the writer merges and moves the copies.
+        assert.equal(await readFile(journal, "utf8"), base, "a passive reader leaves the journal untouched");
+        assert.deepEqual((await readdir(await glassDir(environment))).filter(name => name.endsWith(".jsonl")).sort(),
+          [path.basename(journal), ...Object.keys(copies)].sort(), "a passive reader moves no copy");
+        await reopened.initialize();
         const merged = (await readFile(journal, "utf8")).trim().split("\n");
         const ids = merged.map(line => journalOpId(JSON.parse(line)));
         assert.equal(new Set(ids).size, ids.length, "no op id appears twice");
@@ -132,6 +137,7 @@ export const rows = [
         // A copy that lands while the app is open is absorbed on the next sync batch.
         const { service: live, sync } = await openSync(environment);
         try {
+          await live.initialize();
           const liveJournal = await onlyJournal(environment);
           const late = `${path.basename(liveJournal, ".jsonl")}.sync-conflict-20260101-130000-ZZZZZZ9.jsonl`;
           await writeFile(path.join(await glassDir(environment), late), `${await readFile(liveJournal, "utf8")}${extra("m-six", "late", 4)}\n`);
