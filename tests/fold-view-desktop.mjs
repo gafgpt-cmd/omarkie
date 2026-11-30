@@ -31,8 +31,10 @@ async function quickOpen(page, t, name) {
 }
 const commits = page => page.evaluate(() => performance.getEntriesByName("omarkie:fold-commit").map(entry => entry.duration));
 async function shots(app, page, t, language) {
+  await theme(page, t, "omarchy-light");
   for (const width of [1440, 720]) {
     await resize(app, page, width);
+    await page.mouse.move(0, 0);
     await capture(page, `fold-${language}-light-${width}`);
     await theme(page, t, "omarchy-dark");
     await expect(fold(page, t)).toBeVisible();
@@ -46,7 +48,7 @@ let { app, page, errors, t } = await launch("en");
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  const toggle = page.locator('[data-rail-group="read"]').getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
+  const toggle = page.locator(".study-fold-rail").getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await openFold(page, t);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -63,26 +65,16 @@ try {
   assert.ok(percents.map(value => parseInt(value, 10)).every((value, index, all) => index === 0 || value <= all[index - 1]), `percent per stop falls: ${percents}`);
   await settle(page);
 
-  // Source ink (D5): calm at rest, author words underline on hover/focus; the fold marker never underlines.
-  const restInk = await page.evaluate(() => {
+  // Source ink: author words carry a faint underline; the fold marker is not the author's.
+  const ink = await page.evaluate(() => {
     const shown = element => element.getClientRects().length > 0;
     const author = [...document.querySelectorAll(".fold-document .fold-w:not(.fold-added, .fold-atom)")].find(shown);
     const added = [...document.querySelectorAll(".fold-document .fold-added")].find(shown);
     return { author: author && getComputedStyle(author).textDecorationLine, added: added && getComputedStyle(added).textDecorationLine, marker: added?.textContent };
   });
-  assert.equal(restInk.author, "none");
-  assert.equal(restInk.added, "none");
-  assert.match(restInk.marker ?? "", /…/);
-  await page.locator(".fold-document .fold-unit:has(.fold-w:not(.fold-added, .fold-atom))").first().hover();
-  const hoverInk = await page.evaluate(() => {
-    const unit = document.querySelector(".fold-document .fold-unit:hover");
-    const author = unit && [...unit.querySelectorAll(".fold-w:not(.fold-added, .fold-atom)")].find(el => el.getClientRects().length > 0);
-    const added = unit && [...unit.querySelectorAll(".fold-added")].find(el => el.getClientRects().length > 0);
-    return { author: author && getComputedStyle(author).textDecorationLine, added: added && getComputedStyle(added).textDecorationLine };
-  });
-  assert.equal(hoverInk.author, "underline");
-  if (hoverInk.added) assert.equal(hoverInk.added, "none");
-  await page.mouse.move(0, 0);
+  assert.equal(ink.author, "underline");
+  assert.equal(ink.added, "none");
+  assert.match(ink.marker ?? "", /…/);
 
   // Identity: a word seen at Key is the same node at Full, and the page never re-renders.
   const before = await page.evaluate(() => {
@@ -114,6 +106,7 @@ try {
   await stop(page, "3", "key", 3);
   await stop(page, "6", "key", 3);
   await expect(bar).toHaveAttribute("aria-description", "Estudio needs a model");
+  await expect(view.getByRole("status").filter({ hasText: t("Estudio needs a model") })).toBeVisible();
   await bar.focus();
   await stop(page, "ArrowRight", "takeaway", 4);
   await stop(page, "Home", "full", 1);
@@ -122,6 +115,7 @@ try {
   await page.locator(".fold-stop[data-stop='key']").click();
   await expect(view).toHaveAttribute("data-stop", "key");
   await settle(page);
+  await expect(page.locator(".fold-sent")).toHaveCount(0);
   await page.locator(".fold-document").focus();
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("fold-unit"))).toBe(true);
@@ -129,7 +123,6 @@ try {
   console.log(`fold commit, fixture 1: max ${Math.max(...wardCommits).toFixed(1)} ms over ${wardCommits.length}`);
   assert.ok(Math.max(...wardCommits) <= COMMIT_BUDGET, `a stop change took ${Math.max(...wardCommits).toFixed(1)} ms`);
 
-  await stop(page, "6", "key", 3);
   await shots(app, page, t, "en");
 
   // Esc gives the page back at the fold's top line; focus returns to the toggle; the stop is remembered.
@@ -249,8 +242,9 @@ try {
   await expect(slider(page, t)).toHaveAttribute("aria-valuetext", /^Clave, \d+ % de las palabras$/);
   await stop(page, "3", "key", 3);
   await expect(page.locator(".fold-bar-note")).toHaveCount(0);
-  await stop(page, "6", "key", 3);
   await shots(app, page, t, "es");
+  await stop(page, "6", "key", 3);
+  await expect(fold(page, t).getByRole("status").filter({ hasText: t("Estudio needs a model") })).toBeVisible();
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 console.log("PASS: fold view opens at Key, keys and slider move stops, words keep identity, motion and reduced motion, too-short state, scrub, commit under 50 ms, EN/ES baselines.");

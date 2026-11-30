@@ -70,7 +70,7 @@ const { JSDOM } = await import("jsdom");
 const dom = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true, url: "https://editor.test/" });
 for (const key of ["window", "document", "Node", "NodeFilter", "Text", "Element", "HTMLElement", "DOMParser", "getComputedStyle", "localStorage"]) globalThis[key] = dom.window[key];
 dom.window.Element.prototype.animate = () => ({});
-globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+globalThis.IntersectionObserver = globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.CSS = { highlights: undefined };
 const { FoldEngine, sameLadder } = await import("../src/components/fold/morph.ts");

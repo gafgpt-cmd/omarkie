@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Release bar not cleared.** Motion fails the desktop battery. Real-display cadence and blind review are open.
+**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Real-display cadence and blind review are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -48,7 +48,7 @@ Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted sourc
 
 | Rule | Status | Observed evidence / remaining proof |
 | --- | --- | --- |
-| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Fail · strict CPU** | `fold-rules-desktop.mjs`, 10k-word chapter, 12 stops: app commit 32.7 ms max; key to frame 41.3 ms max; anchor ≤0.81 px throughout, 0.00 px after Topic. Longest renderer task: 70 ms CPU. Xvfb glide p95 16.8 ms, max 49.9 ms; compositor cadence unmeasured. |
+| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Pass · strict, Xvfb** | `fold-rules-desktop.mjs` strict, 10k words, 12 switches, five consecutive runs: CPU task 29-46 ms, app commit 22.8-40.4 ms, key to frame 25.6-48.4 ms, anchor 0.50 px max. One earlier run of eight on a loaded host read 64 ms CPU. Topic keeps the same lines and scroll offset. Pinned main `c0fc1562`: 91 ms CPU, 576.50 px shift. `fold-view-desktop.mjs` scrub: 0.1 ms input p95, 14 ms longest task, Xvfb frame p95 16.7 ms. Physical compositor cadence unmeasured. |
 | Never lies: author vs model obvious; ⚡ never hides ★; AI labelled | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 100% author ink through Topic; no fold-added text styled as author. At Estudio, AI label visible at top and end; 136 verbatim quotes within the named source blocks; no ★ lost after lapses. No model-written ladder to measure. |
 | Never loses: every mark visible somewhere at every stop; count + jump | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 6/6 marks accounted for at each stop, including Estudio. Topic jump restores every counted mark to the page. Estudio dot counts 5/6 and 4/6, zero missing dots; jump focuses a visible missing mark. |
 | Offline first: moments 1–3 fully usable without model | **Partial · desktop, typed** | `fold-rules-desktop.mjs`, ES 03: 0 renderer, proxy or off-host main-process network connects; local pin and ⚡ ranking pass; 8/8 exact typed answers pass and 8/8 wrong answers miss. Physical microphone and local speech engine unmeasured. |

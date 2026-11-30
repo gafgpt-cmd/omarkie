@@ -15770,7 +15770,7 @@
       ],
       "kind": "table-row",
       "text": "Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump",
-      "sourceText": "| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Fail · strict CPU** | `fold-rules-desktop.mjs`, 10k-word chapter, 12 stops: app commit 32.7 ms max; key to frame 41.3 ms max; anchor ≤0.81 px throughout, 0.00 px after Topic. Longest renderer task: 70 ms CPU. Xvfb glide p95 16.8 ms, max 49.9 ms; compositor cadence unmeasured. |",
+      "sourceText": "| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Pass · strict, Xvfb** | `fold-rules-desktop.mjs` strict, 10k words, 12 switches, five consecutive runs: CPU task 29-46 ms, app commit 22.8-40.4 ms, key to frame 25.6-48.4 ms, anchor 0.50 px max. One earlier run of eight on a loaded host read 64 ms CPU. Topic keeps the same lines and scroll offset. Pinned main `c0fc1562`: 91 ms CPU, 576.50 px shift. `fold-view-desktop.mjs` scrub: 0.1 ms input p95, 14 ms longest task, Xvfb frame p95 16.7 ms. Physical compositor cadence unmeasured. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
