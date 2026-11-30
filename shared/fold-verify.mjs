@@ -43,7 +43,7 @@ export function sheetNumberClaims(sheet) {
     }
   });
   sheet.bloques.forEach((block, i) => block.bullets.forEach((item, j) => add(`block-${i}-${j}`, item.text, block.kind)));
-  sheet.nunca.forEach((item, i) => add(`never-${i}`, `${item.text} · ${item.why}`));
+  sheet.nunca.forEach((item, i) => add(`never-${i}`, [item.text, item.why].filter(part => part?.trim()).join(" · ")));
   sheet.buzzwords.forEach((item, i) => add(`buzz-${i}`, `${item.term} → ${item.concept}`));
   sheet.mnemonics.forEach(({ label, word, items }, i) => {
     add(`mnemonic-${i}-title`, `${label}: ${word}`);
@@ -76,7 +76,8 @@ export function checkSheetVerification(reply, claims) {
   if (!object(reply) || !keys(reply, ["cells"]) || !Array.isArray(reply.cells) || reply.cells.length > claims.size)
     throw invalid("Reply with one cells array, at most one entry per input cell.");
   const seen = new Map();
-  const today = new Date().toISOString().slice(0, 10);
+  // The agent stamps its own local date, which may already be tomorrow there: the limit is the latest zone (UTC+14).
+  const today = new Date(Date.now() + 14 * 3_600_000).toISOString().slice(0, 10);
   for (const cell of reply.cells) {
     if (!object(cell) || !keys(cell, ["id", "sources"]) || !claims.get(cell.id)?.checkable || seen.has(cell.id)
       || !Array.isArray(cell.sources) || cell.sources.length > 2) throw invalid("Use a known cell id once, with at most two sources.");

@@ -77,7 +77,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
     }
     list("Flow evidence", flow.nodes, node => fact(inline(node.text), node));
   }
-  list(`⚠ ${label("Never")}`, sheet.nunca, item => fact(`**${inline(item.text)}** · ${inline(item.why)}`, item));
+  list(`⚠ ${label("Never")}`, sheet.nunca, item => fact([`**${inline(item.text)}**`, inline(item.why)].filter(Boolean).join(" · "), item));
   for (const block of sheet.bloques) list(label(blockNames[block.kind]), block.bullets, item => fact(inline(item.text), item));
   for (const comparison of sheet.vs) {
     const title = inline(comparison.title);

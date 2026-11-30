@@ -145,8 +145,9 @@ function checkReply(reply, elements) {
     block, fragment, reason: result.lost ? "lost" : "long",
     retry: { block, text: textOf(fragment), ...(result.lost ? { lost: result.lost } : { words: result.long }) },
   });
-  const flat = (block, item, place, fragment) => {
-    const result = checkItem(block, item, fits);
+  // `block` names the sheet block the reader and the stored sheet know; `kind` the line shape inside it.
+  const flat = (block, item, place, fragment, kind = block) => {
+    const result = checkItem(kind, item, fits);
     if (result.drop) return drop(block, item);
     if (result.lost || result.long) return hold(block, fragment(result.item), result);
     place(result.item);
@@ -163,7 +164,7 @@ function checkReply(reply, elements) {
       continue;
     }
     const kept = { kind: bloque.kind, bullets: [] };
-    for (const bullet of bloque.bullets) flat("bullets", bullet, item => kept.bullets.push(item), item => ({ bloques: [{ kind: bloque.kind, bullets: [item] }] }));
+    for (const bullet of bloque.bullets) flat("bloques", bullet, item => kept.bullets.push(item), item => ({ bloques: [{ kind: bloque.kind, bullets: [item] }] }), "bullets");
     if (kept.bullets.length) sheet.bloques.push(kept);
   }
   const whole = (block, item, check) => {

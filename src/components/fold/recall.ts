@@ -30,7 +30,8 @@ export function recallRounds(ladder: FoldDocumentLadder) {
       const cue = clean(lines[round.stop]), visible = cueKey(cue);
       if (!terms(cue).length) continue;
       const hidden = source.filter((_, at) => !visible.includes(keys[at]));
-      if (hidden.length) round.questions.push({ unit, cue, hidden });
+      // The grader drops filler words: hidden lines made only of them could never be passed.
+      if (hidden.some(text => terms(text).some(word => !fillers.has(word)))) round.questions.push({ unit, cue, hidden });
     }
   }
   return rounds.filter(round => round.questions.length);
