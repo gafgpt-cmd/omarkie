@@ -18,7 +18,7 @@
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |
-| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Unmeasured · desktop** | G: item and word caps passed on 8/8 sheets. F: 14/14 reference sheets passed the two-Markdown-line rule. Neither measures wrapping or chunk height. Use [Estudio desktop](../tests/fold-estudio-desktop.mjs) plus per-chunk measurements at 1440×900. |
+| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `node tests/fold-density-desktop.mjs`, Linux/Xvfb at 1440×900, 100%, EN/ES. 7/16 sheets and 12/36 chunk/layout pairs exceeded the usable 760–772 px. Prose exceeded two lines in 15/16 layouts (worst: four). No missing items, broken Wide card spans, or horizontal overflow. |
 | Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; Doc spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |
 
 ## §9.6 · Cross-cutting checks
