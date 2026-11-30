@@ -71,13 +71,18 @@ Cards are folded when added by an agent. `--unfold` opens one in the app.
 - `shared/glass-cards.mjs`: link parsing, section extraction, choices, page Markdown. Pure.
 - `src/glass/card-model.ts`: journal magnet to card, pill placement.
 - `src/components/GlassCard.tsx`: pill, panel, AI ask, dialog.
+- `shared/concepts.mjs`: concept definitions, term matching, mentions. Pure.
+- `src/components/ConceptCards.tsx`: concept hover card, Alt+D.
+- `electron/glass-index-worker.mjs`: `concepts` table, definitions and backlinks.
 - `electron/glass-service.mjs`: `card` request (resolve/page), journal fields.
 
 ## Proof
 
 ```sh
 node --import ./tests/setup-language.mjs --test tests/glass-cards.test.mjs
+node --test tests/concepts.test.mjs
 node tests/glass-cards-desktop.mjs
+node tests/concepts-desktop.mjs
 ```
 
 Desktop proof creates all three kinds, folds and unfolds by mouse and keyboard, edits the source
