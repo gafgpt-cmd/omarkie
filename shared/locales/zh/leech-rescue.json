@@ -1,0 +1,17 @@
+{
+  "Rescue card": "修复难记卡片",
+  "Leech rescue": "难记卡片修复",
+  "Repeated lapses: {{n}}": "反复遗忘次数：{{n}}",
+  "Split into atomic cards": "拆分为单知识点卡片",
+  "Rewrite as a cloze": "改写为填空题",
+  "Add a mnemonic": "添加记忆提示",
+  "Original card": "原始卡片",
+  "Proposed cards": "建议卡片",
+  "Confirm rescue": "确认修复",
+  "Study cards only. Markdown is unchanged.": "仅更改学习卡片，不修改 Markdown。",
+  "No safe offline suggestion for this card.": "此卡片暂无安全的离线建议。",
+  "Card changed. Reopen rescue.": "卡片已更改，请重新打开修复。",
+  "This card does not need rescue yet.": "此卡片暂不需要修复。",
+  "Could not rescue the card.": "无法修复此卡片。",
+  "Confirm the card rescue first.": "请先确认修复此卡片。"
+}

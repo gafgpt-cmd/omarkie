@@ -26,6 +26,15 @@ Type the name, Enter saves. Double-click renames. Drag moves the text; the leade
   - Stops when time runs out; estimates cannot guarantee every answer will fit.
 - Due counts refresh when the rail gains focus, every minute, and after a label miss.
 
+## Leech rescue
+
+- After three FSRS lapses, **Rescue card** appears in review and Estudio’s weak spots.
+- Offline suggestions: split semicolon/newline-separated facts, rewrite as a cloze, or add an initials mnemonic.
+- Preview the original and proposed cards. **Confirm rescue** saves; **Cancel** changes nothing.
+- Only study cards change. Source Markdown stays untouched.
+- Original card keeps its review history; extra split cards start fresh.
+- Another rescue is offered after three more lapses.
+
 ## Exam mode
 
 **Exam mode** folds every bubble, card and label on the note to a cue. The panel walks cues one by one:
@@ -59,8 +68,10 @@ omarkie-axi exam off --note review.md
 
 - `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.
 - `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.
+- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.
 - `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.
 - `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.
+- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
@@ -68,8 +79,9 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs
 node tests/glass-study-desktop.mjs
+node tests/leech-rescue-desktop.mjs
 npm run test:review
 ```
 

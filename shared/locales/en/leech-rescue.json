@@ -1,0 +1,17 @@
+{
+  "Rescue card": "Rescue card",
+  "Leech rescue": "Leech rescue",
+  "Repeated lapses: {{n}}": "Repeated lapses: {{n}}",
+  "Split into atomic cards": "Split into atomic cards",
+  "Rewrite as a cloze": "Rewrite as a cloze",
+  "Add a mnemonic": "Add a mnemonic",
+  "Original card": "Original card",
+  "Proposed cards": "Proposed cards",
+  "Confirm rescue": "Confirm rescue",
+  "Study cards only. Markdown is unchanged.": "Study cards only. Markdown is unchanged.",
+  "No safe offline suggestion for this card.": "No safe offline suggestion for this card.",
+  "Card changed. Reopen rescue.": "Card changed. Reopen rescue.",
+  "This card does not need rescue yet.": "This card does not need rescue yet.",
+  "Could not rescue the card.": "Could not rescue the card.",
+  "Confirm the card rescue first.": "Confirm the card rescue first."
+}

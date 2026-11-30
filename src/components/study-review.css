@@ -35,6 +35,11 @@
 .srs-hint { color: var(--muted, #777); font-size: 10px; }
 .srs-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
 .srs-empty p { margin: 12px 0; }
+.leech-rescue { z-index: 61; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); margin: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow: auto; }
+.leech-rescue h3 { font-size: 13px; margin: 12px 0 4px; }
+.leech-rescue p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.leech-rescue ol { padding-left: 20px; }
+.leech-rescue button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .exam-actions { gap: 8px; }
 .exam-filter { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted, #777); font-size: 11px; }
 .exam-filter input { accent-color: var(--accent, #326eaa); }

@@ -26,6 +26,7 @@ export interface SrsCard {
   state: string;
   reps: number;
   lapses: number;
+  rescueLapses?: number;
   stability: number;
   difficulty: number;
   answerMs: number;
