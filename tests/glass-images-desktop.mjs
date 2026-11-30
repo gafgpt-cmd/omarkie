@@ -98,9 +98,11 @@ async function reload(page, app, width, theme) {
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 });
   await expect(page.locator(".glass-image").first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForFunction(() => [...document.querySelectorAll(".glass-image img, [data-glass-image-paint]")].every(img => img.complete), null, { timeout: 20_000 });
   await resize(app, page, width);
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => [...document.querySelectorAll(".glass-image img, [data-glass-image-paint]")].every(img => {
+    const { top, bottom, left, right } = img.getBoundingClientRect();
+    return bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth || (img.complete && img.naturalWidth > 0);
+  }), null, { timeout: 20_000 });
 }
 
 async function blockFor(page, text) {
