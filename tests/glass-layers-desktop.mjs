@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ import sharp from "sharp";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
-const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-"));
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
 const vault = path.join(home, "vault"), doc = "practice.md", file = path.join(vault, doc);
 const first = "Recall the answer before looking it up.";
 const second = "Leave a day before your next review.";
@@ -99,7 +99,6 @@ async function seed(page) {
     for (const add of adds) {
       const result = await api({ action: "add", note: "practice.md", ...add });
       if (!result?.ok) failures.push(`${add.magnet}: ${result?.error}`);
-      await new Promise(resolve => setTimeout(resolve, 60));
     }
     return failures;
   }, { anchor, base64: png.toString("base64") });
@@ -116,9 +115,12 @@ try {
   const rail = railOf(page);
   await expect(rail.getByText("Layers appear when you first add ink, a note, a photo, a card or a comment.")).toBeVisible();
   await seed(page);
-  const rows = rail.locator("[data-glass-layer-row]");
-  await page.waitForTimeout(300);
-  await expect(rows).toHaveCount(5);
+  await page.reload();
+  await ready(page);
+  await learning(page);
+  await expect.poll(() => rail.locator("[data-glass-layer-row]").evaluateAll(rows => rows.map(row => row.dataset.glassLayerRow))).toEqual([
+    "ink", "notes", "media", "cards", "comments",
+  ]);
   for (const [id, name, count] of [["ink", "Ink", "1"], ["notes", "Notes & stickers", "1"], ["media", "Media", "1"], ["cards", "AI cards", "1"], ["comments", "Comments", "1"]]) {
     const row = rail.locator(`[data-glass-layer-row="${id}"]`);
     await expect(row).toContainText(name);
@@ -181,7 +183,9 @@ try {
   await theme(page, "omarchy-light");
   await resize(app, page, 720);
   const chips = page.getByRole("group", { name: "Layers", exact: true });
-  await chips.getByRole("button", { name: "Layers", exact: true }).click();
+  const compactToggle = chips.getByRole("button", { name: "Layers", exact: true });
+  await expect(compactToggle).toHaveAttribute("aria-expanded", "false");
+  await compactToggle.click();
   await expect(chips.locator("[data-glass-layer-row]")).toHaveCount(5);
   await expect(chips.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await capture(page, "layers-light-720");
