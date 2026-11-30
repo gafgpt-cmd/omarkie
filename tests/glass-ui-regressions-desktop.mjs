@@ -310,21 +310,45 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.keyboard.press("Escape");
     });
 
-    await check("G08 the layers rail counts a note made in the app", async () => {
-      const row = page.locator('[data-glass-layer-row="notes"] small').first();
+    await check("G08 the Layers rail updates for a new sticky, sticker and arrow without toggling Glass", async () => {
+      const row = page.getByRole("region", { name: "Layers", exact: true }).locator('[data-glass-layer-row="notes"] small');
       const before = Number(await row.textContent() || 0);
       const existing = new Set((await listed(page)).map(mark => mark.id));
-      await page.evaluate(() => { document.activeElement?.blur(); });
-      await page.keyboard.press("n");
-      await expect.poll(() => count(page, "sticky")).toBe(4);
-      await expect.poll(async () => Number(await row.textContent() || 0), { timeout: 5_000 }).toBe(before + 1);
-      await page.keyboard.press("Escape");
-      const added = (await listed(page)).find(mark => !existing.has(mark.id) && mark.fields?.kind === "sticky");
-      assert.ok(added, "a new stored sticky was created");
-      await page.locator(`.glass-note[data-magnet="${added.id}"]`).focus();
-      await page.keyboard.press("Delete");
-      await expect(page.locator(`.glass-note[data-magnet="${added.id}"]`)).toHaveCount(0);
-      await expect.poll(async () => Number(await row.textContent() || 0)).toBe(before);
+      const added = [];
+      try {
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.keyboard.press("n");
+        await expect.poll(() => count(page, "sticky")).toBe(4);
+        added.push((await listed(page)).find(mark => !existing.has(mark.id) && mark.fields?.kind === "sticky").id);
+        await expect(row).toHaveText(String(before + 1));
+        await page.keyboard.press("Escape");
+        added.push(await placeSticker(page, filler[6], "check", { x: 450 }));
+        await expect(row).toHaveText(String(before + 2));
+        await page.keyboard.press("Escape");
+        added.push(await arrow(page, filler[7], filler[9]));
+        await expect(row).toHaveText(String(before + 3));
+        const note = page.locator(`.glass-note[data-magnet="${added[0]}"]`);
+        await note.focus();
+        await page.keyboard.press("Delete");
+        await expect(note).toHaveCount(0);
+        await expect(row).toHaveText(String(before + 2));
+        added.shift();
+        const sticker = page.locator(`.glass-sticker[data-magnet="${added[0]}"]`);
+        await sticker.focus();
+        await page.keyboard.press("Delete");
+        await expect(sticker).toHaveCount(0);
+        await expect(row).toHaveText(String(before + 1));
+        added.shift();
+        const arrowPath = page.locator(`[data-arrow-path="${added[0]}"]`);
+        await arrowPath.focus();
+        await page.keyboard.press("Enter");
+        await page.locator(`[data-arrow-tools="${added[0]}"]`).getByRole("button", { name: "Delete arrow", exact: true }).click();
+        await expect(arrowPath).toHaveCount(0);
+        await expect(row).toHaveText(String(before));
+        added.shift();
+      } finally {
+        await removeFixtures(page, added);
+      }
     });
 
     await check("G12 a hovered sticky swatch keeps its colour; in dark a hovered tool glyph keeps 3:1", async () => {
