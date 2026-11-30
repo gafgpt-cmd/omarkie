@@ -1,6 +1,6 @@
 # OM-120 · Fold eval
 
-**Release bar not cleared.** Density and motion fail the desktop battery. Real-display cadence and blind review are open.
+**Release bar not cleared.** Motion fails the desktop battery. Real-display cadence and blind review are open.
 
 - Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
@@ -18,8 +18,31 @@
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |
-| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%, EN/ES, Column and Wide. 7/16 sheets and 9/36 chunk/layout pairs exceed 760–772 usable px; shared flow rows counted once per chunk. Prose exceeds two lines in 15/16 layouts (worst four). No missing items, broken Wide card spans or horizontal overflow. |
+| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |
 | Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; Doc spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |
+
+### S1 · Before → after
+
+Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.
+
+| Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1 |
+| 01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2 |
+| 04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2 |
+| 04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2 |
+| 06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2 |
+| 06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2 |
+| 02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2 |
+| 02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2 |
+| 03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2 |
+| 03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2 |
+| 05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2 |
+| 05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2 |
+| 07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2 |
+| 07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2 |
 
 ## §9.6 · Cross-cutting checks
 

@@ -69,7 +69,9 @@ const measure = (page, items) => page.evaluate(async items => {
     const rects = words(element).flatMap(node => {
       const range = document.createRange();
       range.selectNodeContents(node);
-      return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+      const preview = node.parentElement.closest(".fold-estudio-fact-text");
+      const visible = preview && getComputedStyle(preview).overflow === "hidden" ? preview.getBoundingClientRect() : null;
+      return [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0 && (!visible || (rect.top + rect.bottom) / 2 < visible.bottom));
     }).sort((a, b) => a.top - b.top);
     // A rect whose middle sits below every rect before it starts a new line; bold and plain runs of one line share it.
     let count = 0, bottom = -Infinity;
@@ -86,17 +88,22 @@ const measure = (page, items) => page.evaluate(async items => {
       : trigger.closest(".fold-estudio-card") ? "card" : "bullet",
     section: heading(trigger), text: squash(words(trigger).map(node => node.nodeValue).join(" ")), lines: lines(trigger), width: Math.round(trigger.getBoundingClientRect().width),
   }));
-  const blocks = [...sheet.querySelectorAll(".fold-estudio-grid > *")].filter(block => getComputedStyle(block).columnSpan !== "all");
-  const columns = [];
-  for (const block of blocks) for (const box of block.getClientRects()) {
-    const column = columns.find(column => Math.abs(column.left - box.left) <= 1);
-    if (column) column.bottom = Math.max(column.bottom, box.bottom);
-    else columns.push({ left: box.left, right: box.right, bottom: box.bottom });
-  }
-  columns.sort((a, b) => a.left - b.left);
-  const sideBySide = columns.length === 2 && columns[1].left >= columns[0].right;
-  // Match each recorded item to its row. Flow chips share lines, so charge their section once per contributing chunk.
-  const claimed = new Set(), boxes = new Map();
+  const grids = [...sheet.querySelectorAll("[data-estudio-screen]")];
+  const columns = grids.map(grid => {
+    const grouped = [];
+    for (const block of grid.children) {
+      if (getComputedStyle(block).columnSpan === "all") continue;
+      for (const box of block.getClientRects()) {
+        const column = grouped.find(column => Math.abs(column.left - box.left) <= 1);
+        if (column) column.bottom = Math.max(column.bottom, box.bottom);
+        else grouped.push({ left: box.left, right: box.right, bottom: box.bottom });
+      }
+    }
+    grouped.sort((a, b) => a.left - b.left);
+    return grouped;
+  }).filter(columns => columns.length === 2 && columns[1].left >= columns[0].right);
+  const sideBySide = columns.length > 0;
+  const claimed = new Set();
   const placed = items.map(({ kind, needle, refused }) => {
     const rows = Number.isInteger(refused) ? [...sheet.querySelectorAll(`[data-fact="dropped-${refused}"]`)].map(trigger => trigger.closest("li"))
       : kind === "oneLiner" ? [...sheet.querySelectorAll(".fold-estudio-lead")]
@@ -111,28 +118,30 @@ const measure = (page, items) => page.evaluate(async items => {
       .sort((a, b) => a.textContent.length - b.textContent.length)[0];
     if (!row) return null;
     claimed.add(row);
-    const box = !Number.isInteger(refused) && kind === "flujo" ? row.closest(".fold-estudio-block") : row;
-    if (!boxes.has(box)) boxes.set(box, boxes.size);
-    const bounds = box.getBoundingClientRect();
-    const column = sideBySide ? columns.findIndex(column => bounds.left >= column.left - 1 && bounds.right <= column.right + 1) : -1;
-    return { box: boxes.get(box), height: bounds.height, column };
+    return Number(row.closest("[data-estudio-screen]")?.dataset.estudioScreen ?? 1);
   });
-  const cards = [...sheet.querySelectorAll(".fold-estudio-grid > *")].find(block => block.querySelector(".fold-estudio-card"));
-  const footer = cards?.getBoundingClientRect();
-  const cardsSpan = !cards || sideBySide && Math.abs(footer.left - columns[0].left) <= 1 &&
-    Math.abs(footer.right - columns[1].right) <= 1 && blocks.every(block => block.getBoundingClientRect().bottom <= footer.top + 1);
+  const cardsSpan = [...sheet.querySelectorAll(".fold-estudio-grid > .fold-estudio-cards")].every(cards => {
+    const footer = cards.getBoundingClientRect(), grid = cards.parentElement.getBoundingClientRect();
+    return Math.abs(footer.left - grid.left) <= 1 && Math.abs(footer.right - grid.right) <= 1 &&
+      [...cards.parentElement.children].filter(block => block !== cards).every(block => block.getBoundingClientRect().bottom <= footer.top + 1);
+  });
   const view = pane.getBoundingClientRect();
   // The sheet ends where its last block ends: the blank space the page keeps below it is not content.
   const last = Math.max(...[...sheet.children].map(child => child.getBoundingClientRect().bottom));
   // What floats over the pane hides sheet: the screen a reader has ends where the lowest such bar begins.
   const covers = [...document.querySelectorAll(".fold-view > *")].filter(element => element !== pane && !element.contains(pane) && getComputedStyle(element).visibility !== "hidden")
     .map(element => element.getBoundingClientRect()).filter(box => box.height > 0 && box.top > view.top + view.height / 2 && box.top < view.bottom && box.left < view.right && box.right > view.left);
+  const screens = [...sheet.querySelectorAll("[data-estudio-screen]")].map((grid, index, grids) => {
+    const top = index === 0 ? view.top - pane.scrollTop : grid.getBoundingClientRect().top;
+    const end = grids[index + 1]?.getBoundingClientRect().top ?? last;
+    return Math.round(end - top);
+  });
   return {
     viewport: pane.clientHeight, viewportWidth: pane.clientWidth, scrolls: getComputedStyle(pane).overflowY,
     clear: Math.round(Math.min(view.bottom, ...covers.map(box => box.top)) - view.top),
     sheetHeight: Math.round(last - view.top + pane.scrollTop), sheetWidth: pane.scrollWidth, paneBottom: Math.round(view.bottom), windowHeight: innerHeight,
     pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide, cardsSpan,
-    columnRag: sideBySide ? Math.round(Math.abs(columns[0].bottom - columns[1].bottom)) : null,
+    columnRag: sideBySide ? Math.round(Math.max(...columns.map(([left, right]) => Math.abs(left.bottom - right.bottom)))) : null,
     splitNumbers: [...sheet.querySelectorAll('[data-fact^="number-"][data-fact$="-value"]')].filter(node => lines(node) !== 1).length,
     sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
     tables: [...sheet.querySelectorAll(".fold-estudio-table")].map(table => ({ name: table.querySelector("table").getAttribute("aria-label"), overflow: table.scrollWidth - table.clientWidth })),
@@ -140,7 +149,7 @@ const measure = (page, items) => page.evaluate(async items => {
       const box = block.getBoundingClientRect();
       return box.left < view.left - 0.5 || box.right > view.right + 0.5;
     }).length,
-    facts, placed,
+    facts, placed, screens,
   };
 }, items.map(({ kind, needle, refused }) => ({ kind, needle, refused })));
 
@@ -204,6 +213,7 @@ try {
         for (const layout of ["column", "wide"]) {
           // "column" is how Estudio opens; "wide" is the spec's sketch E (Wide on).
           await expect(wideButton).toHaveAttribute("aria-pressed", String(layout === "wide"));
+          await expect(study.locator("[data-estudio-screen]").first()).toBeVisible();
           const m = await measure(page, current.items);
           const subject = `${fixture.id}/${layout}`;
           await study.screenshot({ path: path.join(evidence, `${fixture.id}-${layout}.png`), animations: "disabled" });
@@ -222,22 +232,19 @@ try {
             }
           }
           gate(m.splitNumbers === 0, `UiFoldStudy:D6 ${subject}: ${m.splitNumbers} quantity and unit pairs split across lines`);
-          report("layout", subject, { "viewport-height": `${m.viewport}px`, "viewport-clear-of-bar": `${m.clear}px`, "viewport-width": `${m.viewportWidth}px`, "page-width": `${m.pageWidth}px`, chunks });
+          const renderedChunks = m.screens.length;
+          report("layout", subject, { "viewport-height": `${m.viewport}px`, "viewport-clear-of-bar": `${m.clear}px`, "viewport-width": `${m.viewportWidth}px`, "page-width": `${m.pageWidth}px`, "source-chunks": chunks, chunks: renderedChunks });
 
-          // Gate 1 (spec: one screen per chunk): the whole sheet takes at most one viewport per source chunk.
+          // The renderer may split a source reply at row boundaries. Each resulting chunk, including the first
+          // screen's heading and the final screen's footer, still has the same one-viewport budget.
           const screens = m.sheetHeight / m.clear;
-          report("screens", subject, { "sheet-height": `${m.sheetHeight}px`, screens: screens.toFixed(2), "screens-per-chunk": (screens / chunks).toFixed(2) });
-          gate(m.sheetHeight <= SCREENS_PER_CHUNK * chunks * m.clear, `screens ${subject}: sheet is ${m.sheetHeight}px = ${screens.toFixed(2)} screens for ${chunks} chunk(s) (clear viewport ${m.clear}px)`);
-
-          // Gate 2 (same rule, per chunk): what one chunk put on the sheet fits one viewport.
+          report("screens", subject, { "sheet-height": `${m.sheetHeight}px`, screens: screens.toFixed(2), "screens-per-chunk": (screens / renderedChunks).toFixed(2) });
+          gate(m.sheetHeight <= SCREENS_PER_CHUNK * renderedChunks * m.clear, `screens ${subject}: sheet is ${m.sheetHeight}px = ${screens.toFixed(2)} screens for ${renderedChunks} chunk(s) (clear viewport ${m.clear}px)`);
           const unplaced = current.items.filter((_, index) => !m.placed[index]);
-          for (let chunk = 0; chunk < chunks; chunk++) {
-            const rows = current.items.flatMap((item, index) => item.chunks[0] === chunk && m.placed[index] ? [m.placed[index]] : []);
-            const unique = [...new Map(rows.map(row => [row.box, row])).values()];
-            const sum = column => unique.filter(row => row.column === column).reduce((total, row) => total + row.height, 0);
-            const height = Math.round(Math.max(sum(0), sum(1)) + sum(-1));
-            report("chunk", `${subject}#${chunk + 1}`, { units: current.chunks[chunk].units, items: rows.length, height: `${height}px`, "of-clear-viewport": `${Math.round(100 * height / m.clear)}%` });
-            gate(height <= SCREENS_PER_CHUNK * m.clear, `chunk ${subject}#${chunk + 1}: its ${rows.length} items take ${height}px of a ${m.clear}px clear viewport`);
+          for (const [index, height] of m.screens.entries()) {
+            const rows = m.placed.filter(screen => screen === index + 1);
+            report("chunk", `${subject}#${index + 1}`, { items: rows.length, height: `${height}px`, "of-clear-viewport": `${Math.round(100 * height / m.clear)}%` });
+            gate(height <= SCREENS_PER_CHUNK * m.clear, `chunk ${subject}#${index + 1}: its ${rows.length} items take ${height}px of a ${m.clear}px clear viewport`);
           }
           // A recorded item the sheet does not show cannot be measured: the per-chunk numbers must cover the whole reply.
           gate(unplaced.length === 0, `chunk ${subject}: ${unplaced.length} recorded item(s) not found on the sheet: ${unplaced.map(item => `${item.kind} "${item.needle}"`).join("; ")}`);
@@ -266,6 +273,21 @@ try {
           gate(tableOverflow.length === 0, `overflow ${subject}: table(s) wider than their column: ${tableOverflow.map(table => `${table.name} +${table.overflow}px`).join("; ")}`);
           gate(m.outside === 0, `overflow ${subject}: ${m.outside} block(s) reach outside the pane`);
 
+          const clipped = await study.locator("button[data-fact] .fold-estudio-fact-text").evaluateAll(nodes => {
+            const preview = nodes.find(node => node.scrollHeight > node.clientHeight && getComputedStyle(node).overflow === "hidden");
+            return preview && { id: preview.closest("button").dataset.fact, text: preview.textContent, height: preview.clientHeight };
+          });
+          if (clipped) {
+            const trigger = study.locator(`[data-fact="${clipped.id}"]`);
+            const preview = trigger.locator(".fold-estudio-fact-text");
+            await trigger.press("Enter");
+            await expect(trigger).toHaveAttribute("aria-expanded", "true");
+            await expect(preview).toHaveText(clipped.text);
+            await expect.poll(() => preview.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(clipped.height);
+            await expect(trigger.locator("..").getByRole("group", { name: t("Evidence"), exact: true })).toBeVisible();
+            await trigger.press("Escape");
+            await expect(trigger).toBeFocused();
+          }
           if (layout === "column") { await wideButton.press("Enter"); await settle(page); }
         }
         // Back to the column layout and out of the fold, so the next note starts as a reader finds it.

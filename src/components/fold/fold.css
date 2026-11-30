@@ -604,6 +604,9 @@
   line-height: 1.35;
 }
 .fold-estudio-pane[data-wide] .fold-estudio-page { max-width: 1440px; }
+@container (min-width: 1000px) {
+  .fold-estudio-pane:not([data-wide]) .fold-estudio-page { max-width: 1120px; }
+}
 .fold-estudio-head, .fold-estudio-tools, .fold-estudio-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fold-estudio-head { justify-content: space-between; margin-bottom: 8px; }
 .fold-estudio-head h2 { margin: 0; font-size: 1.45em; }
@@ -619,6 +622,10 @@
 .fold-estudio-state [role="alert"] { flex-basis: 100%; color: var(--ink); }
 .fold-estudio-lead { flex-basis: 100%; border-inline-start: 3px solid var(--accent); padding-inline: 6px; font-weight: 600; }
 .fold-estudio-grid { column-count: 1; column-gap: 10px; }
+.fold-estudio-grid[data-estudio-screen] + .fold-estudio-grid[data-estudio-screen] {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 6px;
+}
 .fold-estudio-grid > * { break-inside: avoid-column; }
 /* Sketch E: Q → A cards follow both balanced columns, rather than losing half their text width. */
 .fold-estudio-grid > .fold-estudio-cards { column-span: all; }
@@ -662,6 +669,14 @@
   background: transparent;
   overflow-wrap: break-word;
   text-align: start;
+}
+.fold-estudio-trigger[aria-expanded="false"]:not(.fold-estudio-value *) .fold-estudio-fact-text {
+  display: -webkit-inline-box;
+  max-inline-size: 100%;
+  vertical-align: top;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .fold-estudio-trigger:hover, .fold-estudio-trigger[aria-expanded="true"] { background: var(--sidebar); }
 .fold-estudio-evidence { padding: 4px 6px; border-inline-start: 2px solid var(--accent); }
