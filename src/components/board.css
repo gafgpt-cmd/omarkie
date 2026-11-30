@@ -101,3 +101,8 @@ html.board-open{overflow:hidden}
   --scrollbar-thumb: var(--border);
   --scrollbar-thumb-hover: var(--muted);
 }
+.board-shell .excalidraw .color-picker__button__hotkey-label {
+  color: var(--popup-text-color) !important;
+  background-color: var(--popup-bg-color);
+  border-radius: 2px;
+}

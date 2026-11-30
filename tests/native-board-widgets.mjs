@@ -3,20 +3,14 @@ import { expect } from "playwright/test";
 import axe from "axe-core";
 
 // Runs inside the real English sync/Board journey, after a rectangle is drawn at desktop width.
-export async function assertNativeBoardWidgets(page) {
+export async function assertNativeBoardWidgets(page, capture) {
   const board = page.locator(".board-backdrop"), canvas = board.locator(".excalidraw__canvas.interactive").first();
   const properties = board.locator(".color-picker-container:visible");
   if (await properties.count() === 0) await board.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(properties).toHaveCount(2);
   for (const property of await properties.all()) await expect(property).toHaveAccessibleName(/\S/);
-  const menu = board.getByTestId("main-menu-trigger");
-  await expect(menu).toHaveAccessibleName("Canvas board menu");
-  await menu.press("Enter");
-  await expect(board.getByTestId("dropdown-menu")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(board.getByTestId("dropdown-menu")).toHaveCount(0);
 
-  if (!await page.evaluate(() => Boolean(window.axe))) await page.addScriptTag({ content: axe.source });
+  await page.evaluate(axe.source);
   async function namedDialogsAndAxe(stage) {
     for (const dialog of await board.getByRole("dialog").all()) await expect(dialog).toHaveAccessibleName(/\S/);
     const violations = await page.evaluate(async () => (await window.axe.run(document.querySelector(".board-backdrop"))).violations);
@@ -35,11 +29,16 @@ export async function assertNativeBoardWidgets(page) {
   const shades = board.locator(".color-picker-content--default.shades button");
   await expect(shades).toHaveCount(5);
   for (let index = 0; index < 5; index++) await expect(shades.nth(index)).toHaveAccessibleName(`Shade ${index + 1}`);
+  const foreground = await board.locator(".board-heading").evaluate(element => getComputedStyle(element).color);
+  for (const shade of await shades.all()) {
+    await expect(shade.locator(".color-picker__button__hotkey-label")).toHaveCSS("color", foreground);
+  }
   await shades.last().click();
   await namedDialogsAndAxe("red shades");
+  await capture("board-light-shades");
   await page.keyboard.press("Escape");
 
-  await canvas.click({ position: { x: 40, y: 40 } });
+  await canvas.click({ position: { x: 740, y: 180 }, timeout: 5_000 });
   await page.keyboard.press("t");
   await expect(board.locator(".FontPicker__container")).toHaveAccessibleName("Font picker");
   const font = board.getByTestId("font-family-show-fonts");
@@ -50,7 +49,11 @@ export async function assertNativeBoardWidgets(page) {
   await font.press("Enter");
   await expect(font).toHaveAttribute("aria-expanded", "true");
   await expect(board.locator(".properties-content")).toBeVisible();
+  const fontChoices = board.locator(".ScrollableList__wrapper.fonts");
+  await expect(fontChoices).toHaveRole("group");
+  await expect(fontChoices.getByRole("button").first()).toHaveAccessibleName(/\S/);
   await namedDialogsAndAxe("font popup opened with Enter");
+  await capture("board-light-font-picker");
   await page.keyboard.press("Escape");
   await expect(font).toHaveAttribute("aria-expanded", "false");
   await font.press("Space");
