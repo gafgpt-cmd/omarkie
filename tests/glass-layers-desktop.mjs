@@ -57,7 +57,7 @@ async function resize(app, page, width) {
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
-const railOf = page => page.getByRole("complementary", { name: "Layers", exact: true });
+const railOf = page => page.getByRole("region", { name: "Layers", exact: true });
 async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: "Retrieval practice", exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -181,6 +181,7 @@ try {
   await theme(page, "omarchy-light");
   await resize(app, page, 720);
   const chips = page.getByRole("group", { name: "Layers", exact: true });
+  await chips.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(chips.locator("[data-glass-layer-row]")).toHaveCount(5);
   await expect(chips.getByRole("button", { name: "Hide Notes & stickers layer", exact: true })).toBeVisible();
   await capture(page, "layers-light-720");
