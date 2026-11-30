@@ -166,6 +166,37 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     await expect(page.locator(`[data-bubble="${bubble.bubble.id}"]`)).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('.glass-note[data-magnet="s-one"]')).toBeVisible();
 
+    await check("T01 the active Pen opens a horizontal palette of round colour swatches", async () => {
+      const pen = page.locator('[data-glass-tool="ink"]'), palette = page.locator("[data-ink-palette]");
+      await pen.click();
+      await expect(palette).toBeVisible();
+      assert.ok((await palette.boundingBox()).y + (await palette.boundingBox()).height <= (await pen.boundingBox()).y);
+      const swatches = palette.locator("[data-ink-colour]");
+      await expect(swatches).toHaveCount(3);
+      const boxes = await swatches.evaluateAll(nodes => nodes.map(node => {
+        const { width, height, top } = node.getBoundingClientRect();
+        return { width, height, top, radius: getComputedStyle(node).borderTopLeftRadius };
+      }));
+      for (const { width, height, top, radius } of boxes) {
+        assert.equal(width, height, "swatch is square before rounding");
+        assert.ok(radius === "50%" || parseFloat(radius) >= width / 2, `swatch radius ${radius}`);
+        assert.equal(top, boxes[0].top, "swatches share a row");
+      }
+      await page.keyboard.press("Escape");
+    });
+
+    await check("T08 notes and stickers use the same keyboard focus ring as the pencil case", async () => {
+      const { magnet } = await axi("glass", "add", "--note", doc, "--kind", "sticker", "--sticker", "heart", "--near", kerma, "--magnet", "m-focus-ring");
+      try {
+        await expect(page.locator(`.glass-sticker[data-magnet="${magnet.id}"]`)).toBeVisible();
+        for (const selector of ['[data-glass-tool="select"]', '.glass-note[data-magnet="s-one"]', `.glass-sticker[data-magnet="${magnet.id}"]`]) {
+          await keyboardFocus(page, selector);
+          const { style, width, colour, accent } = await ring(page, selector);
+          assert.deepEqual([style, width, colour], ["solid", 2, accent], selector);
+        }
+      } finally { await removeFixtures(page, [magnet.id]); }
+    });
+
     await check("G18 P then H leaves only the Highlighter pressed", async () => {
       await page.locator("body").evaluate(() => document.activeElement?.blur());
       await page.keyboard.press("p");
