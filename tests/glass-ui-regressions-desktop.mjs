@@ -336,20 +336,39 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       assert.equal(await swatch.evaluate(element => getComputedStyle(element).backgroundColor), resting);
     });
 
-    await check("G04 the X-ray bar is on screen, adds no page height, and reads 4.5:1 (light)", async () => {
-      const before = await page.evaluate(() => document.documentElement.scrollHeight);
-      await page.locator('.glass-note[data-magnet="s-one"]').click({ position: { x: 100, y: 8 } });
-      const xray = page.locator("[data-glass-xray-open]");
-      await expect(xray).toBeVisible();
-      const seen = await xray.evaluate((button, kit) => {
-        const { parse, ratio, backdrop } = eval(kit), rect = button.getBoundingClientRect();
-        return { page: document.documentElement.scrollHeight, inside: rect.top >= 0 && rect.bottom <= innerHeight && rect.left >= 0 && rect.right <= innerWidth,
-          contrast: ratio(parse(getComputedStyle(button).color), backdrop(button)) };
-      }, kit);
-      await shoot(page, "g04-xray-bar-light");
-      assert.equal(seen.page, before, "selecting a mark grows the page");
-      assert.ok(seen.inside, "X-ray button is off screen");
-      assert.ok(seen.contrast >= 4.5, `contrast ${seen.contrast}`);
+    await check("G04 X-ray selection stays onscreen without scrolling the shell at 100% and 200%", async () => {
+      await seed(page, "xray-sticker", { kind: "sticker", sticker: "star", x: 280, y: 16, anchor: block(kerma, 3) });
+      await reload(page);
+      const sticky = page.locator('.glass-note[data-magnet="s-one"]');
+      const sticker = page.locator('.glass-sticker[data-magnet="xray-sticker"]');
+      const arrow = page.locator('[data-arrow-path="a-one"]');
+      try {
+        for (const zoom of [1, 2]) {
+          await app.evaluate(({ BrowserWindow }, zoom) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(zoom), zoom);
+          await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440 / zoom);
+          const before = await page.evaluate(() => [document.documentElement.scrollHeight, scrollY]);
+          for (const [id, mark] of [["s-one", sticky], ["xray-sticker", sticker], ["a-one", arrow]]) {
+            if (mark === arrow) { await mark.focus(); await page.keyboard.press("Enter"); }
+            else await mark.click({ position: { x: 12, y: 10 } });
+            const xray = page.locator(`[data-glass-xray-open="${id}"]`);
+            await expect(xray).toBeVisible();
+            await xray.focus();
+            await expect(xray).toBeInViewport({ ratio: 1 });
+            assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollHeight, scrollY]), before, `${id}: focus shifted the shell at ${zoom * 100}%`);
+            const contrast = await xray.evaluate((button, kit) => {
+              const { parse, ratio, backdrop } = eval(kit);
+              return ratio(parse(getComputedStyle(button).color), backdrop(button));
+            }, kit);
+            assert.ok(contrast >= 4.5, `${id}: X-ray contrast ${contrast} at ${zoom * 100}%`);
+          }
+        }
+        await shoot(page, "g04-xray-bar-light");
+      } finally {
+        await removeFixtures(page, ["xray-sticker"]);
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
+        await sticky.click({ position: { x: 100, y: 8 } });
+      }
     });
 
     await check("G11 X-ray: focus moves in, Tab stays in, Esc closes from outside, focus returns", async () => {
@@ -853,6 +872,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
       await scroller.evaluate(element => { element.scrollTop = 0; });
+      await expect(page.locator(`[data-bubble="${bubble.bubble.id}"].bubble-chip`)).toBeVisible();
       await page.waitForTimeout(300);
       const sideways = () => scroller.evaluate(element => ({ scroll: element.scrollWidth, client: element.clientWidth, left: element.scrollLeft }));
       let seen = await sideways();
