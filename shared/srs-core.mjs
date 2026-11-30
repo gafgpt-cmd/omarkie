@@ -30,7 +30,8 @@ export function srsParameters(overrides = {}) {
   });
 }
 
-const scheduler = () => new FSRS(srsParameters());
+let shared;
+const scheduler = () => shared ??= new FSRS(srsParameters());
 
 export function emptySchedule(at) {
   return createEmptyCard(new Date(at));
@@ -117,22 +118,44 @@ export function parseStudyText(value) {
   return { cards, reviews, exams, labels, reading, unknown, invalid };
 }
 
+// One pass per parsed review list, however many cards ask: a large imported deck must not rescan it per card.
+const byCard = new WeakMap();
 function reviewsFor(reviews, id) {
-  return reviews.filter(review => review.id === id && !review.preview).sort((left, right) => left.at.localeCompare(right.at));
+  let index = byCard.get(reviews);
+  if (index?.length !== reviews.length) {
+    index = { length: reviews.length, cards: new Map() };
+    for (const review of reviews) {
+      if (review.preview) continue;
+      const list = index.cards.get(review.id);
+      if (list) list.push(review);
+      else index.cards.set(review.id, [review]);
+    }
+    for (const list of index.cards.values()) if (list.length > 1) list.sort((left, right) => left.at.localeCompare(right.at));
+    byCard.set(reviews, index);
+  }
+  return index.cards.get(id) ?? [];
 }
 
+// A card's replayed schedule stays with its ordered answers: one request asks for it more than once.
+const replayed = new WeakMap();
 export function scheduleOf(card, reviews) {
-  return replaySchedule(card, reviewsFor(reviews, card.id));
+  const ordered = reviewsFor(reviews, card.id);
+  if (!ordered.length) return emptySchedule(card.created);
+  const kept = replayed.get(ordered);
+  if (kept?.created === card.created) return kept.schedule;
+  const schedule = replaySchedule(card, ordered);
+  replayed.set(ordered, { created: card.created, schedule });
+  return schedule;
 }
 
 function replaySchedule(card, ordered) {
   let state = emptySchedule(card.created);
   if (!ordered.length) return state;
   const fsrs = scheduler();
+  // The answered grade alone: `repeat` would schedule all four at every step.
   for (const review of ordered) {
-    const log = fsrs.repeat(state, new Date(review.at));
-    const next = log[ratings[review.rating]]?.card;
-    if (next) state = next;
+    const rating = ratings[review.rating];
+    if (rating) state = fsrs.next(state, new Date(review.at), rating).card;
   }
   return state;
 }
@@ -150,11 +173,20 @@ export function lapseTimes(card, reviews) {
   return times;
 }
 
-export function previewGrade(card, reviews, grade, at) {
-  const rating = normalizeGrade(grade);
-  if (!rating) return null;
-  const before = scheduleOf(card, reviews);
-  const log = scheduler().repeat(before, new Date(at));
+// Each answer with the schedule before and after it, oldest first: what an exported review log needs.
+export function scheduleSteps(card, reviews) {
+  let schedule = emptySchedule(card.created);
+  const fsrs = scheduler(), steps = [];
+  for (const review of reviewsFor(reviews, card.id)) {
+    const next = fsrs.repeat(schedule, new Date(review.at))[ratings[review.rating]]?.card;
+    if (!next) continue;
+    steps.push({ review, before: schedule, after: next });
+    schedule = next;
+  }
+  return { steps, schedule };
+}
+
+function gradePreview(log, rating) {
   const next = log[ratings[rating]]?.card;
   if (!next) return null;
   return {
@@ -164,11 +196,17 @@ export function previewGrade(card, reviews, grade, at) {
   };
 }
 
+export function previewGrade(card, reviews, grade, at) {
+  const rating = normalizeGrade(grade);
+  return rating ? gradePreview(scheduler().repeat(scheduleOf(card, reviews), new Date(at)), rating) : null;
+}
+
 export function cardView(card, reviews, now = Date.now()) {
   const schedule = scheduleOf(card, reviews);
   const due = schedule.due.toISOString();
   const timed = reviewsFor(reviews, card.id).filter(review => finite(review.durationMs)).slice(-10);
   const answerMs = timed.length ? Math.round(timed.reduce((sum, review) => sum + review.durationMs, 0) / timed.length) : 30_000;
+  const log = scheduler().repeat(schedule, new Date(now));
   return {
     id: card.id, noteId: card.noteId, note: card.note, magnet: card.magnet,
     front: card.front, back: card.back, source: card.source, created: card.created,
@@ -177,25 +215,30 @@ export function cardView(card, reviews, now = Date.now()) {
     state: stateNames[schedule.state] ?? "new", reps: schedule.reps, lapses: schedule.lapses,
     stability: schedule.stability, difficulty: schedule.difficulty,
     answerMs,
-    next: Object.fromEntries(srsGrades.map(grade => [grade, previewGrade(card, reviews, grade, now)])),
+    next: Object.fromEntries(srsGrades.map(grade => [grade, gradePreview(log, grade)])),
   };
 }
 
+// Replay first, build the view (answer previews included) only for a card that is due.
 export function dueStudyCards(study, now = Date.now()) {
   const due = [];
   for (const card of study.cards.values()) {
-    if (card.suspended) continue;
-    const view = cardView(card, study.reviews, now);
-    if (Date.parse(view.due) <= now) due.push(view);
+    if (card.suspended || scheduleOf(card, study.reviews).due.getTime() > now) continue;
+    due.push(cardView(card, study.reviews, now));
   }
   return due.sort((left, right) => Date.parse(left.due) - Date.parse(right.due) || left.id.localeCompare(right.id));
 }
 
 export function studySummary(study, now = Date.now()) {
-  const due = dueStudyCards(study, now);
-  const cards = [...study.cards.values()].filter(card => !card.suspended);
-  return { due: due.length, total: cards.length,
-    learning: cards.filter(card => { const view = cardView(card, study.reviews, now); return view.state === "new" || view.state === "learning" || view.state === "relearning"; }).length };
+  let due = 0, total = 0, learning = 0;
+  for (const card of study.cards.values()) {
+    if (card.suspended) continue;
+    const schedule = scheduleOf(card, study.reviews);
+    total += 1;
+    if (schedule.due.getTime() <= now) due += 1;
+    if (stateNames[schedule.state] !== "review") learning += 1;
+  }
+  return { due, total, learning };
 }
 
 // One note's cards with what the reader forgot: FSRS lapses, every Again, and the last grade. Read-only, no previews.
