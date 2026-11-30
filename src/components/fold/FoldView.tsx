@@ -90,7 +90,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   start: FoldStart;
   leave(line: number, focused: boolean): void;
   // Open the source in the editor with this line at viewport y.
-  reveal(line: number, y: number, estudioCase?: FoldStart["estudioCase"]): void;
+  reveal(line: number, y: number, estudioCase?: FoldStart["estudioCase"], audio?: FoldStart["audio"]): void;
   // Study marks and Glass magnets, projected here, never copied; writes go through the publisher.
   marks: FoldMarks;
   // Vault-relative path ("" while unsaved): the way back a dragged line carries, with the title.
@@ -178,6 +178,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const dragged = useRef<FoldUnitView | null>(null);
   const player = useRef<HTMLAudioElement>(null);
   const lecture = topic.audio;
+  const lectureSrc = lecture && embedURL(lecture.target, id);
+  const resumeLecture = useRef(start.audio);
   const [speaking, setSpeaking] = useState(false);
   const stopKeySpeech = useRef<() => void>(undefined);
   const canListen = !!window.desktop?.readAloud && index === READ_STOP && !short && !edition && !choosing && !recall;
@@ -639,12 +641,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     element.currentTime = time;
     void element.play().catch(() => {});
   }
-  function seekSource(line: number) {
-    const element = player.current;
-    if (!lecture || !element) return;
+  function sourceTime(line: number) {
     const source = units[unitAtLine(units, line)];
-    const time = source && lecture.times.find(entry => entry.unitId === source.elementId)?.time;
-    if (time !== undefined) element.currentTime = time;
+    return source && lecture?.times.find(entry => entry.unitId === source.elementId)?.time;
+  }
+  function seekSource(line: number) {
+    const time = sourceTime(line);
+    if (time !== undefined && player.current) player.current.currentTime = time;
   }
   function chooseView(next: TopicView) {
     saveTopicView(next);
@@ -1005,7 +1008,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         if (located.length < topicOut.length) setTray(true);
       }} />}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
-      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={(line, y, resume) => { seekSource(line); reveal(line, y, resume); }} personal={personal} openPalace={openPalace}
+      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={(line, y, resume) => {
+        const time = sourceTime(line);
+        reveal(line, y, resume, lectureSrc && time !== undefined ? { src: lectureSrc, time } : undefined);
+      }} personal={personal} openPalace={openPalace}
       seekSource={seekSource} dragSource={(event, source, text, quote) => {
         const unit = engine.current?.units[source.unit];
         if (!unit) { event.preventDefault(); return; }
@@ -1101,7 +1107,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
     {patient && <FoldPatient content={content} units={units}
       close={() => { setPatient(false); requestAnimationFrame(() => patientButton.current?.focus({ preventScroll: true })); }} />}
-    {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} onPlay={event => {
+    {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
+      const position = resumeLecture.current;
+      resumeLecture.current = undefined;
+      if (position?.src === lectureSrc) event.currentTarget.currentTime = position.time;
+    }} onPlay={event => {
       if (!event.currentTarget.paused) stopKeySpeech.current?.();
     }} />}
   </section>;
