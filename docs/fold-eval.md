@@ -80,9 +80,9 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 ### Follow-ups before release
 
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
-- **CI/desktop:** clear the 1440 px density gates and strict `OMARKIE_STRICT_BUDGETS=1` anchor, renderer CPU and key-to-frame gates.
-- **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). Xvfb only logs display cadence.
-- **Blind quality:** record the Claude ratings and Doc spot-check below.
+- **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
+- **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
+- **Blind quality:** get the Claude ratings and Doc spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.
 
 ## Doc trial · results blank
 
