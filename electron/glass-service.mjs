@@ -1852,7 +1852,7 @@ export class GlassService {
     if (!this.initialized) await this.loadExisting();
     const { note: name, file } = await this.validateNote(request.note);
     const known = this.notesByPath.get(name);
-    const note = known ?? (this.writerReady ? await this.identify(name) : { id: null, path: name, title: titleOf(name) });
+    const note = known ?? (this.writerReady && !this.readOnly ? await this.identify(name) : { id: null, path: name, title: titleOf(name) });
     const journal = note.id ? this.journalFor(note) : null;
     const text = decodeNote(await readFile(file)).text;
     return { name, file, note, journal, text, elements: markdownElements(text) };
