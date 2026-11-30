@@ -699,7 +699,7 @@ async function language(lang, sink) {
     const gone = objects.filter(object => object.text === n.b);
     const stray = () => intact.flatMap(object => {
       const index = objects.indexOf(object), off = after[index].missing ? Infinity : Math.max(object.mode === "arrow" ? 0 : drift(reopened[index], after[index]), after[index].off ?? 0);
-      return where[index] === "pinned" && off <= TOLERANCE ? [] : [`${object.kind}: ${where[index] !== "pinned" ? `sent to ${where[index]}` : after[index].missing ? `${after[index].missing} is gone` : `${off.toFixed(2)} px off its words`}`];
+      return where[index] === "pinned" && off <= TOLERANCE ? [] : [`${object.kind}: ${where[index] !== "pinned" ? `sent to ${where[index]}` : after[index].missing ? `${after[index].missing} is gone` : `${off.toFixed(2)} px off its words (before ${JSON.stringify(reopened[index])}; after ${JSON.stringify(after[index])})`}`];
     });
     const silent = () => gone.filter(object => where[objects.indexOf(object)] === "pinned").map(object => `${object.kind}: shown as placed`);
     await expect.poll(async () => { await locate(); after = await measure(page, objects); return stray().length + silent().length; }, { timeout: 10_000, intervals: [500, 2_000, 4_000] }).toBe(0).catch(() => {});

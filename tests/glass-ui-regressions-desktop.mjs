@@ -347,11 +347,12 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         await expect(row).toHaveText(String(before));
         added.shift();
       } finally {
+        await page.locator('[data-glass-tool="select"]').click();
         await removeFixtures(page, added);
       }
     });
 
-    await check("G12 a hovered sticky swatch keeps its colour; in dark a hovered tool glyph keeps 3:1", async () => {
+    await check("G12 light: a hovered sticky swatch keeps its colour", async () => {
       const note = page.locator('.glass-note[data-magnet="s-one"]');
       await note.click({ position: { x: 100, y: 8 } });
       const swatch = note.locator('.glass-note-colour[data-colour="rose"]');
@@ -572,18 +573,20 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       assert.ok(contrast >= 4.5, `contrast ${contrast}`);
     });
 
-    await check("G12 dark: a hovered sticky tool glyph keeps 3:1", async () => {
+    await check("G12 dark: every hovered sticky tool glyph keeps 3:1", async () => {
       const note = page.locator('.glass-note[data-magnet="s-one"]');
       await note.click({ position: { x: 100, y: 8 } });
-      const tool = note.locator('[aria-label="Fold note"]');
-      await tool.hover();
-      const contrast = await tool.evaluate((button, kit) => {
-        const { parse, over, ratio, backdrop } = eval(kit);
-        const behind = backdrop(button);
-        return ratio(over(parse(getComputedStyle(button).color), behind), behind);
-      }, kit);
+      for (const name of ["Fold note", "Merge down", "Move note to trash"]) {
+        const tool = note.getByRole("button", { name, exact: true });
+        await tool.hover();
+        const contrast = await tool.evaluate((button, kit) => {
+          const { parse, over, ratio, backdrop } = eval(kit);
+          const behind = backdrop(button);
+          return ratio(over(parse(getComputedStyle(button).color), behind), behind);
+        }, kit);
+        assert.ok(contrast >= 3, `${name}: contrast ${contrast.toFixed(2)}`);
+      }
       await shoot(page, "g12-tool-hover-dark");
-      assert.ok(contrast >= 3, `contrast ${contrast}`);
     });
     await setTheme(page, "light");
 
@@ -701,18 +704,66 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }, kit);
       assert.ok(results.length >= 2, "the tray and card metadata were measured");
       for (const result of results) assert.ok(result.contrast >= 4.5, `muted Glass contrast ${result.selector}: ${result.contrast}`);
+      const readable = async (selector, threshold = 4.5) => {
+        const text = page.locator(selector).first();
+        await expect(text).toBeVisible();
+        const contrast = await text.evaluate((element, kit) => {
+          const { parse, ratio, backdrop, over } = eval(kit);
+          const background = backdrop(element);
+          return ratio(over(parse(getComputedStyle(element).color), background), background);
+        }, kit);
+        assert.ok(contrast >= threshold, `${selector}: contrast ${contrast.toFixed(2)} < ${threshold}`);
+      };
+      await readable('[data-glass-layer-row="notes"] small');
+      await page.locator('[data-glass-tool="sticker"]').click();
+      await readable(".glass-palette-title");
+      await readable(".glass-palette-hint");
+      await page.keyboard.press("Escape");
+      await page.locator(`[data-bubble="${bubble.bubble.id}"]`).press("Enter");
+      const panel = page.locator(`[data-bubble-panel="${bubble.bubble.id}"]`);
+      await expect(panel).toBeVisible();
+      await panel.locator("summary").click();
+      for (const selector of [".bubble-kind", ".bubble-path", ".bubble-quote"]) await readable(selector);
+      await panel.getByRole("button", { name: "Close comment", exact: true }).click();
+      await page.locator('.glass-note[data-magnet="s-one"]').click({ position: { x: 100, y: 8 } });
+      await page.locator('[data-glass-xray-open="s-one"]').click();
+      await readable(".glass-xray header span");
+      await readable(".glass-xray-meta");
+      await page.keyboard.press("Escape");
+      await page.locator('[data-glass-merge="s-one"]').click();
+      await readable(".glass-merge-meta");
+      await readable('.glass-merge-diff [data-diff="add"] span', 3);
+      await page.keyboard.press("Escape");
+      await page.locator("[data-glass-scrub-open]").click();
+      await readable("[data-glass-scrub-at]");
+      await page.keyboard.press("Escape");
       await removeFixtures(page, ["contrast-card"]);
       await setTheme(page, "light");
     });
 
-    await check("G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge", async () => {
-      await scroller.evaluate(element => { element.scrollTop = 0; });
+    await check("G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%", async () => {
       const chip = page.locator(`[data-bubble="${bubble.bubble.id}"].bubble-chip`);
-      await expect(chip).toBeVisible();
-      await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
-      await expect(chip, "offscreen discussion chip is hidden").toBeHidden();
-      await scroller.evaluate(element => { element.scrollTop = 0; });
-      await expect(chip).toBeVisible();
+      try {
+        for (const zoom of [1, 2]) {
+          await app.evaluate(({ BrowserWindow }, zoom) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(zoom), zoom);
+          await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440 / zoom);
+          await scroller.evaluate(element => { element.scrollTop = 0; });
+          await expect(chip).toBeVisible();
+          const clearStatus = () => chip.evaluate(element => {
+            const status = document.querySelector(".statusbar");
+            if (!status?.getClientRects().length) return true;
+            const a = element.getBoundingClientRect(), b = status.getBoundingClientRect();
+            return a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+          });
+          await expect.poll(clearStatus, { message: `chip covers status bar at ${zoom * 100}%` }).toBe(true);
+          await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+          await expect(chip, `offscreen discussion chip at ${zoom * 100}%`).toBeHidden();
+          await scroller.evaluate(element => { element.scrollTop = 0; });
+          await expect(chip).toBeVisible();
+        }
+      } finally {
+        await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));
+      }
     });
 
     await check("G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable", async () => {
@@ -736,16 +787,40 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         '[data-card="target-card"] .glass-card-actions button', '.glass-clip[data-magnet="target-clip"] .glass-sheet-actions button',
         '[data-label="target-label"] .glass-label-pin', '[data-label="target-label"] .glass-label-tools button',
         '[data-voice-memo="target-voice"] button', ".bubble-chip"];
-      for (const selector of selectors) {
-        assert.ok(await page.locator(selector).count(), `${selector} exists`);
-        const sizes = await page.locator(selector).evaluateAll(elements => elements.map(element => {
+      const target = async selector => {
+        const controls = page.locator(selector);
+        await expect(controls.first()).toBeVisible();
+        const sizes = await controls.evaluateAll(elements => elements.map(element => {
           const rect = element.getBoundingClientRect(); return { width: rect.width, height: rect.height };
         }));
         for (const size of sizes) assert.ok(size.width >= 24 && size.height >= 24, `Glass target size ${selector}: ${JSON.stringify(size)}`);
-      }
+      };
+      for (const selector of selectors) await target(selector);
       const glyphs = await page.locator('[data-card="target-card"] .glass-card-actions svg').evaluateAll(elements =>
         elements.map(element => [element.getBoundingClientRect().width, element.getBoundingClientRect().height]));
       assert.ok(glyphs.length > 0 && glyphs.every(([width, height]) => width === 13 && height === 13), `glyphs: ${JSON.stringify(glyphs)}`);
+      await page.locator(`[data-bubble="${bubble.bubble.id}"]`).press("Enter");
+      const comment = page.locator(`[data-bubble-panel="${bubble.bubble.id}"]`);
+      await target(".glass-bubble .bubble-close");
+      await comment.getByRole("button", { name: "Close comment", exact: true }).click();
+      await page.locator('[data-glass-merge="s-one"]').click();
+      await target(".glass-merge-close");
+      await page.keyboard.press("Escape");
+      await page.locator("[data-glass-scrub-open]").click();
+      await target("[data-glass-scrub-range]");
+      await page.keyboard.press("Escape");
+      await page.locator('[data-arrow-path="a-one"]').press("Enter");
+      await target('[data-arrow-tools="a-one"] button');
+      await page.keyboard.press("Escape");
+      const stickerId = await placeSticker(page, filler[6], "star", { x: 450 });
+      const sticker = page.locator(`.glass-sticker[data-magnet="${stickerId}"]`);
+      await page.keyboard.press("Escape");
+      await sticker.click();
+      for (const selector of ["[data-sticker-rotate]", "[data-sticker-delete]"]) await target(selector);
+      await sticker.locator("[data-sticker-delete]").click();
+      await page.locator("[data-glass-trash]").click();
+      await target(`[data-glass-restore="${stickerId}"]`);
+      await page.keyboard.press("Escape");
       await removeFixtures(page, ["target-card", "target-clip", "target-label", "target-voice"]);
       await reload(page);
     });
