@@ -57,7 +57,8 @@
 
 ## CI
 
-- Required PR jobs cover the existing battery, strict static checks, coverage, mutation, regression proof, repeat runs and visual shards.
-- Bench jobs use free GitHub-hosted Linux runners.
+- Required PR jobs cover the existing battery, strict static checks, coverage, mutation, regression proof and repeat runs.
+- Visual shards run on every PR but stay out of the required `checks` verdict until references are approved.
+- Bench jobs use the same runner route as the other CI jobs (`CI_ROUTE_M`).
 - Full mutation runs weekly and by manual dispatch.
 - Artifacts preserve failures as well as successful evidence.
