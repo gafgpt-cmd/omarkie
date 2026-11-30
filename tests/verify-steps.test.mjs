@@ -19,6 +19,13 @@ test("CI shards run every verify step exactly once, each shard in chain order", 
   }
 });
 
+test("Cross-1: CI discovers the Glass smart desktop suite exactly once", () => {
+  const matrix = /^ +shard: \[([\d, ]+)\]$/m.exec(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
+  assert.ok(matrix, "ci.yml shard matrix");
+  const shards = shardPlan(all, matrix[1].split(",").length, seconds);
+  assert.equal(shards.flatMap(shard => shard.steps).filter(step => step === "node tests/glass-smart-desktop.mjs").length, 1);
+});
+
 test("suite manifests retain their measured weights and include build/unit steps", () => {
   for (const command of ["node scripts/locales.mjs", "node tests/menu-file-desktop.mjs", "node tests/startup-desktop.mjs"]) assert.ok(all.includes(command), command);
   assert.ok(all.length >= 96, `${all.length} steps`);
