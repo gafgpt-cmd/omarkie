@@ -3071,7 +3071,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div> : null;
   const panel = <>{tray}{voicePalette}{voicePill}{inkPalette ?? marksPalette}{cutoutPalette ?? pagePalette ?? visualPalette}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
-      onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> X-ray</button>
+      onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
   </div>}{openTrash && <div className="glass-trash" ref={trashBox} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>
@@ -3396,7 +3396,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     </div>, document.body)}
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
       <header>
-        <div><strong>{xray.label}</strong><span>{elementKindName(xray.kind)} · line {xray.bundle.element.line}</span></div>
+        <div><strong>{xray.label}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(xray.kind)), line: xray.bundle.element.line })}</span></div>
         <button type="button" className="glass-xray-close" aria-label={t("Close X-ray")} data-glass-xray-close onClick={() => setXray(undefined)}>×</button>
       </header>
       <p className="glass-xray-meta" data-glass-xray-flags={xray.flags.length}>
