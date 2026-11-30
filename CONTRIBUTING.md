@@ -54,6 +54,7 @@ Every step runs even after a failure; the run ends with `VERIFY PASS` or `VERIFY
 Steps: build/unit in `verify:steps` (package.json); each standalone suite is one `scripts/verify-durations/<suite>.json`. A suite without a manifest never runs.
 
 [CI](.github/workflows/ci.yml) runs the Linux checks on pull requests and pushes to `main`.
+Pull requests that touch a catalogue or a `t()` call site also run `npm run test:locales` first: the translation contract alone, about a minute.
 Pull requests also run the two macOS suites below, with Pandoc installed. They do not build or test the installer.
 Platform package checks run in the [release workflow](#publish-a-release).
 
