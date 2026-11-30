@@ -66,7 +66,7 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       </label>
       {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
       {!result && <div className="exam-actions">
-        {voice.ready && <button type="button" disabled={checking || voice.phase === "starting" || voice.phase === "transcribing"}
+        {voice.ready && <button type="button" disabled={checking} aria-disabled={voice.phase === "starting" || voice.phase === "transcribing" || undefined}
           onClick={() => void voice.toggle()}>
           {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}

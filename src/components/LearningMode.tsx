@@ -685,12 +685,16 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   function scrapCard(scrap: Scrap, nested = false) {
     if (scrap.kind === "proposal") return proposalCard(scrap);
-    // Scrap text is stored as Markdown; the tray shows and announces it as plain text.
-    return <article className="study-scrap" key={scrap.id} data-scrap={scrap.id} data-nested={nested || undefined} data-colour={sheetById.get(scrap.sheet)?.colour} aria-label={speechText(scrap.body) || scrap.body}
+    // Keep Markdown in the store; show and announce the plain text.
+    const plain = speechText(scrap.body) || scrap.body;
+    const expanded = !scrap.folded || nested;
+    const excerpt = expanded && scrap.kind === "evidence" && (scrap.question ?? scrap.anchor?.quote);
+    const quote = excerpt ? speechText(excerpt) || excerpt : "";
+    return <article className="study-scrap" key={scrap.id} data-scrap={scrap.id} data-nested={nested || undefined} data-colour={sheetById.get(scrap.sheet)?.colour} aria-label={plain}
       onKeyDown={event => { if (!busy && event.key === "Backspace" && event.target === event.currentTarget) { event.preventDefault(); void write({ ...scrap, deleted: true }, scrap); } }} tabIndex={0}>
       <header draggable={!busy} onDragStart={event => drag(event, scrap)}><strong>{t(sheetById.get(scrap.sheet)?.name ?? "Notes")}</strong>{!nested && <button type="button" onClick={() => void write({ ...scrap, folded: !scrap.folded }, scrap)} disabled={busy}>{t(scrap.folded ? "Unfold" : "Fold")}</button>}</header>
-      {(!scrap.folded || nested) && <>
-        {scrap.kind === "evidence" ? <><p className="study-fold-line">{speechText(scrap.body) || scrap.body}</p><q>{speechText(scrap.question ?? scrap.anchor?.quote ?? "") || (scrap.question ?? scrap.anchor?.quote)}</q></> : <>
+      {expanded && <>
+        {scrap.kind === "evidence" ? <><p className="study-fold-line">{plain}</p>{quote && quote !== plain && <q>{quote}</q>}</> : <>
           {scrap.anchor && <q>{scrap.anchor.quote}</q>}
           {scrap.question && <p><strong>{scrap.question}</strong></p>}
           <p>{scrap.body}</p>
@@ -707,7 +711,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         </div>
         {children.get(scrap.id)?.map(entry => scrapCard(entry, true))}
       </>}
-      {scrap.folded && !nested && <p className="study-snippet">{scrap.body}</p>}
+      {!expanded && <p className="study-snippet">{scrap.kind === "evidence" ? plain : scrap.body}</p>}
     </article>;
   }
   function inkCard(item: Ink) {

@@ -207,19 +207,18 @@ const stem = (name: string) => name.toLowerCase().replace(/\.(?:md|markdown|mdow
 /** Picks the earlier edition: notes whose name matches this one first (years and digits aside), filter by typing. */
 export function EditionPicker({ sources, current, vault, pick, close }: { sources: EditionSources; current: string; vault: string | null; pick(source: EditionSource): void; close(): void }) {
   const [query, setQuery] = useState(""), [active, setActive] = useState(0), id = useId();
-  const root = vault?.replaceAll("\\", "/").replace(/\/+$/u, "");
-  const detailOf = (source: EditionSource) => {
-    const detail = source.detail.replaceAll("\\", "/");
-    return root && detail.startsWith(`${root}/`) ? detail.slice(root.length + 1) : source.detail;
-  };
   const all = useMemo(() => {
+    const root = vault?.replaceAll("\\", "/").replace(/\/+$/u, "");
     const target = new Set(stem(current).split(" ").filter(Boolean));
     const score = (source: EditionSource) => { const words = stem(source.name).split(" ").filter(Boolean); return words.length ? words.filter(word => target.has(word)).length / Math.max(words.length, target.size) : 0; };
-    return sources.list().map(source => ({ source, score: score(source) })).sort((left, right) => right.score - left.score || left.source.name.localeCompare(right.source.name)).map(entry => entry.source);
-  }, [sources, current]);
+    return sources.list().map(source => {
+      const detail = source.detail.replaceAll("\\", "/");
+      return { source, detail: root && detail.startsWith(`${root}/`) ? detail.slice(root.length + 1) : source.detail, score: score(source) };
+    }).sort((left, right) => right.score - left.score || left.source.name.localeCompare(right.source.name));
+  }, [sources, current, vault]);
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (needle ? all.filter(source => `${source.name} ${source.detail}`.toLowerCase().includes(needle)) : all).slice(0, PICK_LIMIT);
+    return (needle ? all.filter(({ source, detail }) => `${source.name} ${detail}`.toLowerCase().includes(needle)) : all).slice(0, PICK_LIMIT);
   }, [all, query]);
   const chosen = Math.min(active, items.length - 1);
   useEffect(() => { document.getElementById(`${id}-${chosen}`)?.scrollIntoView({ block: "nearest" }); }, [id, chosen]);
@@ -228,16 +227,16 @@ export function EditionPicker({ sources, current, vault, pick, close }: { source
     event.stopPropagation();
     if (event.key === "Escape") { event.preventDefault(); close(); }
     else if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setActive(Math.max(0, Math.min(items.length - 1, chosen + (event.key === "ArrowDown" ? 1 : -1)))); }
-    else if (event.key === "Enter" && items[chosen]) { event.preventDefault(); pick(items[chosen]); }
+    else if (event.key === "Enter" && items[chosen]) { event.preventDefault(); pick(items[chosen].source); }
   }}>
     <p className="fold-pop-head">{t("Compare with an earlier edition")}</p>
     <p className="fold-edition-hint">{t("This note is the new edition.")}</p>
     <input type="search" autoFocus value={query} placeholder={t("Filter notes")} aria-label={t("Filter notes")} role="combobox" aria-expanded="true"
       aria-controls={`${id}-list`} aria-activedescendant={items.length ? `${id}-${chosen}` : undefined} onChange={event => { setQuery(event.target.value); setActive(0); }} />
     {items.length ? <ul id={`${id}-list`} role="listbox" aria-label={t("Compare with an earlier edition")}>
-      {items.map((source, index) => <li key={source.key} id={`${id}-${index}`} role="option" aria-selected={index === chosen}
+      {items.map(({ source, detail }, index) => <li key={source.key} id={`${id}-${index}`} role="option" aria-selected={index === chosen}
         onPointerDown={event => event.preventDefault()} onClick={() => pick(source)}>
-        <span>{source.name}</span><small>{detailOf(source)}</small>
+        <span>{source.name}</span><small>{detail}</small>
       </li>)}
     </ul> : <p className="fold-edition-hint" role="status">{t("No other notes to compare")}</p>}
   </div>;

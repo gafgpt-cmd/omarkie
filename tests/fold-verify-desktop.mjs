@@ -19,10 +19,10 @@ const agent = { route: "agent", agent: "codex", agentModel: "fixture", allow: "a
 const examples = {
   en: { title: "Canal lock", lead: "Close the upper gate before opening the lower gate.", a: "Wait 5 min to let the water settle.", b: "Record the level after 7 min.",
     background: "The keeper checks the chamber when starting a shift. The chart by the door shows the normal range through the year. A storm can leave timber on the walkway. The deck crew clears it before boats enter the chamber. The keeper writes down each crossing in the log and leaves a note about any work still to do. The next keeper reads that note before taking the post.",
-    labelA: "Wait", labelB: "Record", resultA: "let the water settle", resultB: "record the level", button: "Verify this sheet", warning: "Unverified" },
+    labelA: "Wait", labelB: "Record", resultA: "let the water settle", resultB: "record the level after the wait", button: "Verify this sheet", warning: "Unverified" },
   es: { title: "Esclusa del canal", lead: "Cierra la compuerta superior antes de abrir la inferior.", a: "Espera 5 min para que se asiente el agua.", b: "Anota el nivel después de 7 min.",
     background: "El guardián revisa la cámara al empezar el turno. El gráfico junto a la puerta muestra el intervalo habitual durante el año. Una tormenta puede dejar madera en la pasarela. La tripulación la retira antes de que entren las barcas. El guardián anota cada cruce en el registro y deja una nota sobre las tareas pendientes. El siguiente guardián lee esa nota antes de ocupar el puesto.",
-    labelA: "Espera", labelB: "Anota", resultA: "que se asiente el agua", resultB: "anota el nivel", button: "Verificar esta ficha", warning: "Sin verificar" },
+    labelA: "Espera", labelB: "Anota", resultA: "que se asiente el agua", resultB: "anota el nivel después de la espera", button: "Verificar esta ficha", warning: "Sin verificar" },
 };
 
 for (const [language, d] of Object.entries(examples)) {
@@ -112,9 +112,11 @@ for (const [language, d] of Object.entries(examples)) {
       assert.ok(peak <= 50, `sheet verification used ${peak} ms CPU in one renderer task`);
       const unchecked = estudio.getByRole("button", { name: "7 min", exact: true });
       await expect(unchecked).toBeVisible();
-      await expect(unchecked).toHaveAttribute("aria-description", d.warning);
+      await expect(unchecked).not.toHaveAttribute("aria-description", /.+/);
+      await expect(unchecked.locator(".fold-estudio-supported")).toHaveCount(0);
       const supported = estudio.getByRole("button", { name: "5 min", exact: true });
       await expect(supported).toHaveAttribute("aria-description", t("AI reports support"));
+      await expect(supported.locator(".fold-estudio-supported")).toHaveText("✓");
       await supported.press("Enter");
       const source = estudio.getByRole("group", { name: t("Evidence"), exact: true });
       await expect(source).toContainText(d.a);

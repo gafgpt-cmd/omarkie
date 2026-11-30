@@ -84,7 +84,7 @@ test("Why this line? answers for the stop the reader just moved to, not the one 
   const marks = createFoldMarks(), content = note(12);
   const render = () => act(async () => root.render(createElement(FoldView, {
     id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
-    stop, setStop(next) { stop = next; }, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
+    stop, setStop(next) { stop = next; }, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
   })));
   const reason = (key, level) => t(key, { level: t(level) });
@@ -159,7 +159,7 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
   marks.set({ ...marks.get(), marks: entries });
   const render = stop => act(async () => root.render(createElement(FoldView, {
     id: "topic-marks", title: "Note", name: "Note.md", memory: "topic-marks", content, savedContent: content, saved: true,
-    stop, setStop() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
+    stop, setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
   })));
   try {
@@ -332,7 +332,15 @@ test("Edition picker shows vault-relative paths without changing the selected so
       current: "Current", vault: "/private/vault/", pick(value) { chosen = value; }, close() {} })));
     const item = document.querySelector('.fold-edition-pick [role="option"]');
     assert.equal(item.querySelector("small").textContent, "course/Earlier.md");
-    await act(async () => item.click());
+    const search = document.querySelector('.fold-edition-pick input[type="search"]');
+    const value = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    const filter = text => act(async () => { value.call(search, text); search.dispatchEvent(new Event("input", { bubbles: true })); });
+    await filter("private");
+    assert.equal(document.querySelectorAll(".fold-edition-pick [role=option]").length, 0, "the hidden vault root does not match");
+    await filter("course/earlier");
+    const filtered = document.querySelector('.fold-edition-pick [role="option"]');
+    assert.equal(filtered?.querySelector("small").textContent, "course/Earlier.md", "the shown relative path matches");
+    await act(async () => filtered.click());
     assert.equal(chosen, source);
   } finally { await act(async () => root.unmount()); }
 });
@@ -363,6 +371,9 @@ test("Estudio folds verification details and linked sources below every balanced
     assert.deepEqual([...sources.querySelectorAll("a")].map(link => link.href), ["https://pubmed.ncbi.nlm.nih.gov/12345678/", "https://doi.org/10.1000/example"]);
     assert.equal(sources.querySelector("q").textContent, publication.quote);
     assert.equal(pane.querySelectorAll(".fold-estudio-check,.fold-estudio-heading-check").length, 0, "no verification chip wall remains in the facts");
+    const descriptions = [...pane.querySelectorAll("[data-fact][aria-description]")].map(button => [button.dataset.fact, button.getAttribute("aria-description")]);
+    assert.deepEqual(descriptions, [[cells[0].id, t("AI reports support")]], "only the supported claim is annotated on the sheet");
+    assert.equal(pane.querySelectorAll(".fold-estudio-supported").length, 1, "the sheet only marks the supported claim");
     assert.ok(pane.querySelector(".fold-estudio-grid").compareDocumentPosition(verify) & Node.DOCUMENT_POSITION_FOLLOWING);
     const sections = [...pane.querySelectorAll(".fold-estudio-grid > section")].map(section => section.querySelector("h3").textContent);
     assert.ok(sections.includes(t("Buzzwords")) && sections.includes(`${t("Study cards")} (1)`), "all existing sections participate in the balanced flow");
@@ -456,7 +467,7 @@ test("unavailable key6 explains why and a magnet deck closes when focus leaves i
   marks.set({ ...marks.get(), marks: [{ id: "m1", kind: "magnet", type: "clip", line: 5, text: "First magnet" }, { id: "m2", kind: "magnet", type: "clip", line: 5, text: "Second magnet" }] });
   try {
     await act(async () => root.render(createElement(FoldView, { id: "deck-note", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
-      stop: "full", setStop() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
+      stop: "full", setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
       note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null })));
     const view = document.querySelector(".fold-view"), reason = t("Save the note to write a study sheet");
     assert.equal(view.querySelector(".fold-recall-toggle").textContent, t("Recall"));

@@ -31,6 +31,7 @@ before(async () => {
     expose(key, typeof value === "function" && /^[a-z]/.test(key) ? value.bind(window) : value);
   }
   expose("IS_REACT_ACT_ENVIRONMENT", true);
+  expose("ResizeObserver", class { observe() {} disconnect() {} });
   server = await createServer({
     configFile: false, plugins: [react()], appType: "custom",
     server: { middlewareMode: true, watch: null, ws: false }, optimizeDeps: { noDiscovery: true },
@@ -159,12 +160,49 @@ test("D13: no study facts prints no stray 0 after the message", async t2 => {
   assert.deepEqual(digits.map(node => node.nodeValue), []);
 });
 
-test("S4: a flow step's accessible name is its text, the visible number kept apart", async t2 => {
+test("T13: an empty sheet does not display a successful 0/0 check", async t2 => {
+  const { container, render } = await mount(t2, {});
+  const badge = () => container.querySelector(".fold-estudio-badge").textContent;
+  await render(mergeEstudio([{}]));
+  assert.doesNotMatch(badge(), /[✓⚠] 0\/0/u);
+  await render(mergeEstudio([{ checks: { dropped: [{ block: "numeros", evidence: [quote(A)] }] } }]));
+  assert.match(badge(), /⚠ 0\/1/u);
+  await render(SHEET);
+  assert.ok(badge().includes(`✓ ${SHEET.checks.lines}/${SHEET.checks.lines}`));
+});
+
+test("S4: Flow has SVG links between its numbered keyboard-reachable steps", async t2 => {
   const { container, render } = await mount(t2, {});
   await render(SHEET);
   const step = container.querySelector(".fold-estudio-flow > li .fold-estudio-trigger");
   assert.equal(step.querySelector(".fold-estudio-node").textContent, "1", "the number still shows");
   assert.equal(accessibleName(step).trim(), "Not on diuretics");
+  const connector = container.querySelector(".fold-estudio-diagram > svg path[data-edge]");
+  assert.equal(connector?.getAttribute("data-edge"), "0-1", "the SVG draws the source-to-target link");
+  const edge = container.querySelector('[data-fact="flow-0-edge-0-1"]');
+  assert.match(accessibleName(edge).trim(), /^Not on diuretics → /);
+});
+
+test("T4: only the first evidence link advertises and matches the keyboard jump", async t2 => {
+  const shown = extractUnits(`${A}\n\n${B}\n`);
+  const evidence = shown.map(({ elementId, text }) => ({ elementId, quote: text, sentence: 0, start: 0, end: text.length }));
+  const sheet = mergeEstudio([{ vs: [{ title: "Fluids", columns: ["Action"], rows: [
+    { label: "After the dose", stars: 0, cells: [{ text: B, evidence }] },
+    { label: "Initial dose", stars: 0, cells: [{ text: A, evidence: [evidence[0]] }] },
+  ] }] }]);
+  const jumps = [];
+  const { container, render } = await mount(t2, { units: shown, reveal(line) { jumps.push(line); } });
+  await render(sheet);
+  const cell = container.querySelector("td .fold-estudio-trigger");
+  assert.ok(cell, "the two-row comparison renders");
+  await act(async () => cell.click());
+  const links = [...cell.parentElement.querySelectorAll(".fold-estudio-evidence button")];
+  assert.equal(links.length, 2);
+  assert.deepEqual(links.map(link => link.textContent.includes("⇧↵")), [true, false]);
+  assert.deepEqual(links.map(link => link.parentElement.querySelector("q").textContent), [B, A]);
+  await act(async () => cell.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true })));
+  await act(async () => links[0].click());
+  assert.deepEqual(jumps, [3, 3]);
 });
 
 test("D10: Enter on a card's Accept keeps focus on that card's Accepted, not the page body", async t2 => {
@@ -180,6 +218,21 @@ test("D10: Enter on a card's Accept keeps focus on that card's Accepted, not the
   assert.ok(focused !== document.body, "focus left for the page body");
   assert.ok(focused?.parentElement === card, "focus stays in the accepted card");
   assert.equal(focused.textContent, t("Accepted"));
+});
+
+test("D14: accepting the last existing card clears the count and keeps focus in Study cards", async t2 => {
+  window.desktop = { glass: async () => ({ ok: true, value: { created: false, resumed: false } }) };
+  t2.after(() => { delete window.desktop; });
+  const { container, render } = await mount(t2, {});
+  await render(SHEET);
+  const section = container.querySelector(".fold-estudio-cards");
+  const acceptAll = section.querySelector(".fold-estudio-card-actions button");
+  acceptAll.focus();
+  await act(async () => acceptAll.click());
+  assert.equal(section.querySelector(".fold-estudio-card-actions button"), null);
+  assert.equal(section.querySelector("h3").textContent, `${t("Study cards")} (1)`);
+  assert.equal(document.activeElement?.tagName, "H3", "focus returns to the Study cards heading, not the page");
+  assert.equal(document.activeElement.textContent, `${t("Study cards")} (1)`);
 });
 
 test("Undo acceptance suspends only the cards this action added and permits accepting them again", async t2 => {
