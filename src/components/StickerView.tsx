@@ -55,10 +55,12 @@ export default function StickerView({ sticker, place, selected, onSelect, onRota
         }}
         onPointerUp={event => {
           const start = turn.current;
+          // Read the release angle while the turn still knows its centre.
+          const angle = angleAt(event.clientX, event.clientY);
           turn.current = undefined;
           setTurning(false);
           if (!start) return;
-          const rotate = Math.round(start.rotate + angleAt(event.clientX, event.clientY) - start.angle);
+          const rotate = Math.round(start.rotate + angle - start.angle);
           const settled = ((rotate + 180) % 360 + 360) % 360 - 180;
           setDraft(undefined);
           onRotate(settled);

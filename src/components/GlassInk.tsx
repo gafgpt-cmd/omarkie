@@ -438,7 +438,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
         for (const run of runs) next.push({ box: part.box, anchor: part.anchor,
           points: run.map(([x, y, pressure]) => quantizePoint([(x - rect.left) / width, (y - rect.top) / height, pressure]) as [number, number, number]) });
       });
-      if (changed) ops.push({ type: "set", id, before: stroke.parts, after: next });
+      // Nothing left of the stroke: the journal refuses a stroke without parts, so it goes to the trash whole.
+      if (changed) ops.push(next.length ? { type: "set", id, before: stroke.parts, after: next } : { type: "del", id, fields: inkFields(stroke) });
     }
     if (!ops.length) return;
     for (const op of ops) applyForward(op);
@@ -492,6 +493,15 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   }, []);
 
   const active = tool !== null && !!note;
+  // The surface leaves with the tool: a stroke still in hand has no pointerup left to end it.
+  useEffect(() => {
+    if (active) return;
+    pending.current = null;
+    drawing.current = false;
+    cancelAnimationFrame(liveFrame.current);
+    liveFrame.current = 0;
+    if (reload.current) { reload.current = false; void reloadInk(); }
+  }, [active, reloadInk]);
   return <>
     <svg ref={svg} className="glass-ink" data-glass-layer="ink" data-glass-ink={strokes.length} data-ink-orphans={orphans || undefined}
       data-ink-saved={saved} aria-hidden="true">

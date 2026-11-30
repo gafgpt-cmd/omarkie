@@ -62,11 +62,23 @@ function bestOf(candidates) {
   return candidates.sort((left, right) => right.score - left.score || left.to.localeCompare(right.to))[0] ?? null;
 }
 
-function folderCandidates(missing, added, caseInsensitive) {
+// A folder plan is a prefix swap over every tracked note, so a folder that still holds a note is never one.
+function keptDirectories(missing, tracked, caseInsensitive) {
+  const gone = new Set(missing.map(note => noteKey(note.path, caseInsensitive)));
+  const directories = new Set();
+  for (const path of tracked) {
+    const key = noteKey(path, caseInsensitive);
+    if (gone.has(key)) continue;
+    for (let directory = directoryOf(key); directory && !directories.has(directory); directory = directoryOf(directory)) directories.add(directory);
+  }
+  return directories;
+}
+
+function folderCandidates(missing, added, caseInsensitive, kept) {
   const missingByDirectory = new Map();
   for (const note of missing) {
     const directory = directoryOf(note.path);
-    if (!directory || directory.startsWith(".")) continue;
+    if (!directory || directory.startsWith(".") || kept.has(noteKey(directory, caseInsensitive))) continue;
     const list = missingByDirectory.get(directory) ?? [];
     list.push(note);
     missingByDirectory.set(directory, list);
@@ -100,14 +112,15 @@ function folderCandidates(missing, added, caseInsensitive) {
   return plans.sort((left, right) => right.count - left.count || right.exact - left.exact || left.from.localeCompare(right.from));
 }
 
-// missing: [{id, path, hash, size, shape}], added: [{path, hash, size, shape}]
-export function planMoves({ missing = [], added = [], caseInsensitive = false } = {}) {
+// missing: [{id, path, hash, size, shape}], added: [{path, hash, size, shape}], tracked: the path of every note the vault knows
+export function planMoves({ missing = [], added = [], tracked = [], caseInsensitive = false } = {}) {
   const remainingNotes = [...missing];
   const remainingFiles = [...added];
   const folders = [], moves = [];
+  const kept = keptDirectories(missing, tracked, caseInsensitive);
 
   for (;;) {
-    const plan = folderCandidates(remainingNotes, remainingFiles, caseInsensitive)[0];
+    const plan = folderCandidates(remainingNotes, remainingFiles, caseInsensitive, kept)[0];
     if (!plan) break;
     folders.push({ from: plan.from, to: plan.to, count: plan.count, exact: plan.exact });
     const usedNotes = new Set(plan.pairs.map(pair => pair.note));

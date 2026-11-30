@@ -66,6 +66,18 @@ const vaultPicture = /\.(?:png|jpe?g|gif|webp|avif)$/i;
 const promptSource = "inline-prompt";
 const recordLine = record => `${JSON.stringify(record.opId ? record : { ...record, opId: journalOpId(record) })}\n`;
 
+// A name a journal line carries (asset, display copy, audio, board id) joins a store folder, and
+// journals also arrive from sync, shared vaults and bundles: only a plain file name may be joined.
+const plainName = value => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !/[/\\\u0000]/.test(value);
+const boardIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
+
+// A path is stored under its own spelling and under NFC. The same file handed back in the other
+// normalization (a decomposed name on disk, a composed one in the store) resolves through the NFC key.
+class NotePaths extends Map {
+  get(key) { return super.get(key) ?? super.get(String(key).normalize("NFC")); }
+  has(key) { return super.has(key) || super.has(String(key).normalize("NFC")); }
+}
+
 function previewOfBytes(bytes, type) {
   if (!bytes?.length || bytes.length > swapDefaults.previewBytes || !type) return null;
   return { base64: bytes.toString("base64"), mime: mimeFor(type) };
@@ -134,7 +146,7 @@ export class GlassService {
     this.cache = new Map();
     this.sizes = new Map();
     this.notesById = new Map();
-    this.notesByPath = new Map();
+    this.notesByPath = new NotePaths();
     this.journals = new Map();
     this.retryDelay = 1_000;
     this.clock = null;
@@ -402,8 +414,9 @@ export class GlassService {
     for (const name of names) {
       if (!name.endsWith(".jsonl")) continue;
       // Syncthing inserts its marker before the extension (`x ~id.sync-conflict-….jsonl`), Drive and
-      // Dropbox append after it; both point at the same journal id.
-      const match = / ~([a-z0-9]{4,32})(?:\.jsonl|\.sync-conflict|[ (])/.exec(name);
+      // Dropbox append after it; both point at the same journal id. The id is the last ` ~id` in the
+      // name: a title may carry its own ` ~word `, which must not group two notes' journals as copies.
+      const match = / ~([a-z0-9]{4,32})(?:\.jsonl|\.sync-conflict|[ (])(?!.* ~[a-z0-9]{4,32}(?:\.jsonl|\.sync-conflict|[ (]))/.exec(name);
       if (!match) continue;
       const list = groups.get(match[1]) ?? [];
       list.push(name);
@@ -1033,8 +1046,11 @@ export class GlassService {
     }
     const requested = Number(width);
     const w = Math.round(Math.min(imageDefaults.maxW, Math.max(imageDefaults.minW, Number.isFinite(requested) && requested > 0 ? requested : imageDefaults.w)));
+    // A long screenshot is taller than the tallest image box at this width: the box stops at the limit
+    // instead of failing the import after the original was already stored.
+    const h = Math.min(imageDefaults.maxH, Math.max(imageDefaults.minH, Math.round(w / aspect)));
     const fields = imageFields({ kind: kind === "cutout" ? "image" : kind, name: image.name || sourceName, asset, display,
-      bytes: bytes.length, w, h: Math.max(imageDefaults.minH, Math.round(w / aspect)), aspect, wrap: image.wrap ?? wrap ?? "left" });
+      bytes: bytes.length, w, h, aspect, wrap: image.wrap ?? wrap ?? "left" });
     if (kind === "cutout") fields.kind = "cutout";
     return fields;
   }
@@ -1079,7 +1095,7 @@ export class GlassService {
     if (!magnet) throw new Error("Glass magnet not found.");
     const fields = magnetViewFromMap(magnet).fields;
     if (fields.kind === "voice") {
-      if (!fields.audio) throw new Error("This memo has no stored audio.");
+      if (!plainName(fields.audio)) throw new Error("This memo has no stored audio.");
       const asset = path.join(this.assetDir(file), fields.audio);
       const metadata = await info(asset);
       if (!metadata?.isFile() || metadata.isSymbolicLink()) throw new Error("The audio file is missing.");
@@ -1090,7 +1106,7 @@ export class GlassService {
     if (fields.kind !== "image" && fields.kind !== "cutout") throw new Error("That magnet has no picture.");
     const directory = this.assetDir(file);
     const wanted = request.which === "original" ? fields.asset : fields.display ?? fields.asset;
-    if (!wanted) throw new Error("This image has no stored copy yet.");
+    if (!plainName(wanted)) throw new Error("This image has no stored copy yet.");
     const asset = path.join(directory, wanted);
     const metadata = await info(asset);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) throw new Error("The image file is missing.");
@@ -1109,7 +1125,7 @@ export class GlassService {
     const replay = await this.readJournal(file), magnet = replay.magnets.get(request.magnet);
     if (!magnet) throw new Error("Glass magnet not found.");
     const fields = magnetViewFromMap(magnet).fields;
-    if (fields.kind !== "image" || !fields.asset) throw new Error("That magnet is not an image.");
+    if (fields.kind !== "image" || !plainName(fields.asset)) throw new Error("That magnet is not an image.");
     const bytes = Buffer.from(String(request.base64 ?? ""), "base64");
     const type = imageTypeOf(bytes);
     if (!["webp", "jpeg", "png"].includes(type)) throw new Error("A display copy must be a WebP, JPEG or PNG image.");
@@ -1966,8 +1982,11 @@ export class GlassService {
     }
     if (typeof candidate.vaultPath === "string" && candidate.vaultPath) {
       const clean = candidate.vaultPath.replace(/^\.\//, "");
-      if (clean.startsWith("..") || path.isAbsolute(clean)) throw Object.assign(new Error("That vault picture is outside this vault."), { code: "ELEMENT_NOT_FOUND" });
-      const bytes = await readFile(path.resolve(this.root, ...clean.split("/"))).catch(() => null);
+      const picture = path.resolve(this.root, ...clean.split("/"));
+      const inside = path.relative(this.root, picture);
+      if (clean.startsWith("..") || path.isAbsolute(clean) || !inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside))
+        throw Object.assign(new Error("That vault picture is outside this vault."), { code: "ELEMENT_NOT_FOUND" });
+      const bytes = await readFile(picture).catch(() => null);
       return bytes ? { bytes, type: imageTypeOf(bytes) } : null;
     }
     if (typeof candidate.downloadUrl === "string" && /^https?:\/\//i.test(candidate.downloadUrl)) {
@@ -2563,7 +2582,7 @@ export class GlassService {
   async boardMagnet(replay, id) {
     if (typeof id !== "string" || !id.trim()) throw new Error("--magnet is required for a board.");
     const magnet = replay.magnets.get(id);
-    if (!magnet || magnet.deleted?.active) throw new Error("Board not found.");
+    if (!magnet || magnet.deleted?.active || !boardIdPattern.test(magnet.id)) throw new Error("Board not found.");
     if (magnetViewFromMap(magnet).fields.kind !== "board") throw new Error("That magnet is not a board.");
     return { magnet };
   }

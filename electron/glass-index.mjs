@@ -21,13 +21,20 @@ export class GlassIndex {
     });
     this.worker.on("error", error => this.fail(error));
     this.worker.on("exit", code => { if (!this.closed) this.fail(new Error(`Glass index worker exited (${code}).`)); });
-    this.info = await this.request("open", { dbPath: this.file });
+    try { this.info = await this.request("open", { dbPath: this.file }); }
+    catch (error) {
+      // The caller never receives an index that failed to open, so nothing else can stop its worker.
+      await this.close();
+      throw error;
+    }
     return this;
   }
 
   request(op, payload = {}) {
     if (!this.worker) throw new Error("Glass index is not open.");
     if (this.closed) return Promise.reject(new Error("Glass index is closed."));
+    // A worker that died answers nothing: a request posted to it would never settle.
+    if (this.failure) return Promise.reject(this.failure);
     return new Promise((resolve, reject) => {
       const id = this.nextId++;
       this.requests.set(id, { resolve, reject });
@@ -36,6 +43,7 @@ export class GlassIndex {
   }
 
   fail(error) {
+    this.failure = error;
     for (const { reject } of this.requests.values()) reject(error);
     this.requests.clear();
   }

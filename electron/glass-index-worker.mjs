@@ -1,13 +1,13 @@
 // Glass index worker: node:sqlite lives off the main thread so scans never stall the UI.
 import { parentPort } from "node:worker_threads";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { studySections } from "../shared/study-sections.mjs";
 import { cockpitCards, parseStudyText } from "../shared/srs-core.mjs";
 import { conceptDefinitions, conceptKey, conceptMentions, unspacedTerm } from "../shared/concepts.mjs";
 
-const schemaVersion = 4;
+const schemaVersion = 5;
 let db = null;
 
 const schema = `
@@ -33,11 +33,12 @@ CREATE TABLE IF NOT EXISTS notes (
 );
 CREATE INDEX IF NOT EXISTS notes_path ON notes(path);
 CREATE TABLE IF NOT EXISTS magnets (
-  id TEXT PRIMARY KEY,
+  id TEXT NOT NULL,
   note_id TEXT NOT NULL,
   kind TEXT,
   text TEXT,
-  fields TEXT
+  fields TEXT,
+  PRIMARY KEY(note_id, id)
 );
 CREATE INDEX IF NOT EXISTS magnets_note ON magnets(note_id);
 CREATE TABLE IF NOT EXISTS search_docs (
@@ -47,7 +48,7 @@ CREATE TABLE IF NOT EXISTS search_docs (
   note_id TEXT,
   title TEXT,
   body TEXT,
-  UNIQUE(kind, item_id)
+  UNIQUE(kind, item_id, note_id)
 );
 CREATE INDEX IF NOT EXISTS search_docs_kind ON search_docs(kind);
 CREATE TABLE IF NOT EXISTS concepts (
@@ -63,6 +64,18 @@ CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
 
 function open(dbPath) {
   mkdirSync(path.dirname(dbPath), { recursive: true, mode: 0o700 });
+  try { return prepare(dbPath); }
+  catch (error) {
+    // The index is a cache: a file SQLite reports as malformed (11) or as not a database (26) is
+    // replaced and filled by the next scan, instead of failing every open from then on.
+    if (![11, 26].includes(error?.errcode & 0xff)) throw error;
+    close();
+    for (const suffix of ["", "-wal", "-shm"]) rmSync(`${dbPath}${suffix}`, { force: true });
+    return prepare(dbPath);
+  }
+}
+
+function prepare(dbPath) {
   db = new DatabaseSync(dbPath);
   const version = db.prepare("PRAGMA user_version").get()?.user_version ?? 0;
   if (version !== schemaVersion) {

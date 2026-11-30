@@ -20,7 +20,8 @@ export function escapeText(value) {
     .replace(/\r\n?/g, "\n")
     .replace(/([\\[\]|<>`])/g, "\\$1")
     .split("\n")
-    .map(line => line.replace(/^(\s*)(#{1,6}\s|[-+*]\s|\d+\.\s|>\s)/, (_, indent, marker) => `${indent}\\${marker}`))
+    // A numbered marker is defused at its dot: a backslash before a digit is not an escape and would print.
+    .map(line => line.replace(/^(\s*)(#{1,6}\s|[-+*]\s|\d+\.\s|>\s)/, (_, indent, marker) => `${indent}${/^\d/.test(marker) ? marker.replace(".", "\\.") : `\\${marker}`}`))
     .join("\n");
 }
 
@@ -86,8 +87,12 @@ function magnetMarkdown(magnet, { noteName, noteText, assets, target = "github" 
   }
   if (kind === "comment") {
     const thread = Array.isArray(fields.thread) ? fields.thread.filter(entry => entry && typeof entry.text === "string" && entry.text.trim()) : [];
+    // calloutLines escapes and quotes line by line, so thread text goes in raw and split: one line each.
     const body = thread.length
-      ? thread.flatMap(entry => [`**${entry.role === "agent" ? "A" : "Q"}:** ${escapeText(entry.text)}`, ""])
+      ? thread.flatMap(entry => {
+        const [first, ...rest] = bodyLines(entry.text.trim());
+        return [`**${entry.role === "agent" ? "A" : "Q"}:** ${first}`, ...rest, ""];
+      })
       : bodyLines(fields.text).filter(line => line.trim());
     if (!body.length) return { lines: [], files };
     return { lines: calloutLines(calloutType(kind), body), files };
@@ -102,7 +107,8 @@ function magnetMarkdown(magnet, { noteName, noteText, assets, target = "github" 
     if (embed && section) {
       const extracted = extractSection(noteText, section);
       const quote = extracted.markdown ? bodyLines(extracted.markdown).filter(line => line.trim()).slice(0, 6) : [];
-      const target = String(fields.link ?? noteName).split("#")[0] || noteName;
+      const linked = parseCardLink(String(fields.link ?? ""))?.target ?? "";
+      const target = !linked ? noteName : /\.(?:md|markdown|mdown)$/i.test(linked) ? linked : `${linked}.md`;
       const lines = calloutLines("IMPORTANT", quote, String(fields.title ?? "").trim() || section);
       // A note name can hold spaces or parentheses; only an angle-bracket destination survives both.
       lines.push("", `[Read the section](<${encodeURI(target).replaceAll(">", "%3E")}#${headingAnchor(section)}>)`);
@@ -111,13 +117,14 @@ function magnetMarkdown(magnet, { noteName, noteText, assets, target = "github" 
     const title = String(fields.title ?? "").trim();
     const body = bodyLines(fields.body ?? fields.text).filter(line => line.trim());
     const answer = bodyLines(fields.answer).filter(line => line.trim());
-    const question = String(fields.question ?? "").trim();
+    const question = bodyLines(fields.question).map(line => line.trim()).filter(Boolean);
     const choices = Array.isArray(fields.choices) ? fields.choices : [];
+    const oneLine = value => String(value ?? "").replace(/\s+/g, " ").trim();
     const inner = [];
     if (body.length) inner.push(...body);
-    else if (question) { inner.push(`**${escapeText(question)}**`); if (answer.length) inner.push("", ...answer); }
+    else if (question.length) { inner.push(...question.map(line => `**${line}**`)); if (answer.length) inner.push("", ...answer); }
     else if (answer.length) inner.push(...answer);
-    else if (choices.length) inner.push(...choices.map(choice => `- ${escapeText(choice.label)}${choice.body ? ` — ${escapeText(choice.body)}` : ""}`));
+    else if (choices.length) inner.push(...choices.map(choice => `- ${oneLine(choice.label)}${choice.body ? ` — ${oneLine(choice.body)}` : ""}`));
     if (!inner.length) return { lines: [], files };
     return { lines: calloutLines(calloutType(kind), inner, title), files };
   }

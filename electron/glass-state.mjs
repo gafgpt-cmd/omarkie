@@ -116,11 +116,13 @@ export async function writeShared(root, shared, options) {
 }
 
 // Agents change the vault file directly, so the running app follows it instead of caching.
-export function watchGlass(root, notify) {
+// `options` are the ones the switches are read and written with: without `appData` a vault whose
+// store lives in app data is read as "off", and every change in the watched folder broadcasts that.
+export function watchGlass(root, notify, options) {
   let watcher, timer, closed = false;
   const glass = glassDirectory(root);
   const report = () => inTurn(async () => {
-    const settings = await readGlassSettings(root);
+    const settings = await readGlassSettings(root, options);
     notify(settings.visible, settings);
   });
   async function arm() {

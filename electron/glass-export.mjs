@@ -124,10 +124,15 @@ async function writeAtomic(file, bytes) {
   catch (error) { await unlink(temporary).catch(() => {}); throw error; }
 }
 
+// A picture named with a literal `%` (`growth-100%.png`) is not a percent escape: keep the link as written.
+function decodeLink(link) {
+  try { return decodeURIComponent(link); } catch { return link; }
+}
+
 // Page pictures travel with the bundle in vault-relative folders, so an import can put them back.
 function pageLinks(source) {
   const matches = [...String(source).matchAll(/!\[[^\]]*\]\((?:<([^>]+)>|([^)\s]+))\)/g)];
-  return matches.map(match => decodeURIComponent(match[1] ?? match[2] ?? ""))
+  return matches.map(match => decodeLink(match[1] ?? match[2] ?? ""))
     .filter(link => link && !/^[a-z][a-z0-9+.-]*:/i.test(link) && !link.startsWith("/"));
 }
 
@@ -589,6 +594,11 @@ export async function importGlassBundle({ root, bundle, appData }) {
       if (record?.op !== "note") continue;
       record.path = noteName;
       if (noteId) record.id = noteId;
+      // The row keeps the clock of the record it was exported from, and device plus clock is the op id
+      // of a record this vault may already hold (the note before its move, or under its own id). Two
+      // payloads under one op id are both quarantined, which drops the note; this row gets its own id.
+      delete record.opId;
+      record.opId = `import-${checksum(JSON.stringify(record)).slice(0, 24)}`;
       const row = JSON.stringify(record);
       if (!seen.has(row)) { rows.push(row); seen.add(row); }
     }

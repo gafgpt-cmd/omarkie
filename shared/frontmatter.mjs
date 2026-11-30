@@ -28,7 +28,9 @@ export function setProperties(text, updates) {
     if (encoded === undefined) throw new Error("属性值无效。");
     if (pair?.value?.range) {
       const [from, to] = pair.value.range;
-      edits.push({ from: fm.start + from, to: fm.start + to, value: encoded + (/[\r\n]$/.test(fm.yaml.slice(from, to)) ? fm.eol : "") });
+      // An empty value has no bytes of its own: the new one needs its own space after the colon and before a comment.
+      const lead = from === to && !/\s$/.test(fm.yaml.slice(0, from)) ? " " : "", trail = from === to && fm.yaml[to] === "#" ? " " : "";
+      edits.push({ from: fm.start + from, to: fm.start + to, value: lead + encoded + trail + (/[\r\n]$/.test(fm.yaml.slice(from, to)) ? fm.eol : "") });
     } else if (pair) throw new Error("请在源码模式下编辑这个空属性。");
     else added.push(`${JSON.stringify(key)}: ${encoded}`);
   }
