@@ -51,7 +51,7 @@ try {
     const exported = path.join(data,'export-'+format+'.html'); await saveDialog(exported); await command('html');
     await expect.poll(async()=>{try{return await readFile(exported,'utf8');}catch{return '';}},{timeout:30000}).toContain('data:image/png;base64,');
     const html = await readFile(exported,'utf8'); assert.ok(html.includes('cell one')&&html.includes('Footnote text'));
-    if (format === 'docx') { savedDoc=path.join(data,'Imported saved.md'); await saveDialog(savedDoc); await command('saveAs'); await saved(application,savedDoc,text=>text.includes('Imported/')); }
+    if (format === 'docx') { savedDoc=path.join(data,'Imported saved.md'); await saveDialog(savedDoc); await saved(application,savedDoc,text=>text.includes('Imported/'),()=>command('saveAs')); }
     checks.push(format+': actual import renders persistent image/table/note, then embeds it in portable HTML');
 
   }

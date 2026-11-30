@@ -715,7 +715,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       requested.current = rendered;
       if (!starting.current) setMode(rendered);
     }, [rendered]);
-    useEffect(() => {
+    useLayoutEffect(() => {
       if (
         !model.current ||
         model.current.toMarkdown() === record.content ||

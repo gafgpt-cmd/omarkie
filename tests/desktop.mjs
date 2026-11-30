@@ -64,7 +64,8 @@ try {
   await page.screenshot({ path: path.join(qa, "desktop.png") });
   passed.push("First launch opens all five illustrated introductions and decodes the first photo");
   const welcome = path.join(dataDir, "Showcase/travel-journal.md");
-  const original = await readFile(welcome, "utf-8");
+  const originalBytes = await readFile(welcome);
+  const original = originalBytes.toString("utf8");
   await mode(page, false);
   const editor = page.locator(".document-editor:not([hidden]) .cm-content");
   await expect(editor).toContainText("# Seven Days on the Lighthouse Coast");
@@ -77,13 +78,11 @@ try {
   await mode(page, false);
   await editor.click();
   await editor.press("ControlOrMeta+End");
-  await page.keyboard.insertText("\n中文输入验收：你好，世界。\n");
-  await saved(application, welcome, (text) => text.includes("中文输入验收：你好，世界。"));
+  await saved(application, welcome, (text) => text.includes("中文输入验收：你好，世界。"), () => page.keyboard.insertText("\n中文输入验收：你好，世界。\n"));
   passed.push("Chinese text input persists through Electron-host automatic save");
-  await editor.press("ControlOrMeta+z");
-  await saved(application, welcome, (text) => !text.includes("中文输入验收"));
-  await editor.press("ControlOrMeta+Shift+z");
-  await saved(application, welcome, (text) => text.includes("中文输入验收"));
+  await saved(application, welcome, original, () => editor.press("ControlOrMeta+z"));
+  assert.deepEqual(await readFile(welcome), originalBytes);
+  await saved(application, welcome, (text) => text.includes("中文输入验收"), () => editor.press("ControlOrMeta+Shift+z"));
   passed.push("Undo and redo persist correct file contents");
   await page.getByRole("button", { name: "space-explainer.md", exact: true }).click();
   await mode(page, true);
@@ -127,8 +126,7 @@ try {
   const crlfEditor = page.locator(".document-editor:not([hidden]) .cm-content");
   await crlfEditor.click();
   await crlfEditor.press("ControlOrMeta+End");
-  await page.keyboard.insertText("新增中文");
-  await saved(application, crlfFile, (text) => text.endsWith("新增中文"));
+  await saved(application, crlfFile, (text) => text.endsWith("新增中文"), () => page.keyboard.insertText("新增中文"));
   assert.equal(await readFile(crlfFile, "utf-8"), crlfOriginal + "新增中文");
   passed.push(
     "Real editor preserves BOM, CRLF, front matter and trailing spaces",
@@ -137,7 +135,7 @@ try {
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=",
     "base64",
   );
-  await crlfEditor.evaluate(
+  const imageContent = await saved(application, crlfFile, (text) => text.includes("![paste.png](.assets/"), () => crlfEditor.evaluate(
     (element, bytes) => {
       const transfer = new DataTransfer();
       transfer.items.add(
@@ -152,8 +150,7 @@ try {
       );
     },
     [...tinyPng],
-  );
-  const imageContent = await saved(application, crlfFile, (text) => text.includes("![paste.png](.assets/"));
+  ));
   const imageRelative = /!\[paste.png\]\(([^)]+)\)/.exec(imageContent)[1];
   assert.deepEqual(await readFile(path.join(dataDir, imageRelative)), tinyPng);
   await mode(page, true);
@@ -225,8 +222,7 @@ try {
   await mode(page, false);
   const fresh = page.locator(".document-editor:not([hidden]) .cm-content");
   await fresh.fill("# 新文档\n\n这是一份真实保存的 Markdown。\n");
-  await menu(page, "保存");
-  await saved(application, target, (text) => text.includes("真实保存"));
+  await saved(application, target, (text) => text.includes("真实保存"), () => menu(page, "保存"));
   passed.push("New document Save uses native file persistence");
   await page.getByRole("button", { name: "更多操作" }).click();
   await page

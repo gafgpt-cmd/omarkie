@@ -27,9 +27,11 @@ try {
   await card().getByRole('checkbox').check();await expect.poll(()=>page.evaluate(()=>window.packageProbe?.ticks || 0)).toBeGreaterThan(0);
   assert.equal(await page.evaluate(()=>window.packageProbe.cached),true);
   await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.querySelector('.document-editor:not([hidden]) .rich-document')).getPropertyValue('--package-fixture').trim())).toBe('loaded');
-  await card().getByRole('button',{name:'切换效果',exact:true}).click();
-  await page.getByRole('dialog',{name:'插件管理',exact:true}).getByRole('button',{name:'完成',exact:true}).click();
-  await saved(app,file,text=>text.includes('插件中文😀42'));await page.keyboard.press(process.platform==='darwin'?'Meta+z':'Control+z');await saved(app,file,original);
+  await saved(app,file,text=>text.includes('插件中文😀42'),async()=>{
+    await card().getByRole('button',{name:'切换效果',exact:true}).click();
+    await page.getByRole('dialog',{name:'插件管理',exact:true}).getByRole('button',{name:'完成',exact:true}).click();
+  });
+  await saved(app,file,original,()=>page.keyboard.press(process.platform==='darwin'?'Meta+z':'Control+z'));
   checks.push('Installed relative JS/JSON/CSS modules work after source removal; Unicode command undoes once');
   await openPlugins();await card().getByRole('checkbox').uncheck();await expect.poll(()=>card().locator('.plugin-toggle').textContent()).toContain('未启用');
   const ticks=await page.evaluate(()=>window.packageProbe.ticks);await page.waitForTimeout(100);assert.equal(await page.evaluate(()=>window.packageProbe.ticks),ticks);

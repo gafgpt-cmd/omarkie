@@ -39,8 +39,7 @@ const pluginHost = () => import("./plugins.mjs");
 const resources = () => import("./resources.mjs");
 const backgrounds = () => import("./background.mjs");
 const glassExports = () => import("./glass-export.mjs");
-// OMARKIE_DEBUG_LOG=<file>: startup marks, Glass startup steps, dirty/save timings, photo requests and
-// main/renderer stalls, one line each; off by default.
+// OMARKIE_DEBUG_LOG=<file>: Glass startup, dirty/save timings and main-process stalls.
 const debugLogFile = process.env.OMARKIE_DEBUG_LOG?.trim();
 function debugLog(...parts) {
   if (!debugLogFile) return;
@@ -51,7 +50,6 @@ const traceStartup = process.env.OMARKIE_TRACE_STARTUP === "1";
 // Epoch-stamped stages for tests/perf-desktop.mjs; process start is performance.timeOrigin.
 const startupTrace = traceStartup ? (globalThis.omarkieStartupTrace = []) : null;
 function startupMark(name, detail) {
-  debugLog("startup", name, `${Math.round(performance.now())}ms`, detail ? JSON.stringify(detail) : "");
   if (!traceStartup || startupTrace.length > 200) return;
   performance.mark(`omarkie:${name}`);
   startupTrace.push({ name, at: performance.timeOrigin + performance.now(), ...detail });
@@ -83,15 +81,6 @@ const readiness = globalThis.omarkieReadiness = {
 if (debugLogFile) {
   let tick = performance.now();
   setInterval(() => { const now = performance.now(), late = now - tick - 100; if (late > 250) debugLog("main-stall", `${Math.round(late)}ms`); tick = now; }, 100).unref();
-  // A busy renderer main thread delays input handling and the autosave timer alike.
-  let probing = false;
-  setInterval(() => {
-    const contents = window?.webContents;
-    if (probing || !contents || contents.isDestroyed() || contents.isLoading()) return;
-    probing = true;
-    const began = performance.now();
-    contents.executeJavaScript("0").then(() => { const late = performance.now() - began; if (late > 250) debugLog("renderer-stall", `${Math.round(late)}ms`); }, () => {}).finally(() => { probing = false; });
-  }, 250).unref();
 }
 // Tests hold Glass startup back after the bridge binds to model a slow machine.
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;
@@ -250,13 +239,16 @@ async function syncEngine() {
   glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, tokenStore: tokens });
   return glassRuntime.syncEngine;
 }
-function announceGlass(request) {
-  if (request?.action === "card" && request.mode === "review" ||
-    ["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
+function announceGlass(request, result, folder) {
+  if (folder !== store?.folder) return;
+  const action = request?.action;
+  if (!(action === "card" && request.mode === "review") &&
+    !["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
       "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
-      "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-set"].includes(request?.action)) {
-    window?.webContents.send("glass:changed", { note: request.note, action: request.action });
-  }
+      "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-set"].includes(action)) return;
+  const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
+    action === "swap-restore" && result?.restored === true && result.noteUnchanged === false;
+  window?.webContents.send("glass:changed", { note: request.note, action, ...(markdownChanged ? { markdownChanged } : {}) });
 }
 
 let glassQueue = Promise.resolve();
@@ -380,7 +372,8 @@ function serveGlassBridge(request, send) {
     return;
   }
   if (!glassRuntime.service) return send({ error: glassRuntime.error?.message ?? "Glass storage is not open." });
-  Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload); send(result); }, error => send({ error: error.message }));
+  const folder = glassRuntime.folder;
+  Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
 }
 async function bindGlassBridge(folder, root = glassRuntime.root) {
   const ready = glassRuntime.started;
@@ -559,19 +552,27 @@ const handlers = {
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
+    const folder = store?.folder ?? null;
+    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
     if (glassRuntime.error) { glassRuntime.folder = null; glassRuntime.error = null; }
-    await syncGlass(store?.folder ?? null);
+    await syncGlass(folder);
+    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
+      throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     const result = await glassRuntime.service.request(request);
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
     if (readingClipMutation || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
-        request.preview !== true && ["srs-card", "srs-answer", "srs-review"].includes(request.action)) announceGlass(request);
+        request.preview !== true && ["srs-card", "srs-answer", "srs-review"].includes(request.action)) announceGlass(request, result, folder);
     return result;
   },
   // Minted only for the app window; the CLI and the Tutor bridge have no channel to this.
   glassConsent: async (_, request) => {
-    await syncGlass(store?.folder ?? null);
+    const folder = store?.folder ?? null;
+    if (request?.vault !== undefined && request.vault !== folder) throw new Error("The Glass workspace changed.");
+    await syncGlass(folder);
+    if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
+      throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     if (typeof request?.note !== "string" || typeof request?.element !== "string") throw new Error("Consent needs a note and an element.");
     return glassRuntime.service.grantSwapConsent({ note: request.note, element: request.element });
@@ -905,10 +906,10 @@ const handlers = {
     }
   },
   persist: (_, value) => store.persist(value),
-  check: (_, id) => store.check(id),
+  check: (_, id, expectedHash) => store.check(id, expectedHash),
   reload: (_, id, encoding) => store.reload(id, encoding),
   acceptDisk: async (_, id, content, hash) => {
-    const disk = await store.check(id);
+    const disk = await store.check(id, null);
     if (!disk || disk.content !== content || disk.diskHash !== hash)
       throw new Error(t("磁盘内容已再次变化。"));
     return store.acceptDisk(id, content, hash, disk.bom, disk.encoding);
@@ -1079,7 +1080,7 @@ app
     let tracedAssets = 0;
     protocol.handle("omarkie-asset", async (request) => {
       try {
-        const traced = (traceStartup || debugLogFile) && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
+        const traced = traceStartup && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
         mark("photo-request");
         const url = new URL(request.url), width = Number(url.searchParams.get("preview"));
         const [id, ...rest] = url.pathname.slice(1).split("/");

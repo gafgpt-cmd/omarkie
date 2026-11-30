@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { host } from "./host";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
@@ -116,7 +117,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     const snapshot = record;
     setSaving(true);
     const promise = host
-      .save(id, snapshot.content, saveAs, force)
+      .save(id, snapshot.content, saveAs, force, { expectedHash: snapshot.diskHash })
       .then((result) => {
         if (result)
           update(id, {
@@ -163,12 +164,13 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       try {
         for (const record of current.current.documents) {
           if (!record.path || inFlight.current.has(record.id)) continue;
-          const change = await host.check(record.id);
+          const change = await host.check(record.id, record.diskHash);
           if (!prepareEditor.current()) continue;
           const latest = current.current.documents.find(
             (item) => item.id === record.id,
           );
-          if (!latest) continue;
+          if (!latest || latest.path !== record.path) continue;
+          if (!change?.moved && (latest.diskHash !== record.diskHash || inFlight.current.has(record.id))) continue;
           // The disk is back at the version this window last saw: nothing left to resolve.
           if (!change) { if (latest.conflict) update(record.id, { conflict: false, missing: false }); continue; }
           if (change.moved && change.path && change.name) {
@@ -186,12 +188,13 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
               change.diskHash,
             );
             if (!prepareEditor.current()) { update(record.id, { conflict: true }); continue; }
-            setDocuments((records) =>
+            flushSync(() => setDocuments((records) =>
               records.map((latestRecord) =>
-                latestRecord.id !== record.id
+                latestRecord.id !== record.id || latestRecord.path !== record.path
                   ? latestRecord
-                  : latestRecord.content === record.content &&
-                      latestRecord.savedContent === record.savedContent
+                  : latestRecord.diskHash === accepted.diskHash ? latestRecord
+                  : prepareEditor.current() && latestRecord.content === record.content &&
+                      latestRecord.savedContent === record.savedContent && latestRecord.diskHash === record.diskHash
                     ? {
                         ...latestRecord,
                         content: accepted.content,
@@ -204,7 +207,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
                       }
                     : { ...latestRecord, conflict: true },
               ),
-            );
+            ));
           }
         }
       } catch (error) {
@@ -316,7 +319,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
         const answer = await host.confirmClose(record.name);
         if (answer === "cancel") return false;
         if (answer === "save") {
-          const saved = await host.save(record.id, record.content); if (!saved) return false;
+          const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return false;
           current.current.documents = current.current.documents.map(item => item.id === saved.id ? saved : item);
           setDocuments(current.current.documents);
         }
@@ -370,7 +373,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (record.content !== record.savedContent) {
       const answer = await host.confirmClose(record.name);
       if (answer === "cancel") return;
-      if (answer === "save") { const saved = await host.save(id, record.content); if (!saved) return; update(id, saved); }
+      if (answer === "save") { const saved = await host.save(id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return; update(id, saved); }
       // A discard must close even when the file vanished from disk.
       else if (record.path) await host.reload(id).catch(() => {});
     }
@@ -394,19 +397,31 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     closed.current.pop();
     try { await add(await host.reopen(item.id)); } catch (error) { notify(error); }
   }
-  async function reload() {
-    if (!prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再重新打开。")); return; }
+  async function reload(target?: { id: string; path: string | null; folder: string | null }) {
+    if (target && current.current.folder !== target.folder) return;
+    if ((!target || target.id === current.current.activeId) && !prepareEditor.current()) { setMessage(t("请先完成当前输入法组合输入，再重新打开。")); return; }
     const record = current.current.documents.find(
-      (item) => item.id === current.current.activeId,
+      (item) => target ? item.id === target.id && item.path === target.path : item.id === current.current.activeId,
     );
     if (!record) return;
+    if (target && record.content !== record.savedContent) return;
     if (
       record.content !== record.savedContent &&
       !(await host.confirmDiscard(record.name))
     )
       return;
     try {
-      update(record.id, { ...(await host.reload(record.id)), conflict: false });
+      const reloaded = await host.reload(record.id);
+      if (!target) { update(record.id, { ...reloaded, conflict: false }); return; }
+      const composing = target.id === current.current.activeId && !prepareEditor.current();
+      flushSync(() => setDocuments(records => {
+        if (current.current.folder !== target.folder) return records;
+        const defer = composing || (target.id === current.current.activeId && !prepareEditor.current());
+        return records.map(item => item.id !== target.id || item.path !== target.path ? item :
+          defer || item.content !== record.content || item.savedContent !== record.savedContent || item.diskHash !== record.diskHash
+            ? item.diskHash === reloaded.diskHash ? item : { ...item, conflict: true }
+            : { ...item, ...reloaded, conflict: false });
+      }));
     } catch (error) {
       notify(error);
     }
@@ -437,7 +452,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       const record = current.current.documents.find(item => item.id === id);
       if (!record) return false;
       if (mode === "reopen" && record.content !== record.savedContent && !await host.confirmDiscard(record.name)) return false;
-      const result = mode === "reopen" ? await host.reload(id, encoding) : await host.save(id, record.content, false, false, { encoding, bom });
+      const result = mode === "reopen" ? await host.reload(id, encoding) : await host.save(id, record.content, false, false, { encoding, bom, expectedHash: record.diskHash });
       if (!result) return false;
       update(id, result);
       await host.persist(current.current);
@@ -472,7 +487,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           return;
         }
         if (decision === "save") {
-          const saved = await host.save(record.id, record.content);
+          const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash });
           if (!saved) {
             closing.current = false;
             setDocuments((records) => [...records]);
