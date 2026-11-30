@@ -22,19 +22,26 @@ function run(command) {
       env: { ...process.env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env.PATH}` },
     });
     const notes = [];
-    let pending = "";
-    const scan = (chunk, out) => {
-      out.write(chunk);
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop();
-      for (const line of lines) {
-        // node --test top-level failures, or a desktop suite's first error and where it was thrown.
-        if (/^not ok \d+ - /.test(line) || (/^(\w*Error\b|FAIL:|DRIFT )/.test(line.trim()) && notes.length < 3)
-          || (/\btests\/[\w.-]+\.mjs:\d+/.test(line) && !notes.some(note => /\btests\/[\w.-]+\.mjs:\d+/.test(note)))) notes.push(line.trim());
-      }
+    // node --test top-level failures, or a desktop suite's first error and where it was thrown.
+    const note = line => {
+      if (/^not ok \d+ - /.test(line) || (/^(\w*Error\b|FAIL:|DRIFT )/.test(line.trim()) && notes.length < 3)
+        || (/\btests\/[\w.-]+\.mjs:\d+/.test(line) && !notes.some(note => /\btests\/[\w.-]+\.mjs:\d+/.test(note)))) notes.push(line.trim());
     };
-    child.stdout.on("data", chunk => scan(chunk.toString(), process.stdout));
-    child.stderr.on("data", chunk => scan(chunk.toString(), process.stderr));
+    // Each stream decodes and splits lines on its own: a character cut by a pipe read, or the other stream's
+    // output, never lands inside a line. A last line without a newline is still scanned.
+    const relay = (stream, out) => {
+      let pending = "";
+      stream.setEncoding("utf8");
+      stream.on("data", chunk => {
+        out.write(chunk);
+        const lines = (pending + chunk).split("\n");
+        pending = lines.pop();
+        for (const line of lines) note(line);
+      });
+      stream.on("end", () => { if (pending) note(pending); });
+    };
+    relay(child.stdout, process.stdout);
+    relay(child.stderr, process.stderr);
     child.on("close", (code, signal) => resolve({ code: code ?? 1, signal, notes }));
   });
 }

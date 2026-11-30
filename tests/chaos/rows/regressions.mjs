@@ -1,10 +1,10 @@
 // Rows 25, 27 and 28: a huge note under load, a copy that skipped the hidden folder, a note that changed vaults.
 // Row 18 (screen, zoom, theme geometry) is proven by the existing headless desktop suite, named in the README.
 import assert from "node:assert/strict";
-import { readFile, readdir, rename } from "node:fs/promises";
+import { readFile, rename } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { manifest, openSync, scratch, vault } from "../lib.mjs";
+import { contentHashes, manifest, openSync, scratch, vault } from "../lib.mjs";
 
 const percentile = (samples, fraction) => {
   const sorted = [...samples].sort((left, right) => left - right);
@@ -74,6 +74,7 @@ export const rows = [
         await first.sync.whenIdle();
       } finally { await first.sync.close(); await first.service.close(); }
       const basis = await manifest(source);
+      assert.deepEqual(basis.notes.map(note => note.magnets.map(magnet => magnet.id)), [["m-copied"]]);
 
       // Exactly what `cp -r vault/* usb/` does: notes only, no `.omarkie`.
       const copy = await vault({ "map.md": "# Map\n\nContour lines close together mean a steep slope.\n" },
@@ -87,7 +88,7 @@ export const rows = [
           "nothing was written to the drive to make the offer");
         await second.sync.bring({});
         assert.equal((await second.service.request({ action: "list", note: "map.md" })).magnets[0].fields.text, "came along");
-        assert.equal((await manifest(source)).magnets, basis.magnets, "the old vault keeps its glass");
+        assert.deepEqual(await manifest(source), basis, "the old vault keeps its glass");
       } finally { await second.sync.close(); await second.service.close(); }
       return { offered: true, wroteNothing: true };
     },
@@ -106,15 +107,19 @@ export const rows = [
         await first.sync.whenIdle();
       } finally { await first.sync.close(); await first.service.close(); }
       const before = await manifest(from);
+      const magnetsOf = snapshot => snapshot.notes.map(note => [note.id, note.magnets]);
+      assert.deepEqual(before.notes.map(note => note.magnets.map(magnet => magnet.id)), [["m-travel"]]);
+      const glass = path.join(from.folder, ".omarkie", "glass");
+      const journals = await contentHashes(glass);
+      assert.equal(journals.size, 1, "the note has one journal before it moves");
 
       await rename(path.join(from.folder, "Kerma.md"), path.join(onto.folder, "Kerma.md"));
       const left = await openSync(from);
       try {
         await left.sync.scan("lost");
         assert.deepEqual(left.sync.lost.map(item => item.id), [noteId]);
-        assert.deepEqual(await readdir(path.join(from.folder, ".omarkie", "glass")),
-          (await readdir(path.join(from.folder, ".omarkie", "glass"))), "the old journal is untouched");
-        assert.equal((await manifest(from)).magnets, before.magnets);
+        assert.deepEqual(await contentHashes(glass), journals, "the old journal is untouched");
+        assert.deepEqual(magnetsOf(await manifest(from)), magnetsOf(before), "the old vault keeps the note's magnets");
       } finally { await left.sync.close(); await left.service.close(); }
 
       const arrived = await openSync(onto);

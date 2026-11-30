@@ -168,7 +168,8 @@ export async function notesLines(environment) {
 export async function journalLines(environment, id) {
   const store = await storeDirOf(environment);
   const names = (await readdir(path.join(store, "glass")).catch(() => [])).filter(name => journalName.test(name) && journalName.exec(name)[1] === id);
-  return names.flatMap(name => readFile(path.join(store, "glass", name), "utf8").then(text => text.split("\n").filter(line => line.trim())));
+  const texts = await Promise.all(names.map(name => readFile(path.join(store, "glass", name), "utf8")));
+  return texts.flatMap(text => text.split("\n").filter(line => line.trim()));
 }
 
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
