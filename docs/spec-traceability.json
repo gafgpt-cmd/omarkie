@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "170312e6b95e21e686e2b717edd5c38b33dccc25b27f902c8ed06498aff473cb"
+      "sha256": "5fd1fad4ebdf7c54bac4678760e409b95de850e05c395d0de655e88ac57b7dcf"
     },
     {
       "id": "glass-anchors",
@@ -15356,7 +15356,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-bf6682a0a6904250",
+      "id": "fold-eval-3333fa9a615f43b1",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval",
       "lines": [
@@ -15364,15 +15364,15 @@
         3
       ],
       "kind": "prose",
-      "text": "**Release bar not cleared.** Headless checks passed; desktop proof and the blind review are open.",
-      "sourceText": "**Release bar not cleared.** Headless checks passed; desktop proof and the blind review are open.",
+      "text": "**Release bar not cleared.** Density and motion fail the desktop battery. Real-display cadence and blind review are open.",
+      "sourceText": "**Release bar not cleared.** Density and motion fail the desktop battery. Real-display cadence and blind review are open.",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
       "gaps": []
     },
     {
-      "id": "fold-eval-ddb4e816f9303563",
+      "id": "fold-eval-8b8d5b4606fe711f",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval",
       "lines": [
@@ -15380,8 +15380,8 @@
         5
       ],
       "kind": "prose",
-      "text": "- Baseline: OM-119 `0e83d50`; Linux, Node `v26.13.1`. No Electron, live model, or human trial.",
-      "sourceText": "- Baseline: OM-119 `0e83d50`; Linux, Node `v26.13.1`. No Electron, live model, or human trial.",
+      "text": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.",
+      "sourceText": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -15679,7 +15679,7 @@
       ],
       "kind": "table-row",
       "text": "Density: one screen per chunk at 1440 px; prose ≤2 lines",
-      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `node tests/fold-density-desktop.mjs`, Linux/Xvfb at 1440×900, 100%, EN/ES. 7/16 sheets and 12/36 chunk/layout pairs exceeded the usable 760–772 px. Prose exceeded two lines in 15/16 layouts (worst: four). No missing items, broken Wide card spans, or horizontal overflow. |",
+      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%, EN/ES, Column and Wide. 7/16 sheets and 9/36 chunk/layout pairs exceed 760–772 usable px; shared flow rows counted once per chunk. Prose exceeds two lines in 15/16 layouts (worst four). No missing items, broken Wide card spans or horizontal overflow. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15770,7 +15770,7 @@
       ],
       "kind": "table-row",
       "text": "Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump",
-      "sourceText": "| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Unmeasured · desktop** | M: word correspondence and 300-unit cutoff; P: compute/cache only. Run strict desktop budgets and capture actual cadence, commit and anchor/height changes. |",
+      "sourceText": "| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Fail · strict CPU** | `fold-rules-desktop.mjs`, 10k-word chapter, 12 stops: app commit 32.7 ms max; key to frame 41.3 ms max; anchor ≤0.81 px throughout, 0.00 px after Topic. Longest renderer task: 70 ms CPU. Xvfb glide p95 16.8 ms, max 49.9 ms; compositor cadence unmeasured. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
@@ -15788,7 +15788,7 @@
       ],
       "kind": "table-row",
       "text": "Never lies: author vs model obvious; ⚡ never hides ★; AI labelled",
-      "sourceText": "| Never lies: author vs model obvious; ⚡ never hides ★; AI labelled | **Unmeasured · full rule** | N: data contract separates author and model lines; Ask takes only exact source quotes. Verify source ink and AI labels in the renderer, and ⚡/★ together after OM-121. |",
+      "sourceText": "| Never lies: author vs model obvious; ⚡ never hides ★; AI labelled | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 100% author ink through Topic; no fold-added text styled as author. At Estudio, AI label visible at top and end; 136 verbatim quotes within the named source blocks; no ★ lost after lapses. No model-written ladder to measure. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15819,7 +15819,7 @@
       ],
       "kind": "table-row",
       "text": "Never loses: every mark visible somewhere at every stop; count + jump",
-      "sourceText": "| Never loses: every mark visible somewhere at every stop; count + jump | **Pass · local projection; desktop unmeasured** | M: 7/7 test marks accounted for exactly once at each local stop, including the orphan tray. Verify visible counts, jumps and Estudio coverage in the app. |",
+      "sourceText": "| Never loses: every mark visible somewhere at every stop; count + jump | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 6/6 marks accounted for at each stop, including Estudio. Topic jump restores every counted mark to the page. Estudio dot counts 5/6 and 4/6, zero missing dots; jump focuses a visible missing mark. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15848,7 +15848,7 @@
       ],
       "kind": "table-row",
       "text": "Offline first: moments 1–3 fully usable without model",
-      "sourceText": "| Offline first: moments 1–3 fully usable without model | **Unmeasured · end to end** | M: morph, pins and recall grading are local. N: 5 CLI stops without a model. Verify all three app paths, including local voice and personal ranking, with network/model disabled. |",
+      "sourceText": "| Offline first: moments 1–3 fully usable without model | **Partial · desktop, typed** | `fold-rules-desktop.mjs`, ES 03: 0 renderer, proxy or off-host main-process network connects; local pin and ⚡ ranking pass; 8/8 exact typed answers pass and 8/8 wrong answers miss. Physical microphone and local speech engine unmeasured. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15879,7 +15879,7 @@
       ],
       "kind": "table-row",
       "text": "Reversible: all actions undoable; source Markdown unchanged",
-      "sourceText": "| Reversible: all actions undoable; source Markdown unchanged | **Unmeasured · full rule** | N: CLI Fold/export left source bytes unchanged; drag preserves the evidence scrap. Desktop: undo each state change, reopen, compare source hashes. |",
+      "sourceText": "| Reversible: all actions undoable; source Markdown unchanged | **Pass · desktop, tested actions** | `fold-rules-desktop.mjs`, EN 01: stops, pin, Adjust, sheet/tray/page sends, recall and Estudio card acceptance each return to prior state. Both notes byte-identical after run, close and reopen. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
@@ -15897,7 +15897,7 @@
       ],
       "kind": "table-row",
       "text": "Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion",
-      "sourceText": "| Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion | **Unmeasured · desktop** | No recordings collected. Screenshot checks in existing tests do not satisfy the video requirement. |",
+      "sourceText": "| Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion | **Partial · desktop** | `fold-proof-core-desktop.mjs` and `fold-proof-core2-desktop.mjs`: 12/12 variants each. `fold-proof-study2-desktop.mjs`: 8/8. Remaining moments below; Xvfb does not measure physical display or pointer hardware. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
@@ -15922,7 +15922,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-e16653a9b46ca3d2",
+      "id": "fold-eval-9bf5816fb01ec97a",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
@@ -15930,8 +15930,8 @@
         37
       ],
       "kind": "prose",
-      "text": "No full §9.6 passes. **Unmeasured** here means the full moment has not cleared the desktop bar, even where a unit path passed. Desktop command: `node tests/<file>` after building the app on the runner. The links identify existing checks; extend recording/coverage where needed.",
-      "sourceText": "No full §9.6 passes. **Unmeasured** here means the full moment has not cleared the desktop bar, even where a unit path passed. Desktop command: `node tests/<file>` after building the app on the runner. The links identify existing checks; extend recording/coverage where needed.",
+      "text": "Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.",
+      "sourceText": "Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -15978,8 +15978,8 @@
         41
       ],
       "kind": "table-row",
-      "text": "1 · La Condensación | [fold-view-desktop.mjs](../tests/fold-view-desktop.mjs): cadence, commit, reserved heights, reduced motion; add pinch and Ctrl+scroll proof.",
-      "sourceText": "| 1 · La Condensación | **Unmeasured** | M pass: author token identity across fixture 12; large-token fallback and scrub segment mapping. | [fold-view-desktop.mjs](../tests/fold-view-desktop.mjs): cadence, commit, reserved heights, reduced motion; add pinch and Ctrl+scroll proof. |",
+      "text": "1 · La Condensación | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured.",
+      "sourceText": "| 1 · La Condensación | **Pass · desktop gesture proof** | M pass: author token identity across fixture 12; large-token fallback and scrub segment mapping. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -15994,8 +15994,8 @@
         42
       ],
       "kind": "table-row",
-      "text": "2 · Tu pliegue | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs) for pins; full ⚡/★, Dudas and unread paths after OM-121 (out of scope).",
-      "sourceText": "| 2 · Tu pliegue | **Unmeasured** | M pass: highlight pins keep author words through Takeaway. No personalized-ranking result. | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs) for pins; full ⚡/★, Dudas and unread paths after OM-121 (out of scope). |",
+      "text": "2 · Tu pliegue | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above.",
+      "sourceText": "| 2 · Tu pliegue | **Pass · desktop pin proof** | M pass: highlight pins keep author words through Takeaway. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16010,8 +16010,8 @@
         43
       ],
       "kind": "table-row",
-      "text": "3 · Pliegue de memoria | [fold-estudio-desktop.mjs](../tests/fold-estudio-desktop.mjs): recall path; capture local voice, reveal stability and FSRS → ⚡ loop.",
-      "sourceText": "| 3 · Pliegue de memoria | **Unmeasured** | M pass: Topic → Takeaway → Key, token grading and accepted draft due immediately. | [fold-estudio-desktop.mjs](../tests/fold-estudio-desktop.mjs): recall path; capture local voice, reveal stability and FSRS → ⚡ loop. |",
+      "text": "3 · Pliegue de memoria | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof.",
+      "sourceText": "| 3 · Pliegue de memoria | **Partial · desktop, typed** | M pass: Topic → Takeaway → Key, token grading and accepted draft due immediately. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16026,8 +16026,8 @@
         44
       ],
       "kind": "table-row",
-      "text": "Rayos X | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): pen, keyboard and hold/release with stable layout.",
-      "sourceText": "| Rayos X | **Unmeasured** | No headless lens measurement. | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): pen, keyboard and hold/release with stable layout. |",
+      "text": "Rayos X | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement.",
+      "sourceText": "| Rayos X | **Pass · desktop proof** | No headless lens measurement. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16042,8 +16042,8 @@
         45
       ],
       "kind": "table-row",
-      "text": "Corte | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): divider drag, keyboard and tint.",
-      "sourceText": "| Corte | **Unmeasured** | M pass: changing stop keeps Full-side words and marks dropped words. | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): divider drag, keyboard and tint. |",
+      "text": "Corte | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus.",
+      "sourceText": "| Corte | **Pass · desktop proof** | M pass: changing stop keeps Full-side words and marks dropped words. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16058,8 +16058,8 @@
         46
       ],
       "kind": "table-row",
-      "text": "Glass se pliega | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs): ink round trip, count/jump, undo and no note write.",
-      "sourceText": "| Glass se pliega | **Unmeasured** | M pass: decks, out-of-fold marks, stickies, ink and orphan projection. | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs): ink round trip, count/jump, undo and no note write. |",
+      "text": "Glass se pliega | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes.",
+      "sourceText": "| Glass se pliega | **Pass · desktop proof** | M pass: decks, out-of-fold marks, stickies, ink and orphan projection. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16074,8 +16074,8 @@
         47
       ],
       "kind": "table-row",
-      "text": "Pregunta al pliegue | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?`/pen, visible labels and renderer commit.",
-      "sourceText": "| Pregunta al pliegue | **Unmeasured** | N pass: exact kept/dropped quotes; local answer work <50 ms at each tested stop on a 100 KB note, excluding renderer time. | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?`/pen, visible labels and renderer commit. |",
+      "text": "Pregunta al pliegue | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within 50 ms; exact quotes, AI label and cancel pass. EN/ES light/dark captures.",
+      "sourceText": "| Pregunta al pliegue | **Pass · desktop proof** | N pass: exact kept/dropped quotes; local answer work <50 ms at each tested stop on a 100 KB note, excluding renderer time. | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within 50 ms; exact quotes, AI label and cancel pass. EN/ES light/dark captures. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16090,8 +16090,8 @@
         48
       ],
       "kind": "table-row",
-      "text": "Nueva edición | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard, source reveal and renderer work.",
-      "sourceText": "| Nueva edición | **Unmeasured** | N pass: ES/EN changed numbers, new never-dos, dropped recommendations and sections. | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard, source reveal and renderer work. |",
+      "text": "Nueva edición | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures.",
+      "sourceText": "| Nueva edición | **Pass · desktop proof** | N pass: ES/EN changed numbers, new never-dos, dropped recommendations and sections. | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16122,8 +16122,8 @@
         50
       ],
       "kind": "table-row",
-      "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 58/58 checks, EN/ES light/dark with reduced motion variants. Line grip and Estudio cell drops make an active card; its link returns to the original cell. Keyboard send and undo pass. [Desktop drag](../tests/fold-drag-desktop.mjs): four payload types, linked paste and return pass. Direct drop into another note remains unmeasured.",
-      "sourceText": "| Arrastra el significado | **Partial desktop** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 58/58 checks, EN/ES light/dark with reduced motion variants. Line grip and Estudio cell drops make an active card; its link returns to the original cell. Keyboard send and undo pass. [Desktop drag](../tests/fold-drag-desktop.mjs): four payload types, linked paste and return pass. Direct drop into another note remains unmeasured. |",
+      "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured.",
+      "sourceText": "| Arrastra el significado | **Partial · desktop** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -16138,8 +16138,8 @@
         51
       ],
       "kind": "table-row",
-      "text": "Cómo creció | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): scrub, playback and visible mark history.",
-      "sourceText": "| Cómo creció | **Unmeasured** | N pass: journal replay restores what stood at a moment; lapsed card becomes weak. | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): scrub, playback and visible mark history. |",
+      "text": "Cómo creció | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU.",
+      "sourceText": "| Cómo creció | **Pass · desktop proof** | N pass: journal replay restores what stood at a moment; lapsed card becomes weak. | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
