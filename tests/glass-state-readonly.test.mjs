@@ -1,7 +1,7 @@
 // Glass switches live with the glass store. A read-only vault keeps that store in app data, so the
 // toggles must be saved there instead of throwing on `<vault>/.omarkie` and reverting in the UI.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -10,7 +10,7 @@ import { readGlass, readGlassSettings, readShared, writeGlass, writeShared } fro
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 
 async function vault() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-state-"));
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-state-")));
   const folder = path.join(root, "vault"), appData = path.join(root, "app-data");
   await mkdir(folder, { recursive: true });
   await mkdir(appData, { recursive: true });

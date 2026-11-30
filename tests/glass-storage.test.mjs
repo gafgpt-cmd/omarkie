@@ -108,7 +108,7 @@ test("Estudio batch acceptance cannot spill into a newly opened vault", async ()
     for (const service of [first, second]) {
       await service.request({ action: "add", note: "map.md", text: "Initialize the vault" });
     }
-    const draft = { action: "srs-card", expectedVault: original.folder, note: "map.md",
+    const draft = { action: "srs-card", expectedVault: await realpath(original.folder), note: "map.md",
       front: "What do close contour lines mean?", back: "A steep slope." };
     await first.request({ ...draft, magnet: "estudio-first" });
     await assert.rejects(second.request({ ...draft, magnet: "estudio-second" }), /Linked note is not in this folder/);

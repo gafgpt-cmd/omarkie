@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -14,7 +14,7 @@ const ink = { kind: "ink", tool: "pen", color: "#24292f", size: 4,
   parts: [{ box: { kind: "block" }, anchor, points: [[0.1, 0.1, 0.5], [0.3, 0.2, 0.6]] }] };
 
 async function vault(t) {
-  const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-lazy-glass-"));
+  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-lazy-glass-")));
   t.after(() => rm(home, { recursive: true, force: true }));
   const root = path.join(home, "vault"), appData = path.join(home, "app-data"), cacheDir = path.join(home, "cache");
   await mkdir(root);
