@@ -20,7 +20,7 @@ for (const language of ["en", "es"]) {
   await mkdir(vault);
   await writeFile(file, content, "utf8");
   await writeFile(path.join(vault, "Kerma.md"), definition, "utf8");
-  await writeFile(path.join(vault, "Course.md"), "# Course\n\nKerma is used across the vault.\n", "utf8");
+  await writeFile(path.join(vault, "Course.md"), "# Course\n\n## Kerma in practice\n", "utf8");
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: "Review.md", content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] }), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
@@ -49,6 +49,10 @@ for (const language of ["en", "es"]) {
       await expect(card.locator(".concept-definition")).toHaveText("Energy transferred per unit mass.");
       await expect(card.getByRole("heading", { name: t("反向链接") })).toBeVisible();
       await expect(card.getByRole("button", { name: "Course.md:3", exact: true })).toBeVisible();
+      const excerpt = card.locator("li").filter({ has: page.getByRole("button", { name: "Course.md:3", exact: true }) }).locator("p");
+      await expect(excerpt).toHaveText("Kerma in practice");
+      const hits = await card.locator("li button").evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
+      assert.ok(hits.every(height => height >= 24), `GS-31: concept backlink targets: ${hits}`);
       await expect(card.getByRole("button", { name: "Review.md:5", exact: true })).toBeVisible();
       await card.hover();
       if (shots) await page.screenshot({ path: path.join(shots, `om137-${language}-${theme}.png`) });
