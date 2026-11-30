@@ -1,0 +1,140 @@
+name: Browser setup pilot
+
+# Measures the desktop-test setup choices behind ci.yml's shards, cold then warm, on the same runner route:
+# - Electron: release download vs the cached zip (and a wrong zip in the cache must be refused).
+# - Playwright Chromium: OS packages, browser download, and a browser cache save/restore.
+# - The official Playwright image matching the locked package version: pull time and size.
+# Result: a table in the run summary. A cache or the image belongs in ci.yml only where it wins here.
+# Starts on manual dispatch and on pull requests that change the setup (this file or ci.yml).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/browser-setup-pilot.yml
+      - .github/workflows/ci.yml
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 20
+    env:
+      # One run's own keys: the first pass is always cold, and nothing here feeds another workflow.
+      PILOT_KEY: pilot-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Electron, cold download
+        run: |
+          SECONDS=0
+          node -e "require('electron')"
+          {
+            echo "ELECTRON_COLD=$SECONDS"
+            echo "ELECTRON_VERSION=$(node -p "require('./node_modules/electron/package.json').version")"
+            echo "MARK=$(date +%s)"
+          } >> "$GITHUB_ENV"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ env.PILOT_KEY }}
+      - name: Drop Electron and its download cache
+        run: |
+          echo "ELECTRON_SAVE=$(( $(date +%s) - MARK ))" >> "$GITHUB_ENV"
+          rm -rf ~/.cache/electron node_modules/electron/dist
+          echo "MARK=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: electron-restore
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ env.PILOT_KEY }}
+      - name: Electron, warm from the restored cache
+        run: |
+          echo "ELECTRON_RESTORE=$(( $(date +%s) - MARK ))" >> "$GITHUB_ENV"
+          SECONDS=0
+          node -e "require('electron')"
+          echo "ELECTRON_WARM=$SECONDS" >> "$GITHUB_ENV"
+          test "$(tr -d v < node_modules/electron/dist/version)" = "$ELECTRON_VERSION"
+      - name: Electron, a wrong zip in the cache is refused
+        run: |
+          zip="$(find ~/.cache/electron -name "electron-v${ELECTRON_VERSION}-*.zip")"
+          echo "not the locked Electron" > "$zip"
+          rm -rf node_modules/electron/dist
+          node -e "require('electron')"
+          test "$(tr -d v < node_modules/electron/dist/version)" = "$ELECTRON_VERSION"
+          want="$(node -p "require('./node_modules/electron/checksums.json')[require('path').basename(process.argv[1])]" "$zip")"
+          test "$(sha256sum "$zip" | cut -d' ' -f1)" = "$want"
+
+      - name: Playwright, OS packages
+        run: |
+          SECONDS=0
+          npx playwright install-deps chromium
+          echo "BROWSER_DEPS=$SECONDS" >> "$GITHUB_ENV"
+      - name: Playwright Chromium, cold download
+        run: |
+          SECONDS=0
+          npx playwright install chromium
+          {
+            echo "BROWSER_COLD=$SECONDS"
+            echo "BROWSER_MB=$(du -sm ~/.cache/ms-playwright | cut -f1)"
+            echo "PLAYWRIGHT_VERSION=$(node -p "require('./node_modules/playwright-core/package.json').version")"
+            echo "MARK=$(date +%s)"
+          } >> "$GITHUB_ENV"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PILOT_KEY }}
+      - name: Drop the browsers
+        run: |
+          echo "BROWSER_SAVE=$(( $(date +%s) - MARK ))" >> "$GITHUB_ENV"
+          rm -rf ~/.cache/ms-playwright
+          echo "MARK=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        id: browser-restore
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PILOT_KEY }}
+      - name: Playwright Chromium, warm from the restored cache
+        run: |
+          echo "BROWSER_RESTORE=$(( $(date +%s) - MARK ))" >> "$GITHUB_ENV"
+          SECONDS=0
+          npx playwright install chromium
+          echo "BROWSER_WARM=$SECONDS" >> "$GITHUB_ENV"
+
+      - name: Official Playwright image, pull
+        run: |
+          image="mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-$(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release)"
+          SECONDS=0
+          if docker pull --quiet "$image"; then
+            echo "IMAGE_PULL=$SECONDS" >> "$GITHUB_ENV"
+            echo "IMAGE_MB=$(( $(docker image inspect --format '{{.Size}}' "$image") / 1048576 ))" >> "$GITHUB_ENV"
+          else
+            echo "IMAGE_PULL=unavailable" >> "$GITHUB_ENV"
+          fi
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Report
+        run: |
+          {
+            echo "### Browser setup pilot: $(uname -sm), ${RUNNER_ENVIRONMENT} runner"
+            echo
+            echo "| Setup | Cold (s) | Cache save (s) | Cache restore (s) | Warm after restore (s) | Restored |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            echo "| Electron ${ELECTRON_VERSION} | ${ELECTRON_COLD} | ${ELECTRON_SAVE} | ${ELECTRON_RESTORE} | ${ELECTRON_WARM} | ${ELECTRON_HIT:-false} |"
+            echo "| Playwright ${PLAYWRIGHT_VERSION} Chromium, ${BROWSER_MB} MB | ${BROWSER_COLD} | ${BROWSER_SAVE} | ${BROWSER_RESTORE} | ${BROWSER_WARM} | ${BROWSER_HIT:-false} |"
+            echo
+            echo "- Playwright OS packages (needed with or without a browser cache): ${BROWSER_DEPS} s"
+            echo "- \`${IMAGE}\` pull: ${IMAGE_PULL} s, ${IMAGE_MB:-?} MB unpacked; it replaces the OS packages and the Chromium download."
+            echo "- A cache wins when restore + warm is below cold; a row not restored measured no cache. The image wins when its pull is below OS packages + cold download."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          ELECTRON_HIT: ${{ steps.electron-restore.outputs.cache-hit }}
+          BROWSER_HIT: ${{ steps.browser-restore.outputs.cache-hit }}
