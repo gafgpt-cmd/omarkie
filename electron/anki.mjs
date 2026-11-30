@@ -60,13 +60,15 @@ export async function importAnki(service, file) {
       const home = card.odid || card.did, note = pack.notes.get(card.nid), type = note && pack.notetypes.get(note.type);
       if (!decks.has(home) && pack.decks.has(home)) decks.set(home, { path: pack.decks.get(home).map(sanitizeTitle), cards: [] });
       const deck = decks.get(home), prefix = deck && `${"../".repeat(deck.path.length - 1)}media/`;
+      const used = new Map();
       const sides = deck && type ? ankiCardSides(type, card.ord, note.fields, name => {
         const stored = pack.hasMedia(name) ? storedName(name) : null;
         if (!stored) return null;
-        media.set(name, stored);
+        used.set(name, stored);
         return prefix + ankiTarget(stored);
       }) : null;
       if (!sides || sides.front.length > srsDefaults.frontLimit || sides.back.length > srsDefaults.backLimit) { result.skipped += 1; continue; }
+      for (const [name, stored] of used) media.set(name, stored);
       const reviews = ankiReviews(card, pack.reviews.get(card.id) ?? [], now);
       deck.cards.push({ magnet, ...sides, reviews, created: ankiCreated(card, reviews, now), suspended: card.queue === -1 });
       result.imported += 1;
