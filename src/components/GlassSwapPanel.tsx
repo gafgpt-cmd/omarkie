@@ -268,7 +268,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   }
 
   const aspect = [candidate, current].find(row => row?.width && row.height);
-  return <aside ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} aria-label={t("Change element")}>
+  return <aside ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} role="dialog" aria-label={t("Change element")}>
     <header className="glass-swap-head">
       <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong>
       <button type="button" data-swap-close aria-label={t("Close")} title={t("Close")} onClick={onClose}><X size={14} /></button>

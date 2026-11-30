@@ -485,7 +485,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     await setTheme(page, "light");
 
     await check("GS-12/GS-22/GS-11 swap panel: focus moves in, Esc closes from any field, focus returns to Change", async () => {
-      const panel = page.locator("[data-swap-panel]");
+      const panel = page.getByRole("dialog", { name: "Change element", exact: true });
       const badge = rich.locator('img[alt="Badge"]');
       const openPanel = async () => {
         await badge.scrollIntoViewIfNeeded();
@@ -625,6 +625,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         audio: { mime: "audio/webm", base64: btoa("synthetic audio fixture") }, x: 0, y: 0, w: 320, h: 64 }), doc);
       assert.ok(memo?.ok, "the real service created the memo");
       await reload(page);
+      await page.locator('[data-card="target-card"] [data-card-panel]').evaluate(panel => Promise.all(panel.getAnimations().map(animation => animation.finished)));
       await scroller.evaluate(element => { element.scrollTop = 0; });
       const selectors = ['.glass-note[data-magnet="s-far"] .glass-note-colour', '.glass-note[data-magnet="s-far"] .glass-note-tool',
         '[data-card="target-card"] .glass-card-actions button', '.glass-clip[data-magnet="target-clip"] .glass-sheet-actions button',
@@ -744,7 +745,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }
     });
 
-    await check("Glass words a Scissors-created page cutout shows a readable title instead of a parser token", async () => {
+    await check("GS-30 Glass words: a Scissors-created page cutout has a readable name and source tooltip", async () => {
       const before = new Set((await listed(page)).map(mark => mark.id));
       try {
         const paragraph = rich.getByText(filler[18], { exact: true });
@@ -760,6 +761,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         const cutout = (await listed(page)).find(mark => mark.fields.kind === "cutout" && !before.has(mark.id));
         await expect(page.locator(`[data-magnet="${cutout.id}"] .glass-cutout-badge`),
           "a real page cutout renders its human default title").toHaveText("Page cutout");
+        await expect(page.locator(`[data-magnet="${cutout.id}"]`)).toHaveAttribute("title", `Jump to source on line ${cutout.fields.source.line}`);
         assert.doesNotMatch(cutout.fields.name, /_(?:open|close)\b/u);
       } finally {
         await removeFixtures(page, (await listed(page)).filter(mark => !before.has(mark.id)).map(mark => mark.id));

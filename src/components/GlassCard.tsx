@@ -105,7 +105,7 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
       const limit = Math.min(window.innerHeight - 12, tray ? tray.top - 8 : window.innerHeight - 72);
       element.style.maxHeight = `${Math.max(48, limit - 8)}px`;
       const origin = element.parentElement!.getBoundingClientRect().top;
-      const height = element.getBoundingClientRect().height;
+      const height = element.offsetHeight;
       element.style.top = `${Math.max(8, Math.min(origin, limit - height)) - origin}px`;
     };
     fit();

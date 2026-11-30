@@ -1018,7 +1018,10 @@ export class GlassService {
       if (!request.image || typeof request.image !== "object" || Array.isArray(request.image)) throw new Error("Invalid image payload.");
       const kind = fields.kind === "cutout" ? "cutout" : "image";
       const stored = await this.imageAsset({ file, image: request.image, width: fields.w, wrap: fields.wrap, kind });
-      if (kind === "cutout") { delete stored.wrap; delete stored.rot; delete stored.tape; }
+      if (kind === "cutout") {
+        if (fields.name !== undefined) delete stored.name;
+        delete stored.wrap; delete stored.rot; delete stored.tape;
+      }
       Object.assign(fields, stored);
     }
     if (fields.anchor !== undefined && fields.kind !== "sticky") {
