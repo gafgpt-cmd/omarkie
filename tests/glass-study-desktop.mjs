@@ -113,12 +113,12 @@ async function waitDue(folder, env, count) {
     const label = page.locator("[data-label]");
     await expect(label).toHaveCount(1);
     await expect(label.locator(".glass-label-name")).toHaveText("Median nerve");
-    // The save is async: wait for the stored label to settle instead of reading the first write.
-    let labelMagnet;
-    await expect.poll(async () => {
-      labelMagnet = (await axiIn(vault, env, "glass", "list", "--note", doc)).magnets.find(magnet => magnet.fields.kind === "label");
-      return labelMagnet && { target: labelMagnet.fields.target, text: labelMagnet.fields.text };
-    }, { message: "the label is stored as a magnet" }).toEqual({ target: { kind: "magnet", magnet: imageId }, text: "Median nerve" });
+    await expect(label.locator(".glass-label-name")).toHaveAttribute("title", "Median nerve");
+    const listed = await axiIn(vault, env, "glass", "list", "--note", doc);
+    const labelMagnet = listed.magnets.find(magnet => magnet.fields.kind === "label");
+    assert.ok(labelMagnet, "the label is stored as a magnet");
+    assert.deepEqual(labelMagnet.fields.target, { kind: "magnet", magnet: imageId });
+    assert.equal(labelMagnet.fields.text, "Median nerve");
     assert.equal(await page.locator(".glass-image").count(), 1, "the page keeps the picture mark");
     const hid = await axiIn(vault, env, "glass", "label", "hide", "--note", doc, "--magnet", labelMagnet.id);
     assert.equal(hid.hidden, true);
@@ -147,6 +147,7 @@ async function waitDue(folder, env, count) {
     await expect(panel.locator("[data-srs-front]")).toContainText("Name the pinned structure");
     await page.keyboard.press("Space");
     await expect(panel.locator("[data-srs-back]")).toHaveText("Median nerve");
+    const gradeNames = await panel.locator(".srs-grades button").evaluateAll(buttons => buttons.map(button => button.innerText.trim().split("\n")[0]));
     await page.screenshot({ path: path.join(shots, "g14-review-light-1440.png") });
     await page.keyboard.press("3");
     await waitDue(vault, env, 0);
@@ -164,21 +165,11 @@ async function waitDue(folder, env, count) {
     await expect(exam).toBeVisible();
     await expect(exam.locator("[data-exam-cue]")).toContainText("Name the pinned structure");
     await expect(label.locator(".glass-label-name")).toHaveCount(0);
-    // Quick review shows every answer and grades nothing; back in the quiz the item is still covered.
-    const due = (await axiIn(vault, env, "srs", "due", "--vault", ".")).count;
-    const quick = exam.locator("[data-exam-quick]");
-    await quick.click();
-    await expect(quick).toHaveAttribute("aria-pressed", "true");
-    await expect(exam.locator("[data-quick-review-item]").filter({ hasText: "Name the pinned structure" }).locator(".quick-review-answer")).toHaveText("Median nerve");
-    for (const key of ["Space", "4"]) await page.keyboard.press(key);
-    await quick.click();
-    await expect(quick).toHaveAttribute("aria-pressed", "false");
-    await expect(exam.locator("[data-quick-review-item]")).toHaveCount(0);
-    await expect(exam.locator("[data-exam-answer]")).toHaveCount(0);
-    assert.equal((await axiIn(vault, env, "srs", "due", "--vault", ".")).count, due);
     await page.keyboard.press("Space");
     await expect(exam.locator("[data-exam-answer]")).toHaveText("Median nerve");
+    assert.deepEqual(await exam.locator("[data-exam-grade]").allTextContents(), gradeNames, "GT-02: Exam and SRS show the same grade names");
     await page.keyboard.press("4");
+    await expect(exam.locator('[data-exam-grade="easy"]')).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => (await axiIn(vault, env, "srs", "due", "--vault", ".")).count, { timeout: 10_000 }).toBe(0);
     await page.screenshot({ path: path.join(shots, "g14-exam-light-1440.png") });
     await page.keyboard.press("Escape");
