@@ -379,6 +379,70 @@ test("Estudio folds verification details and linked sources below every balanced
   } finally { await act(async () => root.unmount()); }
 });
 
+test("Estudio retains the recorded Q → A and source actions in the original full-width cards footer", async () => {
+  const { readFile, mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"), { parse } = await import("postcss");
+  const { tmpdir } = await import("node:os"), { join } = await import("node:path");
+  const { GlassService } = await import("../electron/glass-service.mjs");
+  const directory = new URL("./fixtures/fold/01-adhf-ward-guide/", import.meta.url);
+  const content = await readFile(new URL("input.md", directory), "utf8"), units = extractUnits(content);
+  const recorded = JSON.parse(await readFile(new URL("estudio-reply.json", directory), "utf8"));
+  const card = recorded.cards.find(card => card.q === "Low blood pressure with congestion: give fluids?");
+  assert.ok(card);
+  const evidence = card.evidence.map(({ quote }) => {
+    const unit = units.find(unit => unit.text.includes(quote));
+    assert.ok(unit, "the full answer remains author-grounded");
+    const start = unit.text.indexOf(quote);
+    return { elementId: unit.elementId, quote, sentence: 0, start, end: start + quote.length };
+  });
+  const sheet = mergeEstudio([{ cards: [{ ...card, evidence }] }]);
+  const personal = { spots: [], doubts: [], carded: new Set(), leeches: new Set(), weak: new Map(), unread: new Set(), read() {}, grade() {} };
+  const study = { state: { noteId: "n", running: false, stale: 0, sheetRevision: "r", chunks: [], route: { ready: true, egress: { destination: "PubMed" } },
+    fold: { estudio: sheet, meta: { agent: "Payload", model: "fixture" } } },
+    busy: false, error: null, supported: true, verification: null, async run() {}, async cancel() {}, async verify() {}, cancelVerification() {} };
+  const { createRoot } = await import("react-dom/client"), root = createRoot(document.getElementById("root"));
+  const scratch = await mkdtemp(join(tmpdir(), "omarkie-cards-footer-")), vault = join(scratch, "vault"), appData = join(scratch, "app-data");
+  const desktop = window.desktop;
+  let service, request;
+  try {
+    await mkdir(vault); await mkdir(appData); await writeFile(join(vault, "Guide.md"), content);
+    service = await new GlassService({ root: vault, appData, device: "cards-footer", language: "en" }).open();
+    window.desktop = { glass: input => {
+      request = service.request(input).then(value => ({ ok: true, value }), error => ({ ok: false, error: error.message }));
+      return request;
+    } };
+    await act(async () => root.render(createElement(FoldEstudio, { title: "Guide", saved: true, note: "Guide.md", vault, canWrite: true, reason: "",
+      openFull() {}, reveal() {}, seekSource() {}, dragSource() {}, personal, study, projection: projectEstudio(sheet, units, [], []) })));
+    const footer = document.querySelector(".fold-estudio-grid > .fold-estudio-cards");
+    assert.ok(footer, "the original sketch's full-width footer stays in document order after the balanced facts");
+    const rule = parse(await readFile(new URL("../src/components/fold/fold.css", import.meta.url), "utf8"));
+    let spansBothColumns = false;
+    rule.walkRules(".fold-estudio-grid > .fold-estudio-cards", rule => rule.walkDecls("column-span", declaration => {
+      if (declaration.value === "all") spansBothColumns = true;
+    }));
+    assert.equal(spansBothColumns, true, "the footer actually spans native columns instead of merely receiving a marker class");
+    const trigger = footer.querySelector(".fold-estudio-trigger"), accept = footer.querySelector("li.fold-estudio-card > button");
+    assert.equal(trigger.textContent, `${card.q} → ${card.a}`, "no question, negation or answer words are truncated to meet density");
+    assert.equal(accept.disabled, false);
+    assert.equal(accept.getAttribute("aria-label"), t("Accept card: {{question}}", { question: card.q }));
+    await act(async () => trigger.click());
+    assert.equal(trigger.getAttribute("aria-expanded"), "true");
+    assert.deepEqual([...footer.querySelectorAll(".fold-estudio-evidence q")].map(quote => quote.textContent), card.evidence.map(entry => entry.quote));
+    assert.ok(footer.querySelector(".fold-estudio-evidence button"), "the footer retains its working source disclosure");
+    await act(async () => { accept.focus(); accept.click(); await request; });
+    assert.equal(document.activeElement.textContent, t("Accepted"), "the full-width card retains its live Accept action and focus");
+    const saved = await service.request({ action: "srs-note", note: "Guide.md" });
+    assert.equal(saved.cards.length, 1);
+    assert.equal(saved.cards[0].front, card.q);
+    assert.equal(saved.cards[0].back, card.a);
+  } finally {
+    await act(async () => root.unmount());
+    if (desktop === undefined) delete window.desktop; else window.desktop = desktop;
+    await service?.close();
+    await rm(scratch, { recursive: true, force: true });
+  }
+});
+
+
 test("unavailable key6 explains why and a magnet deck closes when focus leaves its trigger or contents", async () => {
   const { createRoot } = await import("react-dom/client");
   const root = createRoot(document.getElementById("root")), marks = createFoldMarks(), content = note(12);
