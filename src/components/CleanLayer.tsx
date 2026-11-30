@@ -19,8 +19,8 @@ function Changes({ source, markdown }: CleanPreview) {
   while (start < endBefore && start < endAfter && sameLine(start, start)) start++;
   while (endBefore > start && endAfter > start && sameLine(endBefore - 1, endAfter - 1)) { endBefore--; endAfter--; }
   return <div className="clean-layer-changes">
-    <section><h3>{t("清理前")}</h3><pre tabIndex={0}>{source.slice(before.offsets[start], before.offsets[endBefore])}</pre></section>
-    <section><h3>{t("清理后")}</h3><pre tabIndex={0}>{markdown.slice(after.offsets[start], after.offsets[endAfter])}</pre></section>
+    <section><h2>{t("清理前")}</h2><pre tabIndex={0}>{source.slice(before.offsets[start], before.offsets[endBefore])}</pre></section>
+    <section><h2>{t("清理后")}</h2><pre tabIndex={0}>{markdown.slice(after.offsets[start], after.offsets[endAfter])}</pre></section>
   </div>;
 }
 
@@ -56,7 +56,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
   }
   return <section className="clean-layer" aria-label={t("清理图层预览")} onKeyDown={event => { if (event.key === "Escape" && !baking) close(); }}>
     <div className="clean-layer-bar">
-      <strong>{t("清理图层预览")}</strong>
+      <h1>{t("清理图层预览")}</h1>
       <button ref={back} type="button" data-testid="clean-back" onClick={close} disabled={baking}>{t("返回源文档")}</button>
       <button type="button" onClick={() => setChanges(value => !value)} disabled={!changed} aria-pressed={changes}>{t("查看差异")}</button>
       <button type="button" onClick={() => void apply()} disabled={!changed || !canBake || baking}>{t("应用到源文档")}</button>

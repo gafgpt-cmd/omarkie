@@ -15,7 +15,7 @@
   padding: 8px 16px;
   border-bottom: 1px solid var(--border);
 }
-.clean-layer-bar strong { margin-inline-end: auto; }
+.clean-layer-bar h1 { margin: 0; margin-inline-end: auto; font-size: inherit; }
 .clean-layer-bar button { padding: 5px 10px; }
 .clean-layer-bar button[aria-pressed="true"] { outline: 1px solid currentColor; }
 .clean-layer-scroll {
@@ -31,7 +31,7 @@
   padding: 16px;
 }
 .clean-layer-changes section { min-width: 0; }
-.clean-layer-changes h3 { margin: 0; font-size: 0.9em; }
+.clean-layer-changes h2 { margin: 0; font-size: 0.9em; }
 .clean-layer-changes pre {
   padding: 10px;
   border: 1px solid var(--border);

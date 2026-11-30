@@ -945,6 +945,15 @@ svg {
 .source-surface {
   height: 100%;
 }
+.source-heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .rich-document {
   max-width: 860px;
   min-height: 100%;
