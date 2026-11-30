@@ -30,6 +30,7 @@ import { localReadingDay, readingClipId, validReadingProgress } from "../shared/
 import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
+import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
   decodeNote, encodeNote, inkSvg, insertBlock, mergeAnchorOf, mergeDiff, mergeKindLabel, mergeLines,
@@ -1281,7 +1282,8 @@ export class GlassService {
     if (back.length > srsDefaults.backLimit) throw new Error(`A card back must be up to ${srsDefaults.backLimit} characters.`);
     if (!inline && (existing?.source === promptSource || request.source === promptSource))
       throw new Error("Review this prompt in its note.");
-    if (existing && (!front || (existing.front === front && existing.back === back && (!inline || existing.source === promptSource))))
+    if (existing && (!front || existing.preRescue?.some(old => old.front === front && old.back === back)
+      || (existing.front === front && existing.back === back && (!inline || existing.source === promptSource))))
       return { study, card: existing, created: false };
     if (!existing && !front) throw new Error("A new study card needs a front.");
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
@@ -1381,6 +1383,34 @@ export class GlassService {
       ...(request.durationMs === undefined ? {} : { durationMs: request.durationMs }) });
     const next = await this.readStudy();
     return { card: this.studyCardView(card, next), preview: null };
+  }
+
+  async srsRescue(request) {
+    this.assertReady();
+    const study = await this.readStudy(), stored = study.cards.get(request.id);
+    if (!stored) throw new Error("Study card not found.");
+    const card = this.studyCardView(stored, study);
+    if (!needsRescue(card)) throw new Error("This card does not need rescue yet.");
+    const proposals = rescueProposals(card);
+    const version = createHash("sha256").update(JSON.stringify([card.front, card.back, card.lapses, card.rescueLapses ?? 0])).digest("hex");
+    if (request.kind === undefined) return { card, proposals, version, vault: this.root };
+    this.assertWritable();
+    if (request.confirmed !== true) throw new Error("Confirm the card rescue first.");
+    if (request.version !== version || request.expectedVault !== this.root) throw new Error("Card changed. Reopen rescue.");
+    const proposal = proposals.find(item => item.kind === request.kind);
+    if (!proposal) throw new Error("No safe offline suggestion for this card.");
+    const cards = proposal.cards.map((text, index) => {
+      const magnet = index === 0 ? stored.magnet : `rescue-${createHash("sha256").update(JSON.stringify([stored.id, version, index])).digest("hex").slice(0, 24)}`;
+      return { ...stored, ...text, op: "card", id: index === 0 ? stored.id : cardId(stored.noteId, magnet), magnet,
+        created: index === 0 ? stored.created : new Date(this.now()).toISOString() };
+    });
+    if (cards.slice(1).some(card => study.cards.has(card.id))) throw new Error("Card changed. Reopen rescue.");
+    await this.appendRecord(this.studyFile(), { op: "rescue", id: stored.id,
+      before: { front: stored.front, back: stored.back, rescueLapses: stored.rescueLapses ?? 0 }, lapses: card.lapses, cards });
+    const next = await this.readStudy();
+    if (next.cards.get(stored.id)?.front !== cards[0].front || next.cards.get(stored.id)?.back !== cards[0].back)
+      throw new Error("Card changed. Reopen rescue.");
+    return { cards: cards.map(card => this.studyCardView(next.cards.get(card.id), next)) };
   }
 
   async studyState(request) {
@@ -2586,12 +2616,13 @@ export class GlassService {
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
       "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth", "ocr",
-      "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "study-state", "study-set",
+      "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-state", "study-set",
       "reading-state", "reading-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
     if (input.action === "swap-voice") return this.swapVoice(input);
     if (input.action === "srs-due") return this.srsDue();
     if (input.action === "srs-review") return this.srsReview(input);
+    if (input.action === "srs-rescue") return this.srsRescue(input);
     if (typeof input.note !== "string" || !input.note.trim()) throw new Error("--note is required.");
     if (input.action === "srs-note") return this.srsNote(input);
     if (input.action === "srs-card") return this.srsCard(input);

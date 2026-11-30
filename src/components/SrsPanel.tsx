@@ -6,6 +6,8 @@ import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
 import { QuestionSpeech } from "./QuestionSpeech";
 import { readingClipId } from "../../shared/incremental-reading.mjs";
+import { needsRescue } from "../../shared/leech-rescue.mjs";
+import LeechRescue from "./LeechRescue";
 import "./study-review.css";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
@@ -39,6 +41,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [revealed, setRevealed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [rescuing, setRescuing] = useState(false);
   // The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
   const plan = useMemo(() => {
     const budget = minutes * 60_000, lead = due.due.find(card => card.id === start && card.dueIn <= 0);
@@ -51,8 +54,8 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const sessionStart = useRef(performance.now());
   const cardStart = useRef(performance.now());
   const locked = useRef(false);
-  const latest = useRef({ card, revealed, index, busy, close, notes });
-  latest.current = { card, revealed, index, busy, close, notes };
+  const latest = useRef({ card, revealed, index, busy, close, notes, rescuing });
+  latest.current = { card, revealed, index, busy, close, notes, rescuing };
 
   useEffect(() => {
     let live = true;
@@ -67,6 +70,15 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (live) { setError(failure instanceof Error ? failure.message : String(failure)); setLoading(false); }
     });
     return () => { live = false; };
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const next = await glassCall({ action: "srs-due" }) as SrsDue, only = latest.current.notes;
+      if (only) { next.due = next.due.filter(card => only.has(card.note)); next.count = next.due.length; }
+      setDue(next);
+      window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
   }, []);
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
@@ -110,10 +122,11 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (inline && (!target || !panel.current?.contains(target))) return;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
       const current = latest.current;
+      if (current.rescuing) return;
       if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech]")) return;
+        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -130,6 +143,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   }, [grade, inline]);
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
+  if (rescuing && card) return <LeechRescue id={card.id} close={() => { setRescuing(false); setRevealed(false); void refresh(); }} />;
   const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
@@ -162,6 +176,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       </div>
       <div className="srs-actions">
         <QuestionSpeech turn={card.id} question={revealed || busy ? undefined : card.front} />
+        {needsRescue(card) && <button type="button" disabled={busy} data-srs-rescue onClick={() => setRescuing(true)}>{t("Rescue card")}</button>}
         {(isEstudioSource(card.source) || readingClipId(card.source)) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={busy} onClick={() => { setIndex(index + 1); setRevealed(false); }}>{t("Skip card")}</button>

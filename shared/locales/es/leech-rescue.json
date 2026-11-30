@@ -1,0 +1,17 @@
+{
+  "Rescue card": "Rescatar tarjeta",
+  "Leech rescue": "Rescate de tarjetas difíciles",
+  "Repeated lapses: {{n}}": "Olvidos repetidos: {{n}}",
+  "Split into atomic cards": "Dividir en tarjetas de un solo dato",
+  "Rewrite as a cloze": "Reescribir como texto con huecos",
+  "Add a mnemonic": "Añadir una regla mnemotécnica",
+  "Original card": "Tarjeta original",
+  "Proposed cards": "Tarjetas propuestas",
+  "Confirm rescue": "Confirmar rescate",
+  "Study cards only. Markdown is unchanged.": "Solo cambia las tarjetas de estudio. El Markdown no se modifica.",
+  "No safe offline suggestion for this card.": "No hay una propuesta segura sin conexión para esta tarjeta.",
+  "Card changed. Reopen rescue.": "La tarjeta ha cambiado. Abre de nuevo el rescate.",
+  "This card does not need rescue yet.": "Esta tarjeta todavía no necesita rescate.",
+  "Could not rescue the card.": "No se pudo rescatar la tarjeta.",
+  "Confirm the card rescue first.": "Confirma primero el rescate de la tarjeta."
+}

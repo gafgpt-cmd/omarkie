@@ -10,14 +10,16 @@ import type { FoldTopic } from "../../../shared/fold-topic.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import type { SrsGrade } from "../../glass/srs-model";
 import { estudioSources, isEstudioSource } from "./estudio-study";
+import { needsRescue } from "../../../shared/leech-rescue.mjs";
 import type { FoldMarksState } from "./fold-marks";
 
 // A view must rest this long before the sections it shows count as opened.
 export const READ_DWELL = 1000;
-const SRS_ACTIONS: Record<string, true> = { "srs-card": true, "srs-answer": true, "srs-review": true };
+const SRS_ACTIONS: Record<string, true> = { "srs-card": true, "srs-answer": true, "srs-review": true, "srs-rescue": true };
 
 export interface Personal {
   spots: readonly WeakSpot[];
+  leeches: ReadonlySet<string>;
   // ⚡ weight per unit index.
   weak: ReadonlyMap<number, number>;
   doubts: readonly Duda[];
@@ -76,7 +78,7 @@ export function usePersonal({ note, memory, content, units, topic, feed }: {
   const unread = useMemo(() => unreadSections(topic, units, read), [topic, units, read]);
   const carded = useMemo(() => new Set(cards.map(card => card.magnet)), [cards]);
   return {
-    spots, weak, doubts, unread, carded,
+    spots, weak, doubts, unread, carded, leeches: new Set(cards.filter(needsRescue).map(card => `card:${card.id}`)),
     // Sections the reader rested on in the fold page or opened from Topic.
     read(keys: readonly string[]) {
       if (markRead(memory, keys)) setRead(readKeys(localStorage.getItem(READ_STORE + memory)));

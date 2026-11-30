@@ -8,6 +8,7 @@ export interface PersonalQuote { elementId: string; quote: string }
 export interface RecallCard {
   id: string; magnet: string; front: string; back: string; source: string; element?: string | null;
   lapses: number; again: number; last: "again" | "hard" | "good" | "easy" | null; at: string | null;
+  rescueLapses?: number;
 }
 
 export interface ExamMiss { id: string; cue: string; answer: string; evidence: PersonalQuote[]; count: number }

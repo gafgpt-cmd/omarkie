@@ -254,7 +254,7 @@ function announceGlass(request) {
   if (request?.action === "card" && request.mode === "review" ||
     ["add", "set", "delete", "restore", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
       "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
-      "srs-card", "srs-answer", "srs-review", "study-set"].includes(request?.action)) {
+      "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-set"].includes(request?.action)) {
     window?.webContents.send("glass:changed", { note: request.note, action: request.action });
   }
 }

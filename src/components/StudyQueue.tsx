@@ -28,7 +28,7 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
     window.addEventListener("focus", focus);
     window.addEventListener("omarkie:study-changed", focus);
     const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => {
-      if (event?.action === "srs-answer" || event?.action === "srs-card" || event?.action === "srs-review" || event?.action === "study-set") void refresh();
+      if (event?.action === "srs-answer" || event?.action === "srs-card" || event?.action === "srs-review" || event?.action === "srs-rescue" || event?.action === "study-set") void refresh();
     });
     return () => {
       clearInterval(timer);

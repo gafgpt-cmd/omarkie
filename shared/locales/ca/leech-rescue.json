@@ -1,0 +1,17 @@
+{
+  "Rescue card": "Rescata la targeta",
+  "Leech rescue": "Rescat de targetes difícils",
+  "Repeated lapses: {{n}}": "Oblits repetits: {{n}}",
+  "Split into atomic cards": "Divideix en targetes d’una sola dada",
+  "Rewrite as a cloze": "Reescriu com a text amb buits",
+  "Add a mnemonic": "Afegeix una regla mnemotècnica",
+  "Original card": "Targeta original",
+  "Proposed cards": "Targetes proposades",
+  "Confirm rescue": "Confirma el rescat",
+  "Study cards only. Markdown is unchanged.": "Només canvia les targetes d’estudi. El Markdown no es modifica.",
+  "No safe offline suggestion for this card.": "No hi ha cap proposta segura sense connexió per a aquesta targeta.",
+  "Card changed. Reopen rescue.": "La targeta ha canviat. Torna a obrir el rescat.",
+  "This card does not need rescue yet.": "Aquesta targeta encara no necessita rescat.",
+  "Could not rescue the card.": "No s’ha pogut rescatar la targeta.",
+  "Confirm the card rescue first.": "Confirma primer el rescat de la targeta."
+}

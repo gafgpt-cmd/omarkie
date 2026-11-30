@@ -1,0 +1,4 @@
+{
+  "command": "node tests/leech-rescue-desktop.mjs",
+  "seconds": 13
+}

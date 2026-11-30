@@ -3,6 +3,7 @@
 import { FSRS, Rating, createEmptyCard, generatorParameters } from "ts-fsrs";
 import cardLimits from "./srs-card-limits.json" with { type: "json" };
 import { validReadingProgress } from "./incremental-reading.mjs";
+import { leechThreshold } from "./leech-rescue.mjs";
 
 export const srsGrades = ["again", "hard", "good", "easy"];
 export const srsGradeLabels = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
@@ -73,11 +74,25 @@ export function parseStudyText(value) {
         magnet: record.magnet, front: record.front, back: record.back,
         source: text(record.source, srsDefaults.sourceLimit), created: record.created,
         ...(cards.get(record.id)?.suspended ? { suspended: true } : {}),
+        ...(cards.get(record.id)?.rescueLapses !== undefined ? { rescueLapses: cards.get(record.id).rescueLapses } : {}),
+        ...(cards.get(record.id)?.preRescue ? { preRescue: cards.get(record.id).preRescue } : {}),
       });
     } else if (record.op === "card-suspension") {
       const card = cards.get(record.id);
       if (!card || typeof record.suspended !== "boolean") { invalid += 1; continue; }
       card.suspended = record.suspended;
+    } else if (record.op === "rescue") {
+      const original = cards.get(record.id), replacements = record.cards;
+      if (!original || !record.before || record.before.front !== original.front || record.before.back !== original.back
+        || record.before.rescueLapses !== (original.rescueLapses ?? 0)
+        || !Number.isInteger(record.lapses) || record.lapses < (original.rescueLapses ?? 0) + leechThreshold
+        || !Array.isArray(replacements) || replacements.length < 1 || replacements.length > 8
+        || replacements[0]?.id !== original.id || new Set(replacements.map(card => card?.id)).size !== replacements.length
+        || replacements.some((card, index) => !validStudyCard(card) || card.noteId !== original.noteId
+          || card.source !== original.source || (index > 0 && cards.has(card.id)))) { invalid += 1; continue; }
+      for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0,
+        ...(card.id === original.id && original.suspended ? { suspended: true } : {}),
+        ...(card.id === original.id ? { preRescue: [...(original.preRescue ?? []), { front: original.front, back: original.back }] } : {}) });
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);
       if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }
@@ -157,6 +172,7 @@ export function cardView(card, reviews, now = Date.now()) {
   return {
     id: card.id, noteId: card.noteId, note: card.note, magnet: card.magnet,
     front: card.front, back: card.back, source: card.source, created: card.created,
+    ...(card.rescueLapses !== undefined ? { rescueLapses: card.rescueLapses } : {}),
     due, dueIn: Date.parse(due) - now, interval: schedule.scheduled_days,
     state: stateNames[schedule.state] ?? "new", reps: schedule.reps, lapses: schedule.lapses,
     stability: schedule.stability, difficulty: schedule.difficulty,
@@ -189,6 +205,7 @@ export function noteRecall(study, noteId) {
     if (card.noteId !== noteId || card.suspended) continue;
     const reviews = reviewsFor(study.reviews, card.id), last = reviews.at(-1);
     cards.push({ id: card.id, magnet: card.magnet, front: card.front, back: card.back, source: card.source,
+      ...(card.rescueLapses !== undefined ? { rescueLapses: card.rescueLapses } : {}),
       lapses: scheduleOf(card, study.reviews).lapses, again: reviews.filter(review => review.rating === "again").length,
       last: last?.rating ?? null, at: last?.at ?? null });
   }
