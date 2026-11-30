@@ -149,7 +149,7 @@ const facts = study => study.evaluate(root => [...root.querySelectorAll(".fold-e
     weak: !!weak, weakName: weak?.getAttribute("aria-label") ?? "", weakColour: weak ? getComputedStyle(weak).color : "", weakBox: weak ? weak.getBoundingClientRect().width * weak.getBoundingClientRect().height : 0,
     starBox: stars ? stars.getBoundingClientRect().width * stars.getBoundingClientRect().height : 0,
     marks: [...trigger.querySelectorAll(".fold-estudio-mark")].map(mark => ({ name: mark.getAttribute("aria-label"), colour: mark.dataset.mark ?? "", box: mark.getBoundingClientRect().width * mark.getBoundingClientRect().height })),
-    quotes: (trigger.getAttribute("title") ?? "").split("\n").filter(Boolean),
+    quotes: trigger.title.replace(/ · Enter · ⇧↵$/, "").split("\n").filter(Boolean),
   };
 }));
 
@@ -401,7 +401,11 @@ async function neverLies(language, fx) {
     // The reader's signals load beside the sheet: give the first ⚡ time to appear before reading the facts.
     await again.locator(".fold-estudio-weak").first().waitFor({ timeout: 5000 }).catch(() => {});
     const after = await facts(again);
-    const lineText = fx.lines[pin.line - 1], weakQuote = await again.locator(".fold-estudio-weak-list .fold-estudio-trigger").first().getAttribute("title");
+    const lineText = fx.lines[pin.line - 1];
+    const weakFact = again.locator(".fold-estudio-weak-list .fold-estudio-trigger").first();
+    await weakFact.press("Enter");
+    const weakQuote = await weakFact.locator("..").getByRole("group", { name: t("Evidence"), exact: true }).locator("q").textContent();
+    await weakFact.press("Escape");
     assert.ok(weakQuote && lineText.includes(weakQuote), `${fx.id}: the lapsed card must expose its exact author sentence`);
     const own = fact => fact.quotes.some(quote => lineText.includes(quote) && (quote.includes(weakQuote) || weakQuote.includes(quote)));
     const expected = sheet.starred.filter(own).length;

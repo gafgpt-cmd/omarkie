@@ -93,8 +93,8 @@ const measure = (page, items) => page.evaluate(async items => {
   }
   columns.sort((a, b) => a.left - b.left);
   const sideBySide = columns.length === 2 && columns[1].left >= columns[0].right;
-  // Where each recorded item landed on the sheet: its row, or its whole section when the item is a table, a flow or a mnemonic.
-  const claimed = new Set();
+  // Match each recorded item to its row. Flow chips share lines, so charge their section once per contributing chunk.
+  const claimed = new Set(), boxes = new Map();
   const placed = items.map(({ kind, needle, refused }) => {
     const rows = Number.isInteger(refused) ? [...sheet.querySelectorAll(`[data-fact="dropped-${refused}"]`)].map(trigger => trigger.closest("li"))
       : kind === "oneLiner" ? [...sheet.querySelectorAll(".fold-estudio-lead")]
@@ -108,11 +108,12 @@ const measure = (page, items) => page.evaluate(async items => {
     const row = Number.isInteger(refused) ? rows[0] : rows.filter(row => !claimed.has(row) && (kind === "vs" || kind === "numeros" ? said(row) === squash(needle) : said(row).includes(squash(needle))))
       .sort((a, b) => a.textContent.length - b.textContent.length)[0];
     if (!row) return null;
-    const box = !Number.isInteger(refused) && (kind === "vs" || kind === "flujo" || kind === "mnemonics") ? row.closest(".fold-estudio-block") : row;
-    if (kind !== "vs" && kind !== "flujo" && kind !== "mnemonics") claimed.add(row);
+    claimed.add(row);
+    const box = !Number.isInteger(refused) && kind === "flujo" ? row.closest(".fold-estudio-block") : row;
+    if (!boxes.has(box)) boxes.set(box, boxes.size);
     const bounds = box.getBoundingClientRect();
     const column = sideBySide ? columns.findIndex(column => bounds.left >= column.left - 1 && bounds.right <= column.right + 1) : -1;
-    return { height: bounds.height, column };
+    return { box: boxes.get(box), height: bounds.height, column };
   });
   const cards = [...sheet.querySelectorAll(".fold-estudio-grid > *")].find(block => block.querySelector(".fold-estudio-card"));
   const footer = cards?.getBoundingClientRect();
@@ -218,7 +219,8 @@ try {
           const unplaced = current.items.filter((_, index) => !m.placed[index]);
           for (let chunk = 0; chunk < chunks; chunk++) {
             const rows = current.items.flatMap((item, index) => item.chunks[0] === chunk && m.placed[index] ? [m.placed[index]] : []);
-            const sum = column => rows.filter(row => row.column === column).reduce((total, row) => total + row.height, 0);
+            const unique = [...new Map(rows.map(row => [row.box, row])).values()];
+            const sum = column => unique.filter(row => row.column === column).reduce((total, row) => total + row.height, 0);
             const height = Math.round(Math.max(sum(0), sum(1)) + sum(-1));
             report("chunk", `${subject}#${chunk + 1}`, { units: current.chunks[chunk].units, items: rows.length, height: `${height}px`, "of-clear-viewport": `${Math.round(100 * height / m.clear)}%` });
             gate(height <= SCREENS_PER_CHUNK * m.clear, `chunk ${subject}#${chunk + 1}: its ${rows.length} items take ${height}px of a ${m.clear}px clear viewport`);

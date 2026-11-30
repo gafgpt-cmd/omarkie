@@ -383,6 +383,7 @@ test("Estudio retains the recorded Q → A and source actions in the original fu
   const { readFile, mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises"), { parse } = await import("postcss");
   const { tmpdir } = await import("node:os"), { join } = await import("node:path");
   const { GlassService } = await import("../electron/glass-service.mjs");
+  const { DocumentStore } = await import("../electron/store.mjs");
   const directory = new URL("./fixtures/fold/01-adhf-ward-guide/", import.meta.url);
   const content = await readFile(new URL("input.md", directory), "utf8"), units = extractUnits(content);
   const recorded = JSON.parse(await readFile(new URL("estudio-reply.json", directory), "utf8"));
@@ -400,11 +401,12 @@ test("Estudio retains the recorded Q → A and source actions in the original fu
     fold: { estudio: sheet, meta: { agent: "Payload", model: "fixture" } } },
     busy: false, error: null, supported: true, verification: null, async run() {}, async cancel() {}, async verify() {}, cancelVerification() {} };
   const { createRoot } = await import("react-dom/client"), root = createRoot(document.getElementById("root"));
-  const scratch = await mkdtemp(join(tmpdir(), "omarkie-cards-footer-")), vault = join(scratch, "vault"), appData = join(scratch, "app-data");
+  const scratch = await mkdtemp(join(tmpdir(), "omarkie-cards-footer-")), folder = join(scratch, "vault"), appData = join(scratch, "app-data");
   const desktop = window.desktop;
   let service, request;
   try {
-    await mkdir(vault); await mkdir(appData); await writeFile(join(vault, "Guide.md"), content);
+    await mkdir(folder); await mkdir(appData); await writeFile(join(folder, "Guide.md"), content);
+    const { folder: vault } = await new DocumentStore(appData).scan(folder);
     service = await new GlassService({ root: vault, appData, device: "cards-footer", language: "en" }).open();
     window.desktop = { glass: input => {
       request = service.request(input).then(value => ({ ok: true, value }), error => ({ ok: false, error: error.message }));
@@ -428,7 +430,12 @@ test("Estudio retains the recorded Q → A and source actions in the original fu
     assert.equal(trigger.getAttribute("aria-expanded"), "true");
     assert.deepEqual([...footer.querySelectorAll(".fold-estudio-evidence q")].map(quote => quote.textContent), card.evidence.map(entry => entry.quote));
     assert.ok(footer.querySelector(".fold-estudio-evidence button"), "the footer retains its working source disclosure");
-    await act(async () => { accept.focus(); accept.click(); await request; });
+    await act(async () => {
+      accept.focus();
+      accept.click();
+      const response = await request;
+      assert.equal(response?.ok, true, response?.error);
+    });
     assert.equal(document.activeElement.textContent, t("Accepted"), "the full-width card retains its live Accept action and focus");
     const saved = await service.request({ action: "srs-note", note: "Guide.md" });
     assert.equal(saved.cards.length, 1);

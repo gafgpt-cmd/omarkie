@@ -6,11 +6,12 @@ import { readFile } from "node:fs/promises";
 import axe from "axe-core";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
-import { launch, learning, openFold, settle, stop, theme } from "./fold-desktop.mjs";
+import { closeFold, launch, learning, openFold, resize, rich, settle, stop, theme } from "./fold-desktop.mjs";
 
 const NAME = "fold-view-regressions-desktop", started = performance.now();
 const fixture = name => readFile(fileURLToPath(new URL(`./fixtures/fold/${name}/input.md`, import.meta.url)), "utf8");
-const ward = await fixture("01-adhf-ward-guide"), crisis = await fixture("03-hipertermia-maligna"), chapter = await fixture("12-physiology-chapter-10k");
+const ward = `${await fixture("01-adhf-ward-guide")}\nNever leave the calibration switch unlocked.\n`;
+const crisis = await fixture("03-hipertermia-maligna"), chapter = await fixture("12-physiology-chapter-10k");
 const lines = ward.split("\n"), lineOf = start => lines.findIndex(line => line.startsWith(start)) + 1;
 const DEFINITION = lineOf("Acute decompensated heart failure is"), ASSESSMENT = lineOf("Assess perfusion"), PITFALLS = lineOf("Do not give fluids");
 // A long note: lines to walk with the keyboard well past one screen.
@@ -86,19 +87,55 @@ async function seed(page, t) {
 
 const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"]];
 const keyStop = async (page, key, name) => { await page.locator(".fold-document").focus(); await stop(page, key, name); await settle(page); };
-// Bar against the status bar, and the bar's text buttons against its stops (F08, F11).
-async function barChecks(page, subject) {
+
+async function railCheck(page, subject) {
+  const boxes = await page.locator(".layers-rail > .fold-rail").evaluate(rail => {
+    const parent = rail.parentElement, toggle = rail.querySelector(".fold-toggle");
+    const box = rail.getBoundingClientRect(), button = toggle.getBoundingClientRect(), edge = parent.getBoundingClientRect().left + parent.clientWidth;
+    const before = [...parent.querySelectorAll(":scope > header, :scope > .glass-layers")].map(node => node.getBoundingClientRect().bottom);
+    return { top: box.top, previous: Math.max(...before), over: button.right - edge, clipped: toggle.scrollWidth - toggle.clientWidth };
+  });
+  gate(Number.isFinite(boxes.previous) && boxes.top >= boxes.previous - 0.5 && boxes.over <= 1 && boxes.clipped <= 1,
+    `F01 ${subject}: Fold rail below header/Layers with toggle in bounds: ${JSON.stringify(boxes)}`);
+}
+
+async function peekCheck(page, t, language, line) {
+  await keyStop(page, "3", "key");
+  const block = page.locator(`.fold-unit[data-line="${line}"]`);
+  await block.scrollIntoViewIfNeeded();
+  await block.focus();
+  await page.keyboard.press("?");
+  await expect(page.getByRole("group", { name: t("Why this line?"), exact: true })).toBeVisible();
+  await page.evaluate(axe.source);
+  const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
+  gate(order === 0, `F20 ${language}/key: axe heading-order violations with the card open: ${order}`);
+  await page.keyboard.press("Escape");
+}
+// Stops must not slide out from under the pointer when actions appear at Key.
+async function barChecks(page, subject, compact = false) {
+  let starts;
   for (const [key, name] of STOPS) {
     await keyStop(page, key, name);
     const bar = await page.evaluate(() => {
-      const box = document.querySelector(".fold-bar").getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
+      const bar = document.querySelector(".fold-bar"), box = bar.getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
       const ox = status ? Math.min(box.right, status.right) - Math.max(box.left, status.left) : 0, oy = status ? Math.min(box.bottom, status.bottom) - Math.max(box.top, status.top) : 0;
-      const stopSize = getComputedStyle(document.querySelector(".fold-track .fold-stop")).fontSize;
-      const text = [...document.querySelectorAll(".fold-bar :is(.fold-cut-toggle, .fold-edition-toggle, .fold-recall-toggle)")].filter(button => button.getClientRects().length && /\S/.test(button.textContent ?? ""));
-      return { overlap: ox > 0 && oy > 0 ? `${ox.toFixed(1)}x${oy.toFixed(1)}` : null, width: box.width.toFixed(1), stopSize, sizes: text.map(button => `${button.textContent.trim()}=${getComputedStyle(button).fontSize}`) };
+      const stops = [...bar.querySelectorAll(".fold-track .fold-stop")], stopSize = getComputedStyle(stops[0]).fontSize;
+      const text = [...bar.querySelectorAll(".fold-bar-row button > span")].filter(label => label.getClientRects().length && /\p{L}/u.test(label.textContent ?? ""));
+      const children = [...bar.querySelectorAll(".fold-bar-row > :is(.fold-track, button)")].filter(child => child.getClientRects().length);
+      return { overlap: ox > 0 && oy > 0 ? `${ox.toFixed(1)}x${oy.toFixed(1)}` : null, width: box.width.toFixed(1), stopSize,
+        sizes: text.map(label => `${label.textContent.trim()}=${getComputedStyle(label).fontSize}`),
+        centres: stops.map(stop => { const rect = stop.getBoundingClientRect(); return rect.left + rect.width / 2; }),
+        rows: new Set(children.map(child => Math.round(child.getBoundingClientRect().top))).size };
     });
     gate(bar.overlap === null, `F08 ${subject}/${name}: the status bar covers ${bar.overlap ?? "none"} px of the level bar (bar ${bar.width} px wide)`);
-    gate(bar.sizes.length > 0 && bar.sizes.every(size => size.endsWith(`=${bar.stopSize}`)), `F11 ${subject}/${name}: bar text buttons ${bar.sizes.join(", ")} vs stops ${bar.stopSize}`);
+    gate(bar.stopSize === (compact ? "11px" : "12px") && (compact || bar.sizes.length > 0) && bar.sizes.every(size => size.endsWith(`=${bar.stopSize}`)),
+      `F11 ${subject}/${name}: bar text buttons ${bar.sizes.join(", ") || "icon only"} vs stops ${bar.stopSize}`);
+    if (!compact) {
+      starts ??= bar.centres;
+      const move = Math.max(...bar.centres.map((x, at) => Math.abs(x - starts[at])));
+      gate(bar.centres.length === 6 && move <= 1, `F06 ${subject}/${name}: largest level centre shift from Full ${move.toFixed(2)}px`);
+      gate(bar.rows === 1, `F07 ${subject}/${name}: level bar occupies ${bar.rows} rows`);
+    }
   }
 }
 // The lines on screen and their tops: the reading line is the one that moved least (the rules battery's oracle, R9/F10).
@@ -119,11 +156,26 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   const { app, page, t, errors } = await launch("en", { "ward.md": ward });
   try {
     await seed(page, t);
+    await railCheck(page, "en/before");
     await openFold(page, t);
     await helpers(page);
-    // F01: the sidebar's fold block stays in the sidebar's flow; only margin riders are absolute.
-    const rails = await page.evaluate(() => [...document.querySelectorAll(".fold-rail")].filter(rail => !rail.closest(".fold-document")).map(rail => getComputedStyle(rail).position));
-    gate(rails.length > 0 && rails.every(position => position === "static"), `F01 ward: sidebar fold blocks position ${rails.join(",") || "none"}`);
+    await railCheck(page, "en/open");
+    const article = page.locator(".fold-document");
+    const ringAtArticle = () => article.evaluate(node => {
+      const style = getComputedStyle(node);
+      return node.matches(":focus-visible") && style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) >= 2;
+    });
+    gate(await ringAtArticle(), "F13 en: opening Fold by shortcut visibly focuses the article");
+    const adjust = page.locator(".fold-strip-adjust");
+    await expect(adjust).toBeVisible();
+    await article.press("Tab");
+    await expect(adjust).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    gate(await ringAtArticle(), "F13 en: Shift+Tab back from Adjust visibly focuses the article");
+    await closeFold(page);
+    await expect(page.locator(".fold-view")).toHaveCount(0);
+    await railCheck(page, "en/closed");
+    await openFold(page, t);
     await barChecks(page, "en");
 
     // T04: the accessible value follows the nearest stop during real pointer capture, before the document commits.
@@ -168,15 +220,23 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
       const shadow = await page.evaluate(() => document.activeElement.matches(".fold-unit:focus-visible") ? getComputedStyle(document.activeElement).boxShadow : null);
       const ratio = shadow && await page.evaluate(colour => window.regress.contrast(colour, document.activeElement), ringColour(shadow));
       gate(ratio >= 3, `F09 ${subject}: line focus ring ${shadow} = ${ratio?.toFixed(2)}:1 on paper`);
-      // F18: the flag glyph (a pin the reader did not set) on paper.
-      const flag = await page.evaluate(() => {
-        const probe = Object.assign(document.createElement("span"), { className: "fold-flag", textContent: "⚑" });
-        document.activeElement.append(probe);
-        const ratio = window.regress.contrast(getComputedStyle(probe).color, probe);
-        probe.remove();
-        return ratio;
+      await keyStop(page, "4", "takeaway");
+      const redFlag = page.getByRole("img", { name: t("Red flag: kept by suggestion"), exact: true }).first();
+      await redFlag.scrollIntoViewIfNeeded({ timeout: 5_000 });
+      const flag = await redFlag.evaluate(probe => window.regress.contrast(getComputedStyle(probe).color, probe));
+      gate(flag >= 3 && await redFlag.isVisible(), `F18 ${subject}: real flag glyph ${flag.toFixed(2)}:1 on paper`);
+      await keyStop(page, "5", "topic");
+      const map = page.getByRole("radio", { name: t("Map"), exact: true });
+      await map.press("Enter");
+      await page.keyboard.press("Tab");
+      const mapRatio = await page.evaluate(() => {
+        const node = document.activeElement;
+        if (!node.matches(".fold-map-node:focus-visible")) return 0;
+        const colour = /(rgba?\([^)]+\)|color\([^)]+\))/.exec(getComputedStyle(node).boxShadow)?.[1];
+        return colour ? window.regress.contrast(colour, node) : 0;
       });
-      gate(flag >= 3, `F18 ${subject}: flag glyph ${flag.toFixed(2)}:1 on paper`);
+      gate(mapRatio >= 3, `F09 ${subject}: Map node focus ring ${mapRatio.toFixed(2)}:1 on paper`);
+      await page.getByRole("radio", { name: t("Cards"), exact: true }).press("Enter");
     };
     // The audit's light paper (#fffcf0), where the old ring and flag fell short.
     await theme(page, t, "omarchy-light");
@@ -232,9 +292,18 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await page.waitForSelector(".fold-view .glass-compare-line");
     const cut = await page.evaluate(() => ({ line: document.querySelector(".fold-view .glass-compare-line").getBoundingClientRect().bottom, bar: document.querySelector(".fold-bar").getBoundingClientRect().top }));
     gate(cut.line <= cut.bar + 0.5, `F15b ward/key: Corte divider bottom ${cut.line.toFixed(1)} vs bar top ${cut.bar.toFixed(1)}`);
-    await page.locator(".fold-document").focus();
-    await page.keyboard.press("c");
-    await settle(page);
+    const view = page.locator(".fold-view"), toggle = page.getByRole("button", { name: t("Corte"), exact: true });
+    for (const [key, name] of [["1", "full"], ["5", "topic"]]) {
+      // C before leaving, then try the same shortcut at each excluded stop.
+      await stop(page, key, name);
+      await expect(toggle).toBeDisabled();
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("c");
+      gate(await view.getAttribute("data-cut") === null && await view.locator(".glass-compare").count() === 0 &&
+        await view.locator(".fold-cutting").count() === 0, `F15a ward/${name}: Corte closes and cannot reopen or leave comparison styling`);
+      await keyStop(page, "3", "key");
+      if (name === "full") await page.keyboard.press("c");
+    }
 
     // G3: keyboard Undo on the sent notice gives focus back to the line that was sent.
     await keyStop(page, "3", "key");
@@ -287,6 +356,27 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await page.keyboard.press("2");
     await settle(page);
     gate(await page.locator(".fold-view").getAttribute("data-stop") === "brief", `F05 ward/full: "2" after a click in the page margin moves to Brief (stop now ${await page.locator(".fold-view").getAttribute("data-stop")})`);
+    const bar = await page.locator(".fold-bar").boundingBox();
+    await page.mouse.click(bar.x + bar.width / 2, bar.y + 2);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement.closest(".fold-view"))).toBe(true);
+    await stop(page, "]", "key");
+    const selected = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
+    await selected.scrollIntoViewIfNeeded();
+    await selected.press("Shift+Enter");
+    const flashed = rich(page).locator(".fold-reveal-flash");
+    await expect(flashed).toBeFocused();
+    gate(await flashed.isVisible() && (await flashed.textContent()).includes("Assess perfusion"),
+      "F12 ward/key: Shift+Enter reveals, flashes and focuses the selected source block in the editor");
+    await openFold(page, t);
+    await keyStop(page, "5", "topic");
+    const background = await page.locator(".fold-topic").boundingBox();
+    await page.mouse.click(background.x + background.width - 12, background.y + background.height - 140);
+    await expect.poll(() => page.evaluate(() => !!document.activeElement.closest(".fold-view"))).toBe(true);
+    await stop(page, "[", "takeaway");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".fold-view")).toHaveCount(0);
+    gate(await rich(page).isVisible(), "F05 ward/topic and bar: brackets and Escape still work after clicking blank space");
+    await openFold(page, t);
 
     await theme(page, t, "omarchy-dark");
     await helpers(page);
@@ -379,8 +469,17 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   const { app, page, t, errors } = await launch("es", { "hipertermia.md": crisis });
   try {
     await learning(page, t);
+    await railCheck(page, "es/before");
     await openFold(page, t);
+    await railCheck(page, "es/open");
     await barChecks(page, "es");
+    await peekCheck(page, t, "es", 9);
+    await closeFold(page);
+    await expect(page.locator(".fold-view")).toHaveCount(0);
+    await railCheck(page, "es/closed");
+    await resize(app, page, 720);
+    await openFold(page, t);
+    await barChecks(page, "es/720", true);
     assert.deepEqual(errors, []);
   } catch (error) {
     sectionFailure("es", error);
