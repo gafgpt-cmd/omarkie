@@ -150,6 +150,25 @@ async function capture(page, name) {
 }
 const lecturePlayer = (page, t) => fold(page, t).getByRole("button", { name: t("Play lecture") })
   .or(fold(page, t).getByRole("button", { name: t("Pause lecture") }));
+async function stableLectureStops(page, t) {
+  const slider = page.getByRole("slider", { name: t("Fold level"), exact: true });
+  const centres = () => slider.locator(".fold-stop").evaluateAll(stops => stops.map(stop => {
+    const box = stop.getBoundingClientRect();
+    return box.left + box.width / 2;
+  }));
+  await slider.press("1");
+  await settle(page);
+  const full = await centres();
+  for (const [key, level] of [["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]]) {
+    await slider.focus();
+    await stop(page, key, level);
+    await settle(page);
+    await expect(lecturePlayer(page, t)).toBeVisible();
+    const shift = Math.max(...(await centres()).map((x, index) => Math.abs(x - full[index])));
+    assert.ok(shift <= 1, `lecture ${level}: Fold stops shifted ${shift.toFixed(2)} px from Full`);
+    console.log(`F06 lecture/${level}: stop centers shifted ${shift.toFixed(2)} px from Full`);
+  }
+}
 // The demo lecture as Topic cards, and at Key paused on its second paragraph with the follow-along mark.
 async function shots(app, page, t, language) {
   for (const width of [1440, 720]) {
@@ -162,6 +181,15 @@ async function shots(app, page, t, language) {
         topic.scrollTop = 0;
         topic.querySelector("[data-anchor][tabindex='0']")?.focus({ preventScroll: true });
       });
+      if (width === 720) {
+        const { pane, barTop, barBottom, status } = await page.evaluate(() => ({
+          pane: document.querySelector(".fold-topic").getBoundingClientRect().bottom,
+          barTop: document.querySelector(".fold-bar").getBoundingClientRect().top,
+          barBottom: document.querySelector(".fold-bar").getBoundingClientRect().bottom,
+          status: document.querySelector(".statusbar").getBoundingClientRect().top,
+        }));
+        assert.ok(pane <= barTop + 1 && barBottom <= status + 1, `compact Topic crosses the controls: pane ${pane}, bar ${barTop}–${barBottom}, status ${status}`);
+      }
       await capture(page, `lecture-cards-${language}-${name}-${width}`);
       await stop(page, "3", "key");
       await nextSeek(page);
@@ -287,6 +315,7 @@ try {
   await quickOpen(page, t, DEMO);
   await openFold(page, t);
   await expect(lecturePlayer(page, t)).toBeVisible();
+  await stableLectureStops(page, t);
   await shots(app, page, t, "en");
   assert.deepEqual(errors, []);
   const outside = requests.filter(url => /^(?:https?|wss?):/i.test(url));
@@ -302,6 +331,7 @@ try {
   await stop(page, "5", "topic");
   await expect(page.locator(".fold-topic-hint")).toContainText("Las líneas con hora reproducen la clase desde ese segundo");
   await expect(lecturePlayer(page, t)).toHaveAttribute("aria-label", /^Reproducir clase, 00:00$/);
+  await stableLectureStops(page, t);
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^(?:https?|wss?):/i.test(url)), []);
