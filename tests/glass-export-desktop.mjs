@@ -104,6 +104,16 @@ try {
   async function openNext(folder) {
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, folder);
   }
+  async function sharedCardsClearSource(shared) {
+    await expect.poll(() => shared.evaluateAll(cards => {
+      const blocks = [...document.querySelectorAll(".document-editor:not([hidden]) .rich-document > [data-cid]")]
+        .map(block => block.getBoundingClientRect());
+      return cards.every(card => {
+        const box = card.getBoundingClientRect();
+        return blocks.every(block => box.left >= block.right || box.right <= block.left || box.top >= block.bottom || box.bottom <= block.top);
+      });
+    }), { message: "Shared Glass cards must not cover the source text" }).toBe(true);
+  }
 
   await page.reload();
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -119,10 +129,15 @@ try {
   assert.equal(await shared.locator("input,textarea,[contenteditable='true']").count(), 0, "shared glass is read-only");
   const sharedText = await shared.first().innerText();
   assert.match(sharedText, /Shared · read-only/);
+  await sharedCardsClearSource(shared);
 
-  await openExport();
+  const exportDialog = await openExport();
+  const cheatsheetMode = exportDialog.getByRole("radio", { name: "Cheatsheet" });
+  const topEdges = async () => [(await exportDialog.boundingBox()).y, (await cheatsheetMode.boundingBox()).y];
+  const initialEdges = await topEdges();
   await expect(page.locator(".glass-export-order")).toHaveCount(0, { message: "order list only appears for cheatsheets" });
   await chooseMode(page.locator(".utility-dialog"), "Cheatsheet");
+  assert.deepEqual(await topEdges(), initialEdges, "GT-04: choosing a mode doesn't move the dialog or its radios");
   const orderList = page.locator(".glass-export-order li");
   await expect(orderList).toHaveCount(4);
   const titles = () => page.locator(".glass-export-order li > span:not(.glass-export-grip)").allInnerTexts();
@@ -136,6 +151,7 @@ try {
   await saveNext(cheatsheet);
   await page.locator(".utility-dialog").getByRole("button", { name: "Export", exact: true }).click();
   await expect(page.locator(".utility-dialog").getByRole("alert")).toContainText("Glass exported:");
+  assert.deepEqual(await topEdges(), initialEdges, "GT-04: export completion doesn't move the dialog or its radios");
   await expect.poll(async () => readFile(cheatsheet, "utf8").catch(() => "")).toContain("# practice — Cheatsheet");
   const sheet = await readFile(cheatsheet, "utf8");
   const orderInFile = [...sheet.matchAll(/^## \d+\. (.+)$/gm)].map(match => match[1].replace(/\[\^\d+\]$/, "").trim());
@@ -221,6 +237,7 @@ try {
     await learning(true);
     if ((await page.locator(".shared-glass-layer").count()) === 0) await display("Show shared glass", true);
     await expect(page.locator(".shared-glass-card").first()).toBeVisible();
+    await sharedCardsClearSource(shared);
     await shot(`shared-${theme}-${width}`);
     await openExport();
     await chooseMode(page.locator(".utility-dialog"), "Cheatsheet");
