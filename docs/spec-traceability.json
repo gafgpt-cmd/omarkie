@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "27e8c4b89a15962a891f2cd57d330fdc50a2577783fd734ad00b8a037065dbad"
+      "sha256": "965539bf05b4551631bd4247192d54afa2d24c91604d8ec9e283de6e9b1f3bc4"
     },
     {
       "id": "glass-anchors",
@@ -15679,7 +15679,7 @@
       ],
       "kind": "table-row",
       "text": "Density: one screen per chunk at 1440 px; prose ≤2 lines",
-      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Unmeasured · desktop** | G: item and word caps passed on 8/8 sheets. F: 14/14 reference sheets passed the two-Markdown-line rule. Neither measures wrapping or chunk height. Use [Estudio desktop](../tests/fold-estudio-desktop.mjs) plus per-chunk measurements at 1440×900. |",
+      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `node tests/fold-density-desktop.mjs`, Linux/Xvfb at 1440×900, 100%, EN/ES. 7/16 sheets and 12/36 chunk/layout pairs exceeded the usable 760–772 px. Prose exceeded two lines in 15/16 layouts (worst: four). No missing items, broken Wide card spans, or horizontal overflow. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [

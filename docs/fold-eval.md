@@ -18,8 +18,8 @@
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |
-| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Unmeasured · desktop** | G: item and word caps passed on 8/8 sheets. F: 14/14 reference sheets passed the two-Markdown-line rule. Neither measures wrapping or chunk height. Use [Estudio desktop](../tests/fold-estudio-desktop.mjs) plus per-chunk measurements at 1440×900. |
-| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |
+| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `node tests/fold-density-desktop.mjs`, Linux/Xvfb at 1440×900, 100%, EN/ES. 7/16 sheets and 12/36 chunk/layout pairs exceeded the usable 760–772 px. Prose exceeded two lines in 15/16 layouts (worst: four). No missing items, broken Wide card spans, or horizontal overflow. |
+| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; Doc spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |
 
 ## §9.6 · Cross-cutting checks
 
@@ -82,16 +82,16 @@ node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-
 - **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.
 - **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.
 - **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.
-- **Blind quality:** get the Claude ratings and reviewer spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.
+- **Blind quality:** get the Claude ratings and Doc spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.
 
-## Reviewer trial · results blank
+## Doc trial · results blank
 
 - [ ] Open copies of the three synthetic notes below. No real patient notes.
 - [ ] Randomize each Estudio/hand-made pair as A/B; keep provenance hidden. Ask Claude to rate both, then spot-check all three yourself before revealing A/B.
 - [ ] Score each sheet 1–5 for **scan speed** (find the decision fast), **discrimination** (tell look-alikes apart), **traps** (limits, negations, exceptions), **density** (no filler; easy to scan). Record scores and any missing or invented fact. Estudio target: ≥4/5 vs the hand-made sheet.
 - [ ] On desktop, scrub, mark a line, try Memory fold offline, undo, then reopen. Note any jump, missing mark, misleading AI label or source change.
 
-| Fixture | Claude A/B scores | Reviewer A/B scores | Missing/wrong facts or UI issues |
+| Fixture | Claude A/B scores | Doc A/B scores | Missing/wrong facts or UI issues |
 | --- | --- | --- | --- |
 | 01 · Ward guide (EN) | | | |
 | 03 · Hipertermia maligna (ES) | | | |
