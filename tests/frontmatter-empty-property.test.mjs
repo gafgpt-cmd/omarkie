@@ -41,3 +41,21 @@ test("a note whose type was left empty is made ready, not broken", () => {
   assert.deepEqual(block(ready), { values: { type: "Reference", title: "note", tags: [] }, body: "Body" });
   assert.equal(makeReady(ready, "note.md"), ready);
 });
+
+test("adding a property reuses a flow map's trailing comma without changing comments or nested values", () => {
+  for (const yaml of ["{kept: 1,}", "{kept: 1, # retain\n}", '{kept: [1, 2,], text: ",}",}']) {
+    const source = `---\n${yaml}\n---\n# Exact body  \r\n`;
+    const changed = setProperties(source, { target: 0 });
+    assert.deepEqual(block(changed), { values: { ...parse(yaml), target: 0 }, body: "# Exact body  \r\n" });
+    if (yaml.includes("# retain")) assert.ok(changed.includes("# retain"));
+    assert.equal(setProperties(changed, { target: 0 }), changed);
+  }
+});
+
+test("property insertion uses the frontmatter's EOL, not a different EOL in the body", () => {
+  for (const eol of ["\n", "\r", "\r\n"]) {
+    const body = "# Exact body\r\nmixed\nlast\r";
+    const source = `\uFEFF---${eol}type: Reference${eol}---${eol}${body}`;
+    assert.equal(setProperties(source, { title: "New" }), `\uFEFF---${eol}type: Reference${eol}"title": "New"${eol}---${eol}${body}`);
+  }
+});

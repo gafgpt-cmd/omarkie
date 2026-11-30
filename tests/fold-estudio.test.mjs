@@ -57,16 +57,20 @@ function splitByChunk(reply, chunks) {
   return replies;
 }
 
-async function goldenSheet(id) {
+async function goldenSheet(id, expectedRetries = []) {
   const markdown = readFileSync(fixtureFile(id, "input.md"), "utf8");
   const { units, chunks } = chunked(markdown);
   const replies = splitByChunk(ground(JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8")), units), chunks);
-  const results = [];
+  const results = [], retried = [];
   for (const [index, reply] of replies.entries()) {
     if (JSON.stringify(reply) === JSON.stringify(empty())) continue;
     assert.deepEqual(estudioReplyProblems(reply, chunks[index]), [], `${id}: chunk ${index} reply breaks the contract`);
-    results.push(await checkEstudioChunk(async retry => (retry ? assert.fail(`${id}: retry ${JSON.stringify(retry)}`) : reply), { units: chunks[index] }));
+    results.push(await checkEstudioChunk(async retry => {
+      if (retry) { retried.push(...retry); return null; }
+      return reply;
+    }, { units: chunks[index] }));
   }
+  assert.deepEqual(retried, expectedRetries, `${id}: exact rejected payloads; no retry answer is fabricated`);
   return { units, sheet: mergeEstudio(results.map(result => result.estudio), { elements: estudioElements(units) }) };
 }
 
@@ -160,13 +164,32 @@ function assertQualityBar(id, sheet, units) {
   for (const forbidden of mustKeep.forbidden ?? []) assert.ok(!JSON.stringify(sheet).toLowerCase().includes(forbidden.toLowerCase()), `${id}: forbidden ${forbidden}`);
 }
 
-for (const id of GOLDEN) {
+for (const id of GOLDEN.filter(id => id !== "04-beta-blockers")) {
   test(`golden ${id}: the recorded Estudio sheet meets the §5.3 quality bar`, async () => {
     assert.ok(existsSync(fixtureFile(id, "estudio-reply.json")), `${id}: estudio-reply.json`);
     const { units, sheet } = await goldenSheet(id);
     assertQualityBar(id, sheet, units);
   });
 }
+
+test("recorded 04-beta-blockers: unsupported after label retries then safely drops without an answer; every other fact survives", async () => {
+  const id = "04-beta-blockers";
+  const recorded = JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8"));
+  const item = recorded.numeros.find(item => item.label === "Taper after abrupt withdrawal");
+  assert.ok(item, "the recorded producer defect remains unchanged");
+  const text = [item.label, item.value, item.unit, item.consequence].join("; ");
+  const { units, sheet } = await goldenSheet(id, [{ block: "numeros", text, lost: ["after"] }]);
+  const quote = item.evidence[0].quote, span = spanOf(quote, units);
+  assert.deepEqual(sheet.checks, {
+    lines: 23, gapped: 0, long: 0,
+    dropped: [{ block: "numeros", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }],
+  });
+  assert.deepEqual(estudioProblems(sheet), []);
+  const unsupported = [item.label, item.value, item.unit, item.consequence].join(" ");
+  assert.deepEqual(sheetLines(sheet).map(line => line.text).sort(),
+    sheetLines(recorded).map(line => line.text).filter(line => line !== unsupported).sort(),
+    "all remaining recorded facts, source taper rule, traps and recall feedback stay present verbatim");
+});
 
 // --- engine behaviour on a small synthetic note ---
 

@@ -741,3 +741,16 @@ describe("Omarkie levels, Unicode words, frontmatter, and … more accounting", 
     }
   });
 });
+
+test("flow-map frontmatter stays metadata at local stops, including empty and multiline maps", () => {
+  for (const yaml of ["{}", "{title: Private metadata, count: 123,}", "{\n title: Private metadata,\n tags: [hidden],\n}"]) {
+    const source = `---\n# Metadata\n${yaml}\n---\nKeep this clinical sentence. Reassess later.`;
+    assert.equal(blocks(source)[0].kind, "frontmatter");
+    assert.equal(fold(source, "topic").text, "Keep this clinical sentence. …");
+    assert.equal(words(source), 6);
+    assert.equal(fold(source, "full").text, source);
+  }
+  const malformed = "---\n{title: broken\n---\nBody.";
+  assert.equal(blocks(malformed)[0].kind, "rule");
+  assert.ok(fold(malformed, "topic").text.includes("{title: broken"));
+});
