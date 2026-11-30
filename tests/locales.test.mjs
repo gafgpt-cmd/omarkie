@@ -40,7 +40,25 @@ const pluralBase = form => form.replace(/_(zero|one|two|few|many|other)$/, "");
 // Agent prompts stay English on purpose; the agent answers in the note's language.
 const agentPrompt = /Answer with JSON:/;
 
-test("every UI string the i18next extractor finds has a complete translation in each language", async () => {
+// Every defect in one list: an early CI run names all of them, not just the first.
+function catalogueDefects(results, extra) {
+  const defects = [];
+  for (const { locale, newTranslations, existingTranslations: catalogue } of results) {
+    for (const form of new Set([...Object.keys(newTranslations), ...extra])) {
+      // Chinese source keys are the zh text; only English-keyed strings need a zh entry.
+      if (locale === "zh" && cjk.test(form)) continue;
+      const value = catalogue[form];
+      if (typeof value !== "string") { defects.push(`${locale}: missing ${form}`); continue; }
+      if (placeholders(value) !== placeholders(form)) defects.push(`${locale}: placeholders differ for ${form}`);
+      if (locale !== "zh" && cjk.test(value.replace("中文", ""))) defects.push(`${locale}: Chinese left in ${form}`);
+      if (locale !== "en" && /[a-z]+ [a-z]+/i.test(form) && !agentPrompt.test(form) && value === pluralBase(form)) defects.push(`${locale}: English left in ${form}`);
+    }
+    if (locale === "ro" && /[şţŞŢ]/.test(JSON.stringify(catalogue))) defects.push("Romanian must use comma-below ș ț");
+  }
+  return defects;
+}
+
+test("every UI string the i18next extractor finds has a complete translation in each language", async t => {
   const errors = [], { allKeys, objectKeys } = await findKeys(config, quiet, errors);
   assert.deepEqual(errors, []);
   assert.ok(allKeys.size > 500);
@@ -48,21 +66,28 @@ test("every UI string the i18next extractor finds has a complete translation in 
   const results = await getTranslations(allKeys, objectKeys, config, { logger: quiet }), extra = await dynamicKeys();
   assert.deepEqual(results.map(result => result.locale).sort(), [...languages].sort());
   assert.ok(extra.size > bundledPlugins.length);
-  for (const { locale, newTranslations, existingTranslations: catalogue } of results) {
-    for (const form of new Set([...Object.keys(newTranslations), ...extra])) {
-      // Chinese source keys are the zh text; only English-keyed strings need a zh entry.
-      if (locale === "zh" && cjk.test(form)) continue;
-      const value = catalogue[form];
-      assert.equal(typeof value, "string", `${locale}: missing ${form}`);
-      assert.equal(placeholders(value), placeholders(form), `${locale}: placeholders differ for ${form}`);
-      if (locale !== "zh") assert.doesNotMatch(value.replace("中文", ""), cjk, `${locale}: Chinese left in ${form}`);
-      if (locale !== "en" && /[a-z]+ [a-z]+/i.test(form) && !agentPrompt.test(form)) assert.notEqual(value, pluralBase(form), `${locale}: English left in ${form}`);
-    }
-    if (locale === "ro") assert.doesNotMatch(JSON.stringify(catalogue), /[şţŞŢ]/, "Romanian must use comma-below ș ț");
-  }
+  assert.deepEqual(catalogueDefects(results, extra), []);
   const forms = locale => Object.keys(results.find(result => result.locale === locale).newTranslations).filter(key => key.startsWith("{{count}} 词_")).sort();
   assert.deepEqual(forms("ro"), ["{{count}} 词_few", "{{count}} 词_one", "{{count}} 词_other"]);
   assert.deepEqual(forms("es"), ["{{count}} 词_many", "{{count}} 词_one", "{{count}} 词_other"]);
+
+  // The same contract on a damaged copy of one catalogue: each defect class is named.
+  const damaged = (locale, change) => {
+    const copy = results.map(result => result.locale === locale ? { ...result, existingTranslations: { ...result.existingTranslations } } : result);
+    change(copy.find(result => result.locale === locale).existingTranslations);
+    return catalogueDefects(copy, extra);
+  };
+  await t.test("a missing plural form fails", () => {
+    assert.deepEqual(damaged("es", catalogue => { delete catalogue["{{count}} 词_many"]; }), ["es: missing {{count}} 词_many"]);
+  });
+  await t.test("a missing or extra placeholder fails", () => {
+    assert.deepEqual(damaged("ca", catalogue => { catalogue["{{count}} 词_one"] = catalogue["{{count}} 词_one"].replace("{{count}}", "1"); }), ["ca: placeholders differ for {{count}} 词_one"]);
+    assert.deepEqual(damaged("en", catalogue => { catalogue["{{count}} 词_one"] += " {{total}}"; }), ["en: placeholders differ for {{count}} 词_one"]);
+  });
+  await t.test("a bundled plugin without a catalogue entry fails", () => {
+    const [{ name }] = bundledPlugins;
+    assert.deepEqual(damaged("ro", catalogue => { delete catalogue[name]; }), [`ro: missing ${name}`]);
+  });
 });
 
 test("translator falls back to English, then to the source text", () => {

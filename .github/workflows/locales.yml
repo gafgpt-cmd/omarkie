@@ -1,0 +1,37 @@
+name: Locales
+
+# Early verdict on the translation contract (missing plural form, placeholder drift, plugin names):
+# about a minute, only on pull requests that touch a catalogue or a t() call site.
+# CI still runs the same contract inside `npm test`; its `checks` job stays the required check.
+on:
+  pull_request:
+    paths:
+      - src/**
+      - shared/locales/**
+      - shared/*.mjs
+      - shared/commands.json
+      - electron/*.mjs
+      - tests/locales.test.mjs
+      - tests/setup-language.mjs
+      - scripts/locales.mjs
+      - package.json
+      - package-lock.json
+      - .github/workflows/locales.yml
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:locales

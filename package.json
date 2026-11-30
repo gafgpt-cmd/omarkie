@@ -14,6 +14,7 @@
     "omarkie-axi": "node scripts/run-omarkie-axi.mjs",
     "pretest": "node scripts/locales.mjs",
     "test": "node --import ./tests/setup-language.mjs --test tests/*.test.mjs",
+    "test:locales": "node scripts/locales.mjs && node --import ./tests/setup-language.mjs --test tests/locales.test.mjs",
     "test:desktop": "node tests/desktop.mjs",
     "test:document-workflows": "node tests/document-workflows-desktop.mjs && node tests/bibliography-desktop.mjs",
     "test:browser": "node tests/browser-startup.mjs && node tests/companion-browser.mjs",
