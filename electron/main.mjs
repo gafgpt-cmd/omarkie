@@ -947,10 +947,29 @@ const handlers = {
     }
     const began = performance.now();
     debugLog("save received");
+    const vault = store.folder;
+    const { path: previousPath, savedContent: previousContent, diskHash: previousHash } = store.require(id);
+    const preferencesAtSave = readPreferences();
     try {
       const saved = await store.save(id, text, destination, force, options);
       debugLog("save done", elapsed(began));
       readiness.update({ saves: readinessState.saves + 1 });
+      if (vault && vault === store.folder && previousHash && saved.path === previousPath &&
+          saved.savedContent !== previousContent && saved.diskHash !== previousHash) {
+        const relative = path.relative(vault, saved.path);
+        if (relative && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+          const note = relative.split(path.sep).join("/");
+          void (async () => {
+            const routeKey = JSON.parse(preferencesAtSave ?? "null")?.foldAutoRefold?.[JSON.stringify([vault, note])];
+            if (typeof routeKey !== "string") return;
+            await glassQueue;
+            const isCurrent = () => store.folder === vault && glassRuntime.root === vault;
+            if (!isCurrent()) return;
+            const fold = await foldHost();
+            if (isCurrent()) await fold.refreshAfterSave({ vault, note, diskHash: saved.diskHash, routeKey, isCurrent });
+          })().catch(error => debugLog("automatic Fold skipped", error?.code ?? ""));
+        }
+      }
       return saved;
     } catch (error) {
       debugLog("save failed", elapsed(began), error.code || "");

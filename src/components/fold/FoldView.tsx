@@ -30,6 +30,7 @@ import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type Ed
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
 import { FoldGrowth, type GrowthScrub, type GrowthView } from "./FoldGrowth";
+import { FoldLadder, ModelText, projectLadder, TopicModelLines } from "./FoldLadder";
 import { FoldPatient } from "./FoldPatient";
 import { FoldRecall } from "./FoldRecall";
 import type { FoldGrowth as GrowthData, FoldMark, FoldMarks } from "./fold-marks";
@@ -41,6 +42,7 @@ import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rail
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
 import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./stops";
 import { useEstudio } from "./useEstudio";
+import type { LadderState } from "./useLadder";
 import "./fold.css";
 
 const WHEEL_STEP = 60;
@@ -72,7 +74,7 @@ type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -106,6 +108,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   editions?: EditionSources;
   recallJudge?: LiveTutor["send"];
   openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
+  ladderModel: LadderState;
 }) {
   const feed = useSyncExternalStore(marks.subscribe, marks.get);
   const units = useMemo(() => extractUnits(content), [content]), flags = useMemo(() => redFlags(units), [units]);
@@ -123,6 +126,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
+  const modelState = ladderModel.offline ? null : ladderModel.state;
+  const failedUnits = ladderModel.run?.failedUnits;
+  const modelLines = useMemo(() => projectLadder(modelState, units, failedUnits), [modelState, units, failedUnits]);
   // Tu pliegue: ⚡ weak spots, doubts and unread sections, ranked here at render from local stores only.
   const personal = usePersonal({ note, memory, content, units: ladder.units, topic, feed });
   const signals = personal.spots.length + personal.doubts.length > 0;
@@ -1016,14 +1022,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else handled = false;
     if (handled) { event.preventDefault(); event.stopPropagation(); }
   }}>
-    {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
+    {topicShown && <TopicModelLines.Provider value={modelLines}><FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
       reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread}
       out={topicOut.map(mark => mark.id)} showOut={() => {
         const glass = rails.current; if (!glass) return;
         const located = topicOut.filter(mark => glass.unitOf(mark) >= 0);
         if (located.length) { focusAfter.current = located[0]; pick(glass.reach(located, index)); }
         if (located.length < topicOut.length) setTray(true);
-      }} />}
+      }} /></TopicModelLines.Provider>}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
       note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={(line, y, resume) => {
         const time = sourceTime(line);
@@ -1048,6 +1054,10 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         if (chip && article.current?.contains(chip)) railAction(chip); else setDeck(null);
       }}>
       <article ref={article} className="rich-document fold-document" tabIndex={0} aria-label={t("Fold view")} data-marks={shown.length ? "" : undefined} />
+      {!edition && !cut && !moment && (stop === "key" || stop === "takeaway") && modelLines.size > 0 && engine.current?.units.flatMap(unit => {
+        const model = modelLines.get(unit.unit.elementId);
+        return model && unit.root.isConnected ? [createPortal(<ModelText model={model} stop={stop} />, unit.root, unit.unit.elementId)] : [];
+      })}
       {grip && grip.unit.root.isConnected && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
         onDragStart={event => dragStart(event, grip.unit)} onClick={() => openMenu(grip.unit.root, payloadOf(grip.unit))}><GripVertical size={14} aria-hidden="true" /></button>}
@@ -1117,7 +1127,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }}>
-      {growth && <FoldGrowth growth={moment ?? growth as Exclude<GrowthView, GrowthScrub>} counts={growthCounts(shown)} seek={seekGrowth} play={playGrowth} close={closeGrowth} />}
+      {growth ? <FoldGrowth growth={moment ?? growth as Exclude<GrowthView, GrowthScrub>} counts={growthCounts(shown)} seek={seekGrowth} play={playGrowth} close={closeGrowth} />
+        : !edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
+        (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined}
     </FoldBar>
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}

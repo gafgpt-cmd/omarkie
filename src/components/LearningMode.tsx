@@ -28,6 +28,8 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
+import { FoldLadder } from "./fold/FoldLadder";
+import type { LadderState } from "./fold/useLadder";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
@@ -82,7 +84,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   openStudySource(card: SrsCard): Promise<void>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null> }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
   openBoard?(clips?: CanvasNode[]): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -750,10 +752,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   for (const [sheet, count] of counts) { const layer = studySheetLayer(sheet); studyCounts[layer] = (studyCounts[layer] ?? 0) + count; }
   const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
   const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
-  const foldLabel = fold.stop === null ? t("Too short to fold") : stopLabel(fold.stop);
-  const studying = fold.open && fold.stop === "estudio";
+  const shownStop = fold.open ? fold.stop : fold.nextStop;
+  const foldLabel = shownStop === null ? t("Too short to fold") : stopLabel(shownStop);
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
-    aria-label={`${t("Fold view")}: ${foldLabel}`}>{foldLabel}{fold.stop && fold.stop !== "estudio" && <><small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></>}</button>;
+    aria-label={`${t("Fold view")}: ${foldLabel}`}>{foldLabel}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
@@ -789,10 +791,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
       {baseLayer}{previewButton}{cleanButton}
-      <section className="fold-rail" data-estudio={studying || undefined} aria-label={t("Fold", { context: "rail" })}>
+      <section className="study-fold-rail" aria-label={t("Fold", { context: "rail" })}>
         <h3 className="study-sheet-heading">{t("Fold", { context: "rail" })}</h3>
         {foldButton}
-        <p className="fold-hint">{t("Local fold · model lines when you choose")}</p>
+        {fold.stop && <FoldLadder ladder={fold.ladder} rail />}
       </section>
       <h3 className="study-sheet-heading">{t("Study sheets")}</h3>
       {saved ? <><ul>{sheetButtons}</ul>{tools}{understanding}

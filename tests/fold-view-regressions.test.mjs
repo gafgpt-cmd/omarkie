@@ -86,6 +86,7 @@ test("Why this line? answers for the stop the reader just moved to, not the one 
     id: "doc-1", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
     stop, setStop(next) { stop = next; }, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+    ladderModel: { offline: false, state: null, run: null, error: null },
   })));
   const reason = (key, level) => t(key, { level: t(level) });
   const KEY = "{{level}} keeps the first sentence of each paragraph.", BRIEF = "{{level}} keeps the first two sentences of each paragraph.";
@@ -161,6 +162,7 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
     id: "topic-marks", title: "Note", name: "Note.md", memory: "topic-marks", content, savedContent: content, saved: true,
     stop, setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+    ladderModel: { offline: false, state: null, run: null, error: null },
   })));
   try {
     await render("topic");
@@ -468,7 +470,8 @@ test("unavailable key6 explains why and a magnet deck closes when focus leaves i
   try {
     await act(async () => root.render(createElement(FoldView, { id: "deck-note", title: "Note", name: "Note.md", memory: "Note.md", content, savedContent: content, saved: true,
       stop: "full", setStop() {}, reportTooShort() {}, close() {}, leave() {}, reveal() {}, start: { line: 1 }, marks,
-      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null })));
+      note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+      ladderModel: { offline: false, state: null, run: null, error: null } })));
     const view = document.querySelector(".fold-view"), reason = t("Save the note to write a study sheet");
     assert.equal(view.querySelector(".fold-recall-toggle").textContent, t("Recall"));
     assert.equal([...view.querySelectorAll("button")].find(button => button.getAttribute("aria-label") === t("Patient handout")).textContent, t("Handout"));

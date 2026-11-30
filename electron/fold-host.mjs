@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { answerSources, foldLineAnswer, groundAskReply, lostPayload } from "../shared/fold-ask.mjs";
-import { foldRoute } from "../shared/fold-route.mjs";
+import { foldAutoRouteKey, foldRoute, foldRouteKey } from "../shared/fold-route.mjs";
 import { SLOTS } from "../shared/fold-format.mjs";
 import { properties } from "../shared/frontmatter.mjs";
 import { languages } from "../shared/languages.mjs";
@@ -17,12 +17,14 @@ import { FoldService } from "./fold-service.mjs";
 import { readGlassSettings } from "./glass-state.mjs";
 import { t } from "./i18n.mjs";
 import { requestFoldPayload } from "./payload.mjs";
+import { decodeText } from "./store.mjs";
 
 const codes = new Set(languages.map(([code]) => code));
 const noteIdPattern = /^[a-z0-9]{4,32}$/;
 const askIdPattern = /^[A-Za-z0-9-]{1,64}$/;
 const ASK_STOPS = ["full", "brief", "key", "takeaway", "topic"];
 const fail = (message, code) => Object.assign(new Error(message), { code });
+const sourceHashOf = markdown => createHash("sha256").update(markdown).digest("hex");
 
 /** The user-facing reason a slot cannot fold now. */
 export function foldRouteMessage(route) {
@@ -62,50 +64,71 @@ export class FoldHost {
     this.service.on("progress", event => send(event));
   }
 
-  async #note(note, create) {
+  async #note(note, create, expectedHash) {
     const glass = this.glass();
     if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const { note: name, file } = await glass.validateNote(note);
-    const markdown = await readFile(file, "utf8");
+    const bytes = await readFile(file);
+    const sourceHash = sourceHashOf(bytes);
+    if (expectedHash !== undefined && sourceHash !== expectedHash) throw fail(t("Source changed"), "FOLD_SOURCE_CHANGED");
+    const { content: markdown } = decodeText(bytes);
     if (!glass.initialized && (create || await glass.existingStore())) await glass.initialize();
     const known = glass.initialized ? (create ? await glass.identify(name) : glass.notesByPath.get(name)) : null;
-    return { glass, markdown, noteId: known?.id ?? null, title: known?.title ?? name };
+    return { glass, markdown, sourceHash, noteId: known?.id ?? null, title: known?.title ?? name };
   }
 
   async #route(glass, slot) {
     if (!SLOTS.includes(slot)) throw fail(t("Unknown fold slot."), "VALIDATION_ERROR");
     const { neverOnline } = await readGlassSettings(glass.root, { appData: this.appData });
-    return foldRoute({ slot, preferences: this.preferences(), neverOnline });
+    return { ...foldRoute({ slot, preferences: this.preferences(), neverOnline }), neverOnline };
   }
 
   /** `fold:get {note, slot?}`: cached fold, chunk states and the slot's route. */
   async get(request) {
-    const { glass, markdown, noteId, title } = await this.#note(request?.note, false);
+    const { glass, markdown, sourceHash, noteId, title } = await this.#note(request?.note, false);
     const slot = request?.slot ?? "ladder";
     const route = await this.#route(glass, slot);
+    if (this.glass() !== glass || (request?.vault !== undefined && request.vault !== glass.root))
+      throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
     const cached = await this.service.get({ noteId, title, markdown, slot });
-    return { ...cached, route: routeView(route), ...(slot === "estudio" ? {
+    return { ...cached, sourceHash, route: routeView(route), ...(slot === "estudio" ? {
       sheetRevision: sheetRevision(cached, markdown), verificationUnavailable: verificationRoute(route),
     } : {}) };
   }
 
   /** `fold:run {note, slot, sections?, visible?, outLang?}`: starts a run; chunks stream as `fold:progress`. */
-  async run(request) {
+  async run(request, { automatic = false, isCurrent } = {}) {
     const slot = request?.slot ?? "ladder";
     if (!SLOTS.includes(slot)) throw fail(t("Unknown fold slot."), "VALIDATION_ERROR");
     const sections = request?.sections ?? null, visible = request?.visible ?? null;
+    const { chunkIndexes = null, sourceHash, vault, routeKey } = request ?? {};
+    if (sourceHash !== undefined && (typeof sourceHash !== "string" || !/^[a-f0-9]{64}$/.test(sourceHash))) throw fail("Invalid fold source.", "VALIDATION_ERROR");
+    if (chunkIndexes !== null && (slot !== "ladder" || !sourceHash || !Array.isArray(chunkIndexes) ||
+      !chunkIndexes.length || !chunkIndexes.every(index => Number.isSafeInteger(index) && index >= 0))) throw fail("Invalid fold chunks.", "VALIDATION_ERROR");
     if (sections !== null && (!Array.isArray(sections) || sections.length > 1000 || !sections.every(id => typeof id === "string" && id.length <= 64))) throw fail("Invalid fold sections.", "VALIDATION_ERROR");
     if (visible !== null && (typeof visible !== "string" || visible.length > 64)) throw fail("Invalid visible chunk.", "VALIDATION_ERROR");
     if (request?.outLang !== undefined && !codes.has(request.outLang)) throw fail("Invalid fold language.", "VALIDATION_ERROR");
     // The route is decided before the note is touched: a refused route reads nothing and sends nothing.
     const glass = this.glass();
-    if (!glass) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
+    if (!glass || (vault !== undefined && vault !== glass.root)) throw fail(t("Open a note folder before folding."), "FOLD_NO_STORE");
+    const checkRoute = route => {
+      if (!route.ready) throw Object.assign(fail(foldRouteMessage(route), route.code), { route: routeView(route) });
+      if (routeKey !== undefined && routeKey !== foldRouteKey(route)) throw fail(t("Model route"), "FOLD_ROUTE_CHANGED");
+    };
+    const stillAllowed = route => !route.neverOnline && routeKey === foldAutoRouteKey(route) &&
+      this.preferences()?.foldAutoRefold?.[JSON.stringify([vault, request.note])] === routeKey && (!isCurrent || isCurrent());
+    const initialRoute = await this.#route(glass, slot);
+    if (automatic && !stillAllowed(initialRoute)) return;
+    if (!automatic) checkRoute(initialRoute);
+    const { glass: current, markdown, noteId, title } = await this.#note(request.note, true, sourceHash);
     const route = await this.#route(glass, slot);
-    if (!route.ready) throw Object.assign(fail(foldRouteMessage(route), route.code), { route: routeView(route) });
-    const { markdown, noteId, title } = await this.#note(request.note, true);
+    if (automatic && (!stillAllowed(route) || this.glass() !== glass)) return;
+    if (!automatic) checkRoute(route);
+    if (current !== glass || this.glass() !== glass)
+      throw fail(t("Source changed"), "FOLD_SOURCE_CHANGED");
     const outLang = request.outLang ?? noteLanguage(markdown) ?? this.language();
     const { runId, done } = this.service.run({ noteId, title, markdown, slot, route: route.route, agent: route.agent, model: route.model, outLang,
-      sections, visible, connection: route.connection ?? null });
+      sections, chunkIndexes, visible, connection: route.connection ?? null });
     done.catch(error => this.send({ runId, noteId, slot, phase: "error", error: { message: error?.message ?? String(error), code: error?.code ?? "FOLD_FAILED" } }));
     return { runId, noteId, outLang, route: routeView(route) };
   }
@@ -116,6 +139,16 @@ export class FoldHost {
     const slot = request?.slot ?? null;
     if (slot !== null && !SLOTS.includes(slot)) throw fail(t("Unknown fold slot."), "VALIDATION_ERROR");
     return { cancelled: this.service.cancel({ noteId: request.noteId, slot }) };
+  }
+
+  async refreshAfterSave({ vault, note, diskHash, routeKey, isCurrent }) {
+    const key = JSON.stringify([vault, note]);
+    if (isCurrent?.() === false || this.glass()?.root !== vault || !routeKey || this.preferences()?.foldAutoRefold?.[key] !== routeKey) return;
+    const snapshot = await this.get({ vault, note, slot: "ladder" });
+    if (snapshot.sourceHash !== diskHash || !snapshot.stale || !snapshot.route.ready) return;
+    const chunkIndexes = snapshot.chunks.filter(chunk => chunk.state === "stale").map(chunk => chunk.index);
+    if (!chunkIndexes.length) return;
+    return this.run({ vault, note, slot: "ladder", chunkIndexes, sourceHash: diskHash, routeKey }, { automatic: true, isCurrent });
   }
 
   /**

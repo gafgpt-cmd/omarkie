@@ -32,6 +32,12 @@
 .fold-topic .fold-source { text-decoration: underline 1px color-mix(in srgb, var(--accent) 33%, transparent); text-underline-offset: 0.22em; }
 .fold-document .fold-off { display: none !important; }
 .fold-variant > :first-child { margin-top: 0; }
+.fold-model-line { border-inline-start: 2px solid var(--accent); margin-block: .5em; padding-inline-start: .55em; }
+.fold-model-line[data-stale] { border-inline-start-style: dashed; }
+.fold-model-line small, .fold-ladder-destination, .fold-ladder-summary small { color: var(--muted); }
+.fold-ladder-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35em .65em; min-inline-size: 0; overflow-wrap: anywhere; }
+.fold-ladder-summary { display: flex; flex-wrap: wrap; gap: .25em .55em; }
+.fold-ladder-controls button { border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
 /* A unit opened from a Topic card flashes once, so the eye finds where it landed. */
 .fold-unit.fold-landed { animation: fold-landed 1.2s ease-out; }
 @keyframes fold-landed { from { background: color-mix(in srgb, var(--accent) 18%, transparent); } to { background: transparent; } }

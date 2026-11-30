@@ -98,7 +98,7 @@ export class FoldService extends EventEmitter {
    * stay) and starts once the first has settled, so the note record never goes back to an older note version.
    * `connection` reaches the runner with each chunk (the route's endpoint); it is never written to the cache.
    */
-  run({ noteId, title, markdown, slot = "ladder", route, agent, model, outLang, pins = [], sections = null, visible = null, connection = null }) {
+  run({ noteId, title, markdown, slot = "ladder", route, agent, model, outLang, pins = [], sections = null, chunkIndexes = null, visible = null, connection = null }) {
     if (!noteIdPattern.test(String(noteId))) throw new TypeError("Invalid fold note id.");
     if (!SLOTS.includes(slot)) throw new TypeError("Invalid fold slot.");
     const meta = { slot, route, ...(route === "agent" ? { agent } : {}), model, ...this.runner.versions(slot), outLang, created: this.now().toISOString() };
@@ -108,8 +108,9 @@ export class FoldService extends EventEmitter {
     const key = runKey(slot, noteId);
     const runId = `${noteId}-${++this.runs}`;
     const controller = new AbortController();
+    const store = this.storeDir();
     const prior = this.tails.get(key) ?? Promise.resolve();
-    const done = prior.then(() => this.#execute({ runId, noteId, title, markdown, meta, pins, sections, visible, connection, signal: controller.signal }))
+    const done = prior.then(() => this.#execute({ runId, noteId, title, markdown, meta, pins, sections, chunkIndexes, visible, connection, store, signal: controller.signal }))
       .finally(() => { if (this.active.get(key)?.runId === runId) this.active.delete(key); });
     const tail = done.catch(() => {});
     this.tails.set(key, tail);
@@ -137,22 +138,24 @@ export class FoldService extends EventEmitter {
     await Promise.allSettled([...this.tails.values()]);
   }
 
-  async #execute({ runId, noteId, title, markdown, meta, pins, sections, visible, connection, signal }) {
+  async #execute({ runId, noteId, title, markdown, meta, pins, sections, chunkIndexes, visible, connection, store, signal }) {
     const { slot } = meta;
     const ladder = slot === "ladder" ? foldDocumentLadder(markdown) : null;
     const allUnits = ladder ? ladder.units : extractUnits(markdown);
     const units = new Map(allUnits.map(unit => [unit.elementId, unit]));
     const stops = ladder ? new Map(ladder.byUnit.map(entry => [entry.unit.elementId, entry.stops])) : null;
     const chunks = planChunks(allUnits, meta, pins);
-    const store = this.storeDir();
+    if (chunkIndexes?.some(index => !chunks[index]))
+      throw Object.assign(new Error("Invalid fold chunks."), { code: "VALIDATION_ERROR" });
     const dir = await existingFoldFolder(store, noteId) ?? path.join(store, "folds", glassFileName(title || "note", noteId).slice(0, -".jsonl".length));
     await mkdir(path.join(dir, FILES[slot].chunks), { recursive: true, mode: 0o700 });
     const found = await readFold(path.join(dir, FILES[slot].record));
     const previous = found?.meta.slot === slot ? found : null;
     const records = await readChunkRecords(dir, chunks, meta);
     const wanted = Array.isArray(sections) ? new Set(sections) : null;
-    const inWanted = chunk => !wanted || chunk.unitIds.some(id => wanted.has(units.get(id).sectionId));
-    const queue = queueOrder(chunks.filter(chunk => !records.has(chunk.key) && inWanted(chunk)), visible);
+    const wantedChunks = chunkIndexes && new Set(chunkIndexes);
+    const queue = queueOrder(chunks.filter(chunk => !records.has(chunk.key) &&
+      (!wantedChunks || wantedChunks.has(chunk.index)) && (!wanted || chunk.unitIds.some(id => wanted.has(units.get(id).sectionId)))), visible);
     const tally = { calls: 0, ms: 0, written: 0, errors: 0 };
     const emit = event => this.emit("progress", { runId, noteId, slot, ...event });
     const assemble = slot === "estudio" ? assembleEstudio : assembleFold;
@@ -324,7 +327,20 @@ export async function readCachedFold({ storeDir, noteId, slot, units, versions, 
   const chunks = planChunks(units, meta, pins);
   const records = await readChunkRecords(dir, chunks, meta);
   const fold = (slot === "estudio" ? assembleEstudio : assembleFold)(meta, units, chunks, records, previous);
-  const states = chunks.map(chunk => summary(chunk, records.has(chunk.key) ? "written" : "stale"));
+  const acceptedIds = new Set([...previous.written, ...previous.sections].map(entry => entry.elementId));
+  const writtenSections = new Set();
+  let section = null;
+  for (const unit of previous.units) {
+    if (unit.kind === "heading") section = unit.elementId;
+    if (acceptedIds.has(unit.elementId)) writtenSections.add(section);
+  }
+  const previousHashes = new Map(previous.units.map(unit => [unit.elementId, unit.hash]));
+  const byId = new Map(units.map(unit => [unit.elementId, unit]));
+  const states = chunks.map(chunk => {
+    const changed = chunk.unitIds.some(id => previousHashes.get(id) !== byId.get(id).hash);
+    const wasWritten = chunk.unitIds.some(id => acceptedIds.has(id) || (changed && writtenSections.has(byId.get(id).sectionId)));
+    return summary(chunk, records.has(chunk.key) ? "written" : slot === "estudio" || wasWritten ? "stale" : "local");
+  });
   return { noteId, slot, fold, chunks: states, stale: states.filter(chunk => chunk.state === "stale").length };
 }
 

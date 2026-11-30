@@ -1,7 +1,8 @@
 import { language } from "./i18n.ts";
 import { backgroundDefaults } from "./background.ts";
 import { defaultFonts, fontIds, type FontPreferences } from "./fonts.ts";
-import { defaultFoldSlots, foldSlotsFrom, type FoldSlots } from "../shared/fold-route.mjs";
+import { defaultFoldSlots, foldAutoRouteKey, foldRoute, foldSlotsFrom, type FoldSlots } from "../shared/fold-route.mjs";
+import { LEVEL_IDS, type LevelId } from "../shared/fold-format.mjs";
 import { smartStyles, type SmartStyle } from "./editor/smartPunctuation.ts";
 export const standaloneImageScales = [1, 1.5, 2] as const;
 export interface Preferences extends FontPreferences {
@@ -14,6 +15,8 @@ export interface Preferences extends FontPreferences {
   payloadAllowedOrigins: string[]; payloadModernLimit: boolean;
   /** Fold model route per slot; local by default (no model call). */
   foldSlots: FoldSlots;
+  foldDefaultStop: LevelId;
+  foldAutoRefold: Record<string, string>;
   lineHeight: number; editorColumns: number; sourceLineNumbers: boolean; codeLineNumbers: boolean;
   fontSize: number; tabSize: number; spellcheck: boolean; spellcheckLanguages: string[]; autoPair: boolean;
   grammarEnabled?: boolean; grammarUrl?: string; grammarOrigin?: string;
@@ -26,11 +29,13 @@ export interface Preferences extends FontPreferences {
 }
 export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, boardEnabled: false, smartPunctuation: "off",
   standaloneImageScale: 2,
-  payloadEnabled: false, payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false, foldSlots: defaultFoldSlots() };
+  payloadEnabled: false, payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
+  foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
 export function loadPreferences(): Preferences {
   try {
     const saved = JSON.parse(globalThis.window?.desktop?.loadPreferences?.() ?? localStorage.getItem("omarkie-preferences") ?? "{}");
     const next = { ...defaultPreferences, foldSlots: foldSlotsFrom(saved.foldSlots) };
+    next.foldDefaultStop = LEVEL_IDS.find(stop => stop === saved.foldDefaultStop) ?? next.foldDefaultStop;
     if (Number.isFinite(saved.backgroundOpacity)) next.backgroundOpacity = Math.max(0,Math.min(100,saved.backgroundOpacity));
     if (Number.isFinite(saved.backgroundBlur)) next.backgroundBlur = Math.max(0,Math.min(30,saved.backgroundBlur));
     if (["center","top","bottom","left","right"].includes(saved.backgroundPosition)) next.backgroundPosition = saved.backgroundPosition;
@@ -42,6 +47,10 @@ export function loadPreferences(): Preferences {
     if (typeof saved.payloadBaseUrl === "string" && saved.payloadBaseUrl.length <= 2048) next.payloadBaseUrl = saved.payloadBaseUrl;
     if (typeof saved.payloadModel === "string" && saved.payloadModel.length <= 256) next.payloadModel = saved.payloadModel;
     if (Array.isArray(saved.payloadAllowedOrigins)) next.payloadAllowedOrigins = saved.payloadAllowedOrigins.filter((origin: unknown) => typeof origin === "string" && origin.length <= 2048).slice(0, 50);
+    const routeKey = foldAutoRouteKey(foldRoute({ slot: "ladder", preferences: next }));
+    if (routeKey && saved.foldAutoRefold && typeof saved.foldAutoRefold === "object" && !Array.isArray(saved.foldAutoRefold))
+      next.foldAutoRefold = Object.fromEntries(Object.entries(saved.foldAutoRefold)
+        .filter((entry): entry is [string, string] => entry[0].startsWith('["') && entry[1] === routeKey));
     if (Array.isArray(saved.spellcheckLanguages)) next.spellcheckLanguages = [...new Set<string>(saved.spellcheckLanguages.filter((code: unknown) => typeof code === "string" && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(code)))].slice(0, 100);
     next.standaloneImageScale = standaloneImageScales.find(scale => scale === saved.standaloneImageScale) ?? next.standaloneImageScale;
     if (saved.grammarEnabled === true) next.grammarEnabled = true;

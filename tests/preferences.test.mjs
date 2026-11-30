@@ -33,3 +33,26 @@ test("spellcheck defaults include the interface language and English; saved lang
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
+
+test("Fold preferences keep the default stop and consent only for the exact configured route", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const note = JSON.stringify(["fixture-vault", "note.md"]);
+  const route = JSON.stringify(["ladder", "payload", "https://fixture.example.test/v1/chat/completions", "fixture-model"]);
+  const saved = { foldDefaultStop: "topic", foldAutoRefold: { [note]: route }, payloadEnabled: true,
+    payloadBaseUrl: "https://fixture.example.test/v1/", payloadModel: "fixture-model", payloadAllowedOrigins: ["https://fixture.example.test"],
+    foldSlots: { ladder: { route: "payload", allow: "https://fixture.example.test" } } };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => JSON.stringify(saved) } });
+  try {
+    const preferences = loadPreferences();
+    assert.equal(preferences.foldDefaultStop, "topic");
+    assert.deepEqual(preferences.foldAutoRefold, { [note]: route });
+    saved.foldDefaultStop = "invalid";
+    saved.payloadBaseUrl = "https://fixture.example.test/other/v1";
+    const changed = loadPreferences();
+    assert.equal(changed.foldDefaultStop, "key");
+    assert.deepEqual(changed.foldAutoRefold, {});
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
+});

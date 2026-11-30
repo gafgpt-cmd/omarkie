@@ -82,7 +82,8 @@ test("Recall Accept persists a real FSRS card whose reviewed lapse returns as a 
     await act(async () => {
       flushSync(() => root.render(createElement(FoldView, { id: "canal", title: "Canal", name: note, memory: note,
         content, savedContent: content, saved: true, stop: "full", setStop() {}, close() {}, leave() {}, reveal() {},
-        start: { line: 1 }, marks: createFoldMarks(), note, vault, canWrite: true, preferences: {}, out: () => null })));
+        start: { line: 1 }, marks: createFoldMarks(), note, vault, canWrite: true, preferences: {}, out: () => null,
+        reportTooShort() {}, ladderModel: { offline: false, state: null, run: null, error: null } })));
       await drain();
     });
   };
