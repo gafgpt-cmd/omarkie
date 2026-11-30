@@ -319,7 +319,8 @@ test("replies outside the contract are dropped or restored to Brief words; a fai
   assert.equal(invented.key.by, "model");
   const shifted = view.fold.written.find(entry => entry.elementId === prose[1].elementId);
   assert.deepEqual(shifted.topic, { by: "author", text: brief(prose[1].elementId) });
-  assert.equal(view.chunks.find(chunk => chunk.key === failing.key).state, "stale");
+  // Stale means changed since the model wrote it; a chunk whose call failed was never written and keeps its local lines.
+  assert.equal(view.chunks.find(chunk => chunk.key === failing.key).state, "local");
 
   const empty = runner(() => ({ written: [{ elementId: "paragraph-elsewhere" }] }));
   const { fold: other, events: otherEvents } = service(await store(), empty);
