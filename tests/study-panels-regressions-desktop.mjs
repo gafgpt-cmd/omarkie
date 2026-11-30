@@ -164,7 +164,7 @@ test("GS07 SRS sheet fits at 200 percent zoom", async () => {
 
 test("GS11 flashcards restore focus to Study cards", async () => {
     // GS-11: flashcards hand focus back to Study cards on Escape. GS-27: no raw == marks on the card.
-    const rail = page.getByRole("complementary", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
+    const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
     await studyCards.click();
@@ -172,13 +172,13 @@ test("GS11 flashcards restore focus to Study cards", async () => {
     assert.equal(await focusIn(page, ".layers-cards"), true, "flashcards panel takes focus");
     await page.keyboard.press("Escape");
     await expect(cards).toHaveCount(0);
-    check(await page.evaluate(() => document.activeElement?.tagName === "BUTTON" && document.activeElement.textContent === "Study cards"), "GS-11: Escape from flashcards did not return focus to Study cards");
+    await expect(studyCards).toBeFocused();
 
 });
 
 test("GS27 flashcards render highlights as words and preserve source marks", async () => {
     // GS-11: flashcards hand focus back to Study cards on Escape. GS-27: no raw == marks on the card.
-    const rail = page.getByRole("complementary", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
+    const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
     await studyCards.click();
@@ -232,7 +232,7 @@ test("GS21 GS11 board picker traps Tab and restores focus", async () => {
     await soft(() => expect(picker).toHaveCount(0, { timeout: 3000 }), "GS-21: Escape after Tab did not close the picker");
     if (await picker.count()) await picker.getByRole("button", { name: "Close", exact: true }).click();
     await expect(picker).toHaveCount(0);
-    check(await focused(page, ".study-board"), "GS-11: closing the board picker did not return focus to Canvas board");
+    await expect(board).toBeFocused();
 });
 
 test("S1 GS21 board traps Tab and closes to its opener", async () => {
@@ -250,7 +250,7 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
     await soft(() => expect(alpha).toHaveCount(0, { timeout: 3000 }), "S1: Escape on the board just opened (nothing selected) did not close it");
     if (await alpha.count()) await alpha.getByRole("button", { name: "Close board", exact: true }).click();
     await expect(alpha).toHaveCount(0);
-    check(await focused(page, ".study-board"), "S1/GS-11: closing the board did not return focus to Canvas board");
+    await expect(board).toBeFocused();
     // The rail reopens the last board: Tab stays inside it.
     await board.click();
     await expect(alpha).toBeVisible();

@@ -534,7 +534,8 @@ export default function App() {
   function closeTutor() { setTutor(null); editor()?.focus(); }
   function openCanvas(clips?: CanvasNode[], last = false) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
-    setCanvasRequest({ last, clips, at: Date.now() });
+    const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
+    setCanvasRequest({ last, clips, trigger, at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number) {
     setCanvasRequest(null);
@@ -1235,7 +1236,7 @@ export default function App() {
                 return true;
               }}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} content={active.content} panel={flashcardPanel} close={() => { closeFlashcards(); editor()?.focus(); }}
+                id={active.id} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             <article
@@ -1307,8 +1308,10 @@ export default function App() {
         close={() => {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
-          if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
-          else editor()?.focus();
+          requestAnimationFrame(() => {
+            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+            if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
+          });
         }} openNote={(file, line) => void openCanvasNote(file, line)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault}
