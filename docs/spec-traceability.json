@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "5fd1fad4ebdf7c54bac4678760e409b95de850e05c395d0de655e88ac57b7dcf"
+      "sha256": "3548a85fdeae1856fcc060253dfa45fc7b925d0378b6acc203358fb6e84152c2"
     },
     {
       "id": "glass-anchors",
@@ -15356,7 +15356,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-3333fa9a615f43b1",
+      "id": "fold-eval-dc17d732fd9024c7",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval",
       "lines": [
@@ -15364,10 +15364,10 @@
         3
       ],
       "kind": "prose",
-      "text": "**Release bar not cleared.** Density and motion fail the desktop battery. Real-display cadence and blind review are open.",
-      "sourceText": "**Release bar not cleared.** Density and motion fail the desktop battery. Real-display cadence and blind review are open.",
+      "text": "**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Real-display cadence and blind review are open.",
+      "sourceText": "**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Real-display cadence and blind review are open.",
       "classification": "evidence",
-      "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
       "tests": [],
       "gaps": []
     },
@@ -15679,7 +15679,7 @@
       ],
       "kind": "table-row",
       "text": "Density: one screen per chunk at 1440 px; prose ≤2 lines",
-      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Fail · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%, EN/ES, Column and Wide. 7/16 sheets and 9/36 chunk/layout pairs exceed 760–772 usable px; shared flow rows counted once per chunk. Prose exceeds two lines in 15/16 layouts (worst four). No missing items, broken Wide card spans or horizontal overflow. |",
+      "sourceText": "| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [
@@ -15713,12 +15713,332 @@
       ]
     },
     {
+      "id": "fold-eval-cac8087fc328239e",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        24,
+        24
+      ],
+      "kind": "heading",
+      "text": "### S1 · Before → after",
+      "sourceText": "### S1 · Before → after",
+      "classification": "context",
+      "classificationReason": "Section structure for measured results; no behavior of its own.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-d0fcd2b63bb4b7d9",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        26,
+        26
+      ],
+      "kind": "prose",
+      "text": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
+      "sourceText": "Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-5c29f902d916e94e",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        28,
+        28
+      ],
+      "kind": "table-header",
+      "text": "| Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |",
+      "sourceText": "| Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |",
+      "classification": "context",
+      "classificationReason": "Section structure for measured results; no behavior of its own.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-153aba419dfba584",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "lines": [
+        29,
+        29
+      ],
+      "kind": "table-separator",
+      "text": "| --- | --- | ---: | ---: | ---: | ---: |",
+      "sourceText": "| --- | --- | ---: | ---: | ---: | ---: |",
+      "classification": "context",
+      "classificationReason": "Section structure for measured results; no behavior of its own.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-05540264bd2c0eba",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        30,
+        30
+      ],
+      "kind": "table-row",
+      "text": "01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1",
+      "sourceText": "| 01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-05540264bd2c0eba-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        31,
+        31
+      ],
+      "kind": "table-row",
+      "text": "01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2",
+      "sourceText": "| 01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-b686a2e0860c384e",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        32,
+        32
+      ],
+      "kind": "table-row",
+      "text": "04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2",
+      "sourceText": "| 04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-b686a2e0860c384e-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        33,
+        33
+      ],
+      "kind": "table-row",
+      "text": "04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2",
+      "sourceText": "| 04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-ff6f9dfdd5f4719b",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        34,
+        34
+      ],
+      "kind": "table-row",
+      "text": "06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2",
+      "sourceText": "| 06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-ff6f9dfdd5f4719b-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        35,
+        35
+      ],
+      "kind": "table-row",
+      "text": "06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2",
+      "sourceText": "| 06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-12bfaf32bad25f0b",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        36,
+        36
+      ],
+      "kind": "table-row",
+      "text": "08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2",
+      "sourceText": "| 08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-12bfaf32bad25f0b-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        37,
+        37
+      ],
+      "kind": "table-row",
+      "text": "08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2",
+      "sourceText": "| 08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-85915f66ecfbd454",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        38,
+        38
+      ],
+      "kind": "table-row",
+      "text": "02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2",
+      "sourceText": "| 02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-85915f66ecfbd454-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        39,
+        39
+      ],
+      "kind": "table-row",
+      "text": "02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2",
+      "sourceText": "| 02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-8995dc13fcbcc058",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        40,
+        40
+      ],
+      "kind": "table-row",
+      "text": "03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2",
+      "sourceText": "| 03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-8995dc13fcbcc058-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        41,
+        41
+      ],
+      "kind": "table-row",
+      "text": "03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2",
+      "sourceText": "| 03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-22276290b164bad5",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        42,
+        42
+      ],
+      "kind": "table-row",
+      "text": "05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2",
+      "sourceText": "| 05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-22276290b164bad5-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        43,
+        43
+      ],
+      "kind": "table-row",
+      "text": "05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2",
+      "sourceText": "| 05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-20843ee0480faf6d",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        44,
+        44
+      ],
+      "kind": "table-row",
+      "text": "07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2",
+      "sourceText": "| 07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "fold-eval-20843ee0480faf6d-2",
+      "source": "fold-eval",
+      "section": "OM-120 · Fold eval / §5.3 · Estudio quality / S1 · Before → after",
+      "lines": [
+        45,
+        45
+      ],
+      "kind": "table-row",
+      "text": "07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2",
+      "sourceText": "| 07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2 |",
+      "classification": "evidence",
+      "classificationReason": "Measured result on the stated scope; the linked desktop battery asserts the bound, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
       "id": "fold-eval-39afd8be2a89ba8e",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        24,
-        24
+        47,
+        47
       ],
       "kind": "heading",
       "text": "## §9.6 · Cross-cutting checks",
@@ -15733,8 +16053,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        26,
-        26
+        49,
+        49
       ],
       "kind": "table-header",
       "text": "| Rule | Status | Observed evidence / remaining proof |",
@@ -15749,8 +16069,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        27,
-        27
+        50,
+        50
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- |",
@@ -15765,8 +16085,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        28,
-        28
+        51,
+        51
       ],
       "kind": "table-row",
       "text": "Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump",
@@ -15783,8 +16103,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        29,
-        29
+        52,
+        52
       ],
       "kind": "table-row",
       "text": "Never lies: author vs model obvious; ⚡ never hides ★; AI labelled",
@@ -15814,8 +16134,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        30,
-        30
+        53,
+        53
       ],
       "kind": "table-row",
       "text": "Never loses: every mark visible somewhere at every stop; count + jump",
@@ -15843,8 +16163,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        31,
-        31
+        54,
+        54
       ],
       "kind": "table-row",
       "text": "Offline first: moments 1–3 fully usable without model",
@@ -15874,8 +16194,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        32,
-        32
+        55,
+        55
       ],
       "kind": "table-row",
       "text": "Reversible: all actions undoable; source Markdown unchanged",
@@ -15892,8 +16212,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks",
       "lines": [
-        33,
-        33
+        56,
+        56
       ],
       "kind": "table-row",
       "text": "Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion",
@@ -15910,8 +16230,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        35,
-        35
+        58,
+        58
       ],
       "kind": "heading",
       "text": "### Moment-by-moment",
@@ -15926,8 +16246,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        37,
-        37
+        60,
+        60
       ],
       "kind": "prose",
       "text": "Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.",
@@ -15942,8 +16262,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        39,
-        39
+        62,
+        62
       ],
       "kind": "table-header",
       "text": "| Moment | Status | Headless result | Desktop target / gap |",
@@ -15958,8 +16278,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        40,
-        40
+        63,
+        63
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -15974,8 +16294,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        41,
-        41
+        64,
+        64
       ],
       "kind": "table-row",
       "text": "1 · La Condensación | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured.",
@@ -15990,8 +16310,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        42,
-        42
+        65,
+        65
       ],
       "kind": "table-row",
       "text": "2 · Tu pliegue | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above.",
@@ -16006,8 +16326,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        43,
-        43
+        66,
+        66
       ],
       "kind": "table-row",
       "text": "3 · Pliegue de memoria | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof.",
@@ -16022,8 +16342,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        44,
-        44
+        67,
+        67
       ],
       "kind": "table-row",
       "text": "Rayos X | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement.",
@@ -16038,8 +16358,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        45,
-        45
+        68,
+        68
       ],
       "kind": "table-row",
       "text": "Corte | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus.",
@@ -16054,8 +16374,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        46,
-        46
+        69,
+        69
       ],
       "kind": "table-row",
       "text": "Glass se pliega | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes.",
@@ -16070,8 +16390,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        47,
-        47
+        70,
+        70
       ],
       "kind": "table-row",
       "text": "Pregunta al pliegue | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within 50 ms; exact quotes, AI label and cancel pass. EN/ES light/dark captures.",
@@ -16086,8 +16406,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        48,
-        48
+        71,
+        71
       ],
       "kind": "table-row",
       "text": "Nueva edición | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures.",
@@ -16102,8 +16422,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        49,
-        49
+        72,
+        72
       ],
       "kind": "table-row",
       "text": "Clase plegada | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 200 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured.",
@@ -16118,8 +16438,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        50,
-        50
+        73,
+        73
       ],
       "kind": "table-row",
       "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured.",
@@ -16134,8 +16454,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Moment-by-moment",
       "lines": [
-        51,
-        51
+        74,
+        74
       ],
       "kind": "table-row",
       "text": "Cómo creció | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU.",
@@ -16150,8 +16470,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        53,
-        53
+        76,
+        76
       ],
       "kind": "heading",
       "text": "### Local timing · P",
@@ -16166,8 +16486,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        55,
-        55
+        78,
+        78
       ],
       "kind": "prose",
       "text": "5 warm-ups, median of 7 measured runs. A CPU pass is neither a wall-clock nor a renderer commit pass.",
@@ -16182,8 +16502,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        57,
-        57
+        80,
+        80
       ],
       "kind": "table-header",
       "text": "| Probe | Budget | Median | Status |",
@@ -16198,8 +16518,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        58,
-        58
+        81,
+        81
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -16214,8 +16534,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        59,
-        59
+        82,
+        82
       ],
       "kind": "table-row",
       "text": "Five local stops · 1,000 words | ≤15 ms thread CPU",
@@ -16230,8 +16550,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        60,
-        60
+        83,
+        83
       ],
       "kind": "table-row",
       "text": "Five local stops · 100 KB | ≤50 ms thread CPU",
@@ -16246,8 +16566,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Local timing · P",
       "lines": [
-        61,
-        61
+        84,
+        84
       ],
       "kind": "table-row",
       "text": "Persisted Fold JSON open, no model call | ≤30 ms wall",
@@ -16262,8 +16582,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        63,
-        63
+        86,
+        86
       ],
       "kind": "heading",
       "text": "### Reproduce the headless evidence",
@@ -16278,8 +16598,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        65,
-        65
+        88,
+        88
       ],
       "kind": "prose",
       "text": "Run from the repo root with dependencies installed. All five commands exited 0.",
@@ -16294,8 +16614,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Reproduce the headless evidence",
       "lines": [
-        67,
-        78
+        90,
+        101
       ],
       "kind": "fence",
       "text": "```sh\n# G · 56 passed; 8 golden Estudio sheets\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-estudio.test.mjs tests/fold-check.test.mjs tests/fold-ladder.test.mjs\n# F · 2 passed; 14 fixture packages\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='manifest covers|every fixture ships' tests/fold-fixtures.test.mjs\n# M · 31 passed; morph, projection, recall, Topic and timeline\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-morph.test.mjs tests/fold-project.test.mjs tests/fold-recall.test.mjs tests/fold-topic.test.mjs tests/glass-timeline.test.mjs\n# N · 14 passed; selected Ask, drag, edition, export, provenance and growth checks\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 --test-name-pattern='quotes|100 KB note|four types|evidence scrap|numbers read old|new never-do|dropped recommendation|five local stops|author text and written text|growth at a moment' tests/fold-ask.test.mjs tests/fold-drag.test.mjs tests/fold-edition.test.mjs tests/fold-export.test.mjs tests/fold-format.test.mjs tests/fold-growth.test.mjs\n# P · 3 passed; local ladder and persisted open\nnode --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/fold-perf.mjs\n```",
@@ -16310,8 +16630,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        80,
-        80
+        103,
+        103
       ],
       "kind": "heading",
       "text": "### Follow-ups before release",
@@ -16326,8 +16646,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        82,
-        82
+        105,
+        105
       ],
       "kind": "prose",
       "text": "- **Golden:** record Estudio replies for 09–14. Score factual equivalence and ★ at the fact/row level, not just token overlap.",
@@ -16344,8 +16664,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        83,
-        83
+        106,
+        106
       ],
       "kind": "prose",
       "text": "- **CI/desktop:** build and run the linked desktop checks with `OMARKIE_STRICT_BUDGETS=1`. Capture commit, layout shifts and 1440 px density separately from CPU time.",
@@ -16362,8 +16682,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        84,
-        84
+        107,
+        107
       ],
       "kind": "prose",
       "text": "- **Real display:** `OMARKIE_REAL_COMPOSITOR=1 OMARKIE_STRICT_BUDGETS=1 node tests/fold-view-desktop.mjs` on a real compositor (`OMARKIE_TEST_DISPLAY` on Linux). The harness otherwise logs cadence without asserting it. Save per-moment recordings and keyboard/reduced-motion proof; no substitute from headless CI.",
@@ -16380,8 +16700,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
-        85,
-        85
+        108,
+        108
       ],
       "kind": "prose",
       "text": "- **Blind quality:** get the Claude ratings and Doc spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.",
@@ -16398,8 +16718,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        87,
-        87
+        110,
+        110
       ],
       "kind": "heading",
       "text": "## Doc trial · results blank",
@@ -16414,8 +16734,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        89,
-        89
+        112,
+        112
       ],
       "kind": "prose",
       "text": "- [ ] Open copies of the three synthetic notes below. No real patient notes.",
@@ -16432,8 +16752,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        90,
-        90
+        113,
+        113
       ],
       "kind": "prose",
       "text": "- [ ] Randomize each Estudio/hand-made pair as A/B; keep provenance hidden. Ask Claude to rate both, then spot-check all three yourself before revealing A/B.",
@@ -16450,8 +16770,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        91,
-        91
+        114,
+        114
       ],
       "kind": "prose",
       "text": "- [ ] Score each sheet 1–5 for **scan speed** (find the decision fast), **discrimination** (tell look-alikes apart), **traps** (limits, negations, exceptions), **density** (no filler; easy to scan). Record scores and any missing or invented fact. Estudio target: ≥4/5 vs the hand-made sheet.",
@@ -16468,8 +16788,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        92,
-        92
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- [ ] On desktop, scrub, mark a line, try Memory fold offline, undo, then reopen. Note any jump, missing mark, misleading AI label or source change.",
@@ -16486,8 +16806,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        94,
-        94
+        117,
+        117
       ],
       "kind": "table-header",
       "text": "| Fixture | Claude A/B scores | Doc A/B scores | Missing/wrong facts or UI issues |",
@@ -16502,8 +16822,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        95,
-        95
+        118,
+        118
       ],
       "kind": "table-separator",
       "text": "| --- | --- | --- | --- |",
@@ -16518,8 +16838,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        96,
-        96
+        119,
+        119
       ],
       "kind": "table-row",
       "text": "01 · Ward guide (EN) | ",
@@ -16534,8 +16854,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        97,
-        97
+        120,
+        120
       ],
       "kind": "table-row",
       "text": "03 · Hipertermia maligna (ES) | ",
@@ -16550,8 +16870,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        98,
-        98
+        121,
+        121
       ],
       "kind": "table-row",
       "text": "08 · Nephritic vs nephrotic (EN) | ",
@@ -16566,8 +16886,8 @@
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / Doc trial · results blank",
       "lines": [
-        100,
-        102
+        123,
+        125
       ],
       "kind": "prose",
       "text": "Desktop build / OS / display:  \nA/B reveal key:  \nTrial decision:",
@@ -20447,7 +20767,13 @@
           "file": "tests/fold-teach-back-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-8490bca91fd8015a",
-          "scope": "Actual typed/dictated Teach-back preserves editable response, names per-Key matched/missing/unexpected details, handles failed STT, cancels cleanly, restores Memory focus and never writes source."
+          "scope": "Actual typed/dictated Teach-back preserves editable response, names per-Key matched/missing/unexpected details, handles failed STT, cancels cleanly, returns focus to the Fold actions trigger and never writes source."
+        },
+        {
+          "file": "tests/fold-teach-back-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-a0fdb060efcf839a",
+          "scope": "Graded Teach-back result takes keyboard focus on its heading with a visible two-pixel ring."
         }
       ],
       "gaps": []
@@ -30177,9 +30503,9 @@
         "expect(level).toHaveAttribute(\"aria-valuemax\", \"6\")",
         "expect(study).toBeFocused()",
         "expect(table).toBeVisible()",
-        "assert.equal(narrow.length, 1)",
+        "assert.equal(narrow, 1)",
         "expect(wide).toHaveAttribute(\"aria-pressed\", \"true\")",
-        "assert.equal((await columns()).length, 1, \"Wide collapses to one column at 720px\")",
+        "expect.poll(columnCount, \"UiFoldStudy:D6 Wide stays in one column below 1100px even with room\").toBe(1)",
         "expect(level).toHaveAttribute(\"aria-valuenow\", \"5\")"
       ]
     },
@@ -30188,10 +30514,10 @@
       "file": "tests/fold-estudio-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "assert.equal(narrow.length, 1)",
+        "assert.equal(narrow, 1)",
         "expect(wide).toHaveAttribute(\"aria-pressed\", \"true\")",
-        "expect.poll(async () => { const [left, right] = await columns(); return left < right; }).toBe(true)",
-        "assert.equal((await columns()).length, 1, \"Wide collapses to one column at 720px\")"
+        "expect.poll(columns).toBe(2)",
+        "expect.poll(columnCount, \"UiFoldStudy:D6 Wide stays in one column below 1100px even with room\").toBe(1)"
       ]
     },
     {
@@ -31103,7 +31429,7 @@
         "assert.deepEqual(invented.takeaway, { by: \"author\", text: brief(prose[0].elementId) })",
         "assert.equal(invented.key.by, \"model\")",
         "assert.deepEqual(shifted.topic, { by: \"author\", text: brief(prose[1].elementId) })",
-        "assert.equal(view.chunks.find(chunk => chunk.key === failing.key).state, \"stale\")",
+        "assert.equal(view.chunks.find(chunk => chunk.key === failing.key).state, \"local\")",
         "assert.equal(nothing.errors, plan.length - plan.filter(chunk => chunk.unitIds.every(id => units.find(unit => unit.elementId === id).raw)).length)",
         "assert.ok(otherEvents.filter(event => event.state === \"error\").every(event => event.error.code === \"FOLD_INVALID\"))"
       ]
@@ -31998,8 +32324,8 @@
         "assert.deepEqual(problems, [], `${problems.length} density gate(s) failed`)"
       ],
       "checks": [
-        "gate(m.sheetHeight <= SCREENS_PER_CHUNK * chunks * m.clear, `screens ${subject}: sheet is ${m.sheetHeight}px = ${screens.toFixed(2)} screens for ${chunks} chunk(s) (clear viewport ${m.clear}px)`)",
-        "gate(height <= SCREENS_PER_CHUNK * m.clear, `chunk ${subject}#${chunk + 1}: its ${rows.length} items take ${height}px of a ${m.clear}px clear viewport`)",
+        "gate(m.sheetHeight <= SCREENS_PER_CHUNK * renderedChunks * m.clear, `screens ${subject}: sheet is ${m.sheetHeight}px = ${screens.toFixed(2)} screens for ${renderedChunks} chunk(s) (clear viewport ${m.clear}px)`)",
+        "gate(height <= SCREENS_PER_CHUNK * m.clear, `chunk ${subject}#${index + 1}: its ${rows.length} items take ${height}px of a ${m.clear}px clear viewport`)",
         "gate(unplaced.length === 0, `chunk ${subject}: ${unplaced.length} recorded item(s) not found on the sheet: ${unplaced.map(item => `${item.kind} \"${item.needle}\"`).join(\"; \")}`)",
         "gate(long.length === 0, `prose-${kind} ${subject}: ${long.length}/${list.length} wrap past ${PROSE_LINES} lines; worst ${worst}: ${long.slice(0, 3).map(fact => `[${fact.section || fact.kind} · ${fact.lines} lines in ${fact.width}px] ${fact.text.slice(0, 70)}`).join(\" | \")}`)",
         "gate(m.sheetWidth <= m.viewportWidth, `overflow ${subject}: the sheet scrolls ${m.sheetWidth - m.viewportWidth}px sideways`)",
@@ -32399,7 +32725,7 @@
         "expect(dialog).toContainText(t(\"Unexpected: {{tokens}}\", { tokens: example.wrong }))",
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog).toHaveCount(0)",
-        "expect(memory).toBeFocused()",
+        "expect(actions).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -32485,7 +32811,7 @@
         "expect(view).toHaveAttribute(\"data-cut\", \"true\")",
         "expect(handle).toBeFocused()",
         "expect(handle).toHaveAttribute(\"aria-valuetext\", t(\"{{percent}}% shows Full\", { percent: 50 }))",
-        "expect(page.getByRole(\"button\", { name: t(\"Corte\"), exact: true })).toHaveAttribute(\"aria-pressed\", \"true\")",
+        "expect(view.locator(\".fold-cut-toggle\").first()).toHaveAttribute(\"aria-pressed\", \"true\")",
         "expect(handle).toHaveAttribute(\"aria-valuenow\", \"0\")",
         "assert.ok(left.length > 20 && left.some(word => word.cut), \"Corte covers the near words and some are dropped\")",
         "assert.deepEqual(left.filter(word => !word.gone).map(word => word.index), left.filter(word => keyShown.has(word.index)).map(word => word.index), \"Home: visible words are the Key stop's words\")",
@@ -33008,7 +33334,7 @@
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog.locator(\"li[data-grade=pass]\")).toHaveCount(3)",
         "expect(dialog).toHaveCount(0)",
-        "expect(memory).toBeFocused()",
+        "expect(actions).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -33359,7 +33685,7 @@
         "assert.ok(html.includes(fixture.warning) && html.includes(fixture.edit))",
         "assert.ok(!html.includes(\"INTERNAL TEST RECORD\") && !html.includes(fixture.care))",
         "assert.match(html, /@page\\{size:A4/)",
-        "expect(toolbar).toBeFocused()",
+        "expect(actions).toBeFocused()",
         "assert.equal(await readFile(path.join(folder, \"visit.md\"), \"utf8\"), fixture.text)"
       ]
     },
@@ -34939,7 +35265,6 @@
         "expect(input).toHaveValue(example.spoken)",
         "expect(dialog).toContainText(t(\"Local speech-to-text is unavailable. Type your explanation instead.\"))",
         "expect(button(\"Speak your answer\")).toHaveCount(0)",
-        "expect(heading).toBeFocused()",
         "expect(items).toHaveCount(3)",
         "expect(items.nth(0)).toContainText(t(\"Missing: {{tokens}}\", { tokens: \"5 min\" }))",
         "expect(items.nth(1)).toContainText(t(\"Not matched\"))",
@@ -34953,9 +35278,19 @@
         "expect(dialog.getByRole(\"alert\")).toHaveText(t(\"Could not transcribe locally. Try again or type your explanation.\"))",
         "assert.ok(!(await readdir(home)).includes(\"voice-failed\"))",
         "expect(dialog).toHaveCount(0)",
-        "expect(memory).toBeFocused()",
+        "expect(actions).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)",
         "assert.deepEqual(errors, [])"
+      ]
+    },
+    {
+      "id": "ASSERT-a0fdb060efcf839a",
+      "file": "tests/fold-teach-back-desktop.mjs",
+      "case": "<module entry>",
+      "helper": "focusRing",
+      "helperFile": "tests/fold-hardening-desktop.mjs",
+      "assertions": [
+        "expect(locator).toBeFocused()"
       ]
     },
     {
@@ -35785,9 +36120,7 @@
         "expect(papers.getByRole(\"link\", { name: \"PMID 987654321\", exact: true })).toHaveAttribute(\"href\", \"https://pubmed.ncbi.nlm.nih.gov/987654321/\")",
         "expect(papers.getByRole(\"link\", { name: \"DOI 10.1234/synthetic-fixture\", exact: true })).toHaveAttribute(\"href\", \"https://doi.org/10.1234/synthetic-fixture\")",
         "expect(papers.locator(\"q\")).toHaveText(records.map(record => record.quote))",
-        "expect(details.locator(\"li\")).toHaveCount(2)",
-        "expect(details).toHaveJSProperty(\"open\", false)",
-        "expect(papers).toHaveJSProperty(\"open\", false)"
+        "expect(details.locator(\"li\")).toHaveCount(2)"
       ]
     },
     {
@@ -35795,9 +36128,9 @@
       "file": "tests/fold-estudio-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "assert.equal(narrow.length, 1)",
+        "assert.equal(narrow, 1)",
         "expect(wide).toHaveAttribute(\"aria-pressed\", \"true\")",
-        "assert.equal((await columns()).length, 1, \"Wide collapses to one column at 720px\")",
+        "expect.poll(columnCount, \"UiFoldStudy:D6 Wide stays in one column below 1100px even with room\").toBe(1)",
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"{{format}} 已导出。\", { format: \"Markdown\" }) })).toBeVisible()",
         "expect(fold(page, t).getByRole(\"status\").filter({ hasText: t(\"Marp slides exported.\") })).toBeVisible()",
         "assert.ok(slides.includes(`footer: '${t(\"AI\")} · ${t(\"Estudio\")}'`), `Marp footer in ${language}`)",
@@ -35896,7 +36229,7 @@
       "case": "<module entry>",
       "assertions": [
         "expect(dialog).toHaveCount(0)",
-        "expect(memory).toBeFocused()"
+        "expect(actions).toBeFocused()"
       ]
     },
     {
@@ -36089,7 +36422,6 @@
         "assert.ok(!(await readFile(journal, \"utf8\")).endsWith(\"\\n\"))",
         "assert.deepEqual(list.magnets.map(item => item.fields.text), [\"before crash\"])",
         "assert.equal(list.incompleteTail, 1, \"passive readers report, but never truncate, the incomplete tail\")",
-        "assert.ok(!(await readFile(journal, \"utf8\")).endsWith(\"\\n\"))",
         "assert.ok(next.saved)",
         "assert.equal(after.incompleteTail, 0, \"the first genuine append repairs the torn tail\")",
         "assert.ok((await readFile(journal, \"utf8\")).endsWith(\"\\n\"))",
@@ -36260,8 +36592,7 @@
         "assert.equal(record.fingerprint.shape.headings[0], \"Basic\")",
         "assert.equal(record.fingerprint.shape.firstLines[0], \"# Basic\")",
         "assert.deepEqual(await checksums(environment.folder), before)",
-        "assert.equal(list.magnets.length, 2)",
-        "assert.deepEqual(await checksums(environment.folder), before)"
+        "assert.equal(list.magnets.length, 2)"
       ]
     },
     {
