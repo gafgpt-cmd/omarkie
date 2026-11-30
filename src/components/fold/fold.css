@@ -434,6 +434,9 @@
   .fold-edition-pick { max-height: calc(100% - 108px); }
   .fold-view > :is(.fold-topic, .fold-estudio-pane) { position: relative; inset: auto; }
 }
+@media (max-width: 820px) and (max-height: 600px) {
+  .fold-strip-list { max-height: 28dvh; overflow-y: auto; box-sizing: border-box; }
+}
 /* Drag-out (D8): one grip beside the hovered or focused line; D opens the same targets as a menu. */
 .fold-grip {
   position: absolute;
