@@ -239,10 +239,14 @@ export const blur = page => page.evaluate(() => { if (document.activeElement ins
 export async function tabTo(page, target, { back = false, limit = 150 } = {}) {
   const path = [];
   for (let presses = 0; presses <= limit; presses++) {
-    if (await target.evaluate(node => node === document.activeElement).catch(() => false)) return presses;
+    if (await target.count() && await target.evaluate(node => node === document.activeElement)) return presses;
     const at = await page.evaluate(() => { const node = document.activeElement; return node === document.body ? "body" : node?.getAttribute("aria-label") || node?.textContent?.trim().slice(0, 24) || node?.tagName; });
     path.push(at);
-    await page.keyboard.press(back ? "Shift+Tab" : "Tab");
+    const rove = await target.count() && await target.evaluate(node => {
+      const tray = node.closest("[data-glass-tray]");
+      return !!tray?.contains(document.activeElement) && !node.matches(":disabled");
+    });
+    await page.keyboard.press(rove ? back ? "ArrowLeft" : "ArrowRight" : back ? "Shift+Tab" : "Tab");
     if (at === "body") await page.keyboard.press("Enter");
   }
   const stops = path.filter((stop, index) => stop !== path[index - 1]);
@@ -338,7 +342,7 @@ export async function bubble(page, t, text, question) {
   await panel.locator("[data-bubble-send]").click();
   await expect(panel.locator('.bubble-thread li[data-bubble-role="you"]')).toHaveText(question);
   const id = await panel.getAttribute("data-bubble-panel");
-  await panel.locator(".bubble-close").click();
+  await panel.getByRole("button", { name: t("Close comment"), exact: true }).click();
   await expect(panel).toHaveCount(0);
   await glassSaved(page);
   return id;
@@ -421,7 +425,7 @@ export const calm = page => page.evaluate(async () => {
   await new Promise(resolve => requestAnimationFrame(resolve));
 });
 
-export const layersRail = (page, t) => page.getByRole("complementary", { name: t("Layers"), exact: true });
+export const layersRail = (page, t) => page.getByRole("region", { name: t("Layers"), exact: true });
 export const layerEye = (page, t, layer, visible) => layersRail(page, t).getByRole("button",
   { name: t(visible ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: t(layer) }), exact: true });
 
