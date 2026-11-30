@@ -5,11 +5,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { zipSync } from "fflate";
-import { ankiCardSides, ankiFieldHtml, ankiReviews, ankiText } from "../electron/anki-format.mjs";
-import { readAnkiPackage } from "../electron/anki-package.mjs";
+import { ankiCardSides, ankiCollection, ankiFieldHtml, ankiReviews, ankiText } from "../electron/anki-format.mjs";
+import { readAnkiPackage, writeAnkiPackage } from "../electron/anki-package.mjs";
 import { ankiPicture, exportAnki, importAnki } from "../electron/anki.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
-import { cardView, parseStudyText } from "../shared/srs-core.mjs";
+import { cardView, parseStudyText, srsDefaults } from "../shared/srs-core.mjs";
 
 // The fixtures are written by Anki's own library: tests/fixtures/anki/make-fixtures.py.
 const fixture = name => fileURLToPath(new URL(`./fixtures/anki/${name}`, import.meta.url));
@@ -151,6 +151,20 @@ test("import writes decks as new notes, media beside them, and cards with their 
   const before = [await stat(service.studyFile()).then(info => info.size), await readdir(folder, { recursive: true })];
   assert.deepEqual(await importAnki(service, fixture("legacy.apkg")), { imported: 0, existing: 7, skipped: 1, notes: [] }, "the same cards from the older format");
   assert.deepEqual([await stat(service.studyFile()).then(info => info.size), await readdir(folder, { recursive: true })], before, "a second import changes nothing");
+});
+
+test("a skipped card's picture is not stored, a kept card's is", async t => {
+  const { root, folder, service } = await vault(t), png = Buffer.from("89504e470d0a1a0a", "hex");
+  await writeFile(path.join(root, "big.png"), png);
+  await writeFile(path.join(root, "small.png"), png);
+  const created = "2026-01-05T10:00:00.000Z", at = (id, front, back) => ({ id, note: "Deck.md", created, suspended: false, front, back });
+  const rows = ankiCollection({ cards: [
+    at("a", "Too long?", `<p>${"x".repeat(srsDefaults.backLimit + 1)}<br><img src="big.png"></p>`),
+    at("b", "Fits?", '<p>Yes<br><img src="small.png"></p>')], reviews: [], now: Date.parse("2027-01-01T09:00:00Z") });
+  const file = path.join(root, "pack.apkg");
+  await writeAnkiPackage(file, rows, [{ name: "big.png", file: path.join(root, "big.png") }, { name: "small.png", file: path.join(root, "small.png") }]);
+  assert.deepEqual(await importAnki(service, file), { imported: 1, existing: 0, skipped: 1, notes: ["Anki/Deck.md"] });
+  assert.deepEqual(await readdir(path.join(folder, "Anki/media")), ["small.png"]);
 });
 
 test("export is a package Omarkie reads back with the same cards, schedule and media", async t => {
