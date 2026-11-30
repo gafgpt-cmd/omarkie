@@ -39,6 +39,8 @@ test("formulas are converted once and left alone on later passes", async () => {
   assert.deepEqual(engine.calls, ["a+b", "c^2", "\\frac12"]);
   assert.ok(nodes(root).every(node => node.dataset.ready === "true" && node.querySelector("svg")));
   assert.equal(nodes(root)[1].querySelector("svg").dataset.display, "true");
+  assert.ok(nodes(root).every(node => node.querySelector("svg").getAttribute("role") === "img"
+    && node.querySelector("svg").getAttribute("aria-label") === node.dataset.tex));
   await renderMath(root);
   await renderMath(root);
   assert.equal(engine.calls.length, 3, "no re-conversion when nothing changed");
@@ -61,6 +63,7 @@ test("only new or changed formulas convert; a window shift re-inserting rendered
   await renderMath(root);
   assert.deepEqual(engine.calls, ["w", "y+1"]);
   assert.equal(second.querySelector("text").textContent, "y+1");
+  assert.equal(second.querySelector("svg").getAttribute("aria-label"), "y+1");
   // Elements removed and re-attached (the windowed editor's LRU) keep their render.
   const detached = nodes(root).map(node => node.parentElement);
   for (const p of detached) p.remove();

@@ -108,7 +108,7 @@ export class RichEditor {
       const key = event as KeyboardEvent;
       if (["Enter", " "].includes(key.key) && key.target instanceof Element && key.target.closest('button.md-ui[contenteditable="false"]')) return;
       if (key.key === "Enter" && (key.metaKey || key.ctrlKey) && this.caretEmbed()) return;
-      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Escape"].includes(key.key) || ((key.metaKey || key.ctrlKey) && ["a", "c", "f"].includes(key.key.toLowerCase()))) return;
+      if (["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Escape"].includes(key.key) || ((key.metaKey || key.ctrlKey) && ["a", "c", "f"].includes(key.key.toLowerCase()))) return;
     }
     event.preventDefault(); event.stopImmediatePropagation();
   };
@@ -132,6 +132,7 @@ export class RichEditor {
     this.callbacks = callbacks;
     root.contentEditable = "true";
     root.role = "textbox";
+    root.tabIndex = 0;
     root.setAttribute("aria-multiline", "true");
     root.setAttribute("aria-label", t("Markdown 编辑器"));
     root.spellcheck = false;
@@ -416,9 +417,12 @@ export class RichEditor {
       head = this.domPoint(selection.head);
     if (!anchor || !head) return;
     if (focus) this.root.focus({ preventScroll: true });
+    // Chromium focuses the editing host when a selection lands inside it; an unfocused restore (find next) keeps the caller's focus.
+    const keep = focus ? null : document.activeElement as HTMLElement | null;
     window
       .getSelection()
       ?.setBaseAndExtent(anchor.node, anchor.offset, head.node, head.offset);
+    if (keep && keep !== document.activeElement && !this.root.contains(keep)) keep.focus({ preventScroll: true });
     this.expandInline();
   }
   private caretBounds() {
@@ -486,6 +490,7 @@ export class RichEditor {
           const local = new Map<string, Leaf>();
           element = renderNode(node, this.documentId, local, this.model.environment);
           smartPunctuateElement(element, this.smartPunctuation);
+          for (const box of element.querySelectorAll<HTMLInputElement>("input[data-task]")) { const label = box.nextElementSibling?.textContent?.trim(); if (label) box.setAttribute("aria-label", label); }
           html = element.outerHTML;
           for (const [id, leaf] of local) fresh.set(id, leaf);
           if (node.kind !== "toc") blocks.set(node.id, { source: node.source, kind: node.kind, line: node.line, lineSensitive: lineSensitive(node.source), version, html, leaves: [...local.values()], base: node.from });
@@ -734,6 +739,7 @@ export class RichEditor {
     this.root.contentEditable = String(!this.readOnly);
     this.root.setAttribute("aria-readonly", String(this.readOnly));
     this.tableToolbar.inert = this.readOnly;
+    if (this.readOnly) this.tableToolbar.hidden = true;
     this.tableHandles.inert = this.readOnly;
     for (const checkbox of this.root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) checkbox.disabled = this.readOnly;
     this.emojiEnabled = options.emoji !== false;
@@ -779,14 +785,18 @@ export class RichEditor {
         ),
       );
     const cell = anchor?.closest<HTMLTableCellElement>("td,th"), table = cell?.closest("table");
-    this.tableToolbar.hidden = !table;
+    this.tableToolbar.hidden = !table || this.readOnly;
     if (table) {
       const rect = table.getBoundingClientRect(),
         scroller = this.root.parentElement!,
         parent = scroller.getBoundingClientRect();
       // The scroller positions its children; scrolled content needs its scroll offset.
-      this.tableToolbar.style.top = `${Math.max(0, rect.top - parent.top + scroller.scrollTop - 37)}px`;
       this.tableToolbar.style.left = `${rect.left - parent.left + scroller.scrollLeft}px`;
+      const column = this.root.getBoundingClientRect().right - parseFloat(getComputedStyle(this.root).paddingRight);
+      this.tableToolbar.style.maxWidth = `${Math.max(0, column - rect.left)}px`;
+      // Rows the tools wrap onto (narrow columns, long labels) push the bar up instead of over the table.
+      const wrapped = (this.tableToolbar.lastElementChild as HTMLElement).offsetTop - (this.tableToolbar.firstElementChild as HTMLElement).offsetTop;
+      this.tableToolbar.style.top = `${Math.max(0, rect.top - parent.top + scroller.scrollTop - 37 - wrapped)}px`;
     }
     this.tableHandles.update(table && !this.readOnly ? cell! : null);
   }
@@ -1314,6 +1324,7 @@ export class RichEditor {
       (event.target as HTMLElement).closest(".cm-editor")
     )
       return;
+    if (this.readOnly && event.key === "Tab") return;
     if (!this.emojiPopup.hidden && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) {
       event.preventDefault(); event.stopPropagation();
       if (event.key === "Escape") { this.emojiDismissed = `${this.model.selection.head}:${this.model.text.slice(this.emojiFrom + 1, this.model.selection.head)}`; this.emojiPopup.hidden = true; }

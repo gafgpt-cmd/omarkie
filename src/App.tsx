@@ -250,7 +250,7 @@ export default function App() {
       () => localStorage.getItem("omarkie-theme") || "light",
     );
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
-    [about, setAbout] = useState(false);
+    [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
   const editor = () => editors.current.get(session.activeId);
   const printDocument = useRef<HTMLElement>(null);
@@ -409,10 +409,11 @@ export default function App() {
           block.classList.remove("fold-reveal-flash");
           void block.offsetWidth;
           block.classList.add("fold-reveal-flash");
+          block.tabIndex = -1;
+          block.focus({ preventScroll: true });
           window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
         }
         setFoldReturn(reveal);
-        scroller?.querySelector<HTMLElement>(".rich-document")?.focus({ preventScroll: true });
         return;
       }
       if (!focused) return;
@@ -561,9 +562,12 @@ export default function App() {
   useEffect(() => {
     if (payload && !activePayload) setPayload(null);
   }, [payload, activePayload]);
+  // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
+  function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
   function openPayload(mode: "summary" | "question", selection?: string) {
     if (!active || !payloadAvailable) return;
     if (learningEnabled && halfTile) setDrawer(false);
+    if (!(readingVisible && halfTile) && drawerTile()) setSidebar(false);
     const target = editor(), selected = selection ?? target?.selectionText(true);
     const source = selected || target?.markdown() || active.content;
     setPayload(previous => ({ id: active.id, sequence: (previous?.sequence ?? 0) + 1, mode, source, selection: !!selected }));
@@ -782,21 +786,25 @@ export default function App() {
     if (learningEnabled) {
       closeFlashcards();
       setTutor(null);
-      requestAnimationFrame(() => editor()?.focus());
+      const previousFocus = document.activeElement;
+      requestAnimationFrame(() => {
+        if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
+      });
     } else setFocus(false);
   }
   function openSidebar() {
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
-    } else setSidebar(true);
+    } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   function toggleSidebar() {
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
-    } else setSidebar(value => !value);
+    } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
   }
   function closeDialog() { setDialog(null); queueMicrotask(() => editor()?.focus()); }
+  function closeAbout() { setAbout(false); if (aboutOpener.current?.isConnected) aboutOpener.current.focus(); }
   function changePreferences(next: typeof preferences) { setPreferences(next); }
   async function exportDocument(kind: string, options?: ConversionOptions, glassScope?: "page" | "flat" | "handout", image?: ImageChoice) {
     if (exportingRef.current || !active || !printDocument.current) return;
@@ -951,7 +959,7 @@ export default function App() {
     else if (action === "clear-format") editor()?.clearFormat();
     else if (action === "code") editor()?.codeBlock();
     else if (action === "autosave") session.setAutosave((value) => !value);
-    else if (action === "about") setAbout(true);
+    else if (action === "about") { aboutOpener.current = document.activeElement as HTMLElement | null; setAbout(true); }
     else if (["pdf", "html", "docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs"].includes(action)) void exportDocument(action);
     else if (action === "import") void importDocument();
     else if (["copy-all-images", "move-all-images", "upload-all-images"].includes(action) && active) {
@@ -1340,21 +1348,22 @@ export default function App() {
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}
-      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={closeDialog}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
+      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={() => setDialog(null)}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
       {about && (
-        <div className="dialog-backdrop" onClick={() => setAbout(false)}>
+        <div className="dialog-backdrop" onClick={closeAbout}>
           <section
             className="about-dialog"
             role="dialog"
             aria-modal="true"
             aria-label={t("关于 Omarkie")}
             onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } }}
           >
             <button
               className="icon-button close-about"
               aria-label={t("关闭关于")}
               autoFocus
-              onClick={() => setAbout(false)}
+              onClick={closeAbout}
             >
               <X size={18} />
             </button>
@@ -1366,7 +1375,7 @@ export default function App() {
               <br />
               {t("MIT 开源 · 独立实现")}
             </p>
-            <button className="folder-button" onClick={() => setAbout(false)}>
+            <button className="folder-button" onClick={closeAbout}>
               {t("回到写作")}
             </button>
           </section>

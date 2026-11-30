@@ -85,10 +85,25 @@ export function weakUnits(spots) {
   return weights;
 }
 
-/** Element ids a weak spot is about (its first quote, the fact itself: a table cell's row and column headers quoted
- * after it are context, shared with its siblings), so an Estudio fact on the same words shows ⚡ next to its ★. */
+const weakWords = quote => quote.normalize("NFC").replace(/\s+/gu, " ").trim();
+
+/** Quotes per element id of the fact each weak spot is about: its first quote, the fact itself (a table cell's row and
+ * column headers quoted after it are context, shared with its siblings). NFC, whitespace collapsed. */
 export function weakElements(spots) {
-  return new Set(spots.flatMap(spot => spot.evidence.slice(0, 1).map(entry => entry.elementId)));
+  const weak = new Map();
+  for (const spot of spots) for (const entry of spot.evidence.slice(0, 1)) {
+    const quotes = weak.get(entry.elementId), quote = weakWords(entry.quote);
+    if (!quote) continue;
+    if (quotes) quotes.push(quote); else weak.set(entry.elementId, [quote]);
+  }
+  return weak;
+}
+
+/** An Estudio fact on the same words as a weak spot (same element, one quote holding the other) shows ⚡ next to its ★;
+ * other facts citing the same paragraph or table do not. */
+export function isWeak(weak, entry) {
+  const quote = weakWords(entry.quote);
+  return !!quote && !!weak.get(entry.elementId)?.some(own => own.includes(quote) || quote.includes(own));
 }
 
 /**

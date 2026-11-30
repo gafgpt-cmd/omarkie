@@ -5,6 +5,15 @@ export const calcLimits = {
   inputs: 12, keyLength: 24, label: 120, unit: 40, formula: 1000, citation: 2000, precision: 6, defaultPrecision: 2,
 };
 
+export class CalcError extends Error {
+  constructor(key, values = {}) {
+    super(key);
+    this.name = "CalcError";
+    this.key = key;
+    this.values = values;
+  }
+}
+
 // mathjs has no µ glyph in its unit names; these aliases resolve only inside the engine,
 // while every result is shown in the unit the card carries.
 const engineUnit = value => String(value ?? "").replaceAll("µg", "ug").replaceAll("μg", "ug")
@@ -24,17 +33,17 @@ const nodeTypes = new Set(["ConstantNode", "SymbolNode", "OperatorNode", "Parent
 
 // mathjs is not a sandbox, so only constants, declared inputs, parentheses and arithmetic run.
 function compileFormula(math, formula, keys) {
-  if (typeof formula !== "string" || !formula.trim()) throw new Error("The card needs a formula.");
-  if (formula.length > calcLimits.formula) throw new Error("The formula must be 1,000 characters or fewer.");
+  if (typeof formula !== "string" || !formula.trim()) throw new CalcError("The card needs a formula.");
+  if (formula.length > calcLimits.formula) throw new CalcError("The formula must be {{max}} characters or fewer.", { max: calcLimits.formula });
   let node;
   try { node = math.parse(engineFormula(formula)); }
-  catch (error) { throw new Error(`The formula does not parse: ${error.message}`); }
+  catch { throw new CalcError("The formula does not parse."); }
   const symbols = new Set();
   node.traverse(item => {
-    if (!nodeTypes.has(item.type)) throw new Error(`The formula may only use numbers, its inputs and arithmetic (${item.type}).`);
-    if (item.type === "OperatorNode" && !operatorNames.has(item.op)) throw new Error(`The operator ${item.op} is not allowed in a card formula.`);
+    if (!nodeTypes.has(item.type)) throw new CalcError("The formula may only use numbers, its inputs and arithmetic ({{type}}).", { type: item.type });
+    if (item.type === "OperatorNode" && !operatorNames.has(item.op)) throw new CalcError("The operator {{operator}} is not allowed in a card formula.", { operator: item.op });
     if (item.type === "SymbolNode") {
-      if (!keys.has(item.name)) throw new Error(`The formula uses "${item.name}", which is not one of the card's inputs.`);
+      if (!keys.has(item.name)) throw new CalcError("The formula uses {{name}}, which is not one of the card's inputs.", { name: item.name });
       symbols.add(item.name);
     }
   });
@@ -43,28 +52,28 @@ function compileFormula(math, formula, keys) {
 
 export function normalizeCalcInputs(value) {
   if (!Array.isArray(value) || value.length < 1 || value.length > calcLimits.inputs)
-    throw new Error(`A calculator card needs 1 to ${calcLimits.inputs} inputs.`);
+    throw new CalcError("A calculator card needs 1 to {{max}} inputs.", { max: calcLimits.inputs });
   const keys = new Set();
   return value.map(input => {
-    if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Each input needs a key and a unit.");
+    if (!input || typeof input !== "object" || Array.isArray(input)) throw new CalcError("Each input needs a key and a unit.");
     const key = String(input.key ?? "").trim();
     if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(key) || key.length > calcLimits.keyLength)
-      throw new Error("An input key starts with a letter and uses letters, digits or _ (max 24).");
-    if (keys.has(key)) throw new Error(`The input "${key}" is defined twice.`);
+      throw new CalcError("An input key starts with a letter and uses letters, digits or _ (max {{max}}).", { max: calcLimits.keyLength });
+    if (keys.has(key)) throw new CalcError("The input {{input}} is defined twice.", { input: key });
     keys.add(key);
     const unit = String(input.unit ?? "").trim();
-    if (!unit || unit.length > calcLimits.unit || unit.includes("\u0000")) throw new Error(`The input "${key}" needs a unit.`);
+    if (!unit || unit.length > calcLimits.unit || unit.includes("\u0000")) throw new CalcError("The input {{input}} needs a unit.", { input: key });
     const name = input.label === undefined || input.label === null ? "" : String(input.label).trim();
-    if (name.length > calcLimits.label || name.includes("\u0000")) throw new Error("An input label must be text up to 120 characters.");
-    const range = (side, name) => {
+    if (name.length > calcLimits.label || name.includes("\u0000")) throw new CalcError("An input label must be text up to {{max}} characters.", { max: calcLimits.label });
+    const range = name => {
       const raw = input[name];
       if (raw === undefined || raw === null || raw === "") return null;
       const number = Number(raw);
-      if (!Number.isFinite(number)) throw new Error(`The ${side} range of "${key}" must be a number.`);
+      if (!Number.isFinite(number)) throw new CalcError(name === "min" ? "The lower range of {{input}} must be a number." : "The upper range of {{input}} must be a number.", { input: key });
       return number;
     };
-    const min = range("lower", "min"), max = range("upper", "max");
-    if (min !== null && max !== null && min > max) throw new Error(`The range of "${key}" starts above its end.`);
+    const min = range("min"), max = range("max");
+    if (min !== null && max !== null && min > max) throw new CalcError("The range of {{input}} starts above its end.", { input: key });
     return { key, label: name, unit, min, max };
   });
 }
@@ -73,16 +82,16 @@ export function normalizePrecision(value) {
   if (value === undefined || value === null || value === "") return calcLimits.defaultPrecision;
   const number = Number(value);
   if (!Number.isInteger(number) || number < 0 || number > calcLimits.precision)
-    throw new Error(`Precision must be a whole number of decimals between 0 and ${calcLimits.precision}.`);
+    throw new CalcError("Precision must be a whole number of decimals between 0 and {{max}}.", { max: calcLimits.precision });
   return number;
 }
 
 export async function unitError(unit) {
   const value = String(unit ?? "").trim();
-  if (!value || value.length > calcLimits.unit || value.includes("\u0000")) return "A unit must be text up to 40 characters.";
+  if (!value || value.length > calcLimits.unit || value.includes("\u0000")) return { key: "A unit must be text up to {{max}} characters.", values: { max: calcLimits.unit } };
   const math = await mathematics();
   try { math.unit(1, engineUnit(value)); return null; }
-  catch { return `"${value}" is not a unit maths can read.`; }
+  catch { return { key: "{{unit}} is not a unit maths can read.", values: { unit: value } }; }
 }
 
 // Creation-time check: the formula, every input unit and the output unit must agree before the card saves.
@@ -92,10 +101,10 @@ export async function assertCalcDefinition({ formula, inputs, unit } = {}) {
   compileFormula(math, formula, keys);
   for (const input of inputs ?? []) {
     const problem = await unitError(input.unit);
-    if (problem) throw new Error(`The input "${input.key}": ${problem}`);
+    if (problem) throw new CalcError("The input {{input}} has an unreadable unit {{unit}}.", { input: input.key, unit: input.unit });
   }
   const problem = await unitError(unit);
-  if (problem) throw new Error(`The output ${problem}`);
+  if (problem) throw new CalcError("The output has an unreadable unit {{unit}}.", { unit });
   return true;
 }
 
@@ -122,36 +131,36 @@ export async function evaluateCalc(card, values = {}) {
   for (const input of inputs) {
     const raw = values?.[input.key];
     if (raw === undefined || raw === null || String(raw).trim() === "")
-      return { ok: false, error: `Fill in ${label(input)}.` };
+      return { ok: false, error: { key: "Fill in {{label}}.", values: { label: label(input) } } };
     const number = Number(String(raw).replace(",", "."));
-    if (!Number.isFinite(number)) return { ok: false, error: `${label(input)} must be a number.` };
+    if (!Number.isFinite(number)) return { ok: false, error: { key: "{{label}} must be a number.", values: { label: label(input) } } };
     if (input.min !== null && number < input.min)
-      flags.push({ key: input.key, side: "below", message: `${label(input)} ${number} ${input.unit} is below the accepted ${calcRangeText(input)}.` });
+      flags.push({ key: input.key, side: "below" });
     if (input.max !== null && number > input.max)
-      flags.push({ key: input.key, side: "above", message: `${label(input)} ${number} ${input.unit} is above the accepted ${calcRangeText(input)}.` });
+      flags.push({ key: input.key, side: "above" });
     const problem = await unitError(input.unit);
-    if (problem) return { ok: false, error: `The input "${input.key}": ${problem}` };
+    if (problem) return { ok: false, error: { key: "The input {{input}} has an unreadable unit {{unit}}.", values: { input: input.key, unit: input.unit } } };
     scope[input.key] = math.unit(number, engineUnit(input.unit));
   }
   const outputProblem = await unitError(card?.unit);
-  if (outputProblem) return { ok: false, error: `The output ${outputProblem}` };
+  if (outputProblem) return { ok: false, error: { key: "The output has an unreadable unit {{unit}}.", values: { unit: card?.unit ?? "" } } };
   let node;
   try { ({ node } = compileFormula(math, card?.formula, new Set(inputs.map(input => input.key)))); }
-  catch (error) { return { ok: false, error: error.message }; }
+  catch (error) { return { ok: false, error: error instanceof CalcError ? { key: error.key, values: error.values } : { key: "The formula could not be compiled.", values: {} } }; }
   let result;
   try { result = node.evaluate(scope); }
-  catch (error) { return { ok: false, error: `The formula cannot run: ${error.message}` }; }
+  catch { return { ok: false, error: { key: "The formula cannot run with these inputs.", values: {} } }; }
   if (!math.isUnit(result)) {
     let shown = "";
     try { shown = math.format(result); } catch { shown = String(result); }
-    return { ok: false, error: `The formula must produce ${card.unit}; it produced ${shown}, which has no unit.` };
+    return { ok: false, error: { key: "The formula must produce {{unit}}; it produced {{value}}, which has no unit.", values: { unit: card.unit, value: shown } } };
   }
   let number;
   try { number = result.toNumber(engineUnit(card.unit)); }
-  catch { return { ok: false, error: `The formula gives ${result.toString()}, but this card outputs ${card.unit}. Choose one unit.` }; }
-  if (!Number.isFinite(number)) return { ok: false, error: "The formula did not produce a finite number." };
+  catch { return { ok: false, error: { key: "The formula gives {{value}}, but this card outputs {{unit}}. Choose one unit.", values: { value: result.toString(), unit: card.unit } } }; }
+  if (!Number.isFinite(number)) return { ok: false, error: { key: "The formula did not produce a finite number.", values: {} } };
   const rounded = Number(number.toFixed(precision));
   if (rounded === 0 && number !== 0)
-    flags.push({ key: "result", side: "precision", message: `The result rounds to 0 at ${precision} dp; raise the card's precision.` });
+    flags.push({ key: "result", side: "precision" });
   return { ok: true, value: number, display: formatCalcValue(number, precision), unit: card.unit, precision, flags };
 }

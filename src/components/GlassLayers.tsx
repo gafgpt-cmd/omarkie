@@ -58,6 +58,7 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
     setPulse(undefined);
     if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));
     await reload?.();
+    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState } }));
   };
 
   const commitOpacity = (layer: GlassLayerId) => {
@@ -69,7 +70,6 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
 
   if (!note) return null;
   if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
-    <h3>{t("Glass layers")}</h3>
     <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>
   </section>;
   const shown = glassLayerIds.filter(id => layerCreated(id, layers[id], counts[id] ?? 0, studyCounts[id] ?? 0));
@@ -98,7 +98,6 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
   };
   const total = (id: GlassLayerId) => (counts[id] ?? 0) + (studyCounts[id] ?? 0);
   return <section className="glass-layers" aria-label={t("Glass layers")}>
-    <h3>{t("Glass layers")}</h3>
     {shown.length === 0
       ? <p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>
       : compact

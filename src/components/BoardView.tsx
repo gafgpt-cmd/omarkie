@@ -3,13 +3,13 @@ import { Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { Loader2, Save, X } from "lucide-react";
 import { host } from "../host";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import "./board.css";
 
 type Scene = { type: "excalidraw"; version: 2; source: string; elements: readonly Record<string, unknown>[]; appState: Record<string, unknown>; files: Record<string, unknown> };
 type Reply = { scene?: Scene; corrupt?: boolean; error?: string };
 
-const appStateKeys = ["viewBackgroundColor", "gridSize", "gridModeEnabled", "theme", "zoom", "scrollX", "scrollY", "selectedElementIds"] as const;
+const appStateKeys = ["viewBackgroundColor", "gridSize", "gridModeEnabled", "zoom", "scrollX", "scrollY", "selectedElementIds"] as const;
 
 function sanitize(elements: readonly Record<string, unknown>[], appState: Record<string, unknown>, files: Record<string, unknown>): Scene {
   const state: Record<string, unknown> = {};
@@ -21,13 +21,15 @@ function sanitize(elements: readonly Record<string, unknown>[], appState: Record
   }
   return { type: "excalidraw", version: 2, source: "omarkie", elements, appState: state, files: kept };
 }
-const signature = (scene: Scene) => JSON.stringify([scene.elements.map(element => [element.id, element.version, element.versionNonce, element.isDeleted]), scene.appState, Object.keys(scene.files)]);
+const signature = (scene: Scene) => JSON.stringify([scene.elements.map(element => [element.id, element.version, element.versionNonce, element.isDeleted]), appStateKeys.map(key => scene.appState[key]), Object.keys(scene.files)]);
+const boardLanguages: Record<string, string> = { en: "en", es: "es-ES", ro: "ro-RO", zh: "zh-CN" };
 
 export default function BoardView({ note, magnet, name, close }: { note: string; magnet: string; name: string; close(): void }) {
   const [scene, setScene] = useState<Scene | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "saving" | "saved" | "error">("loading");
   const [warning, setWarning] = useState("");
   const [error, setError] = useState("");
+  const [appearance, setAppearance] = useState<"dark" | "light">(() => document.documentElement.dataset.appearance === "dark" ? "dark" : "light");
   const latest = useRef<Scene | null>(null);
   const dirty = useRef(false);
   const saving = useRef<Promise<void> | null>(null);
@@ -38,6 +40,14 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   useEffect(() => {
     document.documentElement.classList.add("board-open");
     return () => { document.documentElement.classList.remove("board-open"); };
+  }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    const update = () => setAppearance(root.dataset.appearance === "dark" ? "dark" : "light");
+    const observer = new MutationObserver(update);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-appearance"] });
+    update();
+    return () => observer.disconnect();
   }, []);
 
   useEffect(() => {
@@ -108,7 +118,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
       {error && <p className="board-warning" role="alert">{error}</p>}
       <div className="board-canvas">
         {!initial && status !== "error" && <div className="board-loading" role="status"><Loader2 size={22} className="board-spin" />{t("Loading board…")}</div>}
-        {initial && <Excalidraw initialData={initial as never} theme={document.documentElement.dataset.theme === "dark" ? "dark" : "light"}
+        {initial && <Excalidraw initialData={initial as never} theme={appearance} langCode={boardLanguages[language]}
           onChange={(elements, appState, files) => {
             latest.current = sanitize(elements as unknown as Record<string, unknown>[], appState as unknown as Record<string, unknown>, files as unknown as Record<string, unknown>);
             // Excalidraw calls onChange on every render (hover, cursor); save only what would change the file.
@@ -117,7 +127,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
             persisted.current = next;
             schedule();
           }}
-          UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, clearCanvas: true, toggleTheme: true } }} />}
+          UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, clearCanvas: true, toggleTheme: false } }} />}
       </div>
     </section>
   </div>;

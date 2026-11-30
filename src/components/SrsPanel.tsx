@@ -76,7 +76,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
   const cardStart = useRef(performance.now());
-  const locked = useRef(false);
+  const locked = useRef(false), rescued = useRef(false);
   const latest = useRef({ card, revealed, index, busy, close, notes, rescuing });
   latest.current = { card, revealed, index, busy, close, notes, rescuing };
 
@@ -112,6 +112,21 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     return () => clearInterval(timer);
   }, [loading, card]);
   useLayoutEffect(() => { if (inline) panel.current?.focus(); }, [inline]);
+  // The sheet takes focus on open and gives it back to its opener on close.
+  useLayoutEffect(() => {
+    if (inline) return;
+    const opener = document.activeElement;
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !now.closest("[data-srs-panel], [data-leech-rescue]")) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [inline]);
+  // Back from a rescue, focus goes to the Rescue card button that opened it.
+  useLayoutEffect(() => {
+    if (inline || rescuing) return;
+    (rescued.current && panel.current?.querySelector<HTMLElement>("[data-srs-rescue]") || panel.current)?.focus({ preventScroll: true });
+  }, [inline, rescuing]);
 
   const grade = useCallback(async (value: SrsGrade) => {
     const current = latest.current.card;
@@ -171,7 +186,8 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
       if (!current.card || current.busy) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue], [data-anki]")) return;
+        // A focused button answers its own key: a grade button grades its grade, any other control acts.
+        if (target?.closest("button, [role='button'], a[href], summary")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -198,7 +214,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       setIndex(at < 0 ? Math.max(index, cards.length) : at);
     });
   }} />;
-  const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
+  const body = <aside className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{card ? card.note : t("Study queue")}</span>
@@ -230,7 +246,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       </div>
       <div className="srs-actions">
         <QuestionSpeech turn={card.id} question={revealed || busy ? undefined : card.front} />
-        {needsRescue(card) && <button type="button" disabled={busy} data-srs-rescue onClick={() => setRescuing(true)}>{t("Rescue card")}</button>}
+        {needsRescue(card) && <button type="button" disabled={busy} data-srs-rescue onClick={() => { rescued.current = true; setRescuing(true); }}>{t("Rescue card")}</button>}
         {(isEstudioSource(card.source) || readingClipId(card.source)) && <button type="button" data-srs-source disabled={busy}
           onClick={() => void jumpToSource(card)}>{t("Jump to source")}</button>}
         <button type="button" data-srs-next disabled={busy} onClick={() => { setIndex(index + 1); setRevealed(false); }}>{t("Skip card")}</button>

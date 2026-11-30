@@ -34,6 +34,8 @@
   pointer-events: auto;
 }
 .element-halo-pill button {
+  min-width: 24px;
+  min-height: 24px;
   padding: 1px 8px;
   border: 1px solid var(--accent);
   border-radius: 999px;
@@ -48,6 +50,7 @@
   background: var(--accent);
   color: var(--paper);
 }
+.element-halo-pill button:focus-visible { outline: var(--focus-ring, 2px solid var(--accent)); outline-offset: 2px; }
 .element-halo-live {
   position: absolute;
   width: 1px;

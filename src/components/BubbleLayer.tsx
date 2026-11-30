@@ -59,7 +59,7 @@ function bubbleFrom(magnet: GlassMagnet): Bubble | undefined {
 }
 
 // One positioner per bubble part: Floating UI follows scroll, resize and reflow.
-function Anchored({ node, placement, gap, along = 0, children }: { node: HTMLElement; placement: Placement; gap: number; along?: number; children: ReactNode }) {
+function Anchored({ node, bound, placement, gap, along = 0, children }: { node: HTMLElement; bound: HTMLElement; placement: Placement; gap: number; along?: number; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const floating = box.current;
@@ -68,22 +68,26 @@ function Anchored({ node, placement, gap, along = 0, children }: { node: HTMLEle
       void computePosition(node, floating, { placement, strategy: "absolute", middleware: [offset({ mainAxis: gap, crossAxis: along }), flip({ padding: 8 }), shift({ padding: 8 })] })
         .then(({ x, y }) => {
           if (!floating.isConnected) return;
-          // Clipping ancestors can be wider than the window (narrow layouts), so clamp to the visible edge.
+          // Clipping ancestors can be wider than the window (narrow layouts), so clamp to the visible edge;
+          // the scroller's client box ends before its scrollbar, so a chip never widens the page.
           const frame = (floating.offsetParent as HTMLElement | null)?.getBoundingClientRect();
-          const left = frame?.left ?? 0, least = 8 - left, most = window.innerWidth - 8 - left - floating.offsetWidth;
+          const view = bound.getBoundingClientRect(), right = Math.min(window.innerWidth, view.left + bound.clientLeft + bound.clientWidth);
+          const anchor = node.getBoundingClientRect();
+          floating.style.visibility = anchor.bottom <= view.top || anchor.top >= view.bottom ? "hidden" : "";
+          const left = frame?.left ?? 0, least = 8 - left, most = right - 8 - left - floating.offsetWidth;
           floating.style.left = `${most >= least ? Math.min(Math.max(x, least), most) : least}px`;
-          const top = frame?.top ?? 0, highest = 8 - top, lowest = window.innerHeight - 8 - top - floating.offsetHeight;
+          const top = frame?.top ?? 0, highest = Math.max(8, view.top) - top, lowest = Math.min(window.innerHeight - 8, view.bottom) - top - floating.offsetHeight;
           floating.style.top = `${lowest >= highest ? Math.min(Math.max(y, highest), lowest) : highest}px`;
         });
     };
     return autoUpdate(node, floating, update);
-  }, [node, placement, gap, along]);
+  }, [node, bound, placement, gap, along]);
   return <div className="bubble-anchor" ref={box}>{children}</div>;
 }
 
-export default function BubbleLayer({ root, editor, note, live, pin, magnets, reload, exam = false, reveal }: {
+export default function BubbleLayer({ root, editor, note, live, pin, magnets, reload, onDelete, exam = false, reveal }: {
   root: HTMLElement; editor(): EditorHandle | undefined; note: string; live?: LiveTutor; pin(reply: TutorReply): Promise<boolean>;
-  magnets: GlassMagnet[]; reload(): Promise<void> | undefined; exam?: boolean; reveal?(id: string): void;
+  magnets: GlassMagnet[]; reload(): Promise<void> | undefined; onDelete(id: string): void; exam?: boolean; reveal?(id: string): void;
 }) {
   const scroller = root.parentElement!;
   const cache = useRef<{ text: string; elements: PageElement[] } | undefined>(undefined);
@@ -330,9 +334,14 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
 
   return createPortal(<div className="bubble-layer" data-bubble-layer="on" data-glass-layer="comments" data-bubble-tick={tick}>
     {shown.map(({ bubble, bundle, node, order }) => <div key={bubble.id}>
-      <Anchored node={node} placement="right-start" gap={6} along={order * 26}>
+      <Anchored node={node} bound={scroller} placement="right-start" gap={6} along={order * 26}>
         <button type="button" className="bubble-chip" data-bubble={bubble.id} data-bubble-state={bubble.thread.length ? "thread" : "empty"}
           aria-label={t("Comment bubble")} aria-expanded={openId === bubble.id}
+          onKeyDown={event => {
+            if (exam || event.key !== "Delete" && event.key !== "Backspace") return;
+            event.preventDefault();
+            onDelete(bubble.id);
+          }}
           onClick={() => {
             if (exam) { reveal?.(bubble.id); return; }
             if (openId === bubble.id) { void close(); return; }
@@ -342,14 +351,16 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
           {t("Comment")}{bubble.thread.length ? <small>{bubble.thread.length}</small> : null}
         </button>
       </Anchored>
-      {openId === bubble.id && <Anchored node={node} placement="bottom-start" gap={8}>
-        <article className="glass-bubble" role="dialog" aria-label={t("Comment bubble")} data-bubble-panel={bubble.id}>
+      {openId === bubble.id && <Anchored node={node} bound={scroller} placement="bottom-start" gap={8}>
+        <div className="glass-bubble" role="dialog" aria-label={t("Comment bubble")} data-bubble-panel={bubble.id}>
           <header className="bubble-head">
             <span className="bubble-kind">{t(elementKindName(bubble.elementKind))}</span>
             <span className="bubble-path">{bundle.headings.join(" › ") || t("No heading")}</span>
             <button type="button" className="bubble-mark" data-bubble-mark aria-pressed={bubble.marked}
               title={bubble.marked ? t("Marked for exam") : t("Mark for exam")}
               onClick={() => void store({ ...bubble, marked: !bubble.marked }).catch(failure => setError(failure.message))}>★</button>
+            <button type="button" className="bubble-close" data-bubble-delete aria-label={t("Move to trash")}
+              onClick={() => onDelete(bubble.id)}>×</button>
             <button type="button" className="bubble-close" aria-label={t("Close comment")} onClick={() => void close()}>×</button>
           </header>
           <details className="bubble-context" data-bubble-context={bubble.element}>
@@ -419,7 +430,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
               <textarea value={sentText} rows={4} onChange={event => setSentText(event.target.value)} />
             </label>
           </section>}
-        </article>
+        </div>
       </Anchored>}
     </div>)}
   </div>, scroller);

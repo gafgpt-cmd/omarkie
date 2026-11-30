@@ -12,25 +12,20 @@ import "./glass.css";
 
 // The pencil. Strokes live in the journal like any magnet, split per element box, drawn on
 // a content-anchored SVG; the pointer surface and the in-progress stroke are viewport-fixed,
-// so a stroke can start anywhere on screen and still land on the page under it.
+// so a stroke can start anywhere on the page and still land on the content under it.
 type InkMode = InkTool | "eraser";
-export interface InkHistoryApi {
-  undo(): void; redo(): void;
+export interface InkApi {
   remove(id: string): void; restore(stroke: InkStroke): void;
   setFields(id: string, fields: Record<string, unknown>): void;
   pngOf(id: string): string | null;
 }
 export interface InkPick { stroke: InkStroke; rect: { x: number; y: number; width: number; height: number } }
 
-type InkOp =
-  | { type: "add"; id: string; fields: Record<string, unknown> }
-  | { type: "del"; id: string; fields: Record<string, unknown> }
-  | { type: "set"; id: string; before: InkPart[]; after: InkPart[] };
+type InkEdit = { type: "del"; id: string } | { type: "set"; id: string; after: InkPart[] };
 
-interface Pending { pointerId: number; points: InkSample[]; eraser: boolean }
+interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string }
 
 const eraserRadius = 14;
-const historyLimit = 50;
 
 const sampleOf = (event: PointerEvent | React.PointerEvent): InkSample => ({
   x: event.clientX, y: event.clientY, pressure: pressureOf(event.pointerType || "mouse", event.pressure),
@@ -126,7 +121,7 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
   return children;
 });
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onHistory, onNotice, onStroke, ocr, onOcrPick, magnets, send, reloadInk, saved }: {
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, onOcrPick, magnets, send, reloadInk, saved, locked = false }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -134,18 +129,19 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   color: string;
   size: number;
   eraser: "bite" | "stroke";
-  api?: { current: InkHistoryApi | null };
-  onHistory?(canUndo: boolean, canRedo: boolean): void;
+  api?: { current: InkApi | null };
   onNotice?(text: string): void;
-  onStroke?(stroke: InkStroke, points: readonly InkSample[]): void;
+  onStroke?(stroke: InkStroke, points: readonly InkSample[], historyGroup: string): void;
   ocr?: boolean;
   onOcrPick?(pick: InkPick): void;
   magnets: readonly GlassMagnet[];
   send(request: Record<string, unknown>): Promise<unknown>;
   reloadInk(): Promise<unknown> | undefined;
   saved: string;
+  locked?: boolean;
 }) {
   const surface = useRef<HTMLDivElement>(null);
+  const ocrSurface = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const live = useRef<SVGPathElement>(null);
   const liveFrame = useRef(0);
@@ -158,17 +154,21 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const penSeen = useRef(false);
   const drawing = useRef(false);
   const placedRef = useRef<InkPlacement[]>([]);
-  const latest = useRef({ strokes, note, tool, color, size, eraser, editor });
-  const callbacks = useRef({ onHistory, onNotice, onStroke, onOcrPick });
-  const history = useRef<{ undo: InkOp[][]; redo: InkOp[][] }>({ undo: [], redo: [] });
+  const latest = useRef({ strokes, note, tool, color, size, eraser, editor, locked });
+  const callbacks = useRef({ onNotice, onStroke, onOcrPick });
   const reload = useRef(false);
-  latest.current = { strokes, note, tool, color, size, eraser, editor };
-  callbacks.current = { onHistory, onNotice, onStroke, onOcrPick };
+  latest.current = { strokes, note, tool, color, size, eraser, editor, locked };
+  callbacks.current = { onNotice, onStroke, onOcrPick };
   placedRef.current = placed;
 
   const measure = useCallback(() => {
     const element = svg.current;
     if (!element) { setPlaced([]); return; }
+    const viewport = root.closest<HTMLElement>(".rich-scroller") ?? root;
+    const bounds = viewport.getBoundingClientRect();
+    const clip = `inset(${Math.max(0, bounds.top)}px ${Math.max(0, innerWidth - bounds.right)}px ${Math.max(0, innerHeight - bounds.bottom)}px ${Math.max(0, bounds.left)}px)`;
+    if (surface.current) surface.current.style.clipPath = clip;
+    if (ocrSurface.current) ocrSurface.current.style.clipPath = clip;
     const blocks = liveBlocks(latest.current.editor()?.readingContext(), root);
     const origin = element.getBoundingClientRect();
     const result = placeInk(latest.current.strokes, blocks, origin);
@@ -205,7 +205,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     sizes.observe(root);
     sizes.observe(root.parentElement ?? root);
     const edits = new MutationObserver(() => schedule());
-    edits.observe(root, { childList: true, subtree: true, characterData: true });
+    edits.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style", "data-line"] });
     window.addEventListener("resize", schedule);
     return () => {
       if (scheduled) cancelAnimationFrame(scheduled);
@@ -289,17 +289,10 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     return () => { delete host.__omarkieInkPng; };
   }, [rasterStroke]);
 
-  const pushHistory = useCallback((ops: InkOp[]) => {
-    const log = history.current;
-    log.undo.push(ops);
-    if (log.undo.length > historyLimit) log.undo.shift();
-    log.redo = [];
-    callbacks.current.onHistory?.(log.undo.length > 0, log.redo.length > 0);
-  }, []);
 
-  const addStroke = useCallback((stroke: InkStroke) => {
+  const addStroke = useCallback((stroke: InkStroke, historyGroup: string) => {
     setStrokes(current => [...current, stroke]);
-    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke) });
+    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup });
   }, [send]);
 
   // A magic gesture may transform or replace its raw stroke; every change keeps the same
@@ -311,69 +304,37 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
   const restoreStroke = useCallback((stroke: InkStroke) => {
     setStrokes(current => current.some(item => item.id === stroke.id) ? current : [...current, stroke]);
-    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke) });
+    void send({ action: "restore", magnet: stroke.id });
   }, [send]);
 
   const setStrokeFields = useCallback((id: string, fields: Record<string, unknown>) => {
-    pendingFields.current.set(id, { fields, at: performance.now() });
+    const change = { fields, at: performance.now() };
+    pendingFields.current.set(id, change);
     setStrokes(current => current.map(stroke => stroke.id === id
       ? { ...stroke, ...(fields as Partial<Pick<InkStroke, "tool" | "color" | "size">>) } : stroke));
-    void send({ action: "set", magnet: id, fields }).catch(() => pendingFields.current.delete(id));
-  }, [send]);
+    void send({ action: "set", magnet: id, fields }).then(value => {
+      if (pendingFields.current.get(id) === change) pendingFields.current.delete(id);
+      if (!value) void reloadInk();
+    });
+  }, [send, reloadInk]);
 
-  const applyForward = useCallback((op: InkOp) => {
-    if (op.type === "add") {
-      const stroke = inkStrokeFromMagnet({ id: op.id, fields: op.fields });
-      if (stroke) addStroke(stroke);
-      return;
-    }
+  const applyEdit = useCallback((op: InkEdit) => {
+    const historyGroup = pending.current?.historyGroup;
     if (op.type === "del") {
       setStrokes(current => current.filter(stroke => stroke.id !== op.id));
-      void send({ action: "delete", magnet: op.id });
+      void send({ action: "delete", magnet: op.id, historyGroup });
       return;
     }
     setStrokes(current => current.map(stroke => stroke.id === op.id ? { ...stroke, parts: op.after } : stroke));
-    void send({ action: "set", magnet: op.id, fields: { parts: op.after } });
-  }, [addStroke, send]);
+    void send({ action: "set", magnet: op.id, fields: { parts: op.after }, historyGroup });
+  }, [send]);
 
-  const applyBackward = useCallback((op: InkOp) => {
-    if (op.type === "add") {
-      setStrokes(current => current.filter(stroke => stroke.id !== op.id));
-      void send({ action: "delete", magnet: op.id });
-      return;
-    }
-    if (op.type === "del") {
-      const stroke = inkStrokeFromMagnet({ id: op.id, fields: op.fields });
-      if (!stroke) return;
-      setStrokes(current => [...current, stroke]);
-      void send({ action: "restore", magnet: stroke.id });
-      return;
-    }
-    setStrokes(current => current.map(stroke => stroke.id === op.id ? { ...stroke, parts: op.before } : stroke));
-    void send({ action: "set", magnet: op.id, fields: { parts: op.before } });
-  }, [addStroke, send]);
-
-  const undo = useCallback(() => {
-    const log = history.current, entry = log.undo.pop();
-    if (!entry) return;
-    log.redo.push(entry);
-    for (const op of [...entry].reverse()) applyBackward(op);
-    callbacks.current.onHistory?.(log.undo.length > 0, true);
-  }, [applyBackward]);
-
-  const redo = useCallback(() => {
-    const log = history.current, entry = log.redo.pop();
-    if (!entry) return;
-    log.undo.push(entry);
-    for (const op of entry) applyForward(op);
-    callbacks.current.onHistory?.(true, log.redo.length > 0);
-  }, [applyForward]);
 
   useEffect(() => {
     if (!api) return;
-    api.current = { undo, redo, remove: removeStroke, restore: restoreStroke, setFields: setStrokeFields, pngOf: rasterStroke };
+    api.current = { remove: removeStroke, restore: restoreStroke, setFields: setStrokeFields, pngOf: rasterStroke };
     return () => { api.current = null; };
-  }, [api, undo, redo, removeStroke, restoreStroke, setStrokeFields, rasterStroke]);
+  }, [api, removeStroke, restoreStroke, setStrokeFields, rasterStroke]);
 
   const flushLive = useCallback(() => {
     const gesture = pending.current, path = live.current;
@@ -400,28 +361,36 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     const tool = latest.current.tool;
     if (!tool || tool === "eraser") return;
     const stroke: InkStroke = { id: newInkId(), tool, color: latest.current.color, size: latest.current.size, parts };
-    addStroke(stroke);
-    pushHistory([{ type: "add", id: stroke.id, fields: inkFields(stroke) }]);
-    callbacks.current.onStroke?.(stroke, points);
-  }, [addStroke, pushHistory, root]);
+    addStroke(stroke, gesture.historyGroup);
+    callbacks.current.onStroke?.(stroke, points, gesture.historyGroup);
+  }, [addStroke, root]);
 
   const applyErase = useCallback((point: { x: number; y: number }) => {
     const current = latest.current.strokes;
     const hits = new Map<string, Set<number>>();
     for (const placement of placedRef.current) {
-      const near = placement.points.some(([x, y]) => Math.hypot(placement.rect.left + x - point.x, placement.rect.top + y - point.y) <= eraserRadius + placement.stroke.size / 2);
+      let near = false;
+      const limit = eraserRadius + placement.stroke.size / 2;
+      for (let index = 0; index < placement.points.length; index += 1) {
+        const a = placement.points[Math.max(0, index - 1)], b = placement.points[index];
+        const dx = b[0] - a[0], dy = b[1] - a[1], length2 = dx * dx + dy * dy;
+        const x = point.x - placement.rect.left - a[0], y = point.y - placement.rect.top - a[1];
+        const t = length2 ? Math.max(0, Math.min(1, (x * dx + y * dy) / length2)) : 0;
+        const gapX = x - t * dx, gapY = y - t * dy;
+        if (gapX * gapX + gapY * gapY <= limit * limit) { near = true; break; }
+      }
       if (!near) continue;
       const set = hits.get(placement.stroke.id) ?? new Set<number>();
       set.add(placement.part);
       hits.set(placement.stroke.id, set);
     }
     if (!hits.size) return;
-    const ops: InkOp[] = [];
+    const ops: InkEdit[] = [];
     for (const [id, parts] of hits) {
       const stroke = current.find(item => item.id === id);
       if (!stroke) continue;
       if (latest.current.eraser === "stroke") {
-        ops.push({ type: "del", id, fields: inkFields(stroke) });
+        ops.push({ type: "del", id });
         continue;
       }
       const next: InkPart[] = [];
@@ -432,19 +401,20 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
         const rect = placement.rect;
         const points = placement.points.map(([x, y, pressure]) => [rect.left + x, rect.top + y, pressure] as [number, number, number]);
         const runs = biteRuns(points, point, eraserRadius);
-        if (runs.length === 1 && runs[0].length === points.length) { next.push(part); return; }
+        if (runs.length === 1 && runs[0].length === points.length && runs[0].every((sample, index) =>
+          sample[0] === points[index][0] && sample[1] === points[index][1] && sample[2] === points[index][2])) { next.push(part); return; }
         changed = true;
         const width = Math.max(rect.width, 1), height = Math.max(rect.height, 1);
         for (const run of runs) next.push({ box: part.box, anchor: part.anchor,
           points: run.map(([x, y, pressure]) => quantizePoint([(x - rect.left) / width, (y - rect.top) / height, pressure]) as [number, number, number]) });
       });
       // Nothing left of the stroke: the journal refuses a stroke without parts, so it goes to the trash whole.
-      if (changed) ops.push(next.length ? { type: "set", id, before: stroke.parts, after: next } : { type: "del", id, fields: inkFields(stroke) });
+      if (changed) ops.push(next.length ? { type: "set", id, after: next } : { type: "del", id });
     }
     if (!ops.length) return;
-    for (const op of ops) applyForward(op);
-    pushHistory(ops);
-  }, [applyForward, pushHistory]);
+    for (const op of ops) applyEdit(op);
+    reload.current = true;
+  }, [applyEdit]);
 
   const stopGesture = useCallback(() => {
     const gesture = pending.current;
@@ -478,10 +448,12 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (pending.current || !latest.current.note) return;
     if (!drawsPointer(type, { penSeen: penSeen.current, drawing: drawing.current })) return;
     if (type === "mouse" && event.button !== 0) return;
+    // A locked layer still owns the pointer: no stroke, no text selection underneath, and a word why.
+    if (latest.current.locked) { event.preventDefault(); callbacks.current.onNotice?.("Ink layer is locked."); return; }
     event.preventDefault();
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
-    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser" };
+    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID() };
     if (latest.current.tool === "eraser") applyErase({ x: event.clientX, y: event.clientY });
     else scheduleLive();
   }, [applyErase, scheduleLive]);
@@ -493,6 +465,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   }, []);
 
   const active = tool !== null && !!note;
+  useLayoutEffect(() => { if (active || ocr) measure(); }, [active, ocr, measure]);
   // The surface leaves with the tool: a stroke still in hand has no pointerup left to end it.
   useEffect(() => {
     if (active) return;
@@ -508,7 +481,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       <InkPaths placed={placed} pathOf={pathOf} />
     </svg>
     {active && createPortal(<>
-      <div ref={surface} className="glass-ink-surface" data-ink-surface data-glass-layer="ink" data-ink-tool={tool} data-ink-mode={tool === "eraser" ? eraser : undefined}
+      <div ref={surface} className="glass-ink-surface" data-ink-surface data-ink-tool={tool} data-ink-mode={tool === "eraser" ? eraser : undefined}
         onPointerDown={startGesture}
         onPointerMove={event => { trackCursor(event); moveGesture(event.nativeEvent); }}
         onPointerUp={event => endGesture(event.nativeEvent)}
@@ -526,7 +499,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       {tool === "eraser" && <div ref={cursor} className="glass-ink-eraser" data-ink-eraser aria-hidden="true" />}
     </>, document.body)}
     {/* OCR reads one drawn stroke: the click chooses the region, no rectangle tool needed. */}
-    {ocr && createPortal(<div className="glass-ink-surface" data-glass-ocr-surface
+    {ocr && createPortal(<div ref={ocrSurface} className="glass-ink-surface" data-glass-ocr-surface
       onPointerDown={event => {
         if (event.button !== 0) return;
         event.preventDefault();

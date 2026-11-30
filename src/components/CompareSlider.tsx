@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import type { CompareDirection } from "../../shared/glass-visual.mjs";
+import { t } from "../i18n";
 import "./compare-slider.css";
 
 interface Props {
@@ -74,18 +75,18 @@ export default function CompareSlider({ left, right, leftAlt = "", rightAlt = ""
     }} onLostPointerCapture={() => { drag.current = undefined; }}>
     {overlay ? <span className="glass-compare-line" aria-hidden="true" style={vertical ? { top: `${shown}%` } : { left: `${shown}%` }} /> : <>
       <div className="glass-compare-pane" data-compare-side="after">
-        {right ? <img src={right} alt={rightAlt} draggable={false} /> : <span className="glass-compare-missing">{rightAlt} missing</span>}
+        {right ? <img src={right} alt={rightAlt} draggable={false} /> : <span className="glass-compare-missing">{t("{{name}} missing", { name: rightAlt })}</span>}
       </div>
       <div className="glass-compare-pane" data-compare-side="before" style={{ clipPath: vertical
         ? `inset(0 0 ${100 - shown}% 0)` : `inset(0 ${100 - shown}% 0 0)` }}>
-        {left ? <img src={left} alt={leftAlt} draggable={false} /> : <span className="glass-compare-missing">{leftAlt} missing</span>}
+        {left ? <img src={left} alt={leftAlt} draggable={false} /> : <span className="glass-compare-missing">{t("{{name}} missing", { name: leftAlt })}</span>}
       </div>
     </>}
     <span className="glass-compare-label" data-compare-label="before" aria-hidden="true">{before}</span>
     <span className="glass-compare-label" data-compare-label="after" aria-hidden="true">{after}</span>
     <button type="button" className="glass-compare-handle" data-compare-handle tabIndex={0}
-      role="slider" aria-label={label ?? "Compare before and after"} aria-orientation={vertical ? "vertical" : "horizontal"}
-      aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} aria-valuetext={valueText ? valueText(shown) : `${shown} percent ${before}`}
+      role="slider" aria-label={label ?? t("Compare before and after")} aria-orientation={vertical ? "vertical" : "horizontal"}
+      aria-valuemin={0} aria-valuemax={100} aria-valuenow={shown} aria-valuetext={valueText ? valueText(shown) : t("{{value}} percent {{label}}", { value: shown, label: before })}
       style={vertical ? { top: `${shown}%`, left: "50%" } : { left: `${shown}%`, top: "50%" }}
       onKeyDown={key} onClick={event => event.preventDefault()} onPointerDown={event => {
         if (event.button !== 0) return;
@@ -107,10 +108,10 @@ export default function CompareSlider({ left, right, leftAlt = "", rightAlt = ""
       }}>
       <span aria-hidden="true">◂▸</span>
     </button>
-    {!overlay && <div className="glass-compare-tools" role="group" aria-label="Compare">
-      {onSwap && <button type="button" data-compare-swap aria-label="Swap before and after" title="Swap sides"
+    {!overlay && <div className="glass-compare-tools" role="group" aria-label={t("Compare")}>
+      {onSwap && <button type="button" data-compare-swap aria-label={t("Swap before and after")} title={t("Swap sides")}
         onClick={onSwap}>⇆</button>}
-      {onDelete && <button type="button" data-compare-delete aria-label="Delete compare" title="Delete compare"
+      {onDelete && <button type="button" data-compare-delete aria-label={t("Delete compare")} title={t("Delete compare")}
         onClick={onDelete}>×</button>}
     </div>}
     {hint && <span className="glass-compare-hint">{hint}</span>}

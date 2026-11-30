@@ -143,7 +143,7 @@ export function replacementLines(candidate, { imageMarkdown, swapId, accessed, o
 
 // One compare widget for the original and each candidate: the original is always first and labelled Current.
 export function compareSet(original, candidates = []) {
-  const rows = [original, ...candidates].filter(Boolean).slice(0, swapDefaults.candidates + 1);
+  const rows = [original, ...candidates].filter(Boolean).slice(0, swapDefaults.candidates);
   return rows.map((candidate, index) => ({ ...candidate, current: index === 0, compareIndex: index }));
 }
 
@@ -184,12 +184,18 @@ export function replaySwaps(text) {
     } else if (record?.op === "swap-propose" && isSwapId(record.swapId)) {
       if (!undone.has(record.swapId)) proposals.set(record.swapId, record);
     } else if (record?.op === "swap-dismiss" && isSwapId(record.swapId)) {
-      proposals.delete(record.swapId);
-      dismissed.add(record.swapId);
+      if (record.dismissed === false) dismissed.delete(record.swapId);
+      else {
+        proposals.delete(record.swapId);
+        dismissed.add(record.swapId);
+      }
     } else if (record?.op === "swap-undo" && isSwapId(record.swapId)) {
-      undone.add(record.swapId);
-      applied.delete(record.swapId);
-      proposals.delete(record.swapId);
+      if (record.undone === false) undone.delete(record.swapId);
+      else {
+        undone.add(record.swapId);
+        applied.delete(record.swapId);
+        proposals.delete(record.swapId);
+      }
     }
   }
   return { applied: [...applied.values()], proposals: [...proposals.values()], dismissed };

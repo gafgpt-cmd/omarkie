@@ -4,7 +4,9 @@ import type { EstudioSheet, Evidence } from "../../../shared/fold-format.mjs";
 type Flow = EstudioSheet["flujo"][number];
 interface Branch { to: string; label: string }
 interface Step { node: Flow["nodes"][number]; branches: Branch[]; incoming: string[] }
-export interface EstudioCaseResume { flow: number; version: string; at: string; choice?: string }
+export interface EstudioCaseRun { flow: number; version: string; at: string; choice?: string }
+// Where Estudio resumes after a jump to the editor: the pane's scroll, the cell that jumped and the case playing.
+export interface EstudioCaseResume { scrollTop: number; fact?: string; run?: EstudioCaseRun }
 export interface EstudioCaseGraph { start: string; steps: ReadonlyMap<string, Step>; version: string }
 
 export function estudioCase(flow: Flow, grounded: (entry: Evidence) => boolean): EstudioCaseGraph | null {

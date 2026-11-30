@@ -63,7 +63,10 @@ test("weak spots: forgotten cards and missed cells, heaviest first, each quoting
   for (const spot of spots) for (const entry of spot.evidence) assert.ok(units[spot.unit].text.includes(entry.quote), "evidence is a verbatim slice");
   assert.ok(!spots.some(spot => spot.id === "card:c-easy"), "a card never forgotten is not weak");
   assert.deepEqual([...weakUnits(spots)], [[PRESSORS, 3], [FLUIDS, 3]]);
-  assert.deepEqual([...weakElements(spots)].sort(), [units[FLUIDS].elementId, units[PRESSORS].elementId].sort());
+  assert.deepEqual(weakElements(spots), new Map([
+    [units[PRESSORS].elementId, ["Target a MAP of 65 mmHg."]],
+    [units[FLUIDS].elementId, ["Give 30 mL/kg crystalloid in the first 3 h.", "Never give fluids if the lungs are wet."]],
+  ]));
 });
 
 test("weighting is deterministic: input order never changes the ranking", () => {

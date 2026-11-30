@@ -1,28 +1,27 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
+import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
-import { QuickReview } from "../QuickReview";
 import { gradeRecall, recallCard, recallRounds, type RecallGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
 
 const answerLimit = 4000;
 const gradeLabels = { pass: "✓ Correct", partial: "◐ Partial", miss: "✗ Missed" } as const;
+// Display only: grading, card payloads and stored quotes keep the Markdown source.
+const plain = (text: string) => speechText(text) || text;
 
 export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
   judge?: LiveTutor["send"]; close(): void;
 }) {
-  const [teachBack, setTeachBack] = useState(false), [quick, setQuick] = useState(false);
+  const [teachBack, setTeachBack] = useState(false);
   const rounds = useMemo(() => recallRounds(ladder), [ladder]);
-  const sheet = useMemo(() => rounds.flatMap((round, at) => round.questions.map((item, index) => ({
-    id: `${at}-${index}`, meta: stopLabel(round.stop), question: item.cue, answer: item.hidden.join("\n"),
-  }))), [rounds]);
   const [stage, setStage] = useState(0), [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState(""), [result, setResult] = useState<RecallGrade>();
   const [proposal, setProposal] = useState<FoldStudyCard | null>(null);
@@ -31,11 +30,12 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null), input = useRef<HTMLTextAreaElement>(null);
   const feedback = useRef<HTMLParagraphElement>(null), finished = useRef<HTMLButtonElement>(null);
-  const request = useRef<object>(null);
+  const request = useRef<object>(null), acceptButton = useRef<HTMLButtonElement>(null), next = useRef<HTMLButtonElement>(null);
+  const makeButton = useRef<HTMLButtonElement>(null), hadProposal = useRef(false);
   const round = rounds[stage], question = round?.questions[index];
   const done = !question, last = !!round && index === round.questions.length - 1;
   const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError);
-  const label = teachBack ? t("Teach-back") : quick ? t("Quick review") : t("Memory fold");
+  const label = teachBack ? t("Teach-back") : t("Memory fold");
   const modelQuestion = result && answer.trim() ? JSON.stringify({ cue: question?.cue, answer: answer.trim() }) : "";
   const reference = useMemo(() => question?.hidden.join("\n") ?? "", [question]);
 
@@ -48,8 +48,15 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
     };
   }, []);
   useLayoutEffect(() => {
-    if (!teachBack && !quick) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
-  }, [stage, index, result, done, teachBack, quick]);
+    if (!teachBack) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
+  }, [stage, index, result, done, teachBack]);
+  // The control just pressed is replaced: Make card by Accept, Accept by its status.
+  useLayoutEffect(() => {
+    if (proposal) acceptButton.current?.focus({ preventScroll: true });
+    else if (hadProposal.current) makeButton.current?.focus({ preventScroll: true });
+    hadProposal.current = !!proposal;
+  }, [proposal]);
+  useLayoutEffect(() => { if (card === "accepted") next.current?.focus({ preventScroll: true }); }, [card]);
 
   function advance() {
     request.current = null;
@@ -93,18 +100,15 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
     onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!saving.current) close(); }}>
     <header className="exam-head">
       <strong>{label}</strong>
-      {!teachBack && !quick && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
-      <button type="button" className="fold-teach-toggle" onClick={() => { setTeachBack(!teachBack); setQuick(false); }}
+      {!teachBack && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
+      <button type="button" className="fold-teach-toggle" onClick={() => setTeachBack(!teachBack)}
         disabled={card === "saving" || voice.phase !== "idle"}>{teachBack ? t("Memory fold") : t("Teach-back")}</button>
-      <button type="button" className="fold-teach-toggle quick-review-toggle" aria-pressed={quick} onClick={() => { setQuick(!quick); setTeachBack(false); }}
-        disabled={card === "saving" || voice.phase !== "idle"}>{t("Quick review")}</button>
       <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={card === "saving"}>×</button>
     </header>
-    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
-      note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No folded details to recall.")} /> : <>
+    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : <>
     {done ? <><p>{t(rounds.length ? "Recall complete" : "No folded details to recall.")}</p>
       <div className="exam-actions"><button ref={finished} type="button" onClick={close}>{t("Close")}</button></div></> : <>
-      <p className="exam-cue fold-recall-cue" dir="auto">{question.cue}</p>
+      <p className="exam-cue fold-recall-cue" dir="auto">{plain(question.cue)}</p>
       <form onSubmit={event => { event.preventDefault(); if (answer.trim()) submit(answer); }}>
         <textarea ref={input} aria-label={t("Your answer")} placeholder={t("Your answer")} rows={3} maxLength={answerLimit}
           readOnly={!!result} value={answer} onChange={event => setAnswer(event.target.value)} onKeyDown={event => {
@@ -123,27 +127,28 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
         </div>
       </form>
       <div className="fold-recall-cover" data-grade={result?.grade}>
-        <p className="exam-answer" aria-hidden={!result} tabIndex={result ? 0 : undefined} dir="auto">{reference}</p>
+        <p className="exam-answer" aria-hidden={!result} tabIndex={result ? 0 : undefined} dir="auto">{plain(reference)}</p>
         {!result && <span className="fold-recall-mask" aria-label={t("Answer covered")} role="img"><b aria-hidden="true">?</b></span>}
       </div>
       {result && <>
-        <p ref={feedback} role="status" tabIndex={-1} className="fold-recall-grade" data-grade={result.grade}>{t(gradeLabels[result.grade])}
-          {result.missing.length > 0 && <> · {t("Missing: {{tokens}}", { tokens: result.missing.join(" · ") })}</>}
-          {result.extra.length > 0 && <> · {t("Unexpected: {{tokens}}", { tokens: result.extra.join(" · ") })}</>}
+        <p ref={feedback} role="status" tabIndex={-1} className="fold-recall-grade" data-grade={result.grade}>
+          <span className="fold-recall-grade-symbol" aria-hidden="true">{gradeLabels[result.grade][0]}</span>{" "}{t(gradeLabels[result.grade]).replace(/^[✓◐✗]\s*/u, "")}
+          {result.missing.length > 0 && <> · {t("Missing: {{tokens}}", { tokens: "" })}{result.missing.map((token, at) => <Fragment key={at}>{at > 0 && " · "}<span className="fold-recall-token">{token}</span></Fragment>)}</>}
+          {result.extra.length > 0 && <> · {t("Unexpected: {{tokens}}", { tokens: "" })}{result.extra.map((token, at) => <Fragment key={at}>{at > 0 && " · "}<span className="fold-recall-token">{token}</span></Fragment>)}</>}
         </p>
         <div className="exam-actions">
-          {result.grade !== "pass" && !proposal && <button type="button" disabled={!canAccept} onClick={() => {
+          {result.grade !== "pass" && !proposal && <button ref={makeButton} type="button" disabled={!canAccept} onClick={() => {
             const draft = recallCard(question);
             if (draft) setProposal(draft); else setError(t("Could not accept the card."));
           }}>{t("Make card")}</button>}
           {proposal && (card === "accepted" ? <span role="status">{t("Accepted")}</span> : <>
-            <button type="button" disabled={!canAccept || card === "saving"} aria-label={t("Accept card: {{question}}", { question: proposal.front })}
+            <button ref={acceptButton} type="button" disabled={!canAccept || card === "saving"} aria-label={t("Accept card: {{question}}", { question: plain(proposal.front) })}
               onClick={() => void accept()}>{t("Accept")}</button>
             <button type="button" disabled={card === "saving"} onClick={() => setProposal(null)}>{t("Cancel")}</button>
           </>)}
           {judge && modelQuestion && modelQuestion.length <= 1000 && reference.length <= 24000 && question.cue.length <= 24000 && !ai &&
             <button type="button" onClick={() => void askJudge()}>{t("Ask AI to grade")}</button>}
-          <button type="button" disabled={card === "saving"} onClick={advance}>{t(!last ? "Next" : stage + 1 < rounds.length ? "Next round" : "Finish")}</button>
+          <button ref={next} type="button" disabled={card === "saving"} onClick={advance}>{t(!last ? "Next" : stage + 1 < rounds.length ? "Next round" : "Finish")}</button>
         </div>
         {!canAccept && result.grade !== "pass" && <small className="exam-wait">{t("Save a writable vault note to make cards.")}</small>}
         {ai && <p role="status" className="exam-answer"><strong>{t("AI")}</strong> · {ai.pending ? t("Waiting for Tutor…") : ai.text}</p>}

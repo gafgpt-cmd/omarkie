@@ -93,6 +93,8 @@ test("eraser bites a stroke into runs and keeps only drawable remnants", () => {
   assert.ok(bitten[0].at(-1)[0] < 55 && bitten[1][0][0] > 55);
   assert.equal(biteRuns(points, { x: -10, y: 0 }, 14).length, 1);
   assert.equal(biteRuns(points, { x: 55, y: 0 }, 400).length, 0);
+  assert.equal(bitten[0].at(-1)[0], 41);
+  assert.equal(bitten[1][0][0], 69);
 });
 
 test("ink payload validation bounds boxes, points, and sizes", () => {
@@ -159,4 +161,35 @@ test("the journal stores ink, rejects bad palettes, and keeps a deleted stroke r
     assert.equal(replayed.invalid, 0);
     assert.equal(replayed.magnets.get("m-ink").fields.get("parts").value.length, 1);
   } finally { await service.close(); }
+});
+
+test("an eraser clips distant segment vertices at exact circle intersections and interpolates pressure", () => {
+  const points = [[0, 0, 0], [100, 0, 1]];
+  const runs = biteRuns(points, { x: 50, y: 0 }, 10);
+  assert.deepEqual(runs, [[[0, 0, 0], [40, 0, 0.4]], [[60, 0, 0.6], [100, 0, 1]]]);
+  assert.equal(runs[0][0], points[0], "untouched samples retain identity");
+  assert.equal(runs[1][1], points[1]);
+  const trimmed = biteRuns([[50, 0, 0.5], points[1]], { x: 50, y: 0 }, 10);
+  assert.deepEqual(trimmed, [[[60, 0, 0.6], [100, 0, 1]]], "one endpoint inside changes geometry even when the sample count stays two");
+  assert.deepEqual(biteRuns([[45, 0, 0.2], [55, 0, 0.8]], { x: 50, y: 0 }, 10), []);
+});
+
+test("eraser tangencies and misses are no-ops, including zero-length segments and single dots", () => {
+  const tangent = [[0, 10, 0.2], [100, 10, 0.8]];
+  const untouched = biteRuns(tangent, { x: 50, y: 0 }, 10);
+  assert.deepEqual(untouched, [tangent]);
+  assert.equal(untouched[0][0], tangent[0]);
+  assert.equal(untouched[0][1], tangent[1]);
+  assert.deepEqual(biteRuns(tangent, { x: 50, y: -20 }, 10), [tangent]);
+  const dot = [20, 20, 0.5], duplicate = [0, 0, 0.5];
+  assert.deepEqual(biteRuns([dot], { x: 0, y: 0 }, 10), [[dot]]);
+  assert.deepEqual(biteRuns([dot], { x: 20, y: 20 }, 10), []);
+  assert.deepEqual(biteRuns([dot, dot], { x: 0, y: 0 }, 10), [[dot, dot]]);
+  assert.deepEqual(biteRuns([duplicate, duplicate], { x: 0, y: 0 }, 10), []);
+  assert.deepEqual(biteRuns([], { x: 0, y: 0 }, 10), []);
+});
+
+test("one eraser circle splits a returning polyline into every outside piece", () => {
+  assert.deepEqual(biteRuns([[0, 0, 0], [100, 0, 1], [0, 0, 0]], { x: 50, y: 0 }, 10),
+    [[[0, 0, 0], [40, 0, 0.4]], [[60, 0, 0.6], [100, 0, 1], [60, 0, 0.6]], [[40, 0, 0.4], [0, 0, 0]]]);
 });

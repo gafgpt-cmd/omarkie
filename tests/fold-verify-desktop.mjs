@@ -71,7 +71,8 @@ for (const [language, d] of Object.entries(examples)) {
     const verify = estudio.getByRole("button", { name: d.button, exact: true });
     const status = msg => estudio.getByRole("status").filter({ hasText: msg });
     const busy = status(t("Checking numbers against published sources…"));
-    const summary = status(t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported: 1, unverified: 1 }));
+    const details = estudio.locator("details.fold-estudio-verify"), summary = details.locator("summary");
+    const papers = estudio.locator("details.fold-estudio-sources");
     await expect(verify).toBeEnabled();
     assert.equal((await axi()).count, 0, "loading a sheet does not queue verification");
 
@@ -100,22 +101,38 @@ for (const [language, d] of Object.entries(examples)) {
         { doi: "10.1234/synthetic-fixture", title: "Synthetic proof B", quote: "At 5 min the water settled.", retrieved: "2025-01-01" },
       ];
       assert.equal((await reply(job, { cells: [{ id: job.claims.find(cell => cell.text === "5 min").id, sources: records }] })).status, "done");
-      await expect(summary).toBeVisible();
+      await expect(summary).toContainText(t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported: 1, unverified: 1 }));
+      await expect(details).toHaveJSProperty("open", false);
+      await expect(papers).toHaveJSProperty("open", false);
+      await expect(estudio.locator(".fold-estudio-check,.fold-estudio-heading-check")).toHaveCount(0);
+      await shot("results-folded");
       const { longTasks } = await readWork(page);
       const peak = Math.max(0, ...longTasks.map(task => task.cpu));
       console.log(`sheet check ${language} ${colour}: peak ${peak.toFixed(1)} ms CPU (${longTasks.length} long tasks)`);
       assert.ok(peak <= 50, `sheet verification used ${peak} ms CPU in one renderer task`);
-      const unchecked = estudio.getByRole("button", { name: `7 min ${d.warning}`, exact: true });
+      const unchecked = estudio.getByRole("button", { name: "7 min", exact: true });
       await expect(unchecked).toBeVisible();
-      const supported = estudio.getByRole("button", { name: `5 min ${t("AI reports support")}`, exact: true });
+      await expect(unchecked).toHaveAttribute("aria-description", d.warning);
+      const supported = estudio.getByRole("button", { name: "5 min", exact: true });
+      await expect(supported).toHaveAttribute("aria-description", t("AI reports support"));
       await supported.press("Enter");
       const source = estudio.getByRole("group", { name: t("Evidence"), exact: true });
-      await expect(source).toContainText("PMID 987654321");
-      await expect(source).toContainText("DOI 10.1234/synthetic-fixture");
-      await expect(source).toContainText(records[0].quote);
+      await expect(source).toContainText(d.a);
+      await papers.locator("summary").press("Enter");
+      await expect(papers.getByRole("link", { name: "PMID 987654321", exact: true })).toHaveAttribute("href", "https://pubmed.ncbi.nlm.nih.gov/987654321/");
+      await expect(papers.getByRole("link", { name: "DOI 10.1234/synthetic-fixture", exact: true })).toHaveAttribute("href", "https://doi.org/10.1234/synthetic-fixture");
+      await expect(papers.locator("q")).toHaveText(records.map(record => record.quote));
+      await summary.press("Enter");
+      await expect(details.locator("li")).toHaveCount(2);
+      await expect(details).toContainText(`5 min · ${t("AI reports support")}`);
+      await expect(details).toContainText(`7 min · ${d.warning}`);
       await shot("results");
       await supported.press("Escape");
       await expect(supported).toBeFocused();
+      await summary.press("Enter");
+      await papers.locator("summary").press("Enter");
+      await expect(details).toHaveJSProperty("open", false);
+      await expect(papers).toHaveJSProperty("open", false);
     }
     await page.keyboard.press("ControlOrMeta+,");
     const preferences = page.getByRole("dialog", { name: t("偏好设置"), exact: true });

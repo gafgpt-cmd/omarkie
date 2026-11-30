@@ -24,5 +24,8 @@
   "Study storage refused the change.": "Stocarea pentru studiu a refuzat modificarea.",
   "{{value}} min": "{{value}} min",
   "{{value}} h": "{{value}} h",
-  "{{value}} d": "{{value}} z"
+  "{{value}} d": "{{value}} z",
+  "due_one": "scadent",
+  "due_few": "scadente",
+  "due_other": "scadente"
 }

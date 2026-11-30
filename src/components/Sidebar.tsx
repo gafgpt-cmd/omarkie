@@ -41,8 +41,8 @@ interface Props {
   sheets?: { selected: boolean; show(): void; mount(element: HTMLDivElement | null): void };
 }
 export function Sidebar(props: Props) {
-  const [menu, setMenu] = useState<{ x: number; y: number; file: FileEntry | null; keyboard: boolean } | null>(null);
-  const folderMenu = useRef<HTMLButtonElement>(null), courseItem = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; file: FileEntry | null } | null>(null);
+  const folderMenu = useRef<HTMLButtonElement>(null), menuRoot = useRef<HTMLDivElement>(null), opener = useRef<HTMLElement | null>(null);
   const [sort, setSort] = useState<FileSort>(() => (localStorage.getItem("omarkie-file-sort") || "natural") as FileSort);
   const [descending, setDescending] = useState(() => localStorage.getItem("omarkie-file-desc") === "true");
   const [foldersFirst, setFoldersFirst] = useState(() => localStorage.getItem("omarkie-folders-first") !== "false");
@@ -50,23 +50,24 @@ export function Sidebar(props: Props) {
   useEffect(() => { localStorage.setItem("omarkie-file-sort", sort); localStorage.setItem("omarkie-file-desc", String(descending)); localStorage.setItem("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {
     if (!menu) return;
-    if (menu.keyboard) courseItem.current?.focus();
+    menuRoot.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     const close = () => setMenu(null);
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (menu.keyboard) folderMenu.current?.focus();
+      if (opener.current?.isConnected) opener.current.focus();
       close();
     };
     document.addEventListener("click", close); document.addEventListener("keydown", key);
     return () => { document.removeEventListener("click", close); document.removeEventListener("keydown", key); };
   }, [menu]);
-  const context = (event: React.MouseEvent, file: FileEntry | null) => {
+  const context = (event: React.MouseEvent | React.KeyboardEvent, file: FileEntry | null) => {
     event.preventDefault();
     event.stopPropagation();
-    const keyboard = event.type === "click" && event.detail === 0;
+    const keyboard = event.type === "keydown" || event.type === "click" && event.detail === 0;
+    opener.current = document.activeElement as HTMLElement | null;
     const bounds = keyboard ? event.currentTarget.getBoundingClientRect() : null;
-    setMenu({ x: Math.min(bounds?.left ?? event.clientX, window.innerWidth - 210),
-      y: Math.min(bounds?.bottom ?? event.clientY, window.innerHeight - 380), file, keyboard });
+    setMenu({ x: Math.min(bounds?.left ?? ("clientX" in event ? event.clientX : 0), window.innerWidth - 210),
+      y: Math.min(bounds?.bottom ?? ("clientY" in event ? event.clientY : 0), window.innerHeight - 380), file });
   };
   function operate(action: FileOperation["action"]) {
     const file = menu?.file, directory = file?.isDirectory === "true";
@@ -74,14 +75,24 @@ export function Sidebar(props: Props) {
     props.operation({ action, path: ["new-file", "new-folder"].includes(action) ? parent : file?.path, name: action === "new-file" ? t("未命名.md") : action === "new-folder" ? t("新文件夹") : action === "duplicate" ? file?.name.replace(/(\.[^.]+)$/, ` ${t("副本")}$1`) : file?.name }); setMenu(null);
   }
   const [switcher, setSwitcher] = useState(false);
-  const heading = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLDivElement>(null), switcherButton = useRef<HTMLButtonElement>(null), footer = useRef<HTMLDivElement>(null);
+  // The fixed quick actions overlap this footer's row: reserve their width so no control covers another.
+  useEffect(() => {
+    const quick = document.querySelector<HTMLElement>(".quick-actions");
+    if (!quick || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => footer.current?.style.setProperty("--quick-actions-right", `${Math.ceil(quick.getBoundingClientRect().right) + 4}px`));
+    observer.observe(quick);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (!switcher) return;
     const dismiss = (event: MouseEvent) => {
       if (!heading.current?.contains(event.target as Node)) setSwitcher(false);
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSwitcher(false);
+      if (event.key !== "Escape") return;
+      if (heading.current?.contains(document.activeElement)) switcherButton.current?.focus();
+      setSwitcher(false);
     };
     document.addEventListener("mousedown", dismiss);
     document.addEventListener("keydown", keyboard);
@@ -94,6 +105,7 @@ export function Sidebar(props: Props) {
     <aside className="sidebar" aria-label={t("文档侧栏")}>
       <div className="sidebar-heading" ref={heading}>
         <button
+          ref={switcherButton}
           className="sidebar-switcher"
           aria-label={t("切换侧栏内容")}
           aria-expanded={switcher}
@@ -161,6 +173,10 @@ export function Sidebar(props: Props) {
                   <button
                     className="file-select"
                     onClick={() => props.select(record.id)}
+                    onKeyDown={event => {
+                      if (record.path && (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey))
+                        context(event, { token: "", name: record.name, path: record.path, relative: record.name });
+                    }}
                     title={record.path || record.name}
                   >
                     <FileText size={17} />
@@ -191,6 +207,9 @@ export function Sidebar(props: Props) {
                       className="file-select"
                       title={file.relative}
                       onClick={() => props.openToken(file.token)}
+                      onKeyDown={event => {
+                        if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) context(event, file);
+                      }}
                     >
                       <FileText size={17} />
                       <span>{file.relative}</span>
@@ -229,9 +248,13 @@ export function Sidebar(props: Props) {
           </nav>
         )}
       </div>
-      {menu && <div className="file-context-menu" role="menu" aria-label={t("文件操作")} style={{ left: menu.x, top: Math.max(45, menu.y) }} onClick={event => event.stopPropagation()}>
+      {menu && <div ref={menuRoot} className="file-context-menu" style={{ left: menu.x, top: Math.max(45, menu.y) }} onClick={event => event.stopPropagation()} onKeyDown={event => {
+        const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")], index = items.indexOf(document.activeElement as HTMLElement);
+        if (index < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault(); items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+      }}><div role="menu" aria-label={t("文件操作")}>
         {props.foldCourse && (!menu.file || menu.file.isDirectory === "true") && <>
-          <button ref={courseItem} role="menuitem" type="button" onClick={() => {
+          <button role="menuitem" type="button" onClick={() => {
             folderMenu.current?.focus();
             props.foldCourse?.(menu.file?.relative.replaceAll("\\", "/") ?? "");
             setMenu(null);
@@ -239,9 +262,11 @@ export function Sidebar(props: Props) {
         </>}
         <button role="menuitem" onClick={() => operate("new-file")}>{t("新建文件…")}</button><button role="menuitem" onClick={() => operate("new-folder")}>{t("新建文件夹…")}</button>
         {menu.file && <><hr />{menu.file.isDirectory !== "true" && <button role="menuitem" onClick={() => operate("duplicate")}>{t("创建副本…")}</button>}<button role="menuitem" onClick={() => operate("rename")}>{t("重命名…")}</button><button role="menuitem" onClick={() => operate("move")}>{t("移动到…")}</button><button role="menuitem" onClick={() => operate("trash")}>{t("移到废纸篓")}</button><button role="menuitem" onClick={() => { void host.writeClipboard(menu.file!.path); setMenu(null); }}>{t("复制路径")}</button><button role="menuitem" onClick={() => { void host.reveal(menu.file!.path).catch(e => props.notify(e.message)); setMenu(null); }}>{/Mac/.test(navigator.platform) ? t("在 Finder 中显示") : t("在文件夹中显示")}</button></>}
-        <hr /><button role="menuitem" onClick={() => operate("undo")}>{t("撤销上次文件操作")}</button><hr /><label>{t("排序")}<select aria-label={t("文件排序")} value={sort} onChange={e => setSort(e.target.value as FileSort)}><option value="natural">{t("自然名称")}</option><option value="name">{t("字母顺序")}</option><option value="modified">{t("修改时间")}</option><option value="created">{t("创建时间")}</option></select></label><label><input type="checkbox" checked={descending} onChange={e => setDescending(e.target.checked)} />{t("降序")}</label><label><input type="checkbox" checked={foldersFirst} onChange={e => setFoldersFirst(e.target.checked)} />{t("文件夹优先")}</label>
+        <hr /><button role="menuitem" onClick={() => operate("undo")}>{t("撤销上次文件操作")}</button></div>
+        {/* The sort controls are form fields, which a role=menu may not own, so they sit beside the menu. */}
+        <hr /><div role="group" aria-label={t("排序")}><label>{t("排序")}<select aria-label={t("文件排序")} value={sort} onChange={e => setSort(e.target.value as FileSort)}><option value="natural">{t("自然名称")}</option><option value="name">{t("字母顺序")}</option><option value="modified">{t("修改时间")}</option><option value="created">{t("创建时间")}</option></select></label><label><input type="checkbox" checked={descending} onChange={e => setDescending(e.target.checked)} />{t("降序")}</label><label><input type="checkbox" checked={foldersFirst} onChange={e => setFoldersFirst(e.target.checked)} />{t("文件夹优先")}</label></div>
       </div>}
-      <div className="sidebar-footer"><button className="icon-button" aria-label={t("搜索文件夹")} title={`${t("搜索文件夹")} ${shortcutLabel("Mod-Shift-F")}`} onClick={props.search}><Search size={16} /></button><button className="icon-button" aria-label={t("最近项目")} onClick={props.recent}><History size={16} /></button>
+      <div className="sidebar-footer" ref={footer}><button className="icon-button" aria-label={t("搜索文件夹")} title={`${t("搜索文件夹")} ${shortcutLabel("Mod-Shift-F")}`} onClick={props.search}><Search size={16} /></button><button className="icon-button" aria-label={t("最近项目")} onClick={props.recent}><History size={16} /></button>
         <button
           className="icon-button"
           aria-label={t("打开文件夹")}

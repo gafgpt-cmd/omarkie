@@ -25,9 +25,9 @@ export function CalcCardBody({ card, values, onChange }: {
     return () => window.clearTimeout(timer);
   }, [card, values]);
   const display = result?.ok
-    ? <><strong data-card-value>{result.display}</strong> <span data-card-result-unit>{card.unit}</span> <small data-card-precision>{result.precision} dp</small></>
+    ? <><strong data-card-value>{result.display}</strong> <span data-card-result-unit>{card.unit}</span> <small data-card-precision>{t("{{count}} decimal places", { count: result.precision })}</small></>
     : result?.error
-      ? <span className="glass-card-error" role="alert" data-card-error>{result.error}</span>
+      ? <span className="glass-card-error" role="alert" data-card-error>{t(result.error.key, result.error.values)}</span>
       : <span className="glass-card-empty" data-card-empty>{t("Fill every input")}</span>;
   const precisionFlag = result?.flags?.find(flag => flag.key === "result");
   return <div className="glass-card-calc" data-card-calc>
@@ -41,14 +41,17 @@ export function CalcCardBody({ card, values, onChange }: {
             aria-invalid={flag ? true : undefined} aria-describedby={flag ? `card-flag-${card.id}-${input.key}` : undefined}
             onChange={event => onChange({ ...values, [input.key]: event.target.value })} />
           {range && <small className="glass-card-range" data-card-range>{t("Norm")}: {range}</small>}
-          {flag && <small className="glass-card-flag" role="alert" id={`card-flag-${card.id}-${input.key}`} data-card-flag={input.key}>{flag.message}</small>}
+          {flag && <small className="glass-card-flag" role="alert" id={`card-flag-${card.id}-${input.key}`} data-card-flag={input.key}>{t(flag.side === "above"
+            ? "{{label}} {{value}} {{unit}} is above the accepted {{range}}."
+            : "{{label}} {{value}} {{unit}} is below the accepted {{range}}.",
+          { label: input.label || input.key, value: Number(String(values[input.key]).replace(",", ".")), unit: input.unit, range })}</small>}
         </label>;
       })}
     </div>
     <p className="glass-card-result" aria-live="polite" data-card-result data-card-result-state={result?.ok ? "ok" : result?.error ? "error" : "empty"}>
       {display}
     </p>
-    {precisionFlag && <p className="glass-card-flag" role="alert" data-card-flag="result">{precisionFlag.message}</p>}
+    {precisionFlag && <p className="glass-card-flag" role="alert" data-card-flag="result">{t("The result rounds to 0 at {{precision}} decimal places; raise the card's precision.", { precision: result?.ok ? result.precision : card.precision })}</p>}
     <p className="glass-card-citation" data-card-citation><span>{t("Citation")}</span> {card.citation}</p>
   </div>;
 }

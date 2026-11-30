@@ -297,7 +297,10 @@ export function replayMerges(text) {
     let record;
     try { record = JSON.parse(line); } catch { continue; }
     if (record?.op === "merge" && typeof record.mergeId === "string" && typeof record.undo === "string") merges.set(record.mergeId, record);
-    else if (record?.op === "merge-undo" && typeof record.mergeId === "string") undone.add(record.mergeId);
+    else if (record?.op === "merge-undo" && typeof record.mergeId === "string") {
+      if (record.undone === false) undone.delete(record.mergeId);
+      else undone.add(record.mergeId);
+    }
   }
   return [...merges.values()].reverse().map(record => ({
     id: record.mergeId, magnet: record.magnetId ?? null, kind: record.kind ?? null, line: record.line ?? null,

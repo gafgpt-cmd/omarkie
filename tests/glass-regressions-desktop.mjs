@@ -98,7 +98,7 @@ async function flip(page, label, settled) {
     await item.click();
     await page.waitForTimeout(150);
   }
-  throw new Error(`The ${label} switch would not settle`);
+  assert.equal(await settled(), true, `The ${label} switch would not settle`);
 }
 async function learning(page, on) {
   if (process.platform !== "linux") {
@@ -126,21 +126,20 @@ async function blockBox(page, text) {
   assert.ok(box, `paragraph is on screen: ${text}`);
   return box;
 }
-async function filesNamed(directory, name) {
-  const found = [];
-  for (const item of await readdir(directory, { withFileTypes: true, recursive: true }).catch(() => []))
-    if (item.isFile() && item.name === name) found.push(path.join(item.parentPath ?? item.path, item.name));
-  return found;
-}
 
 // Each behaviour is one case: a failing case is reported and the next ones still run, so one run shows every regression.
 const failures = [];
+const only = process.env.REGRESSION_ONLY ? new RegExp(process.env.REGRESSION_ONLY) : null;
+let selected = 0;
 async function check(name, run) {
+  if (only && !only.test(name)) return;
+  selected += 1;
   try {
     await run();
     console.log(`ok: ${name}`);
   } catch (error) {
     failures.push(name);
+    console.error(`OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: name, name: error.name, code: error.code, assertion: error.code === "ERR_ASSERTION" || Boolean(error.matcherResult), message: error.message, stack: error.stack })}`);
     console.error(`FAIL: ${name}\n${error.stack ?? error}`);
     await page.mouse.up().catch(() => {});
     await page.keyboard.press("Escape").catch(() => {});
@@ -156,6 +155,17 @@ try {
   await learning(page, true);
   await glassMenu(page, true);
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+  await check("glass storage: switching on a fresh writable vault does not create .omarkie", async () => {
+    await page.evaluate(async note => {
+      for (const action of ["list", "layers", "study-state", "reading-state", "swap-state"])
+        await window.desktop.glass({ action, note });
+    }, doc);
+    await glassMenu(page, false);
+    await glassMenu(page, true);
+    await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+    await assert.rejects(stat(path.join(vault, ".omarkie")), error => error.code === "ENOENT",
+      ".omarkie absent after opening, switching, and reading Glass");
+  });
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const rich = richOf(page), pencil = page.locator(".glass-tray"), assetRoot = path.join(vault, ".omarkie", "assets");
@@ -322,8 +332,17 @@ try {
     await learning(page, true);
     const lockedText = "This folder starts read-only, so its glass store lives in app data.";
     const storedSwitch = async () => {
-      const files = (await filesNamed(path.join(home, "glass-vaults"), "vault.json")).filter(name => path.basename(path.dirname(name)) === "glass");
-      return Promise.all(files.map(async name => JSON.parse(await readFile(name, "utf8")).visible));
+      const registry = JSON.parse(await readFile(path.join(home, "glass-vaults", "roots.json"), "utf8").catch(error => {
+        if (error.code === "ENOENT") return "{}";
+        throw error;
+      }));
+      const id = registry[await realpath(lockedVault)]?.vaultId;
+      if (!id) return [];
+      const value = await readFile(path.join(home, "glass-vaults", id, "glass", "vault.json"), "utf8").catch(error => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      });
+      return value ? [JSON.parse(value).visible] : [];
     };
 
     // 7. A fresh read-only folder, no glass write yet: the menu switch turns Glass on and saves it in app data.
@@ -334,6 +353,18 @@ try {
       await expect.poll(storedSwitch, { timeout: 30_000, message: "the switch is stored in app data" }).toEqual([true]);
       await expect.poll(() => page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible)).toBe(true);
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+      assert.deepEqual(await readdir(lockedVault), [lockedDoc], "the read-only folder holds no glass store");
+    });
+
+    await check("glass storage: switching a fresh read-only vault does not initialize Glass", async () => {
+      await glassMenu(page, true);
+      await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
+      await page.evaluate(async note => {
+        for (const action of ["list", "layers", "study-state", "reading-state", "swap-state"])
+          await window.desktop.glass({ action, note });
+      }, lockedDoc);
+      const status = await page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value);
+      assert.equal(status.initialized, false, "switching on the read-only vault must not initialize Glass storage");
       assert.deepEqual(await readdir(lockedVault), [lockedDoc], "the read-only folder holds no glass store");
     });
 
@@ -365,5 +396,6 @@ try {
 } finally {
   await unlockDirectory(lockedVault).catch(() => {});
 }
+assert.ok(selected > 0, `REGRESSION_ONLY matched no cases: ${process.env.REGRESSION_ONLY ?? "(all)"}`);
 assert.deepEqual(failures, [], "every Glass regression holds");
 console.log("glass-regressions-desktop: ok");

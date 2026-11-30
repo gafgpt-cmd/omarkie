@@ -116,8 +116,22 @@ try {
     if (await panel.count()) await panel.locator("[data-swap-close]").click();
     await expect(panel).toHaveCount(0);
   }
+  async function undo() {
+    await close();
+    await page.locator("[data-glass-undo]").click();
+  }
+  async function chooseVaultPicture() {
+    await select(rich.locator('img[alt="Badge"]'));
+    await chip("find");
+    await panel.locator("[data-swap-complaint]").fill("nerve");
+    await panel.locator("[data-swap-search]").click();
+    const candidate = panel.locator("[data-swap-candidate]").filter({ hasText: "median-nerve" }).first();
+    await expect(candidate).toBeVisible({ timeout: 20_000 });
+    await candidate.click();
+  }
 
   // 1. Picture: enhance hook → cover leaves the note byte-identical → undo.
+  const beforeCover = new Set((await axi("glass", "list", "--note", doc)).magnets.map(mark => mark.id));
   await select(rich.locator('img[alt="Badge"]'));
   await expect(panel.locator("[data-swap-cards]")).toBeVisible({ timeout: 20_000 });
   await chip("enhance");
@@ -128,16 +142,14 @@ try {
   await expect(notice).toContainText("Covered", { timeout: 20_000 });
   assert.equal((await readFile(file)).equals(original), true, "cover must not touch the note");
   await page.screenshot({ path: path.join(shots, "g22-cover-light-1440.png") });
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("Restored", { timeout: 20_000 });
+  const coverIds = (await axi("glass", "list", "--note", doc)).magnets.filter(mark => !beforeCover.has(mark.id)).map(mark => mark.id);
+  assert.ok(coverIds.length > 0, "cover created real Glass marks");
+  await undo();
+  await expect.poll(async () => (await axi("glass", "list", "--note", doc)).magnets.some(mark => coverIds.includes(mark.id))).toBe(false);
+  assert.equal((await readFile(file)).equals(original), true, "shared Undo removes the cover without touching the note");
 
   // 2. Replace in page: diff preview, then Accept, footnote with licence data; undo restores bytes.
-  await chip("find");
-  await panel.locator("[data-swap-complaint]").fill("nerve");
-  await panel.locator("[data-swap-search]").click();
-  const vaultCard = panel.locator('[data-swap-candidate]').filter({ hasText: "median-nerve" }).first();
-  await expect(vaultCard).toBeVisible({ timeout: 20_000 });
-  await vaultCard.click();
+  await chooseVaultPicture();
   await expect(panel.locator("[data-swap-compare]")).toBeVisible();
   await page.screenshot({ path: path.join(shots, "g22-compare-light-1440.png") });
   await panel.locator("[data-swap-replace]").click();
@@ -151,21 +163,23 @@ try {
   assert.match(replaced, /\[\^swap-[a-f0-9]{12}\]:/, "the footnote is written");
   assert.match(replaced, /from your vault/, "vault provenance is named");
   assert.equal(replaced.includes("![Badge](badge.png)"), false);
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("Restored", { timeout: 20_000 });
+  await undo();
+  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "undo restores the exact bytes");
 
-  // 2b. Undo warns once when the note changed after the swap, then restores anyway on the second press.
+  // 2b. Shared Undo warns once after an external edit, then restores only on an explicit second press.
+  await chooseVaultPicture();
   await panel.locator("[data-swap-replace]").click();
   await expect(panel.locator("[data-swap-preview]")).toBeVisible({ timeout: 20_000 });
   await panel.locator("[data-swap-accept]").click();
   await expect(notice).toContainText("Replaced", { timeout: 20_000 });
   await writeFile(file, `${await readFile(file, "utf8")}\nEdited after the swap.\n`);
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("changed after the swap", { timeout: 20_000 });
-  assert.equal(await readFile(file, "utf8").then(text => text.includes("median-nerve")), true, "the first Undo writes nothing");
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("Restored", { timeout: 20_000 });
+  await undo();
+  await expect(page.locator(".glass-notice")).toContainText("Press Undo again", { timeout: 20_000 });
+  assert.equal(await readFile(file, "utf8").then(text => text.includes("median-nerve") && text.includes("Edited after the swap.")), true,
+    "the first shared Undo writes nothing");
+  await undo();
+  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "the second Undo forces the original bytes back");
   await close();
 
@@ -205,8 +219,8 @@ try {
   const rewritten = await readFile(file, "utf8");
   assert.match(rewritten, /Kerma: energy released per unit mass\./);
   assert.match(rewritten, /the tutor/i, "the Tutor is credited in the footnote");
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("Restored", { timeout: 20_000 });
+  await undo();
+  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
   await close();
 
@@ -220,8 +234,8 @@ try {
   await expect(notice).toContainText("Replaced", { timeout: 20_000 });
   const redrawn = await readFile(file, "utf8");
   assert.match(redrawn, /A\[Start\] --> C\[End, clearer\]/);
-  await panel.locator("[data-swap-restore]").click();
-  await expect(notice).toContainText("Restored", { timeout: 20_000 });
+  await undo();
+  await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
   await close();
 
@@ -269,8 +283,8 @@ try {
   assert.equal(appliedProposal.includes("![Badge](badge.png)"), true, "the picture the panel showed is untouched");
   await expect(panel.locator("[data-swap-proposals] [data-swap-proposal]")).toHaveCount(0, { timeout: 20_000 });
   // The replacement is real, so the note only returns to its bytes when the undo lands.
-  await expect(panel.locator("[data-swap-undo]")).toBeVisible({ timeout: 20_000 });
-  await panel.locator("[data-swap-restore]").first().click();
+  await expect(panel.locator("[data-swap-history]")).toBeVisible({ timeout: 20_000 });
+  await undo();
   await expect.poll(async () => (await readFile(file, "utf8")).includes(proposedCue)).toBe(false, { timeout: 20_000 });
   await close();
 

@@ -1,19 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import {
-  asCard, cardsPerNote, fallbackQuestion, freshImports, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
-  type CardDraft, type ReviewSession,
-} from "../flashcards";
-import type { SrsGrade } from "../glass/srs-model";
+import { cardsPerNote, dueCards, freshImports, plainHighlights, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
+import type { RecallRating } from "../flashcard-schedule";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
-import { parseInlineCards } from "../../shared/inline-cards.mjs";
-import { generateQuestions, mimicExam } from "../../shared/question-gen.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
-import { QuickReview } from "./QuickReview";
-import { glassCall, interval } from "./SrsPanel";
 import "./flashcards.css";
 
 export interface FlashcardPanel {
@@ -26,47 +19,37 @@ export interface FlashcardPanel {
 }
 
 type Draft = CardDraft & { selected: boolean };
-const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
+type Session = { queue: StoredCard[]; revealed: boolean; rated: number };
+
+function fallback(target: ReadingTarget) {
+  const heading = target.headings.at(-1);
+  return heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
+}
 
 export default function Flashcards({ id, content, panel, close }: {
   id: string; content: string; panel: FlashcardPanel;
   close(): void;
 }) {
-  const [store] = useState<ReadingStore | undefined>(() => window.desktop?.readingStore ? host.readingStore : undefined);
+  const [store] = useState<ReadingStore>(() => host.readingStore!);
   const [entries, setEntries] = useState<ReadingEntry[] | null>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
-  const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
-  const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
-  const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
+  const [session, setSession] = useState<Session | null>(null);
+  const locked = useRef(false), action = useRef<HTMLButtonElement>(null);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
-  // OM-151: active one-capture marks (highlight + card + FSRS review item, same object) join the cards list with no copy.
-  const cards = (entries ?? []).flatMap(entry => {
-    const stored = asCard(entry);
-    return stored ? [{ ...stored, capture: entry.type === "mark" }] : [];
-  });
-  const manualCards = cards.filter(item => !item.capture).length;
+  const cards = entries?.filter(entry => entry.type === "card") ?? [];
   const card = session?.queue[0];
-  const cardSource = !session ? "" : session.mode === "glass"
-    ? (session.queue[0]?.note ?? "")
-    : session.queue[0] ? [session.queue[0].document, ...(session.queue[0].anchor?.headings ?? [])].join(" › ") : "";
 
   useEffect(() => {
     let current = true;
-    setSession(null);
-    setQuick(false);
-    setDrafts(null);
-    setError("");
-    if (!store) { setEntries([]); setLoading(false); return; }
-    void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
+    void store(id, { action: "list", types: ["card", "note"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
-      const existing = items.flatMap(item => asCard(item) ?? []), manual = items.filter(item => item.type === "card").length;
       if (panel.imported) {
-        const { fresh, saved, skipped } = freshImports(existing, panel.imported.drafts, manual);
+        const { fresh, saved, skipped } = freshImports(items.filter(item => item.type === "card"), panel.imported.drafts);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
         setImportNote([
           t("Spaced Repetition: {{found}} cards found, {{fresh}} new.", { found: panel.imported.found, fresh: fresh.length }),
@@ -74,32 +57,31 @@ export default function Flashcards({ id, content, panel, close }: {
           skipped ? t("{{skipped}} left out: a note holds at most {{limit}} cards.", { skipped, limit: cardsPerNote }) : "",
         ].filter(Boolean).join(" "));
       } else if (panel.highlights) {
-        const fresh = suggestCards(existing, panel.highlights, [], t("[…]"), fallbackQuestion, manual);
+        const fresh = suggestCards(items.filter(item => item.type === "card"), panel.highlights, [], t("[…]"), fallback);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
         setImportNote(t("{{count}} card drafts from your highlights: review them, then save.", { count: fresh.length }));
       } else {
         setImportNote("");
-        if (panel.target && manual < cardsPerNote)
-          setDrafts([{ ...sourceDraft(panel.target, t("[…]"), fallbackQuestion(panel.target)), ...panel.answer, id: crypto.randomUUID(), type: "card", selected: true }]);
+        if (panel.target && items.filter(item => item.type === "card").length < cardsPerNote)
+          setDrafts([{ ...sourceDraft(panel.target, t("[…]"), fallback(panel.target)), ...panel.answer, id: crypto.randomUUID(), type: "card", selected: true }]);
       }
     }).catch(error => { if (current) setError((error as Error).message); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [id, panel, store]);
 
-  useEffect(() => { region.current?.focus(); }, []);
+  // The panel takes focus on open and gives it back to its opener on close.
+  useLayoutEffect(() => {
+    const element = region.current, opener = document.activeElement;
+    element?.focus();
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !element?.contains(now)) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
-  useEffect(() => { shown.current = performance.now(); }, [card?.id, session?.rated]);
-
-  // Until the answer shows, the page under the card could give it away: drop the selection and veil the page.
-  const asking = !!card && !session?.revealed;
-  useEffect(() => {
-    if (!asking) return;
-    window.getSelection()?.removeAllRanges();
-    document.documentElement.dataset.recall = "";
-    return () => { delete document.documentElement.dataset.recall; };
-  }, [asking]);
 
   async function run(operation: () => void | Promise<void>) {
     if (locked.current) return;
@@ -113,75 +95,34 @@ export default function Flashcards({ id, content, panel, close }: {
   function generate() {
     const candidates = collectReadingItems(content);
     const notes = entries?.filter(entry => entry.type === "note") ?? [];
-    const inline = parseInlineCards(content).map(item => ({ front: item.front, back: item.back, anchor: item.anchor }));
-    const { fresh: freshInline } = freshImports(cards, inline, manualCards);
-    const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallbackQuestion, manualCards);
-    const merged = [...freshInline, ...suggestions].slice(0, Math.max(0, cardsPerNote - manualCards));
-    const inlineCount = Math.min(freshInline.length, merged.length);
-    setImportNote(inlineCount ? t("{{total}} inline cards found (Q:/A:, ::).", { total: inlineCount }) : "");
-    setDrafts(merged.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
-  }
-
-  function generateOfflineQuestions() {
-    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
-    const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
-    setImportNote(fresh.length ? t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }) : "");
-    setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
-  }
-
-  function buildMimicExam() {
-    const remaining = Math.max(0, cardsPerNote - manualCards);
-    const { profile, questions } = mimicExam(content, pastExam, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
-    const target = profile.count > 0 ? Math.min(profile.count, remaining) : remaining;
-    const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
-    const drafted = fresh.slice(0, target);
-    setMimicOpen(false);
-    setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: drafted.length, mcq: Math.round(profile.mcqRatio * 100) }));
-    setDrafts(drafted.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+    const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallback);
+    setDrafts(suggestions.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   async function saveCards() {
-    if (!store) throw new Error(t("Study storage is not available here."));
-    let saved = false;
-    try {
-      for (const draft of selected) {
-        const { id: cardId, type, anchor } = draft;
-        const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim() } });
-        saved = true;
-        setEntries(items => [...(items ?? []), entry]);
-        setDrafts(items => items?.filter(item => item.id !== draft.id) ?? null);
-      }
-      setDrafts(null);
-    } finally {
-      if (saved) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+    for (const draft of selected) {
+      const { id: cardId, type, anchor } = draft;
+      const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim() } });
+      setEntries(items => [...(items ?? []), entry]);
+      setDrafts(items => items?.filter(item => item.id !== draft.id) ?? null);
     }
+    setDrafts(null);
   }
 
   async function review() {
-    const next = await startFlashcardReview(id, {
-      glass: window.desktop?.glass ? glassCall : undefined,
-      readingStore: store,
-      unavailable: t("Study storage is not available here."),
-    });
-    // The test takes the stage: a Repaso popover must not sit over it.
-    window.dispatchEvent(new Event("omarkie:test-me"));
-    setSession(next);
+    const items = await store(id, { action: "list", scope: "vault", types: ["card", "answer"] });
+    setSession({ queue: dueCards(items, Date.now()), revealed: false, rated: 0 });
   }
 
-  async function rate(grade: SrsGrade) {
+  async function rate(rating: RecallRating) {
     if (!card || !session?.revealed) return;
-    const durationMs = Math.max(1000, Math.round(performance.now() - shown.current));
-    const next = await rateFlashcard(id, session, grade, {
-      glass: window.desktop?.glass ? glassCall : undefined,
-      readingStore: store,
-      durationMs,
-      unavailable: t("Study storage is not available here."),
-    });
-    setSession(next);
-    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+    await store(id, { action: "put", owner: card.document, item: { type: "answer", id: crypto.randomUUID(), cardId: card.id, rating } });
+    const remaining = session.queue.slice(1);
+    if (rating < 4) remaining.push(card);
+    setSession({ queue: remaining, revealed: false, rated: session.rated + 1 });
   }
 
-  const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
+  const grades = [t("完全想不起来"), t("错误，看到答案才想起"), t("错误，但答案熟悉"), t("正确，但很费力"), t("正确，略有迟疑"), t("完全正确")];
   const title = session ? t("考考我") : t("学习卡片");
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
     onKeyDown={event => { if (event.key === "Escape" && !locked.current) { event.stopPropagation(); close(); } }}>
@@ -190,17 +131,16 @@ export default function Flashcards({ id, content, panel, close }: {
       {loading && <p role="status">{t("正在读取卡片…")}</p>}
       {error && <p role="alert">{error}</p>}
       {session ? <>
-        <p className="dialog-note" role="status">{t("已作答：{{rated}} · 待复习：{{remaining}}", { rated: session.rated, remaining: session.queue.length })}
-          {session.next && <> · {t("Next: {{interval}}", { interval: interval(session.next) })}</>}</p>
+        <p className="dialog-note" role="status">{t("已作答：{{rated}} · 待复习：{{remaining}}", { rated: session.rated, remaining: session.queue.length })}</p>
         {card ? <>
           <article className="recall-card" aria-live="polite">
-            <small>{cardSource}</small>
-            <p>{card.front}</p>
-            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{card.back}</p></div>}
+            <small>{[card.document, ...(card.anchor?.headings ?? [])].join(" › ")}</small>
+            <p>{plainHighlights(card.front)}</p>
+            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{plainHighlights(card.back)}</p></div>}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
             {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy}
-              onClick={() => void run(() => rate(grade))}>{index + 1} · {labels[grade]}</button>)}
+              onClick={() => void run(() => rate(index as RecallRating))}>{index} · {grade}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
         <div className="dialog-actions">
@@ -212,11 +152,10 @@ export default function Flashcards({ id, content, panel, close }: {
         {drafts.length === 0 && <p role="status">{panel.imported ? t("No new cards to import from this note.") : t("没有可用的新高亮或页边笔记。")}</p>}
         {drafts.length > 0 && <p className="dialog-note">{t("检查并编辑卡片，然后保存选中的卡片。")}</p>}
         {drafts.map((draft, index) => <fieldset key={draft.id} disabled={busy}>
-          {/* One draft needs no pick: Save or Cancel already decide it. */}
-          {drafts.length > 1 && <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
+          <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
             const checked = event.target.checked;
             setDrafts(current => current!.map(item => item.id === draft.id ? { ...item, selected: checked } : item));
-          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>}
+          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>
           {draft.selected && <>
             <label>{t("问题")}<textarea value={draft.front} maxLength={65536} required onChange={event => {
               const front = event.target.value;
@@ -231,25 +170,11 @@ export default function Flashcards({ id, content, panel, close }: {
         <div className="dialog-actions"><button type="button" disabled={busy} onClick={() => setDrafts(null)}>{t("取消")}</button>
           <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button></div>
       </form> : !loading && entries && <>
-        <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}</p>
-        {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
-          items={cards.map(item => ({ id: item.id, question: item.front, answer: item.back }))} />
-          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
-        {manualCards >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
-        {mimicOpen && <form className="mimic-exam-form" onSubmit={event => { event.preventDefault(); buildMimicExam(); }}>
-          <label>{t("Paste past exam questions")}
-            <textarea value={pastExam} rows={4} placeholder={t("1. Question...\nA) Option 1\nB) Option 2")} onChange={event => setPastExam(event.target.value)} />
-          </label>
-          <div className="dialog-actions">
-            <button type="button" onClick={() => setMimicOpen(false)}>{t("取消")}</button>
-            <button type="submit" className="primary-button" disabled={!pastExam.trim() || manualCards >= cardsPerNote}>{t("Build mimic exam")}</button>
-          </div>
-        </form>}
+        <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: cards.length, limit: cardsPerNote })}</p>
+        {cards.length > 0 && <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{plainHighlights(item.front)}</summary><p>{plainHighlights(item.back)}</p></details></li>)}</ul>}
+        {cards.length >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         <div className="dialog-actions">
-          <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
-          <button type="button" disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
-          <button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button>
-          <button type="button" data-mimic-exam aria-pressed={mimicOpen} disabled={busy || manualCards >= cardsPerNote} onClick={() => setMimicOpen(open => !open)}>{t("Mimic exam")}</button>
+          <button type="button" disabled={busy || cards.length >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
           <button type="button" className="primary-button" disabled={busy} onClick={() => void run(review)}>{t("考考我")}</button>
         </div>
       </>}

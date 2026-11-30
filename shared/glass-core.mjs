@@ -8,7 +8,8 @@ const anchorKinds = new Set(["block", "fingerprint", "quote", "heading", "neighb
 
 export function validAnchor(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const { version, landmarks } = value;
+  const { version, landmarks, acceptedFor } = value;
+  if (acceptedFor !== undefined && (typeof acceptedFor !== "string" || !/^[a-f0-9]{16}$/.test(acceptedFor))) return false;
   if (version !== undefined && version !== 1 && version !== 2) return false;
   if (!Array.isArray(landmarks) || !landmarks.length || landmarks.length > 12) return false;
   return landmarks.every(item => {

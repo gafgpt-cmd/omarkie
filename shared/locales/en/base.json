@@ -1177,6 +1177,8 @@
   "{{name}}命令": "{{name}} commands",
   "{{name}}配置": "{{name}} configuration",
   "{{n}} marks out of fold at this line: show them": "{{n}} marks out of fold at this line: show them",
+  "{{n}} marks out of fold at this line: show them_one": "{{n}} mark out of fold at this line: show it",
+  "{{n}} marks out of fold at this line: show them_other": "{{n}} marks out of fold at this line: show them",
   "{{percent}}% shows Full": "{{percent}}% shows Full",
   "{{plugin}} has no permission to: {{capability}}.": "{{plugin}} has no permission to: {{capability}}.",
   "{{plugin}} is turned off; its access has ended.": "{{plugin}} is turned off; its access has ended.",

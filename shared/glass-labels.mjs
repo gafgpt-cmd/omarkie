@@ -70,23 +70,36 @@ export function labelBox(pin, dx, dy) {
 // so the cheatsheet order on screen is the order written to disk.
 import { stickerName } from "./glass-art.mjs";
 
+const identity = text => text;
+
 export const kindOf = magnet => magnet?.fields?.kind ?? magnet?.kind ?? "";
 
-const label = (kind, fields) => {
-  if (kind === "sticky") return String(fields.text ?? "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || "Sticky note";
-  if (kind === "comment") return "Comment";
+const label = (kind, fields, translate) => {
+  const t = translate ?? identity;
+  if (kind === "sticky") return String(fields.text ?? "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || t("Sticky note");
+  if (kind === "comment") return t("Comment");
   if (kind === "card") {
     const title = String(fields.title ?? "").trim();
     if (title) return title.slice(0, 60);
-    return fields.card === "menu" ? "Menu card" : fields.card === "ai" ? "AI card" : "Card";
+    return fields.card === "menu" ? t("Menu card") : fields.card === "ai" ? t("AI card") : t("Card");
   }
-  if (kind === "image") return String(fields.name ?? "").trim() || "Picture";
-  if (kind === "ink") return "Ink";
-  if (kind === "sticker") return stickerName(fields.sticker);
-  if (kind === "arrow") return "Arrow";
+  if (kind === "image") return String(fields.name ?? "").trim() || t("Picture");
+  if (kind === "ink") return t("Ink");
+  if (kind === "sticker") return t(stickerName(fields.sticker));
+  if (kind === "arrow") return t("Arrow");
+  if (translate) {
+    const title = kind === "label" ? fields.text ?? fields.label : kind === "cutout" ? fields.name : fields.title ?? fields.label;
+    if (typeof title === "string" && title.trim()) return title.trim().slice(0, 60);
+    if (kind === "label") return t("Label");
+    if (kind === "voice") return t("Voice memo");
+    if (kind === "clip") return t("Clip");
+    if (kind === "extra-page") return t("Extra page");
+    if (kind === "cutout") return t("Cutout");
+    return t("Magnet");
+  }
   return kind ? `${kind} magnet` : "Magnet";
 };
-export const magnetLabel = (kind, fields = {}) => label(kind, fields);
+export const magnetLabel = (kind, fields = {}, translate) => label(kind, fields, translate);
 
 export function sourceQuote(fields = {}) {
   const landmarks = Array.isArray(fields.anchor?.landmarks) ? fields.anchor.landmarks : [];
@@ -119,19 +132,19 @@ export function readingOrder(magnets) {
   }).map(item => item.magnet);
 }
 
-function arrowEndLabel(end, magnets) {
+function arrowEndLabel(end, magnets, translate) {
   if (end?.kind === "magnet") {
     const magnet = magnets.find(item => item.id === end.magnet);
-    if (!magnet) return `magnet ${end.magnet}`;
-    return magnetLabel(kindOf(magnet), magnet.fields);
+    if (!magnet) return translate ? translate("Magnet {{id}}", { id: end.magnet }) : `magnet ${end.magnet}`;
+    return magnetLabel(kindOf(magnet), magnet.fields, translate);
   }
-  if (end?.kind === "element") return sourceQuote({ anchor: end.anchor }).quote || "page element";
-  return "page element";
+  if (end?.kind === "element") return sourceQuote({ anchor: end.anchor }).quote || (translate ? translate("Page element") : "page element");
+  return translate ? translate("Page element") : "page element";
 }
 
-export function arrowConnections(magnets) {
+export function arrowConnections(magnets, translate) {
   return magnets.filter(magnet => kindOf(magnet) === "arrow").map(magnet => ({
-    magnet, from: arrowEndLabel(magnet.fields.from, magnets), to: arrowEndLabel(magnet.fields.to, magnets),
+    magnet, from: arrowEndLabel(magnet.fields.from, magnets, translate), to: arrowEndLabel(magnet.fields.to, magnets, translate),
     label: String(magnet.fields.label ?? "").trim(),
   }));
 }

@@ -81,20 +81,27 @@ function Time({ time }: { time: number }) {
   return <span className="fold-time"><span aria-hidden="true">▶ </span>{clockLabel(time * 1000)}</span>;
 }
 
+// Only the author's text is underlined. Inserted ellipses stay outside those spans.
+const markAdded = (html: string) => html.split(/(<[^>]*>)/).map(part => {
+  if (!part || part.startsWith("<")) return part;
+  return part.split(/((?:^|\s)…(?=\s|$))/).map(text => !text ? "" : /^\s*…$/.test(text)
+    ? `<span class="fold-added">${text}</span>` : `<span class="fold-source">${text}</span>`).join("");
+}).join("");
+
 function Item({ item, html }: { item: TopicItem; html(markdown: string): string }) {
   if (item.kind === "raw") return <div className="fold-topic-raw" data-raw={item.raw.class}>
     <span aria-hidden="true">{RAW_GLYPH[item.raw.class]}</span> {rawLabel(item.raw)}
   </div>;
-  if (item.time === null) return <div className="fold-topic-line" dangerouslySetInnerHTML={{ __html: html(item.markdown) }} />;
+  if (item.time === null) return <div className="fold-topic-line" dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />;
   return <div className="fold-topic-line" data-anchor={item.unitId} data-time={item.time}>
-    <Time time={item.time} /><div dangerouslySetInnerHTML={{ __html: html(item.markdown) }} />
+    <Time time={item.time} /><div dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />
   </div>;
 }
 
 function Heading({ section, html, id, className }: { section: TopicSection; html(markdown: string): string; id?: string; className: string }) {
   return section.heading === null
     ? <div className={className} id={id}>{t("Opening")}</div>
-    : <div className={className} id={id} dangerouslySetInnerHTML={{ __html: inline(html(section.heading)) }} />;
+    : <div className={className} id={id} dangerouslySetInnerHTML={{ __html: markAdded(inline(html(section.heading))) }} />;
 }
 
 // ◌ a section the reader never opened (Tu pliegue, fold-design §9.2): local reading only, never the model.
@@ -123,7 +130,7 @@ function Cards({ topic, html, current, unread, onKeyDown }: {
         <div className="fold-card" role="button" tabIndex={section.id === active ? 0 : -1} data-anchor={section.anchor ?? undefined} data-time={section.time ?? undefined}
           data-current={section.id === current || undefined} data-unread={fresh || undefined} aria-labelledby={`${id}-title`}
           aria-describedby={[fresh && `${id}-unread`, section.items.length && `${id}-body`].filter(Boolean).join(" ") || undefined} onFocus={() => setActive(section.id)}>
-          {eyebrow !== null && <div className="fold-card-eyebrow" dangerouslySetInnerHTML={{ __html: inline(html(eyebrow)) }} />}
+          {eyebrow !== null && <div className="fold-card-eyebrow" dangerouslySetInnerHTML={{ __html: markAdded(inline(html(eyebrow))) }} />}
           {fresh && <Unread id={`${id}-unread`} />}
           <Heading section={section} html={html} id={`${id}-title`} className="fold-card-title" />
           {section.items.length > 0 && <div className="fold-card-body" id={`${id}-body`}>
@@ -275,7 +282,7 @@ function cardStep(cards: HTMLElement[], from: number, key: string) {
 // Topic stop (design §3.D): the note's sections as cards or as a map, both from one topic model. Opening a card or
 // node moves the Fold view to Key at that unit, kept at the height it was clicked; in a lecture note it also plays the
 // audio from that line's second (§9.5). A click on one line of a card opens that line.
-export function FoldTopic({ topic, title, documentId, view, setView, reading, open, unread }: {
+export function FoldTopic({ topic, title, documentId, view, setView, reading, open, unread, out, showOut }: {
   topic: Topic;
   title: string;
   documentId: string;
@@ -286,6 +293,9 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
   open(unitId: string, top: number, time: number | null): void;
   /** Section ids the reader never opened: ◌. */
   unread: ReadonlySet<string>;
+  /** Marks Topic folds away, and the jump to the stop that shows them. */
+  out: readonly string[];
+  showOut(): void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [current] = useState(() => topicCardAt(topic, reading())?.id ?? null);
@@ -351,6 +361,8 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
         <h2 className="fold-topic-title">
           {topic.title ? <span dangerouslySetInnerHTML={{ __html: inline(html(topic.title.markdown)) }} /> : title}
         </h2>
+        {out.length > 0 && <button type="button" className="fold-out" data-marks={out.join(" ")} aria-label={t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })}
+          title={`${t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })} · Enter`} onClick={showOut}>{t("Out of fold · {{n}}", { n: out.length })}</button>}
         <div className="fold-topic-views" role="radiogroup" aria-label={t("How Topic shows")} onKeyDown={viewKeys}>
           {option("cards", t("Cards"))}
           {option("map", t("Map"))}

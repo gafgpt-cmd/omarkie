@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Mic, RefreshCw, Search, Sparkles, Square, Wand2, X } from "lucide-react";
 import { t } from "../i18n";
+import { useDialogFocus } from "../glass/dialog-focus";
 import type { LiveTutor } from "./tutor-live";
 import CompareSlider from "./CompareSlider";
 
@@ -25,8 +26,10 @@ type Proposal = { swapId: string; candidate: SwapCandidate; element?: { id: stri
 type State = { swaps: SwapRecord[]; proposals: Proposal[]; neverOnline: boolean; hooks: { enhance: boolean; generate: boolean; stt: boolean } };
 
 const actionLabels: Record<string, string> = {
-  enhance: "Enhance", find: "Find better", generate: "Generate", rewrite: "Rewrite", redraw: "Redraw",
+  enhance: t("Enhance"), find: t("Find better"), generate: t("Generate"), rewrite: t("Rewrite"), redraw: t("Redraw"),
 };
+const elementLabels: Record<string, string> = { image: t("Image"), paragraph: t("Paragraph"), heading: t("Heading"), code: t("Code"), mermaid: "Mermaid", table: t("Table"), list: t("List"), math: t("Formula") };
+const sourceLabels: Record<string, string> = { vault: t("your vault"), page: t("your note"), enhance: t("enhanced on this machine"), generate: t("generated on this machine"), tutor: t("the Tutor") };
 async function requestGlass(request: Record<string, unknown>) {
   const call = window.desktop?.glass;
   if (!call) throw new Error(t("Glass storage is not available here."));
@@ -76,13 +79,15 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   const [selected, setSelected] = useState<string>();
   const [compare, setCompare] = useState(50);
   const [preview, setPreview] = useState<ReviewedSwap>();
-  const [staleSwap, setStaleSwap] = useState<string>();
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
   const chunks = useRef<Blob[]>([]);
   const owner = useRef(false);
+  // Focus starts on the panel's first control; Esc closes it from any field, and focus goes back to "Change".
+  const panel = useRef<HTMLElement>(null);
+  useDialogFocus(panel, true, onClose, { fallback: () => document.querySelector<HTMLElement>('[data-element-action="change"]') });
   useLayoutEffect(() => {
     owner.current = true;
     return () => {
@@ -167,7 +172,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
       const text = reply?.replacement?.trim();
       if (!text) { setNotice(live.problem ? `${t("The Tutor returned no rewrite.")} ${live.problem}` : t("The Tutor returned no rewrite.")); return; }
       const found: SwapCandidate = { id: `tutor-${Date.now().toString(36)}`, kind: redraw ? "redraw" : "rewrite",
-        title: redraw ? "Redrawn diagram" : "Tutor rewrite", source: "tutor", sourceLabel: "the Tutor",
+        title: redraw ? t("Redrawn diagram") : t("Tutor rewrite"), source: "tutor", sourceLabel: t("the Tutor"),
         licence: { code: "tutor", version: null, url: null, attribution: "Tutor", required: false }, text };
       setOptions(value => value ? { ...value, candidates: [...value.candidates.slice(0, 1), found] } : value);
       setSelected(found.id);
@@ -245,18 +250,6 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     finally { setBusy(false); }
   }
 
-  async function restore(swap: string) {
-    setBusy(true); setNotice("");
-    try {
-      const value = await glassCall({ note, action: "swap-restore", swap, ...(staleSwap === swap ? { force: true } : {}) });
-      if (value?.undoStale) { setStaleSwap(swap); setNotice(value.message ?? t("Undo again to restore it anyway.")); return; }
-      setStaleSwap(undefined);
-      setNotice(t("Restored the original."));
-      await onApplied(value.noteUnchanged !== true);
-      await loadState().catch(() => undefined);
-    } catch (error) { setNotice(message(error)); }
-    finally { setBusy(false); }
-  }
 
   async function neverOnline(on: boolean) {
     // Flip the switch at once; the journal write follows and reports its own failure.
@@ -274,9 +267,10 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     catch (error) { setNotice(message(error)); }
   }
 
-  return <aside className="glass-swap-panel" data-swap-panel data-swap-element={element.id} aria-label={t("Change element")}>
+  const aspect = [candidate, current].find(row => row?.width && row.height);
+  return <aside ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} aria-label={t("Change element")}>
     <header className="glass-swap-head">
-      <strong>{t("Change {{kind}}", { kind: options?.element.kind ?? element.kind })}</strong>
+      <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong>
       <button type="button" data-swap-close aria-label={t("Close")} title={t("Close")} onClick={onClose}><X size={14} /></button>
     </header>
     <label className="glass-swap-complaint">{t("What is wrong?")}
@@ -286,7 +280,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
         onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void loadOptions(kind, complaint, online); } }} />
     </label>
     <div className="glass-swap-voice">
-      <button type="button" data-swap-mic data-recording={recording ? "on" : undefined} disabled={busy || !options?.hooks.stt}
+      <button type="button" data-swap-mic data-recording={recording ? "on" : undefined} aria-pressed={recording} disabled={busy || !options?.hooks.stt}
         title={options?.hooks.stt ? t("Say it") : t("Speech to text is not configured.")} onClick={() => void record()}>
         {recording ? <Square size={13} /> : <Mic size={13} />} {recording ? t("Stop") : t("Say it")}
       </button>
@@ -323,13 +317,13 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
           </span>
           <span className="glass-swap-title">{row.current ? t("Current") : row.title ?? t("Candidate")}</span>
           <span className="glass-swap-meta">{row.current ? t("in this page")
-            : [row.sourceLabel ?? row.source ?? "", row.licence?.code
+            : [sourceLabels[row.source ?? ""] ?? row.sourceLabel ?? row.source ?? "", row.licence?.code
               ? `${String(row.licence.code).toUpperCase()}${row.licence.version ? ` ${row.licence.version}` : ""}` : "",
               row.width && row.height ? `${row.width}×${row.height}` : ""].filter(Boolean).join(" · ")}</span>
         </button>)}
       </div>
       {candidate && current && !candidate.current && candidate.kind !== "rewrite" && candidate.kind !== "redraw" &&
-        <div className="glass-swap-compare" data-swap-compare>
+        <div className="glass-swap-compare" data-swap-compare style={aspect ? { aspectRatio: `${aspect.width} / ${aspect.height}` } : undefined}>
           <CompareSlider left={dataUrl(current.preview)} right={dataUrl(candidate.preview)} leftAlt={t("Current")} rightAlt={candidate.title ?? t("Candidate")}
             value={compare} direction="horizontal" before={t("Current")} after={t("Candidate")}
             onChange={setCompare} onCommit={setCompare} />
@@ -361,16 +355,15 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     </div>}
     {candidate && !candidate.current && <p className="glass-swap-hint">{t("Cover leaves the note untouched; Replace edits this note.")}</p>}
 
-    {latestSwap && <div className="glass-swap-undo" data-swap-undo>
-      <span>{t("Last change: {{title}} ({{mode}})", { title: latestSwap.title ?? latestSwap.kind, mode: latestSwap.mode })}</span>
-      <button type="button" data-swap-restore disabled={busy} onClick={() => void restore(latestSwap.swapId)}>Undo</button>
+    {latestSwap && <div className="glass-swap-history" data-swap-history>
+      <span>{t("Last change: {{title}} ({{mode}})", { title: latestSwap.title ?? elementLabels[latestSwap.kind] ?? t("Element"), mode: t(latestSwap.mode === "replace" ? "Replace in page" : "Cover") })}</span>
     </div>}
 
     {state?.proposals?.length ? <section className="glass-swap-proposals" data-swap-proposals>
       <h4>{t("Proposed changes")}</h4>
       {state.proposals.map(proposal => <article key={proposal.swapId} data-swap-proposal={proposal.swapId}>
-        <span>{proposal.candidate.title ?? proposal.candidate.kind}</span>
-        <span className="glass-swap-meta">{proposal.candidate.sourceLabel ?? proposal.candidate.source ?? ""}</span>
+        <span>{proposal.candidate.title ?? t("Candidate")}</span>
+        <span className="glass-swap-meta">{sourceLabels[proposal.candidate.source ?? ""] ?? proposal.candidate.sourceLabel ?? proposal.candidate.source ?? ""}</span>
         <div className="glass-swap-actions">
           <button type="button" disabled={busy} onClick={() => void apply("cover", proposal.candidate, proposal.element?.id ?? element.id, proposal.swapId)}>{t("Cover")}</button>
           <button type="button" disabled={busy} onClick={() => void apply("replace", proposal.candidate, proposal.element?.id ?? element.id, proposal.swapId)}>{t("Replace")}</button>

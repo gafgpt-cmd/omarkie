@@ -24,5 +24,7 @@
   "Study storage refused the change.": "Study storage refused the change.",
   "{{value}} min": "{{value}} min",
   "{{value}} h": "{{value}} h",
-  "{{value}} d": "{{value}} d"
+  "{{value}} d": "{{value}} d",
+  "due_one": "due",
+  "due_other": "due"
 }

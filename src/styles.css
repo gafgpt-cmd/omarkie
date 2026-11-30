@@ -1,5 +1,7 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --interface-font: var(--chrome-font, "Open Sans", "Helvetica Neue", Arial, "Noto Color Emoji", sans-serif);
+  --focus-ring: 2px solid var(--accent);
+  font-family: var(--interface-font);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   --paper: #fff;
@@ -13,6 +15,10 @@
   --code: #f8f8f8;
   --quote: #dfe2e5;
   --selection: #b5d6fc;
+  --error: #b3261e;
+  --warning: #9a5b00;
+  --success: #287542;
+  --on-accent: var(--paper);
   --sidebar-width: 270px;
 }
 :root[data-appearance="dark"] {
@@ -35,6 +41,18 @@
 body {
   margin: 0;
   overflow: hidden;
+  color: var(--ink);
+  background: var(--paper);
+}
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+::placeholder {
+  color: color-mix(in srgb, currentColor 85%, transparent);
+  opacity: 1;
 }
 button {
   font: inherit;
@@ -84,6 +102,10 @@ svg {
     var(--paper) var(--sidebar-width)
   );
 }
+/* An open menu panel reaches the bottom edge: it must paint and take clicks above the quick actions (z 30). */
+.toolbar:has(.menu-bar-panel) {
+  z-index: 31;
+}
 .sidebar-hidden .toolbar {
   background: var(--paper);
 }
@@ -98,13 +120,10 @@ svg {
   font-size: 13px;
   line-height: 18px;
   font-weight: 600;
-  color: #666;
-}
-:root[data-appearance="dark"] .document-title {
-  color: #bbb;
+  color: var(--muted);
 }
 .title-edited {
-  color: #aaa;
+  color: var(--muted);
   font-weight: 400;
 }
 .study-toolbar {
@@ -320,7 +339,7 @@ svg {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #999;
+  background: var(--muted);
   flex-shrink: 0;
 }
 .sidebar-empty {
@@ -330,13 +349,16 @@ svg {
   color: var(--muted);
 }
 .sidebar-footer {
-  height: 37px;
+  min-height: 37px;
   flex-shrink: 0;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  align-items: center;
+  align-items: flex-end;
+  align-content: flex-end;
   gap: 2px;
-  padding: 0 8px 5px 0;
+  /* The fixed quick actions sit over this row's left end: Sidebar measures them into --quick-actions-right. */
+  padding: 0 8px 5px var(--quick-actions-right, 0px);
 }
 .sidebar-footer .icon-button {
   opacity: 0.5;
@@ -425,11 +447,15 @@ svg {
   background: var(--code) !important;
 }
 .cm-search {
-  font-family: -apple-system, sans-serif;
+  font-family: var(--interface-font);
   font-size: 12px;
+  color: var(--ink);
   background: var(--sidebar) !important;
   padding: 8px 16px !important;
   border-bottom: 1px solid var(--border);
+}
+.cm-search label {
+  font-size: 12px !important;
 }
 .cm-textfield,
 .cm-button {
@@ -438,6 +464,7 @@ svg {
   background: var(--paper) !important;
   color: var(--ink) !important;
   padding: 3px 6px !important;
+  font-size: 12px !important;
 }
 .remote-image {
   display: block;
@@ -450,7 +477,7 @@ svg {
   padding: 12px 0;
   text-align: center;
   min-height: 70px;
-  font-family: -apple-system, sans-serif;
+  font-family: var(--document-font, var(--interface-font));
   font-size: 13px;
   color: var(--muted);
 }
@@ -466,29 +493,18 @@ svg {
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-built_in {
-  color: #a71d5d;
+  color: var(--error);
 }
 .hljs-string,
 .hljs-title {
-  color: #183691;
+  color: var(--accent);
 }
 .hljs-comment {
-  color: #969896;
+  color: color-mix(in srgb, var(--muted) 90%, var(--ink));
 }
 .hljs-number,
 .hljs-literal {
-  color: #0086b3;
-}
-:root[data-appearance="dark"] .hljs-keyword {
-  color: #cc99cd;
-}
-:root[data-appearance="dark"] .hljs-string,
-:root[data-appearance="dark"] .hljs-title {
-  color: #b5bd68;
-}
-:root[data-appearance="dark"] .hljs-number,
-:root[data-appearance="dark"] .hljs-literal {
-  color: #f0c674;
+  color: var(--warning);
 }
 .statusbar {
   display: inline-flex;
@@ -552,9 +568,7 @@ svg {
   flex: 1;
 }
 .more-menu kbd {
-  font:
-    10px -apple-system,
-    sans-serif;
+  font: 10px var(--interface-font);
   color: var(--muted);
 }
 .menu-check {
@@ -597,8 +611,8 @@ svg {
   gap: 9px;
   align-items: center;
   font-size: 12px;
-  background: #fff4db;
-  color: #714e0b;
+  background: color-mix(in srgb, var(--warning) 12%, var(--paper));
+  color: var(--ink);
   padding: 10px 18px;
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -608,16 +622,9 @@ svg {
   min-width: 180px;
 }
 .conflict-banner button {
-  border: 1px solid #d7bd83;
+  border: 1px solid var(--warning);
   border-radius: 4px;
   padding: 4px 8px;
-}
-[data-appearance="dark"] .conflict-banner {
-  background: #4a3d1f;
-  color: #f3dfae;
-}
-[data-appearance="dark"] .conflict-banner button {
-  border-color: #8a7240;
 }
 .conflict-banner.sync-banner {
   background: color-mix(in srgb, var(--accent) 12%, var(--paper));
@@ -680,7 +687,7 @@ svg {
   padding: 30px;
 }
 .empty-document h1 {
-  font-family: -apple-system, sans-serif;
+  font-family: var(--interface-font);
   font-size: 29px;
   font-weight: 500;
   color: var(--ink);
@@ -825,10 +832,7 @@ svg {
   left: -10000px;
   top: 0;
   width: 720px;
-  background: white;
-}
-.printing .print-document .mermaid-block {
-  color: #222;
+  background: var(--paper);
 }
 /* G18 print glass: callouts flow with the page; the handout replaces it. */
 .print-document .glass-print { margin-top: 22px; }
@@ -959,6 +963,9 @@ svg {
   overflow-wrap: anywhere;
   caret-color: var(--ink);
 }
+.rich-document :is(th, td) {
+  overflow-wrap: break-word;
+}
 .rich-document,
 .print-document {
   text-rendering: optimizeLegibility;
@@ -1044,7 +1051,7 @@ svg {
 }
 .rich-document .md-meta {
   display: none;
-  color: #bbb;
+  color: var(--muted);
   font-weight: 400;
   font-style: normal;
   text-decoration: none;
@@ -1211,6 +1218,8 @@ svg {
   box-shadow: 0 2px 7px #0001;
   padding: 2px;
   white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
 }
 .table-tools[hidden] {
   display: none;
@@ -1329,10 +1338,7 @@ svg {
   font-size: 11px;
 }
 .table-size-note.is-warning {
-  color: #b3261e;
-}
-[data-appearance="dark"] .table-size-note.is-warning {
-  color: #ffb4ab;
+  color: var(--error);
 }
 /* Reading-mode typography: the glyph is drawn, the source characters stay in the DOM. */
 .md-smart::before {
@@ -1383,9 +1389,7 @@ svg {
   border-bottom: 1px solid var(--border);
   background: var(--sidebar);
   padding: 8px 16px;
-  font:
-    12px -apple-system,
-    sans-serif;
+  font: 12px var(--interface-font);
 }
 .rich-search > div {
   display: flex;

@@ -31,6 +31,11 @@ const quiet = { info() {}, warn() {}, error() {} };
 // Strings reach t() as data too: command labels and titles, and the bundled plugins' display names.
 async function dynamicKeys() {
   const keys = new Set(bundledPlugins.map(plugin => plugin.name));
+  // stickerName's public return type is string: collect its finite valid inputs,
+  // rather than letting cross-file inference confuse unrelated local `names` maps.
+  const { stickerIds, stickerName } = await import("../src/glass/sticker-model.ts");
+  for (const sticker of stickerIds) keys.add(stickerName({ sticker }));
+  keys.add(stickerName({ image: "custom" }));
   const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === "object") { for (const field of ["label", "title"]) if (typeof value[field] === "string" && cjk.test(value[field])) keys.add(value[field]); Object.values(value).forEach(walk); } };
   walk(JSON.parse(await readFile(path.join(root, "shared/commands.json"), "utf8")));
   return keys;
@@ -87,6 +92,16 @@ test("every UI string the i18next extractor finds has a complete translation in 
   await t.test("a bundled plugin without a catalogue entry fails", () => {
     const [{ name }] = bundledPlugins;
     assert.deepEqual(damaged("ro", catalogue => { delete catalogue[name]; }), [`ro: missing ${name}`]);
+  });
+  await t.test("raw font names are not translation calls and every stock sticker label is covered", async () => {
+    const inferred = new Set([...allKeys.values()].map(({ key }) => key));
+    const { fontChoices } = await import("../src/fonts.ts");
+    for (const font of fontChoices(null).filter(font => font.group !== "system" && font.id !== "omarchy")) {
+      assert.ok(!inferred.has(font.name), `${font.name} is rendered verbatim, never passed to t()`);
+    }
+    const { stickerIds, stickerName } = await import("../src/glass/sticker-model.ts");
+    for (const sticker of stickerIds) assert.ok(extra.has(stickerName({ sticker })), sticker);
+    assert.ok(extra.has(stickerName({ image: "custom" })));
   });
 });
 

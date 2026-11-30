@@ -10,7 +10,7 @@
 .version-lines li { display: grid; grid-template-columns: 3.2em 1fr; border-left: 3px solid transparent; }
 .version-lines li[data-changed] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
 .version-number { padding-right: 10px; text-align: right; color: var(--muted); user-select: none; }
+.version-pane header span, .version-lines li[data-changed] .version-number { color: color-mix(in srgb, var(--ink) 65%, var(--muted)); }
 .version-text { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 10px; }
 .version-error { color: var(--error, #b42318); font-size: 13px; margin: 12px 0 0; }
-[data-appearance="dark"] .version-error { color: #f3a39b; }
 @media (max-width: 720px) { .version-panes { grid-template-columns: 1fr; } .version-lines { height: 32vh; } }

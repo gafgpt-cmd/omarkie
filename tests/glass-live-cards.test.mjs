@@ -30,19 +30,20 @@ test("a same-dimension result is shown in the card's unit, never rewritten", asy
 test("a formula whose dimension does not match the output unit is rejected", async () => {
   const result = await evaluateCalc(calc({ unit: "mL" }), { dose: 2, weight: 70 });
   assert.equal(result.ok, false);
-  assert.match(result.error, /outputs mL/);
+  assert.equal(result.error.values.unit, "mL");
+  assert.match(result.error.key, /card outputs/);
 });
 
 test("an unreadable unit and an undeclared symbol are rejected with clear text", async () => {
   const badUnit = await evaluateCalc(calc({ inputs: [{ ...dose, unit: "mgg" }, weight] }), { dose: 2, weight: 70 });
   assert.equal(badUnit.ok, false);
-  assert.match(badUnit.error, /mgg/);
+  assert.deepEqual(badUnit.error, { key: "The input {{input}} has an unreadable unit {{unit}}.", values: { input: "dose", unit: "mgg" } });
   const stray = await evaluateCalc(calc({ formula: "limit * weight" }), { dose: 2, weight: 70 });
   assert.equal(stray.ok, false);
-  assert.match(stray.error, /"limit".*not one of the card's inputs/);
+  assert.deepEqual(stray.error, { key: "The formula uses {{name}}, which is not one of the card's inputs.", values: { name: "limit" } });
   const call = await evaluateCalc(calc({ formula: "sqrt(weight)" }), { dose: 2, weight: 70 });
   assert.equal(call.ok, false);
-  assert.match(call.error, /FunctionNode|arithmetic/);
+  assert.deepEqual(call.error, { key: "The formula may only use numbers, its inputs and arithmetic ({{type}}).", values: { type: "FunctionNode" } });
 });
 
 test("values outside the declared range are flagged, not clamped", async () => {
@@ -51,19 +52,19 @@ test("values outside the declared range are flagged, not clamped", async () => {
   assert.equal(result.display, "480");
   assert.equal(result.flags.length, 1);
   assert.equal(result.flags[0].key, "weight");
-  assert.match(result.flags[0].message, /above the accepted 0 – 200 kg/);
+  assert.deepEqual(result.flags[0], { key: "weight", side: "above" });
 });
 
 test("every input must be filled and numeric", async () => {
-  assert.match((await evaluateCalc(calc(), { dose: 2 })).error, /Fill in Weight/);
-  assert.match((await evaluateCalc(calc(), { dose: "two", weight: 70 })).error, /must be a number/);
+  assert.deepEqual((await evaluateCalc(calc(), { dose: 2 })).error, { key: "Fill in {{label}}.", values: { label: "Weight" } });
+  assert.deepEqual((await evaluateCalc(calc(), { dose: "two", weight: 70 })).error, { key: "{{label}} must be a number.", values: { label: "Dose" } });
 });
 
 test("a card only saves when its formula and units can run", async () => {
   await assert.doesNotReject(assertCalcDefinition(calc()));
   await assert.rejects(assertCalcDefinition(calc({ formula: "dose +" })), /does not parse/);
-  await assert.rejects(assertCalcDefinition(calc({ inputs: [{ ...dose, unit: "mgg" }, weight] })), /not a unit/);
-  await assert.rejects(assertCalcDefinition(calc({ unit: "moons" })), /not a unit/);
+  await assert.rejects(assertCalcDefinition(calc({ inputs: [{ ...dose, unit: "mgg" }, weight] })), error => error.values.input === "dose" && error.values.unit === "mgg");
+  await assert.rejects(assertCalcDefinition(calc({ unit: "moons" })), error => error.values.unit === "moons");
 });
 
 test("a mobile microgram spelling works in the engine but the card keeps its own glyph", async () => {
@@ -83,7 +84,7 @@ test("a calculator card requires a citation", () => {
 });
 
 test("inputs are validated before anything runs", () => {
-  assert.throws(() => normalizeCalcInputs([]), /at least one|1 to 12/);
+  assert.throws(() => normalizeCalcInputs([]), error => error.key === "A calculator card needs 1 to {{max}} inputs." && error.values.max === 12);
   assert.throws(() => normalizeCalcInputs([dose, dose]), /defined twice/);
   assert.throws(() => normalizeCalcInputs([{ key: "2dose", unit: "mg" }]), /starts with a letter/);
   assert.throws(() => normalizeCalcInputs([{ key: "dose", unit: "mg", min: 9, max: 1 }]), /starts above its end/);

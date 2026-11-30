@@ -53,11 +53,17 @@ test("a real conflict copy of such a note is absorbed into that note only", asyn
   const journal = (await readdir(environment.glass)).find(name => name.startsWith("Costs "));
   const copy = journal.replace(/\.jsonl$/, ".sync-conflict-20260301-101530-LAPTOPA.jsonl");
   const remote = { op: "set", magnetId: "m-remote", field: "text", value: "remote pin", hlc: "18f00000000-0", device: "other-device" };
-  await writeFile(path.join(environment.glass, copy), `${await readFile(path.join(environment.glass, journal), "utf8")}${JSON.stringify(remote)}\n`);
+  const canonical = await readFile(path.join(environment.glass, journal), "utf8");
+  await writeFile(path.join(environment.glass, copy), `${canonical}${JSON.stringify(remote)}\n`);
   const service = await open(environment);
   try {
     assert.deepEqual(await texts(service, costs), ["costs pin", "remote pin"]);
     assert.deepEqual(await texts(service, sales), ["sales pin"]);
+    assert.equal(await readFile(path.join(environment.glass, journal), "utf8"), canonical, "reading the union leaves the canonical file untouched");
+    assert.deepEqual(await readdir(environment.merged).catch(() => []), [], "reading does not move conflict copies");
+    assert.ok((await readdir(environment.glass)).includes(copy), "the copy remains until a genuine mutation");
+    await service.request({ action: "add", note: costs, text: "new pin" });
+    assert.deepEqual(await texts(service, costs), ["costs pin", "new pin", "remote pin"]);
     assert.deepEqual(await readdir(environment.merged), [copy], "only the copy is set aside");
     assert.equal((await readdir(environment.glass)).length, 2, "both journals stay");
   } finally { await service.close(); }

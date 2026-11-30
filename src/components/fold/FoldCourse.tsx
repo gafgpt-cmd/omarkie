@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { courseNotes, type CourseCard, type CourseNote } from "../../../shared/fold-course.mjs";
+import { speechText } from "../../editor/markdown";
 import { host } from "../../host";
 import { t } from "../../i18n";
 import type { DocumentRecord, FileEntry } from "../../types";
@@ -10,6 +11,7 @@ import "./fold.css";
 
 const pageSize = 16;
 const relativeOf = (file: FileEntry) => file.relative.replaceAll("\\", "/");
+const plain = (text: string) => speechText(text) || text;
 const cellLabel = { table: "Table", code: "Code", math: "Formula", image: "Image", passage: "Open full passage" } as const;
 type NoteResult = { relative: string; fold: CourseNote | null };
 type RecallResult = { cards: CourseCard[]; incomplete: boolean };
@@ -137,7 +139,7 @@ export default function FoldCourse({ vault, initialFolder, files, documents, inv
                 return <tr key={relative}>
                   <th scope="row">{sourceLink(relative, note?.line ?? 1, <>{note?.title || file.name}<small>{relative}</small></>)}</th>
                   <td>{note?.cells.length ? note.cells.map(cell => <div key={cell.line}>
-                    {sourceLink(relative, cell.line, <>{cell.section && <small>{cell.section}</small>}{cell.kind === "excerpt" ? cell.text : t(cellLabel[cell.kind])}</>)}
+                    {sourceLink(relative, cell.line, <>{cell.section && <small>{cell.section}</small>}{cell.kind === "excerpt" ? plain(cell.text) : t(cellLabel[cell.kind])}</>)}
                   </div>) : sourceLink(relative, 1, t(note ? "No excerpts in this note." : "Note unavailable"))}</td>
                 </tr>;
               })}</tbody>
@@ -151,7 +153,7 @@ export default function FoldCourse({ vault, initialFolder, files, documents, inv
             {reviewed.cards.length ? <>
               <ul className="fold-course-cards">{reviewed.cards.slice(cardPage * pageSize, (cardPage + 1) * pageSize).map(card => <li key={card.id}>
                 {sourceLink(card.note, card.line ?? 1, <>
-                  <strong>{card.front}</strong><span>{card.back}</span>
+                  <strong>{plain(card.front)}</strong><span>{plain(card.back)}</span>
                   <small>{card.note} · {t("Forgot {{count}} times in review", { count: card.misses })}</small>
                 </>, card.source)}
               </li>)}</ul>

@@ -11,7 +11,7 @@ export function sortFiles(files: FileEntry[], sort: FileSort, descending: boolea
     return folder || (descending ? -1 : 1) * (value || a.name.localeCompare(b.name));
   });
 }
-export function FileTree({ files, folder, activePath, open, context, move, sort, descending, foldersFirst }: { files: FileEntry[]; folder: string | null; activePath?: string | null; open(token: string): void; context(event: React.MouseEvent, file: FileEntry): void; move(path: string, target: string): void; sort: FileSort; descending: boolean; foldersFirst: boolean }) {
+export function FileTree({ files, folder, activePath, open, context, move, sort, descending, foldersFirst }: { files: FileEntry[]; folder: string | null; activePath?: string | null; open(token: string): void; context(event: React.MouseEvent | React.KeyboardEvent, file: FileEntry): void; move(path: string, target: string): void; sort: FileSort; descending: boolean; foldersFirst: boolean }) {
   const [closed, setClosed] = useState(new Set<string>()), root = useRef<HTMLDivElement>(null);
   const children = useMemo(() => {
     const groups = new Map<string, FileEntry[]>();
@@ -25,6 +25,7 @@ export function FileTree({ files, folder, activePath, open, context, move, sort,
     return <div role="treeitem" aria-expanded={directory ? expanded : undefined} aria-selected={file.path === activePath} key={file.path}>
       <button className={`file-select tree-entry ${file.path === activePath ? "selected" : ""}`} style={{ paddingLeft: 7 + depth * 14 }} title={file.relative} data-path={file.path} data-parent={file.path.slice(0, -file.name.length - 1)} draggable onDragStart={event => { event.dataTransfer.setData("application/x-omarkie-file", file.path); event.dataTransfer.effectAllowed = "move"; }} onDragOver={event => { if (directory && event.dataTransfer.types.includes("application/x-omarkie-file")) event.preventDefault(); }} onDrop={event => { const path = event.dataTransfer.getData("application/x-omarkie-file"); if (directory && path) { event.preventDefault(); event.stopPropagation(); move(path, file.path); } }} onClick={() => directory ? toggle(file.path, expanded) : open(file.token)} onContextMenu={event => context(event, file)} onKeyDown={event => {
         const buttons = [...root.current!.querySelectorAll<HTMLButtonElement>("button.tree-entry")], index = buttons.indexOf(event.currentTarget);
+        if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { context(event, file); return; }
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); buttons[event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))]?.focus(); }
         if (event.key === "ArrowRight" && directory) { event.preventDefault(); expanded ? buttons[index + 1]?.focus() : toggle(file.path, false); }
         if (event.key === "ArrowLeft") { event.preventDefault(); if (directory && expanded) toggle(file.path, true); else { const parent = event.currentTarget.dataset.parent; buttons.find(button => button.dataset.path === parent)?.focus(); } }

@@ -1,6 +1,7 @@
 import {
   StreamLanguage,
   syntaxHighlighting,
+  HighlightStyle,
   defaultHighlightStyle,
   bracketMatching,
 } from "@codemirror/language";
@@ -11,6 +12,8 @@ import { xml } from "@codemirror/legacy-modes/mode/xml";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { yaml } from "@codemirror/legacy-modes/mode/yaml";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
+export const editorHighlightStyle = HighlightStyle.define(defaultHighlightStyle.specs.map(style => style.color
+  ? { ...style, color: `color-mix(in srgb,var(--ink) 88%,${style.color})` } : style));
 export function fenceLanguage(language: string) {
   const mode = /^(js|jsx|javascript|ts|typescript|json)$/.test(language)
     ? javascript
@@ -29,7 +32,7 @@ export function fenceLanguage(language: string) {
                 : null;
   return [
     mode ? StreamLanguage.define(mode) : [],
-    syntaxHighlighting(defaultHighlightStyle),
+    syntaxHighlighting(editorHighlightStyle),
     bracketMatching(),
   ];
 }

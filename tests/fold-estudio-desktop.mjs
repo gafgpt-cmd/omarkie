@@ -105,8 +105,18 @@ try {
       const { estudio, retry, audit } = await checkFoldSurfaces(app, page, language, unit, earlier, language === "en" ? axe.source : null);
       await page.context().setOffline(false);
       const study = fold(page, t).getByRole("region", { name: estudio, exact: true });
+      await level.press("5");
+      await fold(page, t).getByRole("radio", { name: t("Cards"), exact: true }).press("Space");
+      await fold(page, t).locator(".fold-card").first().press("Enter");
+      await expect(page.locator(".fold-unit.fold-landed")).toHaveCount(1);
+      const landing = await page.evaluateHandle(() => document.querySelector(".fold-landed").getAnimations()
+        .find(animation => animation.animationName === "fold-landed"));
+      assert.equal(await landing.evaluate(animation => animation?.playState), "running", "a fresh Topic jump starts its landing highlight");
       await level.press("6");
       await expect(study).toBeFocused();
+      await expect.poll(() => landing.evaluate(animation => animation.playState)).toMatch(/^(idle|finished)$/);
+      await landing.dispose();
+      await expect(page.locator(".fold-unit.fold-landed")).toHaveCount(0);
       assert.equal(requests.length, before, "opening Estudio must not call the model");
       const exportButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Markdown", { level: t("Estudio") }), exact: true });
       const slidesButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Marp slides", { level: t("Estudio") }), exact: true });
@@ -194,17 +204,16 @@ try {
       await cell.press("Escape");
 
       const wide = study.getByRole("button", { name: d.wide, exact: true });
-      const columns = () => study.locator(".fold-estudio-column").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().left));
+      const columns = () => study.locator(".fold-estudio-grid > *").evaluateAll(nodes => [...new Set(nodes.map(node => Math.round(node.getBoundingClientRect().left)))].sort((a, b) => a - b));
       const narrow = await columns();
-      assert.equal(narrow[0], narrow[1]);
+      assert.equal(narrow.length, 1);
       await wide.press("Space");
       await expect(wide).toHaveAttribute("aria-pressed", "true");
       await expect.poll(async () => { const [left, right] = await columns(); return left < right; }).toBe(true);
       for (const width of [1440, 720]) {
         if (width === 720) {
           await resize(app, page, width);
-          const [left, right] = await columns();
-          assert.equal(left, right, "Wide collapses to one column at 720px");
+          assert.equal((await columns()).length, 1, "Wide collapses to one column at 720px");
         }
         if (capture) for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
           await theme(page, t, name);
@@ -230,8 +239,9 @@ try {
           await expect(fold(page, t).getByRole("status").filter({ hasText: t("Marp slides exported.") })).toBeVisible();
           await expect(slidesButton).toBeEnabled();
           const slides = await readFile(file, "utf8");
-          assert.match(slides, /footer: 'AI · Estudio'/);
-          assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes("## Evidence") && slides.includes(d.lead));
+          // The deck speaks the interface language: its footer names the AI, its evidence heading is the pane's own word.
+          assert.ok(slides.includes(`footer: '${t("AI")} · ${t("Estudio")}'`), `Marp footer in ${language}`);
+          assert.ok(slides.includes(`${d.first} → ${d.next}`) && slides.includes(`## ${t("Evidence")}`) && slides.includes(d.lead));
           await captureSlides?.(page, `om140-${language}-${shade}-estudio-saved`);
           await page.context().setOffline(false);
         }

@@ -196,14 +196,45 @@ export function pressureOf(type, pressure) {
   return finite(pressure) && pressure > 0 ? Math.min(1, Math.max(0.05, pressure)) : 0.5;
 }
 
-// Eraser bite: drop the points inside the circle; the survivors become separate runs.
+// Eraser bite: clip the continuous centreline, including between simplified samples.
 export function biteRuns(points, center, radius) {
-  const runs = [];
-  let current = null;
-  for (const point of points) {
-    if (Math.hypot(point[0] - center.x, point[1] - center.y) <= radius) { current = null; continue; }
-    if (current) current.push(point);
-    else { current = [point]; runs.push(current); }
+  const runs = [], radius2 = radius * radius;
+  if (points.length === 1) {
+    const point = points[0], x = point[0] - center.x, y = point[1] - center.y;
+    return x * x + y * y > radius2 ? [[point]] : [];
   }
-  return runs.filter(run => run.length >= 2);
+  let current = [];
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1], b = points[index];
+    const dx = b[0] - a[0], dy = b[1] - a[1], length2 = dx * dx + dy * dy;
+    const x = a[0] - center.x, y = a[1] - center.y, outside = x * x + y * y - radius2;
+    const projection = x * dx + y * dy, discriminant = projection * projection - length2 * outside;
+    let enter = 1, leave = 0;
+    if (length2 && discriminant > 0) {
+      const root = Math.sqrt(discriminant);
+      enter = Math.max(0, (-projection - root) / length2);
+      leave = Math.min(1, (-projection + root) / length2);
+    }
+    if (enter < leave) {
+      const pressure = a[2] ?? 0.5, pressureDelta = (b[2] ?? 0.5) - pressure;
+      if (enter > 0) {
+        if (!current.length) current.push(a);
+        current.push([a[0] + dx * enter, a[1] + dy * enter, pressure + pressureDelta * enter]);
+      }
+      if (current.length) runs.push(current);
+      current = [];
+      if (leave < 1) current.push([a[0] + dx * leave, a[1] + dy * leave, pressure + pressureDelta * leave], b);
+    } else {
+      const bx = b[0] - center.x, by = b[1] - center.y;
+      if (outside > 0 || bx * bx + by * by > radius2) {
+        if (!current.length) current.push(a);
+        current.push(b);
+      } else if (current.length) {
+        runs.push(current);
+        current = [];
+      }
+    }
+  }
+  if (current.length) runs.push(current);
+  return runs;
 }

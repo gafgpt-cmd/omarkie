@@ -4,6 +4,7 @@ import type { EditorHandle } from "../editor/MarkdownEditor";
 import { indexBlocks, liveBlocks, matchIndexed, type GlassAnchor } from "../glass/anchor-map";
 import { kindOf, magnetLabel } from "../../shared/glass-labels.mjs";
 import { host } from "../host";
+import { t } from "../i18n";
 import "./shared-glass.css";
 
 interface SharedMagnet { id: string; fields: Record<string, unknown> & { anchor?: GlassAnchor }; kind?: string | null }
@@ -61,7 +62,7 @@ export default function SharedGlassLayer({ root, editor, note }: {
     return () => { if (frame) cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("scroll", schedule, true); window.removeEventListener("resize", schedule); };
   }, [magnets, root]);
   const shown = magnets.filter(magnet => places[magnet.id]);
-  return createPortal(<div className="shared-glass-layer" ref={layer} data-shared-glass="on" aria-label="Shared glass (read-only)">
+  return createPortal(<div className="shared-glass-layer" ref={layer} data-shared-glass="on" aria-label={t("Shared glass (read-only)")}>
     {error && <p role="alert">{error}</p>}
     {shown.map(magnet => {
       const kind = kindOf(magnet), fields = magnet.fields ?? {};
@@ -69,11 +70,11 @@ export default function SharedGlassLayer({ root, editor, note }: {
         ? (Array.isArray(fields.thread) ? fields.thread.filter(entry => entry && typeof entry.text === "string").map(entry => entry.text).join("\n") : String(fields.text ?? ""))
         : kind === "card" ? [fields.question, fields.answer].filter(value => typeof value === "string" && value.trim()).join("\n")
         : kind === "image" ? String(fields.name ?? "") : "";
-      const label = magnetLabel(kind, fields);
+      const label = magnetLabel(kind, fields, t);
       return <aside key={magnet.id} className="shared-glass-card" style={{ left: places[magnet.id].x, top: places[magnet.id].y }} data-kind={kind}>
         <strong>{label}</strong>
         {text && text.trim() !== label && <p>{text}</p>}
-        <small>Shared · read-only</small>
+        <small>{t("Shared · read-only")}</small>
       </aside>;
     })}
   </div>, root);
