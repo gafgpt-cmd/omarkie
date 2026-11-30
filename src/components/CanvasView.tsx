@@ -727,7 +727,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
       {!!files?.length && <ul>{files.map(file => <li key={file.file}><button type="button" disabled={busy} onClick={() => void choose({ action: "read", file: file.file })}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
       <form onSubmit={event => { event.preventDefault(); void choose({ action: "create", name: name.trim() || t(study ? "Memory palace" : "Untitled board") }); }}>
         <input value={name} onChange={event => setName(event.target.value)} placeholder={t("Untitled board")} aria-label={t("New board name")} autoFocus={!study} disabled={busy} />
-        <button type="submit" className="board-picker-new" disabled={busy}>{t("New board")}</button>
+        <div className="dialog-actions"><button type="submit" className="primary-button" disabled={busy}>{t("New board")}</button></div>
       </form>
     </section>
   </div>;
