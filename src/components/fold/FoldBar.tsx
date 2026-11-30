@@ -98,9 +98,8 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
         </span>
       </div>
       <span className="fold-gap" aria-hidden="true" />
-      <span className="fold-player-slot" data-empty={!player || undefined} aria-hidden={!player || undefined}>
-        {player || <button type="button" className="fold-stop fold-play fold-listen" tabIndex={-1}><span aria-hidden="true">▶</span></button>}
-      </span><span className="fold-gap" aria-hidden="true" />
+      <span className="fold-player-slot" aria-hidden={!player || undefined}>{player}</span>
+      <span className="fold-gap" aria-hidden="true" />
       <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy || index === 0 || index === STOPS.length - 1} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
       </button>

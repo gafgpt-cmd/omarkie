@@ -127,8 +127,8 @@ async function run(language) {
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
     await stop(page, "1", "full");
-    const toggle = page.locator(".fold-growth-toggle");
-    await expect(toggle).toHaveText(new RegExp(t("How it grew")));
+    const toggle = page.getByRole("button", { name: t("How it grew"), exact: true });
+    await expect(toggle.locator("span")).toHaveText(t("Growth"));
 
     // No renderer task spends over 50 ms of CPU while it opens, steps or plays; a shared dev host relaxes it like the other budgets.
     // Stop changes are the fold's own work, measured in fold-view-desktop.
@@ -234,6 +234,7 @@ async function run(language) {
     await expect(fold(page, t)).toBeVisible();
 
     // Corte and Cómo creció take turns.
+    await stop(page, "3", "key");
     await page.keyboard.press("t");
     await expect(range(page, t)).toBeFocused();
     await page.keyboard.press("c");

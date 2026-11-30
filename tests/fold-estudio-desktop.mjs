@@ -158,11 +158,12 @@ try {
       await expect(count.locator("mark")).toHaveText("5 min");
       await expect(study.getByRole("heading", { name: `${d.cards} (2)`, exact: true })).toBeVisible();
 
+      const deck = page.locator("[data-srs-open]").first();
+      await expect(deck).toHaveAttribute("data-srs-total", "0");
+      await study.getByRole("button", { name: t("Accept card: {{question}}", { question: d.left }), exact: true }).press("Enter");
+      await expect(study.getByText(t("Accepted"), { exact: true })).toBeFocused();
+      await expect(deck).toHaveAttribute("data-srs-total", "1");
       if (language === "en") {
-        const deck = page.locator("[data-srs-open]").first();
-        await expect(deck).toHaveAttribute("data-srs-total", "0");
-        await study.getByRole("button", { name: `Accept card: ${d.left}`, exact: true }).press("Enter");
-        await expect(deck).toHaveAttribute("data-srs-total", "1");
         await study.getByRole("button", { name: "Accept all 1", exact: true }).press("Enter");
         await expect(deck).toHaveAttribute("data-srs-total", "2");
         const queue = () => page.evaluate(async () => {

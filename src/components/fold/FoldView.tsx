@@ -627,6 +627,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       } else setNotice({ message: estudioReason });
       return;
     }
+    if (cut && (next === 0 || next === localLast)) toggleCut();
     if (next === index && !edition && !estudioShown) engine.current?.switchTo(next);
     // Edition reprojection runs outside the key handler.
     if (edition) startTransition(() => setStop(STOPS[next]));
