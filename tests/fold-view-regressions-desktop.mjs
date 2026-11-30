@@ -2,10 +2,11 @@
 // measured in the real app: geometry, focus and colour, not markup. Every gate prints one line and the run fails once at
 // the end with the list, so one run shows every regression.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import axe from "axe-core";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
+import { zoom } from "./fold-hardening-desktop.mjs";
 import { closeFold, launch, learning, openFold, resize, rich, settle, stop, theme } from "./fold-desktop.mjs";
 
 const NAME = "fold-view-regressions-desktop", started = performance.now();
@@ -86,7 +87,12 @@ async function seed(page, t) {
 }
 
 const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]];
-const keyStop = async (page, key, name) => { await page.locator(".fold-document").focus(); await stop(page, key, name); await settle(page); };
+const keyStop = async (page, key, name) => {
+  const fromTopic = await page.locator(".fold-view").getAttribute("data-stop") === "topic";
+  await page.locator(fromTopic ? ".fold-track" : ".fold-document").focus();
+  await stop(page, key, name);
+  await settle(page);
+};
 
 async function railCheck(page, subject) {
   const boxes = await page.locator(".layers-rail > .fold-rail").evaluate(rail => {
@@ -137,6 +143,88 @@ async function barChecks(page, subject, compact = false) {
       const move = Math.max(...bar.centres.map((x, at) => Math.abs(x - starts[at])));
       gate(bar.centres.length === 6 && move <= 1, `F06 ${subject}/${name}: largest level centre shift from Full ${move.toFixed(2)}px`);
       gate(bar.rows === 1, `F07 ${subject}/${name}: level bar occupies ${bar.rows} rows`);
+    }
+  }
+}
+
+async function compactReading(page, app, t, language) {
+  const evidence = process.env.OMARKIE_QA_DIR;
+  if (evidence) await mkdir(evidence, { recursive: true });
+  await zoom(app, page, 2);
+  const layers = page.locator(".study-chips-toggle"), adjust = page.locator(".fold-strip-adjust");
+  if (await layers.getAttribute("aria-expanded") === "false") await layers.press("Enter");
+  await expect(layers).toHaveAttribute("aria-expanded", "true");
+  for (const value of ["omarchy-light", "omarchy-dark"]) {
+    await theme(page, t, value);
+    await keyStop(page, "1", "full");
+    if (await adjust.getAttribute("aria-expanded") === "false") await adjust.press("Enter");
+    await expect(adjust).toHaveAttribute("aria-expanded", "true");
+    for (const [key, stopName] of [["3", "key"], ["5", "topic"]]) {
+      await keyStop(page, key, stopName);
+      const boxes = await page.evaluate(stopName => {
+        const query = selector => document.querySelector(selector);
+        const rect = selector => query(selector).getBoundingClientRect();
+        const pane = rect(stopName === "topic" ? ".fold-topic" : ".fold-scroller");
+        const bar = rect(".fold-bar"), status = rect(".statusbar");
+        const layers = query(".study-chips"), strip = query(".fold-strip-list");
+        return { height: pane.height, viewport: innerHeight, layers: layers.clientHeight,
+          strip: stopName === "key" ? strip?.getBoundingClientRect().height : null, pane: pane.bottom, bar: bar.top, status: status.top, end: bar.bottom };
+      }, stopName);
+      gate(boxes.height >= boxes.viewport / 2 && boxes.layers <= boxes.viewport * 0.211 &&
+        (stopName === "topic" || boxes.strip > 0 && boxes.strip <= boxes.viewport * 0.281) &&
+        boxes.pane <= boxes.bar + 1 && boxes.end <= boxes.status + 1,
+      `F22 ${language}/${value}/${stopName}: expanded Layers and Fold at real 200%; ${JSON.stringify(boxes)}`);
+      if (evidence) {
+        const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString("base64"));
+        await writeFile(`${evidence}/fold-${language}-${value}-${stopName}-200.png`, Buffer.from(png, "base64"));
+      }
+    }
+  }
+}
+
+async function themeDetails(page, t, language, deckLine) {
+  for (const value of ["omarchy-light", "omarchy-dark"]) {
+    await theme(page, t, value);
+    for (const [key, stopName] of [["3", "key"], ["5", "topic"]]) {
+      await keyStop(page, key, stopName);
+      const style = await page.evaluate(stopName => {
+        const query = selector => document.querySelector(selector);
+        const column = query(stopName === "topic" ? ".fold-topic-page" : ".fold-document");
+        const bar = query(".fold-bar"), strip = query(".fold-strip"), box = column.getBoundingClientRect();
+        const css = getComputedStyle(column), b = bar.getBoundingClientRect();
+        const theme = getComputedStyle(document.documentElement).getPropertyValue("--interface-font").trim();
+        const source = column.querySelector(stopName === "topic" ? ".fold-source" : ".fold-w:not(.fold-added,.fold-atom)");
+        const ink = getComputedStyle(source), rgba = window.regress.parse(ink.textDecorationColor);
+        return { theme, bar: getComputedStyle(bar).fontFamily, strip: strip?.getClientRects().length ? getComputedStyle(strip).fontFamily : null,
+          underline: ink.textDecorationLine, alpha: rgba?.[3],
+          drift: Math.abs((b.left + b.right) / 2 - (box.left + (box.width + parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / 2)) };
+      }, stopName);
+      const font = value => value.toLowerCase().replace(/["'\s]/g, "");
+      gate(style.theme && font(style.bar) === font(style.theme) && (stopName === "topic" || style.strip && font(style.strip) === font(style.theme)),
+        `T01 ${language}/${value}/${stopName}: bar and strip use ${style.theme}`);
+      gate(style.underline === "underline" && Math.abs(style.alpha - 0.33) <= 2 / 255,
+        `T05 ${language}/${value}/${stopName}: source underline alpha ${style.alpha}`);
+      gate(style.drift <= 1, `T07 ${language}/${value}/${stopName}: bar is ${style.drift.toFixed(2)} px off the text centre`);
+    }
+    if (deckLine) {
+      await keyStop(page, "1", "full");
+      const unit = page.locator(`.fold-unit[data-line="${deckLine}"]`);
+      await unit.hover();
+      const grip = page.locator(".fold-grip");
+      await expect(grip).toBeVisible();
+      const inset = await grip.evaluate(node => node.getBoundingClientRect().left - node.closest(".fold-view").getBoundingClientRect().left);
+      gate(inset >= 4, `T08 ${language}/${value}: grip inset ${inset.toFixed(2)} px`);
+      const deck = page.locator('.fold-deck[data-action="deck"]').filter({ visible: true }).first();
+      const popup = page.locator(".fold-deck-pop");
+      await expect(deck).toBeVisible();
+      await deck.press("Enter");
+      await expect(popup).toBeVisible();
+      await expect(popup.getByRole("button").first()).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(popup.getByRole("button").nth(1)).toBeFocused();
+      await page.getByRole("slider", { name: t("Fold level"), exact: true }).focus();
+      await expect(popup).toHaveCount(0);
+      gate(true, `T02 ${language}/${value}: keyboard can navigate inside Deck; leaving closes it`);
     }
   }
 }
@@ -383,6 +471,8 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await theme(page, t, "omarchy-dark");
     await helpers(page);
     await ring("en-dark");
+    await themeDetails(page, t, "en", PITFALLS);
+    await compactReading(page, app, t, "en");
     assert.deepEqual(errors, []);
   } catch (error) {
     sectionFailure("ward", error);
@@ -491,12 +581,19 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await railCheck(page, "es/open");
     await barChecks(page, "es");
     await peekCheck(page, t, "es", 9);
+    await helpers(page);
+    await themeDetails(page, t, "es");
+    await keyStop(page, "1", "full");
     await closeFold(page);
     await expect(page.locator(".fold-view")).toHaveCount(0);
     await railCheck(page, "es/closed");
+    await rich(page).press("g");
+    await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
     await resize(app, page, 720);
     await openFold(page, t);
     await barChecks(page, "es/720", true);
+    await resize(app, page, 1440);
+    await compactReading(page, app, t, "es");
     assert.deepEqual(errors, []);
   } catch (error) {
     sectionFailure("es", error);

@@ -189,7 +189,7 @@
   .study-right:has(.layers-cards) > .study-tray { display: none; }
 }
 @media screen and (max-width: 820px) and (max-height: 600px) {
-  .study-chips[data-estudio] { box-sizing: border-box; max-height: 24dvh; }
+  .study-chips[data-fold] { box-sizing: border-box; max-height: 21dvh; }
 }
 @media screen and (max-width: 600px) {
   .app-shell.learning-mode.payload-open.sidebar-hidden { grid-template-columns: 0 minmax(0, 1fr); }
