@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "965539bf05b4551631bd4247192d54afa2d24c91604d8ec9e283de6e9b1f3bc4"
+      "sha256": "26da8030b724506584a0db4fd6e0cdc7754aa52c8e982457ed3e0ea2806482f8"
     },
     {
       "id": "glass-anchors",
@@ -16106,8 +16106,8 @@
         49
       ],
       "kind": "table-row",
-      "text": "Clase plegada | [fold-lecture-desktop.mjs](../tests/fold-lecture-desktop.mjs): audio seeks, Estudio-cell return to source and timing.",
-      "sourceText": "| Clase plegada | **Unmeasured** | M pass: Topic timestamps match transcript lines; timestamp magnets survive the journal. | [fold-lecture-desktop.mjs](../tests/fold-lecture-desktop.mjs): audio seeks, Estudio-cell return to source and timing. |",
+      "text": "Clase plegada | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 200 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured.",
+      "sourceText": "| Clase plegada | **Partial desktop** | M pass: Topic timestamps match transcript lines; timestamp magnets survive the journal. | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 200 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
