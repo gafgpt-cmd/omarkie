@@ -95,7 +95,7 @@ contextBridge.exposeInMainWorld("desktop", {
   save: (id, text, saveAs = false, force = false, options) =>
     call("save", id, text, saveAs, force, options),
   persist: (session) => call("persist", session),
-  check: (id) => call("check", id),
+  check: (id, expectedHash) => call("check", id, expectedHash),
   reload: (id, encoding) => call("reload", id, encoding),
   acceptDisk: (id, content, hash) => call("acceptDisk", id, content, hash),
   peek: token => call("peek", token),

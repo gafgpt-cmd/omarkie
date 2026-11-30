@@ -158,6 +158,7 @@ export class DocumentStore {
       .catch(() => {})
       .then(async () => {
         const record = this.require(id);
+        const expectedHash = options.expectedHash === undefined ? record.diskHash : options.expectedHash;
         const file = destination ? path.resolve(destination) : record.path;
         if (!file) throw new Error(t("请先为草稿选择保存位置。"));
         if (record.path === file && record.conflict && !force) throw Object.assign(new Error(t("磁盘冲突尚未解决，请另存副本或确认覆盖。")), { code: "EXTERNAL_CHANGE" });
@@ -168,7 +169,7 @@ export class DocumentStore {
           } catch (e) {
             if (e.code !== "ENOENT") throw e;
           }
-          if (!bytes || digest(bytes) !== record.diskHash) {
+          if (!bytes || digest(bytes) !== expectedHash) {
             const error = new Error(t("磁盘文件已被其他程序修改，草稿已保留。"));
             error.code = "EXTERNAL_CHANGE";
             throw error;
@@ -187,7 +188,7 @@ export class DocumentStore {
                 } catch (e) {
                   if (e.code !== "ENOENT") throw e;
                 }
-                if (!current || digest(current) !== record.diskHash) {
+                if (!current || digest(current) !== expectedHash) {
                   const error = new Error(
                     t("磁盘文件在保存过程中发生变化，草稿已保留。"),
                   );
@@ -274,13 +275,13 @@ export class DocumentStore {
     if (!file) throw new Error(t("目录已更新，请刷新后重试。"));
     return this.open(file);
   }
-  async check(id) {
+  async check(id, expectedHash) {
     const record = this.require(id);
     if (!record.path) return null;
     try {
       const bytes = await readFile(record.path);
       const hash = digest(bytes);
-      return hash === record.diskHash
+      return hash === (expectedHash === undefined ? record.diskHash : expectedHash)
         ? null
         : {
             ...decodeText(bytes, this.hasBOM(bytes) ? undefined : record.encoding),
@@ -413,10 +414,13 @@ export class DocumentStore {
         Buffer.byteLength(document.content) > 20 * 1024 * 1024
       )
         throw new Error(t("草稿内容无效。"));
+      const hasBaseline = typeof document.savedContent === "string" &&
+        (document.diskHash === null || typeof document.diskHash === "string");
       return {
         ...record,
         content: document.content,
-        savedContent: record.savedContent,
+        savedContent: hasBaseline ? document.savedContent : record.savedContent,
+        diskHash: hasBaseline ? document.diskHash : record.diskHash,
       };
     });
     const bytes = JSON.stringify({

@@ -1,11 +1,12 @@
 import { Eye, EyeOff, Lock, Unlock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { glassLayerIds, glassLayerNames, layerCreated, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { patchGlassLayer, publishGlassLayers, useGlassLayerCounts, useGlassLayers } from "../glass/layers";
+import { glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayerCounts, useGlassLayers } from "../glass/layers";
 import { t } from "../i18n";
 
 interface Props {
   note?: string;
+  vault: string | null;
   glassOn: boolean;
   saved: boolean;
   compact: boolean;
@@ -15,46 +16,48 @@ interface Props {
 
 // Five shared layers, auto-made on first use. The rail row owns eye, lock, opacity and count;
 // the compact chip keeps the same controls reachable at 720 px.
-export default function GlassLayers({ note, glassOn, saved, compact, studyCounts, onNotice }: Props) {
-  const layers = useGlassLayers(note);
-  const counts = useGlassLayerCounts(note);
+export default function GlassLayers({ note, vault, glassOn, saved, compact, studyCounts, onNotice }: Props) {
+  const scope = glassScope(vault, note);
+  const layers = useGlassLayers(scope);
+  const counts = useGlassLayerCounts(scope);
   const [drafts, setDrafts] = useState<Partial<Record<GlassLayerId, number>>>({});
   const [pulse, setPulse] = useState<string>();
+  const reloadLayers = useRef<() => Promise<void>>(undefined);
   const editable = !!note && !!saved && glassOn;
 
-  useEffect(() => {
-    if (!note) return;
+  useLayoutEffect(() => {
+    if (!scope) return;
     let current = true;
     let seq = 0;
     const load = async () => {
+      if (!current) return;
       const mine = ++seq;
-      const reply = await window.desktop?.glass?.({ note, action: "layers" });
-      if (!current || mine !== seq || !reply?.ok) return;
-      publishGlassLayers(note, reply.value.layers, reply.value.counts);
+      await queueGlassRead(scope, () => current && mine === seq, async fresh => {
+        const reply = await window.desktop?.glass?.({ note, vault, action: "layers" }).catch(() => undefined);
+        if (fresh() && reply?.ok) publishGlassLayers(scope, reply.value.layers, reply.value.counts);
+      });
     };
+    reloadLayers.current = load;
     void load();
     let timer: number | undefined;
     const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => {
-      if (event?.note !== note || !["layer", "add", "set", "delete", "restore", "bring"].includes(event.action ?? "")) return;
+      if (!event || event.note !== note || !["layer", "add", "set", "delete", "restore", "bring"].includes(event.action ?? "")) return;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void load(), 120);
     });
-    return () => { current = false; window.clearTimeout(timer); stop?.(); };
-  }, [note]);
+    return () => { current = false; reloadLayers.current = undefined; window.clearTimeout(timer); stop?.(); };
+  }, [note, scope, vault]);
 
   const change = async (layer: GlassLayerId, patch: { visible?: boolean; locked?: boolean; opacity?: number }) => {
-    if (!editable || !note) return;
-    patchGlassLayer(layer, patch);
+    if (!editable || !scope) return;
+    const reload = reloadLayers.current;
+    patchGlassLayer(scope, layer, patch);
     setPulse(layer);
-    const reply = await window.desktop?.glass?.({ note, action: "layer", layer, ...patch });
+    const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.({ note, vault, action: "layer", layer, ...patch })).catch(() => undefined);
+    if (reloadLayers.current !== reload) return;
     setPulse(undefined);
-    if (!reply?.ok) {
-      onNotice(reply?.error ?? t("Could not change the layer."));
-      const reload = await window.desktop?.glass?.({ note, action: "layers" });
-      if (reload?.ok) publishGlassLayers(note, reload.value.layers, reload.value.counts);
-      return;
-    }
-    publishGlassLayers(note, reply.value.layers, reply.value.counts);
+    if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));
+    await reload?.();
   };
 
   const commitOpacity = (layer: GlassLayerId) => {

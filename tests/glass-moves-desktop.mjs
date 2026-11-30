@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import { _electron as playwright } from "playwright/test";
 import electron from "electron";
+import { appReady } from "./app-readiness.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { GlassFinder } from "../electron/glass-finder.mjs";
@@ -85,6 +86,7 @@ await seed.close();
   const { app, page } = await launch(dataDir);
   try {
     await page.getByRole("heading", { name: "Alpha", exact: true }).waitFor({ timeout: 30_000 });
+    await appReady(app, page);
     const map = await axi("vault", "map");
     assert.equal(map.files >= 3, true, JSON.stringify(map));
     const found = await waitFor(async () => { const result = await axi("find", "pin desktop"); return result.count === 1 ? result : null; });

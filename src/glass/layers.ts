@@ -14,6 +14,40 @@ const noCounts = (): Record<string, number> => Object.fromEntries(glassLayerIds.
 let snapshot: GlassLayerSnapshot = { note: null, layers: empty(), counts: noCounts() };
 const listeners = new Set<() => void>();
 
+const noteQueues = new Map<string, { tail: Promise<unknown>; revision: number }>();
+
+export const glassScope = (vault: string | null, note?: string) => vault && note ? JSON.stringify([vault, note]) : undefined;
+
+function noteQueue(note: string) {
+  let queue = noteQueues.get(note);
+  if (!queue) {
+    queue = { tail: Promise.resolve(), revision: 0 };
+    noteQueues.set(note, queue);
+  }
+  return queue;
+}
+
+export function queueGlassWrite<T>(note: string, write: () => Promise<T>) {
+  const queue = noteQueue(note);
+  queue.revision += 1;
+  const run = queue.tail.then(write);
+  queue.tail = run.catch(() => undefined);
+  return run;
+}
+
+export async function queueGlassRead(note: string, current: () => boolean, read: (fresh: () => boolean) => Promise<void>) {
+  if (!current()) return;
+  const queue = noteQueue(note);
+  while (current()) {
+    const revision = queue.revision;
+    const fresh = () => current() && queue.revision === revision;
+    const run = queue.tail.then(() => { if (fresh()) return read(fresh); });
+    queue.tail = run.catch(() => undefined);
+    await run;
+    if (fresh()) return;
+  }
+}
+
 function stateOf(value: Partial<GlassLayerState> | undefined): GlassLayerState {
   const visible = typeof value?.visible === "boolean" ? value.visible : glassLayerDefaults.visible;
   const locked = typeof value?.locked === "boolean" ? value.locked : glassLayerDefaults.locked;
@@ -72,8 +106,9 @@ export function publishGlassLayers(note: string | null, layers: Partial<Record<G
   commit({ note, layers: merged, counts: totals });
 }
 
-export function patchGlassLayer(layer: GlassLayerId, patch: Partial<GlassLayerState>) {
-  commit({ ...snapshot, layers: { ...snapshot.layers, [layer]: stateOf({ ...snapshot.layers[layer], ...patch }) } });
+export function patchGlassLayer(note: string, layer: GlassLayerId, patch: Partial<GlassLayerState>) {
+  const current = snapshot.note === note ? snapshot : { note, layers: empty(), counts: noCounts() };
+  commit({ ...current, layers: { ...current.layers, [layer]: stateOf({ ...current.layers[layer], ...patch }) } });
 }
 
 export function forgetGlassLayers() {

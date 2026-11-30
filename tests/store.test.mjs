@@ -50,6 +50,32 @@ test("external edits and deletion are never overwritten by ordinary save", async
   });
   assert.equal(await readFile(file, "utf-8"), "外部修改");
 });
+test("a host reload cannot authorize a live or recovered draft based on older Markdown", async () => {
+  const { store, directory, file, record } = await setup("# Original\n");
+  const merged = "# Original\n\nMerged from Glass\n";
+  await writeFile(file, merged);
+  const reloaded = await store.reload(record.id);
+  const stale = { expectedHash: record.diskHash };
+  const draft = "# Draft based on original\n";
+  await assert.rejects(store.save(record.id, draft, undefined, false, stale), {
+    code: "EXTERNAL_CHANGE",
+  });
+  assert.equal(await readFile(file, "utf8"), merged);
+  assert.equal((await store.check(record.id, record.diskHash)).content, merged);
+  assert.equal(await store.check(record.id, reloaded.diskHash), null);
+  await store.persist({ documents: [{ ...record, content: draft }], activeId: record.id });
+  const recovery = new DocumentStore(path.join(directory, "recovery"));
+  const { documents: [restored] } = await recovery.restore();
+  assert.equal(restored.content, draft);
+  assert.equal(restored.savedContent, record.content);
+  assert.equal(restored.diskHash, record.diskHash);
+  assert.equal(restored.conflict, true);
+  await assert.rejects(recovery.save(record.id, restored.content), { code: "EXTERNAL_CHANGE" });
+  assert.equal(await readFile(file, "utf8"), merged);
+  const edited = merged + "\nDraft based on merged text\n";
+  await store.save(record.id, edited, undefined, false, { expectedHash: reloaded.diskHash });
+  assert.equal(await readFile(file, "utf8"), edited);
+});
 test("accepting an external encoding change updates BOM and line-ending metadata", async () => {
   const { store, file, record } = await setup();
   await writeFile(file, "\uFEFF# 外部内容\r\n");

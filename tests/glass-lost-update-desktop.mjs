@@ -103,13 +103,11 @@ try {
   await hold("set");
   await second.locator("[data-sheet-add]").click();
   await expect.poll(heldCount).toBe(1);
-  // Past the focus guard (500 ms after the last write) while the first save is held: the reload queues behind it.
-  await page.waitForTimeout(600);
+  // The focus refresh queues behind the first save, even without a time gap.
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await second.locator("[data-sheet-add]").click();
   await expect(rows(second)).toHaveCount(2);
   await release();
-  // The second save reaches the main process only after the queued reload has answered.
   await expect.poll(heldCount).toBe(1);
   await releaseAll();
   await second.locator("[data-sheet-add]").click();
