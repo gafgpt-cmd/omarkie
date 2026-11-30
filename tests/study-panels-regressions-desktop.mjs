@@ -138,6 +138,34 @@ test("GS11 leech rescue Escape restores Rescue card focus", async () => {
     await expect(panel).toHaveCount(0);
 });
 
+test("GT03 SRS interval hints use the theme interface font at readable size", async () => {
+  await openLeech();
+  await panel.locator('[data-srs-grade="again"]').click();
+  const interval = panel.locator(".srs-grades button small").first();
+  await expect(interval).toBeVisible();
+  await expect(interval).toHaveCSS("font-family", await page.locator("html").evaluate(root => getComputedStyle(root).fontFamily));
+  assert.ok(await interval.evaluate(label => parseFloat(getComputedStyle(label).fontSize)) >= 11, "SRS interval hint is smaller than 11 px");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
+test("GT11 cockpit review is a primary action sized to its label", async () => {
+  const cockpit = page.getByRole("dialog", { name: t("Study cockpit"), exact: true });
+  await page.getByRole("button", { name: t("Study cockpit"), exact: true }).click();
+  const review = cockpit.getByRole("button", { name: t("Review due cards"), exact: true });
+  await expect(review).toBeVisible();
+  assert.deepEqual(await review.evaluate(button => {
+    const colour = getComputedStyle(button).backgroundColor;
+    return [colour === getComputedStyle(button).borderTopColor, button.offsetWidth < button.parentElement.clientWidth];
+  }), [true, true]);
+  await review.click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  if (await cockpit.count()) await page.keyboard.press("Escape");
+  await expect(cockpit).toHaveCount(0);
+});
+
 test("GS07 SRS sheet fits at 200 percent zoom", async () => {
     // GS-07: at 200% zoom (720x450 CSS) the whole sheet stays on screen, its head reachable. The rail hides at 720 px, so zoom with the sheet open.
     await openLeech();
