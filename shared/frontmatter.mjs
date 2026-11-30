@@ -1,7 +1,7 @@
 import { isMap, parseDocument } from "yaml";
 
 export function frontmatter(text) {
-  const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "", eol = text.includes("\r\n") ? "\r\n" : text.includes("\r") ? "\r" : "\n";
+  const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "", eol = /\r\n|\r|\n/.exec(text)?.[0] ?? "\n";
   const open = /^(?:\uFEFF)?---[ \t]*(?:\r\n|\r|\n)/.exec(text);
   if (!open) return { bom, eol, start: bom.length, end: bom.length, yaml: "", close: "---", body: text.slice(bom.length), document: parseDocument("") };
   const ending = /^(---|\.\.\.)[ \t]*(?:\r\n|\r|\n|$)/gm;
@@ -41,7 +41,9 @@ export function setProperties(text, updates) {
   if (added.length) {
     if (fm.document.contents?.flow) {
       const at = fm.start + fm.document.contents.range[1] - 1;
-      edits.push({ from: at, to: at, value: (fm.document.contents.items.length ? ", " : "") + added.join(", ") });
+      const tokens = fm.document.contents.srcToken.items;
+      const trailingComma = tokens.length > fm.document.contents.items.length && tokens.at(-1).start.some(token => token.type === "comma");
+      edits.push({ from: at, to: at, value: (fm.document.contents.items.length && !trailingComma ? ", " : " ") + added.join(", ") });
     } else edits.push({ from: fm.end, to: fm.end, value: (fm.yaml && !/[\r\n]$/.test(fm.yaml) ? fm.eol : "") + added.join(fm.eol) + fm.eol });
   }
   for (const edit of edits.sort((a, b) => b.from - a.from)) text = text.slice(0, edit.from) + edit.value + text.slice(edit.to);

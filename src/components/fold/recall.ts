@@ -62,7 +62,8 @@ export function recallCard({ unit, cue, hidden }: RecallQuestion): FoldStudyCard
   return foldStudyCard("recall", unit.elementId, unit, cue, back);
 }
 
-interface Token { key: string; raw: string; payload?: boolean }
+interface DateFeedback { raw: string; parts: number }
+interface Token { key: string; raw: string; payload?: boolean; date?: DateFeedback }
 interface Span extends Token { start: number; end: number }
 function tokens(text: string): Token[] {
   const payload = extractPayload(text, { includeSpelled: true });
@@ -88,21 +89,40 @@ function tokens(text: string): Token[] {
     }
   }
   spans.sort((a, b) => a.start - b.start || b.end - a.end);
-  const result: Token[] = [];
-  const addWords = (value: string) => {
-    for (const raw of value.match(words) ?? []) {
-      const key = normalize(raw);
-      if (!fillers.has(key)) result.push({ key, raw });
+  const result: Span[] = [];
+  const addWords = (value: string, start: number) => {
+    for (const match of value.matchAll(words)) {
+      const raw = match[0], key = normalize(raw);
+      if (!fillers.has(key)) result.push({ key, raw, start: start + match.index, end: start + match.index + raw.length });
     }
   };
   let offset = 0;
   for (const span of spans) {
     if (span.start < offset) continue;
-    addWords(text.slice(offset, span.start));
+    addWords(text.slice(offset, span.start), offset);
     result.push(span);
     offset = span.end;
   }
-  addWords(text.slice(offset));
+  addWords(text.slice(offset), offset);
+  // Preserve comparison tokens and order; only feedback reunites all omitted date components.
+  for (const match of text.matchAll(/(?<![\p{L}\p{N}])(?:\d{4}([/.-])\d{1,2}\1\d{1,2}|\d{1,2}([/.-])\d{1,2}\2\d{4})(?![\p{L}\p{N}])/gu)) {
+    const parts = result.filter(token => token.start >= match.index && token.end <= match.index + match[0].length);
+    if (parts.length < 2) continue;
+    const date = { raw: match[0], parts: parts.length };
+    for (const part of parts) part.date = date;
+  }
+  return result;
+}
+
+function feedback(tokens: readonly Token[]): string[] {
+  const counts = new Map<DateFeedback, number>();
+  for (const { date } of tokens) if (date) counts.set(date, (counts.get(date) ?? 0) + 1);
+  const shown = new Set<DateFeedback>();
+  const result: string[] = [];
+  for (const token of tokens) {
+    if (!token.date || counts.get(token.date) !== token.date.parts) result.push(token.raw);
+    else if (!shown.has(token.date)) { result.push(token.date.raw); shown.add(token.date); }
+  }
   return result;
 }
 
@@ -163,10 +183,19 @@ function compareRecall(hidden: readonly string[], response: string, cue: string,
   const answer = clean(response);
   const actual = unsure.includes(terms(answer).join(" ")) ? [] : clauses(answer);
   const expected = hidden.flatMap(text => clauses(clean(text)));
-  const pairs = expected.flatMap(({ parsed }, i) => actual.flatMap((given, j) => {
-    const result = compare(parsed, given.parsed);
-    return result.hits ? [{ ...result, i, j, coverage: result.hits / parsed.length }] : [];
-  })).sort((a, b) => Number(b.pass) - Number(a.pass) || b.coverage - a.coverage || b.hits - a.hits || a.extra.length - b.extra.length);
+  const context = cue ? new Set(tokens(clean(cue)).filter(token => !token.payload).map(token => token.key)) : null;
+  const pairs = expected.flatMap(({ parsed }, i) => {
+    const key = context ? parsed.filter(token => token.payload || !context.has(token.key)) : parsed;
+    const allowed = key.length && key.length < parsed.length ? new Set(parsed.map(token => token.key)) : null;
+    return actual.flatMap((given, j) => {
+      let result = compare(parsed, given.parsed);
+      if (!result.pass && allowed && given.parsed.length < parsed.length && given.parsed.every(token => allowed.has(token.key))) {
+        const concise = compare(key, given.parsed);
+        if (concise.pass) result = { ...concise, hits: parsed.length };
+      }
+      return result.hits ? [{ ...result, i, j, coverage: result.hits / parsed.length }] : [];
+    });
+  }).sort((a, b) => Number(b.pass) - Number(a.pass) || b.coverage - a.coverage || b.hits - a.hits || a.extra.length - b.extra.length);
   type Pair = typeof pairs[number];
   const matched = new Map<number, Pair>(), used = new Map<number, number>();
   const full = new Map<number, Pair[]>();
@@ -200,16 +229,16 @@ function compareRecall(hidden: readonly string[], response: string, cue: string,
     const lost = match ? match.missing : parsed;
     const payload = lost.filter(token => token.payload);
     const details = payload.length ? payload : lost;
-    for (const token of details) missing.add(token.raw);
+    for (const detail of feedback(details)) missing.add(detail);
     if (match && !match.ordered && !lost.length) missing.add(phrase);
     if (collect) collect(phrase, match?.pass ? "pass" : match && match.coverage >= 0.5 ? "partial" : "miss",
-      match ? [...new Set(details.map(token => token.raw))] : []);
-    for (const token of match?.extra ?? []) extra.add(token.raw);
+      match ? [...new Set(feedback(details))] : []);
+    for (const detail of feedback(match?.extra ?? [])) extra.add(detail);
   }
   if (used.size < actual.length) {
     const disclosed = new Set([...tokens(clean(cue)), ...expected.flatMap(item => item.parsed)].map(token => token.key));
     actual.forEach(({ parsed: sentence }, j) => {
-      if (!used.has(j)) for (const token of sentence) if (token.payload && !disclosed.has(token.key)) extra.add(token.raw);
+      if (!used.has(j)) for (const detail of feedback(sentence.filter(token => token.payload && !disclosed.has(token.key)))) extra.add(detail);
     });
   }
   const grade = !matched.size ? "miss" : missing.size || extra.size ? "partial" : "pass";

@@ -5,6 +5,7 @@
 // frontmatter skipping, and dropped-block ellipsis accounting. See third-party/textfold/PORTED.md.
 
 import { LEVELS as FORMAT_LEVELS, levelOf } from "./fold-format.mjs";
+import { frontmatter } from "./frontmatter.mjs";
 
 export const LOCAL_LEVELS = Object.freeze(FORMAT_LEVELS.filter(entry => entry.local));
 
@@ -47,6 +48,14 @@ function frontmatterEnd(lines) {
   for (let j = 1; j < lines.length; j++) {
     const line = lines[j] ?? "";
     if (FM_CLOSE.test(line)) return hasKey ? j : -1;
+    if (!hasKey && line.trimStart().startsWith("{")) {
+      try {
+        if (frontmatter(lines.join("\n")).document.contents?.flow) {
+          return lines.findIndex((entry, index) => index > 0 && FM_CLOSE.test(entry));
+        }
+      } catch { return -1; }
+      return -1;
+    }
     const keyMatch = FM_KEY.exec(line);
     if (keyMatch) {
       hasKey = true;
