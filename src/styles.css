@@ -1,5 +1,6 @@
 :root {
   --interface-font: var(--chrome-font, "Open Sans", "Helvetica Neue", Arial, "Noto Color Emoji", sans-serif);
+  --mono-font: ui-monospace, monospace;
   --focus-ring: 2px solid var(--accent);
   font-family: var(--interface-font);
   font-synthesis: none;

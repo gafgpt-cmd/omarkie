@@ -27,7 +27,7 @@ aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58p
   display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px;
   border: 1px solid var(--border, #ccc); border-radius: 7px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer;
 }
-.srs-grades button small { color: var(--muted, #777); font-size: 9px; }
+.srs-grades button small { color: var(--muted, #777); font-size: 11px; }
 .srs-grades button:hover:not(:disabled), .exam-grades button:hover:not(:disabled) { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
 .srs-grades button:disabled, .exam-grades button:disabled { opacity: 0.45; cursor: default; }
 .srs-actions, .exam-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
@@ -35,7 +35,7 @@ aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58p
   padding: 4px 9px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer;
 }
 .srs-actions button:disabled { opacity: 0.5; cursor: default; }
-.srs-hint { color: var(--muted, #777); font-size: 10px; }
+.srs-hint { color: var(--muted, #777); font-size: 11px; }
 .srs-error { margin: 8px 0 0; color: var(--error, #b3261e); font-size: 11px; }
 .srs-empty p { margin: 12px 0; }
 .srs-anki { padding-top: 8px; border-top: 1px solid var(--border, #ccc); }
