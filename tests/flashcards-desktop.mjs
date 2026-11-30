@@ -19,6 +19,7 @@ delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
 try {
   const page = await app.firstWindow(), requests = [], errors = [];
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   page.on("request", request => requests.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
