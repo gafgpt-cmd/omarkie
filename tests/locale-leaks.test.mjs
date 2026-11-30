@@ -193,7 +193,7 @@ test("generated magnet labels translate while authored text equal to a UI key st
   assert.equal(magnetLabel("clip", { title: "Clipped page" }, es), "Clipped page");
   assert.equal(magnetLabel("extra-page", { title: "Extra page" }, es), "Extra page");
   assert.equal(magnetLabel("cutout", { name: "Page cutout" }, es), "Page cutout");
-  assert.equal(magnetLabel("label", {}), "label magnet", "non-UI consumers keep the unlocalized data contract");
+  assert.equal(magnetLabel("label", {}), "Label", "English export uses the same readable fallback without a translator");
 });
 
 test("Spanish calculator flags and errors preserve input data without English prose", async t => {
