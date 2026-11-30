@@ -158,6 +158,8 @@ const editableConfig: Config = {
   ADD_URI_SAFE_ATTR: ["srcset"],
   ADD_ATTR: ["controls", "contenteditable", "data-leaf", "data-task", "data-inline-from", "data-inline-to", "data-mark"],
 };
+// An asset URL written by hand may carry escapes that do not decode; it is then not a JPEG preview candidate.
+const assetPath = (url: string) => { try { return decodeURIComponent(new URL(url).pathname); } catch { return ""; } };
 function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
   const safe = sanitizeDocumentMedia(html, allowRemoteImages ? cleanRemote : cleanLocal);
   const template = document.createElement("template"); template.innerHTML = safe;
@@ -198,7 +200,7 @@ function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
     }
     const size = imageSizes.get(image.getAttribute("src") || "");
     // Without header dimensions, let the original provide the intrinsic width, not a JPEG preview.
-    if ((size || standalone !== true || !image.classList.contains("md-fit-image")) && typeof navigator !== "undefined" && /Electron\//.test(navigator.userAgent) && /^omarkie-asset:/.test(image.src) && /\.jpe?g$/i.test(decodeURIComponent(new URL(image.src).pathname))) {
+    if ((size || standalone !== true || !image.classList.contains("md-fit-image")) && typeof navigator !== "undefined" && /Electron\//.test(navigator.userAgent) && /^omarkie-asset:/.test(image.src) && /\.jpe?g$/i.test(assetPath(image.src))) {
       image.loading = "lazy"; image.decoding = "async";
       image.setAttribute("sizes", "auto");
       image.setAttribute("srcset", [800, 1200, 1600, 2400].map(width => `${image.src}?preview=${width} ${width}w`).join(", "));

@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 
-import { MarkdownDocument, richTextLimit, sourceOffset, type DocumentNode } from "./model.ts";
+import { MarkdownDocument, richTextLimit, separateBreaks, sourceOffset, type DocumentNode } from "./model.ts";
 import { RichEditor } from "./RichEditor.ts";
 import { host } from "../host";
 import type { DocumentRecord } from "../types";
@@ -407,7 +407,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
                   let raw = 0, logical = 0;
                   update.changes.iterChanges((from, to, _from, _to, inserted) => {
                     const first = sourceOffset(source, from - logical, raw), last = sourceOffset(source, to - from, first);
-                    parts.push(source.slice(raw, first), inserted.toString().replace(/\n/g, doc.lineEnding));
+                    parts.push(source.slice(raw, first), separateBreaks(source, first, last, inserted.toString().replace(/\n/g, doc.lineEnding)));
                     raw = last; logical = to;
                   });
                   parts.push(source.slice(raw));

@@ -6,7 +6,7 @@ function selectedLines(model: MarkdownDocument) {
   const lo = Math.min(selection.anchor, selection.head);
   let hi = Math.max(selection.anchor, selection.head);
   if (hi > lo && model.text[hi - 1] === "\n") hi--;
-  const from = model.text.lastIndexOf("\n", lo - 1) + 1;
+  const from = lo > 0 ? model.text.lastIndexOf("\n", lo - 1) + 1 : 0;
   const next = model.text.indexOf("\n", hi);
   return { from, to: next < 0 ? model.text.length : next };
 }
