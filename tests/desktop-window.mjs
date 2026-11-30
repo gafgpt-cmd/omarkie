@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
 
 export const headlessArguments = process.platform === "linux" ? [`--ozone-platform=${process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless"}`] : [];
@@ -11,7 +12,10 @@ export async function isolatedEnvironment(environment) {
   const runtime = path.join(directory, "runtime");
   await mkdir(runtime, { recursive: true, mode: 0o700 });
   const display = environment.OMARKIE_TEST_DISPLAY;
-  const isolated = { ...environment, OMARKIE_TEST_HIDDEN: environment.OMARKIE_TEST_HIDDEN ?? (display ? "0" : "1"), XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: path.join(directory, "config"), XDG_STATE_HOME: path.join(directory, "state"), XDG_DATA_HOME: path.join(directory, "share") };
+  // The app keeps its glass index under the cache base directory, so that one is isolated like the others.
+  // The GPU driver's shader cache is content-addressed and stays where it was, so a launch does not recompile it.
+  const sharedCache = environment.XDG_CACHE_HOME || path.join(environment.HOME || homedir(), ".cache");
+  const isolated = { MESA_SHADER_CACHE_DIR: sharedCache, ...environment, OMARKIE_TEST_HIDDEN: environment.OMARKIE_TEST_HIDDEN ?? (display ? "0" : "1"), XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: path.join(directory, "config"), XDG_STATE_HOME: path.join(directory, "state"), XDG_DATA_HOME: path.join(directory, "share"), XDG_CACHE_HOME: path.join(directory, "cache") };
   for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY"]) delete isolated[key];
   if (display) {
     isolated.DISPLAY = display;

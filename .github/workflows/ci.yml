@@ -136,7 +136,8 @@ jobs:
       - run: node scripts/locales.mjs
       - run: sudo apt-get update && sudo apt-get install -y fuse3 libfuse3-dev gcc pkg-config
       - run: node tests/chaos/run.mjs --group js --json chaos-js.json
-      - run: node tests/chaos/run.mjs --group fuse --json chaos-fuse.json
+      # This lane installs FUSE itself: a skipped row means the lane lost it, not that the host lacks it.
+      - run: node tests/chaos/run.mjs --group fuse --strict --json chaos-fuse.json
       - run: node tests/chaos/run.mjs --group regressions --json chaos-regressions.json
       - uses: actions/upload-artifact@v4
         if: always()

@@ -30,11 +30,12 @@ function options(argv) {
   return result;
 }
 
+// The timer stays referenced: a row that never settles and holds nothing open must still reach its deadline.
+// Unreferenced, the event loop drained and the process ended with exit code 0 before any summary.
 function withTimeout(promise, ms, label) {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} exceeded ${Math.round(ms / 1_000)} s`)), ms);
-    timer.unref?.();
+    timer = setTimeout(() => reject(Object.assign(new Error(`${label} exceeded ${Math.round(ms / 1_000)} s`), { abandoned: true })), ms);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
@@ -45,6 +46,7 @@ async function main() {
   if (!load) throw new Error(`Unknown group ${config.group}; use one of ${Object.keys(groups).join(", ")}`);
   const rows = (await load()).filter(row => !config.only || config.only.includes(row.id));
   const results = [];
+  let abandoned = false;
   const started = Date.now();
   for (const row of rows) {
     const rowStarted = Date.now();
@@ -54,7 +56,10 @@ async function main() {
       result = { status: "pass", detail: detail ?? null };
     } catch (error) {
       if (error?.skip) result = { status: "skip", detail: error.message };
-      else result = { status: "fail", detail: error.stack ?? error.message };
+      else {
+        abandoned ||= error?.abandoned === true;
+        result = { status: "fail", detail: error.stack ?? error.message };
+      }
     }
     const entry = { id: row.id, name: row.name, group: config.group, seconds: Math.round((Date.now() - rowStarted) / 100) / 10, ...result };
     results.push(entry);
@@ -72,6 +77,8 @@ async function main() {
   }
   await cleanup();
   process.exitCode = failed.length || (skipped.length && !config.allowSkip) ? 1 : 0;
+  // A row past its deadline is still running: whatever it holds open must not keep the finished run alive.
+  if (abandoned) process.stdout.write("", () => process.exit());
 }
 
 main().catch(async error => {

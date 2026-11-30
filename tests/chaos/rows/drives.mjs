@@ -54,7 +54,9 @@ class Stick {
     const { stdout } = await run("losetup", ["--show", "-f", this.image]);
     this.device = stdout.trim();
     const options = this.kind === "vfat" ? "uid=0,gid=0,umask=0000,utf8" : "uid=0,gid=0,umask=0000";
-    await run("mount", ["-t", this.kind, "-o", options, this.device, point]);
+    // A refused mount (no kernel driver for this filesystem) must not leave the loop device attached.
+    try { await run("mount", ["-t", this.kind, "-o", options, this.device, point]); }
+    catch (error) { await this.detach(); throw error; }
     return point;
   }
   async detach({ lazy = true } = {}) {
@@ -295,8 +297,8 @@ export const rows = [
       await mkdir(mountpoint, { recursive: true });
       const { stdout } = await run("losetup", ["--show", "-f", image]);
       const device = stdout.trim();
-      await run("mount", ["-t", "vfat", "-o", "uid=0,gid=0,umask=0000,utf8", device, mountpoint]);
       try {
+        await run("mount", ["-t", "vfat", "-o", "uid=0,gid=0,umask=0000,utf8", device, mountpoint]);
         const big = path.join(mountpoint, "big.mp4");
         const handle = await open(big, "w");
         try {
