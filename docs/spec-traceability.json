@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "26da8030b724506584a0db4fd6e0cdc7754aa52c8e982457ed3e0ea2806482f8"
+      "sha256": "170312e6b95e21e686e2b717edd5c38b33dccc25b27f902c8ed06498aff473cb"
     },
     {
       "id": "glass-anchors",
@@ -16122,8 +16122,8 @@
         50
       ],
       "kind": "table-row",
-      "text": "Arrastra el significado | [fold-drag-desktop.mjs](../tests/fold-drag-desktop.mjs): actual drop, card/excerpt, return and undo.",
-      "sourceText": "| Arrastra el significado | **Unmeasured** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [fold-drag-desktop.mjs](../tests/fold-drag-desktop.mjs): actual drop, card/excerpt, return and undo. |",
+      "text": "Arrastra el significado | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 58/58 checks, EN/ES light/dark with reduced motion variants. Line grip and Estudio cell drops make an active card; its link returns to the original cell. Keyboard send and undo pass. [Desktop drag](../tests/fold-drag-desktop.mjs): four payload types, linked paste and return pass. Direct drop into another note remains unmeasured.",
+      "sourceText": "| Arrastra el significado | **Partial desktop** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 58/58 checks, EN/ES light/dark with reduced motion variants. Line grip and Estudio cell drops make an active card; its link returns to the original cell. Keyboard send and undo pass. [Desktop drag](../tests/fold-drag-desktop.mjs): four payload types, linked paste and return pass. Direct drop into another note remains unmeasured. |",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
@@ -35875,7 +35875,6 @@
       "assertions": [
         "assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, \"Tab stays on the chip\")",
         "assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, \"Shift+Tab stays on the chip\")",
-        "assert.equal(await rich.evaluate(element => document.activeElement === element), true, \"the read-only page takes keyboard focus\")",
         "assert.ok(reached, \"160 Tabs never reach the pencil case\")"
       ]
     },
