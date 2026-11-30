@@ -287,6 +287,17 @@ try {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Tab");
   await expect(fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true })).toBeFocused();
+  const actions = page.locator(".fold-actions-toggle");
+  await page.keyboard.press("Tab");
+  await expect(actions).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(actions).toHaveAttribute("aria-expanded", "true");
+  await expect(lecturePlayer(page, t)).toBeVisible();
+  await expect.poll(async () => (await audioState(page)).paused).toBe(false);
+  await page.keyboard.press("Shift+Tab");
+  await expect(actions).toHaveAttribute("aria-expanded", "false");
+  await page.keyboard.press("Shift+Tab");
+  await expect(lecturePlayer(page, t)).toBeFocused();
 
   // Keyboard path to a card: Topic from the page, Home, arrow to the next card, Enter plays from that card's second.
   await page.locator(".fold-document").focus();

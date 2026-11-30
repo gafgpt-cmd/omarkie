@@ -96,6 +96,7 @@ test("Recall Accept persists a real FSRS card whose reviewed lapse returns as a 
     service = await openService();
     await showFold();
     assert.equal(container.querySelectorAll(".fold-weak").length, 0);
+    await press(container.querySelector(".fold-actions-toggle"));
     await press(container.querySelector(".fold-recall-toggle"));
     const dialog = document.querySelector(".fold-recall");
     assert.ok(dialog);
@@ -151,5 +152,64 @@ test("Recall Accept persists a real FSRS card whose reviewed lapse returns as a 
     await service?.close();
     service = null;
     await rm(rootDirectory, { recursive: true, force: true });
+  }
+});
+
+test("Fold actions disclose live Corte and Handout without adding slider stops or stealing Escape", async () => {
+  const { createRoot } = await import("react-dom/client");
+  const container = document.getElementById("root"), root = createRoot(container);
+  const desktop = window.desktop, marks = createFoldMarks();
+  const content = ["# Canal", ...Array.from({ length: 12 }, (_, index) =>
+    `## Gate ${index}\n\nThe keeper checks the gate before crossing. Record the water level after each crossing. Wait for the exit light before opening the gate.`)].join("\n\n");
+  let closes = 0, stop = "key";
+  const render = () => act(async () => root.render(createElement(FoldView, { id: "canal", title: "Canal", name: "canal.md", memory: "canal.md",
+    content, savedContent: content, saved: true, stop, setStop(next) { stop = next; }, close() { closes++; }, leave() {}, reveal() {},
+    start: { line: 1 }, marks, note: "canal.md", vault: null, canWrite: true, preferences: {}, out: () => null,
+    reportTooShort() {}, ladderModel: { offline: false, state: null, run: null, error: null } })));
+  const press = (target, key) => act(async () => target.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+  const click = target => act(async () => { target.focus(); target.click(); });
+  try {
+    delete window.desktop;
+    await render();
+    const track = container.querySelector('[role="slider"]'), trigger = container.querySelector(".fold-actions-toggle");
+    const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+    const cut = panel.querySelector(".fold-cut-toggle"), handout = panel.querySelector('[aria-keyshortcuts="P"]');
+    assert.deepEqual([...track.querySelectorAll("[data-stop]")].map(element => element.dataset.stop), ["full", "brief", "key", "takeaway", "topic", "estudio"]);
+    assert.equal(track.querySelector(".fold-gap")?.nextElementSibling.dataset.stop, "estudio");
+    assert.equal(panel.hidden, true);
+    assert.equal(cut.disabled, false);
+    await click(trigger);
+    await act(async () => cut.focus());
+    await press(cut, "Escape");
+    assert.equal(panel.hidden, true);
+    assert.equal(document.activeElement, trigger);
+    assert.equal(closes, 0, "Escape dismisses actions before leaving Fold");
+
+    await click(trigger);
+    await act(async () => track.focus());
+    assert.equal(panel.hidden, true, "Tabbing out dismisses without taking focus back");
+    assert.equal(document.activeElement, track);
+
+    await click(trigger);
+    await click(cut);
+    assert.equal(panel.hidden, true);
+    assert.ok(container.querySelector("[data-compare-handle]"), "Corte actually opens the compare divider");
+    await press(track, "Home");
+    await render();
+    await click(trigger);
+    assert.equal(cut.disabled, true, "Corte cannot compare Full against itself");
+    await click(handout);
+    const dialog = document.querySelector(".fold-patient");
+    assert.ok(dialog?.open);
+    assert.equal(panel.hidden, true);
+    await act(async () => {
+      dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
+    });
+    await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
+    assert.equal(document.querySelector(".fold-patient"), null);
+    assert.equal(document.activeElement, trigger, "closing the dialog returns to the visible disclosure");
+  } finally {
+    await act(async () => root.unmount());
+    window.desktop = desktop;
   }
 });

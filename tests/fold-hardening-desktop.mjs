@@ -53,7 +53,11 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await zoom(app, page, 2);
   if (axeSource) await page.evaluate(axeSource);
   await onScreen(slider);
+  const actions = view.locator(".fold-actions-toggle");
+  await onScreen(actions);
+  await actions.press("Enter");
   for (const action of [cut, edition, recall]) await onScreen(button(action));
+  await actions.press("Escape");
   await slider.press("Home");
   await expect(view).toHaveAttribute("data-stop", "full");
   await audit?.("Full, including the marked source");
@@ -98,7 +102,9 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await tree.getByRole("treeitem").first().press("Enter");
   await expect(view).toHaveAttribute("data-stop", "key");
 
-  const compare = button(cut);
+  const compare = view.locator(".fold-cut-toggle:not(.fold-growth-toggle)");
+  await actions.press("Enter");
+  await expect(compare).toHaveAccessibleName(cut);
   await compare.press("Space");
   await expect(compare).toHaveAttribute("aria-pressed", "true");
   const handle = view.locator("[data-compare-handle]");
@@ -110,6 +116,7 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await handle.press("Escape");
   await expect(compare).toHaveAttribute("aria-pressed", "false");
 
+  await actions.press("Enter");
   await button(edition).press("Enter");
   const chooser = view.getByRole("dialog", exact(picker));
   await onScreen(chooser.getByRole("combobox"));
@@ -124,6 +131,7 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await expect(changes).toHaveCount(0);
 
   const recallButton = button(recall);
+  await actions.press("Enter");
   await recallButton.press("Enter");
   const dialog = page.getByRole("dialog", exact(recall));
   await focusRing(dialog.getByRole("textbox", exact(answer)));
@@ -144,6 +152,6 @@ export async function checkFoldSurfaces(app, page, language, unit, earlier, axeS
   await audit?.("Recall after a miss", ".fold-recall");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(recallButton).toBeFocused();
+  await expect(actions).toBeFocused();
   return { estudio, retry, audit };
 }

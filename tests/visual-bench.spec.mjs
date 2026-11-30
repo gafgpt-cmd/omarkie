@@ -254,6 +254,8 @@ test("fold", async ({}, info) => {
     await capture("keeps-changed");
     await choice.setChecked(checked);
     await adjust.press("Escape");
+    const actions = page.locator(".fold-actions-toggle");
+    await actions.click();
     await page.getByRole("button", exact(t("How it grew"))).click();
     const history = page.getByRole("group", exact(t("How it grew")));
     await expect(history.getByRole("slider", exact(t("Fold history")))).toBeVisible();
@@ -273,11 +275,13 @@ test("fold", async ({}, info) => {
     await expect(page.locator(".fold-sent")).toHaveCount(0);
     await capture("undo-send");
     const cut = page.getByRole("button", exact(t("Corte")));
+    await actions.click();
     await cut.click();
     const divider = page.locator(".fold-view [data-compare-handle]");
     await divider.press("ArrowRight");
     await capture("corte");
     await divider.press("Escape");
+    await actions.click();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const memory = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(memory).toBeVisible();
@@ -300,6 +304,7 @@ test("fold", async ({}, info) => {
     await expect(teach.locator(".fold-teach-report")).toBeVisible();
     await capture("teach-back-report");
     await page.keyboard.press("Escape");
+    await actions.click();
     await page.getByRole("button", exact(t("Patient handout"))).click();
     await expect(page.getByRole("dialog", exact(t("Patient handout")))).toBeVisible();
     await capture("patient-draft");
@@ -330,6 +335,7 @@ test("fold", async ({}, info) => {
     await page.getByRole("button", exact(t("Back to fold · Esc"))).click();
     await expect(page.locator(".fold-view")).toBeVisible();
     await capture("back-to-fold");
+    await actions.click();
     await page.getByRole("button", exact(t("Edition"))).click();
     const picker = page.getByRole("dialog", exact(t("Compare with an earlier edition")));
     await expect(picker).toBeVisible();
@@ -1032,6 +1038,7 @@ test("recall-date", async ({}, info) => {
   try {
     await learning(page, t);
     await openFold(page, t);
+    await page.locator(".fold-actions-toggle").click();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const recall = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(recall.getByRole("textbox", exact(t("Your answer")))).toBeVisible();
