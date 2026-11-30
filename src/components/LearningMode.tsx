@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, FolderOpen, Heading, Layers, LayoutDashboard, LockKeyhole, PencilLine, Scissors, Sparkles, StickyNote } from "lucide-react";
+import { BookOpen, FolderOpen, Heading, LayoutDashboard, LockKeyhole, PencilLine, Scissors, Sparkles, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -744,8 +744,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   for (const item of study.entries) if ("sheet" in item) counts.set(item.sheet, (counts.get(item.sheet) ?? 0) + 1);
   const studyCounts: Partial<Record<GlassLayerId, number>> = {};
   for (const [sheet, count] of counts) { const layer = studySheetLayer(sheet); studyCounts[layer] = (studyCounts[layer] ?? 0) + count; }
-  const previewButton = <button type="button" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
-  const cleanButton = <button type="button" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
+  const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
+  const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
     aria-label={`${t("Fold view")}: ${stopLabel(fold.stop)}`}>{stopLabel(fold.stop)}{fold.stop !== "estudio" && <><small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></>}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
@@ -780,7 +780,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const understanding = !peek && !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} />;
   return <>
     {sheetsRoot && createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
-      <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
+      <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
       {baseLayer}{previewButton}{cleanButton}
       <section className="fold-rail" aria-label={t("Fold", { context: "rail" })}>

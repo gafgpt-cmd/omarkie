@@ -137,7 +137,9 @@ try {
   await expect(panel).toHaveCount(0);
   await expect(sidebar).toBeVisible();
   await drawer.click();
-  const preview = page.getByRole("group", { name: "Layers", exact: true }).getByRole("button", { name: "Live Preview", exact: true });
+  const layers = page.getByRole("group", { name: "Layers", exact: true });
+  await layers.getByRole("button", { name: "Layers", exact: true }).click();
+  const preview = layers.getByRole("button", { name: "Live Preview", exact: true });
   await expect(preview).toHaveAttribute("aria-pressed", "true");
   await preview.click();
   await expect(source).toBeVisible();
