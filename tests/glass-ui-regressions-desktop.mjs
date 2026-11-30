@@ -15,6 +15,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { arrow, placeSticker } from "./glass-proof.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const started = Date.now();
@@ -146,6 +147,26 @@ const ring = (page, selector) => page.locator(selector).first().evaluate((elemen
     contrast: Math.round(ratio(parse(style.outlineColor), behind) * 100) / 100 };
 }, kit);
 
+async function checkLabelAccessibility(page, rich) {
+  await page.evaluate(axe.source);
+  await page.locator('[data-glass-tool="label"]').click();
+  const badge = rich.locator('img[alt="Badge"]');
+  await badge.scrollIntoViewIfNeeded();
+  const box = await badge.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator(".glass-label-text, .glass-label-input, [data-label-text]").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-glass-tool="select"]').click();
+  const violations = await page.evaluate(async () => {
+    const report = await window.axe.run(document, { runOnly: { type: "rule", values: ["aria-allowed-role", "nested-interactive", "aria-prohibited-attr"] } });
+    return report.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`);
+  });
+  assert.deepEqual(violations.filter(line => /glass|bubble|label|card|clip|voice/i.test(line)), []);
+  await keyboardFocus(page, ".glass-label [data-label-delete]");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".glass-label")).toHaveCount(0);
+}
+
 await writeFile(path.join(home, "session.json"), JSON.stringify(session(source)), "utf8");
 
 // ---- Phase 1: one long note ---------------------------------------------------------------------------------
@@ -260,25 +281,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       assert.ok(await page.evaluate(() => document.activeElement?.matches('.glass-card[data-card="c-ai"] [data-card-pill]') === true), `focus on ${await active(page)}`);
     });
 
-    await check("G20 axe: no aria-allowed-role or nested-interactive; GS-29 no prohibited ARIA on glass wrappers", async () => {
-      await page.evaluate(axe.source);
-      await page.locator('[data-glass-tool="label"]').click();
-      const badge = rich.locator('img[alt="Badge"]');
-      await badge.scrollIntoViewIfNeeded();
-      const box = await badge.boundingBox();
-      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-      await expect(page.locator(".glass-label-text, .glass-label-input, [data-label-text]").first()).toBeVisible();
-      await page.keyboard.press("Escape");
-      await page.locator('[data-glass-tool="select"]').click();
-      const result = await page.evaluate(async () => {
-        const report = await window.axe.run(document, { runOnly: { type: "rule", values: ["aria-allowed-role", "nested-interactive", "aria-prohibited-attr"] } });
-        return report.violations.map(violation => `${violation.id}: ${violation.nodes.map(node => node.target.join(" ")).join(", ")}`);
-      });
-      assert.deepEqual(result.filter(line => /glass|bubble|label|card|clip|voice/i.test(line)), []);
-      await keyboardFocus(page, ".glass-label [data-label-delete]");
-      await page.keyboard.press("Enter");
-      await expect(page.locator(".glass-label")).toHaveCount(0);
-    });
+    await check("G20 English: no aria-allowed-role or nested-interactive; GS-29 no prohibited ARIA on glass wrappers",
+      () => checkLabelAccessibility(page, rich));
 
     await check("G05 Tab leaves a bubble chip both ways; the read-only element walk reaches the pencil case", async () => {
       const chip = `[data-bubble="${bubble.bubble.id}"]`;
@@ -876,7 +880,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
   const alpha = "Alpha paragraph about retrieval practice and spacing over days.";
   const gamma = "Gamma paragraph that will be deleted.";
   const first = `# Glass audit\n\n${alpha}\n\nBeta paragraph about interleaving related topics.\n\n${gamma}\n`;
-  const second = `# Glass audit\n\nNew preface paragraph inserted by the edition.\n\nAlpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.\n\nBeta paragraph about interleaving related topics.\n`;
+  const second = `# Glass audit\n\nNew preface paragraph inserted by the edition.\n\nAlpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.\n\nBeta paragraph about interleaving related topics.\n\n![Badge](badge.png)\n`;
   const edition = async content => { await writeFile(file, content, "utf8"); await writeFile(path.join(home, "session.json"), JSON.stringify(session(content)), "utf8"); };
   await edition(first);
   {
@@ -975,9 +979,41 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 const spanishCase = "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards";
 const spanishTools = "GS-05 Spanish Glass tray uses Spanish accessible tool names and tooltips";
 const landmarkCase = "Glass023 Spanish marks and the pencil case remain in named landmarks at 660 px";
-if (!only || only.test(spanishCase) || only.test(spanishTools) || only.test(landmarkCase)) {
-  const { app, page, errors } = await open({ OMARKIE_LANGUAGE: "es" });
+const spanishChrome = "G06 Spanish X-ray and ink palette translate UI labels without translating note text";
+const spanishAxe = "G20 Spanish: picture labels have no nested interactivity or invalid ARIA";
+if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe].some(name => only.test(name))) {
+  const { app, page, rich, errors } = await open({ OMARKIE_LANGUAGE: "es" });
   try {
+    await check(spanishAxe, () => checkLabelAccessibility(page, rich));
+    await check(spanishChrome, async () => {
+      const id = "spanish-xray", authored = "Keep the original wording.";
+      await seed(page, id, { kind: "sticky", text: authored, color: "yellow", x: 32, y: 16, w: 200, h: 110,
+        anchor: block("New preface paragraph inserted by the edition.", 3) });
+      try {
+        await reload(page);
+        const sticky = page.locator(`[data-magnet="${id}"]`);
+        await expect(sticky.locator(".glass-note-text")).toHaveValue(authored);
+        await sticky.click({ position: { x: 80, y: 8 } });
+        const xray = page.locator(`[data-glass-xray-open="${id}"]`);
+        await expect(xray).toHaveAccessibleName("Rayos X");
+        await xray.click();
+        const dialog = page.locator("[data-glass-xray]");
+        await expect(dialog.getByRole("heading", { name: "Contexto de la página", exact: true })).toBeVisible();
+        await expect(dialog.locator("header span")).toContainText(/línea \d+/u);
+        await page.keyboard.press("Escape");
+        const arrowId = await arrow(page, "Alpha rewritten: retrieval practice now covers interleaving and spacing in three dimensions.", "Beta paragraph about interleaving related topics.");
+        const arrowPath = page.locator(`[data-arrow-path="${arrowId}"]`);
+        await expect(arrowPath).toHaveAccessibleName("Flecha");
+        await arrowPath.focus();
+        await page.keyboard.press("Enter");
+        const tools = page.locator(`[data-arrow-tools="${arrowId}"]`);
+        await expect(tools.getByRole("textbox", { name: "Etiqueta de la flecha" })).toBeVisible();
+        await tools.getByRole("button", { name: "Eliminar flecha", exact: true }).click();
+        await page.locator('[data-glass-tool="ink"]').click();
+        await expect(page.locator("[data-ink-palette]")).toHaveAccessibleName("Colores y grosores de tinta");
+        await page.keyboard.press("Escape");
+      } finally { await removeFixtures(page, [id]); }
+    });
     await check(spanishTools, async () => {
       const spanish = createTranslator("es");
       for (const [tool, label, title] of [
