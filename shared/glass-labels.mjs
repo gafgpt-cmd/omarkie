@@ -93,7 +93,7 @@ const label = (kind, fields, translate) => {
   if (kind === "ink") return t("Ink");
   if (kind === "sticker") return t(stickerName(fields.sticker));
   if (kind === "arrow") return t("Arrow");
-  if (kind === "label") return itemName(fields.text) || itemName(fields.label) || t("Label");
+  if (kind === "label") return itemName(fields.text) || itemName(fields.label) || (translate ? t("Label") : "label magnet");
   if (kind === "voice") return t("Voice memo");
   if (kind === "clip") return itemName(fields.title) || (itemName(fields.text) ? itemName(sheetTitle({ text: fields.text })) : t("Clipped page"));
   if (kind === "extra-page") return itemName(fields.title) || t("Extra page");
