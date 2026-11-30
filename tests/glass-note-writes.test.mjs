@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import sharp from "sharp";
 import { GlassService } from "../electron/glass-service.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { latestSwaps, replaySwaps } from "../shared/element-swap.mjs";
@@ -13,7 +14,7 @@ after(async () => { for (const root of scratch) await rm(root, { recursive: true
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
-async function vault(files = {}) {
+async function vault(files = {}, options = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-writes-"));
   scratch.push(home);
   const root = path.join(home, "vault"), appData = path.join(home, "app-data");
@@ -23,7 +24,7 @@ async function vault(files = {}) {
     await mkdir(path.dirname(path.join(root, name)), { recursive: true });
     await writeFile(path.join(root, name), content);
   }
-  const service = await new GlassService({ root, appData, device: "test-device" }).open();
+  const service = await new GlassService({ root, appData, device: "test-device", ...options }).open();
   return { home, root, appData, service };
 }
 
@@ -102,6 +103,39 @@ test("a note saved while a picture candidate downloads is not reverted", async (
     server.close();
     await service.close();
   }
+});
+
+test("GT-07: undo trashes the replacement it owns and redo restores it", async () => {
+  const note = "picture.md", source = "![Original](original.png)\n", prior = Buffer.from("A file with the same proposed name");
+  const picture = await sharp({ create: { width: 200, height: 200, channels: 3, background: "#456789" } }).png().toBuffer();
+  let trashPath;
+  const { home, root, service } = await vault({ [note]: source, "original.png": png, "Replacement.png": prior },
+    { trashItem: file => rename(file, trashPath) });
+  trashPath = path.join(home, "trashed.png");
+  try {
+    const element = markdownElements(source).find(row => row.kind === "image");
+    const replacement = await service.request({ action: "swap-apply", note, element: element.id, mode: "replace", approved: true,
+      candidate: { id: "candidate", kind: "find", title: "Replacement", source: "commons", bytesBase64: picture.toString("base64"), width: 200, height: 200,
+        sourceUrl: "https://example.test/picture",
+        licence: { code: "by", version: "4.0", attribution: "Fixture artist" } } });
+    const asset = path.join(root, replacement.swap.attachment), document = path.join(root, note);
+    const swapped = await readFile(document, "utf8");
+    assert.notEqual(swapped, source);
+    assert.deepEqual(await readFile(asset), picture);
+    await service.request({ action: "undo", note });
+    assert.equal(await readFile(document, "utf8"), source);
+    await assert.rejects(readFile(asset), { code: "ENOENT" });
+    assert.deepEqual(await readFile(trashPath), picture);
+    assert.deepEqual(await readFile(path.join(root, "Replacement.png")), prior);
+    assert.deepEqual(await readFile(path.join(root, "original.png")), png);
+    await service.request({ action: "redo", note });
+    assert.equal(await readFile(document, "utf8"), swapped);
+    assert.deepEqual(await readFile(asset), picture);
+    await writeFile(asset, prior);
+    await service.request({ action: "undo", note });
+    assert.equal(await readFile(document, "utf8"), source);
+    assert.deepEqual(await readFile(asset), prior, "do not trash a picture the reader changed after Replace");
+  } finally { await service.close(); }
 });
 
 test("a clip cannot claim a saved note outside the vault", async () => {

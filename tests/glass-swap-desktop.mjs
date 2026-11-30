@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -203,6 +203,20 @@ try {
   await expect(onlineCard).toContainText("BY 3.0");
   await onlineCard.click();
   await page.screenshot({ path: path.join(shots, "g22-online-light-1440.png") });
+  if (process.platform === "linux") {
+    await panel.locator("[data-swap-replace]").click();
+    await panel.locator("[data-swap-accept]").click();
+    await expect(notice).toContainText("Replaced", { timeout: 20_000 });
+    const downloaded = (await readdir(vault)).find(name => name.startsWith("Median nerve anatomy"));
+    assert.ok(downloaded, "GT-07: Replace creates the downloaded picture");
+    const localPicture = path.join(vault, downloaded);
+    await undo();
+    const trashed = path.join(env.XDG_DATA_HOME, "Trash", "files", downloaded);
+    await expect.poll(async () => (await readFile(trashed).catch(() => null))?.equals(better)).toBe(true);
+    await assert.rejects(readFile(localPicture), { code: "ENOENT" });
+    assert.deepEqual(await readFile(file), original, "GT-07: Undo restores the original Markdown bytes");
+    assert.deepEqual(await readFile(path.join(vault, "median-nerve.png")), better, "a pre-existing picture stays in the vault");
+  }
   await close();
 
   // 4. Text: Rewrite via the Tutor bridge, replace with preview + Accept, undo.

@@ -327,7 +327,7 @@ async function syncGlassNow(folder) {
     const [{ GlassService }, { GlassSync }] = await Promise.all([import("./glass-service.mjs"), import("./glass-sync.mjs")]);
     step("import");
     if (glassRuntime.folder !== folder) return;
-    const service = await new GlassService({ root, appData: app.getPath("userData"), t }).open({ passive: true });
+    const service = await new GlassService({ root, appData: app.getPath("userData"), t, trashItem: file => shell.trashItem(file) }).open({ passive: true });
     step("service-open");
     if (glassRuntime.folder !== folder) { await service.close(); return; }
     glassRuntime.root = root;
