@@ -29,5 +29,8 @@
   "Redo Glass change": "重做玻璃层更改",
   "Nothing was transcribed.": "没有转录内容。",
   "Saved {{note}}": "已保存：{{note}}",
-  "The lecture was not saved.": "讲座未保存。"
+  "The lecture was not saved.": "讲座未保存。",
+  "Font picker": "字体选择器",
+  "Canvas board menu": "画布白板菜单",
+  "Shade {{number}}": "色阶 {{number}}"
 }

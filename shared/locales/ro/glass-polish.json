@@ -29,5 +29,8 @@
   "Redo Glass change": "Refă modificarea Glass",
   "Nothing was transcribed.": "Nu s-a transcris nimic.",
   "Saved {{note}}": "Salvat: {{note}}",
-  "The lecture was not saved.": "Prelegerea nu a fost salvată."
+  "The lecture was not saved.": "Prelegerea nu a fost salvată.",
+  "Font picker": "Selector de fonturi",
+  "Canvas board menu": "Meniul planșei Canvas",
+  "Shade {{number}}": "Nuanța {{number}}"
 }
