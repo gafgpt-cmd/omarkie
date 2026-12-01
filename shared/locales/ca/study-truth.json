@@ -1,4 +1,5 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "Encara no hi ha cap agent local connectat. La teva pregunta espera aquí fins que un la reculli.",
-  "Send: {{action}}": "Envia: {{action}}"
+  "Send: {{action}}": "Envia: {{action}}",
+  "Before the first heading": "Abans del primer títol"
 }

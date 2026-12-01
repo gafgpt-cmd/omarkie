@@ -9,7 +9,8 @@ import { launch, settle, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
 
 const first = "atlas.md", second = "compass.md", added = "field.md";
-const atlas = "# Atlas\n\nInk marks the route.\n", compass = "# Compass\n\n## Bearings\n\nRead the dial.\n";
+const filler = Array.from({ length: 60 }, (_, n) => `Route note ${n + 1} keeps the map readable.`).join("\n\n");
+const atlas = `# Atlas\n\nInk marks the route.\n\n${filler}\n\n## Legend\n\nSymbols mark camps.\n`, compass = "# Compass\n\n## Bearings\n\nRead the dial.\n", readme = "Start here.\n\n# Readme\n\nHow the vault is laid out.\n";
 const shots = process.env.OMARKIE_QA_DIR ?? await mkdtemp(path.join(os.tmpdir(), "omarkie-cockpit-shots-"));
 await mkdir(shots, { recursive: true });
 const requests = [];
@@ -22,7 +23,7 @@ async function glass(page, request) {
 }
 
 for (const language of ["en", "es"]) {
-  const { app, page, t, errors, folder } = await launch(language, { [first]: atlas, [second]: compass });
+  const { app, page, t, errors, folder } = await launch(language, { [first]: atlas, [second]: compass, "README.md": readme });
   page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
   try {
     const toggle = page.getByRole("button", { name: t("Study cockpit"), exact: true });
@@ -56,6 +57,9 @@ for (const language of ["en", "es"]) {
       await expect(weak.getByText(t("No weak spots yet."), { exact: true })).toBeVisible();
       await expect(unread.getByRole("button", { name: /Bearings/ })).toBeVisible();
       await expect(unread.getByRole("button", { name: /Atlas/ })).toHaveCount(0);
+      // Q17: the note on screen leads, ahead of README, and text before the first heading says so in plain words.
+      await expect(unread.getByRole("button").first()).toContainText("Legend");
+      await expect(unread.getByRole("button", { name: new RegExp(t("Before the first heading")) })).toContainText("README.md");
       await capture(`om131-empty-${language}-${scheme}`);
       await page.keyboard.press("Escape");
       await expect(toggle).toBeFocused();
