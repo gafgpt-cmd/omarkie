@@ -523,7 +523,7 @@ export class RichEditor {
       if (current && desired[i].parentNode === this.root && holds(desired[i])) { current.remove(); i--; continue; }
       this.root.insertBefore(desired[i], current || null);
     }
-    if (this.readOnly) for (const box of this.root.querySelectorAll<HTMLInputElement>("input[data-task]")) box.disabled = true;
+    for (const box of this.root.querySelectorAll<HTMLInputElement>("input[data-task]")) box.disabled = this.readOnly;
     if (this.codeLineNumbers) for (const body of this.root.querySelectorAll<HTMLElement>(".md-fence:not(.fence-editing)>.fence-body")) {
       const code = body.querySelector("code"), text = code?.textContent || "";
       if (!code) continue;

@@ -314,18 +314,25 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (phase === "prepare") {
       if (closing.current || !prepareEditor.current()) return false;
       closing.current = true; setFileOperationBusy(true);
-      await Promise.allSettled([...inFlight.current.values()]);
-      for (const record of current.current.documents) {
-        if (!change.removedPath || !record.path || !(record.path === change.removedPath || record.path.startsWith(change.removedPath + "/")) || record.content === record.savedContent) continue;
-        const answer = await host.confirmClose(record.name);
-        if (answer === "cancel") return false;
-        if (answer === "save") {
-          const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return false;
-          current.current.documents = current.current.documents.map(item => item.id === saved.id ? saved : item);
-          setDocuments(current.current.documents);
+      let ok = false;
+      try {
+        await Promise.allSettled([...inFlight.current.values()]);
+        for (const record of current.current.documents) {
+          if (!change.removedPath || !record.path || !(record.path === change.removedPath || record.path.startsWith(change.removedPath + "/")) || record.content === record.savedContent) continue;
+          const answer = await host.confirmClose(record.name);
+          if (answer === "cancel") return false;
+          if (answer === "save") {
+            const saved = await host.save(record.id, record.content, false, false, { expectedHash: record.diskHash }); if (!saved) return false;
+            current.current.documents = current.current.documents.map(item => item.id === saved.id ? saved : item);
+            setDocuments(current.current.documents);
+          }
         }
+        await host.persist(current.current);
+        ok = true;
+        return true;
+      } finally {
+        if (!ok) { closing.current = false; setFileOperationBusy(false); }
       }
-      await host.persist(current.current); return true;
     }
     if (phase === "commit") {
       const records = current.current.documents.filter(record => !change.removedPath || !record.path || !(record.path === change.removedPath || record.path.startsWith(change.removedPath + "/"))).map(record => {

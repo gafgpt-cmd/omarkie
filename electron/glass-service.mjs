@@ -1781,7 +1781,8 @@ export class GlassService {
       if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
       if (await plainFileInside(settings.root, candidate)) return candidate;
     }
-    return findInVault(settings.root, clean).catch(() => undefined);
+    const found = await findInVault(settings.root, clean).catch(() => undefined);
+    return found ? (await plainFileInside(settings.root, found)) ?? undefined : undefined;
   }
 
   // ---- G22 swap anything: pick, complain, compare, cover or replace, undo ----

@@ -131,13 +131,30 @@ function pageLinks(source) {
     .filter(link => link && !/^[a-z][a-z0-9+.-]*:/i.test(link) && !link.startsWith("/"));
 }
 
+function isOutside(base, candidate) {
+  const rel = path.relative(base, candidate);
+  return rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel);
+}
+
+async function resolvePath(file) {
+  const resolved = path.resolve(file);
+  const tail = [];
+  for (let current = resolved;; current = path.dirname(current)) {
+    const actual = await realpath(current).catch(() => null);
+    if (actual) return tail.length ? path.join(actual, ...tail.reverse()) : actual;
+    const parent = path.dirname(current);
+    if (parent === current) return resolved;
+    tail.push(path.basename(current));
+  }
+}
+
 async function copyPageImages(root, noteDir, source, outDir, copied) {
   for (const link of pageLinks(source)) {
     // Resolve symlinks first: a folder inside the vault can point at anything on the disk.
     const from = await realpath(path.resolve(noteDir, link)).catch(() => null);
     if (!from) continue;
     const inside = path.relative(root, from);
-    if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) continue;
+    if (!inside || isOutside(root, from)) continue;
     const metadata = await info(from).catch(() => null);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) continue;
     const to = path.join(outDir, ...inside.split("/"));
@@ -155,8 +172,7 @@ async function existingParent(root, file) {
     if (await info(current).catch(() => null)) {
       const actual = await realpath(current).catch(() => null);
       if (!actual) return null;
-      const inside = path.relative(root, actual);
-      return inside.startsWith("..") || path.isAbsolute(inside) ? null : actual;
+      return isOutside(root, actual) ? null : actual;
     }
     if (current === path.dirname(current)) return null;
   }
@@ -168,7 +184,7 @@ async function restorePageImages(root, noteFile, bundle, source) {
   for (const link of pageLinks(source)) {
     const to = path.resolve(path.dirname(noteFile), link);
     const inside = path.relative(root, to);
-    if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) continue;
+    if (!inside || isOutside(root, to)) continue;
     if (inside.split(path.sep)[0] === ".omarkie") continue;
     if (await info(to).catch(() => null)) continue;
     const parent = await existingParent(root, to);
@@ -177,7 +193,7 @@ async function restorePageImages(root, noteFile, bundle, source) {
     const from = await realpath(path.join(bundle, ...inside.split(path.sep))).catch(() => null);
     if (!from) continue;
     const reached = path.relative(bundle, from);
-    if (!reached || reached.startsWith("..") || path.isAbsolute(reached)) continue;
+    if (!reached || isOutside(bundle, from)) continue;
     const metadata = await info(from).catch(() => null);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) continue;
     await mkdir(path.dirname(to), { recursive: true });
@@ -192,7 +208,7 @@ async function resolveNote(root, note) {
   if (!metadata?.isFile() || metadata.isSymbolicLink() || !markdown.test(note)) throw new Error("Note not found in this vault.");
   const actual = await realpath(file);
   const inside = path.relative(root, actual);
-  if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Error("The note is outside the vault.");
+  if (!inside || isOutside(root, actual)) throw new Error("The note is outside the vault.");
   return { file: actual, note: inside.split(path.sep).join("/") };
 }
 
@@ -202,15 +218,12 @@ function checksum(bytes) {
 
 // An export only ever writes new files beside the vault: never the note it copies, never the glass store.
 async function exportTarget(out, root, noteFile, appData) {
-  const target = path.resolve(out);
-  const parent = await realpath(path.dirname(target)).catch(() => path.dirname(target));
-  const absolute = path.join(parent, path.basename(target));
+  const absolute = await resolvePath(out);
   if (absolute === noteFile) throw new Error("Choose another name; an export never overwrites the note it copies.");
   const store = await glassStore(root, { appData });
   for (const forbidden of [path.join(root, ".omarkie"), store.directory]) {
-    const resolvedStore = await realpath(forbidden).catch(() => path.resolve(forbidden));
-    const inside = path.relative(resolvedStore, absolute);
-    if (!inside.startsWith("..") && !path.isAbsolute(inside)) throw new Error("An export cannot write inside the glass store.");
+    const resolvedStore = await resolvePath(forbidden);
+    if (!isOutside(resolvedStore, absolute)) throw new Error("An export cannot write inside the glass store.");
   }
   return absolute;
 }
@@ -223,7 +236,7 @@ function bundleNotePath(root, note) {
   if (segments[0] === ".omarkie") throw new Error("The bundle note path points at the glass store.");
   const file = path.join(root, ...segments);
   const inside = path.relative(root, file);
-  if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Error("The bundle note path is outside this vault.");
+  if (!inside || isOutside(root, file)) throw new Error("The bundle note path is outside this vault.");
   return { note: segments.join("/"), file };
 }
 
@@ -316,9 +329,8 @@ async function exportFoldNote(root, resolved, source, stop, out, appData, mode) 
   const destination = path.join(parent, path.basename(requested));
   const { directory } = await glassStore(root, { appData });
   for (const store of new Set([path.join(root, ".omarkie"), directory])) {
-    const actual = await realpath(store).catch(missing) ?? store;
-    const relative = path.relative(actual, destination);
-    if (relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)) {
+    const actual = await resolvePath(store);
+    if (!isOutside(actual, destination)) {
       throw new Error("An export cannot write inside the glass store.");
     }
   }
@@ -525,8 +537,7 @@ export async function importGlassBundle({ root, bundle, appData }) {
   const sourceMeta = await info(sourceNote);
   if (!sourceMeta?.isFile() || sourceMeta.isSymbolicLink()) throw new Error("The bundle has no Markdown note.");
   const sourceReal = await realpath(sourceNote).catch(() => null);
-  const sourceInside = sourceReal ? path.relative(bundle, sourceReal) : "..";
-  if (!sourceReal || !sourceInside || sourceInside.startsWith("..") || path.isAbsolute(sourceInside))
+  if (!sourceReal || sourceReal === bundle || isOutside(bundle, sourceReal))
     throw new Error("The bundle has no Markdown note.");
   const sourceBytes = await readFile(sourceReal);
   const assertSafeTarget = async candidate => {
@@ -582,17 +593,25 @@ export async function importGlassBundle({ root, bundle, appData }) {
     const metadata = await info(candidate);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return null;
     const resolved = await realpath(candidate).catch(() => null);
-    if (!resolved) return null;
-    const rel = path.relative(bundle, resolved);
-    if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
+    if (!resolved || resolved === bundle || isOutside(bundle, resolved)) return null;
     return resolved;
   };
-  const bundleGlassMeta = await info(bundleGlass);
-  if (bundleGlassMeta?.isDirectory() && !bundleGlassMeta.isSymbolicLink()) {
-    const bundleGlassReal = await realpath(bundleGlass).catch(() => null);
-    const glassRel = bundleGlassReal ? path.relative(bundle, bundleGlassReal) : "..";
-    if (!bundleGlassReal || glassRel.startsWith("..") || path.isAbsolute(glassRel))
-      throw new Error("The bundle's glass journal is not readable.");
+  const safeBundleDir = async candidate => {
+    const rel = path.relative(bundle, candidate);
+    if (!rel || isOutside(bundle, candidate)) return null;
+    let current = bundle;
+    for (const part of rel.split(path.sep)) {
+      current = path.join(current, part);
+      const metadata = await info(current);
+      if (!metadata) return null;
+      if (!metadata.isDirectory() || metadata.isSymbolicLink()) throw new Error("The bundle's glass folder is not readable.");
+    }
+    const resolved = await realpath(candidate).catch(() => null);
+    if (!resolved || resolved === bundle || isOutside(bundle, resolved)) throw new Error("The bundle's glass folder is not readable.");
+    return resolved;
+  };
+  const bundleGlassReal = await safeBundleDir(bundleGlass);
+  if (bundleGlassReal) {
     const jsonlFiles = (await readdir(bundleGlassReal)).filter(name => name.endsWith(".jsonl")).sort();
     if (jsonlFiles.length > 1) throw new Error("An Omarkie bundle holds at most one glass journal.");
     for (const name of jsonlFiles) {
@@ -606,9 +625,9 @@ export async function importGlassBundle({ root, bundle, appData }) {
       journalName = journalNameFor(noteId) ?? glassFileName(path.basename(noteName, path.extname(noteName)), noteId);
       const targetJournal = path.join(store.glass, journalName);
       const oldBase = path.basename(name, ".jsonl"), newBase = path.basename(journalName, ".jsonl");
-      const assetsFrom = path.join(bundle, ".omarkie", "assets", oldBase);
+      const assetsFrom = await safeBundleDir(path.join(bundle, ".omarkie", "assets", oldBase));
       const assetsTo = path.join(store.assets, newBase);
-      const renamed = await importAssets(assetsFrom, assetsTo);
+      const renamed = assetsFrom ? await importAssets(assetsFrom, assetsTo) : new Map();
       const incoming = retargetJournal(lines, renamed, oldBase, newBase);
       const current = (await readFile(targetJournal, "utf8").catch(() => "")).split("\n").filter(line => line.trim());
       const have = new Set(current);

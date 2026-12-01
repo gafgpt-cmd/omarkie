@@ -376,6 +376,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
+  const alive = useRef(true);
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
   const voiceTick = useRef<number | undefined>(undefined);
   const lecture = useRef<{ recorder: LectureRecorder; chain: Promise<void> } | undefined>(undefined);
@@ -1375,14 +1376,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!block) { setNotice("Click a paragraph to record there."); return; }
     if (mode === "memo" && lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (mode === "dictation" && lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
+    const startNote = latest.current.note;
     const next: VoiceRun = { id: crypto.randomUUID(), mode, phase: "recording", startedAt: Date.now(), block,
       offset: offsetOf(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
     const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance)) : new VoiceRecorder();
     voiceStarting.current = true;
     try { await capture.start(); }
-    catch (failure) { capture.cancel(); setNotice((failure as Error).message); return; }
+    catch (failure) { capture.cancel(); if (alive.current) setNotice((failure as Error).message); return; }
     finally { voiceStarting.current = false; }
-    if (runRef.current || !latest.current.note) { capture.cancel(); return; }
+    if (!alive.current || runRef.current || latest.current.note !== startNote) { capture.cancel(); return; }
     if (capture instanceof LectureRecorder) lecture.current = { recorder: capture, chain: Promise.resolve() };
     else recorder.current = capture;
     setVoiceRun(next);
@@ -1420,8 +1422,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setVoiceRun({ ...current, phase: "transcribing" });
     let part;
     try { part = await capture.stop(); }
-    catch (failure) { recorder.current = undefined; setVoiceRun(undefined); leaveVoiceTool(); setNotice((failure as Error).message); return; }
-    recorder.current = undefined;
+    catch (failure) {
+      if (recorder.current === capture) recorder.current = undefined;
+      if (runRef.current?.id !== current.id) return;
+      setVoiceRun(undefined); leaveVoiceTool(); setNotice((failure as Error).message); return;
+    }
+    if (recorder.current === capture) recorder.current = undefined;
     if (runRef.current?.id !== current.id) return;
     const result = await transcribeCapture(part.wav, { mode: current.mode, language: voice.language, id: current.id });
     if (runRef.current?.id !== current.id) return;
@@ -1453,21 +1459,23 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     clearVoiceTimers();
     setVoiceRun({ ...current, phase: "transcribing" });
     let audio = null;
-    try { audio = await capture.recorder.stop(); } catch (failure) { setNotice((failure as Error).message); }
+    try { audio = await capture.recorder.stop(); } catch (failure) { if (runRef.current?.id === current.id) setNotice((failure as Error).message); }
     await capture.chain;
     const done = runRef.current;
     if (done?.id !== current.id) return;
-    lecture.current = undefined;
+    if (lecture.current === capture) lecture.current = undefined;
     if (!done.segments.length) { setVoiceRun(undefined); leaveVoiceTool(); setNotice("Nothing was transcribed."); return; }
     setVoiceRun({ ...done, phase: "saving" });
     let payload = null;
     try { payload = audio ? { base64: await blobBase64Async(audio.blob), mime: audio.mime } : null; }
-    catch (failure) { setNotice((failure as Error).message); }
+    catch (failure) { if (runRef.current?.id === current.id) setNotice((failure as Error).message); }
+    if (runRef.current?.id !== current.id) return;
     // Times move onto the archive's clock, so every stamp and section seeks to its own words.
     const offset = payload && audio ? audio.offsetMs : 0, onArchive = (ms: number) => Math.max(0, ms - offset);
     const value = await send({ action: "voice-lecture",
       transcript: done.segments.map(segment => ({ ...segment, startMs: onArchive(segment.startMs), endMs: onArchive(segment.endMs) })),
       marks: done.marks.map(mark => ({ atMs: onArchive(mark.atMs) })), audio: payload, language: voice.language });
+    if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
     setNotice(value?.note ? `Saved ${String(value.note)}` : "The lecture was not saved.");
   }
@@ -2791,13 +2799,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return () => { live = false; };
   }, []);
 
-  useEffect(() => () => {
-    clearVoiceTimers();
-    recorder.current?.cancel();
-    recorder.current = undefined;
-    lecture.current?.recorder.cancel();
-    lecture.current = undefined;
-    runRef.current = undefined;
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      const current = runRef.current;
+      clearVoiceTimers();
+      recorder.current?.cancel();
+      recorder.current = undefined;
+      lecture.current?.recorder.cancel();
+      lecture.current = undefined;
+      if (current) cancelTranscribe(current.id);
+      runRef.current = undefined;
+    };
   }, []);
 
   // Hold the configured key to talk; a quick tap keeps recording until the next tap.

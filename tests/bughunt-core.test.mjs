@@ -52,13 +52,17 @@ test("ensureStudyCard writes rev on edits so reverting A -> B -> A persists acro
   }
 });
 
-test("GlassService rejects unknown ocr dispatch cleanly and resolves board assets inside storeDir", async () => {
+test("GlassService rejects unknown ocr dispatch cleanly and resolves board assets inside outside storeDir", async () => {
   const vault = await tempDir("omarkie-board-store-");
   const appData = await tempDir("omarkie-board-data-");
   const service = new GlassService({ root: vault, appData });
   try {
+    await mkdir(path.join(vault, ".omarkie"), { recursive: true });
+    await writeFile(path.join(vault, ".omarkie", "settings.json"), JSON.stringify({ version: 1, vaultId: "outside-board-01", mode: "outside" }), "utf8");
     await writeFile(path.join(vault, "note.md"), "# Note\n\nBody\n", "utf8");
     await service.open();
+    assert.equal(service.mode, "outside");
+    assert.notEqual(service.storeDir, path.join(vault, ".omarkie"));
     await assert.rejects(() => service.request({ action: "ocr", note: "note.md" }), /Unknown Glass action/);
     await service.request({ action: "board", mode: "add", note: "note.md", magnet: "board1" });
     const asset = service.boardAssetPath("board1");
@@ -84,11 +88,13 @@ test("symlink path-traversal is blocked in swapCandidateBytes, resolveImageRefer
     await writeFile(path.join(vault, "note.md"), "# Note\n\nBody\n", "utf8");
     await symlink(secretFile, path.join(vault, "leak.png"));
     await symlink(outside, path.join(vault, "linked-dir"));
+    await symlink(outside, path.join(vault, "attachments"));
     await service.open();
     await assert.rejects(() => service.swapCandidateBytes({ vaultPath: "leak.png" }), /outside this vault/i);
     await assert.rejects(() => service.swapCandidateBytes({ vaultPath: "linked-dir/secret.png" }), /outside this vault/i);
     assert.equal(await service.resolveImageReference("leak.png", path.join(vault, "note.md")), undefined);
     assert.equal(await service.resolveImageReference("linked-dir/secret.png", path.join(vault, "note.md")), undefined);
+    assert.equal(await service.resolveImageReference("secret.png", path.join(vault, "note.md")), undefined);
 
     const bundle = await tempDir("omarkie-sym-bundle-");
     try {
@@ -97,6 +103,19 @@ test("symlink path-traversal is blocked in swapCandidateBytes, resolveImageRefer
       await assert.rejects(() => importGlassBundle({ root: vault, bundle, appData }), /outside this vault/i);
     } finally {
       await rm(bundle, { recursive: true, force: true });
+    }
+
+    const assetBundle = await tempDir("omarkie-sym-assets-");
+    try {
+      await mkdir(path.join(assetBundle, ".omarkie", "glass"), { recursive: true });
+      await mkdir(path.join(assetBundle, ".omarkie", "assets"), { recursive: true });
+      await writeFile(path.join(assetBundle, "assets-esc.md"), "# Esc\n", "utf8");
+      await writeFile(path.join(assetBundle, "omarkie-bundle.json"), JSON.stringify({ version: 1, note: "assets-esc.md" }), "utf8");
+      await writeFile(path.join(assetBundle, ".omarkie", "glass", "assets-esc ~abcd1234.jsonl"), "", "utf8");
+      await symlink(outside, path.join(assetBundle, ".omarkie", "assets", "assets-esc ~abcd1234"));
+      await assert.rejects(() => importGlassBundle({ root: vault, bundle: assetBundle, appData }), /not readable/i);
+    } finally {
+      await rm(assetBundle, { recursive: true, force: true });
     }
 
     const multi = await tempDir("omarkie-multi-bundle-");
@@ -141,18 +160,33 @@ test("groupNodes enforces canvasLimits.nodes", () => {
 test("exportGlassNote blocks exporting into an outside glass store", async () => {
   const vault = await tempDir("omarkie-exp-vault-");
   const appData = await tempDir("omarkie-exp-data-");
+  const linkDir = await tempDir("omarkie-exp-link-");
   const service = new GlassService({ root: vault, appData });
   try {
+    await mkdir(path.join(vault, ".omarkie"), { recursive: true });
+    await writeFile(path.join(vault, ".omarkie", "settings.json"), JSON.stringify({ version: 1, vaultId: "outside-export-01", mode: "outside" }), "utf8");
     await writeFile(path.join(vault, "note.md"), "# Note\n\nAlpha\n", "utf8");
     await service.open();
+    assert.equal(service.mode, "outside");
+    assert.notEqual(service.storeDir, path.join(vault, ".omarkie"));
     await service.request({ action: "add", note: "note.md", fields: { kind: "sticky", text: "Hi", color: "yellow", x: 0, y: 0, w: 180, h: 120, anchor: { version: 2, landmarks: [{ kind: "block", block: "Alpha", headings: ["Note"], line: 3 }] } } });
     await assert.rejects(
       () => exportGlassNote({ root: vault, note: "note.md", mode: "flat", out: path.join(service.storeDir, "leak.md"), appData }),
+      /cannot write inside the glass store/i,
+    );
+    await assert.rejects(
+      () => exportGlassNote({ root: vault, note: "note.md", mode: "flat", out: path.join(service.storeDir, "..leak.md"), appData }),
+      /cannot write inside the glass store/i,
+    );
+    await symlink(service.storeDir, path.join(linkDir, "via-store"));
+    await assert.rejects(
+      () => exportGlassNote({ root: vault, note: "note.md", mode: "flat", out: path.join(linkDir, "via-store", "new-sub", "leak.md"), appData }),
       /cannot write inside the glass store/i,
     );
   } finally {
     await service.close();
     await rm(vault, { recursive: true, force: true });
     await rm(appData, { recursive: true, force: true });
+    await rm(linkDir, { recursive: true, force: true });
   }
 });
