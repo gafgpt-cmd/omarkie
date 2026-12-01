@@ -36,7 +36,7 @@ try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
 
   // Seed one short arrow and one long two-way arrow between two passages.
-  await page.evaluate(async ({ mLine, aLine, mAnchor, aAnchor, nearAnchor }) => {
+  await page.evaluate(async ({ mAnchor, aAnchor, nearAnchor }) => {
     const add = (magnet, fields) => window.desktop.glass({ note: "renal.md", action: "add", magnet, fields });
     const r1 = await add("arrow-long", {
       kind: "arrow",
