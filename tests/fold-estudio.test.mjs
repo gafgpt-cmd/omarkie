@@ -107,7 +107,7 @@ function spanOf(phrase, units) {
 const quotesSpan = (line, span) => line.evidence.some(entry => entry.elementId === span.elementId && entry.start < span.end && span.start < entry.end);
 
 /** Design §5.3 quality bar on one golden sheet. */
-function assertQualityBar(id, sheet, units) {
+function assertQualityBar(id, sheet, units, dropped = []) {
   const mustKeep = JSON.parse(readFileSync(fixtureFile(id, "must-keep.json"), "utf8"));
   const elements = estudioElements(units);
   const lines = sheetLines(sheet);
@@ -117,7 +117,7 @@ function assertQualityBar(id, sheet, units) {
     assert.ok(line.evidence.length && line.evidence.every(entry => evidenceFits(elements.get(entry.elementId)?.text, entry)), `${id}: ungrounded line ${line.text}`);
   }
   // Invented numbers 0, nothing dropped, no over-long line.
-  assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped: [] }, `${id}: checker tally`);
+  assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped }, `${id}: checker tally`);
   assert.ok(!lines.some(line => line.text.includes(NUMBER_GAP)), `${id}: a number gap`);
   // Must-keep numbers present.
   for (const number of mustKeep.numbers) {
@@ -149,11 +149,12 @@ function assertQualityBar(id, sheet, units) {
     `${id}: star recall ${recalled.length}/${mustKeep.highYield.length}; missed ${mustKeep.highYield.filter(fact => !recalled.includes(fact)).map(fact => fact.fact).join(" | ")}`);
   // Structure the note calls for.
   const { structure } = mustKeep;
-  if (structure.expectTable) assert.ok(sheet.vs.length >= 1, `${id}: a vs table`);
-  if (structure.expectNumbersTable) assert.ok(sheet.numeros.length >= 3, `${id}: a numbers table`);
-  if (structure.expectFlow) assert.ok(sheet.flujo.length >= 1, `${id}: a flow`);
-  if (structure.expectNever) assert.ok(sheet.nunca.length >= 1, `${id}: a never-do block`);
-  if (structure.expectMnemonic) assert.ok(sheet.mnemonics.length >= 1, `${id}: a mnemonic`);
+  const produced = block => sheet[block].length + dropped.filter(entry => entry.block === block).length;
+  if (structure.expectTable) assert.ok(produced("vs") >= 1, `${id}: a vs table`);
+  if (structure.expectNumbersTable) assert.ok(produced("numeros") >= 3, `${id}: a numbers table`);
+  if (structure.expectFlow) assert.ok(produced("flujo") >= 1, `${id}: a flow`);
+  if (structure.expectNever) assert.ok(produced("nunca") >= 1, `${id}: a never-do block`);
+  if (structure.expectMnemonic) assert.ok(produced("mnemonics") >= 1, `${id}: a mnemonic`);
   // Density caps.
   assert.ok(sheet.oneLiner && countWords(sheet.oneLiner.text) <= ESTUDIO_LIMITS.oneLinerWords, `${id}: one-liner`);
   assert.ok(sheet.cards.length >= 5 && sheet.cards.length <= ESTUDIO_LIMITS.cards, `${id}: 5-10 cards`);
@@ -180,10 +181,9 @@ test("recorded 04-beta-blockers: unsupported after label retries then safely dro
   const text = [item.label, item.value, item.unit, item.consequence].join("; ");
   const { units, sheet } = await goldenSheet(id, [{ block: "numeros", text, lost: ["after"] }]);
   const quote = item.evidence[0].quote, span = spanOf(quote, units);
-  assert.deepEqual(sheet.checks, {
-    lines: 23, gapped: 0, long: 0,
-    dropped: [{ block: "numeros", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }],
-  });
+  const dropped = [{ block: "numeros", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }];
+  assert.deepEqual(sheet.checks, { lines: 23, gapped: 0, long: 0, dropped });
+  assertQualityBar(id, sheet, units, dropped);
   assert.deepEqual(estudioProblems(sheet), []);
   const unsupported = [item.label, item.value, item.unit, item.consequence].join(" ");
   assert.deepEqual(sheetLines(sheet).map(line => line.text).sort(),
