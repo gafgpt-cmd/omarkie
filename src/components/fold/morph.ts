@@ -273,10 +273,15 @@ export class FoldEngine {
 
   private near() {
     const box = this.scroller.getBoundingClientRect(), height = box.height;
-    return this.units.filter(unit => {
+    const inBand = (unit: FoldUnitView) => {
       const rect = unit.root.getBoundingClientRect();
       return rect.height > 0 && rect.bottom >= box.top - height / 4 && rect.top <= box.bottom + height / 4;
-    });
+    };
+    if (this.nearUnits.size) {
+      const hit = [...this.nearUnits].filter(inBand);
+      if (hit.length) return hit;
+    }
+    return this.units.filter(inBand);
   }
 
   // The first unit at the viewport top that both layouts show; its top stays put across a commit.
