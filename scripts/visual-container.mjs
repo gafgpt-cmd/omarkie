@@ -47,17 +47,22 @@ async function main() {
   assert.equal(process.arch, "x64", "The canonical visual baseline uses linux/amd64");
   assert.equal(process.versions.node, runtime.nodeVersion, "Use the canonical visual runtime's pinned Node version");
   const complete = args[0] === "--bench";
+  const referencePath = path.join(root, "tests/visual-baselines/capture.json");
+  const references = existsSync(referencePath);
+  const skipNotice = "visual gate skipped: no approved references (tests/visual-baselines/approval.json pending captain approval)";
   if (complete) {
     assert.equal(args.length, 1, "The complete bench does not accept Playwright options");
     assert.notEqual(process.env.OMARKIE_VISUAL_UPDATE, "1", "Reference capture is not a complete bench pass");
     assert.notEqual(process.env.OMARKIE_VISUAL_PROOF_ONLY, "1", "Measurement-only mode is not a complete bench pass");
-    const reference = JSON.parse(readFileSync(path.join(root, "tests/visual-baselines/capture.json"), "utf8"));
-    assert(Number.isSafeInteger(reference.epoch) && reference.epoch > 0, "Capture approved visual references before running the complete bench");
-    process.env.SOURCE_DATE_EPOCH ??= String(reference.epoch);
+    if (references) {
+      const reference = JSON.parse(readFileSync(referencePath, "utf8"));
+      assert(Number.isSafeInteger(reference.epoch) && reference.epoch > 0, "Capture approved visual references before running the complete bench");
+      process.env.SOURCE_DATE_EPOCH ??= String(reference.epoch);
+    } else console.error(skipNotice);
   }
   if (process.env.OMARKIE_VISUAL_CANONICAL_IMAGE === runtime.image) {
     if (complete) {
-      for (const gate of ["verify", "test:coverage", "test:mutation", "test:visual", "test:regressions", "test:flakes"]) {
+      for (const gate of ["verify", "test:coverage", "test:mutation", ...(references ? ["test:visual"] : []), "test:regressions", "test:flakes"]) {
         const code = await run("npm", ["run", gate]);
         if (code !== 0) return code;
       }

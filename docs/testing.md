@@ -40,7 +40,7 @@
 - `npm run test:properties`: deterministic fast-check properties.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
-- `npm run test:mutation`: incremental Stryker PR scan; advisory on PRs, full scan weekly.
+- `npm run test:mutation`: incremental Stryker PR scan, blocks PRs; full scan weekly.
 - `npm run test:mutation:full`: complete core mutation run; also scheduled weekly.
 - `npm run test:mutation:micro`: small mutation check while developing.
 - Shared survivors need an exact source fingerprint and an equivalence rationale.
@@ -60,7 +60,7 @@
 
 ## CI
 
-- Required PR jobs cover the existing battery, strict static checks, coverage, regression proof and repeat runs. Mutation runs on PRs but does not block.
+- Required PR jobs cover the existing battery, strict static checks, coverage, regression proof and repeat runs. Mutation runs on PRs and blocks. Visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`).
 - Visual shards run on every PR but stay out of the required `checks` verdict until references are approved.
 - Bench jobs use the same runner route as the other CI jobs (`CI_ROUTE_M`).
 - Full mutation runs weekly and by manual dispatch.
