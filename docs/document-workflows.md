@@ -157,9 +157,9 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Topic `◌`: a section you never opened. Read = 1 s on screen at Key or wider, in the fold or the editor.
     - Ranked at render. Never in `fold.json`, the fold cache key, pins, exports or the note.
 - **Explode the note** (`X`, or the button beside Fold view in the Learning rail and chips): pulls the page apart into its parts in one column, opening at the part in view. Read-only.
-  - Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. Choice remembered.
-  - The camera snaps to one thing at a time at its own zoom: text at reading size, pictures and tables fitted, marks framed large. No free pan or zoom. A thing taller than the view reads in pages.
-  - Keys: arrows step (each part, then its artefacts; tall things page by page), wheel, `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part or section to frame it. `Tab` cycles the bar buttons.
+  - Visible highlights and Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. Choice remembered.
+  - Camera snaps to one item at its own zoom (no free pan or zoom): pictures fit; text, tables and cards keep at least reading size and read in pages when taller than the view; highlights and ink frame large.
+  - Keys: arrows step (each part, then its artefacts; tall text/tables page by page), wheel, `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part, artefact or section to frame it. `Tab` cycles only the bar buttons.
   - `Esc` or `Enter` returns to the page at the framed line.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
