@@ -66,10 +66,6 @@ try {
   const saved = await journal();
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));
-  // An older app already rated the last card 5 on the SM-2 deck: the one queue keeps that answer as an FSRS review.
-  const legacy = { id: "legacy-answer", type: "answer", cardId: saved.at(-1).id, rating: 5, document: "facts.md", at: new Date(Date.now() - 60_000).toISOString() };
-  await appendFile(path.join(sidecar, "store.jsonl"), JSON.stringify({ v: 1, entry: legacy }) + "\n");
-
   // Quick review: every saved card with its answer, keyboard-walkable, nothing written.
   const quick = cards.getByRole("button", { name: "Quick review", exact: true });
   await quick.click();
@@ -83,6 +79,10 @@ try {
   await quick.click();
   await expect(quickItems).toHaveCount(0);
   assert.deepEqual(await journal(), saved);
+
+  // An older app already rated the last card 5 on the SM-2 deck: the one queue keeps that answer as an FSRS review.
+  const legacy = { id: "legacy-answer", type: "answer", cardId: saved.at(-1).id, rating: 5, document: "facts.md", at: new Date(Date.now() - 60_000).toISOString() };
+  await appendFile(path.join(sidecar, "store.jsonl"), JSON.stringify({ v: 1, entry: legacy }) + "\n");
 
   // Q8: an open Repaso popover gives way to Test me. Q4: the page under the card neither keeps the selection nor shows the answer.
   const repaso = page.locator("aside.srs-panel");
