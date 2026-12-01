@@ -211,6 +211,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
 - Edit the questions and answers. Save only the selected cards.
 - For a single card, select text in Learning mode and choose **Make it a card**. Opening the composer saves nothing.
+- **Capture** (selection actions): one object is the highlight, a Study card (question front, selected text back) and an FSRS review item. No copy. Deleting the highlight suspends its review. Captures do not count toward the 10-card limit.
 - One review queue: study cards join the FSRS queue that Repaso, the cockpit and Estudio cards use. Same due counts everywhere.
 - **Test me** starts that queue: due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Grade `1`–`4` (Again, Hard, Good, Easy); the status line shows when that card returns. A Repaso popover closes when Test me starts.
 - **Again** repeats the card in the session.
