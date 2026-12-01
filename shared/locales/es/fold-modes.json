@@ -1,0 +1,17 @@
+{
+  "Unfold these passages · Enter": "Desplegar estos pasajes · Enter",
+  "~{{n}} ¶ folded": "~{{n}} ¶ plegados",
+  "Nothing lies between these passages": "No hay nada entre estos pasajes",
+  "Passage picked · pick another with R or Shift+click to fold what lies between · Esc cancels": "Pasaje elegido · elige otro con R o Mayús+clic para plegar lo que hay entre ambos · Esc cancela",
+  "Keep passages with": "Conservar pasajes con",
+  "Search this note": "Buscar en esta nota",
+  "{{n}} passages with hits": "{{n}} pasajes con coincidencias",
+  "No hits": "Sin coincidencias",
+  "Type to keep only the passages with hits": "Escribe para conservar solo los pasajes con coincidencias",
+  "{{n}} marked passages": "{{n}} pasajes marcados",
+  "No marked passages": "No hay pasajes marcados",
+  "Keep only marked passages · M": "Conservar solo los pasajes marcados · M",
+  "Marks": "Marcas",
+  "Keep only search hits · /": "Conservar solo las coincidencias · /",
+  "Hits": "Coincidencias"
+}

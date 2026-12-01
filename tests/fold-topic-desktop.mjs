@@ -248,6 +248,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(fold(page, t)).toBeHidden();
   await openFold(page, t);
+  await expect.poll(async () => (await focused(page)).anchor).toBe(anchors[0]);
   await stop(page, "5", "topic");
   await shots(app, page, t, "en");
 

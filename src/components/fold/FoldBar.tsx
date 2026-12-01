@@ -5,9 +5,9 @@ import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
-// Five local stops, then Estudio, the lecture player, Corte, Cómo creció, and Nueva edición.
-// With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
-export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, patient, children }: {
+// Five local stops, then Estudio, the lecture player, the Marks and Hits modes, Corte, Cómo creció, and Nueva edición.
+// With marks on the note, each stop also says how many of them it shows. The growth scrubber or fold-mode row takes the hint's row.
+export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, patient, modes, children }: {
   index: number;
   percents: number[];
   // A stop that shows the same as the one before it: hidden, and the slider steps over it.
@@ -31,6 +31,8 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   player?: ReactNode;
   recall?: ReactNode;
   patient?: ReactNode;
+  // Fold modes that keep only some passages (marked ones, search hits), beside the stops.
+  modes?: ReactNode;
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
@@ -93,6 +95,7 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
       </div>
       <span className="fold-gap" aria-hidden="true" />
       {player && <>{player}<span className="fold-gap" aria-hidden="true" /></>}
+      {modes && <>{modes}<span className="fold-gap" aria-hidden="true" /></>}
       <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
       </button>
