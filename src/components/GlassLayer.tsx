@@ -460,6 +460,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [ocrReady, setOcrReady] = useState(false);
   const [ocrMode, setOcrMode] = useState(false);
   const [scrub, setScrub] = useState<ScrubView | null>(null);
+  // The slider's requested stop while a long history replays it in the service; the next step starts from here.
+  const [scrubAim, setScrubAim] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const scrubSession = useRef<ScrubSession | null>(null);
   const scrubRequest = useRef(0);
@@ -658,7 +660,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const rect = rectOf(line);
       if (!rect) { places[card.id] = { status: "orphan" }; continue; }
       const spot = pillPlacement(rect, frame);
-      let x = spot.width === 24 ? spot.x : insideSurface(spot.x + card.x, spot.width, frame.width), y = spot.y + card.y;
+      const x = spot.width === 24 ? spot.x : insideSurface(spot.x + card.x, spot.width, frame.width);
+      let y = spot.y + card.y;
       while (pillSpots.some(other => Math.abs(other.x - x) < spot.width + 8 && y < other.y + 28 && other.y < y + 28)) y += 28;
       pillSpots.push({ x, y });
       places[card.id] = { status: "resolved", x, y, width: spot.width, height: 0 };
@@ -2306,6 +2309,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // Time scrub: the journal's HLC order replayed as glass states, read-only until "return to now".
   const showScrub = useCallback((session: ScrubSession, index: number, magnets: readonly GlassMagnet[]) => {
     const counts = applyMagnets(magnets);
+    setScrubAim(null);
     setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
   }, [applyMagnets]);
 
@@ -2336,10 +2340,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const mine = ++scrubRequest.current;
     const magnets = session.previews?.[index];
     if (magnets) { showScrub(session, index, magnets); return; }
+    setScrubAim(index);
     void glassCall({ note: session.note, action: "scrub", at: session.points[index].at }).then(value => {
       if (mine === scrubRequest.current) showScrub(session, index, value.magnets ?? []);
     }, error => {
-      if (mine === scrubRequest.current) setNotice(message(error));
+      if (mine === scrubRequest.current) { setScrubAim(null); setNotice(message(error)); }
     });
   }, [glassCall, showScrub]);
 
@@ -2542,6 +2547,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const onAction = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (detail?.action === "lift") void liftUp(detail);
+      // Comment replaces an open Change panel: two dialogs would split Escape and block the element walk.
+      if (detail?.action === "comment") setSwapTarget(undefined);
       if (detail?.action === "change") {
         if (!documentSaved) { setNotice("Save the note before changing an element."); return; }
         setSwapTarget({ id: detail.id, kind: detail.kind, line: detail.line });
@@ -3402,7 +3409,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {scrub && createPortal(<div className="glass-scrub" ref={scrubBox} tabIndex={-1} role="dialog" aria-label={t("Time scrub")} data-glass-scrub>
       <History size={15} aria-hidden="true" />
       <span data-glass-scrub-count>{t("{{marks}} marks · {{bubbles}} bubbles", { marks: scrub.marks, bubbles: scrub.bubbles })}</span>
-      <input type="range" min={0} max={scrub.points.length - 1} value={scrub.index} aria-label={t("Glass history")}
+      <input type="range" min={0} max={scrub.points.length - 1} value={scrubAim ?? scrub.index} aria-label={t("Glass history")}
         data-glass-scrub-range onChange={event => { setPlaying(false); scrubTo(Number(event.target.value)); }} />
       <output data-glass-scrub-at={`${scrub.index + 1}/${scrub.points.length}`}>{new Date(scrub.at).toLocaleTimeString()}</output>
       <button type="button" data-glass-scrub-play aria-pressed={playing} disabled={scrub.index >= scrub.points.length - 1}

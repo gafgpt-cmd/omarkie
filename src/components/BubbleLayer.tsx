@@ -65,7 +65,7 @@ function Anchored({ node, bound, placement, gap, along = 0, children }: { node: 
     const floating = box.current;
     if (!floating || !node.isConnected) return;
     const update = () => {
-      void computePosition(node, floating, { placement, strategy: "absolute", middleware: [offset({ mainAxis: gap, crossAxis: along }), flip({ padding: 8 }), shift({ padding: 8 })] })
+      void computePosition(node, floating, { placement, strategy: "absolute", middleware: [offset({ mainAxis: gap, crossAxis: along }), flip({ padding: 8, fallbackStrategy: "initialPlacement" }), shift({ padding: 8 })] })
         .then(({ x, y }) => {
           if (!floating.isConnected) return;
           // Clipping ancestors can be wider than the window (narrow layouts), so clamp to the visible edge;

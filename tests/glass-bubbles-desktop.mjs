@@ -125,7 +125,7 @@ try {
     return bounds;
   }
   async function closeBubble() {
-    if (await panel.count()) await page.locator(".bubble-close").click();
+    if (await panel.count()) await panel.getByRole("button", { name: "Close comment", exact: true }).click();
     await expect(panel).toHaveCount(0);
   }
 
