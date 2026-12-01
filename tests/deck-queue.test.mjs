@@ -9,7 +9,7 @@ import { deckSnapshot } from "../electron/reading-store.mjs";
 import { deckMagnet, deckSource } from "../shared/deck-magnet.mjs";
 import { deckQueueRecords } from "../shared/deck-queue.mjs";
 import { compareCourseCards, courseFsrsCards, courseReadingCards, mergeCourseCards } from "../shared/fold-course.mjs";
-import { cardId, cockpitCards, dueStudyCards, parseStudyText, scheduleOf, studySummary } from "../shared/srs-core.mjs";
+import { cardId, cockpitCards, dueStudyCards, noteRecall, parseStudyText, scheduleOf, studySummary } from "../shared/srs-core.mjs";
 
 // Real-shaped SM-2 deck history, as the reading store keeps it: cards per note, answers 0-5 per rating,
 // a card drilled again in the same session, one card never answered, one answered card in a second note.
@@ -78,24 +78,43 @@ test("a later answer, a renamed note, a trashed and restored note, and a rescue 
   assert.deepEqual(run([...deck, ...history, late]).map(record => [record.op, record.rating]), [["review", "easy"]]);
   assert.deepEqual(run([...deck, ...history, late]), []);
 
-  // Renamed: the reading store moves the card, the note gets a new path (and here a new id): no second twin.
   const moved = deck.map(card => card.document === "Airway.md" ? { ...card, document: "Anaesthesia/Airway.md" } : card);
   const movedHistory = [...history, late].map(entry => entry.document === "Airway.md" ? { ...entry, document: "Anaesthesia/Airway.md" } : entry);
-  assert.deepEqual(run([...moved, ...movedHistory], document => ({ ...notes, "Anaesthesia/Airway.md": "n-airway-2" })[document] ?? null), []);
+  const movedNotes = { ...notes, "Anaesthesia/Airway.md": "n-airway-2" };
+  const movedId = cardId("n-airway", deckMagnet(deck[3].id));
+  const renamed = run([...moved, ...movedHistory], document => movedNotes[document] ?? null);
+  assert.deepEqual(renamed.map(record => [record.op, record.id, record.noteId, record.note]), [["card", movedId, "n-airway-2", "Anaesthesia/Airway.md"]]);
+  assert.deepEqual(run([...moved, ...movedHistory], document => movedNotes[document] ?? null), []);
+  const afterMove = parseStudyText(text);
+  assert.equal(afterMove.cards.size, deck.length);
+  assert.equal(noteRecall(afterMove, "n-airway-2").length, 1);
+  assert.equal(courseFsrsCards(afterMove, new Set(["Anaesthesia/Airway.md"]), id => id === "n-airway-2" ? "Anaesthesia/Airway.md" : undefined).length, 1);
 
   // Trashed: the card leaves the queue; restored: it comes back with its history.
-  const trashed = run([...deck.slice(0, 3), ...history, late]);
+  const trashed = run([...moved.slice(0, 3), ...movedHistory], document => movedNotes[document] ?? null);
   assert.deepEqual(trashed.map(record => [record.op, record.suspended, record.by]), [["card-suspension", true, "deck"]]);
   assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 3);
-  assert.deepEqual(run([...deck, ...history, late]).map(record => [record.op, record.suspended]), [["card-suspension", false]]);
+  assert.deepEqual(run([...moved, ...movedHistory], document => movedNotes[document] ?? null).map(record => [record.op, record.suspended]), [["card-suspension", false]]);
   assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 4);
 
-  // An edited deck card updates its twin; a rescued twin keeps the rescued text.
-  const edited = deck.map(card => card === deck[1] ? { ...card, back: "Morphine-6-glucuronide" } : card);
-  assert.deepEqual(run([...edited, ...history, late]).map(record => [record.op, record.back]), [["card", "Morphine-6-glucuronide"]]);
+  // An edited deck card updates its twin; a rescued twin keeps the rescued text even across a rename.
+  const edited = moved.map(card => card.id === deck[1].id ? { ...card, back: "Morphine-6-glucuronide" } : card);
+  assert.deepEqual(run([...edited, ...movedHistory], document => movedNotes[document] ?? null).map(record => [record.op, record.back]), [["card", "Morphine-6-glucuronide"]]);
   const twin = parseStudyText(text).cards.get(cardId("n-opioids", deckMagnet(deck[1].id)));
   assert.equal(twin.back, "Morphine-6-glucuronide");
   assert.equal(parseStudyText(text).reviews.filter(review => review.id === twin.id).length, 2, "history kept through the edit");
+
+  const splitTwin = parseStudyText(text).cards.get(movedId);
+  text += journal([{
+    op: "rescue", id: splitTwin.id, before: { front: splitTwin.front, back: splitTwin.back, rescueLapses: 0 }, lapses: 3,
+    cards: [{ ...splitTwin, op: "card", front: "Rescued front", back: "Rescued back" }],
+  }]);
+  const renamedAgain = edited.map(card => card.id === deck[3].id ? { ...card, document: "ICU/Airway.md", back: "Ignored deck edit" } : card);
+  const movedAgainNotes = { ...movedNotes, "ICU/Airway.md": "n-airway-3" };
+  assert.deepEqual(run([...renamedAgain, ...movedHistory], document => movedAgainNotes[document] ?? null)
+    .map(record => [record.op, record.noteId, record.note, record.front, record.back]),
+    [["card", "n-airway-3", "ICU/Airway.md", "Rescued front", "Rescued back"]]);
+  assert.deepEqual(run([...renamedAgain, ...movedHistory], document => movedAgainNotes[document] ?? null), []);
 });
 
 test("an oversized deck card keeps its place and history in the queue with clamped text", () => {
@@ -181,4 +200,62 @@ test("a vault without deck cards gets no study store", async t => {
   t.after(() => service.close());
   assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
   assert.equal(service.initialized, false);
+});
+
+test("leech-rescue split cards from a deck twin stay active across deck sync", async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-"))), folder = path.join(root, "vault");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(folder, ".omarkie"), { recursive: true });
+  await writeFile(path.join(folder, "Airway.md"), "# Airway\n\nTwo signs.\n");
+  const splitDeckCard = { type: "card", id: "split-card-1", document: "Airway.md", front: "Two signs?", back: "Alpha; Beta", at: "2026-09-01T08:00:00.000Z" };
+  await writeFile(path.join(folder, ".omarkie/store.jsonl"), JSON.stringify({ v: 1, entry: splitDeckCard }) + "\n");
+  let now = Date.parse("2026-09-01T09:00:00Z");
+  const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture", now: () => now }).open({ passive: true });
+  t.after(() => service.close());
+
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 1, reviews: 0 });
+  const originalId = (await service.request({ action: "srs-due" })).due[0].id;
+  for (let lapse = 0; lapse < 3; lapse++) for (const grade of ["easy", "again"]) {
+    now += 30 * 86_400_000;
+    await service.request({ action: "srs-review", id: originalId, grade });
+  }
+  const proposal = await service.request({ action: "srs-rescue", id: originalId });
+  assert.ok(proposal.proposals.some(item => item.kind === "split"));
+  const rescued = await service.request({ action: "srs-rescue", id: originalId, kind: "split", confirmed: true, version: proposal.version, expectedVault: folder });
+  assert.equal(rescued.cards.length, 2);
+  const splitChild = rescued.cards.find(card => card.id !== originalId);
+  assert.ok(splitChild.magnet.startsWith("rescue-"));
+
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
+  const study = await service.readStudy();
+  assert.equal(study.cards.get(splitChild.id).suspended ?? false, false);
+  now += 86_400_000;
+  const due = await service.request({ action: "srs-due" });
+  assert.equal(due.total, 2);
+  assert.equal(due.count, 2);
+  assert.ok(due.due.some(card => card.id === splitChild.id));
+  assert.equal(cockpitCards(study, now).due.length, due.count);
+});
+
+test("NFD document paths in the reading store migrate cleanly against NFC vault files", async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-"))), folder = path.join(root, "vault");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const nfc = "Caf\u00e9.md", nfd = nfc.normalize("NFD");
+  assert.notEqual(nfc, nfd);
+  await mkdir(path.join(folder, ".omarkie"), { recursive: true });
+  await writeFile(path.join(folder, nfc), "# Café\n\nEspresso dose.\n");
+  const nfdCard = { type: "card", id: "nfd-card-1", document: nfd, front: "Dose?", back: "18 g", at: "2026-09-01T08:00:00.000Z" };
+  const nfdAnswer = { type: "answer", id: "nfd-ans-1", cardId: nfdCard.id, document: nfd, rating: 4, at: "2026-09-02T08:00:00.000Z" };
+  await writeFile(path.join(folder, ".omarkie/store.jsonl"), [nfdCard, nfdAnswer].map(entry => JSON.stringify({ v: 1, entry }) + "\n").join(""));
+  const now = Date.parse("2026-12-01T09:00:00Z");
+  const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture", now: () => now }).open({ passive: true });
+  t.after(() => service.close());
+
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 1, reviews: 1 });
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
+  const due = await service.request({ action: "srs-due" });
+  assert.equal(due.total, 1);
+  assert.equal(due.count, 1);
+  assert.equal(due.due[0].note.normalize("NFC"), nfc);
+  assert.equal((await service.request({ action: "srs-note", note: nfc })).cards.length, 1);
 });

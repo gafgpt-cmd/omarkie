@@ -106,13 +106,19 @@ export default function Flashcards({ id, content, panel, close }: {
   }
 
   async function saveCards() {
-    for (const draft of selected) {
-      const { id: cardId, type, anchor } = draft;
-      const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim() } });
-      setEntries(items => [...(items ?? []), entry]);
-      setDrafts(items => items?.filter(item => item.id !== draft.id) ?? null);
+    let saved = false;
+    try {
+      for (const draft of selected) {
+        const { id: cardId, type, anchor } = draft;
+        const entry = await store(id, { action: "put", item: { id: cardId, type, anchor, front: draft.front.trim(), back: draft.back.trim() } });
+        saved = true;
+        setEntries(items => [...(items ?? []), entry]);
+        setDrafts(items => items?.filter(item => item.id !== draft.id) ?? null);
+      }
+      setDrafts(null);
+    } finally {
+      if (saved) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
     }
-    setDrafts(null);
   }
 
   async function review() {

@@ -207,10 +207,11 @@ async function fileOperationNow(operation) {
     if (!await prepareOperation("prepare", { removedPath: operation.action === "trash" ? operation.path : undefined })) throw new Error(t("文件操作已取消。"));
     const execute = move => workspace.execute(operation, store, file => shell.trashItem(file), move);
     const folder = operation.action === "undo" ? workspace.undo?.folder : store.folder;
-    const change = ["rename", "move", "undo", "trash"].includes(operation.action)
+    const movedDeck = ["rename", "move", "undo", "trash"].includes(operation.action);
+    const change = movedDeck
       ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
-    markDeck();
+    if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally { await prepareOperation("release", {}); }
 }
@@ -270,20 +271,32 @@ function announceGlass(request, result, folder) {
 }
 
 // One review queue: study-deck cards and their answers join the vault's FSRS queue before a study read.
-let deckQueue = { service: null, dirty: true, run: Promise.resolve() };
+let deckQueue = { service: null, dirty: true, signature: null, run: Promise.resolve() };
 const deckReads = /^(?:srs-|study-cards$)/;
-function markDeck() { deckQueue.dirty = true; }
+function deckSignature(root) {
+  return stat(path.join(root, ".omarkie", "store.jsonl"), { bigint: true })
+    .then(info => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`, error => error.code === "ENOENT" ? "" : null);
+}
+function markDeck() {
+  deckQueue.dirty = true;
+  if (window && !window.isDestroyed()) window.webContents.send("glass:changed", { action: "srs-card" });
+}
 function syncDeck() {
   const { service, root } = glassRuntime;
   if (!service || !root) return Promise.resolve();
-  if (deckQueue.service !== service) deckQueue = { service, dirty: true, run: deckQueue.run };
-  if (!deckQueue.dirty) return deckQueue.run;
+  if (deckQueue.service !== service) deckQueue = { service, dirty: true, signature: null, run: deckQueue.run };
   const state = deckQueue;
-  state.dirty = false;
   state.run = state.run.then(async () => {
+    if (glassRuntime.service !== service) return;
+    const signature = await deckSignature(root);
+    if (!state.dirty && signature !== null && signature === state.signature) return;
+    state.dirty = false;
     const [{ deckSnapshot }, { syncDeckQueue }] = await Promise.all([import("./reading-store.mjs"), import("./deck-queue.mjs")]);
-    if (glassRuntime.service === service) await syncDeckQueue(service, await deckSnapshot(root));
-  }).catch(error => { state.dirty = true; debugLog("deck-queue", error.message); });
+    if (glassRuntime.service !== service) return;
+    await syncDeckQueue(service, await deckSnapshot(root));
+    const after = await deckSignature(root);
+    state.signature = after === signature ? signature : null;
+  }).catch(error => { state.dirty = true; state.signature = null; debugLog("deck-queue", error.message); });
   return state.run;
 }
 

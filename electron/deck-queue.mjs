@@ -8,7 +8,8 @@ export async function syncDeckQueue(service, entries) {
   // The app opens a vault without making its store; the first deck card to keep makes it.
   if (!service.initialized) await service.initialize();
   if (service.readOnly) return { cards: 0, reviews: 0 };
-  const rev = () => service.clock.next(), known = document => service.notesByPath.get(document)?.id ?? null;
+  const rev = () => service.clock.next(),
+    known = document => (service.notesByPath.get(document) ?? service.notesByPath.get(document.normalize("NFC")))?.id ?? null;
   let study = await service.readStudy(), plan = deckQueueRecords(entries, study, known, rev);
   if (plan.missing.length) {
     for (const document of plan.missing) await service.identify(document).catch(() => null);

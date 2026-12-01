@@ -63,6 +63,7 @@ try {
   await cards.getByRole("checkbox", { name: "Card 6", exact: true }).uncheck();
   await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
   await expect(cards).toContainText("Cards in this note: 6 / 10");
+  await expect(page.locator("[data-srs-open]:visible")).toHaveAttribute("data-srs-count", "6");
   const saved = await journal();
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));

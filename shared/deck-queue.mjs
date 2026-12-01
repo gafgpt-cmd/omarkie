@@ -28,7 +28,7 @@ export function deckQueueRecords(entries, study, noteIdOf, rev) {
   }
   // A twin is found by its magnet too, so a renamed note keeps its one twin.
   const twins = new Map();
-  for (const card of study.cards.values()) if (card.source === deckSource) {
+  for (const card of study.cards.values()) if (card.source === deckSource && card.magnet.startsWith("deck-")) {
     const list = twins.get(card.magnet);
     if (list) list.push(card); else twins.set(card.magnet, [card]);
   }
@@ -42,13 +42,16 @@ export function deckQueueRecords(entries, study, noteIdOf, rev) {
     const history = (answers.get(JSON.stringify([entry.document, entry.id])) ?? []).sort((left, right) => left.at.localeCompare(right.at));
     const target = twin?.id ?? id;
     kept.add(target);
+    const note = entry.document.slice(0, srsDefaults.noteLimit);
     if (!twin) {
       const created = [entry.at, history[0]?.at].filter(Boolean).sort()[0];
-      records.push({ op: "card", id: target, noteId, note: entry.document, magnet, front: entry.front, back: entry.back, source: deckSource, created });
+      records.push({ op: "card", id: target, noteId, note, magnet, front: entry.front, back: entry.back, source: deckSource, created });
     } else {
       // A rescued twin keeps the text the reader chose in review.
-      if (!twin.preRescue && (twin.front !== entry.front || twin.back !== entry.back))
-        records.push({ op: "card", id: twin.id, noteId: twin.noteId, note: twin.note, magnet: twin.magnet, front: entry.front, back: entry.back, source: deckSource, created: twin.created, rev: rev() });
+      const nextNoteId = noteId || twin.noteId;
+      const front = twin.preRescue ? twin.front : entry.front, back = twin.preRescue ? twin.back : entry.back;
+      if (twin.noteId !== nextNoteId || twin.note !== note || twin.front !== front || twin.back !== back)
+        records.push({ op: "card", id: twin.id, noteId: nextNoteId, note, magnet: twin.magnet, front, back, source: deckSource, created: twin.created, rev: rev() });
       if (twin.suspended && twin.suspendedBy === "deck") records.push({ op: "card-suspension", id: twin.id, suspended: false, rev: rev() });
     }
     for (const answer of history) {
