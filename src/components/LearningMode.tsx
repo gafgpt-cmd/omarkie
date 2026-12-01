@@ -66,9 +66,8 @@ const defaultSheets: Sheet[] = [
 const Understanding = memo(function Understanding({ paragraphs, confidence, busy, rate, hidden }: {
   paragraphs: ReadingBlock[]; hidden: boolean; confidence: ReadonlyMap<number, Confidence>; busy: boolean; rate: RefObject<(block: ReadingBlock, level: ConfidenceLevel) => void>;
 }) {
-  const rated = paragraphs.filter(block => (confidence.get(block.line)?.level ?? 0) > 0).length;
   return <details className="study-confidence" aria-label={t("Understanding")} hidden={hidden}>
-    <summary><strong>{t("Understanding")}</strong><small>{rated}/{paragraphs.length}</small></summary>
+    <summary><strong>{t("Understanding")}</strong></summary>
     <div className="study-confidence-dots">{paragraphs.map(block => {
       const level = confidence.get(block.line)?.level ?? 0;
       const label = t("Paragraph {{line}}: {{level}}", { line: block.line, level: t(levels[level]) });
@@ -779,7 +778,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} onClick={event => {
         if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
         setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
-      }}><span className="study-swatch" />{t(sheet.name)}<small aria-hidden="true" data-empty={count === 0 || undefined}>{count}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
+      }}><span className="study-swatch" />{t(sheet.name)}<small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
   });
   const peekButton = <button type="button" aria-pressed={peek} title={t("Hold to peek at the page")} onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setPeek(true); }}
     onPointerUp={() => setPeek(false)} onLostPointerCapture={() => setPeek(false)}
