@@ -523,6 +523,7 @@ export class RichEditor {
       if (current && desired[i].parentNode === this.root && holds(desired[i])) { current.remove(); i--; continue; }
       this.root.insertBefore(desired[i], current || null);
     }
+    for (const box of this.root.querySelectorAll<HTMLInputElement>("input[data-task]")) box.disabled = this.readOnly;
     if (this.codeLineNumbers) for (const body of this.root.querySelectorAll<HTMLElement>(".md-fence:not(.fence-editing)>.fence-body")) {
       const code = body.querySelector("code"), text = code?.textContent || "";
       if (!code) continue;
@@ -1237,6 +1238,7 @@ export class RichEditor {
       box = target.closest<HTMLInputElement>("input[data-task]");
     if (box) {
       event.preventDefault();
+      if (this.readOnly) return;
       const block = this.model.node(box.closest<HTMLElement>("[data-cid]")?.dataset.cid || "");
       if (!block) return;
       const from = block.from + Number(box.dataset.task);
@@ -1274,7 +1276,9 @@ export class RichEditor {
         if (definition) this.jump(definition.line);
       } else if (event.metaKey || event.ctrlKey) {
         if (address.startsWith("#")) {
-          const id = decodeURIComponent(address.slice(1)), heading = (this.model.environment.headings as { id: string; line: number }[])?.find(item => item.id === id);
+          let id = address.slice(1);
+          try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+          const heading = (this.model.environment.headings as { id: string; line: number }[])?.find(item => item.id === id);
           if (heading) this.jump(heading.line);
         } else this.callbacks.link(address);
       }

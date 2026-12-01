@@ -3,7 +3,7 @@
 Boards are optional Excalidraw diagrams. The add-on is **off by default**; enable **Boards (Excalidraw)** in Preferences. The Excalidraw module is lazy-loaded, so a vault that never opens a board pays no renderer cost.
 
 - A board is one `kind: "board"` magnet on the Media layer.
-- Its scene lives at `.omarkie/assets/boards/<magnet>.excalidraw.json`.
+- Its scene lives at `assets/boards/<magnet>.excalidraw.json` in the active [glass store](glass-storage.md#modes) (`.omarkie/` inside writable vaults).
 - Only `elements`, view settings and embedded `data:` files are stored. Collaborator maps, callbacks and external URLs are stripped.
 - Draw, then the scene saves after a short pause; continuous drawing saves at most every 700 ms. Closing the board flushes a pending save.
 - A corrupt scene opens blank, keeps the damaged file beside it as `.corrupt-<time>`, and does not overwrite it until the next save.

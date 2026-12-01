@@ -56,6 +56,10 @@ export default function Flashcards({ id, content, panel, close }: {
 
   useEffect(() => {
     let current = true;
+    setSession(null);
+    setQuick(false);
+    setDrafts(null);
+    setError("");
     if (!store) { setEntries([]); setLoading(false); return; }
     void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
       if (!current) return;

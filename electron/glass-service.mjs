@@ -380,6 +380,7 @@ export class GlassService {
 
   async scanJournals() {
     await this.absorbConflictCopies();
+    this.journals.clear();
     const names = await readdir(path.join(this.storeDir, "glass")).catch(() => []);
     for (const name of names) {
       const match = journalPattern.exec(name);
@@ -604,6 +605,7 @@ export class GlassService {
 
   async appendText(file, text) {
     this.assertWritable();
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const line = text.endsWith("\n") ? text : `${text}\n`;
     await this.enqueueWrite(file, line);
     return line;
@@ -688,6 +690,7 @@ export class GlassService {
 
   async appendRecord(file, record) {
     this.assertWritable();
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const line = Array.isArray(record) ? record.map(recordLine).join("") : recordLine(record);
     this.remember(file, line);
     await this.enqueueWrite(file, line);
@@ -792,11 +795,13 @@ export class GlassService {
 
   async writeLine(file, line, queue = true) {
     this.assertWritable();
-    const existing = await info(file);
-    if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error("Glass journal is not a plain file.");
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const bytes = Buffer.from(line, "utf8");
     let handle, before = null, writing = false;
     try {
+      const existing = await info(file);
+      if (existing && (!existing.isFile() || existing.isSymbolicLink()))
+        throw Object.assign(new Error("Glass journal is not a plain file."), { code: "GLASS_NOT_PLAIN_FILE" });
       await this.repairTail(file);
       const known = this.sizes.get(file);
       // The journal changed size while it was being probed: appending now would land after a tail
@@ -822,6 +827,7 @@ export class GlassService {
       if (this.error) this.clearError();
       return true;
     } catch (error) {
+      if (error?.code === "GLASS_NOT_PLAIN_FILE") throw error;
       if (writing && before !== null) await this.rollback(file, before);
       if (queue) this.pending.push({ file, line });
       this.fail(error);
@@ -901,6 +907,12 @@ export class GlassService {
     await this.flushPending();
     this.cache.clear();
     this.memory.clear();
+    for (const entry of this.pending) {
+      const entries = this.memory.get(entry.file) ?? [];
+      entries.push(entry.line);
+      this.memory.set(entry.file, entries);
+    }
+    this.sizes.clear();
     this.listing.clear();
     await this.loadNotes();
     await this.scanJournals();
@@ -1289,7 +1301,8 @@ export class GlassService {
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
       front: existing?.front && !front ? existing.front : front, back: existing && !front ? existing.back : back,
       source: typeof request.source === "string" ? request.source.slice(0, srsDefaults.sourceLimit) : existing?.source ?? "label",
-      created: existing?.created ?? new Date(this.now()).toISOString() };
+      created: existing?.created ?? new Date(this.now()).toISOString(),
+      ...(existing ? { rev: this.clock.next() } : {}) };
     await this.appendRecord(this.studyFile(), record);
     const updated = await this.readStudy();
     return { study: updated, card: updated.cards.get(id), created: !existing };
@@ -1415,13 +1428,17 @@ export class GlassService {
 
   async studyState(request) {
     this.assertReady();
-    const note = await this.identify(request.note);
+    const { note: name } = await this.validateNote(request.note);
+    if (!this.initialized && await this.existingStore()) await this.initialize();
+    const note = this.notesByPath.get(name);
+    if (!note) return { note: name, exam: false, labelsHidden: false };
     const study = await this.readStudy();
     return { note: note.path, exam: study.exams.get(note.id) === true, labelsHidden: study.labels.get(note.id) === true };
   }
 
   async studySet(request) {
     this.assertReady();
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     const note = await this.identify(request.note);
     const at = new Date(this.now()).toISOString();
@@ -1450,6 +1467,7 @@ export class GlassService {
 
   async readingSet(request) {
     this.assertReady();
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     const note = await this.identify(request.note);
     const progress = (await this.readStudy()).reading.get(note.id);
@@ -1685,9 +1703,14 @@ export class GlassService {
     const history = await this.mergeHistoryOf(journal);
     const target = request.merge ? history.find(entry => entry.id === request.merge) : history.find(entry => !entry.undone);
     if (!target || target.undone) throw new Error("There is no merge to undo on this note.");
-    const inside = path.relative(this.storeDir, path.resolve(this.storeDir, ...String(target.undo).split("/")));
-    if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Error("The merge undo copy is outside the glass store.");
-    const bytes = await readFile(path.join(this.storeDir, ...target.undo.split("/"))).catch(error => {
+    const undoFile = path.resolve(this.storeDir, ...String(target.undo).split("/"));
+    const inside = path.relative(this.storeDir, undoFile);
+    if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw new Error("The merge undo copy is outside the glass store.");
+    const undoMeta = await info(undoFile);
+    if (!undoMeta) throw new Error("The merge undo copy is missing.");
+    const safeUndo = await plainFileInside(this.storeDir, undoFile);
+    if (!safeUndo) throw new Error("The merge undo copy is outside the glass store.");
+    const bytes = await readFile(safeUndo).catch(error => {
       throw error.code === "ENOENT" ? new Error("The merge undo copy is missing.") : error;
     });
     const currentHash = hashBytes(await readFile(file));
@@ -1763,11 +1786,11 @@ export class GlassService {
     const candidates = [path.resolve(path.dirname(noteFile), clean), path.resolve(settings.root, clean)];
     for (const candidate of candidates) {
       const inside = path.relative(settings.root, candidate);
-      if (inside.startsWith("..") || path.isAbsolute(inside)) continue;
-      const metadata = await info(candidate);
-      if (metadata?.isFile() && !metadata.isSymbolicLink()) return candidate;
+      if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) continue;
+      if (await plainFileInside(settings.root, candidate)) return candidate;
     }
-    return findInVault(settings.root, clean).catch(() => undefined);
+    const found = await findInVault(settings.root, clean).catch(() => undefined);
+    return found ? (await plainFileInside(settings.root, found)) ?? undefined : undefined;
   }
 
   // ---- G22 swap anything: pick, complain, compare, cover or replace, undo ----
@@ -1966,8 +1989,15 @@ export class GlassService {
     }
     if (typeof candidate.vaultPath === "string" && candidate.vaultPath) {
       const clean = candidate.vaultPath.replace(/^\.\//, "");
-      if (clean.startsWith("..") || path.isAbsolute(clean)) throw Object.assign(new Error("That vault picture is outside this vault."), { code: "ELEMENT_NOT_FOUND" });
-      const bytes = await readFile(path.resolve(this.root, ...clean.split("/"))).catch(() => null);
+      const picture = path.resolve(this.root, ...clean.split("/"));
+      const inside = path.relative(this.root, picture);
+      if (clean.startsWith("..") || path.isAbsolute(clean) || !inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside))
+        throw Object.assign(new Error("That vault picture is outside this vault."), { code: "ELEMENT_NOT_FOUND" });
+      const metadata = await info(picture);
+      if (!metadata) return null;
+      const safe = await plainFileInside(this.root, picture);
+      if (!safe) throw Object.assign(new Error("That vault picture is outside this vault."), { code: "ELEMENT_NOT_FOUND" });
+      const bytes = await readFile(safe).catch(() => null);
       return bytes ? { bytes, type: imageTypeOf(bytes) } : null;
     }
     if (typeof candidate.downloadUrl === "string" && /^https?:\/\//i.test(candidate.downloadUrl)) {
@@ -2137,9 +2167,14 @@ export class GlassService {
     if (!record) throw Object.assign(new Error("Nothing to restore on this note."), { code: "ELEMENT_NOT_FOUND" });
     if (record.mode === "replace") {
       if (!record.undo) throw new Error("The undo copy for that swap is missing.");
-      const inside = path.relative(this.storeDir, path.resolve(this.storeDir, ...String(record.undo).split("/")));
-      if (!inside || inside.startsWith("..") || path.isAbsolute(inside)) throw new Error("The undo copy sits outside the glass store.");
-      const bytes = await readFile(path.join(this.storeDir, ...record.undo.split("/"))).catch(error => {
+      const undoFile = path.resolve(this.storeDir, ...String(record.undo).split("/"));
+      const inside = path.relative(this.storeDir, undoFile);
+      if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) throw new Error("The undo copy sits outside the glass store.");
+      const undoMeta = await info(undoFile);
+      if (!undoMeta) throw new Error("The undo copy for that swap is missing.");
+      const safeUndo = await plainFileInside(this.storeDir, undoFile);
+      if (!safeUndo) throw new Error("The undo copy sits outside the glass store.");
+      const bytes = await readFile(safeUndo).catch(error => {
         throw error.code === "ENOENT" ? new Error("The undo copy for that swap is missing.") : error;
       });
       const currentHash = hashBytes(await readFile(file));
@@ -2262,6 +2297,7 @@ export class GlassService {
 
   // One journal line per changed field, so two devices merging journals keep the newest value alone.
   async layer(request) {
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     if (!validGlassLayer(request.layer)) throw new Error("Layer must be one of: ink, notes, media, cards, comments.");
     const patch = layerPatch(request);
@@ -2546,7 +2582,7 @@ export class GlassService {
       const added = await this.add({ note: note.path, magnet: magnetId, fields });
       return { ...added, asset: asset.relative, scene: blankBoard() };
     }
-    const { note: name, magnet } = await this.boardMagnet(replay, request.magnet);
+    const { magnet } = await this.boardMagnet(replay, request.magnet);
     const { absolute, relative: asset } = this.boardAssetPath(magnet.id);
     if (mode === "load") {
       const scene = await this.readBoard(absolute);
@@ -2570,7 +2606,7 @@ export class GlassService {
 
   boardAssetPath(id) {
     const relativePath = `.omarkie/assets/boards/${id}.excalidraw.json`;
-    const absolute = path.join(this.root, ...relativePath.split("/"));
+    const absolute = path.join(this.storeDir, "assets", "boards", `${id}.excalidraw.json`);
     return { relative: relativePath, absolute };
   }
 
@@ -2615,7 +2651,7 @@ export class GlassService {
       return this.sync[input.action](input);
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
-      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth", "ocr",
+      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth",
       "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-state", "study-set",
       "reading-state", "reading-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
@@ -2683,12 +2719,13 @@ export class GlassService {
   }
 }
 
-// The last newline-terminated offset, or null when a read came back empty because the file shrank
-// under the probe. A zero-length read must never make the walk stand still or conclude "0".
+// The last newline-terminated offset, or null when a read came back short/empty because the file
+// shrank under the probe. A short read must never make the walk stand still or zero-extend the file.
 export async function lastCompleteOffset(handle, size) {
   if (!size) return 0;
   const chunk = Buffer.alloc(Math.min(64 * 1024, size));
   const read = await handle.read(chunk, 0, chunk.length, size - chunk.length);
+  if (read.bytesRead !== chunk.length) return null;
   const tail = chunk.subarray(0, read.bytesRead);
   const index = tail.lastIndexOf(10);
   if (index >= 0) return size - tail.length + index + 1;
@@ -2697,13 +2734,24 @@ export async function lastCompleteOffset(handle, size) {
     const length = Math.min(64 * 1024, offset);
     const buffer = Buffer.alloc(length);
     const probe = await handle.read(buffer, 0, length, offset - length);
-    if (!probe.bytesRead) return null;
+    if (probe.bytesRead !== length) return null;
     const part = buffer.subarray(0, probe.bytesRead);
     const found = part.lastIndexOf(10);
     if (found >= 0) return offset - part.length + found + 1;
     offset -= part.length;
   }
   return 0;
+}
+
+async function plainFileInside(root, candidate) {
+  const metadata = await info(candidate);
+  if (!metadata?.isFile() || metadata.isSymbolicLink()) return null;
+  const realRoot = await realpath(root).catch(() => null);
+  const realCandidate = await realpath(candidate).catch(() => null);
+  if (!realRoot || !realCandidate) return null;
+  const inside = path.relative(realRoot, realCandidate);
+  if (!inside || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) return null;
+  return realCandidate;
 }
 
 async function copyPlainTree(source, target) {

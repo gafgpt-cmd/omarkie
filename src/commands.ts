@@ -15,6 +15,7 @@ export function commandForKey(event: KeyboardEvent) {
   const physical: Record<string, string> = { Backquote: "`", BracketLeft: "[", BracketRight: "]", Slash: "/", Backslash: "\\", Equal: "=", Minus: "-", Comma: "," };
   const key = physical[event.code] || (event.code.startsWith("Key") ? event.code.slice(3).toLowerCase() : event.code.startsWith("Digit") ? event.code.slice(5) : event.key.toLowerCase());
   return commandDefinitions.find(command => {
+    if (typeof window !== "undefined" && !window.desktop?.windowAction && (command.action === "newTab" || command.action === "newWindow")) return false;
     const keyString = commandKey(command);
     if (!keyString || command.selector) return false;
     const mod = keyString.includes("Mod-"), ctrl = keyString.includes("Ctrl-"), alt = keyString.includes("Alt-"), shift = keyString.includes("Shift-");

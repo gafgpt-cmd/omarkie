@@ -376,6 +376,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
+  const voiceStarting = useRef(false);
+  const alive = useRef(true);
   const recorder = useRef<VoiceRecorder | undefined>(undefined);
   const voiceTick = useRef<number | undefined>(undefined);
   const lecture = useRef<{ recorder: LectureRecorder; chain: Promise<void> } | undefined>(undefined);
@@ -1369,18 +1371,21 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (voiceTick.current) { clearInterval(voiceTick.current); voiceTick.current = undefined; }
   };
   const beginVoice = async (mode: VoiceRun["mode"], point: { x: number; y: number }) => {
-    if (runRef.current || !latest.current.note) return;
+    if (runRef.current || voiceStarting.current || !latest.current.note) return;
     if (!voice.configured) { setNotice("Set OMARKIE_STT to use voice."); return; }
     const block = nearestAt(point);
     if (!block) { setNotice("Click a paragraph to record there."); return; }
     if (mode === "memo" && lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (mode === "dictation" && lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
+    const startNote = latest.current.note;
     const next: VoiceRun = { id: crypto.randomUUID(), mode, phase: "recording", startedAt: Date.now(), block,
       offset: offsetOf(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
     const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance)) : new VoiceRecorder();
+    voiceStarting.current = true;
     try { await capture.start(); }
-    catch (failure) { capture.cancel(); setNotice((failure as Error).message); return; }
-    if (!latest.current.note) { capture.cancel(); return; }
+    catch (failure) { capture.cancel(); if (alive.current) setNotice((failure as Error).message); return; }
+    finally { voiceStarting.current = false; }
+    if (!alive.current || runRef.current || latest.current.note !== startNote) { capture.cancel(); return; }
     if (capture instanceof LectureRecorder) lecture.current = { recorder: capture, chain: Promise.resolve() };
     else recorder.current = capture;
     setVoiceRun(next);
@@ -1411,15 +1416,22 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   async function finishVoice() {
     const current = runRef.current, capture = recorder.current;
-    if (!current) return;
+    if (!current || current.phase !== "recording") return;
     clearVoiceTimers();
     if (current.mode === "lecture") { await saveLecture(); return; }
+    if (!capture) return;
     setVoiceRun({ ...current, phase: "transcribing" });
     let part;
-    try { part = await capture!.stop(); }
-    catch (failure) { recorder.current = undefined; setVoiceRun(undefined); leaveVoiceTool(); setNotice((failure as Error).message); return; }
-    recorder.current = undefined;
+    try { part = await capture.stop(); }
+    catch (failure) {
+      if (recorder.current === capture) recorder.current = undefined;
+      if (runRef.current?.id !== current.id) return;
+      setVoiceRun(undefined); leaveVoiceTool(); setNotice((failure as Error).message); return;
+    }
+    if (recorder.current === capture) recorder.current = undefined;
+    if (runRef.current?.id !== current.id) return;
     const result = await transcribeCapture(part.wav, { mode: current.mode, language: voice.language, id: current.id });
+    if (runRef.current?.id !== current.id) return;
     if (current.mode === "dictation") {
       if (!result.ok || !result.text) { setVoiceRun(undefined); leaveVoiceTool(); setNotice(result.message ?? "No speech was heard."); return; }
       const stickie: StickyNote = { id: newStickyId(), text: result.text, color: stickyColors[0], anchor: anchorOf(current.block),
@@ -1432,10 +1444,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!result.ok) { setVoiceRun(undefined); leaveVoiceTool(); setNotice(result.message ?? "The memo was not transcribed."); return; }
     const id = newVoiceId();
     const audio = { base64: await blobBase64(part.blob), mime: part.blob.type };
+    if (runRef.current?.id !== current.id) return;
     setVoiceRun({ ...current, phase: "saving" });
     await send({ action: "voice-memo", magnet: id, text: result.text ?? "", durationMs: part.durationMs, lang: voice.language,
       audio, anchor: anchorOf(current.block), x: current.offset.x, y: current.offset.y,
       w: voiceMemoDefaults.w, h: voiceMemoDefaults.h });
+    if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
     await load();
   }
@@ -1446,21 +1460,23 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     clearVoiceTimers();
     setVoiceRun({ ...current, phase: "transcribing" });
     let audio = null;
-    try { audio = await capture.recorder.stop(); } catch (failure) { setNotice((failure as Error).message); }
+    try { audio = await capture.recorder.stop(); } catch (failure) { if (runRef.current?.id === current.id) setNotice((failure as Error).message); }
     await capture.chain;
     const done = runRef.current;
     if (done?.id !== current.id) return;
-    lecture.current = undefined;
+    if (lecture.current === capture) lecture.current = undefined;
     if (!done.segments.length) { setVoiceRun(undefined); leaveVoiceTool(); setNotice("Nothing was transcribed."); return; }
     setVoiceRun({ ...done, phase: "saving" });
     let payload = null;
     try { payload = audio ? { base64: await blobBase64Async(audio.blob), mime: audio.mime } : null; }
-    catch (failure) { setNotice((failure as Error).message); }
+    catch (failure) { if (runRef.current?.id === current.id) setNotice((failure as Error).message); }
+    if (runRef.current?.id !== current.id) return;
     // Times move onto the archive's clock, so every stamp and section seeks to its own words.
     const offset = payload && audio ? audio.offsetMs : 0, onArchive = (ms: number) => Math.max(0, ms - offset);
     const value = await send({ action: "voice-lecture",
       transcript: done.segments.map(segment => ({ ...segment, startMs: onArchive(segment.startMs), endMs: onArchive(segment.endMs) })),
       marks: done.marks.map(mark => ({ atMs: onArchive(mark.atMs) })), audio: payload, language: voice.language });
+    if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
     setNotice(value?.note ? `Saved ${String(value.note)}` : "The lecture was not saved.");
   }
@@ -1583,7 +1599,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     try {
       if (picture) {
         const value = await send({ action: "add", magnet: id, fields });
-        const stored = value?.magnet && cutoutFromMagnet(value.magnet);
+        if (!value) { setCutouts(current => current.filter(item => item.id !== id)); return; }
+        const stored = value.magnet && cutoutFromMagnet(value.magnet);
         if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
         setTool("select");
         return;
@@ -1605,7 +1622,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }
       const value = await send({ action: "add", magnet: id, fields,
         image: { base64: snapshot, name: `${draft.name}.png`, width: w } });
-      const stored = value?.magnet && cutoutFromMagnet(value.magnet);
+      if (!value) { setCutouts(current => current.filter(item => item.id !== id)); return; }
+      const stored = value.magnet && cutoutFromMagnet(value.magnet);
       if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
       else setNotice("The cutout was saved without its picture.");
       setTool("select");
@@ -1759,7 +1777,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         kind: "timeline", src, title: timeline.title, media: timeline.media, duration: timeline.duration,
         transcript: timeline.transcript, anchor: timeline.anchor, x: timeline.x, y: timeline.y, w: timeline.w, h: timeline.h,
       } });
-      const stored = value?.magnet && timelineFromMagnet(value.magnet);
+      if (!value) { setTimelines(current => current.filter(item => item.id !== id)); return; }
+      const stored = value.magnet && timelineFromMagnet(value.magnet);
       if (stored) setTimelines(current => current.map(item => item.id === id ? stored : item));
     } catch (error) {
       setTimelines(current => current.filter(item => item.id !== id));
@@ -1774,7 +1793,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!stamp) return;
     setTimestamps(current => [...current, stamp]);
     void send({ action: "add", magnet: id, fields }).then(value => {
-      const stored = value?.magnet && timestampFromMagnet(value.magnet);
+      if (!value) { setTimestamps(current => current.filter(item => item.id !== id)); return; }
+      const stored = value.magnet && timestampFromMagnet(value.magnet);
       if (stored) setTimestamps(current => current.map(item => item.id === id ? stored : item));
     }).catch(error => {
       setTimestamps(current => current.filter(item => item.id !== id));
@@ -1839,7 +1859,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       try {
         const value = await send({ action: "add", magnet: id, fields: { anchor: draft.anchor, w: width, aspect },
           image: { base64: await fileBase64(file), name: file.name, displayBase64: display, wrap } });
-        const stored = value?.magnet && imageFromMagnet(value.magnet);
+        if (!value) { setImages(current => current.filter(item => item.id !== id)); continue; }
+        const stored = value.magnet && imageFromMagnet(value.magnet);
         // Edits made while the picture was storing (a sheet, a size) are queued behind this add: keep them over its echo.
         if (stored) setImages(current => current.map(item => item.id === id
           ? { ...stored, ...Object.fromEntries(Object.entries(item).filter(([key, field]) => field !== draft[key as keyof GlassImage])) }
@@ -2047,11 +2068,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const removeMark = useCallback((id: string) => {
     const kind = magnets.some(item => item.id === id) ? "sticky" : stickers.some(item => item.id === id) ? "sticker"
       : arrows.some(item => item.id === id) ? "arrow" : cards.some(item => item.id === id) ? "card"
-      : images.some(item => item.id === id) ? "image" : undefined;
+      : images.some(item => item.id === id) ? "image" : clips.some(item => item.id === id) ? "clip"
+      : extraPages.some(item => item.id === id) ? "extra-page" : cutouts.some(item => item.id === id) ? "cutout"
+      : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment" : undefined;
     if (kind && lockedLayer(kind)) { setNotice("That layer is locked."); return; }
     forget(id);
     void send({ action: "delete", magnet: id });
-  }, [arrows, cards, forget, images, magnets, send, stickers]);
+  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, send, stickers, voices]);
 
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {
@@ -2258,7 +2281,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         x: offset.x, y: offset.y, w: 264, h: 168, folded: false };
       setMagnets(current => [...current, note]);
       setSelected(note.id); setEditing(note.id);
-      await send({ action: "add", magnet: note.id, fields: stickyFields(note) });
+      const value = await send({ action: "add", magnet: note.id, fields: stickyFields(note) });
+      if (!value) { setMagnets(current => current.filter(item => item.id !== note.id)); setSelected(undefined); setEditing(undefined); return; }
       setNotice("Read the ink into a sticky note.");
       setOcrMode(false);
     } catch (error) { setNotice(message(error)); }
@@ -2577,7 +2601,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       // An open dialog or a focused select owns the keyboard: no mark may appear behind an overlay,
       // and a select must keep its type-ahead. Escape still releases the selection.
       if (target?.closest("select")) return;
-      if (event.key !== "Escape" && document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (event.key !== "Escape" && document.querySelector('[role="dialog"], dialog[open], .explode-view, .layers-cards')) return;
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && (event.key === "k" || event.key === "K")
         && !target?.closest("input, textarea, [contenteditable='true'], .cm-content")) {
         event.preventDefault();
@@ -2595,7 +2619,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
       else if (event.key === "h" || event.key === "H") { event.preventDefault(); chooseInk("highlighter"); }
       else if (event.key === "e" || event.key === "E") { event.preventDefault(); chooseInk("eraser"); }
-      else if (event.key === "Escape") { setTool(current => current === "ink" ? "select" : current); setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined); setOpenTrash(false); }
+      else if (event.key === "Escape") {
+        cutDraftRef.current = undefined;
+        setCutDrag(undefined);
+        const hadSelection = Boolean(selected || selectedArrow || editing || openTrash);
+        setSelected(undefined);
+        setSelectedArrow(undefined);
+        setEditing(undefined);
+        setOpenTrash(false);
+        setTool(current => current === "ink" || current === "cutout" || !hadSelection ? "select" : current);
+      }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectedArrow) { event.preventDefault(); removeMark(selectedArrow); }
       else if ((event.key === "Delete" || event.key === "Backspace") && selected && stickers.some(item => item.id === selected)) {
         event.preventDefault();
@@ -2604,7 +2637,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [chooseInk, createAtCenter, createSheet, editor, removeMark, scroller, selected, selectedArrow, stickers]);
+  }, [chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
 
   const keepPlacement = useCallback((id: string) => { setKept(current => new Set(current).add(id)); }, []);
   // Accepting writes the new landmark stack; the old one stays in the journal.
@@ -2775,13 +2808,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return () => { live = false; };
   }, []);
 
-  useEffect(() => () => {
-    clearVoiceTimers();
-    recorder.current?.cancel();
-    recorder.current = undefined;
-    lecture.current?.recorder.cancel();
-    lecture.current = undefined;
-    runRef.current = undefined;
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      const current = runRef.current;
+      clearVoiceTimers();
+      recorder.current?.cancel();
+      recorder.current = undefined;
+      lecture.current?.recorder.cancel();
+      lecture.current = undefined;
+      if (current) cancelTranscribe(current.id);
+      runRef.current = undefined;
+    };
   }, []);
 
   // Hold the configured key to talk; a quick tap keeps recording until the next tap.
