@@ -5,7 +5,7 @@ import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
-// Five local stops, then Estudio, the Marks and Hits modes, the lecture player, Corte, Cómo creció, and Nueva edición.
+// Five local stops, then Estudio, the lecture player, the Marks and Hits modes, Corte, Cómo creció, and Nueva edición.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
 export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, recall, patient, modes, children }: {
   index: number;
@@ -94,8 +94,8 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
         </span>
       </div>
       <span className="fold-gap" aria-hidden="true" />
-      {modes && <>{modes}<span className="fold-gap" aria-hidden="true" /></>}
       {player && <>{player}<span className="fold-gap" aria-hidden="true" /></>}
+      {modes && <>{modes}<span className="fold-gap" aria-hidden="true" /></>}
       <button type="button" className="fold-stop fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy} title={t("Compare with Full · C")} onClick={toggleCut}>
         <span>{t("Corte")}</span><small aria-hidden="true">C</small>
       </button>
