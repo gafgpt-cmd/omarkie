@@ -147,9 +147,9 @@ async function grab(page, locator) {
 }
 async function dragTo(page, locator, left, top, { alt = false } = {}) {
   const start = await grab(page, locator);
-  if (alt) await page.keyboard.down("Alt");
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
+  if (alt) await page.keyboard.down("Alt");
   const dx = left - start.box.x, dy = top - start.box.y;
   await page.mouse.move(start.x + dx / 2, start.y + dy / 2, { steps: 6 });
   await page.mouse.move(start.x + dx, start.y + dy, { steps: 6 });

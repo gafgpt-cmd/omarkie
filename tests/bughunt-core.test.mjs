@@ -190,3 +190,61 @@ test("exportGlassNote blocks exporting into an outside glass store", async () =>
     await rm(linkDir, { recursive: true, force: true });
   }
 });
+
+test("study-state on an uninitialized vault stays read-only and never poisons pending writes", async () => {
+  const vault = await tempDir("omarkie-study-init-");
+  const appData = await tempDir("omarkie-study-data-");
+  const service = new GlassService({ root: vault, appData });
+  try {
+    await writeFile(path.join(vault, "note.md"), "# Note\n\nAlpha\n", "utf8");
+    await service.open();
+    assert.equal(service.initialized, false);
+    const state = await service.request({ action: "study-state", note: "note.md" });
+    assert.deepEqual(state, { note: "note.md", exam: false, labelsHidden: false });
+    assert.equal(service.initialized, false);
+    assert.equal(service.status().pending, 0);
+    assert.equal(service.status().error, null);
+
+    await assert.rejects(() => service.writeLine(undefined, '{"op":"x"}\n'), /path is missing/i);
+    assert.equal(service.status().pending, 0);
+
+    const added = await service.request({
+      action: "add",
+      note: "note.md",
+      magnet: "m-1",
+      fields: { kind: "sticky", text: "Hi", anchor: { landmarks: [{ kind: "block", block: "Alpha", headings: ["Note"], line: 3 }] } },
+    });
+    assert.equal(added.saved, true);
+    assert.equal(added.pending, 0);
+    assert.equal(added.magnet.fields.text, "Hi");
+  } finally {
+    await service.close();
+    await rm(vault, { recursive: true, force: true });
+    await rm(appData, { recursive: true, force: true });
+  }
+});
+
+test("study-set, reading-set, and layer initialize an uninitialized vault before writing", async () => {
+  for (const [label, run] of [
+    ["study-set", service => service.request({ action: "study-set", note: "note.md", exam: true })],
+    ["reading-set", service => service.request({ action: "reading-set", note: "note.md", bookmark: { offset: 8, before: "# Note\n\n", after: "Alpha\n" } })],
+    ["layer", service => service.request({ action: "layer", note: "note.md", layer: "notes", visible: false })],
+  ]) {
+    const vault = await tempDir(`omarkie-init-${label}-`);
+    const appData = await tempDir(`omarkie-init-${label}-data-`);
+    const service = new GlassService({ root: vault, appData });
+    try {
+      await writeFile(path.join(vault, "note.md"), "# Note\n\nAlpha\n", "utf8");
+      await service.open();
+      assert.equal(service.initialized, false, `${label}: starts uninitialized`);
+      await run(service);
+      assert.equal(service.initialized, true, `${label}: initialized on write`);
+      assert.equal(service.status().pending, 0, `${label}: no stuck pending writes`);
+      assert.equal(service.status().error, null, `${label}: no write error`);
+    } finally {
+      await service.close();
+      await rm(vault, { recursive: true, force: true });
+      await rm(appData, { recursive: true, force: true });
+    }
+  }
+});

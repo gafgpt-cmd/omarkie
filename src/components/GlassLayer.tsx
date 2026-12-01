@@ -2618,7 +2618,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
       else if (event.key === "h" || event.key === "H") { event.preventDefault(); chooseInk("highlighter"); }
       else if (event.key === "e" || event.key === "E") { event.preventDefault(); chooseInk("eraser"); }
-      else if (event.key === "Escape") { cutDraftRef.current = undefined; setCutDrag(undefined); setTool("select"); setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined); setOpenTrash(false); }
+      else if (event.key === "Escape") {
+        cutDraftRef.current = undefined;
+        setCutDrag(undefined);
+        const hadSelection = Boolean(selected || selectedArrow || editing || openTrash);
+        setSelected(undefined);
+        setSelectedArrow(undefined);
+        setEditing(undefined);
+        setOpenTrash(false);
+        setTool(current => current === "ink" || current === "cutout" || !hadSelection ? "select" : current);
+      }
       else if ((event.key === "Delete" || event.key === "Backspace") && selectedArrow) { event.preventDefault(); removeMark(selectedArrow); }
       else if ((event.key === "Delete" || event.key === "Backspace") && selected && stickers.some(item => item.id === selected)) {
         event.preventDefault();
@@ -2627,7 +2636,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [chooseInk, createAtCenter, createSheet, editor, removeMark, scroller, selected, selectedArrow, stickers]);
+  }, [chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
 
   const keepPlacement = useCallback((id: string) => { setKept(current => new Set(current).add(id)); }, []);
   // Accepting writes the new landmark stack; the old one stays in the journal.

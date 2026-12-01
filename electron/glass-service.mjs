@@ -605,6 +605,7 @@ export class GlassService {
 
   async appendText(file, text) {
     this.assertWritable();
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const line = text.endsWith("\n") ? text : `${text}\n`;
     await this.enqueueWrite(file, line);
     return line;
@@ -689,6 +690,7 @@ export class GlassService {
 
   async appendRecord(file, record) {
     this.assertWritable();
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const line = Array.isArray(record) ? record.map(recordLine).join("") : recordLine(record);
     this.remember(file, line);
     await this.enqueueWrite(file, line);
@@ -793,6 +795,7 @@ export class GlassService {
 
   async writeLine(file, line, queue = true) {
     this.assertWritable();
+    if (typeof file !== "string" || !file) throw new Error("Glass journal path is missing.");
     const bytes = Buffer.from(line, "utf8");
     let handle, before = null, writing = false;
     try {
@@ -1425,13 +1428,17 @@ export class GlassService {
 
   async studyState(request) {
     this.assertReady();
-    const note = await this.identify(request.note);
+    const { note: name } = await this.validateNote(request.note);
+    if (!this.initialized && await this.existingStore()) await this.initialize();
+    const note = this.notesByPath.get(name);
+    if (!note) return { note: name, exam: false, labelsHidden: false };
     const study = await this.readStudy();
     return { note: note.path, exam: study.exams.get(note.id) === true, labelsHidden: study.labels.get(note.id) === true };
   }
 
   async studySet(request) {
     this.assertReady();
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     const note = await this.identify(request.note);
     const at = new Date(this.now()).toISOString();
@@ -1460,6 +1467,7 @@ export class GlassService {
 
   async readingSet(request) {
     this.assertReady();
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     const note = await this.identify(request.note);
     const progress = (await this.readStudy()).reading.get(note.id);
@@ -2289,6 +2297,7 @@ export class GlassService {
 
   // One journal line per changed field, so two devices merging journals keep the newest value alone.
   async layer(request) {
+    if (!this.initialized) await this.initialize();
     this.assertWritable();
     if (!validGlassLayer(request.layer)) throw new Error("Layer must be one of: ink, notes, media, cards, comments.");
     const patch = layerPatch(request);
