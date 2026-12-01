@@ -46,6 +46,11 @@ try {
   await page.keyboard.press("Alt+Enter");
   await page.getByRole("group", { name: "Selection actions", exact: true }).getByRole("button", { name: "Make it a card", exact: true }).click();
   await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveValue(excerpt);
+  // Q16: a lone draft has no pick box, and a long question grows its box instead of clipping behind its own scrollbar.
+  await expect(cards.getByRole("checkbox")).toHaveCount(0);
+  const question = cards.getByRole("textbox", { name: "Question", exact: true });
+  await question.fill("Which passage, read slowly and aloud, makes one more card for the noble gases? ".repeat(5).trim());
+  assert.ok(await question.evaluate(box => box.scrollHeight <= box.clientHeight + 1 && box.clientHeight > 80), "question box clips its text");
   assert.ok(requests.some(url => /\/Flashcards-/.test(url)));
   await assert.rejects(stat(sidecar), { code: "ENOENT" });
   await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();

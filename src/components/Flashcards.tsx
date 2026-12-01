@@ -160,10 +160,11 @@ export default function Flashcards({ id, content, panel, close }: {
         {drafts.length === 0 && <p role="status">{panel.imported ? t("No new cards to import from this note.") : t("没有可用的新高亮或页边笔记。")}</p>}
         {drafts.length > 0 && <p className="dialog-note">{t("检查并编辑卡片，然后保存选中的卡片。")}</p>}
         {drafts.map((draft, index) => <fieldset key={draft.id} disabled={busy}>
-          <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
+          {/* One draft needs no pick: Save or Cancel already decide it. */}
+          {drafts.length > 1 && <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
             const checked = event.target.checked;
             setDrafts(current => current!.map(item => item.id === draft.id ? { ...item, selected: checked } : item));
-          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>
+          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>}
           {draft.selected && <>
             <label>{t("问题")}<textarea value={draft.front} maxLength={65536} required onChange={event => {
               const front = event.target.value;
