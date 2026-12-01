@@ -125,10 +125,10 @@ export default function SrsPanel({ close, openSource, notes, start }: {
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
   useEffect(() => {
-    if (loading || !card || quick) return;
+    if (loading || !card || quick || rescuing) return;
     const timer = setInterval(() => setElapsed(performance.now() - sessionStart.current), 1000);
     return () => clearInterval(timer);
-  }, [loading, card, quick]);
+  }, [loading, card, quick, rescuing]);
   useLayoutEffect(() => { if (inline) panel.current?.focus(); }, [inline]);
 
   const grade = useCallback(async (value: SrsGrade) => {
@@ -173,7 +173,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         value.existing ? t("{{count}} cards were already here", { count: value.existing }) : "",
         value.skipped ? t("{{count}} cards left out: nothing to ask as text", { count: value.skipped }) : "",
       ].filter(Boolean).join(" · "));
-      if (value.imported) { setIndex(0); setRevealed(false); await refresh(); }
+      if (value.imported) { sessionStart.current = performance.now(); setElapsed(0); setIndex(0); setRevealed(false); await refresh(); }
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { locked.current = false; setBusy(false); }
   }

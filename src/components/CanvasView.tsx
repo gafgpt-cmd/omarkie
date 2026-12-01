@@ -278,8 +278,20 @@ function Board({ board: initial, parsed, vault, clips, study, close, openNote, a
   const dirty = () => historyRef.current.canvas !== saved.current;
   const canvas = history.canvas;
 
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    closed.current = true;
+  }, []);
+
   const hasStudy = useMemo(() => canvasNodes(canvas).some(studySource), [canvas]);
   useEffect(() => {
+    const present = new Set(canvasNodes(canvas).map(node => node.id));
+    const pruned = selection.current.filter(id => present.has(id));
+    if (pruned.length !== selection.current.length) {
+      selection.current = pruned;
+      setSelected(pruned);
+    }
     const chosen = new Set(selection.current);
     setNodes(flowNodes(canvas, chosen, readOnly));
     setEdges(current => flowEdges(canvas, new Set(current.filter(edge => edge.selected).map(edge => edge.id))));
@@ -543,7 +555,9 @@ function Board({ board: initial, parsed, vault, clips, study, close, openNote, a
     if (!from || !to) return;
     commit(current => {
       const byId = new Map(canvasNodes(current).map(node => [node.id, node]));
-      const [fromSide, toSide] = nearestSides(byId.get(from)!, byId.get(to)!);
+      const a = byId.get(from), b = byId.get(to);
+      if (!a || !b) return current;
+      const [fromSide, toSide] = nearestSides(a, b);
       return addEdge(current, { id: newCanvasId(canvasIds(current)), fromNode: from, fromSide, toNode: to, toSide });
     });
   }, [commit]);
@@ -669,7 +683,7 @@ function Board({ board: initial, parsed, vault, clips, study, close, openNote, a
         <pre>{preview}</pre>
         <div className="canvas-preview-actions">
           <button type="button" onClick={() => setPreview(null)}>{t("Cancel")}</button>
-          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; setPreview(null); askTutor?.(text); }}>{t("Open in Tutor")}</button>
+          <button type="button" className="canvas-primary" autoFocus onClick={() => { const text = preview; if (!dismiss()) return; setPreview(null); askTutor?.(text); }}>{t("Open in Tutor")}</button>
         </div>
       </div>}
     </section>
