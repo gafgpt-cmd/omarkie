@@ -54,7 +54,8 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     return { ok: true };
   }
   function unbind(window) { documents.delete(window); clear(window); presence(); return documents.size; }
-  function submit(window, { question, target, verb, context, origin } = {}) {
+  // sources: vault sections the app found for this ask; the agent cites them and the reply carries them back.
+  function submit(window, { question, target, verb, context, origin } = {}, sources) {
     expire(Date.now());
     const doc = documents.get(window);
     const around = neighbours(context);
@@ -68,7 +69,7 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     const anchor = anchorFor(target);
     const ask = { id: makeId(), window, doc, block: anchor.hash, line: anchor.line, headings: anchor.headings, quote: anchor.quote,
       paragraph: target.block, question: question.trim(), verb, ...(Object.keys(around).length ? { context: around } : {}),
-      ...(origin === "bubble" ? { origin: "bubble" } : {}), status: "queued", owner: null, expires: expiredAt() };
+      ...(origin === "bubble" ? { origin: "bubble" } : {}), ...(sources ? { sources } : {}), status: "queued", owner: null, expires: expiredAt() };
     asks.set(ask.id, ask); receipt(ask);
     if (listener && matches(ask, listener.doc)) finish(claim(listener.doc, listener.owner));
     return { id: ask.id };
@@ -107,7 +108,7 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     const reply = message.text.trim();
     if (ask.status === "done") return send(reply === ask.reply ? { status: "done" } : fail("This ask already has a reply."));
     ask.status = "done"; ask.reply = reply;
-    notify(ask.window, { type: "reply", id: ask.id, owner: ask.owner, text: reply });
+    notify(ask.window, { type: "reply", id: ask.id, owner: ask.owner, text: reply, ...(ask.sources ? { sources: ask.sources } : {}) });
     presence();
     return send({ status: "done" });
   }
