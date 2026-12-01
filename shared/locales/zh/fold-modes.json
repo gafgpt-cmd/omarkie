@@ -1,0 +1,17 @@
+{
+  "Unfold these passages · Enter": "展开这些段落 · Enter",
+  "~{{n}} ¶ folded": "~{{n}} ¶ 已折叠",
+  "Nothing lies between these passages": "这两段之间没有内容",
+  "Passage picked · pick another with R or Shift+click to fold what lies between · Esc cancels": "已选一段 · 用 R 或 Shift+点击再选一段，折叠两者之间的内容 · Esc 取消",
+  "Keep passages with": "保留包含此内容的段落",
+  "Search this note": "在此笔记中搜索",
+  "{{n}} passages with hits": "{{n}} 个段落有匹配",
+  "No hits": "无匹配",
+  "Type to keep only the passages with hits": "输入内容，只保留有匹配的段落",
+  "{{n}} marked passages": "{{n}} 个已标记段落",
+  "No marked passages": "没有已标记的段落",
+  "Keep only marked passages · M": "只保留已标记的段落 · M",
+  "Marks": "标记",
+  "Keep only search hits · /": "只保留搜索匹配 · /",
+  "Hits": "匹配"
+}

@@ -6,6 +6,8 @@ export function markHiddenTiles(units: readonly { root: HTMLElement }[]) {
   const counts = new Map<HTMLElement, number>();
   let shown: HTMLElement | undefined, leading = 0;
   for (const { root } of units) {
+    // A range collapse or squeeze mode folds it under a seam, which carries its own count.
+    if (root.classList.contains("fold-squeezed")) continue;
     if (root.classList.contains("fold-off")) {
       if (shown) counts.set(shown, (counts.get(shown) ?? 0) + 1);
       else leading += 1;

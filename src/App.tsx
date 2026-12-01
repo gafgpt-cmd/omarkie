@@ -1205,6 +1205,7 @@ export default function App() {
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
               openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
+              searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}

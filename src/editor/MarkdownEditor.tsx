@@ -44,6 +44,8 @@ export interface EditorRange { from: number; to: number }
 export interface EditorHandle {
   view(): EditorView | null;
   find(): void;
+  // The open search's text, rich or source.
+  searchQuery(): string;
   jump(line: number, range?: EditorRange): void;
   wrap(before: string, after?: string): void;
   codeBlock(): void;
@@ -586,6 +588,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           if (searchField.current) { searchField.current.focus(); searchField.current.select(); }
           else setSearchOpen(true);
         },
+        searchQuery: () => activeMode.current ? searchTerms.current.query : source.current && codeMirror ? codeMirror.getSearchQuery(source.current.state).search : "",
         jump: (line, range) => setJump({ line, range }),
         wrap: (before, after = "") => {
           if (editingBlocked()) return;
