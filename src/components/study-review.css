@@ -47,3 +47,6 @@
 .exam-filter { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted, #777); font-size: 11px; }
 .exam-filter input { accent-color: var(--accent, #326eaa); }
 .exam-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.srs-quick { flex: none; padding: 2px 8px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.srs-quick:disabled { opacity: 0.5; cursor: default; }
+.srs-quick + .srs-close { margin-left: 0; }
