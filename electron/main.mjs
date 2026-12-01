@@ -100,6 +100,12 @@ const testGlassHold = process.env.OMARKIE_TEST_GLASS_HOLD === "1";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const development = process.env.OMARKIE_DEV_URL;
 let tutorSessions, tutorLoading;
+// Tutor answers cite the open vault through its own lexical index: no network, nothing stored.
+async function tutorCitations(root, query) {
+  await glassRuntime.started;
+  const sync = glassRuntime.sync;
+  return sync && glassRuntime.root === root ? sync.cite(query) : [];
+}
 function detachTutor(contents) { if (tutorLoading) void tutorLoading.then(() => tutorSessions?.detach(contents)).catch(() => {}); }
 if (process.env.OMARKIE_DATA_DIR)
   app.setPath("userData", process.env.OMARKIE_DATA_DIR);
@@ -613,7 +619,7 @@ const handlers = {
       return { id: "local-stub" };
     }
     if (request?.action === "detach" && !tutorLoading) return;
-    tutorLoading ??= import("./tutor-session.mjs").then(module => { tutorSessions = module.tutorSessions(store); });
+    tutorLoading ??= import("./tutor-session.mjs").then(module => { tutorSessions = module.tutorSessions(store, tutorCitations); });
     await tutorLoading;
     return tutorSessions.request(sender, id, request);
   },

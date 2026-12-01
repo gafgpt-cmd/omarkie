@@ -1,0 +1,4 @@
+{
+  "command": "node tests/quick-review-desktop.mjs",
+  "seconds": 58
+}

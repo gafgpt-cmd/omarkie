@@ -175,9 +175,10 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ### Tutor
 
 - Open **Tutor** from the title bar, or select text and choose **Ask Tutor**.
-- On Electron for Unix, **Local agent** is the default. Send the question, then run `omarkie-axi poll --wait` in the vault (or pass `--vault <dir>`). Only the paragraph, question, and local anchor go through the socket. No HTTP listener.
+- On Electron for Unix, **Local agent** is the default. Send the question, then run `omarkie-axi poll --wait` in the vault (or pass `--vault <dir>`). Only the paragraph, question, local anchor, and cited vault sections go through the socket. No HTTP listener.
+- Vault citations (Local agent): before an answer, Omarkie searches the open vault with its own lexical index (no embeddings, nothing stored, no network) and hands the agent the top sections as S1-S5. Each `[S1]` in the answer is a button: it opens that note and selects the exact block. An answer that cites none says **No vault section supports this answer.** Quiz, verdicts, edits and Payload answers carry no citations.
 - Switch to **Payload** to use its existing opt-in, approved origin and privacy notice. No automatic fallback.
-- One question at a time. **Stick on paragraph** saves the answer on the Tutor answers sheet.
+- One question at a time. **Stick on paragraph** saves the answer on the Tutor answers sheet. Each `[S1]` becomes its plain place, `(note.md:12 · Heading)`; no citation data is kept.
 - **Still lost** asks for a simpler answer and stacks it on the original when pinned. **Explain back** pins your explanation with Tutor feedback. **Exam points** and **Glossary** have dedicated sheets.
 - **Check correction** opens Tutor with your proposed layer-only correction. A suggested base edit still requires **Accept into Markdown**.
 - **Quiz me** asks one retrieval question. **Answer quiz** checks your answer. **Make it a card** opens the existing card editor with the Tutor reply.
