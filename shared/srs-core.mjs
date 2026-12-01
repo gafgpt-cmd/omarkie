@@ -259,7 +259,7 @@ export function noteRecall(study, noteId) {
   return cards.sort((left, right) => left.id.localeCompare(right.id));
 }
 
-/** Compact queue and weak spots: replay each card once; never calculate answer previews here. */
+/** Compact queue, weak spots, mastery samples and retention stats: replay each card once; never calculate answer previews here. */
 export function cockpitCards(study, now = Date.now()) {
   const byCard = new Map();
   for (const review of study.reviews) {

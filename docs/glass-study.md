@@ -91,8 +91,11 @@ omarkie-axi exam off --note review.md
 ## Code
 
 - `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.
-- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.
+- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, cockpit stats, exam filter. Pure.
 - `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.
+- `shared/inline-cards.mjs`: inline `Q:/A:`, `::` and `:::` Markdown card parser. Pure.
+- `shared/question-gen.mjs`: offline table MCQ, cloze, short-answer and past-exam mimic generator. Pure.
+- `shared/mastery-map.mjs`: 7/30/90-day retention stats, review streak and per-section mastery map. Pure.
 - `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.
 - `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.
 - `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.
@@ -108,10 +111,11 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs
 node tests/glass-study-desktop.mjs
 node tests/leech-rescue-desktop.mjs
 node tests/anki-desktop.mjs
+node tests/generate-b3-desktop.mjs
 npm run test:review
 ```
 
