@@ -126,6 +126,7 @@ for (const language of ["en", "es", "ca", "ro", "zh"]) {
       await page.keyboard.press("1");
       await expect(answer).toContainText(t("✓ Correct"));
       await page.keyboard.press("Escape");
+      await expect(trigger).toBeFocused();
       await expect(miss).toHaveCount(0);
     }
     const quiz = study.getByRole("button", { name: t("Quiz cells"), exact: true });
