@@ -32,7 +32,7 @@ export const explodeSizes = {
 // How the camera frames each kind. read: body text at reading size (fit the width if the view is narrower);
 // third: the mark fills about a third of the view; fit: the whole thing with `pad` of the view around it.
 type Rule = { mode: "read" } | { mode: "third" } | { mode: "fit"; pad: number; cap: number };
-export const explodeRules: Readonly<Record<ExplodeKind, Rule>> = {
+const explodeRules: Readonly<Record<ExplodeKind, Rule>> = {
   heading: { mode: "read" }, text: { mode: "read" }, list: { mode: "read" }, callout: { mode: "read" }, code: { mode: "read" },
   highlight: { mode: "third" }, ink: { mode: "third" },
   card: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom }, note: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom },
@@ -47,7 +47,7 @@ const practice: ReadonlySet<ArtefactKind> = new Set(["card", "question", "note"]
 export function sideFor(kind: ArtefactKind, mode: SideMode): Side {
   return mode === "kind" ? practice.has(kind) ? "right" : "left" : mode;
 }
-export const sideModes: readonly SideMode[] = ["kind", "right", "left"];
+const sideModes: readonly SideMode[] = ["kind", "right", "left"];
 export const nextSideMode = (mode: SideMode) => sideModes[(sideModes.indexOf(mode) + 1) % sideModes.length];
 
 const imageOnly = /^\s*(!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\])\s*$/u;
@@ -170,7 +170,7 @@ export function frameFor(rect: Rect, kind: ExplodeKind | "section" | "whole", vi
   return clampViewport({ x, y, zoom }, world, view);
 }
 
-export function elementOf(layout: ExplodeLayout, id: string): PlacedPart | PlacedArtefact | undefined {
+function elementOf(layout: ExplodeLayout, id: string): PlacedPart | PlacedArtefact | undefined {
   return layout.parts.find(part => part.id === id) ?? layout.artefacts.find(artefact => artefact.id === id);
 }
 

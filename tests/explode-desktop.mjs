@@ -112,8 +112,8 @@ try {
   assert.ok(note.box.h >= note.pane.h * 0.69 || note.box.w >= note.pane.w * 0.69 || Math.abs(note.zoom - 2) < 0.01, `note fills the view: ${JSON.stringify(note)}`);
   await page.screenshot({ path: path.join(evidence, "explode-note.png") });
 
-  // A table fits whole; picked by click from the whole-note map.
-  await page.keyboard.press("Home");
+  // A table fits whole; picked by click from the whole-note map the bar's button opens.
+  await page.locator(".explode-bar").getByRole("button", { name: t("Whole note") }).click();
   await expect(view(page)).toHaveAttribute("data-level", "note");
   await landed(page);
   await node(page, `p:${TABLE}`).click();
@@ -122,6 +122,14 @@ try {
   const table = await camera(page, `p:${TABLE}`);
   assert.ok(inside(table) && centred(table), `table framed: ${JSON.stringify(table)}`);
   assert.ok(Math.abs(Math.max(table.box.w / table.pane.w, table.box.h / table.pane.h) - 0.88) < 0.02, `table fills ${JSON.stringify(table)}`);
+
+  // Keys zoom between the same stops: - out to the section, = back in to the table.
+  await page.keyboard.press("-");
+  await expect(view(page)).toHaveAttribute("data-level", "section");
+  await landed(page);
+  await page.keyboard.press("=");
+  await expect(view(page)).toHaveAttribute("data-focus", `p:${TABLE}`);
+  await landed(page);
 
   // Wheel steps between stops: element → section → whole note, and no further.
   const box = await page.locator(".explode-view .react-flow").boundingBox();
@@ -197,11 +205,14 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
-  await page.keyboard.press("ArrowRight");
+  const opened = await view(page).getAttribute("data-focus");
+  await page.keyboard.press("Tab");
+  await expect(view(page)).not.toHaveAttribute("data-focus", opened);
   const [x, y, zoom] = (await view(page).getAttribute("data-camera")).split(" ").map(Number);
   const drawn = await page.locator(".explode-view .react-flow__viewport").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform));
   assert.ok(Math.abs(drawn.a - zoom) < 0.002 && Math.abs(drawn.e - x) < 1 && Math.abs(drawn.f - y) < 1, "no glide under reduced motion");
-  await page.keyboard.press("Escape");
+  // The bar's close button returns to the page too.
+  await page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") }).click();
   await expect(view(page)).toHaveCount(0);
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
