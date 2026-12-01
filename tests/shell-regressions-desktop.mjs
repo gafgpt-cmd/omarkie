@@ -197,7 +197,11 @@ test("D8 menu items are not covered by quick actions", async () => {
   for (let index = 0; index < menuCount; index++) {
     await page.locator(".menu-bar-item > button").nth(index).click();
     await expect(page.locator(".menu-bar-panel")).toBeVisible();
-    assert.deepEqual(await page.evaluate(() => window.__covered(".menu-bar-panel button:not([disabled])")), [], `menu ${index}`);
+    // A long panel scrolls: bring each item into the panel's scrollport before hit-testing it.
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll(".menu-bar-panel button:not([disabled])")].flatMap(item => {
+      item.scrollIntoView({ block: "nearest" }); item.dataset.d8 = "";
+      try { return window.__covered("[data-d8]"); } finally { delete item.dataset.d8; }
+    })), [], `menu ${index}`);
     await page.keyboard.press("Escape"); await expect(page.locator(".menu-bar-panel")).toHaveCount(0);
   }
   pass(`D8 all ${menuCount} menu-bar panels take clicks at every item centre`);
