@@ -76,6 +76,15 @@ export default function Flashcards({ id, content, panel, close }: {
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
 
+  // Until the answer shows, the page under the card could give it away: drop the selection and veil the page.
+  const asking = !!card && !session?.revealed;
+  useEffect(() => {
+    if (!asking) return;
+    window.getSelection()?.removeAllRanges();
+    document.documentElement.dataset.recall = "";
+    return () => { delete document.documentElement.dataset.recall; };
+  }, [asking]);
+
   async function run(operation: () => void | Promise<void>) {
     if (locked.current) return;
     locked.current = true;

@@ -20,3 +20,4 @@
 .flashcard-list { padding-inline-start: 20px; overflow-wrap: anywhere; }
 .flashcard-list li { margin-block: 8px; }
 .flashcard-list summary { cursor: pointer; }
+:root[data-recall] .writing-area > :is(.document-editor, .fold-view, .clean-layer) { filter: blur(7px); user-select: none; pointer-events: none; transition: filter 120ms; }
