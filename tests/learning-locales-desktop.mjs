@@ -64,7 +64,7 @@ for (const [language] of languages) {
     const rail = page.getByRole("complementary", { name: label("Layers"), exact: true })
       .or(page.getByRole("group", { name: label("Layers"), exact: true }));
     await expect(button(rail, "导出笔记和卡片")).toBeVisible();
-    await expect(rail.getByRole("region", { name: label("Understanding"), exact: true })).toBeVisible();
+    await expect(rail.getByRole("group", { name: label("Understanding"), exact: true })).toBeVisible();
     await expect(button(rail, "Search scraps")).toBeEnabled();
     await button(rail, "学习卡片").click();
     const cards = page.getByRole("complementary", { name: label("学习卡片"), exact: true });

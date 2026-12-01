@@ -395,7 +395,7 @@
 .glass-tray [data-glass-trash] { position: relative; }
 .glass-tray-count { font-size: 11px; font-variant-numeric: tabular-nums; }
 .glass-tray-count[data-empty] { display: none; }
-body:has([data-glass-tray]) .rich-document { padding-bottom: calc(var(--glass-tray-height, 44px) + 56px); }
+:where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + 56px); }
 .glass-tray [aria-expanded="true"] { border-color: var(--accent, #326eaa); }
 .glass-tray-status { min-width: 42px; margin: 0 3px 0 5px; color: var(--muted, #777); font-size: 11px; }
 .glass-tray-status[data-glass-saved="error"] { color: var(--error, #b3261e); }
