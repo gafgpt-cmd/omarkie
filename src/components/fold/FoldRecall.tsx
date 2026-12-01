@@ -24,7 +24,7 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   const [teachBack, setTeachBack] = useState(false), [quick, setQuick] = useState(false);
   const rounds = useMemo(() => recallRounds(ladder), [ladder]);
   const sheet = useMemo(() => rounds.flatMap((round, at) => round.questions.map((item, index) => ({
-    id: `${at}-${index}`, meta: stopLabel(round.stop), question: item.cue, answer: item.hidden.join("\n"),
+    id: `${at}-${index}`, meta: stopLabel(round.stop), question: plain(item.cue), answer: item.hidden.map(plain).join("\n"),
   }))), [rounds]);
   const [stage, setStage] = useState(0), [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState(""), [result, setResult] = useState<RecallGrade>();
