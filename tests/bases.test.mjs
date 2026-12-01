@@ -105,7 +105,7 @@ test("the index re-parses only changed, renamed or deleted notes", () => {
   assert.deepEqual(index.records().map(record => record.path), ["Work/Alpha.md", "Work/Beta.md"]);
 });
 
-test("warm filter and sort over 10k synthetic notes stays under 100 ms at p95", () => {
+test("warm filter and sort over 10k synthetic notes stays under 100 ms at p95", { skip: process.env.NODE_V8_COVERAGE ? "coverage instrumentation slows the timing budget" : false }, () => {
   const statuses = ["todo", "reading", "done", "paused", "dropped"], index = createBaseIndex();
   index.update(Array.from({ length: 10000 }, (_, at) => note(`Shelf/${at % 40}/Note ${at}.md`, fm([`status: ${statuses[at % 5]}`, `pages: ${(at * 7919) % 1500}`, `published: ${1900 + at % 120}-0${1 + at % 9}-1${at % 10}`, `tags: [${at % 3 ? "keep" : "archive/old"}]`]))));
   const base = parseBase([
