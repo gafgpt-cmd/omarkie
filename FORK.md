@@ -61,17 +61,17 @@ Done once when adopted, and again for every graft.
 
 Own mods live in fork-only files. Each upstream-file edit is minimal where possible and listed here in the same change (label `divergence`).
 
-### Accounting (`7882902e70` vs `origin/main` `9939ec2`)
+### Accounting (`7882902e70`; fork-only snapshot at `9939ec2`)
 
 | Category | Count | Notes |
 |---|---:|---|
 | Upstream base files (`7882902e70`) | 182 | `AniChikage/open-typora` at `v0.12.0-4-g7882902` |
-| Modified upstream files (seams) | 124 | Listed below by directory |
+| Modified upstream files (seams) | 125 | Listed below by directory |
 | Removed upstream files | 21 | Upstream brand/presentation/zh-only docs/samples; listed below |
-| Unchanged upstream files | 37 | Byte-identical to `7882902e70` |
+| Unchanged upstream files | 36 | Byte-identical to `7882902e70` |
 | Fork-only files | 515 | Own mods across `.` (4), `.github` (1), `design` (1), `docs` (32), `electron` (40), `native` (4), `packaging` (4), `scripts` (7), `shared` (82), `skills` (1), `src` (122), `tests` (209), `third-party` (8) |
 
-### Modified upstream files (124)
+### Modified upstream files (125)
 
 #### Root (9)
 
@@ -159,11 +159,11 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `shared/commands.json` | Add fork menus, shortcuts and commands (themes, fonts, showcase, reading/study, vault, workflows) | Single source of truth for cross-host commands |
 | `shared/plugin-module.mjs` | i18n error string; expose observer/computed-style globals in plugin sandbox | i18n and reading plugin compatibility |
 
-#### `src/` (48)
+#### `src/` (49)
 
 | Subdir | Upstream files | Our edit | Why |
 |---|---|---|---|
-| `src/` (12) | `src/App.tsx`, `src/background.ts`, `src/browserBackground.ts`, `src/features.css`, `src/host.ts`, `src/main.tsx`, `src/preferences.ts`, `src/styles.css`, `src/themes.ts`, `src/types.ts`, `src/useDocuments.ts`, `src/vendor.d.ts` | i18n, Toypora/Toyzetlr/Omarchy themes, independent font pickers, Linux menu bar, Glass/Vault/OKF/Showcase/Reader, no restyle on unchanged theme CSS; Estudio opens Canvas boards (OM-142) | Core fork UI, theming and workspace features |
+| `src/` (13) | `src/App.tsx`, `src/background.ts`, `src/browserBackground.ts`, `src/commands.ts`, `src/features.css`, `src/host.ts`, `src/main.tsx`, `src/preferences.ts`, `src/styles.css`, `src/themes.ts`, `src/types.ts`, `src/useDocuments.ts`, `src/vendor.d.ts` | i18n, Toypora/Toyzetlr/Omarchy themes, independent font pickers, Linux menu bar, Glass/Vault/OKF/Showcase/Reader, no restyle on unchanged theme CSS; Estudio opens Canvas boards (OM-142); guard `newTab`/`newWindow` shortcuts without `windowAction` | Core fork UI, theming and workspace features |
 | `src/components/` (13) | `src/components/BackgroundSettings.tsx`, `src/components/Dialog.tsx`, `src/components/EncodingDialog.tsx`, `src/components/FileTree.tsx`, `src/components/ImageDialog.tsx`, `src/components/InsertDialog.tsx`, `src/components/PluginsDialog.tsx`, `src/components/PreferencesDialog.tsx`, `src/components/QuickOpen.tsx`, `src/components/Sidebar.tsx`, `src/components/ThemePicker.tsx`, `src/components/Toolbar.tsx`, `src/components/WorkspaceDialog.tsx` | Wrap hardcoded Chinese strings in `t(...)`; add language/font/spellcheck/grammar/reading/vault/image controls and Omarchy theme options | Multi-locale i18n and fork UI dialogs/chrome |
 | `src/demo/` (3) | `src/demo/DemoApp.tsx`, `src/demo/main.tsx`, `src/demo/samples.ts` | Omarkie branding, i18n, localized samples | Fork browser preview demo |
 | `src/editor/` (15) | `src/editor/MarkdownEditor.tsx`, `src/editor/RichEditor.ts`, `src/editor/diagrams.ts`, `src/editor/htmlResources.ts`, `src/editor/images.ts`, `src/editor/legacyDiagrams.ts`, `src/editor/markdown.ts`, `src/editor/markdownExtensions.ts`, `src/editor/math.ts`, `src/editor/mathEngine.ts`, `src/editor/model.ts`, `src/editor/print.ts`, `src/editor/richRender.ts`, `src/editor/search.ts`, `src/editor/selectionCommands.ts` | i18n, offline remote-media blocking, Obsidian wikilinks/images/sizes, theme-colored diagrams, fast large-note rendering, one preconfigured sanitizer per config, reading/glass anchors, read-only lock timing | Fork editor privacy, performance, Obsidian/study compatibility |

@@ -295,19 +295,22 @@ export default function App() {
   }
   const sharedSupported = !!window.desktop?.sharedGlassState;
   const [sharedOn, setSharedOn] = useState(false);
+  const sharedOnRef = useRef(false), sharedSeq = useRef(0);
+  const settleShared = (shared: boolean) => { sharedOnRef.current = shared; setSharedOn(shared); };
   useEffect(() => {
+    sharedSeq.current += 1;
     if (!sharedSupported) return;
     let current = true;
-    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) setSharedOn(value.shared === true); }).catch(() => {});
+    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) settleShared(value.shared === true); }).catch(() => {});
     return () => { current = false; };
   }, [sharedSupported, session.folder]);
   function toggleSharedGlass() {
     if (!sharedSupported) return;
-    const shared = !sharedOn;
-    setSharedOn(shared);
+    const shared = !sharedOnRef.current, seq = ++sharedSeq.current;
+    settleShared(shared);
     void host.sharedGlassState!({ action: "write", shared })
-      .then(value => setSharedOn(value.shared === true))
-      .catch((error: Error) => { setSharedOn(!shared); session.setMessage(error.message); });
+      .then(value => { if (seq === sharedSeq.current) settleShared(value.shared === true); })
+      .catch((error: Error) => { if (seq === sharedSeq.current) { settleShared(!shared); session.setMessage(error.message); } });
   }
   const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
   const readingVisible = learningEnabled && !!active && !focus && painted;
@@ -453,18 +456,19 @@ export default function App() {
     if (cleanVisible) closeClean();
     return true;
   }
+  async function locateStudySource(note: string, content: string, source: string) {
+    const clip = readingClipId(source);
+    if (!clip) return estudioSource(content, source);
+    const reply = await window.desktop?.glass?.({ action: "show", note, magnet: clip });
+    const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
+    if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
+    const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
+    const text = content.replace(/\r\n?/gu, "\n"), quote = fields.text;
+    const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
+    return from === null ? undefined : { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
+  }
   async function openStudySource(card: SrsCard) {
-    const found = await revealSource(card.note, async record => {
-      const clip = readingClipId(card.source);
-      if (!clip) return estudioSource(record.content, card.source);
-      const reply = await window.desktop?.glass?.({ action: "show", note: card.note, magnet: clip });
-      const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
-      if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
-      const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
-      const text = record.content.replace(/\r\n?/gu, "\n"), quote = fields.text;
-      const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
-      return from === null ? undefined : { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
-    });
+    const found = await revealSource(card.note, record => locateStudySource(card.note, record.content, card.source));
     if (!found) throw new Error(t("Source changed"));
   }
   async function openCourseSource(file: FileEntry, line: number, source?: string) {
@@ -498,7 +502,8 @@ export default function App() {
       if (!target) throw new Error(t("Source changed"));
       line = target.line;
     } else if (source) {
-      const target = estudioSource(record.content, source);
+      const target = await locateStudySource(note, record.content, source);
+      if (stale()) throw new Error(t("Linked note is not in this folder."));
       if (!target && exact) throw new Error(t("Source changed"));
       if (target) { line = target.line; range = { from: target.from, to: target.to }; }
     } else if (evidence?.length) {
@@ -888,7 +893,6 @@ export default function App() {
     else if (action === "shared-glass") toggleSharedGlass();
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
-    else if (action === "sync") setSyncOpen(true);
     else if (action === "canvas-boards") openCanvas();
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
@@ -1182,7 +1186,13 @@ export default function App() {
                     });
                   }}
                   onReference={async url => {
-                    if (url.startsWith("#")) { const heading = extractHeadings(record.content).find(heading => heading.id === decodeURIComponent(url.slice(1))); if (heading) editors.current.get(record.id)?.jump(heading.line); return; }
+                    if (url.startsWith("#")) {
+                      let id = url.slice(1);
+                      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+                      const heading = extractHeadings(record.content).find(heading => heading.id === id);
+                      if (heading) editors.current.get(record.id)?.jump(heading.line);
+                      return;
+                    }
                     if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
                     else await host.openDocumentLink(record.id, url);
                   }}

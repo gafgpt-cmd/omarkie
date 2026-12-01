@@ -51,7 +51,7 @@ const specs = {
   propose: ["--doc <note.md> --block <hash> --after-file <file> [--reason <text>] [--vault <dir>]", "Draft a paragraph rewrite. Does not change the note."],
   proposals: ["[--doc <note.md>] [--vault <dir>] [--full]", "List open proposals for the vault or one document."],
   "setup hooks": ["[--vault <dir>] [--agent <claude|codex|opencode>]", "Opt in to project-only hooks; defaults to all three. Keeps existing hook entries."],
-  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page."],
+  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--folded] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page."],
   "glass clip-save": ["--note <note.md> --magnet <id> [--vault <dir>]", "Save a clipped mini-page as one new Markdown note; a second save returns the same file."],
   "glass page": ["--note <note.md> --magnet <id> [--vault <dir>]", "Write one card to its own Markdown note; the source note is never edited."],
   "glass move": ["--note <note.md> --magnet <id> --x <px> --y <px> [--w <px>] [--h <px>] [--rot <deg>] [--snap] [--grid <px>] [--vault <dir>]", "Move or resize a magnet; x and y are offsets from its anchored paragraph. --snap applies the app's guides: grid, page column and the magnets on the same paragraph."],
@@ -573,10 +573,11 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const state = await call({ action: "list", note });
       const bubbles = (state.magnets ?? []).filter(magnet => magnet.kind === "comment" && magnet.fields?.element === element.id);
-      const open = bubbles.find(magnet => bubblePending(bubbleThread(magnet, true)));
+      const open = bubbles.findLast(magnet => bubblePending(bubbleThread(magnet, true)));
       if (!open) throw new Error("No pending bubble on that element.");
-      const thread = [...bubbleThread(open, true), { role: "agent", text: opts.text.trim(), at: new Date().toISOString() }].slice(-100);
-      const saved = await call({ action: "add", note, magnet: open.id, fields: { thread } });
+      const existingThread = Array.isArray(open.fields?.thread) ? open.fields.thread : bubbleThread(open, true);
+      const thread = [...existingThread, { role: "agent", text: opts.text.trim(), at: new Date().toISOString() }].slice(-100);
+      const saved = await call({ action: "set", note, magnet: open.id, fields: { thread } });
       emit({ bubble: { id: open.id, element: element.id, kind: element.kind, line: element.line, pending: false, thread: bubbleThread(saved.magnet, opts.full) } });
       return;
     }

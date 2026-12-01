@@ -58,7 +58,7 @@ export function validStudyCard(record) {
 }
 
 export function parseStudyText(value) {
-  const cards = new Map(), reviews = [], exams = new Map(), labels = new Map(), reading = new Map(), unknown = [];
+  const cards = new Map(), reviews = [], suspensions = [], exams = new Map(), labels = new Map(), reading = new Map(), unknown = [];
   let invalid = 0;
   const seen = new Set();
   for (const raw of String(value ?? "").split("\n")) {
@@ -81,10 +81,8 @@ export function parseStudyText(value) {
         ...(cards.get(record.id)?.preRescue ? { preRescue: cards.get(record.id).preRescue } : {}),
       });
     } else if (record.op === "card-suspension") {
-      const card = cards.get(record.id);
-      if (!card || typeof record.suspended !== "boolean") { invalid += 1; continue; }
-      card.suspended = record.suspended;
-      if (record.suspended && record.by === "deck") card.suspendedBy = "deck"; else delete card.suspendedBy;
+      if (typeof record.id !== "string" || typeof record.suspended !== "boolean") { invalid += 1; continue; }
+      suspensions.push(record);
     } else if (record.op === "rescue") {
       const original = cards.get(record.id), replacements = record.cards;
       if (!original || !record.before || record.before.front !== original.front || record.before.back !== original.back
@@ -100,7 +98,7 @@ export function parseStudyText(value) {
         ...(card.id === original.id ? { preRescue: [...(original.preRescue ?? []), { front: original.front, back: original.back }] } : {}) });
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);
-      if (!cards.size || typeof record.id !== "string" || !rating) { invalid += 1; continue; }
+      if (typeof record.id !== "string" || !rating) { invalid += 1; continue; }
       if (typeof record.at !== "string" || !Number.isFinite(Date.parse(record.at))) { invalid += 1; continue; }
       reviews.push({ id: record.id, rating, at: record.at, preview: record.preview === true });
       if (finite(record.durationMs) && record.durationMs >= 1000 && record.durationMs <= 600_000)
@@ -118,6 +116,12 @@ export function parseStudyText(value) {
         || (record.previous !== undefined && !progress(record.previous))) { invalid += 1; continue; }
       reading.set(record.noteId, { current: record.current, previous: record.previous });
     } else unknown.push(record);
+  }
+  for (const record of suspensions) {
+    const card = cards.get(record.id);
+    if (!card) { invalid += 1; continue; }
+    card.suspended = record.suspended;
+    if (record.suspended && record.by === "deck") card.suspendedBy = "deck"; else delete card.suspendedBy;
   }
   return { cards, reviews, exams, labels, reading, unknown, invalid };
 }
