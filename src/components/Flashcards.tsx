@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cardKey, cardSchedules, cardsPerNote, dueCards, freshImports, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
-import { scheduleReview, type RecallRating, type ReviewSchedule } from "../flashcard-schedule";
+import { cardsPerNote, freshImports, sourceDraft, suggestCards, type CardDraft } from "../flashcards";
+import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
 import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
-import { interval } from "./SrsPanel";
+import { glassCall, interval } from "./SrsPanel";
 import "./flashcards.css";
 
 export interface FlashcardPanel {
@@ -20,8 +20,10 @@ export interface FlashcardPanel {
 }
 
 type Draft = CardDraft & { selected: boolean };
-// `next` is when the last graded card comes back, from the same SM-2 replay the queue uses.
-type Session = { queue: StoredCard[]; revealed: boolean; rated: number; schedules: Map<string, ReviewSchedule>; next?: string };
+// Test me reviews the vault's one FSRS queue, the same one Repaso and the cockpit count.
+// `next` is when the last graded card comes back.
+type Session = { queue: SrsCard[]; revealed: boolean; rated: number; next?: string };
+const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
 function fallback(target: ReadingTarget) {
   const heading = target.headings.at(-1);
@@ -39,7 +41,7 @@ export default function Flashcards({ id, content, panel, close }: {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
   const [session, setSession] = useState<Session | null>(null);
-  const locked = useRef(false), action = useRef<HTMLButtonElement>(null);
+  const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
   const cards = entries?.filter(entry => entry.type === "card") ?? [];
@@ -75,6 +77,7 @@ export default function Flashcards({ id, content, panel, close }: {
   useEffect(() => { region.current?.focus(); }, []);
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
+  useEffect(() => { shown.current = performance.now(); }, [card?.id, session?.rated]);
 
   // Until the answer shows, the page under the card could give it away: drop the selection and veil the page.
   const asking = !!card && !session?.revealed;
@@ -112,24 +115,23 @@ export default function Flashcards({ id, content, panel, close }: {
   }
 
   async function review() {
-    const items = await store(id, { action: "list", scope: "vault", types: ["card", "answer"] });
-    const schedules = cardSchedules(items);
+    const due = await glassCall({ action: "srs-due" }) as SrsDue;
     // The test takes the stage: a Repaso popover must not sit over it.
     window.dispatchEvent(new Event("omarkie:test-me"));
-    setSession({ queue: dueCards(items, Date.now(), schedules), revealed: false, rated: 0, schedules });
+    setSession({ queue: due.due, revealed: false, rated: 0 });
   }
 
-  async function rate(rating: RecallRating) {
+  async function rate(grade: SrsGrade) {
     if (!card || !session?.revealed) return;
-    await store(id, { action: "put", owner: card.document, item: { type: "answer", id: crypto.randomUUID(), cardId: card.id, rating } });
+    const durationMs = Math.max(1000, Math.round(performance.now() - shown.current));
+    const reply = await glassCall({ action: "srs-review", id: card.id, grade, ...(durationMs <= 600_000 ? { durationMs } : {}) }) as { card: SrsCard };
     const remaining = session.queue.slice(1);
-    if (rating < 4) remaining.push(card);
-    const key = cardKey(card.document, card.id), schedule = scheduleReview(session.schedules.get(key), rating, new Date().toISOString());
-    const schedules = new Map(session.schedules).set(key, schedule);
-    setSession({ queue: remaining, revealed: false, rated: session.rated + 1, schedules, next: schedule.dueAt });
+    if (grade === "again") remaining.push(reply.card);
+    setSession({ queue: remaining, revealed: false, rated: session.rated + 1, next: reply.card.due });
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
 
-  const grades = [t("完全想不起来"), t("错误，看到答案才想起"), t("错误，但答案熟悉"), t("正确，但很费力"), t("正确，略有迟疑"), t("完全正确")];
+  const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
   const title = session ? t("考考我") : t("学习卡片");
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
     onKeyDown={event => { if (event.key === "Escape" && !locked.current) { event.stopPropagation(); close(); } }}>
@@ -142,13 +144,13 @@ export default function Flashcards({ id, content, panel, close }: {
           {session.next && <> · {t("Next: {{interval}}", { interval: interval(session.next) })}</>}</p>
         {card ? <>
           <article className="recall-card" aria-live="polite">
-            <small>{[card.document, ...(card.anchor?.headings ?? [])].join(" › ")}</small>
+            <small>{card.note}</small>
             <p>{card.front}</p>
             {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{card.back}</p></div>}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
             {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy}
-              onClick={() => void run(() => rate(index as RecallRating))}>{index} · {grade}</button>)}
+              onClick={() => void run(() => rate(grade))}>{index + 1} · {labels[grade]}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
         <div className="dialog-actions">

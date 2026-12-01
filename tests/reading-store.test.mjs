@@ -12,7 +12,8 @@ import { learningSearchTerms, matchLearningScraps } from "../shared/learning-sea
 import { searchLearning } from "../electron/learning-index.mjs";
 import { Workspace } from "../electron/workspace.mjs";
 import { t as translate } from "../electron/i18n.mjs";
-import { dueCards } from "../src/flashcards.ts";
+import { deckQueueRecords } from "../shared/deck-queue.mjs";
+import { parseStudyText } from "../shared/srs-core.mjs";
 
 const { readingAnchor, resolveReadingAnchors, readJournal, hasTrash } = readingCore(digest);
 
@@ -507,7 +508,8 @@ test("an invalid rating timestamp cannot stop valid cards from being reviewed", 
   await readingStore(store, source.id, { action: "put", item: { id: "valid-card", type: "card", front: "Q", back: "A" } });
   await appendFile(log, JSON.stringify({ v: 1, entry: { id: "bad-answer", type: "answer", cardId: "valid-card", rating: 5, document: "source.md", at: "not a date" } }) + "\n");
   const entries = await readingStore(store, source.id, { action: "list" });
-  assert.deepEqual(dueCards(entries, Date.now()).map(item => item.id), ["valid-card"]);
+  const { records } = deckQueueRecords(entries, parseStudyText(""), () => "n-source", () => "rev");
+  assert.deepEqual(records.map(record => [record.op, record.front]), [["card", "Q"]]);
 });
 
 test("bad journal rows are reported and do not hide committed history", async t => {

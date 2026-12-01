@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { syncDeckQueue } from "../electron/deck-queue.mjs";
+import { GlassService } from "../electron/glass-service.mjs";
+import { deckSnapshot } from "../electron/reading-store.mjs";
+import { deckGrade, deckMagnet, deckQueueRecords, deckSource } from "../shared/deck-queue.mjs";
+import { compareCourseCards, courseFsrsCards, courseReadingCards, mergeCourseCards } from "../shared/fold-course.mjs";
+import { cardId, cockpitCards, dueStudyCards, parseStudyText, scheduleOf, studySummary } from "../shared/srs-core.mjs";
+
+// Real-shaped SM-2 deck history, as the reading store keeps it: cards per note, answers 0-5 per rating,
+// a card drilled again in the same session, one card never answered, one answered card in a second note.
+const anchor = (quote, line) => ({ quote, block: `The answer is ${quote}.`, headings: ["Facts"], line, hash: `hash-${quote}` });
+const deck = [
+  { type: "card", id: "2b0c8f0e-4f1e-4f3a-9a53-0d6f3c9e1a11", document: "Pharma/Opioids.md", front: "Naloxone onset IV?", back: "1-2 min", anchor: anchor("1-2 min", 4), at: "2026-09-01T08:00:00.000Z" },
+  { type: "card", id: "7e9d2a64-1d1b-4b9e-8a8e-4f2c9b7d5e22", document: "Pharma/Opioids.md", front: "Morphine active metabolite?", back: "M6G", anchor: anchor("M6G", 9), at: "2026-09-01T08:00:01.000Z" },
+  { type: "card", id: "c3f4a5b6-7c8d-4e9f-a0b1-c2d3e4f5a633", document: "Pharma/Opioids.md", front: "Never answered?", back: "Yes", at: "2026-09-02T08:00:00.000Z" },
+  { type: "card", id: "d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f44", document: "Airway.md", front: "Mallampati IV shows?", back: "Hard palate only", anchor: anchor("Hard palate only", 2), at: "2026-09-03T08:00:00.000Z" },
+];
+const answer = (card, at, rating) => ({ type: "answer", id: `${card.id.slice(0, 8)}-${at}`, cardId: card.id, document: card.document, rating, at });
+const history = [
+  answer(deck[0], "2026-09-01T08:05:00.000Z", 0), answer(deck[0], "2026-09-01T08:06:00.000Z", 5),
+  answer(deck[0], "2026-09-02T09:00:00.000Z", 4), answer(deck[0], "2026-09-08T09:00:00.000Z", 5),
+  answer(deck[1], "2026-09-01T08:07:00.000Z", 2), answer(deck[1], "2026-09-01T08:08:00.000Z", 3),
+  answer(deck[3], "2026-09-03T08:10:00.000Z", 1), answer(deck[3], "2026-09-04T08:10:00.000Z", 4),
+];
+const notes = { "Pharma/Opioids.md": "n-opioids", "Airway.md": "n-airway" };
+let clock = 0;
+const rev = () => `rev-${++clock}`;
+const journal = records => records.map(record => JSON.stringify(record)).join("\n") + "\n";
+
+test("SM-2 grades map onto FSRS: a miss is Again, 3 Hard, 4 Good, 5 Easy", () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(deckGrade), ["again", "again", "again", "hard", "good", "easy"]);
+  assert.equal(deckGrade(6), null);
+  assert.equal(deckGrade(2.5), null);
+  assert.equal(deckMagnet("abc"), "deck-abc");
+  const long = deckMagnet("x".repeat(120));
+  assert.match(long, /^deck-[0-9a-f]{16}$/);
+  assert.equal(deckMagnet("x".repeat(120)), long, "stable");
+});
+
+test("migration keeps every card and every answer, and running it again writes nothing", () => {
+  const empty = parseStudyText("");
+  const { records, missing } = deckQueueRecords([...deck, ...history], empty, document => notes[document] ?? null, rev);
+  assert.deepEqual(missing, []);
+  const cards = records.filter(record => record.op === "card"), reviews = records.filter(record => record.op === "review");
+  assert.equal(cards.length, deck.length);
+  assert.equal(reviews.length, history.length);
+  assert.ok(cards.every(card => card.source === deckSource));
+  const first = cards.find(card => card.front === deck[0].front);
+  assert.equal(first.id, cardId("n-opioids", deckMagnet(deck[0].id)));
+  assert.equal(first.created, deck[0].at);
+  assert.deepEqual(reviews.filter(review => review.id === first.id).map(review => [review.rating, review.at]),
+    [["again", "2026-09-01T08:05:00.000Z"], ["easy", "2026-09-01T08:06:00.000Z"], ["good", "2026-09-02T09:00:00.000Z"], ["easy", "2026-09-08T09:00:00.000Z"]]);
+
+  const study = parseStudyText(journal(records));
+  assert.equal(study.cards.size, deck.length);
+  assert.equal(study.reviews.length, history.length);
+  const schedule = scheduleOf(study.cards.get(first.id), study.reviews);
+  assert.equal(schedule.reps, 4);
+  assert.equal(schedule.lapses, 0, "a miss while still learning is no lapse");
+  assert.ok(schedule.due > new Date("2026-09-08T09:00:00.000Z"), "the last answer pushes the card out");
+  assert.deepEqual(deckQueueRecords([...deck, ...history], study, document => notes[document] ?? null, rev).records, []);
+});
+
+test("a later answer, a renamed note, a trashed and restored note, and a rescue all stay one card", () => {
+  let text = journal(deckQueueRecords([...deck, ...history], parseStudyText(""), document => notes[document] ?? null, rev).records);
+  const run = (entries, noteIdOf = document => notes[document] ?? null) => {
+    const { records } = deckQueueRecords(entries, parseStudyText(text), noteIdOf, rev);
+    text += journal(records);
+    return records;
+  };
+  // An answer written by an older app after the first migration still joins the queue, once.
+  const late = answer(deck[2], "2026-09-10T08:00:00.000Z", 5);
+  assert.deepEqual(run([...deck, ...history, late]).map(record => [record.op, record.rating]), [["review", "easy"]]);
+  assert.deepEqual(run([...deck, ...history, late]), []);
+
+  // Renamed: the reading store moves the card, the note gets a new path (and here a new id): no second twin.
+  const moved = deck.map(card => card.document === "Airway.md" ? { ...card, document: "Anaesthesia/Airway.md" } : card);
+  const movedHistory = [...history, late].map(entry => entry.document === "Airway.md" ? { ...entry, document: "Anaesthesia/Airway.md" } : entry);
+  assert.deepEqual(run([...moved, ...movedHistory], document => ({ ...notes, "Anaesthesia/Airway.md": "n-airway-2" })[document] ?? null), []);
+
+  // Trashed: the card leaves the queue; restored: it comes back with its history.
+  const trashed = run([...deck.slice(0, 3), ...history, late]);
+  assert.deepEqual(trashed.map(record => [record.op, record.suspended]), [["card-suspension", true]]);
+  assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 3);
+  assert.deepEqual(run([...deck, ...history, late]).map(record => [record.op, record.suspended]), [["card-suspension", false]]);
+  assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 4);
+
+  // An edited deck card updates its twin; a rescued twin keeps the rescued text.
+  const edited = deck.map(card => card === deck[1] ? { ...card, back: "Morphine-6-glucuronide" } : card);
+  assert.deepEqual(run([...edited, ...history, late]).map(record => [record.op, record.back]), [["card", "Morphine-6-glucuronide"]]);
+  const twin = parseStudyText(text).cards.get(cardId("n-opioids", deckMagnet(deck[1].id)));
+  assert.equal(twin.back, "Morphine-6-glucuronide");
+  assert.equal(parseStudyText(text).reviews.filter(review => review.id === twin.id).length, 2, "history kept through the edit");
+});
+
+test("a deck card stays one weak spot in the course: the queue counts it, the deck row lends its line", () => {
+  const study = parseStudyText(journal(deckQueueRecords([...deck, ...history], parseStudyText(""), document => notes[document] ?? null, rev).records));
+  const names = new Set(Object.keys(notes)), paths = Object.fromEntries(Object.entries(notes).map(([note, id]) => [id, note]));
+  const merged = mergeCourseCards(courseFsrsCards(study, names, id => paths[id]), courseReadingCards([...deck, ...history], names)).sort(compareCourseCards);
+  assert.deepEqual(merged.map(({ id, front, misses, line }) => [id.split(":")[0], front, misses, line]), [
+    ["fsrs", "Mallampati IV shows?", 1, 2], ["fsrs", "Naloxone onset IV?", 1, 4], ["fsrs", "Morphine active metabolite?", 1, 9],
+  ]);
+  // The queue could not be read: the deck rows still count.
+  assert.equal(mergeCourseCards([], courseReadingCards([...deck, ...history], names)).length, 3);
+});
+
+test("a vault's real deck journal migrates into its study queue; Repaso and the cockpit count the same cards", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-")), folder = path.join(root, "vault");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(folder, "Pharma"), { recursive: true });
+  await writeFile(path.join(folder, "Pharma/Opioids.md"), "# Opioids\n\nNaloxone onset IV: 1-2 min.\n");
+  await writeFile(path.join(folder, "Airway.md"), "# Airway\n\nMallampati IV: hard palate only.\n");
+  await mkdir(path.join(folder, ".omarkie"));
+  await writeFile(path.join(folder, ".omarkie/store.jsonl"), [...deck, ...history].map(entry => JSON.stringify({ v: 1, entry }) + "\n").join(""));
+  const now = Date.parse("2026-12-01T09:00:00Z");
+  const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture", now: () => now }).open({ passive: true });
+  t.after(() => service.close());
+
+  const entries = await deckSnapshot(folder);
+  assert.equal(entries.length, deck.length + history.length);
+  assert.deepEqual(await syncDeckQueue(service, entries), { cards: 4, reviews: 8 });
+  const before = await readFile(service.studyFile(), "utf8");
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
+  assert.equal(await readFile(service.studyFile(), "utf8"), before, "a second run writes nothing");
+
+  const due = await service.request({ action: "srs-due" }), study = parseStudyText(before);
+  assert.equal(due.total, 4);
+  assert.equal(due.count, studySummary(study, now).due);
+  assert.equal(cockpitCards(study, now).due.length, due.count, "the cockpit and Repaso count the same due cards");
+  assert.deepEqual(due.due.map(card => card.note).sort(), ["Airway.md", "Pharma/Opioids.md", "Pharma/Opioids.md", "Pharma/Opioids.md"]);
+
+  // A deck card graded in the one queue is an FSRS review in the study journal; the reading store gets no answer.
+  const graded = await service.request({ action: "srs-review", id: due.due[0].id, grade: "good" });
+  assert.ok(Date.parse(graded.card.due) > now);
+  assert.equal((await deckSnapshot(folder)).length, deck.length + history.length);
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
+});
+
+test("a vault without deck cards gets no study store", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-")), folder = path.join(root, "vault");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(folder);
+  const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture" }).open({ passive: true });
+  t.after(() => service.close());
+  assert.deepEqual(await syncDeckQueue(service, await deckSnapshot(folder)), { cards: 0, reviews: 0 });
+  assert.equal(service.initialized, false);
+});

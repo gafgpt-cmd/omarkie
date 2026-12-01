@@ -1,5 +1,4 @@
 import type { ReadingEntry, ReadingItem, ReadingTarget } from "../shared/reading-store.ts";
-import { scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
 
 export type StoredCard = Extract<ReadingEntry, { type: "card" }>;
 export type CardDraft = Extract<ReadingItem, { type: "card" }>;
@@ -58,28 +57,4 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
     fresh.push(draft);
   }
   return { fresh, saved, skipped };
-}
-
-export const cardKey = (document: string, id: string) => JSON.stringify([document, id]);
-
-// One durable answer event per rating. Replay avoids a second, partially committed schedule write.
-export function cardSchedules(entries: readonly ReadingEntry[]) {
-  const answers = entries.filter(entry => entry.type === "answer").sort((a, b) => a.at.localeCompare(b.at));
-  const schedules = new Map<string, ReviewSchedule>();
-  for (const answer of answers) {
-    const card = cardKey(answer.document, answer.cardId);
-    schedules.set(card, scheduleReview(schedules.get(card), answer.rating as RecallRating, answer.at));
-  }
-  return schedules;
-}
-
-export function dueCards(entries: readonly ReadingEntry[], now: number, schedules = cardSchedules(entries)): StoredCard[] {
-  const due: { card: StoredCard; at: number }[] = [];
-  for (const entry of entries) {
-    if (entry.type !== "card") continue;
-    const schedule = schedules.get(cardKey(entry.document, entry.id));
-    const at = schedule ? Date.parse(schedule.dueAt) : now;
-    if (at <= now) due.push({ card: entry, at });
-  }
-  return due.sort((a, b) => a.at - b.at).map(({ card }) => card);
 }

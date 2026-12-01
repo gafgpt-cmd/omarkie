@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");
@@ -81,17 +82,22 @@ try {
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
   await expect.poll(veil).toBe("none");
-  await study.getByRole("button", { name: /No recall/ }).click();
-  await expect(study).toContainText("Rated: 1 · Remaining: 6 · Next: 24 h");
+  // One queue: Test me grades the deck in FSRS, the queue Repaso and the cockpit count.
+  await study.getByRole("button", { name: "1 · Again", exact: true }).click();
+  await expect(study).toContainText(/Rated: 1 · Remaining: 6 · Next: \d+ min/);
   for (let n = 0; n < saved.length; n++) {
     await reveal.click();
-    await study.getByRole("button", { name: /Perfect recall/ }).click();
+    await study.getByRole("button", { name: "4 · Easy", exact: true }).click();
   }
   await expect(study).toContainText("Review complete.");
-  await expect(study).toContainText("Next: 24 h");
-  const answers = (await journal()).filter(entry => entry.type === "answer");
-  assert.deepEqual(answers.map(entry => entry.rating), [0, 5, 5, 5, 5, 5, 5]);
-  assert.equal(answers.at(-1).cardId, answers[0].cardId);
+  await expect(study).toContainText(/Next: \d+ (h|d)/);
+  assert.equal((await journal()).filter(entry => entry.type === "answer").length, 0, "grades go to the FSRS queue, not the deck journal");
+  const queue = parseStudyText(await readFile(path.join(sidecar, "study.jsonl"), "utf8"));
+  assert.equal(queue.cards.size, saved.length);
+  assert.deepEqual(queue.reviews.map(review => review.rating), ["again", ...Array(saved.length).fill("easy")]);
+  assert.equal(queue.reviews.at(-1).id, queue.reviews[0].id);
+  assert.equal(studySummary(queue, Date.now()).due, 0);
+  assert.equal(cockpitCards(queue, Date.now()).due.length, 0);
   assert.equal(await readFile(file, "utf8"), source);
   await study.getByRole("button", { name: "Back to cards", exact: true }).click();
   await closeCards.click();
@@ -102,5 +108,5 @@ try {
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(study).toContainText("No new or due cards in this vault.");
   assert.deepEqual(errors, []);
-  console.log("PASS: lazy flashcards, selection and highlight drafts, recall loop, durable ratings, unchanged Markdown");
+  console.log("PASS: lazy flashcards, selection and highlight drafts, one FSRS queue, durable grades, unchanged Markdown");
 } finally { await app.close(); }

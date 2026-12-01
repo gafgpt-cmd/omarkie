@@ -19,7 +19,7 @@ export function interval(due: string, now = Date.now()) {
   return t("{{value}} d", { value: Math.round(minutes / 1440) });
 }
 
-async function glassCall(request: Record<string, unknown>) {
+export async function glassCall(request: Record<string, unknown>) {
   const api = window.desktop?.glass;
   if (!api) throw new Error(t("Study storage is not available here."));
   const reply = await api(request);
