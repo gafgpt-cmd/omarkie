@@ -6,12 +6,13 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 async function saveCoverage(entries, directory) {
-  const result = [], cache = {};
+  const result = [], cache = {}, unmapped = [];
   for (const entry of entries) {
     if (!entry.url.startsWith("file:")) continue;
     const filename = fileURLToPath(entry.url);
     const source = await readFile(filename, "utf8");
-    assert.equal(entry.source, source, `Renderer source differs from disk: ${filename}`);
+    // Chromium returns no source for a script it already let go of (a locale module across a reload); its offsets are the disk file's.
+    if (entry.source !== undefined) assert.equal(entry.source, source, `Renderer source differs from disk: ${filename}`);
     const reference = /\/\/[#@]\s*sourceMappingURL=([^\s]+)/g;
     const mapping = [...source.matchAll(reference)].at(-1)?.[1];
     if (mapping) {
@@ -21,15 +22,16 @@ async function saveCoverage(entries, directory) {
       assert.equal(data.version, 3);
       assert.ok(Array.isArray(data.sources) && data.sources.length, "Empty renderer source map");
       cache[entry.url] = { data, url: mapURL.href };
-    } else if (/^(rolldown-runtime|modulepreload-polyfill)-/.test(path.basename(filename))) {
-      // The bundler's own helper chunks have no project source to map back to.
-      continue;
     } else if (filename.includes(`${path.sep}dist${path.sep}`)) {
-      throw new Error(`Missing renderer source map: ${filename}; build with npm run build -- --sourcemap`);
+      // The bundler writes no map for chunks without project source (its runtime, preload helpers, re-export facades).
+      unmapped.push(filename);
+      continue;
     }
     assert.ok(Array.isArray(entry.functions), "Playwright must return raw V8 functions, not flattened ranges");
     result.push(entry);
   }
+  // A build without --sourcemap maps nothing: every bundle it ran is unmapped.
+  if (unmapped.length && !Object.keys(cache).length) throw new Error(`Missing renderer source map: ${unmapped[0]}; build with npm run build -- --sourcemap`);
   assert.ok(result.length, "No local renderer V8 scripts collected");
   await mkdir(directory, { recursive: true });
   await writeFile(path.join(directory, `renderer-${process.pid}-${randomUUID()}.json`), JSON.stringify({ result, "source-map-cache": cache }));
@@ -129,6 +131,14 @@ async function selfTest() {
   assert.deepEqual(report["source-map-cache"][entry.url].data.sources, ["source.ts"]);
   await assert.rejects(saveCoverage([{ ...entry, source: "wrong build" }], directory), /differs from disk/);
   await assert.rejects(saveCoverage([{ ...entry, functions: undefined }], directory), /raw V8/);
+  const helper = path.join(directory, "dist", "preload-helper.js"), helperSource = "export const helper = 1;\n";
+  await mkdir(path.dirname(helper));
+  await writeFile(helper, helperSource);
+  const helperEntry = { ...entry, url: pathToFileURL(helper).href, source: helperSource };
+  await saveCoverage([entry, helperEntry], directory);
+  const [added] = (await readdir(directory)).filter(name => name.startsWith("renderer-") && !reports.includes(name));
+  assert.deepEqual(JSON.parse(await readFile(path.join(directory, added), "utf8")).result, [entry]);
+  await assert.rejects(saveCoverage([helperEntry], directory), /Missing renderer source map/);
   console.log(`coverage hooks self-test passed; artifacts: ${directory}`);
 }
 
