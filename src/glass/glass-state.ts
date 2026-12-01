@@ -47,7 +47,6 @@ function landmarkFrom(value: unknown): GlassLandmark | undefined {
     }
     case "neighbours": {
       const before = text(data.before, 64), after = text(data.after, 64);
-      if (before === undefined && after === undefined) return;
       return { kind: "neighbours", value: { ...(before ? { before } : {}), ...(after ? { after } : {}) } };
     }
     case "position": {
