@@ -80,9 +80,13 @@ export function Sidebar(props: Props) {
   useEffect(() => {
     const quick = document.querySelector<HTMLElement>(".quick-actions");
     if (!quick || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => footer.current?.style.setProperty("--quick-actions-right", `${Math.ceil(quick.getBoundingClientRect().right) + 4}px`));
+    const reserve = () => footer.current?.style.setProperty("--quick-actions-right", `${Math.ceil(quick.getBoundingClientRect().right) + 4}px`);
+    const observer = new ResizeObserver(reserve);
     observer.observe(quick);
-    return () => observer.disconnect();
+    // A hidden window runs no rendering steps, so no resize is delivered; an added or removed action still is.
+    const actions = new MutationObserver(reserve);
+    actions.observe(quick, { childList: true, subtree: true });
+    return () => { observer.disconnect(); actions.disconnect(); };
   }, []);
   useEffect(() => {
     if (!switcher) return;
