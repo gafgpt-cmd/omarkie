@@ -52,3 +52,22 @@ test("OM-154: re-opening after a paragraph is inserted above keeps each card on 
   assert.equal(nodes.find(node => node.id === second.focusMap["p:3"])?.text, "Monitor urine output.");
   assert.equal(canvasEdges(second.canvas).length, 1);
 });
+
+test("OM-154: re-opening after a typo fix updates the same card in place and keeps its edge", () => {
+  const heading = { line: 1, kind: "heading", source: "# Ward Guide" };
+  const sticky = [{ id: "sticky-1", line: 3, kind: "note", text: "Check potassium" }];
+  const first = explodeToCanvas(layoutExplode([heading, { line: 3, kind: "text", source: "Intravenous furosemid relieves congestion." }], sticky, "kind"), "ward.md");
+  const fixed = "Intravenous furosemide relieves congestion.";
+  const second = explodeToCanvas(layoutExplode([heading, { line: 3, kind: "text", source: fixed }], sticky, "kind"), "ward.md", first.canvas);
+
+  const nodes = canvasNodes(second.canvas), edges = canvasEdges(second.canvas);
+  assert.equal(nodes.length, 3);
+  assert.equal(second.focusMap["p:3"], first.focusMap["p:3"]);
+  assert.equal(nodes.find(node => node.id === second.focusMap["p:3"])?.text, fixed);
+  assert.equal(edges.length, 1);
+  assert.equal(edges[0].fromNode, second.focusMap["p:3"]);
+
+  const third = explodeToCanvas(layoutExplode([heading, { line: 3, kind: "text", source: fixed }], sticky, "kind"), "ward.md", second.canvas);
+  assert.equal(canvasNodes(third.canvas).length, 3);
+  assert.equal(canvasEdges(third.canvas).length, 1);
+});

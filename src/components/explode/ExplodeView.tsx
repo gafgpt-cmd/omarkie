@@ -145,7 +145,7 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
   const measured = (id: string) => { const size = sizes.get(id); return size ? { measured: { width: size.w, height: size.h } } : {}; };
   const quotesByPart = new Map<string, string[]>();
   for (const artefact of layout.artefacts) {
-    const q = artefact.quote || artefact.text;
+    const q = artefact.text;
     if (q) quotesByPart.set(artefact.part, [...quotesByPart.get(artefact.part) ?? [], q]);
   }
   const activePart = peeking?.to ?? (focus.level === "element" && focus.id ? layout.artefacts.find(a => a.id === focus.id)?.part : undefined);
@@ -368,18 +368,14 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
     onPointerDownCapture={() => { didPeek.current = false; }}
     onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
-    onDragOver={event => { if (onPullExcerpt && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
+    onDragOver={event => { if (onPullExcerpt && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
     onDrop={event => {
-      if (!onPullExcerpt) return;
       const raw = event.dataTransfer.getData(foldDragType);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw) as { text?: string; line?: number };
-          if (parsed.text?.trim()) { event.preventDefault(); onPullExcerpt(parsed.text.trim(), parsed.line); return; }
-        } catch { /* fall through to plain text */ }
-      }
-      const plain = event.dataTransfer.getData("text/plain").trim();
-      if (plain) { event.preventDefault(); onPullExcerpt(plain, lineOf(focus)); }
+      if (!onPullExcerpt || !raw) return;
+      try {
+        const parsed = JSON.parse(raw) as { text?: string; line?: number };
+        if (parsed.text?.trim()) { event.preventDefault(); onPullExcerpt(parsed.text.trim(), parsed.line); }
+      } catch { /* not a fold payload */ }
     }}
     data-level={cameraFocus.level} data-focus={cameraFocus.level === "element" ? cameraFocus.id : cameraFocus.level === "section" ? `s:${cameraFocus.section}` : "note"}
     data-peeking={peeking ? peeking.to : undefined} data-live-tethers={liveTethers}

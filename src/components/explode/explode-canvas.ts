@@ -1,7 +1,7 @@
 // OM-154: Convert the 3-page Explode layout to/from a standard JSON Canvas (.canvas) file.
 // Uses the same .canvas file both ways: preserves existing node positions and merges new parts/artefacts.
 import {
-  addEdge, addNode, canvasEdges, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, snapToGrid,
+  addEdge, addNode, updateNode, canvasEdges, canvasIds, canvasLimits, canvasNodes, emptyCanvas, newCanvasId, snapToGrid,
   type CanvasNode, type JsonCanvas,
 } from "../../../shared/json-canvas.mjs";
 import { clipKey } from "../../../shared/papercut.mjs";
@@ -51,11 +51,27 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
     return id;
   };
 
-  const partCanvasIds = new Map<string, string>();
   const seen = new Map<string, number>();
-  for (const part of layout.parts) {
+  const keyed = layout.parts.map(part => ({ part, key: partKey(part.source, seen) }));
+  const consumed = new Set(keyed.map(({ key }) => byExplodeId.get(key)));
+  const byLine = new Map<number, string>();
+  for (const node of canvasNodes(canvas)) {
+    const key = node[explodeIdKey], clip = node[clipKey] as { file?: unknown; line?: unknown } | undefined;
+    if (typeof key !== "string" || !key.startsWith("t:") || consumed.has(node.id)) continue;
+    if (clip?.file === note && typeof clip.line === "number" && !byLine.has(clip.line)) byLine.set(clip.line, node.id);
+  }
+
+  const partCanvasIds = new Map<string, string>();
+  for (const { part, key } of keyed) {
     const text = part.source.trim().slice(0, 4000);
-    const key = partKey(part.source, seen);
+    const clip = { file: note, quote: text.slice(0, 240), line: part.line };
+    const reused = byExplodeId.get(key), fallback = reused ? undefined : byLine.get(part.line);
+    if (reused) canvas = updateNode(canvas, reused, { [clipKey]: clip });
+    else if (fallback) {
+      byLine.delete(part.line);
+      canvas = updateNode(canvas, fallback, { text, [explodeIdKey]: key, [clipKey]: clip });
+      byExplodeId.set(key, fallback);
+    }
     partCanvasIds.set(part.id, ensureNode(key, part.id, id => ({
       id,
       type: "text",
@@ -65,7 +81,7 @@ export function explodeToCanvas(layout: ExplodeLayout, note: string, existing?: 
       width: Math.max(canvasLimits.minSize, snapToGrid(part.w)),
       height: Math.max(canvasLimits.minSize, snapToGrid(part.h)),
       [explodeIdKey]: key,
-      [clipKey]: { file: note, quote: text.slice(0, 240), line: part.line },
+      [clipKey]: clip,
     })));
   }
 

@@ -25,12 +25,12 @@ export interface Viewport { x: number; y: number; zoom: number }
 export interface Size { w: number; h: number }
 
 export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
-export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; quote?: string; colour?: string }
+export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
 export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
 export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
-export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; quote?: string; colour?: string }
+export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; colour?: string }
 export interface Section extends Rect { index: number; title: string; line: number }
 export interface ExplodeLayout { parts: PlacedPart[]; artefacts: PlacedArtefact[]; sections: Section[]; world: Rect; order: string[] }
 
@@ -151,7 +151,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
-        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.quote ? { quote: artefact.quote } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
+        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
       bottom[side] = top + box.h;
       placedArtefacts.push(item);
       sectionsAt[section].members.push(item);

@@ -552,8 +552,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!current || !quote.trim()) return;
     const blocks = readingBlocks(current);
     const block = (line != null ? blocks.find(b => b.line === line) ?? blocks.findLast(b => b.line <= line) : undefined)
-      ?? blocks.find(b => b.block.includes(quote.trim()))
-      ?? blocks[0];
+      ?? blocks.find(b => b.block.includes(quote.trim()));
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
   }
   // OM-154: Free-board escape hatch: open current 3-page layout in the paired .canvas file and fly to the focused card.
@@ -835,17 +834,14 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
     onClick={() => exploded === undefined ? openExplode() : closeExplode()}
-    onDragOver={event => { if (saved && note && window.desktop?.glass && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
+    onDragOver={event => { if (saved && note && window.desktop?.glass && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
     onDrop={event => {
       const raw = event.dataTransfer.getData(foldDragType);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw) as { text?: string; line?: number };
-          if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); return; }
-        } catch { /* fall through */ }
-      }
-      const plain = event.dataTransfer.getData("text/plain").trim();
-      if (plain) { event.preventDefault(); pullDroppedExcerpt(plain); }
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw) as { text?: string; line?: number };
+        if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
+      } catch { /* not a fold payload */ }
     }}
     title={`${t("Explode the note")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
   const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;

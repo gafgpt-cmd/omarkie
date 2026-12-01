@@ -9,7 +9,7 @@ const parts = [
 ];
 
 const artefacts = [
-  { id: "excerpt-1", line: 3, kind: "clip", text: "furosemide relieves pulmonary congestion", quote: "furosemide relieves pulmonary congestion" },
+  { id: "excerpt-1", line: 3, kind: "clip", text: "furosemide relieves pulmonary congestion" },
   { id: "card-1", line: 5, kind: "card", text: "Hyponatremia fluid rule?" },
 ];
 
