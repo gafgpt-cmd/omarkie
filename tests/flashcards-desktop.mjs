@@ -60,18 +60,24 @@ try {
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));
 
+  // Q8: an open Repaso popover gives way to Test me.
+  const repaso = page.locator("aside.srs-panel");
+  await page.locator("[data-srs-open]:visible").click();
+  await expect(repaso).toBeVisible();
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(reveal).toBeFocused();
+  await expect(repaso).toHaveCount(0);
   await expect(study).not.toContainText(saved[0].back);
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
   await study.getByRole("button", { name: /No recall/ }).click();
-  await expect(study).toContainText("Rated: 1 · Remaining: 6");
+  await expect(study).toContainText("Rated: 1 · Remaining: 6 · Next: 24 h");
   for (let n = 0; n < saved.length; n++) {
     await reveal.click();
     await study.getByRole("button", { name: /Perfect recall/ }).click();
   }
   await expect(study).toContainText("Review complete.");
+  await expect(study).toContainText("Next: 24 h");
   const answers = (await journal()).filter(entry => entry.type === "answer");
   assert.deepEqual(answers.map(entry => entry.rating), [0, 5, 5, 5, 5, 5, 5]);
   assert.equal(answers.at(-1).cardId, answers[0].cardId);
