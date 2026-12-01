@@ -188,7 +188,11 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
   });
   const session = await page.context().newCDPSession(page);
   // A trackpad pinch reaches the page as trusted ctrl+wheel steps; Chromium's own gesture synthesiser produces them.
-  const pinch = (x, y, scaleFactor) => session.send("Input.synthesizePinchGesture", { x: Math.round(x), y: Math.round(y), scaleFactor, relativeSpeed: 300, gestureSourceType: "mouse" });
+  const pinch = (x, y, scaleFactor, relativeSpeed = 300) => session.send("Input.synthesizePinchGesture", { x: Math.round(x), y: Math.round(y), scaleFactor, relativeSpeed, gestureSourceType: "mouse" });
+  // Chromium turns a touchpad pinch into ctrl+wheel deltas summing to 100·ln(scale) px; the page slider moves one stop
+  // per 120 px and settles on the nearest stop after 160 ms without wheel. A one-stop pinch lands on a stop, not near
+  // the half-way line, so a host stall that splits the gesture cannot round it back; a fast pinch spans fewer frames.
+  const ONE_STOP = Math.exp(1.2);
   await check("pinch on one paragraph folds only that paragraph", async () => {
     await settle(page);
     const [x, y] = await over(probe);
@@ -204,13 +208,13 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
     const box = await page.locator(".fold-scroller").boundingBox(), margin = [box.x + 20, box.y + 300];
     // The point is page margin, not a paragraph.
     assert.equal(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".fold-unit") === null, margin), true, "the pinch point is page margin");
-    await pinch(...margin, 2);
+    await pinch(...margin, ONE_STOP, 1200);
     // glass-fold-magic §1: "pinch on the page = whole slider".
     await expect(view(page)).toHaveAttribute("data-stop", "brief");
     await expect(track(page)).toHaveAttribute("aria-valuenow", "2");
     await settle(page);
     assert.deepEqual(await lineTexts(page), atBrief, "every paragraph is at Brief");
-    await pinch(...margin, 0.5);
+    await pinch(...margin, 1 / ONE_STOP, 1200);
     await expect(view(page)).toHaveAttribute("data-stop", "key");
     await page.mouse.move(...margin);
     await controlScroll(120);

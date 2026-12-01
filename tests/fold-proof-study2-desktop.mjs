@@ -174,7 +174,8 @@ async function clase(context) {
       const { time } = await player(page);
       // It played on from the last card's second, and the label is the paused position.
       assert.ok(time > SAID[0] && time < SECONDS, `paused at ${time}`);
-      assert.equal(await button.getAttribute("aria-label"), `${copy.play}, ${clock(time)}`);
+      // The label follows the media pause/timeupdate events, rendered a task later.
+      await expect(button).toHaveAttribute("aria-label", `${copy.play}, ${clock(time)}`);
     });
 
     // Estudio: a cell of the sheet goes back to the sentence of the transcript it came from.
