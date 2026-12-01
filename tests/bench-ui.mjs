@@ -30,8 +30,8 @@ import { evidence, outsideCheckout, proofOnly, references, repository, updating 
 import { auditThemeSurface } from "./theme-audit.mjs";
 
 export { learning, openFold, rich };
-export const views = approval.views;
-export const copy = {
+const views = approval.views;
+const copy = {
   en: { title: "Canal lock", lead: "Close the upstream gate before opening the downstream gate.", first: "Close the upstream gate.", next: "Open the downstream gate.",
     typical: "A vessel waits in the lock chamber.", never: "Never move both gates together.", why: "Water levels must stay separate.",
     measure: "Wait 5 min for the water to settle.", result: "for the water to settle", unit: "Wait", table: "Gate directions", column: "Action",
@@ -91,7 +91,7 @@ async function canonicalRuntime(page, app) {
     packageDatabaseSha256: createHash("sha256").update(await readFile("/var/lib/dpkg/status")).digest("hex"),
     rendering: { disableGpu: true, ozone: process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless" }, fonts };
 }
-export function sourceFor(language, flow) {
+function sourceFor(language, flow) {
   const d = copy[language];
   if (flow === "estudio" || flow === "estudio-balance") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
   if (flow === "timeline") return `# ${d.title}\n\n${d.lead}\n\n<audio controls src="lecture.wav"></audio>\n\n[00:00.000] ${d.first}\n\n[00:00.500] ${d.next}\n`;

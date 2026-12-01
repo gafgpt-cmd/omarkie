@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const root = fileURLToPath(new URL("../", import.meta.url));
-export const mutate = [
+const mutate = [
   "shared/*.{mjs,cjs,ts}",
   "!shared/i18n.mjs",
   "!shared/plugin-module.mjs",
@@ -15,7 +15,7 @@ export const mutate = [
   "src/glass/{arrow-model,review-plan,timeline-model,voice-model}.ts",
   "src/components/fold/{drag,estudio-study,recall}.ts",
 ];
-export const testFiles = [
+const testFiles = [
   "tests/{core-properties,bases,bubble-context,bubble-image-names,calc-input-key-mcg,canvas-subpath-nesting,clean-converted,commands,element-model,element-swap,embeds,estudio-study,flashcards}.test.mjs",
   "tests/{fold-ask,fold-cache,fold-check,fold-course,fold-edition,fold-format,fold-growth,fold-patient,fold-personal,fold-project,fold-slides,fold-strip,fold-text,fold-topic,fold-units,fold-verify,fold-recall,fold-recall-gradable,fold-drag}.test.mjs",
   "tests/{fold-check-format-nesting,fold-edition-never-clause,fold-estudio-dropped-bullet,fold-estudio-never-separator,fold-export-language,fold-export-never-without-reason,fold-project-comparison-signs,fold-study-text,fold-verify-retrieval-date}.test.mjs",

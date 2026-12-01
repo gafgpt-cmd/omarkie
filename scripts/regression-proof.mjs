@@ -109,7 +109,7 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
   return { ...manifest, cases: ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases };
 }
 
-export async function command(executable, args, cwd, directory, label, env = {}) {
+async function command(executable, args, cwd, directory, label, env = {}) {
   const stdout = path.join(directory, `${label}.stdout.log`), stderr = path.join(directory, `${label}.stderr.log`);
   const out = await open(stdout, "wx"), err = await open(stderr, "wx");
   const started = new Date().toISOString();
@@ -130,7 +130,7 @@ async function git(args, directory, label) {
   return (await readFile(result.stdout, "utf8")).trimEnd();
 }
 
-export function verdict(entry, result, events, text, baseline, playwrightReport) {
+function verdict(entry, result, events, text, baseline, playwrightReport) {
   if (result.signal || result.error || !Number.isInteger(result.exit)) return { ok: false, reason: "command could not finish normally" };
   if (environmentError.test(text)) return { ok: false, reason: "environment/import/setup failure, not fail-first evidence" };
   for (const event of events) {
