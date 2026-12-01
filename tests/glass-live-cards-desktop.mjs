@@ -125,7 +125,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await calc.locator('[data-card-input="weight"] input').fill("70");
     await expect(calc.locator("[data-card-value]")).toHaveText("140", { timeout: 10_000 });
     await expect(calc.locator("[data-card-result-unit]")).toHaveText("mg");
-    await expect(calc.locator("[data-card-precision]")).toContainText("2 dp");
+    await expect(calc.locator("[data-card-precision]")).toHaveText("2 decimal places");
     await expect(calc.locator("[data-card-flag]")).toHaveCount(0);
 
     // Out of range is flagged in place; the number is not clamped.

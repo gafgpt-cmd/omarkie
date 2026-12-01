@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import groups from "../shared/commands.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { bundledPlugins } from "../src/plugins/catalog.ts";
+import { readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
@@ -237,7 +238,9 @@ await runMenuAudit(async () => {
     await expect.poll(glassChecked).toBe(!before);
     pass(`Glass overlay: ${route}`, "Display checkbox and native menu agree on the per-vault toggle");
   }
-  assert.equal(JSON.parse(await readFile(path.join(workspace, ".omarkie", "glass", "vault.json"), "utf8")).visible, false);
+  // A switch on a vault with no Glass store yet lives in app data, not in the vault.
+  const appData = await application.evaluate(({ app }) => app.getPath("userData"));
+  assert.equal((await readGlassSettings(workspace, { appData })).visible, false);
   for (const [action, name] of [["new-file", "menu-created.md"], ["new-folder", "menu-created-folder"]]) {
     await command(action);
     await page.getByRole("dialog").getByLabel(t("文件名称"), { exact: true }).fill(name);
@@ -295,7 +298,7 @@ await runMenuAudit(async () => {
     if (label === "降序") {
       const ordered = await page.getByRole("tree").locator("button.tree-entry").allTextContents();
       assert.ok(ordered.indexOf("10.md") < ordered.indexOf("2.md"));
-      await (await context()).getByLabel(t(label), { exact: true }).uncheck({ force: true }); await page.keyboard.press("Escape");
+      await (await sortGroup()).getByLabel(t(label), { exact: true }).uncheck({ force: true }); await page.keyboard.press("Escape");
     } else await expect(page.getByRole("tree").locator(":scope > [role=treeitem]").first()).not.toHaveAttribute("aria-expanded");
     pass(`Context: ${t(label)}`, "Actual file or folder order changes");
   }
@@ -500,7 +503,7 @@ await runMenuAudit(async () => {
     if (action === 'document-tools') await expect(dialog.getByRole('button', { name: 'OKF', exact: true })).toHaveAttribute('aria-pressed', 'true');
     if (action === 'properties') await expect(dialog.getByLabel(t('JSON 值'), { exact: true })).toBeVisible();
     if (action === 'backlinks') await expect(dialog.getByRole('button', { name: /^Linked\.md:/ })).toBeVisible();
-    if (action === 'graph') await expect(dialog.getByRole('img', { name: t('知识库图谱'), exact: true })).toBeVisible();
+    if (action === 'graph') await expect(dialog.getByRole('group', { name: t('知识库图谱'), exact: true })).toBeVisible();
     await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();
     pass(`${action}: ${route}`, 'Actual document workflow surface opens without source edits');
   }
