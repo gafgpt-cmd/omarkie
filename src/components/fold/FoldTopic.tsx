@@ -299,7 +299,7 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
   }, [view, topic]);
   useLayoutEffect(() => {
     const focused = document.activeElement;
-    if (focused && focused !== document.body && !focused.closest(".fold-scroller")) return;
+    if (focused?.closest(".fold-view") && !focused.closest(".fold-scroller")) return;
     focusOn(root.current!.querySelector<HTMLElement>('[data-anchor][tabindex="0"]'));
   }, []);
   const activate = (element: HTMLElement) => {

@@ -39,6 +39,8 @@ try {
     await rail.getByRole("button", { name: "Study cards", exact: true }).click();
     await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
   }
+  await expect(rich.getByRole("heading", { name: "Facts" })).toBeVisible();
+  requests.length = 0;
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Facts" })).toBeVisible();
   await openRail();

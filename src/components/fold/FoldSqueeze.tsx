@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Highlighter, Search } from "lucide-react";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { speechText } from "../../editor/markdown";
@@ -276,12 +277,12 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     : null;
   const buttons = (disabled: boolean) => <>
     <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="marks" aria-pressed={squeeze.mode === "marks"} disabled={disabled || off || (!marked.size && squeeze.mode !== "marks")}
-      title={t("Keep only marked passages · M")} onClick={() => toggle("marks")}>
-      <span>{t("Marks")}</span><small aria-hidden="true">M</small>
+      aria-label={t("Marks")} title={t("Keep only marked passages · M")} onClick={() => toggle("marks")}>
+      <Highlighter className="fold-mode-icon" size={14} aria-hidden="true" /><span>{t("Marks")}</span><small aria-hidden="true">M</small>
     </button>
     <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="hits" aria-pressed={squeeze.mode === "hits"} disabled={disabled || off}
-      title={t("Keep only search hits · /")} onClick={() => toggle("hits")}>
-      <span>{t("Hits")}</span><small aria-hidden="true">/</small>
+      aria-label={t("Hits")} title={t("Keep only search hits · /")} onClick={() => toggle("hits")}>
+      <Search className="fold-mode-icon" size={14} aria-hidden="true" /><span>{t("Hits")}</span><small aria-hidden="true">/</small>
     </button>
   </>;
   return { mode: squeeze.mode, marked: marked.size > 0, row, buttons, pick, spread, toggle, escape, clear, paintHits };

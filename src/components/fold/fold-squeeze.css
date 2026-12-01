@@ -19,5 +19,10 @@
 }
 .fold-squeeze-query:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-squeeze-row .fold-bar-note { padding: 0; }
+.fold-mode-icon { display: none; }
+@media (max-width: 820px) {
+  .fold-mode-icon { display: block; }
+  .fold-mode > span { display: none; }
+}
 /* Two fingers on the page pinch passages together, never zoom it. */
 .fold-scroller { touch-action: pan-x pan-y; }
