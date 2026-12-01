@@ -48,7 +48,7 @@ export function deckQueueRecords(entries, study, noteIdOf, rev) {
       // A rescued twin keeps the text the reader chose in review.
       if (!twin.preRescue && (twin.front !== entry.front || twin.back !== entry.back))
         records.push({ op: "card", id: twin.id, noteId: twin.noteId, note: twin.note, magnet: twin.magnet, front: entry.front, back: entry.back, source: deckSource, created: twin.created, rev: rev() });
-      if (twin.suspended) records.push({ op: "card-suspension", id: twin.id, suspended: false, rev: rev() });
+      if (twin.suspended && twin.suspendedBy === "deck") records.push({ op: "card-suspension", id: twin.id, suspended: false, rev: rev() });
     }
     for (const answer of history) {
       const key = JSON.stringify([target, answer.at]);
@@ -60,6 +60,6 @@ export function deckQueueRecords(entries, study, noteIdOf, rev) {
   // A deck card that left the reading store (its note in the trash) leaves the queue; it comes back on restore.
   const present = new Set(cards.map(entry => deckMagnet(entry.id)));
   for (const list of twins.values()) for (const card of list)
-    if (!kept.has(card.id) && !present.has(card.magnet) && !card.suspended) records.push({ op: "card-suspension", id: card.id, suspended: true, rev: rev() });
+    if (!kept.has(card.id) && !present.has(card.magnet) && !card.suspended) records.push({ op: "card-suspension", id: card.id, suspended: true, by: "deck", rev: rev() });
   return { records, missing: [...missing] };
 }

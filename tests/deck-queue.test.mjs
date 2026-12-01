@@ -85,7 +85,7 @@ test("a later answer, a renamed note, a trashed and restored note, and a rescue 
 
   // Trashed: the card leaves the queue; restored: it comes back with its history.
   const trashed = run([...deck.slice(0, 3), ...history, late]);
-  assert.deepEqual(trashed.map(record => [record.op, record.suspended]), [["card-suspension", true]]);
+  assert.deepEqual(trashed.map(record => [record.op, record.suspended, record.by]), [["card-suspension", true, "deck"]]);
   assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 3);
   assert.deepEqual(run([...deck, ...history, late]).map(record => [record.op, record.suspended]), [["card-suspension", false]]);
   assert.equal(dueStudyCards(parseStudyText(text), Date.parse("2030-01-01")).length, 4);
@@ -96,6 +96,21 @@ test("a later answer, a renamed note, a trashed and restored note, and a rescue 
   const twin = parseStudyText(text).cards.get(cardId("n-opioids", deckMagnet(deck[1].id)));
   assert.equal(twin.back, "Morphine-6-glucuronide");
   assert.equal(parseStudyText(text).reviews.filter(review => review.id === twin.id).length, 2, "history kept through the edit");
+});
+
+test("a deck twin the reader suspended stays suspended through sync, trash and restore", () => {
+  let text = journal(deckQueueRecords([...deck, ...history], parseStudyText(""), document => notes[document] ?? null, rev).records);
+  const run = entries => {
+    const { records } = deckQueueRecords(entries, parseStudyText(text), document => notes[document] ?? null, rev);
+    text += journal(records);
+    return records;
+  };
+  const id = cardId("n-airway", deckMagnet(deck[3].id));
+  text += journal([{ op: "card-suspension", id, suspended: true, rev: rev() }]);
+  assert.deepEqual(run([...deck, ...history]), []);
+  assert.deepEqual(run(deck.slice(0, 3)), []);
+  assert.deepEqual(run([...deck, ...history]), []);
+  assert.equal(parseStudyText(text).cards.get(id).suspended, true);
 });
 
 test("a deck card stays one weak spot in the course: the queue counts it, the deck row lends its line", () => {
