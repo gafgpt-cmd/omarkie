@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cardsPerNote, freshImports, sourceDraft, suggestCards, type CardDraft } from "../flashcards";
-import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
+import {
+  cardsPerNote, freshImports, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
+  type CardDraft, type ReviewSession,
+} from "../flashcards";
+import type { SrsGrade } from "../glass/srs-model";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
 import { host } from "../host";
@@ -21,9 +24,6 @@ export interface FlashcardPanel {
 }
 
 type Draft = CardDraft & { selected: boolean };
-// Test me reviews the vault's one FSRS queue, the same one Repaso and the cockpit count.
-// `next` is when the last graded card comes back.
-type Session = { queue: SrsCard[]; revealed: boolean; rated: number; next?: string };
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
 function fallback(target: ReadingTarget) {
@@ -35,21 +35,25 @@ export default function Flashcards({ id, content, panel, close }: {
   id: string; content: string; panel: FlashcardPanel;
   close(): void;
 }) {
-  const [store] = useState<ReadingStore>(() => host.readingStore!);
+  const [store] = useState<ReadingStore | undefined>(() => window.desktop?.readingStore ? host.readingStore : undefined);
   const [entries, setEntries] = useState<ReadingEntry[] | null>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
-  const [session, setSession] = useState<Session | null>(null), [quick, setQuick] = useState(false);
+  const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
   const cards = entries?.filter(entry => entry.type === "card") ?? [];
   const card = session?.queue[0];
+  const cardSource = !session ? "" : session.mode === "glass"
+    ? (session.queue[0]?.note ?? "")
+    : session.queue[0] ? [session.queue[0].document, ...(session.queue[0].anchor?.headings ?? [])].join(" › ") : "";
 
   useEffect(() => {
     let current = true;
+    if (!store) { setEntries([]); setLoading(false); return; }
     void store(id, { action: "list", types: ["card", "note"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
@@ -106,6 +110,7 @@ export default function Flashcards({ id, content, panel, close }: {
   }
 
   async function saveCards() {
+    if (!store) throw new Error(t("Study storage is not available here."));
     let saved = false;
     try {
       for (const draft of selected) {
@@ -122,19 +127,26 @@ export default function Flashcards({ id, content, panel, close }: {
   }
 
   async function review() {
-    const due = await glassCall({ action: "srs-due" }) as SrsDue;
+    const next = await startFlashcardReview(id, {
+      glass: window.desktop?.glass ? glassCall : undefined,
+      readingStore: store,
+      unavailable: t("Study storage is not available here."),
+    });
     // The test takes the stage: a Repaso popover must not sit over it.
     window.dispatchEvent(new Event("omarkie:test-me"));
-    setSession({ queue: due.due, revealed: false, rated: 0 });
+    setSession(next);
   }
 
   async function rate(grade: SrsGrade) {
     if (!card || !session?.revealed) return;
     const durationMs = Math.max(1000, Math.round(performance.now() - shown.current));
-    const reply = await glassCall({ action: "srs-review", id: card.id, grade, ...(durationMs <= 600_000 ? { durationMs } : {}) }) as { card: SrsCard };
-    const remaining = session.queue.slice(1);
-    if (grade === "again") remaining.push(reply.card);
-    setSession({ queue: remaining, revealed: false, rated: session.rated + 1, next: reply.card.due });
+    const next = await rateFlashcard(id, session, grade, {
+      glass: window.desktop?.glass ? glassCall : undefined,
+      readingStore: store,
+      durationMs,
+      unavailable: t("Study storage is not available here."),
+    });
+    setSession(next);
     window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
 
@@ -151,7 +163,7 @@ export default function Flashcards({ id, content, panel, close }: {
           {session.next && <> · {t("Next: {{interval}}", { interval: interval(session.next) })}</>}</p>
         {card ? <>
           <article className="recall-card" aria-live="polite">
-            <small>{card.note}</small>
+            <small>{cardSource}</small>
             <p>{card.front}</p>
             {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{card.back}</p></div>}
           </article>
