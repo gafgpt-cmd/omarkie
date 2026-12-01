@@ -10,7 +10,7 @@
   background: var(--paper);
 }
 :root[data-theme] .fold-view .rich-document :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); }
-.fold-scroller { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.fold-scroller { position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-bottom: 104px; }
 .fold-document { padding-bottom: 140px; outline: none; }
 .fold-unit { position: relative; outline: none; border-radius: 4px; }
 /* Far units skip style and layout, so a stop change on a 10k-word note costs what the screen shows. Near ones stay visible: containment would clip gliding words. */
@@ -18,8 +18,9 @@
 .fold-unit:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 /* Words are inline blocks so they can glide; whitespace between them still breaks lines. */
 .fold-document .fold-w { display: inline-block; transform-origin: left center; }
-/* Source ink: author words carry a faint underline; markers the fold adds do not. */
-.fold-document .fold-w:not(.fold-added, .fold-atom) { text-decoration: underline 1px color-mix(in srgb, var(--accent) 22%, transparent); text-underline-offset: 0.22em; }
+/* Source ink (D5): author words stay calm at rest and underline on hover/focus or while source-ink/Corte mode is active. */
+.fold-view:is([data-source-ink], .fold-cutting) .fold-document .fold-w:not(.fold-added, .fold-atom),
+.fold-document .fold-unit:is(:hover, :focus-within) .fold-w:not(.fold-added, .fold-atom) { text-decoration: underline 1px color-mix(in srgb, var(--accent) 33%, transparent); text-underline-offset: 0.22em; }
 .fold-document .fold-added { color: var(--muted); }
 .fold-document .fold-off { display: none !important; }
 .fold-variant > :first-child { margin-top: 0; }
