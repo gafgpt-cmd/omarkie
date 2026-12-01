@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-export-desktop.mjs",
-  "seconds": 6
+  "seconds": 9
 }

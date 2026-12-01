@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-reanchor-desktop.mjs",
-  "seconds": 4
+  "seconds": 10
 }

@@ -18,7 +18,7 @@ async function vault() {
   return { folder, appData };
 }
 
-test("a read-only vault keeps its glass switches in app data", async () => {
+test("a read-only vault keeps its glass switches in app data", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const { folder, appData } = await vault();
   // The app resolves a read-only vault to the app data store before any toggle is pressed.
   await lockDirectory(folder, 0o500);

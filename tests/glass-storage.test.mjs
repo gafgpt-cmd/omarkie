@@ -313,7 +313,7 @@ test("names are NFC, Windows-safe and at most 120 bytes", async () => {
   } finally { await service.close(); }
 });
 
-test("a read-only vault switches to outside mode and stays byte-for-byte", async () => {
+test("a read-only vault switches to outside mode and stays byte-for-byte", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const environment = await vault({ "notes/Protected.md": "# Protected\n\nRead only.\n" });
   const before = await checksums(environment.folder);
   await lockDirectory(environment.folder, 0o555);

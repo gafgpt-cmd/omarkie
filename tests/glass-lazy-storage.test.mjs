@@ -43,7 +43,7 @@ async function snapshot(root) {
   return files;
 }
 
-for (const readonly of [false, true]) test(`opening, switches and real index reads leave a fresh ${readonly ? "read-only" : "writable"} vault untouched`, async t => {
+for (const readonly of [false, true]) test(`opening, switches and real index reads leave a fresh ${readonly ? "read-only" : "writable"} vault untouched`, { skip: readonly && process.getuid?.() === 0 && "root ignores read-only file modes" }, async t => {
   const environment = await vault(t), { root, appData, cacheDir } = environment;
   if (readonly) await lockDirectory(root);
   let service, sync;
@@ -106,7 +106,7 @@ test("an existing store is byte-for-byte and timestamp-for-timestamp unchanged b
   assert.deepEqual(await snapshot(store), before);
 });
 
-test("read-only vault reads work, while unavailable mutation storage reports the actual filesystem error", async t => {
+test("read-only vault reads work, while unavailable mutation storage reports the actual filesystem error", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async t => {
   const environment = await vault(t);
   await lockDirectory(environment.root);
   await lockDirectory(environment.appData);
@@ -125,7 +125,7 @@ test("read-only vault reads work, while unavailable mutation storage reports the
   }
 });
 
-test("an existing read-only store remains readable and refuses mutations without replacing its data", async t => {
+test("an existing read-only store remains readable and refuses mutations without replacing its data", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async t => {
   const environment = await vault(t);
   let service = await open(environment);
   await service.request({ action: "add", note: "note.md", magnet: "kept", fields: sticky });
