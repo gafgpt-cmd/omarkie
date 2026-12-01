@@ -574,7 +574,7 @@ describe("Omarkie levels, Unicode words, frontmatter, and … more accounting", 
     assert.ok(fold(ruledColonChecklist, "key").text.includes("- Check breathing."));
     assert.equal(words(ruledColonChecklist), 10);
 
-    const indentThenSeq = "---\nmeta:\n  author: Doc\n- Check breathing.\n---\n\nBody.";
+    const indentThenSeq = "---\nmeta:\n  author: Example\n- Check breathing.\n---\n\nBody.";
     assert.notEqual(blocks(indentThenSeq)[0].kind, "frontmatter");
 
     const commentedFm = "---\n# metadata\ntitle: Guide\ntags: # clinical\n- icu\n  continued\n- pain\n---\n\nBody sentence.";
