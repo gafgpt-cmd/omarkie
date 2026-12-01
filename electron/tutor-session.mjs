@@ -63,7 +63,7 @@ export function tutorSessions(store, cite) {
       if (cited.has(request.verb) && request.origin !== "bubble") {
         const headings = Array.isArray(request.target?.headings) ? request.target.headings.slice(0, 6) : [];
         const query = [request.question, ...headings].map(value => String(value ?? "").slice(0, 1000)).join("\n");
-        sources = (await cite(root, query).catch(() => [])).map((source, index) => ({ id: `S${index + 1}`, ...source }));
+        sources = (await cite(root, query).catch(() => undefined))?.map((source, index) => ({ id: `S${index + 1}`, ...source }));
         if (!current() || window.isDestroyed()) throw new Error("Open a saved Markdown note in this vault.");
       }
       const result = broker.submit(window.id, request, sources);
