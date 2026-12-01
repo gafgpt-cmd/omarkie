@@ -31,3 +31,13 @@ export function renderTutorAnswer(body: string, sources?: readonly TutorSource[]
   const html = answer.render(body, env);
   return { html, cited: (sources ?? []).filter((_, index) => env.cited.has(index + 1)) };
 }
+
+/** Pinned text: each [S1] marker naming a supplied source becomes its plain place, so the scrap keeps no citation data. */
+export function resolveTutorCitations(body: string, sources?: readonly TutorSource[]) {
+  if (!sources?.length) return body;
+  return body.replace(new RegExp(marker.source.slice(1), "g"), found => {
+    const picked = found.match(/\d+/g)!.map(number => sources[Number(number) - 1]);
+    if (picked.some(source => !source)) return found;
+    return picked.map(source => `(${source.doc}:${source.line}${source.headings.length ? ` · ${source.headings.join(" › ")}` : ""})`).join(" ");
+  });
+}

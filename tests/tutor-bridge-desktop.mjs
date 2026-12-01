@@ -165,6 +165,11 @@ try {
   await expect(reply.getByText("No vault section supports this answer.")).toHaveCount(0);
   await expect(reply.getByRole("list", { name: "Vault sources" })).toContainText(`S1 · ${terrain}:5 · Terrain › Slope`);
   await snapshot("reply-and-proposals");
+  await button(reply, "Stick on paragraph").click();
+  await expect(button(reply, "Pinned to paragraph")).toBeDisabled();
+  const pinnedRows = (await readFile(path.join(vault, ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line).entry);
+  assert.equal(pinnedRows.findLast(item => item?.sheet === "tutor-answers").body, `${answer} (${terrain}:5 · Terrain › Slope)`);
+  assert.ok(pinnedRows.every(item => !item?.sources), "pinned scraps keep no citation data");
   await button(reply, `Source S1: ${terrain}:5`).click();
   await expect(rich.getByText(slope, { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => getSelection().toString())).toBe(slope);

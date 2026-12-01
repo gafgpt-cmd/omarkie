@@ -19,6 +19,7 @@ import { readingBlocks, readingSelection, type StudySelection } from "./reading-
 import type { Preferences } from "../preferences";
 import { safeProposal } from "../editor/markdown";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
+import { resolveTutorCitations } from "./tutor-citations";
 import { useLiveTutor, type LiveTutor } from "./tutor-live";
 import LearningSearch from "./LearningSearch";
 import StudyQueue from "./StudyQueue";
@@ -198,7 +199,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     dismiss();
   }
   function saveTutorReply(reply: TutorReply) {
-    const { id, anchor, body, verb, parent, text } = reply;
+    const { id, anchor, verb, parent, text } = reply, body = resolveTutorCitations(reply.body, reply.sources);
     const kind = verb === "propose" ? "proposal" : verb === "exam" || verb === "quiz" ? "exam" : verb === "glossary" ? "gloss" : "answer";
     const sheet = kind === "proposal" ? "proposals" : kind === "exam" ? "exam" : kind === "gloss" ? "glossary" : "tutor-answers";
     const item = { id, type: "scrap", kind, sheet, anchor, body, ...(text?.trim() ? { question: text } : {}),
