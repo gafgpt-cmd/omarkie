@@ -126,11 +126,14 @@ export default function Flashcards({ id, content, panel, close }: {
   }
 
   function buildMimicExam() {
+    const remaining = Math.max(0, cardsPerNote - manualCards);
     const { profile, questions } = mimicExam(content, pastExam, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
+    const target = profile.count > 0 ? Math.min(profile.count, remaining) : remaining;
     const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
+    const drafted = fresh.slice(0, target);
     setMimicOpen(false);
-    setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: fresh.length, mcq: Math.round(profile.mcqRatio * 100) }));
-    setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+    setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: drafted.length, mcq: Math.round(profile.mcqRatio * 100) }));
+    setDrafts(drafted.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   async function saveCards() {

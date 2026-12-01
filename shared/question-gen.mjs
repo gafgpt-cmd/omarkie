@@ -6,7 +6,7 @@ const stripMd = text => clean(String(text ?? "").replace(/==([^=]+)==/g, "$1").r
 const tokensOf = text => clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 const wordsOf = text => new Set(tokensOf(text));
 const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
-const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|%|L\/min)\b/i;
+const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)\b|%(?!\w))/i;
 
 function splitTableCells(line) {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
@@ -226,7 +226,7 @@ export function parsePastExam(text) {
   const numbered = normalized.split(/\n(?=\s*(?:\d+[.)]|Q\d+[.:])\s+)/i).map(s => s.trim()).filter(Boolean);
   const items = numbered.length >= 2 ? numbered : normalized.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
   const count = Math.max(1, Math.min(25, items.length || 1));
-  const mcqCount = items.filter(item => /(?:^|\s)[A-D][.)]\s+/m.test(item)).length;
+  const mcqCount = items.filter(item => /^\s*[A-D][.)]\s+/m.test(item)).length;
   const mcqRatio = items.length ? Number((mcqCount / items.length).toFixed(2)) : 0;
   const shortRatio = Number((1 - mcqRatio).toFixed(2));
   const freq = new Map();

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, NotebookTabs } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
-import { noteMasteryMap, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
+import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
 import { t } from "../i18n";
 import { Dialog } from "./Dialog";
@@ -158,7 +158,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
       {failed && <p className="cockpit-error" role="alert">{t("Could not load the study cockpit.")} <button type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("Retry study query")}</button></p>}
       {jumpError && <p className="cockpit-error" role="alert">{jumpError}</p>}
       {snapshot && (() => {
-        const mapNote = (current && snapshot.sectionsByNote.has(current) ? current : [...snapshot.sectionsByNote.keys()][0]) ?? null;
+        const mapNote = selectMasteryNote(snapshot.sectionsByNote, current);
         const mapSections = mapNote ? snapshot.sectionsByNote.get(mapNote) ?? [] : [];
         const mapCards = mapNote ? snapshot.mastery.filter(c => c.note === mapNote) : [];
         const masteryMap = mapNote && mapSections.length ? noteMasteryMap(mapSections, mapCards) : null;

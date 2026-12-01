@@ -47,6 +47,11 @@ export function retentionStats(
   now?: number
 ): RetentionSummary;
 
+export function selectMasteryNote(
+  sectionsByNote: ReadonlyMap<string, readonly { key: string; text: string | null; level?: number }[]>,
+  current?: string | null
+): string | null;
+
 export function noteMasteryMap(
   sections: readonly { key: string; text: string | null; level?: number }[],
   cards: readonly MasteryCardSample[],

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { parseInlineCards } from "../shared/inline-cards.mjs";
 import { generateQuestions, mimicExam, parsePastExam } from "../shared/question-gen.mjs";
-import { noteMasteryMap, retentionStats } from "../shared/mastery-map.mjs";
+import { noteMasteryMap, retentionStats, selectMasteryNote } from "../shared/mastery-map.mjs";
 
 const NOTE = `---
 title: Regional anesthesia
@@ -142,6 +142,22 @@ test("D2/D3: dense heading stacks with skipped levels and nested code fences", (
     const roundTripped = JSON.parse(JSON.stringify(q.anchor.headings));
     assert.ok(roundTripped.every(h => typeof h === "string" && h.length > 0));
   }
+
+  const pctNote = [
+    "Intralipid 20% bolus reverses LAST.",
+    "",
+    "Sevoflurane MAC is 2%.",
+    "",
+    "Target SpO2 is 95%",
+    "",
+    "Malformed token 20%abc should not produce a cloze.",
+  ].join("\n");
+  const pctClozes = generateQuestions(pctNote, { limit: 10 }).filter(q => q.kind === "cloze");
+  assert.deepEqual(pctClozes.map(c => [c.front, c.back]), [
+    ["Intralipid […] bolus reverses LAST.", "20%"],
+    ["Sevoflurane MAC is […].", "2%"],
+    ["Target SpO2 is […]", "95%"],
+  ]);
 });
 
 test("D3: parsePastExam ranks keywords by frequency and mimicExam honors mcqRatio", () => {
@@ -188,6 +204,17 @@ test("D3: parsePastExam ranks keywords by frequency and mimicExam honors mcqRati
   assert.equal(mixed.profile.mcqRatio, 0.5);
   assert.equal(mixed.questions.filter(q => q.kind === "mcq").length, 2);
   assert.equal(mixed.questions.filter(q => q.kind !== "mcq").length, 2);
+
+  const defaultCount = mimicExam(NOTE, pastMixed);
+  assert.equal(defaultCount.questions.length, 2);
+
+  const clinicalShort = [
+    "1. Describe treatment of Hepatitis B. Include first-line antivirals.",
+    "2. Outline management of Grade A. esophagitis.",
+  ].join("\n\n");
+  const clinicalProfile = parsePastExam(clinicalShort);
+  assert.equal(clinicalProfile.count, 2);
+  assert.equal(clinicalProfile.mcqRatio, 0);
 });
 
 test("D3: mimicExam matches past-exam MCQ ratio and prioritizes topic keywords", () => {
@@ -289,14 +316,20 @@ test("D4: noteMasteryMap classifies sections by FSRS stability and lapses", () =
       { key: "zh2", text: "拮抗", level: 2 },
       { key: "iv", text: "IV", level: 2 },
       { key: "ph", text: "pH", level: 2 },
+      { key: "o2", text: "O2", level: 2 },
       { key: "age", text: "Age", level: 2 },
+      { key: "last", text: "Management of LAST", level: 2 },
+      { key: "es", text: "Manejo de vía aérea", level: 2 },
+      { key: "ca", text: "Tractament en urgències", level: 2 },
+      { key: "ro", text: "Doze în pediatrie", level: 2 },
     ],
     [
       { id: "m1", note: "n.md", front: "丙泊酚诱导剂量", due: now + 1e7, reps: 4, lapses: 0, stability: 20, lastRating: "good" },
       { id: "m2", note: "n.md", front: "纳洛酮拮抗阿片", due: now + 1e6, reps: 2, lapses: 0, stability: 6, lastRating: "good" },
       { id: "m3", note: "n.md", front: "IV propofol bolus", due: now + 1e7, reps: 3, lapses: 0, stability: 16, lastRating: "good" },
       { id: "m4", note: "n.md", front: "Arterial pH normal", due: now + 1e6, reps: 2, lapses: 0, stability: 5, lastRating: "good" },
-      { id: "m5", note: "n.md", front: "Dosage of lidocaine in pharmacology", back: "Give liver support", due: now - 1000, reps: 2, lapses: 1, stability: 1, lastRating: "again" },
+      { id: "m4b", note: "n.md", front: "Supplemental O2 flow", due: now + 1e7, reps: 3, lapses: 0, stability: 15, lastRating: "good" },
+      { id: "m5", note: "n.md", front: "Dosage of lidocaine in pharmacology", back: "Give liver support de en", due: now - 1000, reps: 2, lapses: 1, stability: 1, lastRating: "again" },
     ],
     now,
   );
@@ -306,6 +339,21 @@ test("D4: noteMasteryMap classifies sections by FSRS stability and lapses", () =
     ["zh2", 1, "shaky"],
     ["iv", 1, "solid"],
     ["ph", 1, "shaky"],
+    ["o2", 1, "solid"],
     ["age", 0, "unseen"],
+    ["last", 0, "unseen"],
+    ["es", 0, "unseen"],
+    ["ca", 0, "unseen"],
+    ["ro", 0, "unseen"],
   ]);
+
+  const byNote = new Map([
+    ["a-empty.md", []],
+    ["b-real.md", [{ key: "h1", text: "Induction", level: 2 }]],
+    ["c-other.md", [{ key: "h2", text: "Reversal", level: 2 }]],
+  ]);
+  assert.equal(selectMasteryNote(byNote, "c-other.md"), "c-other.md");
+  assert.equal(selectMasteryNote(byNote, "a-empty.md"), "b-real.md");
+  assert.equal(selectMasteryNote(byNote, null), "b-real.md");
+  assert.equal(selectMasteryNote(new Map([["a-empty.md", []]]), "a-empty.md"), null);
 });

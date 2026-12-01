@@ -95,10 +95,11 @@ try {
   const pastExam = "1. Which agent acts on NMDA receptors?\nA) Propofol\nB) Ketamine\nC) Etomidate\n\n2. Which agent reverses rocuronium?\nA) Naloxone\nB) Sugammadex\nC) Atropine";
   await cards.getByRole("textbox", { name: "Paste past exam questions", exact: true }).fill(pastExam);
   await cards.getByRole("button", { name: "Build mimic exam", exact: true }).click();
-  await expect(cards.getByRole("status")).toContainText(/Mimic exam: \d+ questions matched \(100% MCQ\)/);
+  await expect(cards.getByRole("status")).toContainText("Mimic exam: 2 questions matched (100% MCQ).");
   // Save only the first mimic card so note stays below limit.
   const boxes = cards.getByRole("checkbox");
   const totalBoxes = await boxes.count();
+  assert.equal(totalBoxes, 2, "2-question past exam should draft 2 mimic cards");
   for (let i = 1; i < totalBoxes; i++) await boxes.nth(i).uncheck();
   await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
   await expect(cards).toContainText("Cards in this note: 1 / 10");

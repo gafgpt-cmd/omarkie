@@ -4,13 +4,30 @@ const DAY_MS = 86_400_000;
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10);
 const norm = text => String(text ?? "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^\p{L}\p{N}\s]+/gu, " ").trim();
 const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+const STOPWORDS_2 = new Set([
+  "of", "de", "en", "in", "to", "el", "la", "un", "si", "pe",
+  "cu", "al", "at", "by", "on", "or", "an", "as", "is", "no",
+  "es", "lo", "su", "se", "ya", "ni", "et", "om", "hi", "ho",
+]);
 
 function headingTokens(text) {
   const clean = norm(text);
   if (!clean) return { cjk: [], words: [] };
   const cjk = [...new Set(clean.match(CJK_RE) ?? [])];
-  const words = [...new Set(clean.replace(CJK_RE, " ").split(/\s+/).filter(w => w.length >= 2))];
+  const words = [...new Set(clean.replace(CJK_RE, " ").split(/\s+/).filter(w => w.length >= 2 && !STOPWORDS_2.has(w)))];
   return { cjk, words };
+}
+
+export function selectMasteryNote(sectionsByNote, current) {
+  if (!(sectionsByNote instanceof Map)) return null;
+  if (current) {
+    const mine = sectionsByNote.get(current);
+    if (Array.isArray(mine) && mine.length > 0) return current;
+  }
+  for (const [note, sections] of sectionsByNote.entries()) {
+    if (Array.isArray(sections) && sections.length > 0) return note;
+  }
+  return null;
 }
 
 export function retentionStats(reviews, now = Date.now()) {
