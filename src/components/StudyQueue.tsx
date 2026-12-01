@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import SrsPanel from "./SrsPanel";
 import { t } from "../i18n";
 import type { SrsCard } from "../glass/srs-model";
@@ -8,12 +8,14 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
   const [count, setCount] = useState(0);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState(false);
+  const serial = useRef(0);
   const refresh = useCallback(async () => {
     const api = window.desktop?.glass;
     if (!api) return;
+    const at = ++serial.current;
     try {
       const reply = await api({ action: "srs-due" });
-      if (!reply?.ok) return;
+      if (!reply?.ok || at !== serial.current) return;
       const value = reply.value as { count?: number; total?: number };
       setCount(value.count ?? 0);
       setTotal(value.total ?? 0);

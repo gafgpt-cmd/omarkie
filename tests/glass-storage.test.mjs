@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -13,7 +13,7 @@ import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 const scratch = [];
 after(async () => { for (const root of scratch) await rm(root, { recursive: true, force: true }); });
 async function vault(files = {}) {
-  const root = await mkdtemp(path.join(tmpdir(), "omarkie-glass-"));
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-glass-")));
   scratch.push(root);
   const data = path.join(root, "app-data");
   const folder = path.join(root, "vault");

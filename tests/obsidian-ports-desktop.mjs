@@ -110,7 +110,7 @@ try {
   const study = page.getByRole("complementary", { name: "Test me", exact: true });
   await expect(study.getByRole("button", { name: "Show answer", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
-  await study.getByRole("button", { name: /Perfect recall/ }).click();
+  await study.getByRole("button", { name: "4 · Easy", exact: true }).click();
   await study.getByRole("button", { name: "Back to cards", exact: true }).click();
   await rich.locator("h1").click();
   await page.keyboard.press("Control+Alt+Shift+KeyC");

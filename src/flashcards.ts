@@ -1,10 +1,18 @@
-import type { ReadingEntry, ReadingItem, ReadingTarget } from "../shared/reading-store.ts";
+import type { ReadingEntry, ReadingItem, ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import { scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
 
 export type StoredCard = Extract<ReadingEntry, { type: "card" }>;
 export type CardDraft = Extract<ReadingItem, { type: "card" }>;
 type StoredNote = Extract<ReadingEntry, { type: "note" }>;
 export const cardsPerNote = 10;
+export type ReviewGrade = "again" | "hard" | "good" | "easy";
+export interface ReviewCard { id: string; note: string; front: string; back: string }
+export type GlassRequest = (request: Record<string, unknown>) => Promise<unknown>;
+export type ReviewSession =
+  | { mode: "glass"; queue: ReviewCard[]; revealed: boolean; rated: number; next?: string }
+  | { mode: "deck"; queue: StoredCard[]; revealed: boolean; rated: number; schedules: Map<string, ReviewSchedule>; next?: string };
+
+export const deckRatings: Record<ReviewGrade, RecallRating> = { again: 0, hard: 3, good: 4, easy: 5 };
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
 const anchorKey = (anchor: ReadingTarget) => JSON.stringify([anchor.headings, normalize(anchor.quote)]);
@@ -62,7 +70,6 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
 
 export const cardKey = (document: string, id: string) => JSON.stringify([document, id]);
 
-// One durable answer event per rating. Replay avoids a second, partially committed schedule write.
 export function cardSchedules(entries: readonly ReadingEntry[]) {
   const answers = entries.filter(entry => entry.type === "answer").sort((a, b) => a.at.localeCompare(b.at));
   const schedules = new Map<string, ReviewSchedule>();
@@ -82,4 +89,58 @@ export function dueCards(entries: readonly ReadingEntry[], now: number, schedule
     if (at <= now) due.push({ card: entry, at });
   }
   return due.sort((a, b) => a.at - b.at).map(({ card }) => card);
+}
+
+export async function startFlashcardReview(id: string, options: {
+  glass?: GlassRequest;
+  readingStore?: ReadingStore;
+  now?: number;
+  unavailable?: string;
+}): Promise<ReviewSession> {
+  if (options.glass) {
+    const due = await options.glass({ action: "srs-due" }) as { due: ReviewCard[] };
+    return { mode: "glass", queue: due.due, revealed: false, rated: 0 };
+  }
+  if (options.readingStore) {
+    const items = await options.readingStore(id, { action: "list", scope: "vault", types: ["card", "answer"] });
+    const schedules = cardSchedules(items);
+    return { mode: "deck", queue: dueCards(items, options.now ?? Date.now(), schedules), revealed: false, rated: 0, schedules };
+  }
+  throw new Error(options.unavailable ?? "Study storage is not available here.");
+}
+
+export async function rateFlashcard(id: string, session: ReviewSession, grade: ReviewGrade, options: {
+  glass?: GlassRequest;
+  readingStore?: ReadingStore;
+  durationMs?: number;
+  now?: number;
+  answerId?: () => string;
+  unavailable?: string;
+}): Promise<ReviewSession> {
+  const card = session.queue[0];
+  if (!card || !session.revealed) return session;
+  if (session.mode === "glass") {
+    if (!options.glass) throw new Error(options.unavailable ?? "Study storage is not available here.");
+    const durationMs = options.durationMs;
+    const reply = await options.glass({
+      action: "srs-review", id: card.id, grade,
+      ...(durationMs !== undefined && durationMs <= 600_000 ? { durationMs } : {}),
+    }) as { card: ReviewCard & { due?: string } };
+    const remaining = session.queue.slice(1);
+    if (grade === "again") remaining.push(reply.card);
+    return { mode: "glass", queue: remaining, revealed: false, rated: session.rated + 1, next: reply.card.due };
+  }
+  if (!options.readingStore) throw new Error(options.unavailable ?? "Study storage is not available here.");
+  const deckCard = session.queue[0];
+  const rating = deckRatings[grade];
+  await options.readingStore(id, {
+    action: "put", owner: deckCard.document,
+    item: { type: "answer", id: (options.answerId ?? (() => crypto.randomUUID()))(), cardId: deckCard.id, rating },
+  });
+  const remaining = session.queue.slice(1);
+  if (grade === "again") remaining.push(deckCard);
+  const key = cardKey(deckCard.document, deckCard.id);
+  const schedule = scheduleReview(session.schedules.get(key), rating, new Date(options.now ?? Date.now()).toISOString());
+  const schedules = new Map(session.schedules).set(key, schedule);
+  return { mode: "deck", queue: remaining, revealed: false, rated: session.rated + 1, schedules, next: schedule.dueAt };
 }

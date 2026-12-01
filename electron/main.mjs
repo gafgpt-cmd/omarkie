@@ -207,9 +207,11 @@ async function fileOperationNow(operation) {
     if (!await prepareOperation("prepare", { removedPath: operation.action === "trash" ? operation.path : undefined })) throw new Error(t("文件操作已取消。"));
     const execute = move => workspace.execute(operation, store, file => shell.trashItem(file), move);
     const folder = operation.action === "undo" ? workspace.undo?.folder : store.folder;
-    const change = ["rename", "move", "undo", "trash"].includes(operation.action)
+    const movedDeck = ["rename", "move", "undo", "trash"].includes(operation.action);
+    const change = movedDeck
       ? await (await import("./reading-store.mjs")).moveReadingEntries(folder, execute, operation.action === "trash" ? operation.path : undefined) : await execute();
     workspace.apply(change, store);
+    if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
   } finally { await prepareOperation("release", {}); }
 }
@@ -266,6 +268,36 @@ function announceGlass(request, result, folder) {
   const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
     action === "swap-restore" && result?.restored === true && result.noteUnchanged === false;
   window?.webContents.send("glass:changed", { note: request.note, action, ...(markdownChanged ? { markdownChanged } : {}) });
+}
+
+// One review queue: study-deck cards and their answers join the vault's FSRS queue before a study read.
+let deckQueue = { service: null, dirty: true, signature: null, run: Promise.resolve() };
+const deckReads = /^(?:srs-|study-cards$)/;
+function deckSignature(root) {
+  return stat(path.join(root, ".omarkie", "store.jsonl"), { bigint: true })
+    .then(info => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`, error => error.code === "ENOENT" ? "" : null);
+}
+function markDeck() {
+  deckQueue.dirty = true;
+  if (window && !window.isDestroyed()) window.webContents.send("glass:changed", { action: "srs-card" });
+}
+function syncDeck() {
+  const { service, root } = glassRuntime;
+  if (!service || !root) return Promise.resolve();
+  if (deckQueue.service !== service) deckQueue = { service, dirty: true, signature: null, run: deckQueue.run };
+  const state = deckQueue;
+  state.run = state.run.then(async () => {
+    if (glassRuntime.service !== service) return;
+    const signature = await deckSignature(root);
+    if (!state.dirty && signature !== null && signature === state.signature) return;
+    state.dirty = false;
+    const [{ deckSnapshot }, { syncDeckQueue }] = await Promise.all([import("./reading-store.mjs"), import("./deck-queue.mjs")]);
+    if (glassRuntime.service !== service) return;
+    await syncDeckQueue(service, await deckSnapshot(root));
+    const after = await deckSignature(root);
+    state.signature = after === signature ? signature : null;
+  }).catch(error => { state.dirty = true; state.signature = null; debugLog("deck-queue", error.message); });
+  return state.run;
 }
 
 let glassQueue = Promise.resolve();
@@ -369,6 +401,7 @@ function serveGlassBridge(request, send) {
     syncEngine().then(engine => request.action === "status" ? engine.status() : engine.syncNow()).then(async result => {
       if (request.action === "now" && (result.pulled || result.journals?.length)) {
         await glassRuntime.service?.reloadStore().catch(() => {});
+        markDeck();
         void glassRuntime.sync?.scan("sync").catch(() => {});
       }
       send(result);
@@ -389,8 +422,8 @@ function serveGlassBridge(request, send) {
     return;
   }
   if (!glassRuntime.service) return send({ error: glassRuntime.error?.message ?? "Glass storage is not open." });
-  const folder = glassRuntime.folder;
-  Promise.resolve(glassRuntime.service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
+  const folder = glassRuntime.folder, service = glassRuntime.service;
+  (deckReads.test(String(payload.action)) ? syncDeck() : Promise.resolve()).then(() => service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
 }
 async function bindGlassBridge(folder, root = glassRuntime.root) {
   const ready = glassRuntime.started;
@@ -559,6 +592,7 @@ const handlers = {
       const result = await engine.syncNow();
       if (result.pulled || result.journals?.length) {
         await glassRuntime.service?.reloadStore().catch(() => {});
+        markDeck();
         void glassRuntime.sync?.scan("sync").catch(() => {});
       }
       return result;
@@ -576,6 +610,7 @@ const handlers = {
     if (folder !== (store?.folder ?? null) || (glassRuntime.service && glassRuntime.folder !== folder))
       throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
+    if (deckReads.test(String(request?.action))) await syncDeck();
     const result = await glassRuntime.service.request(request);
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
@@ -702,6 +737,7 @@ const handlers = {
     if (action === "picture") return ankiPicture(service, request);
     const filters = [{ name: t("Anki packages"), extensions: action === "export" ? ["apkg"] : ["apkg", "colpkg"] }];
     if (action === "export") {
+      await syncDeck();
       const result = await dialog.showSaveDialog(window, { title: t("Export to Anki"), defaultPath: "Omarkie.apkg", filters });
       return result.canceled ? null : exportAnki(service, result.filePath);
     }
@@ -714,7 +750,11 @@ const handlers = {
   },
   readingStore: async (_, id, request) => {
     const { readingStore, readingMarkdown } = await import("./reading-store.mjs");
-    if (request?.action !== "export") return readingStore(store, id, request);
+    if (request?.action !== "export") {
+      const result = await readingStore(store, id, request);
+      if (request?.action === "put" && (request.item?.type === "card" || request.item?.type === "answer")) markDeck();
+      return result;
+    }
     const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true });
     const result = await dialog.showSaveDialog(window, { defaultPath: t("阅读笔记.md"), filters: [{ name: "Markdown", extensions: ["md"] }] });
     if (result.canceled) return false;
@@ -735,12 +775,14 @@ const handlers = {
     const fsrs = async () => {
       await syncGlass(vault);
       if (glassRuntime.folder !== vault || !glassRuntime.service) throw new Error(t("Linked note is not in this folder."));
+      await syncDeck();
       return glassRuntime.service.srsCourse(names);
     };
     const reading = import("./reading-store.mjs").then(module => module.courseReadingSnapshot(vault, names));
-    const [{ compareCourseCards }, results] = await Promise.all([import("../shared/fold-course.mjs"), Promise.allSettled([fsrs(), reading])]);
+    const [{ compareCourseCards, mergeCourseCards }, results] = await Promise.all([import("../shared/fold-course.mjs"), Promise.allSettled([fsrs(), reading])]);
     if (store.folder !== vault) throw new Error(t("Linked note is not in this folder."));
-    return { cards: results.flatMap(result => result.status === "fulfilled" ? result.value : []).sort(compareCourseCards),
+    const [fromQueue, fromDeck] = results.map(result => result.status === "fulfilled" ? result.value : []);
+    return { cards: mergeCourseCards(fromQueue, fromDeck).sort(compareCourseCards),
       incomplete: results.some(result => result.status === "rejected") };
   },
   bibliography: async (_, folder, action, value) => {

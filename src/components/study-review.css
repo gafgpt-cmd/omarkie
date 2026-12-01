@@ -7,6 +7,9 @@
   font: 13px/1.45 var(--interface-font, system-ui, sans-serif);
 }
 .exam-panel { left: 50%; right: auto; bottom: calc(14px + var(--glass-tray-height, 38px) + 32px); transform: translateX(-50%); }
+@media screen and (min-width: 821px) {
+  body:has(.layers-right) > .srs-panel:not(.leech-rescue) { right: calc(clamp(252px, 23vw, 320px) + 20px); }
+}
 .srs-head, .exam-head { display: flex; align-items: center; gap: 8px; }
 .srs-head strong, .exam-head strong { font-variant-numeric: tabular-nums; }
 .srs-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #777); font-size: 11px; }
