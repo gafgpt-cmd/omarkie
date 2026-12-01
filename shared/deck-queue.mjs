@@ -17,9 +17,18 @@ const clamp = (value, limit) => value.length <= limit ? value : `${value.slice(0
  *  `rev()` stamps a changed card or suspension: the journal drops a line equal to an earlier one.
  *  Answers { records, missing }: journal records to append, and documents that still need a note id. */
 export function deckQueueRecords(entries, study, noteIdOf, rev) {
-  const cards = entries.filter(entry => entry.type === "card" && typeof entry.id === "string" && typeof entry.document === "string"
-    && typeof entry.front === "string" && typeof entry.back === "string" && entry.front.trim())
-    .map(entry => ({ ...entry, front: clamp(entry.front, srsDefaults.frontLimit), back: clamp(entry.back, srsDefaults.backLimit) }));
+  const cards = entries.flatMap(entry => {
+    if (entry.type === "card" && typeof entry.id === "string" && typeof entry.document === "string"
+      && typeof entry.front === "string" && typeof entry.back === "string" && entry.front.trim()) {
+      return [{ ...entry, front: clamp(entry.front, srsDefaults.frontLimit), back: clamp(entry.back, srsDefaults.backLimit) }];
+    }
+    // OM-151: a one-capture highlight carries `front` and enters the one FSRS queue as the same object (no copy).
+    if (entry.type === "mark" && !entry.deleted && typeof entry.id === "string" && typeof entry.document === "string"
+      && typeof entry.front === "string" && entry.front.trim() && typeof entry.anchor?.quote === "string" && entry.anchor.quote.trim()) {
+      return [{ id: entry.id, document: entry.document, at: entry.at, front: clamp(entry.front, srsDefaults.frontLimit), back: clamp(entry.anchor.quote, srsDefaults.backLimit) }];
+    }
+    return [];
+  });
   const answers = new Map();
   for (const entry of entries) {
     if (entry.type !== "answer" || !deckGrade(entry.rating) || !Number.isFinite(Date.parse(entry.at))) continue;

@@ -45,7 +45,14 @@ export default function Flashcards({ id, content, panel, close }: {
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
-  const cards = entries?.filter(entry => entry.type === "card") ?? [];
+  // OM-151: active one-capture marks (highlight + card + FSRS review item, same object) join the cards list with no copy.
+  const cards = (entries ?? []).flatMap(entry => {
+    if (entry.type === "card") return [{ ...entry, capture: false }];
+    if (entry.type === "mark" && !entry.deleted && entry.front?.trim()) {
+      return [{ id: entry.id, type: "card" as const, front: entry.front, back: entry.anchor.quote, anchor: entry.anchor, document: entry.document, at: entry.at, capture: true }];
+    }
+    return [];
+  });
   const card = session?.queue[0];
   const cardSource = !session ? "" : session.mode === "glass"
     ? (session.queue[0]?.note ?? "")
@@ -54,11 +61,13 @@ export default function Flashcards({ id, content, panel, close }: {
   useEffect(() => {
     let current = true;
     if (!store) { setEntries([]); setLoading(false); return; }
-    void store(id, { action: "list", types: ["card", "note"], studyNotes: true }).then(items => {
+    void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
+      const existing = items.flatMap(item => item.type === "card" ? [item] : item.type === "mark" && !item.deleted && item.front?.trim()
+        ? [{ id: item.id, type: "card" as const, front: item.front, back: item.anchor.quote, anchor: item.anchor, document: item.document, at: item.at }] : []);
       if (panel.imported) {
-        const { fresh, saved, skipped } = freshImports(items.filter(item => item.type === "card"), panel.imported.drafts);
+        const { fresh, saved, skipped } = freshImports(existing, panel.imported.drafts);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
         setImportNote([
           t("Spaced Repetition: {{found}} cards found, {{fresh}} new.", { found: panel.imported.found, fresh: fresh.length }),
@@ -66,12 +75,12 @@ export default function Flashcards({ id, content, panel, close }: {
           skipped ? t("{{skipped}} left out: a note holds at most {{limit}} cards.", { skipped, limit: cardsPerNote }) : "",
         ].filter(Boolean).join(" "));
       } else if (panel.highlights) {
-        const fresh = suggestCards(items.filter(item => item.type === "card"), panel.highlights, [], t("[…]"), fallback);
+        const fresh = suggestCards(existing, panel.highlights, [], t("[…]"), fallback);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
         setImportNote(t("{{count}} card drafts from your highlights: review them, then save.", { count: fresh.length }));
       } else {
         setImportNote("");
-        if (panel.target && items.filter(item => item.type === "card").length < cardsPerNote)
+        if (panel.target && existing.length < cardsPerNote)
           setDrafts([{ ...sourceDraft(panel.target, t("[…]"), fallback(panel.target)), ...panel.answer, id: crypto.randomUUID(), type: "card", selected: true }]);
       }
     }).catch(error => { if (current) setError((error as Error).message); })
@@ -203,7 +212,7 @@ export default function Flashcards({ id, content, panel, close }: {
         <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: cards.length, limit: cardsPerNote })}</p>
         {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
           items={cards.map(item => ({ id: item.id, question: item.front, answer: item.back }))} />
-          : <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
+          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
         {cards.length >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         <div className="dialog-actions">
           <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>

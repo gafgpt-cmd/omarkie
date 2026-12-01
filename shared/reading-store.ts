@@ -19,7 +19,7 @@ export interface ScrapImage { hash: string; side: "left" | "right"; width: numbe
 export type StudyItem<A = ReadingTarget> = { id: string } & (
   | { type: "sheet"; name: string; colour: SheetColour; order: number; visible: boolean }
   | { type: "scrap"; sheet: string; kind: ScrapKind; anchor: A | null; body: string; stackOf: string | null; folded: boolean; deleted?: boolean; image?: ScrapImage; before?: string; question?: string }
-  | { type: "mark"; sheet: string; anchor: A; start: number; end: number; colour: SheetColour; deleted?: boolean }
+  | { type: "mark"; sheet: string; anchor: A; start: number; end: number; colour: SheetColour; deleted?: boolean; front?: string }
   | { type: "ink"; sheet: string; anchor: A; from: string; to: string; deleted?: boolean }
   | { type: "confidence"; anchor: A; level: ConfidenceLevel }
 );

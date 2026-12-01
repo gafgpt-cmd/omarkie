@@ -55,7 +55,7 @@ export async function courseReadingSnapshot(root, names) {
 
 export async function deckSnapshot(root) {
   return queued(root, () => locked(root, false, exists => exists
-    ? transaction(root, false, entries => query(entries ?? [], "", { scope: "vault", types: ["card", "answer"] }))
+    ? transaction(root, false, entries => query(entries ?? [], "", { scope: "vault", types: ["card", "answer", "mark"] }))
     : []));
 }
 
