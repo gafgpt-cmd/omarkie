@@ -18,12 +18,12 @@ export async function zoom(app, page, factor) {
 
 export async function onScreen(locator) {
   await expect(locator).toBeVisible();
-  await locator.scrollIntoViewIfNeeded();
-  await expect.poll(() => locator.evaluate(node => {
+  // Scroll on every try: a late reflow (Estudio table, peek) can push the control back off screen.
+  await expect.poll(async () => (await locator.scrollIntoViewIfNeeded(), locator.evaluate(node => {
     const box = node.getBoundingClientRect();
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return box.left >= -1 && box.top >= -1 && box.right <= innerWidth + 1 && box.bottom <= innerHeight + 1 && node.contains(hit);
-  })).toBe(true);
+  }))).toBe(true);
 }
 
 export async function auditFold(page, label, selector = ".fold-view") {
