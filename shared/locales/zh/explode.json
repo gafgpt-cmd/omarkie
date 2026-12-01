@@ -4,6 +4,6 @@
   "Dock: by kind": "停靠：按类型",
   "Dock: all right": "停靠：全部靠右",
   "Dock: all left": "停靠：全部靠左",
-  "Arrows step, wheel zooms between stops, Esc returns to the page": "方向键逐个切换，滚轮在停靠点之间缩放，Esc 返回页面",
+  "Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page": "方向键或 Tab 逐个切换，D 切换停靠，滚轮在停靠点之间缩放，Esc 返回页面",
   "Back to the page": "返回页面"
 }

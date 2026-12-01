@@ -82,6 +82,8 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
   const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map());
   const [side, setSide] = useState<SideMode>(readSide);
+  const dial = useRef<HTMLButtonElement>(null);
+  const turnDial = () => setSide(old => { const next = nextSideMode(old); try { localStorage.setItem(sideKey, next); } catch { /* the dial still holds for this view */ } return next; });
   const [view, setView] = useState<View>();
   const layout = useMemo(() => layoutExplode(parts, artefacts, side, sizes), [parts, artefacts, side, sizes]);
   const [focus, setFocus] = useState<Focus>(() => {
@@ -146,17 +148,18 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.target instanceof HTMLElement && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
-    if (event.key === "Tab") {
-      const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
-      const first = buttons[0], last = buttons.at(-1);
-      const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
-      const inBar = !!current && buttons.includes(current);
-      const wrap = event.shiftKey ? (!inBar || current === first) && last : (!inBar || current === last) && first;
-      if (wrap) { event.preventDefault(); wrap.focus(); }
-      return;
-    }
+    const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
+    const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
+    const inBar = !!current && buttons.includes(current);
     const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
+    // The bar keeps its own Tab ring; D enters it at the dial, Esc leaves it back to the canvas.
+    if (event.key === "Tab" && inBar) {
+      event.preventDefault();
+      buttons[(buttons.indexOf(current) + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+    } else if (event.key === "Tab") { step(event.shiftKey ? -1 : 1); shell.current?.focus({ preventScroll: true }); }
+    else if ((event.key === "d" || event.key === "D") && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); turnDial(); dial.current?.focus(); }
+    else if (event.key === "Escape" && inBar) { event.preventDefault(); event.stopPropagation(); shell.current?.focus({ preventScroll: true }); }
+    else if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
     else if (event.key === "Home") { event.preventDefault(); move(old => ({ ...old, level: "note" })); }
     else if (event.key === "-" || event.key === "PageUp") { event.preventDefault(); move(old => zoomFocus(layout, old, true)); }
@@ -170,9 +173,9 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
     data-zoom={rest ? rest.zoom.toFixed(4) : undefined} data-camera={rest ? `${rest.x.toFixed(2)} ${rest.y.toFixed(2)} ${rest.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
-      <button type="button" data-explode-side onClick={() => setSide(old => { const next = nextSideMode(old); try { localStorage.setItem(sideKey, next); } catch { /* the dial still holds for this view */ } return next; })}
+      <button ref={dial} type="button" data-explode-side onClick={turnDial} aria-keyshortcuts="D"
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>
-      <p className="explode-hint">{t("Arrows step, wheel zooms between stops, Esc returns to the page")}</p>
+      <p className="explode-hint">{t("Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page")}</p>
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
     </header>
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}

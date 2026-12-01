@@ -320,7 +320,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "`") { setPeek(true); event.preventDefault(); }
     else if (!picking && !selection && exploded === undefined && event.key.toLowerCase() === "x" && context && !document.querySelector(".utility-dialog") && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); openExplode(); }
-    else if (!picking && selection && !busy) {
+    else if (!picking && selection && !busy && exploded === undefined) {
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
       else if (key === "c") { event.preventDefault(); openCard(selection.target); dismiss(); }
