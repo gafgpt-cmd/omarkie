@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { studySections } from "../shared/study-sections.mjs";
 import { cockpitCards, parseStudyText } from "../shared/srs-core.mjs";
 import { conceptDefinitions, conceptKey, conceptMentions, unspacedTerm } from "../shared/concepts.mjs";
+import { citationBlocks, citationMatch } from "../shared/tutor-citations.mjs";
 
 const schemaVersion = 4;
 let db = null;
@@ -196,6 +197,25 @@ function find(query, limit = 20) {
     WHERE search_fts MATCH ? ORDER BY rank LIMIT ?`).all(match, Math.max(1, Math.min(200, limit)));
 }
 
+// Tutor citations: the best notes by bm25, then their blocks ranked the same way in a throwaway in-memory table.
+function cite(query) {
+  const match = citationMatch(query);
+  if (!match) return [];
+  const notes = db.prepare(`SELECT docs.item_id AS path, docs.body FROM search_fts JOIN search_docs docs ON docs.id = search_fts.rowid
+    WHERE docs.kind = 'note' AND search_fts MATCH ? ORDER BY rank LIMIT 8`).all(match);
+  if (!notes.length) return [];
+  const scratch = new DatabaseSync(":memory:"), blocks = [];
+  try {
+    scratch.exec("CREATE VIRTUAL TABLE blocks USING fts5(body, tokenize = 'unicode61 remove_diacritics 2')");
+    const insert = scratch.prepare("INSERT INTO blocks(rowid, body) VALUES (?, ?)");
+    for (const note of notes) for (const block of citationBlocks(note.body)) {
+      blocks.push({ doc: note.path, ...block });
+      insert.run(blocks.length, `${block.headings.join("\n")}\n${block.text}`);
+    }
+    return scratch.prepare("SELECT rowid FROM blocks WHERE blocks MATCH ? ORDER BY rank LIMIT 5").all(match).map(row => blocks[row.rowid - 1]);
+  } finally { scratch.close(); }
+}
+
 function snapshot() {
   return db.prepare("SELECT path, kind, size, mtime, hash, note_id FROM files").all();
 }
@@ -257,6 +277,7 @@ const operations = {
   magnets: ({ magnets }) => putMagnets(magnets),
   map: () => map(),
   find: ({ query, limit }) => find(query, limit),
+  cite: ({ query }) => cite(query),
   "study-sections": ({ after }) => sectionsAfter(after),
   "study-cards": ({ text, now }) => cockpitCards(parseStudyText(text), now),
   concepts: ({ term }) => concepts(term),

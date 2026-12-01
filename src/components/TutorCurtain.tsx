@@ -5,7 +5,9 @@ import type { ReadingTarget } from "../../shared/reading-store.ts";
 import { host } from "../host";
 import { t } from "../i18n";
 import type { Preferences } from "../preferences";
-import { PayloadNotice, payloadConnection, renderPayload, validPayloadSource } from "./payload-controls";
+import type { TutorSource } from "../types";
+import { PayloadNotice, payloadConnection, validPayloadSource } from "./payload-controls";
+import { renderTutorAnswer } from "./tutor-citations";
 import type { LiveTutor } from "./tutor-live";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import "./payload.css";
@@ -21,11 +23,11 @@ const modes = ["answer", "simplify", "check", "explain", "quiz", "exam", "glossa
 const textRequired: Partial<Record<TutorVerb, true>> = { answer: true, check: true, propose: true, explain: true, grade: true };
 
 export default function TutorCurtain({ target, draft, preferences, pendingWrites, editable, canPropose, writeError, configure, close,
-  save, receive, proposals, live, localRoute, setRoute, makeCard }: {
+  save, receive, proposals, live, localRoute, setRoute, makeCard, openSource }: {
   target?: ReadingTarget; draft?: TutorDraft; preferences: Preferences; pendingWrites: boolean; editable: boolean; canPropose: boolean; writeError: string;
   configure(): void; close(): void; save(reply: TutorReply): Promise<boolean>; receive(reply: TutorReply): Promise<void>; proposals: ReactNode[];
   live?: LiveTutor; localRoute: boolean; setRoute(route: "local" | "payload"): void;
-  makeCard(reply?: TutorReply): void;
+  makeCard(reply?: TutorReply): void; openSource(source: TutorSource): Promise<boolean>;
 }) {
   const panel = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null), active = useRef(false), pending = useRef(false);
   const [question, setQuestion] = useState(""), [payloadBusy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   const busy = payloadBusy || live?.status === "queued" || live?.status === "seen" || live?.status === "working";
   const canSend = localRoute || !!connection;
   const validSource = useMemo(() => validPayloadSource(source), [source]);
-  const answer = useMemo(() => reply ? renderPayload(reply.body) : "", [reply]);
+  const answer = useMemo(() => reply ? renderTutorAnswer(reply.body, reply.sources) : undefined, [reply]);
   useLayoutEffect(() => {
     active.current = true; panel.current?.focus();
     return () => { active.current = false; };
@@ -73,6 +75,12 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       setQuestion("");
     } catch (err) { if (active.current) setError(t((err as Error).message)); }
     finally { pending.current = false; if (active.current) setBusy(false); }
+  }
+  async function follow(source: TutorSource | undefined) {
+    if (!source) return;
+    setError("");
+    try { if (!await openSource(source) && active.current) setError(t("Source changed")); }
+    catch (err) { if (active.current) setError(t((err as Error).message)); }
   }
   async function pin(reply: TutorReply) {
     if (!pinned.has(reply.id) && await save(reply) && active.current) setPinned(ids => new Set(ids).add(reply.id));
@@ -117,7 +125,16 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>
         <q>{reply.anchor.quote}</q>
         {reply.text && <p>{reply.text}</p>}
-        <div className="payload-result" dangerouslySetInnerHTML={{ __html: answer }} />
+        <div className="payload-result" dangerouslySetInnerHTML={{ __html: answer?.html ?? "" }} onClick={event => {
+          const cite = (event.target as Element).closest<HTMLElement>("[data-cite]");
+          if (cite) void follow(reply.sources?.[Number(cite.dataset.cite) - 1]);
+        }} />
+        {reply.sources && (answer?.cited.length ? <ol className="tutor-sources" aria-label={t("Vault sources")}>
+          {answer.cited.map(source => <li key={source.id}><button type="button" onClick={() => void follow(source)}>
+            <strong>{source.id} · {source.doc}:{source.line}{source.headings.length ? ` · ${source.headings.join(" › ")}` : ""}</strong>
+            <span>{source.text.slice(0, 160)}</span>
+          </button></li>)}
+        </ol> : <p className="tutor-uncited">{t("No vault section supports this answer.")}</p>)}
         <div className="study-actions">
           <button type="button" disabled={pinned.has(reply.id) || pendingWrites || busy} onClick={() => void pin(reply)}>{pinned.has(reply.id) ? t("Pinned to paragraph") : t("Stick on paragraph")}</button>
           {reply.verb === "quiz" ? <button type="button" disabled={busy} onClick={() => {

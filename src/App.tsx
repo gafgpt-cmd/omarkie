@@ -50,6 +50,7 @@ import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
 import { readingClipId, readingSourcePosition } from "../shared/incremental-reading.mjs";
+import { citationRange } from "../shared/tutor-citations.mjs";
 import { anchorFrom } from "./glass/glass-state";
 import type { LiveTutor } from "./components/tutor-live";
 import { READ_DWELL, markRead } from "./components/fold/personal";
@@ -436,30 +437,35 @@ export default function App() {
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
   }, [foldReturn]);
-  async function openStudySource(card: SrsCard) {
-    const folder = session.folder;
-    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === card.note);
-    const current = vaultRelative(folder, active?.path) === card.note ? active : null;
+  type SourceBlock = { from: number; to: number; line: number };
+  // Opens a vault note and selects the block `locate` finds in it; false when the block is gone.
+  async function revealSource(note: string, locate: (record: DocumentRecord) => Promise<SourceBlock | null | undefined> | SourceBlock | null | undefined) {
+    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === note);
+    const current = vaultRelative(session.folder, active?.path) === note ? active : null;
     const record = current || (file && await session.openToken(file.token));
     if (!record) throw new Error(t("Linked note is not in this folder."));
-    const clip = readingClipId(card.source);
-    let target: { from: number; to: number; line: number } | undefined;
-    if (clip) {
-      const reply = await window.desktop?.glass?.({ action: "show", note: card.note, magnet: clip });
-      const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
-      if (fields?.kind === "clip" && typeof fields.text === "string") {
-        const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
-        const text = record.content.replace(/\r\n?/gu, "\n"), quote = fields.text;
-        const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
-        if (from !== null) target = { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
-      }
-    } else target = estudioSource(record.content, card.source);
-    if (!target) throw new Error(t("Source changed"));
+    const target = await locate(record);
+    if (!target) return false;
     const range = { from: target.from, to: target.to };
     if (foldVisible && current) foldReveal.current = { id: record.id, line: target.line, y: 0, range };
     else jumpTo(record.id, target.line, range);
     if (foldVisible) setFoldId(null);
     if (cleanVisible) closeClean();
+    return true;
+  }
+  async function openStudySource(card: SrsCard) {
+    const found = await revealSource(card.note, async record => {
+      const clip = readingClipId(card.source);
+      if (!clip) return estudioSource(record.content, card.source);
+      const reply = await window.desktop?.glass?.({ action: "show", note: card.note, magnet: clip });
+      const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
+      if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
+      const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
+      const text = record.content.replace(/\r\n?/gu, "\n"), quote = fields.text;
+      const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
+      return from === null ? undefined : { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
+    });
+    if (!found) throw new Error(t("Source changed"));
   }
   async function openCourseSource(file: FileEntry, line: number, source?: string) {
     const vault = course?.vault;
@@ -1217,6 +1223,7 @@ export default function App() {
                 configure: () => setDialog("preferences") } : undefined}
               openFiles={openFilesRail} openCard={openFlashcards}
               openStudySource={openStudySource}
+              openCitation={source => revealSource(source.doc, record => citationRange(record.content, source))}
               askPayload={payloadAvailable ? source => openPayload("question", source) : undefined}
               openSearchHit={async match => {
                 const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === match.document);

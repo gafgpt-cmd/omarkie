@@ -31,6 +31,10 @@
 .payload-result table { width: 100%; border-collapse: collapse; }
 .payload-result :is(th, td) { padding: 5px; border: 1px solid var(--border); }
 .payload-result pre { white-space: pre-wrap; }
+.tutor-cite { padding: 0 4px; margin-inline: 1px; border-radius: 3px; font-size: 11px; line-height: 1.4; vertical-align: 1px; color: var(--accent); }
+.tutor-sources { margin: 8px 0 0; padding: 0; list-style: none; }
+.tutor-sources button { display: grid; gap: 3px; width: 100%; padding: 6px 0; text-align: start; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
+.tutor-sources span, .tutor-uncited { color: var(--muted); }
 @media (max-width: 800px) {
   .app-shell.payload-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   .app-shell.sidebar-hidden.payload-open { grid-template-columns: 0 minmax(0, 1fr); }
