@@ -201,7 +201,7 @@
 
 .fold-rail { display: grid; gap: 4px; margin-bottom: 4px; }
 .fold-rail .study-sheet-heading { margin-bottom: 2px; }
-.fold-toggle { display: flex; align-items: center; gap: 6px; }
+.fold-toggle, .explode-toggle { display: flex; align-items: center; gap: 6px; }
 .fold-toggle small { color: var(--muted); }
 .fold-toggle .fold-route { margin-inline-start: auto; padding: 0 6px; border: 1px solid var(--border); border-radius: 999px; }
 .fold-age::before { content: "●"; margin-inline-end: 3px; color: var(--success, #458249); }

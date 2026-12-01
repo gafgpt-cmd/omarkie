@@ -26,6 +26,7 @@ await runMenuAudit(async () => {
     await application.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, output);
     await command(kind, route);
     await expect.poll(async () => { try { return (await readFile(output)).length; } catch { return 0; } }, { timeout: 60000 }).toBeGreaterThan(20);
+    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
     const bytes = await readFile(output);
     if (kind === "pdf") {
       assert.equal(bytes.subarray(0, 4).toString(), "%PDF");
@@ -49,6 +50,7 @@ await runMenuAudit(async () => {
     const dialog = page.getByRole("dialog", { name: t("Export image"), exact: true });
     await dialog.getByRole("button", { name: t("导出"), exact: true }).click();
     await expect.poll(async () => { try { return (await readFile(output)).length; } catch { return 0; } }, { timeout: 60000 }).toBeGreaterThan(20);
+    await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
     assert.deepEqual([...(await readFile(output)).subarray(0, 4)], [137, 80, 78, 71]);
     pass(`Export image: ${route}`, "Dialog export writes an actual PNG");
   });
@@ -218,6 +220,7 @@ await runMenuAudit(async () => {
   await application.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, imported);
   await command("docx");
   await expect.poll(() => readFile(imported).then(bytes => bytes.length, () => 0), { timeout: 60000 }).toBeGreaterThan(20);
+  await expect(page.locator("body")).not.toHaveClass(/\bprinting\b/);
   await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, imported);
   await command("import"); await expect(rich()).toContainText("Audit text");
   pass("Import DOCX", "Exported Word document imports as editable content");

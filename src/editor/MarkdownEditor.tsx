@@ -217,6 +217,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           )
           .catch(() => {});
     }
+    const overlayOpen = () => Boolean(document.activeElement?.closest('.menu-bar, .more-menu, [role="dialog"]') || document.querySelector('.menu-bar-panel, .more-menu, [role="dialog"]'));
     function focusEditor() {
       if (activeMode.current && rich.current) rich.current.restore(rich.current.bookmark());
       else source.current?.focus();
@@ -685,7 +686,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         started = true;
         starting.current = false;
         setMode(requested.current);
-        if (!root.current?.closest(".document-editor")?.hasAttribute("hidden")) focusEditor();
+        if (!overlayOpen() && !root.current?.closest(".document-editor")?.hasAttribute("hidden")) focusEditor();
       };
       // Exact image boxes on the first paint: the host reads natural sizes from the file headers.
       // The first render waits for them briefly; late answers re-render the blocks they size.
@@ -746,7 +747,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       const owner = lateFocusOwner.current, focused = document.activeElement;
       lateFocusOwner.current = undefined;
       const moved = owner !== undefined && !!focused && focused !== owner && focused !== document.body && !root.current?.contains(focused);
-      if (!moved && !root.current?.closest(".document-editor")?.hasAttribute("hidden"))
+      if (!moved && !overlayOpen() && !root.current?.closest(".document-editor")?.hasAttribute("hidden"))
         focusEditor();
     }, [visibleMode]);
     useLayoutEffect(() => {
