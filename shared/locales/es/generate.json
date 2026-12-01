@@ -1,0 +1,19 @@
+{
+  "{{total}} inline cards found (Q:/A:, ::).": "{{total}} tarjetas en línea encontradas (Q:/A:, ::).",
+  "Offline generator: {{total}} questions ready to review.": "Generador local: {{total}} preguntas listas para revisar.",
+  "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).": "Examen tipo: {{total}} preguntas ajustadas ({{mcq}}% test).",
+  "Paste past exam questions": "Pega preguntas de exámenes previos",
+  "1. Question...\nA) Option 1\nB) Option 2": "1. Pregunta...\nA) Opción 1\nB) Opción 2",
+  "Build mimic exam": "Crear examen tipo",
+  "Generate questions": "Generar preguntas",
+  "Mimic exam": "Examen tipo",
+  "Retention stats": "Retención",
+  "{{days}}d retention": "Retención {{days}} d",
+  "{{passed}}/{{total}}": "{{passed}}/{{total}}",
+  "Streak": "Racha",
+  "{{days}}d": "{{days}} d",
+  "Mastery map": "Mapa de dominio",
+  "Weak": "Débil",
+  "{{cards}} cards · {{days}}d": "{{cards}} tarjetas · {{days}} d",
+  "Unseen": "Sin repasar"
+}

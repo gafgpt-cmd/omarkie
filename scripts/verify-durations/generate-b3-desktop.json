@@ -1,0 +1,4 @@
+{
+  "command": "node tests/generate-b3-desktop.mjs",
+  "seconds": 15
+}

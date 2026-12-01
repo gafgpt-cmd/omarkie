@@ -78,7 +78,20 @@ test("cockpit pages cover unopened notes and update with unclaimed file changes"
   const { service, sync } = await open(environment);
   const page = (after = "") => service.request({ action: "study-sections", after });
   try {
-    assert.deepEqual(await service.request({ action: "study-cards" }), { due: [], weak: [], nextDue: null });
+    assert.deepEqual(await service.request({ action: "study-cards" }), {
+      due: [],
+      weak: [],
+      nextDue: null,
+      mastery: [],
+      retention: {
+        windows: [
+          { days: 7, passed: 0, total: 0, rate: null },
+          { days: 30, passed: 0, total: 0, rate: null },
+          { days: 90, passed: 0, total: 0, rate: null },
+        ],
+        streakDays: 0,
+      },
+    });
     const first = await page(), second = await page(first.next);
     assert.deepEqual(first.notes[0], { note: "note-00.md", sections: [{ key: "note0#0", text: "Note 0", line: 1 }] });
     assert.equal(first.notes.length, 64);

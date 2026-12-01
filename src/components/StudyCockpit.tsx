@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, NotebookTabs } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
+import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
 import { t } from "../i18n";
 import { Dialog } from "./Dialog";
@@ -12,9 +13,9 @@ export interface CockpitTarget { note: string; section?: string; source?: string
 interface Due { id: string; note: string; front: string }
 interface Weak extends CockpitTarget { id: string; front: string; weight: number; kind: "card" | "exam" }
 interface Unread { note: string; section: StudySection }
-interface Inventory { notes: Set<string>; unread: Unread[]; misses: Weak[] }
-interface Snapshot extends Inventory { due: Due[]; weak: Weak[] }
-interface CardRows { due: Due[]; weak: Omit<Weak, "kind">[]; nextDue: number | null }
+interface Inventory { notes: Set<string>; sectionsByNote: Map<string, StudySection[]>; unread: Unread[]; misses: Weak[] }
+interface Snapshot extends Inventory { due: Due[]; weak: Weak[]; mastery: MasteryCardSample[]; retention: RetentionSummary }
+interface CardRows { due: Due[]; weak: Omit<Weak, "kind">[]; nextDue: number | null; mastery?: MasteryCardSample[]; retention?: RetentionSummary }
 interface SectionPage { notes: { note: string; sections: StudySection[] }[]; next: string | null }
 
 const pageSize = 10;
@@ -27,13 +28,14 @@ async function query<T>(action: string, options?: { after: string }) {
 }
 
 async function inventory(vault: string, signal: AbortSignal): Promise<Inventory> {
-  const notes = new Set<string>(), unread: Unread[] = [], misses: Weak[] = [];
+  const notes = new Set<string>(), sectionsByNote = new Map<string, StudySection[]>(), unread: Unread[] = [], misses: Weak[] = [];
   let after = "";
   do {
     const batch = await query<SectionPage>("study-sections", { after });
     if (signal.aborted) break;
     for (const { note, sections } of batch.notes) {
       notes.add(note);
+      sectionsByNote.set(note, sections);
       const memory = studyMemory(vault, note), read = readKeys(localStorage.getItem(READ_STORE + memory));
       for (const section of sections) if (!read.has(section.key)) unread.push({ note, section });
       for (const miss of readMisses(localStorage.getItem(MISS_STORE + memory))) {
@@ -42,7 +44,7 @@ async function inventory(vault: string, signal: AbortSignal): Promise<Inventory>
     }
     after = batch.next ?? "";
   } while (after);
-  return { notes, unread, misses };
+  return { notes, sectionsByNote, unread, misses };
 }
 
 function Lane<T>({ id, icon, title, empty, rows, action, row }: {
@@ -102,7 +104,9 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
         const weak = [...current.misses];
         for (const card of cards.weak) if (current.notes.has(card.note)) weak.push({ ...card, kind: "card" });
         weak.sort((a, b) => b.weight - a.weight || byText(a.note, b.note) || byText(a.id, b.id));
-        setSnapshot({ ...current, due, weak });
+        const mastery = (cards.mastery ?? []).filter(card => current.notes.has(card.note));
+        const retention = cards.retention ?? { windows: [7, 30, 90].map(days => ({ days, total: 0, passed: 0, rate: null })), streakDays: 0 };
+        setSnapshot({ ...current, due, weak, mastery, retention });
         setFailed(false);
         const delay = cards.nextDue === null ? 60_000 : Math.min(60_000, Math.max(50, cards.nextDue - Date.now()));
         dueTimer = window.setTimeout(() => { if (!document.hidden) enqueue(); }, delay);
@@ -153,19 +157,60 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
       {!snapshot && !failed && <p role="status">{t("Loading notes…")}</p>}
       {failed && <p className="cockpit-error" role="alert">{t("Could not load the study cockpit.")} <button type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("Retry study query")}</button></p>}
       {jumpError && <p className="cockpit-error" role="alert">{jumpError}</p>}
-      {snapshot && <div className="cockpit-grid">
-        <Lane id="due" icon={<NotebookTabs size={16} aria-hidden="true" />} title={t("Due cards")} empty={t("No cards due")} rows={snapshot.due}
-          action={snapshot.due.length > 0 && <button className="cockpit-review" type="button" onClick={event => start(event.currentTarget)}>{t("Review due cards")}</button>}
-          row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
-        <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
-          row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} onClick={() => void jump(spot)}>
-            <strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
-          </button></li>} />
-        <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={[...snapshot.unread.filter(row => row.note === current), ...snapshot.unread.filter(row => row.note !== current)]}
-          row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} onClick={() => void jump({ note, section: section.key })}>
-            <strong>{section.text || t("Before the first heading")}</strong><small>{note}</small>
-          </button></li>} />
-      </div>}
+      {snapshot && (() => {
+        const mapNote = selectMasteryNote(snapshot.sectionsByNote, current);
+        const mapSections = mapNote ? snapshot.sectionsByNote.get(mapNote) ?? [] : [];
+        const mapCards = mapNote ? snapshot.mastery.filter(c => c.note === mapNote) : [];
+        const masteryMap = mapNote && mapSections.length ? noteMasteryMap(mapSections, mapCards) : null;
+        return <>
+          <section className="cockpit-retention" aria-label={t("Retention stats")} data-retention-stats>
+            <div className="cockpit-retention-windows">
+              {snapshot.retention.windows.map(win => <div key={win.days} className="cockpit-retention-pill" data-retention-days={win.days}>
+                <small>{t("{{days}}d retention", { days: win.days })}</small>
+                <strong>{win.rate === null ? "—" : `${win.rate}%`}</strong>
+                <span>{t("{{passed}}/{{total}}", { passed: win.passed, total: win.total })}</span>
+              </div>)}
+              <div className="cockpit-retention-pill" data-retention-streak>
+                <small>{t("Streak")}</small>
+                <strong>{t("{{days}}d", { days: snapshot.retention.streakDays })}</strong>
+              </div>
+            </div>
+          </section>
+          {masteryMap && <section className="cockpit-mastery" aria-label={t("Mastery map")} data-mastery-map={mapNote}>
+            <header>
+              <h3>{t("Mastery map")} <small>{mapNote}</small></h3>
+              <span className="cockpit-mastery-legend">
+                <span data-mastery-state="solid">{t("Solid")}: {masteryMap.summary.solid}</span>
+                <span data-mastery-state="shaky">{t("Shaky")}: {masteryMap.summary.shaky}</span>
+                <span data-mastery-state="weak">{t("Weak")}: {masteryMap.summary.weak}</span>
+              </span>
+            </header>
+            <ul className="cockpit-mastery-list">
+              {masteryMap.sections.map(sec => <li key={sec.key}>
+                <button type="button" data-mastery-section={sec.key} data-mastery-state={sec.state} disabled={jumping}
+                  onClick={() => void jump({ note: mapNote!, section: sec.key })}>
+                  <span className="cockpit-mastery-dot" aria-hidden="true" />
+                  <strong>{sec.text || t("Before the first heading")}</strong>
+                  <small>{sec.cards ? t("{{cards}} cards · {{days}}d", { cards: sec.cards, days: sec.stability }) : t("Unseen")}</small>
+                </button>
+              </li>)}
+            </ul>
+          </section>}
+          <div className="cockpit-grid">
+            <Lane id="due" icon={<NotebookTabs size={16} aria-hidden="true" />} title={t("Due cards")} empty={t("No cards due")} rows={snapshot.due}
+              action={snapshot.due.length > 0 && <button className="cockpit-review" type="button" onClick={event => start(event.currentTarget)}>{t("Review due cards")}</button>}
+              row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
+            <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
+              row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} onClick={() => void jump(spot)}>
+                <strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
+              </button></li>} />
+            <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={[...snapshot.unread.filter(row => row.note === current), ...snapshot.unread.filter(row => row.note !== current)]}
+              row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} onClick={() => void jump({ note, section: section.key })}>
+                <strong>{section.text || t("Before the first heading")}</strong><small>{note}</small>
+              </button></li>} />
+          </div>
+        </>;
+      })()}
     </div>
     {review && snapshot && <SrsPanel close={() => setReview(null)} notes={snapshot.notes} start={review.id}
       openSource={async card => { await openSource({ ...card, exact: true }); close(); }} />}

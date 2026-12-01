@@ -1,0 +1,19 @@
+{
+  "{{total}} inline cards found (Q:/A:, ::).": "{{total}} targetes en línia trobades (Q:/A:, ::).",
+  "Offline generator: {{total}} questions ready to review.": "Generador local: {{total}} preguntes llestes per revisar.",
+  "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).": "Examen tipus: {{total}} preguntes ajustades ({{mcq}}% test).",
+  "Paste past exam questions": "Enganxa preguntes d'exàmens previs",
+  "1. Question...\nA) Option 1\nB) Option 2": "1. Pregunta...\nA) Opció 1\nB) Opció 2",
+  "Build mimic exam": "Crear examen tipus",
+  "Generate questions": "Generar preguntes",
+  "Mimic exam": "Examen tipus",
+  "Retention stats": "Retenció",
+  "{{days}}d retention": "Retenció {{days}} d",
+  "{{passed}}/{{total}}": "{{passed}}/{{total}}",
+  "Streak": "Ratxa",
+  "{{days}}d": "{{days}} d",
+  "Mastery map": "Mapa de domini",
+  "Weak": "Feble",
+  "{{cards}} cards · {{days}}d": "{{cards}} targetes · {{days}} d",
+  "Unseen": "Sense repassar"
+}
