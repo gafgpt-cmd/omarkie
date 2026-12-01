@@ -17,6 +17,8 @@ test("journalLines returns the stored lines of one note's journal, not pending r
   await writeFile(path.join(glass, "other ~zzz999.jsonl"), `${JSON.stringify({ op: "set", magnetId: "m-9" })}\n`);
   const environment = { folder, data: path.join(root, "app-data") };
 
-  assert.deepEqual(await journalLines(environment, "abc123"), [first, second]);
+  const lines = await journalLines(environment, "abc123");
+  assert.deepEqual(lines.map(line => typeof line), ["string", "string"]);
+  assert.deepEqual(lines, [first, second]);
   assert.deepEqual(await journalLines(environment, "nobody"), []);
 });

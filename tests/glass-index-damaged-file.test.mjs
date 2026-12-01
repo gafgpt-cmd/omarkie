@@ -48,7 +48,8 @@ for (const [name, damage] of [
 ]) {
   test(`an index file holding ${name} is rebuilt on the next open`, async () => {
     const environment = await indexedThenDamaged(damage);
-    const second = await open(environment);
+    let second;
+    await assert.doesNotReject(async () => { second = await open(environment); }, "a damaged index must not fail the open");
     try {
       assert.equal(second.sync.status().error, null);
       assert.deepEqual((await second.sync.find({ query: "marker" })).results.map(result => result.path), ["tides.md"]);
