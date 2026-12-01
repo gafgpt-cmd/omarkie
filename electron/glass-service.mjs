@@ -2607,7 +2607,7 @@ export class GlassService {
         return this.sync.studySections(input.after);
       }
       const cards = await this.sync.requestIndex("study-cards", { text: await this.studyText(), now: this.now() });
-      for (const group of [cards.due, cards.weak]) for (const card of group) card.note = this.currentStudyNote(card);
+      for (const group of [cards.due, cards.weak, cards.mastery ?? []]) for (const card of group) card.note = this.currentStudyNote(card);
       return cards;
     }
     if (["map", "find", "concepts", "bring", "finder", "reindex"].includes(input.action)) {

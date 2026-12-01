@@ -1,0 +1,19 @@
+{
+  "{{total}} inline cards found (Q:/A:, ::).": "找到 {{total}} 张行内卡片 (Q:/A:, ::)。",
+  "Offline generator: {{total}} questions ready to review.": "本地生成：{{total}} 道题目待确认。",
+  "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).": "仿写测验：匹配 {{total}} 道题（{{mcq}}% 选择题）。",
+  "Paste past exam questions": "粘贴历年试题",
+  "1. Question...\nA) Option 1\nB) Option 2": "1. 题目...\nA) 选项 1\nB) 选项 2",
+  "Build mimic exam": "生成仿写测验",
+  "Generate questions": "生成题目",
+  "Mimic exam": "仿写测验",
+  "Retention stats": "记忆保持率",
+  "{{days}}d retention": "{{days}}天保持率",
+  "{{passed}}/{{total}}": "{{passed}}/{{total}}",
+  "Streak": "连续天数",
+  "{{days}}d": "{{days}}天",
+  "Mastery map": "掌握地图",
+  "Weak": "薄弱",
+  "{{cards}} cards · {{days}}d": "{{cards}} 张卡 · {{days}}天",
+  "Unseen": "未复习"
+}
