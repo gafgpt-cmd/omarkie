@@ -4,7 +4,7 @@ import path from "node:path";
 
 export const headlessArguments = process.platform === "linux" ? [
   `--ozone-platform=${process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless"}`,
-  ...(process.env.OMARKIE_VISUAL_CONTAINER === "1" && process.getuid?.() === 0 ? ["--no-sandbox"] : []),
+  ...(process.env.OMARKIE_VISUAL_CONTAINER === "1" ? ["--no-sandbox"] : []),
 ] : [];
 
 // Playwright injects CDPScreenshotNewSurface through its electron loader only when launching the repository app; packaged-payload launches via executablePath miss it, so pass it explicitly there. As a plain command-line argument on repository launches it broke menu-desktop under headless ozone (the second menu-bar group never expanded), so repository launches rely on Playwright's injection instead. The packaged-payload screenshot hang reproduced locally without it; with it ime-desktop passes unchanged against the packaged payload and captures the evidence screenshot. The tagged-run ime-desktop timeout was stuck at 'waiting for fonts to load', so the mechanism connecting this flag to that stall is unproven.
