@@ -108,7 +108,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
 - **Incremental reading** (Learning rail): a bounded daily passage from a saved note: one section, past the frontmatter, shown without Markdown marks; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
 - **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic; Brief hides when it keeps every word of Full. Estudio is model-written. Opens at Key; stop is session-only.
-  - Keys: `[` `]` (or `←` `→` on the page) step, `1`-`6` jump, `↑` `↓` move between lines and seams, `Esc` closes peek → Cómo creció → Corte → picked passage / fold mode → fold (leaves at the fold's top line).
+  - Keys: `[` `]` (or `←` `→` on the page) step, `1`-`6` jump, `↑` `↓` move between lines and seams, `Esc` closes peek → Cómo creció → Corte → picked passage → fold mode → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
   - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
@@ -125,9 +125,9 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Counts per moment: Marks, Cards, Weak spots. Out-of-fold chips and stop ticks follow the moment. Agents: `omarkie-axi glass growth --note <note.md>`.
   - **Fold modes** (range collapse, **Marks**, **Hits**):
     - Range collapse: pick two passages with `R`, `Shift`+click, or a two-finger pinch-in to fold everything between them under one seam (`~N ¶ folded` + their Takeaway lines, else Key lines). Click, `Enter`, or pinch-out on a seam opens it and focuses its first passage. Adjacent passages fold nothing. Off in Corte, Cómo creció, Topic, Estudio, New edition, or short notes.
-    - **Marks** (`M` or bar button): keeps only marked passages under seams; disabled with no marks.
+    - **Marks** (`M` or bar button): keeps only marked passages and folds the rest under seams; disabled with no marks.
     - **Hits** (`/` or bar button): keeps only passages matching the query (case- and accent-blind across Full text, seeded from the editor's active search) and highlights matches on the page; `Enter` jumps to the first hit. Empty query or no hits hides nothing.
-    - Kept passages and opened neighbours show even when the active stop drops them; entering **Marks** or **Hits** from Topic switches to Key.
+    - Kept passages, unfolded seams and opened neighbours show even when the active stop drops them; entering **Marks** or **Hits** from Topic switches to Key, and switching to Topic leaves the mode.
     - Neighbours (`+`/`=` or two-finger pinch-out on a shown passage): opens only the hidden passage immediately before and after it.
   - Drag the level bar or `Ctrl`+wheel to scrub between stops; release settles on the nearest. `Ctrl`+wheel over one unit folds only that unit.
   - Topic shows **Cards** or **Map** (toggle remembered): each section's lead line, author words only; tables, code, formulas and images as chips. Click or `Enter` opens that line at Key, at the same height. Cards: arrows move by card and row. Map: `↑` `↓` walk, `←` parent, `→` first child.
