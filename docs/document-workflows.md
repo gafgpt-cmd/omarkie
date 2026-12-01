@@ -98,7 +98,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Open **Sheets** in the left sidebar. The rail has three groups: **Read** (Fold view, Explode, Peek, base, Study sheets), **Practice** (study tools, Understanding), **Review** (due queue). At 820 px or less, sheet controls appear above the page as chips. Click a sheet to show or hide it, Alt-click to solo it, or click the pencil to make it active.
 - **Live Preview** in Sheets switches the current note between rendered view and source without changing the global preference. The base stays locked in Learning mode.
 - Tutor uses the right Payload slot. When Tutor is unavailable, including on a standalone note, enabled [Payload](#payload) still offers confirm-before-send questions. In a half tile, opening either right panel closes the Files drawer and vice versa.
-- `Alt+Enter` focuses the selection actions. `N` note, `D` doubt, `W` correction, `A` ask, `E` explain back, `Q` quiz, `C` card, `P` propose.
+- `Alt+Enter` focuses the selection actions. `N` note, `D` doubt, `W` correction, `A` ask, `E` explain back, `Q` quiz, `C` card, `P` propose, `1`-`4` highlight colour.
 - **Understanding** (collapsed under Practice; click to open) cycles each paragraph through not rated, lost, shaky and solid. Quiz feedback can set the same rating. Ratings are stored with the anchor, not in Markdown.
 - **Search scraps** searches the whole vault. Electron and macOS match word prefixes across scrap text, questions, and anchor quotes in the current journal. Neither writes a separate index to disk.
 - Click a paper tab to fold or unfold a note. Drag its tab or header to another paragraph, onto a note to stack, or into **Loose scraps**. **Move** also lets you click a paragraph.
