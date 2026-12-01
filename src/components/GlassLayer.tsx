@@ -367,6 +367,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [tilesOn, setTilesOn] = useState(readGlassTiles);
   const [selectedTile, setSelectedTile] = useState<string>();
   const tileShift = useRef(new Map<number, { dx: number; dy: number }>());
+  const offsetOf = (block: GlassBlock, point: { x: number; y: number }, rtl = false) => {
+    const shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
+    return offsetIn(block, { x: point.x - shift.dx, y: point.y - shift.dy }, rtl);
+  };
   const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
@@ -1370,7 +1374,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (mode === "memo" && lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (mode === "dictation" && lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
     const next: VoiceRun = { id: crypto.randomUUID(), mode, phase: "recording", startedAt: Date.now(), block,
-      offset: offsetIn(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
+      offset: offsetOf(block, point, rtlNow()), segments: [], marks: [], pending: 0 };
     const capture = mode === "lecture" ? new LectureRecorder(utterance => queueUtterance(next.id, utterance)) : new VoiceRecorder();
     try { await capture.start(); }
     catch (failure) { capture.cancel(); setNotice((failure as Error).message); return; }
@@ -1487,7 +1491,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (lockedLayer(kind)) { setNotice("Notes & stickers layer is locked."); return; }
     const block = nearestBlock(blocks.current, point);
     if (!block) return;
-    const offset = offsetIn(block, point);
+    const offset = offsetOf(block, point);
     const id = newClipId();
     if (kind === "clip") {
       const clip: ClipPage = { id, text: "", title: "", anchor: anchorOf(block), x: offset.x + 12, y: offset.y + 12,
@@ -1562,7 +1566,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const elementBox = block.element.getBoundingClientRect();
     const region = regionOf({ x: elementBox.left, y: elementBox.top, width: elementBox.width, height: elementBox.height }, box);
     const picture = block.element.tagName === "IMG" ? block.element as HTMLImageElement : block.element.querySelector("img");
-    const offset = offsetIn(block, { x: box.x + 12, y: box.y + 12 });
+    const offset = offsetOf(block, { x: box.x + 12, y: box.y + 12 });
     const w = Math.round(Math.min(360, Math.max(cutoutDefaults.minW, box.width)));
     const aspect = Math.max(0.1, box.width / Math.max(1, box.height));
     const id = newClipId();
@@ -1815,7 +1819,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (file.size > imageDefaults.maxBytes) { setNotice(`${file.name} is larger than ${Math.round(imageDefaults.maxBytes / 1024 / 1024)} MB.`); continue; }
       const block = nearestBlock(blocks.current, point) ?? blocks.current[0];
       if (!block) { setNotice("Put the picture on a paragraph."); continue; }
-      const box = block.element?.getBoundingClientRect();
+      const tileAt = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 }, box = block.element ? (r => new DOMRect(r.x + tileAt.dx, r.y + tileAt.dy, r.width, r.height))(block.element.getBoundingClientRect()) : undefined;
       const width = Math.round(Math.max(180, Math.min(360, (box?.width ?? 640) / 2)));
       const type = imageTypeOf(new Uint8Array(await file.slice(0, 32).arrayBuffer()));
       if (!type) { setNotice(`${file.name} is not an image Omarkie can store.`); continue; }
@@ -1937,7 +1941,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!latest.current.note) return;
     const block = nearestBlock(blocks.current, point);
     if (!block) return;
-    const offset = offsetIn(block, point);
+    const offset = offsetOf(block, point);
     const mark = stickerAt(block, offset);
     if (stickerChoice === "custom") {
       if (!customImage) { setNotice("Choose a custom image first."); fileInput.current?.click(); return; }
@@ -2245,7 +2249,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const point = { x: pick.rect.x + pick.rect.width / 2, y: pick.rect.y + pick.rect.height / 2 };
       const block = nearestBlock(blocks.current, point) ?? blocks.current[0];
       if (!block) return;
-      const offset = offsetIn(block, point);
+      const offset = offsetOf(block, point);
       const note: StickyNote = { id: newStickyId(), text, color: stickyColors[0], anchor: anchorOf(block),
         x: offset.x, y: offset.y, w: 264, h: 168, folded: false };
       setMagnets(current => [...current, note]);
@@ -2819,7 +2823,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const id = `b${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
     const request: Record<string, unknown> = { action: "board", mode: "add", magnet: id, name: "Board" };
     if (block) {
-      const offset = offsetIn(block, point);
+      const offset = offsetOf(block, point);
       request.anchor = anchorOf(block);
       request.x = offset.x + 12;
       request.y = offset.y + 12;
