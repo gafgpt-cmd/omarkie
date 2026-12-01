@@ -46,7 +46,7 @@ let { app, page, errors, t } = await launch("en");
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  const toggle = page.locator(".fold-rail").getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
+  const toggle = page.locator('[data-rail-group="read"]').getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await openFold(page, t);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");

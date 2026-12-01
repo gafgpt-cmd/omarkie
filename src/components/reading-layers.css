@@ -169,6 +169,7 @@
 .study-search-results button { display: grid; gap: 4px; width: 100%; padding: 8px; text-align: start; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
 .study-search-results span { color: var(--muted); }
 .study-confidence { display: grid; gap: 4px; margin-block-start: 10px; color: var(--muted); font-size: 11.5px; }
+details.study-confidence[hidden] { display: none; }
 .study-confidence > summary { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; user-select: none; }
 .study-confidence > summary::-webkit-details-marker { display: none; }
 .study-confidence > summary::before { content: "▸"; font-size: 10px; transition: transform 120ms ease; }

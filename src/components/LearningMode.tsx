@@ -63,11 +63,11 @@ const defaultSheets: Sheet[] = [
 ];
 
 // One dot per paragraph, tucked behind a summary so long notes stay calm until opened.
-const Understanding = memo(function Understanding({ paragraphs, confidence, busy, rate }: {
-  paragraphs: ReadingBlock[]; confidence: ReadonlyMap<number, Confidence>; busy: boolean; rate: RefObject<(block: ReadingBlock, level: ConfidenceLevel) => void>;
+const Understanding = memo(function Understanding({ paragraphs, confidence, busy, rate, hidden }: {
+  paragraphs: ReadingBlock[]; hidden: boolean; confidence: ReadonlyMap<number, Confidence>; busy: boolean; rate: RefObject<(block: ReadingBlock, level: ConfidenceLevel) => void>;
 }) {
   const rated = paragraphs.filter(block => (confidence.get(block.line)?.level ?? 0) > 0).length;
-  return <details className="study-confidence" aria-label={t("Understanding")}>
+  return <details className="study-confidence" aria-label={t("Understanding")} hidden={hidden}>
     <summary><strong>{t("Understanding")}</strong><small>{rated}/{paragraphs.length}</small></summary>
     <div className="study-confidence-dots">{paragraphs.map(block => {
       const level = confidence.get(block.line)?.level ?? 0;
@@ -784,7 +784,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const peekButton = <button type="button" aria-pressed={peek} title={t("Hold to peek at the page")} onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setPeek(true); }}
     onPointerUp={() => setPeek(false)} onLostPointerCapture={() => setPeek(false)}
     onKeyDown={event => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); setPeek(true); } }} onKeyUp={() => setPeek(false)} onBlur={() => setPeek(false)}>{t("Peek")}</button>;
-  const practiceTools = <div className="study-actions study-tools">
+  const practiceButtons = <>
     <button type="button" onClick={() => openCard()}>{t("学习卡片")}</button>
     <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
     {note && ready && window.desktop?.glass && <button type="button" className="study-reading" onClick={() => setDailyReading(editor()?.readingContext())}
@@ -792,25 +792,16 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {openBoard && <button type="button" className="study-board" aria-label={t("Papercut board")} onClick={() => openBoard()} title={t("Open the board used last in this folder")}><LayoutDashboard size={14} /><span>{t("Papercut board")}</span></button>}
     <button type="button" disabled={busy} onClick={() => void store(id, { action: "export" }).catch(err => setError(t(err.message)))}>{t("导出笔记和卡片")}</button>
     {undo && <button type="button" disabled={busy} onClick={() => void write(undo)}>{t("撤销")}</button>}
-  </div>;
+  </>;
+  const practiceTools = <div className="study-actions study-tools">{practiceButtons}</div>;
   const reviewTools = <div className="study-actions study-review-tools"><StudyQueue note={note} openSource={openStudySource} /></div>;
-  const tools = <div className="study-actions study-tools">
-    {peekButton}
-    <button type="button" onClick={() => openCard()}>{t("学习卡片")}</button>
-    <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
-    <StudyQueue note={note} openSource={openStudySource} />
-    {note && ready && window.desktop?.glass && <button type="button" className="study-reading" onClick={() => setDailyReading(editor()?.readingContext())}
-      aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} /><span>{t("Incremental reading")}</span></button>}
-    {openBoard && <button type="button" className="study-board" aria-label={t("Papercut board")} onClick={() => openBoard()} title={t("Open the board used last in this folder")}><LayoutDashboard size={14} /><span>{t("Papercut board")}</span></button>}
-    <button type="button" disabled={busy} onClick={() => void store(id, { action: "export" }).catch(err => setError(t(err.message)))}>{t("导出笔记和卡片")}</button>
-    {undo && <button type="button" disabled={busy} onClick={() => void write(undo)}>{t("撤销")}</button>}
-  </div>;
+  const tools = <div className="study-actions study-tools">{peekButton}{practiceButtons}<StudyQueue note={note} openSource={openStudySource} /></div>;
   const rate = useRef((_block: ReadingBlock, _level: ConfidenceLevel) => {});
   rate.current = (block, level) => {
     editor()?.jump(block.line);
     void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, level);
   };
-  const understanding = !peek && !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} />;
+  const understanding = !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} />;
   return <>
     {sheetsRoot && createPortal(<aside className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
