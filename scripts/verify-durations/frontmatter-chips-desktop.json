@@ -1,0 +1,4 @@
+{
+  "command": "node tests/frontmatter-chips-desktop.mjs",
+  "seconds": 21
+}
