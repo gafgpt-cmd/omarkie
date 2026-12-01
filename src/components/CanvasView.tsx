@@ -25,7 +25,7 @@ type NoteState = { loading?: boolean; text?: string; missing?: boolean; error?: 
 type ParsedBoard = CanvasInspection & { canvas: JsonCanvas };
 type Status = "loading" | "ready" | "saving" | "saved" | "error";
 // last: reopen the board used last in this folder (the Papercut path); without it and a file the picker opens.
-export interface CanvasRequest { file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; trigger?: HTMLButtonElement; at: number }
+export interface CanvasRequest { file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; trigger?: HTMLButtonElement; at: number }
 export interface CanvasViewProps {
   vault: string;
   request: CanvasRequest;
@@ -248,20 +248,21 @@ function studyOpening(parsed: ParsedBoard, study?: StudySnapshot) {
   } catch (error) { return { history, error: errorText(error) }; }
 }
 
-function Board({ board: initial, parsed, vault, clips, study, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; close(): void; openNote(file: string, line: number): void; askTutor?(text: string): void }) {
+function Board({ board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number): void; askTutor?(text: string): void }) {
   const flow = useReactFlow();
   const [meta, setMeta] = useState({ file: initial.file, name: initial.name, hash: initial.hash });
   const [issues, setIssues] = useState<CanvasIssue[]>(parsed.issues);
   const readOnly = !parsed.editable || issues.some(issue => issue.kind !== "dangling-edge");
   const [opening] = useState(() => studyOpening(parsed, study));
+  const focusTarget = focusId && canvasNodes(opening.history.canvas).some(node => node.id === focusId) ? focusId : opening.id;
   const [history, setHistory] = useState(opening.history);
   const historyRef = useRef(history); historyRef.current = history;
   const metaRef = useRef(meta); metaRef.current = meta;
   const saved = useRef<JsonCanvas>(parsed.canvas);
-  const selection = useRef<string[]>([]);
-  const [selected, setSelected] = useState<string[]>([]);
+  const selection = useRef<string[]>(focusTarget ? [focusTarget] : []);
+  const [selected, setSelected] = useState<string[]>(() => focusTarget ? [focusTarget] : []);
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
-  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(opening.history.canvas, new Set(), readOnly));
+  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(opening.history.canvas, new Set(focusTarget ? [focusTarget] : []), readOnly));
   const [edges, setEdges] = useState<Edge[]>(() => flowEdges(opening.history.canvas, new Set()));
   const [editing, setEditing] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("ready");
@@ -612,7 +613,7 @@ function Board({ board: initial, parsed, vault, clips, study, close, openNote, a
   }), []);
 
   return <div className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown}>
-    <section className="board-shell canvas-shell">
+    <section className="board-shell canvas-shell" data-focus-card={focusTarget}>
       <header className="board-heading">
         <div><strong>{meta.name.replace(/\.canvas$/i, "")}</strong><span className="board-hint">{meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
@@ -641,8 +642,8 @@ function Board({ board: initial, parsed, vault, clips, study, close, openNote, a
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
-            defaultViewport={opening.id ? undefined : savedViewport} fitView={!!opening.id || !savedViewport}
-            fitViewOptions={{ padding: 0.15, ...(opening.id ? { nodes: [{ id: opening.id }], maxZoom: 1 } : {}) }}
+            defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || !savedViewport}
+            fitViewOptions={{ padding: 0.15, ...(focusTarget ? { nodes: [{ id: focusTarget }], maxZoom: 1, duration: 240 } : {}) }}
             onlyRenderVisibleElements={hasStudy}
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
@@ -722,8 +723,8 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   }, []);
   useEffect(() => {
     setFile(wanted);
-    if (!wanted) setOpened(null);
-  }, [request.at, wanted]);
+    if (!wanted || request.file) setOpened(null);
+  }, [request.at, wanted, request.file]);
   useEffect(() => {
     if (!file || opened?.board.file === file) return;
     let live = true;
@@ -739,7 +740,7 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
   if (opened?.board.file !== file) return <div className="board-picker-backdrop" role="status"><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
-    <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} close={close} openNote={openNote} askTutor={askTutor} />
+    <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
+      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }
