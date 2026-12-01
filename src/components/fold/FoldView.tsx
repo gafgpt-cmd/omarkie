@@ -923,6 +923,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if (key === "[") pick(estudioShown ? localLast : Math.max(0, index - 1));
     else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), index + 1));
     else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
+    // On the page itself, left and right step the level like the slider does.
+    else if ((key === "ArrowLeft" || key === "ArrowRight") && !edition && !estudioShown && (target === article.current || target === unit?.root))
+      pick(key === "ArrowLeft" ? Math.max(0, index - 1) : Math.min(localLast, index + 1));
     else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit);
     else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic,input')) moveFocus(key === "ArrowDown" ? 1 : -1);
     else handled = false;
