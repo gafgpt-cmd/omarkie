@@ -169,19 +169,35 @@ jobs:
           restore-keys: |
             mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
+      - name: Install the latest Pandoc, verified against its release digest
+        run: bash scripts/install-pandoc.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Root ignores read-only file modes, so the gate runs as the image's unprivileged pwuser.
+      - name: Hand the checkout and bench scratch to pwuser
+        run: |
+          node -e "require('electron')"
+          echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/omarkie-bench"
+          chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+          chown root:root node_modules/electron/dist/chrome-sandbox
+          chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Run the actual bench gate
         env:
           GATE: ${{ matrix.gate }}
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
         run: |
-          mkdir -p "$RUNNER_TEMP/omarkie-bench"
+          as_pwuser() { setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser "$@"; }
           case "$GATE" in
-            coverage) npm run test:coverage -- --artifacts "$RUNNER_TEMP/omarkie-bench/coverage" ;;
-            mutation) npm run test:mutation ;;
-            regressions) npm run test:regressions -- --scratch "$RUNNER_TEMP/omarkie-bench/regressions" ;;
-            flakes) npm run test:flakes -- --scratch "$RUNNER_TEMP/omarkie-bench/flakes" ;;
+            coverage) as_pwuser npm run test:coverage -- --artifacts "$RUNNER_TEMP/omarkie-bench/coverage" ;;
+            mutation) as_pwuser npm run test:mutation ;;
+            regressions) as_pwuser npm run test:regressions -- --scratch "$RUNNER_TEMP/omarkie-bench/regressions" ;;
+            flakes) as_pwuser npm run test:flakes -- --scratch "$RUNNER_TEMP/omarkie-bench/flakes" ;;
             *) echo "::error::Unknown bench gate: $GATE"; exit 1 ;;
           esac
+      - name: Return the checkout and bench scratch to the runner
+        if: always() && env.WORKSPACE_OWNER != ''
+        run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
