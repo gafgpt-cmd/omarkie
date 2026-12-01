@@ -42,7 +42,7 @@ function validateExemptions(manifest) {
   assert.equal(manifest.schemaVersion, 1);
   assert(Array.isArray(manifest.exemptions));
   for (const entry of manifest.exemptions) {
-    assert(entry.file.startsWith("shared/") && !entry.file.includes("..") && !/[?*{}]/.test(entry.file), "Exemption must name one shared module");
+    assert(/^(shared|src)\//.test(entry.file) && !entry.file.includes("..") && !/[?*{}]/.test(entry.file), "Exemption must name one mutated module");
     assert(/^[a-f0-9]{64}$/.test(entry.sourceHash), "Exemption must bind the exact report source");
     assert(["equivalent", "non-contract"].includes(entry.category));
     for (const field of ["mutatorName", "reason", "contract", "evidence"]) assert(typeof entry[field] === "string" && entry[field].trim(), `Missing exemption ${field}`);
@@ -82,7 +82,8 @@ function summarize(report, manifest, expectedModules) {
     modules.push({ file, score: null, detected: 0, total: 0, counts: Object.fromEntries(statusNames.map(status => [status, 0])) });
   }
   modules.sort((a, b) => a.file.localeCompare(b.file));
-  const unreviewed = survivors.filter(mutant => mutant.file.startsWith("shared/") && !mutant.rationale);
+  // Every mutated module blocks: a src/ survivor is as unreviewed as a shared/ one.
+  const unreviewed = survivors.filter(mutant => !mutant.rationale);
   const stale = manifest.exemptions.filter(entry => expectedModules.includes(entry.file) && !used.has(entry));
   return { modules, survivors, unreviewed, stale, pending: modules.reduce((total, module) => total + module.counts.Pending, 0) };
 }
@@ -100,6 +101,10 @@ function selfTest() {
   assert.equal(summarize(report, { ...empty, exemptions: [exemption] }, []).unreviewed.length, 0);
   assert.equal(summarize(report, { ...empty, exemptions: [{ ...exemption, sourceHash: sha256("changed") }] }, ["shared/probe.mjs"]).stale.length, 1);
   assert.throws(() => validateExemptions({ ...empty, exemptions: [{ ...exemption, file: "shared/*.mjs" }] }));
+  const srcReport = { files: { "src/probe.ts": { source: "y", mutants: [{ id: "0", status: "Survived", mutatorName: "BooleanLiteral", replacement: "false", location }] } } };
+  assert.equal(summarize(srcReport, empty, ["src/probe.ts"]).unreviewed.length, 1, "src/ survivors block");
+  assert.equal(summarize(srcReport, { ...empty, exemptions: [{ ...exemption, file: "src/probe.ts", sourceHash: sha256("y") }] }, ["src/probe.ts"]).unreviewed.length, 0);
+  assert.throws(() => validateExemptions({ ...empty, exemptions: [{ ...exemption, file: "electron/main.mjs" }] }));
   assert.notEqual(fingerprint([["package-lock.json", "one"]], []), fingerprint([["package-lock.json", "two"]], []));
   assert.notEqual(fingerprint([["loader.mjs", "one"]], []), fingerprint([["loader.mjs", "two"]], []));
   assert.notEqual(fingerprint([], ["node-a"]), fingerprint([], ["node-b"]));
@@ -191,7 +196,7 @@ function main() {
   for (const module of summary.modules) console.log(`${module.file}: ${module.score === null ? "n/a (no scored mutants)" : module.score.toFixed(2) + "%"} (${module.detected}/${module.total})`);
   assert.equal(summary.pending, 0, "Incomplete mutation report");
   assert.equal(summary.stale.length, 0, "Remove stale or source-mismatched mutation exemptions");
-  assert.equal(summary.unreviewed.length, 0, "Shared survivors require real tests or exact equivalent/non-contract rationale; see survivors.json");
+  assert.equal(summary.unreviewed.length, 0, "Survivors require real tests or exact equivalent/non-contract rationale; see survivors.json");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
