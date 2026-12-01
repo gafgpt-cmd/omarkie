@@ -64,6 +64,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [error, setError] = useState("");
   const [rescuing, setRescuing] = useState(false);
   const [ankiNote, setAnkiNote] = useState("");
+  const [feedback, setFeedback] = useState<"good" | "again" | null>(null);
+  const feedbackTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current); }, []);
   // The card the reader picked leads the session whatever the budget; the rest of the budget plans the others.
   const plan = useMemo(() => {
     const budget = minutes * 60_000, lead = due.due.find(card => card.id === start && card.dueIn <= 0);
@@ -140,6 +143,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     try {
       await glassCall({ action: "srs-review", id: current.id, grade: value,
         ...(durationMs <= 600_000 ? { durationMs } : {}) });
+      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
+      setFeedback(value === "again" ? "again" : value === "good" || value === "easy" ? "good" : null);
+      feedbackTimer.current = window.setTimeout(() => { setFeedback(null); feedbackTimer.current = null; }, 220);
       setRevealed(false);
       setIndex(current => current + 1);
       setElapsed(performance.now() - sessionStart.current);
@@ -207,7 +213,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
   if (rescuing && card) return <LeechRescue id={card.id} close={() => { setRescuing(false); setRevealed(false); void refresh(); }} />;
-  const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
+  const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel data-feedback={feedback ?? undefined} role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>

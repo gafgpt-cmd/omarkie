@@ -25,4 +25,21 @@
 .cockpit-error { color: var(--error); }
 .study-cockpit > .srs-panel { position: static; width: min(100%, 460px); margin: 0 auto; box-shadow: none; }
 .study-cockpit > .srs-panel:focus-visible { outline: 2px solid var(--accent); }
+.cockpit-retention { margin-bottom: 14px; }
+.cockpit-retention-windows { display: flex; flex-wrap: wrap; gap: 8px; }
+.cockpit-retention-pill { display: grid; gap: 2px; min-width: 112px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--sidebar); font-variant-numeric: tabular-nums; }
+.cockpit-retention-pill small, .cockpit-retention-pill span { color: var(--muted); font-size: 11px; }
+.cockpit-retention-pill strong { font-size: 16px; line-height: 1.2; }
+.cockpit-mastery { margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--sidebar); }
+.cockpit-mastery > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.cockpit-mastery h3 { margin: 0; font-size: 14px; }
+.cockpit-mastery h3 small { color: var(--muted); font-weight: 400; margin-inline-start: 6px; }
+.cockpit-mastery-legend { display: flex; gap: 10px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cockpit-mastery-list { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.cockpit-mastery-list button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
+.cockpit-mastery-list button small { color: var(--muted); font-size: 11px; }
+.cockpit-mastery-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); flex: none; }
+[data-mastery-state="solid"] .cockpit-mastery-dot { background: var(--success, #458249); }
+[data-mastery-state="shaky"] .cockpit-mastery-dot { background: var(--warning, #c88730); }
+[data-mastery-state="weak"] .cockpit-mastery-dot { background: var(--error, #bf566f); }
 @media (max-width: 760px) { .cockpit-grid { grid-template-columns: minmax(0, 1fr); } }
