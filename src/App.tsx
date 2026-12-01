@@ -537,9 +537,9 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  function openCanvas(clips?: CanvasNode[], last = false) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
-    setCanvasRequest({ last, clips, at: Date.now() });
+    setCanvasRequest({ last, clips, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number) {
     setCanvasRequest(null);
@@ -1214,7 +1214,7 @@ export default function App() {
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
-              openBoard={host.canvas && session.folder ? clips => openCanvas(clips, true) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}

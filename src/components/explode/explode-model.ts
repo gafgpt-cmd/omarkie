@@ -6,6 +6,15 @@ import { imageAttributes } from "../../../shared/document-syntax.mjs";
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
 export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
 export type ExplodeKind = PartKind | ArtefactKind;
+export type ExplodeLayer = "cards" | "notes" | "highlights" | "ink" | "clips";
+export const explodeLayers: readonly ExplodeLayer[] = ["cards", "notes", "highlights", "ink", "clips"];
+export function layerOf(kind: ArtefactKind): ExplodeLayer {
+  if (kind === "card" || kind === "question") return "cards";
+  if (kind === "highlight") return "highlights";
+  if (kind === "ink") return "ink";
+  if (kind === "clip" || kind === "drawing") return "clips";
+  return "notes";
+}
 export type Side = "left" | "right";
 export type SideMode = "kind" | "right" | "left";
 export type Level = "element" | "section" | "note";
@@ -17,6 +26,7 @@ export interface Size { w: number; h: number }
 
 export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
 export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
+export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
 export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
@@ -112,7 +122,7 @@ const title = (source: string) => source.replace(/^#+\s*/u, "").trim();
 
 // Parts stack in reading order, a wider gap before each heading; artefacts stack beside their part in
 // document order on their side, so leaders never cross. `sizes` holds measured sizes by id.
-export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map()): ExplodeLayout {
+export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map(), overrides?: Readonly<Record<string, Side>>): ExplodeLayout {
   const { column, dock, dockGap, partGap, sectionGap, stackGap, margin } = explodeSizes;
   const sorted = [...parts].sort((left, right) => left.line - right.line);
   const placedParts: PlacedPart[] = [], placedArtefacts: PlacedArtefact[] = [], order: string[] = [];
@@ -137,7 +147,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
     sectionsAt[section].members.push(placed);
     order.push(id);
     for (const artefact of byPart.get(part.line) ?? []) {
-      const side = sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
+      const side = overrides?.[artefact.id] ?? sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
@@ -266,4 +276,56 @@ export function zoomFocus(layout: ExplodeLayout, focus: Focus, out: boolean): Fo
     return enter(layout, section, 1);
   }
   return focus;
+}
+
+// OM-150: Whether a world rectangle intersects the current viewport.
+export function rectVisible(rect: Rect, viewport: Viewport, view: View): boolean {
+  const left = rect.x * viewport.zoom + viewport.x;
+  const top = rect.y * viewport.zoom + viewport.y;
+  const right = left + rect.w * viewport.zoom;
+  const bottom = top + rect.h * viewport.zoom;
+  return right > 0 && left < view.w && bottom > 0 && top < view.h;
+}
+
+// OM-150: Excerpt tether stays live whenever both the excerpt artefact and its source part are visible.
+export function tetherLive(layout: ExplodeLayout, artefact: PlacedArtefact, viewport?: Viewport, view?: View): boolean {
+  if (!viewport || !view) return false;
+  const part = layout.parts.find(item => item.id === artefact.part);
+  if (!part) return false;
+  return rectVisible(part, viewport, view) && rectVisible(artefact, viewport, view);
+}
+
+// OM-150: Hold-to-peek target for an artefact focus (flies to its source part; never alters FSRS).
+export function peekTarget(layout: ExplodeLayout, focus: Focus): { from: string; to: string } | undefined {
+  if (focus.level !== "element" || !focus.id) return undefined;
+  const artefact = layout.artefacts.find(item => item.id === focus.id);
+  return artefact ? { from: artefact.id, to: artefact.part } : undefined;
+}
+
+// OM-153: Ink arrow live two-way link opacity fades smoothly with distance between the linked elements.
+export function inkLinkOpacity(from: Rect, to: Rect): number {
+  const dx = (to.x + to.w / 2) - (from.x + from.w / 2);
+  const dy = (to.y + to.h / 2) - (from.y + from.h / 2);
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 280) return 0.95;
+  return Number(Math.max(0.22, 0.95 - ((distance - 280) / 1600) * 0.73).toFixed(2));
+}
+
+// OM-153: Tap either end of a two-way ink link -> fly to the opposite end.
+export function otherLinkEnd(link: Pick<InkLinkInput, "from" | "to">, currentId?: string): string {
+  return currentId === link.from ? link.to : link.from;
+}
+
+export interface CameraHistory { stack: Focus[]; index: number }
+const sameFocus = (a: Focus, b: Focus) => a.level === b.level && a.id === b.id && a.section === b.section && a.page === b.page;
+export function initHistory(focus: Focus): CameraHistory { return { stack: [focus], index: 0 }; }
+export function pushHistory(history: CameraHistory, focus: Focus): CameraHistory {
+  const current = history.stack[history.index];
+  if (current && sameFocus(current, focus)) return history;
+  const next = [...history.stack.slice(0, history.index + 1), focus].slice(-50);
+  return { stack: next, index: next.length - 1 };
+}
+export function stepHistory(history: CameraHistory, delta: -1 | 1): { history: CameraHistory; focus: Focus } {
+  const index = Math.max(0, Math.min(history.stack.length - 1, history.index + delta));
+  return { history: index === history.index ? history : { ...history, index }, focus: history.stack[index] };
 }

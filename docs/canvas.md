@@ -3,6 +3,7 @@
 `.canvas` files in the open folder, in the [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) format Obsidian uses.
 
 - Open: **Display → Canvas boards…**, or **Papercut board** in the Learning rail (reopens the board used last in the folder).
+  Explode **Open free board** opens the note's paired board ([document-workflows](document-workflows.md)).
 - Cards: text (Markdown), note (live, optional `#Heading` subpath), link, group. Edges keep sides, ends, colour, label.
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.

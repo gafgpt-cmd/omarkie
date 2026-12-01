@@ -159,6 +159,12 @@ export function routeArrows(arrows: readonly ArrowMark[], context: ArrowEndConte
   return { routes, orphans };
 }
 
+export function arrowDistanceOpacity(from: Point, to: Point): number {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  if (distance <= 240) return 1;
+  return Number(Math.max(0.22, 1 - ((distance - 240) / 1560) * 0.78).toFixed(2));
+}
+
 function round(value: number) {
   return Math.round(value * 10) / 10;
 }
