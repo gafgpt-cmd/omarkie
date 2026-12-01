@@ -40,47 +40,19 @@ reviewedSources:
   src/editor/markdown.ts: 665ee1c58043d7fa78e5560e254fa0ac307518c9e721d81ec3c6e545f897df53
   src/editor/htmlResources.ts: 086c821300d431a32034bc793d1f4c106f0d36e5ca4eaec5ef52c44a174fcf4d
 triage:
-  - file: src/App.tsx
-    lines: [806]
+  - file: src/components/fold/edition.ts
+    lines: [42]
     rules: &htmlRules
       - javascript.browser.security.insecure-document-method.insecure-document-method
       - javascript.browser.security.insecure-innerhtml.insecure-innerhtml
-    sha256: 70a3f70e12a15605d90e7c0fcc3df840e98c8d0f0580e36369f781fa9fc80370
-    dependencies: &sanitizer [src/editor/markdown.ts, src/editor/htmlResources.ts]
-    reason: renderMarkdown always returns cleanHtml output sanitized with DOMPurify.
-  - file: src/components/CanvasView.tsx
-    lines: [51]
-    rules: *htmlRules
-    sha256: 106bdc4d51b65a4bac2c583b18216a12ba5cc83de8a7328e6df242deaf8608e0
-    dependencies: *sanitizer
-    reason: renderMarkdown always returns sanitized cleanHtml output.
-  - file: src/components/GlassLiveCard.tsx
-    lines: [133]
-    rules: *htmlRules
-    sha256: 79b3b50483760a36dfa7270afff10e3c3e2ec21dd706407a9b7a83d8b89278f1
-    reason: DOMPurify sanitizes the SVG at this sink.
-  - file: src/components/fold/edition.ts
-    lines: [42]
-    rules: *htmlRules
     sha256: 2a66ab31909710b6fb40a0e4817b3bcf31b133caf5399e4f2b278fff9e258f7e
-    dependencies: *sanitizer
+    dependencies: &sanitizer [src/editor/markdown.ts, src/editor/htmlResources.ts]
     reason: Only renderMarkdown sanitized output or the empty string reaches this sink.
-  - file: src/components/fold/morph.ts
-    lines: [74, 98, 105]
-    rules: *htmlRules
-    sha256: 4125fea2c22f2e1346765d9123cefe09eb5b3108cd08937855ef06a77fe929ae
-    dependencies: *sanitizer
-    reason: All three sinks use the buildUnits HTML cache populated only from sanitized renderMarkdown output.
   - file: src/components/learning-images.tsx
     lines: [19]
     rules: *htmlRules
     sha256: bffb2654d0da47bd054aec9e21e4ec6e79e0f15ccaea1a436efb355f8bbd4cc4
     reason: Detached template is used only to read an image URL and is never attached to a live document.
-  - file: src/editor/RichEditor.ts
-    lines: [199]
-    rules: *htmlRules
-    sha256: 76ad9757a1d62e24b828139a845ce5b934c1d3b6246d34e5ed77fb36c2c4eb49
-    reason: highlightCode uses highlight.js escaped output or escapeHtml; no raw note HTML is returned.
   - file: src/editor/diagrams.ts
     lines: [55]
     rules: *htmlRules
@@ -92,11 +64,6 @@ triage:
     sha256: f3688915f58916c9680380fcfa57375c99505d81500632f06c3522679a1ca21b
     dependencies: *sanitizer
     reason: renderMarkdown sanitizes the embedded Markdown before insertion.
-  - file: src/editor/glass-print.ts
-    lines: [22]
-    rules: *htmlRules
-    sha256: 3ac3d544aed6ddfd9f90a0000bdea9223c282b59e78959b96fab86eb650f18d4
-    reason: Both user-controlled interpolations pass through escapeHtml in text context.
   - file: src/editor/htmlResources.ts
     lines: [35]
     rules: *htmlRules
@@ -122,19 +89,9 @@ triage:
   - file: src/editor/richRender.ts
     lines: [199, 201, 203, 206, 209, 214, 217, 220, 222]
     rules: *htmlRules
-    sha256: b0dfabdf786a76b0d188864921c796379479b4b5399b3c5b02d02f36b6bd5c74
+    sha256: 7199b52a1e3209a749202f98d37a26bf8dfeaf75d3929b71ebe5e75b15fc3ce9
     dependencies: *sanitizer
     reason: Interpolations are escaped text, generated leaf IDs, percent-encoded IDs or sanitized renderMarkdown/tokenInlineHtml/editableHtml output. The empty-node source regression is escaped at line199. Frontmatter property chips (line209) escape every key, value and label.
-  - file: src/editor/tableHandles.ts
-    lines: [68, 203]
-    rules: *htmlRules
-    sha256: cdfffe881e5b5afdd5af6027234ad110658d00e2e2b5fb3f648bfb91e6ac1d94
-    reason: Grip markup is static; picker markup interpolates only internal numeric grid coordinates.
-  - file: src/plugins/runtime.ts
-    lines: [389]
-    rules: *htmlRules
-    sha256: 534d235ba62cc20176e22840dc413e9a210eb635c832e7210e4b8d0c55bb1d7c
-    reason: DOMPurify sanitizes plugin HTML at this sink.
   - file: scripts/dev.mjs
     lines: [21]
     rules: [typescript.react.security.react-insecure-request.react-insecure-request]

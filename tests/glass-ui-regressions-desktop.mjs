@@ -61,7 +61,7 @@ async function check(name, run) {
 }
 
 // Colour maths in the page: computed colours, composited over what is behind them, as WCAG ratios.
-const colourKit = () => {
+function installColourKit() {
   const parse = value => { const n = value.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0], scale = value.startsWith("color(srgb ") ? 255 : 1; return { r: n[0] * scale, g: n[1] * scale, b: n[2] * scale, a: n.length > 3 ? n[3] : 1 }; };
   const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
   const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
@@ -76,13 +76,14 @@ const colourKit = () => {
     for (const layer of layers.reverse()) colour = over(layer, colour);
     return colour;
   };
-  return { parse, over, ratio, backdrop };
-};
-const kit = `(${colourKit.toString()})()`;
+  globalThis.__glassColourKit = { parse, over, ratio, backdrop };
+}
 
 async function open(extra = {}) {
   const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env: { ...env, ...extra } });
   const page = await app.firstWindow(), errors = [];
+  await page.addInitScript(installColourKit);
+  await page.evaluate(installColourKit);
   page.setDefaultTimeout(5_000);
   page.on("pageerror", error => errors.push(error.message));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
@@ -139,15 +140,15 @@ const keyboardFocus = async (page, selector) => {
   await page.keyboard.press("Shift");
   await page.locator(selector).first().evaluate(element => element.focus());
 };
-const ring = (page, selector) => page.locator(selector).first().evaluate((element, kit) => {
-  const { parse, ratio, backdrop } = eval(kit), style = getComputedStyle(element);
+const ring = (page, selector) => page.locator(selector).first().evaluate(element => {
+  const { parse, ratio, backdrop } = globalThis.__glassColourKit, style = getComputedStyle(element);
   const behind = element instanceof SVGElement ? backdrop(element.ownerSVGElement.parentElement) : backdrop(element.parentElement ?? element);
   const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   const probe = document.createElement("i"); probe.style.color = accent; document.body.append(probe);
   const accentColour = getComputedStyle(probe).color; probe.remove();
   return { style: style.outlineStyle, width: parseFloat(style.outlineWidth), colour: style.outlineColor, accent: accentColour,
     contrast: Math.round(ratio(parse(style.outlineColor), behind) * 100) / 100 };
-}, kit);
+});
 
 async function checkLabelAccessibility(page, rich) {
   await page.evaluate(axe.source);
@@ -382,10 +383,10 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
             await xray.focus();
             await expect(xray).toBeInViewport({ ratio: 1 });
             assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollHeight, scrollY]), before, `${id}: focus shifted the shell at ${zoom * 100}%`);
-            const contrast = await xray.evaluate((button, kit) => {
-              const { parse, ratio, backdrop } = eval(kit);
+            const contrast = await xray.evaluate(button => {
+              const { parse, ratio, backdrop } = globalThis.__glassColourKit;
               return ratio(parse(getComputedStyle(button).color), backdrop(button));
-            }, kit);
+            });
             assert.ok(contrast >= 4.5, `${id}: X-ray contrast ${contrast} at ${zoom * 100}%`);
           }
         }
@@ -565,7 +566,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.locator('.glass-clip[data-magnet="c-clip"] [data-clip-jump]').click();
       const back = page.locator("[data-glass-back-skip]");
       await expect(back).toBeVisible();
-      const contrast = await back.evaluate((button, kit) => { const { parse, ratio, backdrop } = eval(kit); return ratio(parse(getComputedStyle(button).color), backdrop(button)); }, kit);
+      const contrast = await back.evaluate(button => { const { parse, ratio, backdrop } = globalThis.__glassColourKit; return ratio(parse(getComputedStyle(button).color), backdrop(button)); });
       await shoot(page, "gs23-back-dark");
       assert.ok(contrast >= 4.5, `contrast ${contrast}`);
     });
@@ -574,7 +575,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.locator('.glass-note[data-magnet="s-one"]').click({ position: { x: 100, y: 8 } });
       const xray = page.locator("[data-glass-xray-open]");
       await expect(xray).toBeVisible();
-      const contrast = await xray.evaluate((button, kit) => { const { parse, ratio, backdrop } = eval(kit); return ratio(parse(getComputedStyle(button).color), backdrop(button)); }, kit);
+      const contrast = await xray.evaluate(button => { const { parse, ratio, backdrop } = globalThis.__glassColourKit; return ratio(parse(getComputedStyle(button).color), backdrop(button)); });
       await shoot(page, "g04-xray-bar-dark");
       assert.ok(contrast >= 4.5, `contrast ${contrast}`);
     });
@@ -585,11 +586,11 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       for (const name of ["Fold note", "Merge down", "Move note to trash"]) {
         const tool = note.getByRole("button", { name, exact: true });
         await tool.hover();
-        const contrast = await tool.evaluate((button, kit) => {
-          const { parse, over, ratio, backdrop } = eval(kit);
+        const contrast = await tool.evaluate(button => {
+          const { parse, over, ratio, backdrop } = globalThis.__glassColourKit;
           const behind = backdrop(button);
           return ratio(over(parse(getComputedStyle(button).color), behind), behind);
-        }, kit);
+        });
         assert.ok(contrast >= 3, `${name}: contrast ${contrast.toFixed(2)}`);
       }
       await shoot(page, "g12-tool-hover-dark");
@@ -651,7 +652,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await panel.locator('[data-swap-kind="enhance"]').click();
       const handle = panel.locator(".glass-compare-handle");
       await expect(handle).toBeVisible({ timeout: 20_000 });
-      const contrast = await handle.evaluate((element, kit) => { const { parse, ratio } = eval(kit), style = getComputedStyle(element); return ratio(parse(style.color), parse(style.backgroundColor)); }, kit);
+      const contrast = await handle.evaluate(element => { const { parse, ratio } = globalThis.__glassColourKit, style = getComputedStyle(element); return ratio(parse(style.color), parse(style.backgroundColor)); });
       await shoot(page, "gs23-compare-handle-dark");
       assert.ok(contrast >= 3, `handle glyph contrast ${contrast}`);
       await panel.locator("[data-swap-close]").click();
@@ -702,22 +703,22 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await scroller.evaluate(element => { element.scrollTop = 0; });
       await expect(page.locator('[data-card="contrast-card"] .glass-card-cache')).toBeVisible();
       assert.ok(await page.locator('[data-card="contrast-card"] .glass-card-cache').evaluate(element => parseFloat(getComputedStyle(element).fontSize)) >= 11, "GT-03: cache text is at least 11 px");
-      const results = await page.evaluate(kit => {
-        const { parse, ratio, backdrop } = eval(kit);
+      const results = await page.evaluate(() => {
+        const { parse, ratio, backdrop } = globalThis.__glassColourKit;
         return [...document.querySelectorAll(".glass-tray-status, .glass-card-cache, .glass-clip-pill small, .glass-orphans strong, .glass-check strong")]
           .filter(element => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden")
           .map(element => ({ selector: element.className || element.tagName, contrast: ratio(parse(getComputedStyle(element).color), backdrop(element)) }));
-      }, kit);
+      });
       assert.ok(results.length >= 2, "the tray and card metadata were measured");
       for (const result of results) assert.ok(result.contrast >= 4.5, `muted Glass contrast ${result.selector}: ${result.contrast}`);
       const readable = async (selector, threshold = 4.5) => {
         const text = page.locator(selector).first();
         await expect(text).toBeVisible();
-        const contrast = await text.evaluate((element, kit) => {
-          const { parse, ratio, backdrop, over } = eval(kit);
+        const contrast = await text.evaluate(element => {
+          const { parse, ratio, backdrop, over } = globalThis.__glassColourKit;
           const background = backdrop(element);
           return ratio(over(parse(getComputedStyle(element).color), background), background);
-        }, kit);
+        });
         assert.ok(contrast >= threshold, `${selector}: contrast ${contrast.toFixed(2)} < ${threshold}`);
       };
       await readable('[data-glass-layer-row="notes"] small');

@@ -84,7 +84,7 @@ async function run(language, full) {
       await grid.locator('[data-size="5x4"]').click(); await expect(picker).toBeHidden();
       await expect(table.locator("tr")).toHaveCount(5); await expect(table.locator("th")).toHaveCount(4);
       text = await source();
-      assert.match(text, /\| Drug \| Onset \| Note \|  \|\n\| :--- \| :---: \| ---: \| --- \|\n\| Lidocaine \| Fast \| `pH \\\| pKa` \|  \|/);
+      assert.match(text, /\| Drug \| Onset \| Note \| {2}\|\n\| :--- \| :---: \| ---: \| --- \|\n\| Lidocaine \| Fast \| `pH \\\| pKa` \| {2}\|/);
       await rich.press("ControlOrMeta+z"); assert.equal(await source(), content);
       pass("size picker grows rows and columns in one pointer transaction and undoes exactly");
 

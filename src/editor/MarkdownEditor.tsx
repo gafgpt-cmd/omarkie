@@ -287,7 +287,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         doc.selection = { anchor: s.anchor, head: s.head };
       }
       if (activeMode.current && !viewOptions.current.readOnly) {
-        redo ? rich.current?.redo() : rich.current?.undo();
+        if (redo) rich.current?.redo(); else rich.current?.undo();
       } else if (redo ? doc.redo() : doc.undo()) {
         if (activeMode.current) rich.current?.render(); else syncSource();
         publish(); focusEditor();
@@ -303,7 +303,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           file.name, { ...viewOptions.current.preferences, source: model.current?.toMarkdown() },
         );
         if (viewOptions.current.preferences?.imageAutoUpload) { try { const mapped = await host.imageAction(initial.current.id, [relative], "upload", { ...viewOptions.current.preferences }); if (mapped?.[relative]) relative = mapped[relative]; } catch (e) { callbacks.current.onError(t("上传失败，已保留本地图片：{{message}}", { message: (e as Error).message })); } }
-        insert(`![${file.name.replace(/[\[\]]/g, "")}](${relative})`, "paste");
+        insert(`![${file.name.replace(/[[\]]/g, "")}](${relative})`, "paste");
       } catch (error) {
         callbacks.current.onError((error as Error).message);
       }

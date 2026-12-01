@@ -833,7 +833,8 @@ export default function App() {
     try {
       await host.persist({ documents: session.documents, activeId: session.activeId });
       await loadHighlighting();
-      printDocument.current.innerHTML = renderMarkdown(image?.selection && imageRange.current ? selectedLines(active.content, imageRange.current) : active.content, active.id, { smartPunctuation: preferences.smartPunctuation });
+      const renderedPrint = new DOMParser().parseFromString(renderMarkdown(image?.selection && imageRange.current ? selectedLines(active.content, imageRange.current) : active.content, active.id, { smartPunctuation: preferences.smartPunctuation }), "text/html");
+      printDocument.current.replaceChildren(...renderedPrint.body.childNodes);
       await fontFacesReady();
       await renderEmbeds(printDocument.current, active.id); freezeEmbeds(printDocument.current, active.id);
       await Promise.all([renderDiagrams(printDocument.current), renderMath(printDocument.current), document.fonts.ready]);

@@ -5,10 +5,22 @@ export interface TableHandleActions {
   resize(rows: number, columns: number, cid: string): boolean;
   filledOutside(rows: number, columns: number, cid: string): number;
 }
-const grip = (axis: Axis) => `<svg viewBox="0 0 ${axis === "row" ? "8 14" : "14 8"}" aria-hidden="true">${[0, 1, 2].flatMap(i => [0, 1].map(j => {
-  const [x, y] = axis === "row" ? [1.5 + j * 5, 2 + i * 5] : [2 + i * 5, 1.5 + j * 5];
-  return `<circle cx="${x}" cy="${y}" r="1.3" fill="currentColor"/>`;
-})).join("")}</svg>`;
+const SVG_NS = "http://www.w3.org/2000/svg";
+function gripSvg(axis: Axis): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${axis === "row" ? "8 14" : "14 8"}`);
+  svg.setAttribute("aria-hidden", "true");
+  for (const i of [0, 1, 2]) for (const j of [0, 1]) {
+    const [x, y] = axis === "row" ? [1.5 + j * 5, 2 + i * 5] : [2 + i * 5, 1.5 + j * 5];
+    const circle = document.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("cx", String(x));
+    circle.setAttribute("cy", String(y));
+    circle.setAttribute("r", "1.3");
+    circle.setAttribute("fill", "currentColor");
+    svg.append(circle);
+  }
+  return svg;
+}
 export const tableLimits = { rows: 100, columns: 30 };
 // Pointer previews draw overlays only; a drop, a handle key or a picked size is one table transaction.
 export class TableHandles {
@@ -65,7 +77,7 @@ export class TableHandles {
   private makeGrip(axis: Axis) {
     const button = document.createElement("button");
     button.type = "button"; button.className = `table-grip table-grip-${axis}`; button.hidden = true;
-    button.contentEditable = "false"; button.innerHTML = grip(axis);
+    button.contentEditable = "false"; button.replaceChildren(gripSvg(axis));
     const label = axis === "row" ? t("Move row: drag, or press Up and Down") : t("Move column: drag, or press Left and Right");
     button.setAttribute("aria-label", label); button.title = label;
     button.addEventListener("pointerdown", event => this.startDrag(event, axis));
@@ -197,10 +209,16 @@ export class TableHandles {
     const { rows, columns, current, cid } = this.size;
     const shownRows = Math.min(tableLimits.rows, Math.max(8, rows + 1, current.rows + 1)), shownColumns = Math.min(tableLimits.columns, Math.max(8, columns + 1, current.columns + 1));
     this.pickerGrid.style.setProperty("--columns", String(shownColumns));
-    let html = "";
-    for (let r = 1; r <= shownRows; r++) for (let c = 1; c <= shownColumns; c++)
-      html += `<span data-size="${r}x${c}"${r <= rows && c <= columns ? " data-on" : ""}${r <= current.rows && c <= current.columns ? " data-current" : ""}${r === 1 ? " data-header" : ""}></span>`;
-    this.pickerGrid.innerHTML = html;
+    const frag = document.createDocumentFragment();
+    for (let r = 1; r <= shownRows; r++) for (let c = 1; c <= shownColumns; c++) {
+      const cell = document.createElement("span");
+      cell.dataset.size = `${r}x${c}`;
+      if (r <= rows && c <= columns) cell.dataset.on = "";
+      if (r <= current.rows && c <= current.columns) cell.dataset.current = "";
+      if (r === 1) cell.dataset.header = "";
+      frag.append(cell);
+    }
+    this.pickerGrid.replaceChildren(frag);
     const label = t("Rows {{rows}} · Columns {{columns}}", { rows, columns });
     this.pickerLabel.textContent = label;
     this.pickerGrid.setAttribute("aria-valuetext", label);

@@ -154,8 +154,8 @@ export function renderNode(
         const container = /^\s*(?:>\s*)*/.exec(actual)![0].length;
         search = lineStart + (lineIndex && node.source.startsWith(line, lineStart + container) ? container : prefix?.[0].length || 0);
       }
-      let found = node.source.indexOf(line, search),
-        at = found >= 0 ? found : search;
+      const found = node.source.indexOf(line, search);
+      let at = found >= 0 ? found : search;
       if (!line.trim() && map && kind !== "fence")
         at =
           lineStart +

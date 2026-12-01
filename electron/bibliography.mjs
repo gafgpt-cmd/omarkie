@@ -43,7 +43,7 @@ async function readPreference(file) {
     return { raw, source };
   } catch (error) {
     if (error.code === "ENOENT") return empty;
-    throw new Error(t("CSL JSON 书目无效"));
+    throw new Error(t("CSL JSON 书目无效"), { cause: error });
   }
 }
 

@@ -78,9 +78,10 @@ export function scan(root: Node, wrap: boolean) {
 }
 
 function fragment(html: string) {
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  return template.content;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const frag = document.createDocumentFragment();
+  frag.append(...doc.body.childNodes);
+  return frag;
 }
 
 // `rendered` collects this build's Markdown → HTML; `reuse` is the last build's, so a pin change re-renders only what it changed.
@@ -103,14 +104,14 @@ export function buildUnits(container: HTMLElement, ladder: FoldDocumentLadder, d
         let variant = byText.get(text);
         if (!variant) {
           variant = document.createElement("div");
-          variant.className = "fold-variant"; variant.innerHTML = html(text); variant.hidden = byText.size > 0;
+          variant.className = "fold-variant"; variant.replaceChildren(fragment(html(text))); variant.hidden = byText.size > 0;
           byText.set(text, variant); root.append(variant);
         }
         return variant;
       });
       units.push({ kind: "raw", unit, root, present, stop: 0, variants });
     } else {
-      root.innerHTML = html(texts[0]);
+      root.replaceChildren(fragment(html(texts[0])));
       const { keys, nodes } = scan(root, true);
       const tokens = [...nodes], bits = nodes.map(() => 1), index = new Map<HTMLElement, number>(nodes.map((node, i) => [node, i]));
       const added = new Map<string, HTMLElement>();

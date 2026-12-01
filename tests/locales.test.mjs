@@ -16,7 +16,7 @@ const { bundledPlugins } = await import("../src/plugins/catalog.ts");
 
 // Forward slashes: the extractor takes glob patterns, and a URL pathname is "/D:/..." on Windows.
 const root = fileURLToPath(new URL("..", import.meta.url)).replaceAll("\\", "/").replace(/\/$/, "");
-const cjk = /[　-〿一-鿿＀-￯]/;
+const cjk = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 const languages = ["en", "es", "ca", "ro", "zh"];
 const config = {
   locales: languages,

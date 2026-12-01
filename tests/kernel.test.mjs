@@ -382,7 +382,7 @@ test("table structural commands retain escaped pipe content in its original cell
   const f = fixture(source);
   point(f.editor, source.indexOf("C"));
   f.editor.tableAction("column");
-  assert.match(f.model.text, /\| `A\\\|B` \| C \|  \|/);
+  assert.match(f.model.text, /\| `A\\\|B` \| C \| {2}\|/);
   assert.equal(f.root.querySelectorAll("tbody td").length, 3);
   f.editor.undo();
   assert.equal(f.model.text, source);

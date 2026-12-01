@@ -5,7 +5,7 @@ import path from "node:path";
 export async function linuxArtifacts(directory) {
   const manifest = await readFile(path.join(directory, "SHA256SUMS-linux-x64.txt"), "utf8"), entries = [];
   for (const line of manifest.trimEnd().split(/\r?\n/)) {
-    const entry = /^([a-f0-9]{64})  ([^/\\]+)$/.exec(line);
+    const entry = /^([a-f0-9]{64}) {2}([^/\\]+)$/.exec(line);
     if (!entry) throw new Error("Invalid Linux checksum manifest");
     const artifact = /^Omarkie-(\d[\w.+-]*)-linux-x64\.(deb|AppImage)$/.exec(entry[2]);
     if (artifact) entries.push({ hash: entry[1], name: entry[2], version: artifact[1], kind: artifact[2] });

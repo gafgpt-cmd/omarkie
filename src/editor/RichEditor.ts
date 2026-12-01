@@ -196,7 +196,12 @@ export class RichEditor {
         this.codeObserver?.unobserve(code);
         const source = code.textContent || "", language = code.dataset.highlightLanguage || "";
         void loadHighlighting().then(() => {
-          if (this.root.contains(code) && !code.closest(".fence-editing") && code.textContent === source) { code.innerHTML = highlightCode(source, language); code.dataset.highlightReady = "true"; this.scheduleMeasure(); }
+          if (this.root.contains(code) && !code.closest(".fence-editing") && code.textContent === source) {
+            const parsed = new DOMParser().parseFromString(highlightCode(source, language), "text/html");
+            code.replaceChildren(...parsed.body.childNodes);
+            code.dataset.highlightReady = "true";
+            this.scheduleMeasure();
+          }
         }).catch(() => {});
       }
     });
@@ -278,7 +283,7 @@ export class RichEditor {
       node.nodeType === Node.ELEMENT_NODE
         ? (node as HTMLElement)
         : node.parentElement;
-    let element = parent?.closest<HTMLElement>("[data-leaf]");
+    const element = parent?.closest<HTMLElement>("[data-leaf]");
     if (!element || !this.root.contains(element)) {
       const spacer = parent?.closest<HTMLElement>(".md-window-spacer");
       if (spacer && this.root.contains(spacer)) return this.spacerPoint(spacer);
@@ -1332,7 +1337,7 @@ export class RichEditor {
     }
     if (event.key === "z" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      event.shiftKey ? this.redo() : this.undo();
+      if (event.shiftKey) this.redo(); else this.undo();
       return;
     }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey &&
@@ -1495,7 +1500,7 @@ export class RichEditor {
     const cells = [...table.querySelectorAll("td,th")],
       index = cells.indexOf(cell),
       width = table.rows[0]?.cells.length || 1;
-    let next = index + (back ? -1 : nextRow ? width : 1);
+    const next = index + (back ? -1 : nextRow ? width : 1);
     if (next >= cells.length) {
       this.tableAction("row");
       const updated = this.root.querySelector(
@@ -1528,13 +1533,12 @@ export class RichEditor {
     const lines = node.source.split("\n"),
       rows = lines.map((line) => tableRowCells(line).map((cell) => cell.raw));
     const currentCell = window
-        .getSelection()
-        ?.anchorNode?.parentElement?.closest<HTMLTableCellElement>("td,th"),
-      row = currentCell?.parentElement as HTMLTableRowElement | null;
+      .getSelection()
+      ?.anchorNode?.parentElement?.closest<HTMLTableCellElement>("td,th");
     let local = selection.head - node.from, sourceRow = 0;
     while (sourceRow < lines.length - 1 && local > lines[sourceRow].length) { local -= lines[sourceRow].length + 1; sourceRow++; }
     if (sourceRow === 1) sourceRow = 0;
-    let column = currentCell && this.root.querySelector(`[data-cid="${node.id}"]`)?.contains(currentCell) ? currentCell.cellIndex : Math.max(0, tableRowCells(lines[sourceRow]).findIndex(cell => local >= cell.start && local <= cell.end));
+    const column = currentCell && this.root.querySelector(`[data-cid="${node.id}"]`)?.contains(currentCell) ? currentCell.cellIndex : Math.max(0, tableRowCells(lines[sourceRow]).findIndex(cell => local >= cell.start && local <= cell.end));
     let targetRow = sourceRow, targetColumn = column;
     const oldCell = tableRowCells(lines[sourceRow])[column];
     const oldStart =
@@ -1676,7 +1680,7 @@ export class RichEditor {
   wrap(before: string, after = "") {
     if (this.fence?.view.hasFocus) return;
     this.model.selection = this.bookmark();
-    let from = Math.min(this.model.selection.anchor, this.model.selection.head),
+    const from = Math.min(this.model.selection.anchor, this.model.selection.head),
       to = Math.max(this.model.selection.anchor, this.model.selection.head);
     if (from !== to) this.ensureRendered({ from, to });
     const selectedLeaves = [...this.leaves.values()].filter(leaf => !leaf.kind && leaf.positions[0] < to && leaf.positions.at(-1)! > from);
@@ -2045,8 +2049,7 @@ function previousGrapheme(text: string, position: number) {
 }
 function nextGrapheme(text: string, position: number) {
   const segment = new Intl.Segmenter(undefined, { granularity: "grapheme" })
-    .segment(text.slice(position))
-    [Symbol.iterator]()
+    .segment(text.slice(position))[Symbol.iterator]()
     .next().value;
   return position + (segment?.segment.length || 0);
 }

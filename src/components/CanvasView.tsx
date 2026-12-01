@@ -47,11 +47,10 @@ const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].e
 
 // Card bodies render through the note renderer, then lose every media element: a board never fetches.
 function cardHtml(markdown: string) {
-  const template = document.createElement("template");
-  template.innerHTML = renderMarkdown(markdown);
-  for (const element of template.content.querySelectorAll("img")) element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
-  for (const element of template.content.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
-  return template.innerHTML;
+  const body = new DOMParser().parseFromString(renderMarkdown(markdown), "text/html").body;
+  for (const element of body.querySelectorAll("img")) element.replaceWith(document.createTextNode(element.getAttribute("alt") || ""));
+  for (const element of body.querySelectorAll("iframe,video,audio,source,object,embed,link,style,script")) element.remove();
+  return body.innerHTML;
 }
 
 function nearestSides(from: CanvasNode, to: CanvasNode): [CanvasSide, CanvasSide] {
