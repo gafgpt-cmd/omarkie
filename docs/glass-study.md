@@ -1,6 +1,6 @@
 # Glass study
 
-Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards and marked bubbles all feed the same FSRS-6 queue.
+Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards, marked bubbles and [Study cards](document-workflows.md#study-cards) all feed the same FSRS-6 queue.
 
 ## Labels
 
