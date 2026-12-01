@@ -215,7 +215,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (first) root.prepend(strip);
     const view = new FoldEngine(scroller.current!, root, ladder, id, rendered.current);
     rendered.current = view.rendered;
-    const glass = new FoldRails(view, root, ladder, () => setPainted(count => count + 1));
+    const glass = new FoldRails(view, root, ladder, () => { setPainted(count => count + 1); squeezeLatest.current?.paintHits(); });
     glass.setHints(latest.current.hints);
     glass.setMarks(latest.current.shown);
     engine.current = view; rails.current = glass; view.riders = tiles ? tileRiders(glass, () => view.units) : glass;
@@ -245,18 +245,22 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, [ladder, id, strip, tiles]);
   const dropHiddenPeek = (view: FoldEngine) => {
     const open = peekRef.current;
-    if (!open || showing(open.unit)) return;
-    const inside = open.host.contains(document.activeElement);
-    open.host.remove(); view.peek = null; setPeek(null);
-    if (inside) article.current?.focus({ preventScroll: true });
+    if (open && !showing(open.unit)) {
+      const inside = open.host.contains(document.activeElement);
+      open.host.remove(); view.peek = null; setPeek(null);
+      if (inside && !topicShown) article.current?.focus({ preventScroll: true });
+    }
+    const active = document.activeElement, activeUnit = view.unitOf(active);
+    if (!topicShown && activeUnit && !showing(activeUnit) && article.current?.contains(active)) article.current.focus({ preventScroll: true });
   };
   const squeezed = useFoldSqueeze({
-    engine, scroller, article, ladder, id, index, marks: shown, off: short, locked: cut || !!growth, searchQuery,
+    engine, scroller, article, ladder, id, marks: shown, off: short, locked: cut || !!growth || topicShown, searchQuery,
     notify: message => setNotice({ message }),
     onSqueeze: () => {
       if (engine.current) dropHiddenPeek(engine.current);
       setDeck(null); setPicking(null); setGrip(null); setMenu(null); setLens(null);
     },
+    onEnterMode: () => { if (topicShown) { setHint(false); setStop("key"); } },
   });
   const squeezeLatest = useRef(squeezed);
   squeezeLatest.current = squeezed;
@@ -429,7 +433,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setScrubbing(true);
       view.scrub(Math.max(0, Math.min(STOPS.length - 1, view.value + event.deltaY / (WHEEL_STEP * 2))));
       clearTimeout(timer);
-      timer = window.setTimeout(() => { const settled = view.release(); setScrubbing(false); setHint(false); setStop(STOPS[settled]); }, 160);
+      timer = window.setTimeout(() => { const settled = view.release(); setScrubbing(false); setHint(false); if (STOPS[settled] === "topic") squeezeLatest.current.clear(true); setStop(STOPS[settled]); }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
@@ -611,6 +615,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       }
       return;
     }
+    if (STOPS[next] === "topic") squeezed.clear(true);
     if (next === index && !edition && !estudioShown) engine.current?.switchTo(next);
     // Edition reprojection runs outside the key handler.
     if (edition) startTransition(() => setStop(STOPS[next]));
@@ -1046,7 +1051,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         window.setTimeout(() => setScrubbing(false));
       }}>
       {growth ? <FoldGrowth growth={moment ?? growth as Exclude<GrowthView, GrowthScrub>} counts={growthCounts(shown)} seek={seekGrowth} play={playGrowth} close={closeGrowth} />
-        : (!edition && !estudioShown && squeezed.row) || undefined}
+        : (!edition && !estudioShown && !topicShown && squeezed.row) || undefined}
     </FoldBar>
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
