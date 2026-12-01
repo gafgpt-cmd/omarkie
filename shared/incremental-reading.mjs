@@ -7,7 +7,7 @@ const afterSpace = (text, at) => {
   return blank.exec(text) ? blank.lastIndex : at;
 };
 
-const frontmatter = /^﻿?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/u;
+const frontmatter = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/u;
 const heading = /^[ \t]{0,3}#{1,6}(?:[ \t]|$)/gmu, prose = /^(?![ \t]{0,3}#{1,6}(?:[ \t]|$))[ \t]*\S/mu;
 
 // A passage is one section: it starts past the frontmatter and stops at the next heading once it has text of its own.

@@ -120,11 +120,11 @@ triage:
     sha256: eee39fd6da515b7db5a3e809de238f0d36661ec5c710282b55dc9e777d9514b9
     reason: DOMPurify sanitizes the cloned print markup at this sink.
   - file: src/editor/richRender.ts
-    lines: [189, 191, 193, 196, 199, 204, 207, 210, 212]
+    lines: [199, 201, 203, 206, 209, 214, 217, 220, 222]
     rules: *htmlRules
-    sha256: d7dfccfed713b947d24262a05d3bf48202df0336a85c3f5ec760d0d7ff10c1d7
+    sha256: b0dfabdf786a76b0d188864921c796379479b4b5399b3c5b02d02f36b6bd5c74
     dependencies: *sanitizer
-    reason: Interpolations are escaped text, generated leaf IDs, percent-encoded IDs or sanitized renderMarkdown/tokenInlineHtml/editableHtml output. The empty-node source regression is escaped at line189.
+    reason: Interpolations are escaped text, generated leaf IDs, percent-encoded IDs or sanitized renderMarkdown/tokenInlineHtml/editableHtml output. The empty-node source regression is escaped at line199. Frontmatter property chips (line209) escape every key, value and label.
   - file: src/editor/tableHandles.ts
     lines: [68, 203]
     rules: *htmlRules
