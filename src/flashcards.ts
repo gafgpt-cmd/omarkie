@@ -1,5 +1,6 @@
 import type { ReadingEntry, ReadingItem, ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import { scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
+import { t } from "./i18n.ts";
 
 export type StoredCard = Extract<ReadingEntry, { type: "card" }>;
 export type CardDraft = Extract<ReadingItem, { type: "card" }>;
@@ -26,11 +27,24 @@ export function sourceDraft(target: ReadingTarget, placeholder: string, fallback
   return { front, back, anchor: target };
 }
 
+export function fallbackQuestion(target: ReadingTarget) {
+  const heading = target.headings.at(-1);
+  return heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
+}
+
+export const isCapture = (entry: ReadingEntry): entry is Extract<ReadingEntry, { type: "mark" }> & { front: string } =>
+  entry.type === "mark" && !entry.deleted && !!entry.front?.trim();
+
+export function asCard(entry: ReadingEntry): StoredCard | null {
+  if (entry.type === "card") return entry;
+  return isCapture(entry) ? { id: entry.id, type: "card", front: entry.front, back: entry.anchor.quote, anchor: entry.anchor, document: entry.document, at: entry.at } : null;
+}
+
 export function suggestCards(cards: readonly StoredCard[], highlights: readonly ReadingTarget[], notes: readonly StoredNote[],
-  placeholder: string, fallback: (target: ReadingTarget) => string): Omit<CardDraft, "id" | "type">[] {
+  placeholder: string, fallback: (target: ReadingTarget) => string, manual = cards.length): Omit<CardDraft, "id" | "type">[] {
   const seen = new Set(cards.flatMap(card => card.anchor ? [anchorKey(card.anchor)] : []));
   const drafts: Omit<CardDraft, "id" | "type">[] = [];
-  const limit = cardsPerNote - cards.length;
+  const limit = cardsPerNote - manual;
   for (const target of highlights) {
     if (drafts.length >= limit) break;
     if (target.block.length > 262144 || target.quote.length > 65536 || target.headings.some(heading => heading.length > 262144)) continue;
@@ -53,7 +67,7 @@ export function suggestCards(cards: readonly StoredCard[], highlights: readonly 
 }
 
 /** Imported drafts not saved yet, within the per-note limit. A card is the same when source, answer and question match. */
-export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit<CardDraft, "id" | "type">[]) {
+export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit<CardDraft, "id" | "type">[], manual = cards.length) {
   const key = (card: Pick<CardDraft, "front" | "anchor">) => card.anchor ? JSON.stringify([anchorKey(card.anchor), normalize(card.front)]) : "";
   const seen = new Set(cards.map(key));
   const fresh: Omit<CardDraft, "id" | "type">[] = [];
@@ -62,7 +76,7 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
     const id = key(draft);
     if (seen.has(id)) { saved++; continue; }
     seen.add(id);
-    if (fresh.length >= cardsPerNote - cards.length) { skipped++; continue; }
+    if (fresh.length >= cardsPerNote - manual) { skipped++; continue; }
     fresh.push(draft);
   }
   return { fresh, saved, skipped };
