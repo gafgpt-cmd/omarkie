@@ -210,6 +210,18 @@ try {
   await page.locator("[data-explode-side]").click();
   await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
 
+  // Tab walks the bar's buttons from the keyboard; the dial turns with Enter.
+  await view(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("[data-explode-side]")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(view(page)).toHaveAttribute("data-side-mode", "right");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
+
   // Esc folds it back onto the page, at the element last framed.
   await page.keyboard.press("Home");
   await landed(page);
@@ -230,7 +242,7 @@ try {
   await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
   await expect(view(page)).toHaveAttribute("data-ready", "true");
   const opened = await view(page).getAttribute("data-focus");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
   await expect(view(page)).not.toHaveAttribute("data-focus", opened);
   const [x, y, zoom] = (await view(page).getAttribute("data-camera")).split(" ").map(Number);
   const drawn = await page.locator(".explode-view .react-flow__viewport").evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform));

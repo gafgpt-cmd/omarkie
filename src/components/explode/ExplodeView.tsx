@@ -146,9 +146,9 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.target instanceof HTMLElement && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
-    const step = (by: 1 | -1) => { event.preventDefault(); move(old => stepFocus(layout, old, by)); };
-    if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "Tab" && !event.shiftKey) step(1);
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "Tab") step(-1);
+    const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
     else if (event.key === "Home") { event.preventDefault(); move(old => ({ ...old, level: "note" })); }
     else if (event.key === "-" || event.key === "PageUp") { event.preventDefault(); move(old => zoomFocus(layout, old, true)); }
     else if (event.key === "+" || event.key === "=" || event.key === "PageDown") { event.preventDefault(); move(old => zoomFocus(layout, old, false)); }

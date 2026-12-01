@@ -154,19 +154,38 @@ export function clampViewport(viewport: Viewport, world: Rect, view: View): View
   return { zoom: viewport.zoom, x: axis(viewport.x, world.x, world.w, view.w), y: axis(viewport.y, world.y, world.h, view.h) };
 }
 
-// The one resting viewport for a thing of `kind` at `rect`: its per-kind zoom, centred, clamped to the world.
-export function frameFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): Viewport {
-  const floor = minZoom(world, view), { frame, read, maxZoom } = explodeSizes;
-  let zoom: number, top = false;
+// Pictures may shrink to fit; anything holding text never drops below the zoom it reads at.
+const pictures: ReadonlySet<ExplodeKind | "section" | "whole"> = new Set(["image", "drawing", "section", "whole"]);
+const pageShare = 0.85;
+function zoomFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): number {
+  const { frame, read, maxZoom } = explodeSizes;
   const rule = kind === "section" || kind === "whole" ? { mode: "fit", pad: 0.04, cap: read } as const : explodeRules[kind];
-  if (rule.mode === "read") {
-    zoom = Math.min(read, (view.w - frame * 2) / rect.w);
-    top = rect.h * zoom > view.h - frame * 2;
-  } else if (rule.mode === "third") zoom = Math.min(maxZoom, view.w / 3 / Math.max(1, rect.w), view.h / 3 / Math.max(1, rect.h));
-  else zoom = Math.min(rule.cap, fitZoom(rect, view, rule.pad));
-  zoom = Math.max(floor, Math.min(maxZoom, zoom));
+  const reading = Math.min(read, (view.w - frame * 2) / Math.max(1, rect.w));
+  let zoom = rule.mode === "read" ? reading
+    : rule.mode === "third" ? Math.min(maxZoom, view.w / 3 / Math.max(1, rect.w), view.h / 3 / Math.max(1, rect.h))
+    : Math.min(rule.cap, fitZoom(rect, view, rule.pad));
+  if (!pictures.has(kind)) zoom = Math.max(zoom, reading);
+  return Math.max(minZoom(world, view), Math.min(maxZoom, zoom));
+}
+// A thing taller than the view at its zoom reads in pages down its length: world units past the first
+// screen, and the step between pages (a little overlap so no line is lost between them).
+function overflow(rect: Rect, zoom: number, view: View) {
+  const screen = Math.max(1, view.h - explodeSizes.frame * 2) / zoom;
+  return { over: rect.h - screen, stride: screen * pageShare };
+}
+
+// How many snap stops a thing takes: 1, or one per page of a tall thing.
+export function pagesFor(rect: Rect, kind: ExplodeKind, view: View, world: Rect): number {
+  const { over, stride } = overflow(rect, zoomFor(rect, kind, view, world), view);
+  return over > 0 ? 1 + Math.ceil(over / stride) : 1;
+}
+
+// The one resting viewport for a thing of `kind` at `rect`: its per-kind zoom, centred, clamped to the world.
+// A tall thing frames its top, then each later page, the last flush with its bottom.
+export function frameFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect, page = 0): Viewport {
+  const zoom = zoomFor(rect, kind, view, world), { over, stride } = overflow(rect, zoom, view);
   const x = view.w / 2 - (rect.x + rect.w / 2) * zoom;
-  const y = top ? frame - rect.y * zoom : view.h / 2 - (rect.y + rect.h / 2) * zoom;
+  const y = over > 0 ? explodeSizes.frame - (rect.y + Math.min(page * stride, over)) * zoom : view.h / 2 - (rect.y + rect.h / 2) * zoom;
   return clampViewport({ x, y, zoom }, world, view);
 }
 
@@ -174,31 +193,38 @@ function elementOf(layout: ExplodeLayout, id: string): PlacedPart | PlacedArtefa
   return layout.parts.find(part => part.id === id) ?? layout.artefacts.find(artefact => artefact.id === id);
 }
 
-export interface Focus { level: Level; id?: string; section?: number }
+export interface Focus { level: Level; id?: string; section?: number; page?: number }
 
 // Where the camera rests for a focus, and what it frames.
 export function frameFocus(layout: ExplodeLayout, focus: Focus, view: View): { viewport: Viewport; rect: Rect } {
   const element = focus.id ? elementOf(layout, focus.id) : undefined;
-  if (focus.level === "element" && element) return { viewport: frameFor(element, element.kind, view, layout.world), rect: element };
+  if (focus.level === "element" && element) return { viewport: frameFor(element, element.kind, view, layout.world, focus.page), rect: element };
   const section = layout.sections[focus.section ?? element?.section ?? -1];
   if (focus.level === "section" && section) return { viewport: frameFor(section, "section", view, layout.world), rect: section };
   const world = layout.sections.length ? union(layout.sections) : layout.world;
   return { viewport: frameFor(world, "whole", view, layout.world), rect: world };
 }
 
-// Next/previous snap stop in reading order (parts, each followed by its artefacts). From the map or a
-// section, forward enters at its first element.
-export function stepFocus(layout: ExplodeLayout, focus: Focus, by: 1 | -1): Focus {
+// From the map or a section, forward enters at its first element.
+function enter(layout: ExplodeLayout, section: number, by: 1 | -1): Focus {
   const { order } = layout;
   if (!order.length) return { level: "note" };
-  let at = focus.level === "element" && focus.id ? order.indexOf(focus.id) : -1;
-  if (at < 0) {
-    const section = focus.level === "section" ? focus.section ?? 0 : 0;
-    const first = order.findIndex(id => elementOf(layout, id)?.section === section);
-    return { level: "element", id: order[by > 0 ? Math.max(0, first) : Math.max(0, first - 1)] };
-  }
-  at = Math.min(order.length - 1, Math.max(0, at + by));
-  return { level: "element", id: order[at] };
+  const first = order.findIndex(id => elementOf(layout, id)?.section === section);
+  return { level: "element", id: order[by > 0 ? Math.max(0, first) : Math.max(0, first - 1)] };
+}
+
+// Next/previous snap stop in reading order (parts, each followed by its artefacts; a tall one page by page).
+export function stepFocus(layout: ExplodeLayout, focus: Focus, by: 1 | -1, view: View): Focus {
+  const { order } = layout;
+  const at = focus.level === "element" && focus.id ? order.indexOf(focus.id) : -1;
+  if (at < 0) return enter(layout, focus.level === "section" ? focus.section ?? 0 : 0, by);
+  const element = elementOf(layout, order[at])!, page = focus.page ?? 0;
+  if (by > 0 && page + 1 < pagesFor(element, element.kind, view, layout.world)) return { level: "element", id: element.id, page: page + 1 };
+  if (by < 0 && page > 0) return page > 1 ? { level: "element", id: element.id, page: page - 1 } : { level: "element", id: element.id };
+  const next = Math.min(order.length - 1, Math.max(0, at + by));
+  if (next === at) return focus;
+  const target = elementOf(layout, order[next])!, last = by < 0 ? pagesFor(target, target.kind, view, layout.world) - 1 : 0;
+  return last > 0 ? { level: "element", id: target.id, page: last } : { level: "element", id: target.id };
 }
 
 // Wheel out: element → its section → the whole note. Wheel in: back down the same path.
@@ -209,7 +235,7 @@ export function zoomFocus(layout: ExplodeLayout, focus: Focus, out: boolean): Fo
   if (focus.level === "note") return { level: "section", section, id: focus.id };
   if (focus.level === "section") {
     if (element?.section === section) return { level: "element", id: element.id };
-    return stepFocus(layout, { level: "section", section }, 1);
+    return enter(layout, section, 1);
   }
   return focus;
 }

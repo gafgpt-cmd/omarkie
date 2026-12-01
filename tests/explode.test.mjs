@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, layoutExplode, minZoom, nextSideMode, partKind, sideFor, stepFocus, zoomFocus } from "../src/components/explode/explode-model.ts";
+import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, layoutExplode, minZoom, nextSideMode, pagesFor, partKind, sideFor, stepFocus, zoomFocus } from "../src/components/explode/explode-model.ts";
 
 const view = { w: 1200, h: 800 };
 const parts = [
@@ -106,6 +106,29 @@ test("a tall block frames its top, not its middle", () => {
   assert.equal(read.y, explodeSizes.frame - tall.parts[0].y);
 });
 
+test("a tall block reads page by page: every line reached at reading zoom, then on to the next stop", () => {
+  const tall = layoutExplode([{ line: 1, kind: "list", source: "x" }, { line: 3, kind: "text", source: "y" }], [], "kind", new Map([["p:1", { w: 680, h: 4000 }]]));
+  const block = tall.parts[0], pages = pagesFor(block, "list", view, tall.world);
+  assert.ok(pages > 1);
+  let focus = { level: "element", id: "p:1" }, covered = 0, seen = 0;
+  for (; focus.id === "p:1"; focus = stepFocus(tall, focus, 1, view), seen++) {
+    const frame = frameFor(block, "list", view, tall.world, focus.page ?? 0), box = onScreen(frame, block);
+    assert.equal(frame.zoom, 1, "every page at reading size");
+    assert.ok(box.y <= explodeSizes.frame + 0.5 && (-box.y + explodeSizes.frame) / frame.zoom <= covered + 0.5, "no gap between pages");
+    covered = (view.h - explodeSizes.frame - box.y) / frame.zoom;
+  }
+  assert.equal(seen, pages);
+  assert.ok(covered >= block.h - 0.5, "the last page shows the block's end");
+  assert.equal(focus.id, "p:3");
+  assert.deepEqual(stepFocus(tall, focus, -1, view), { level: "element", id: "p:1", page: pages - 1 }, "back lands on the last page");
+});
+
+test("a tall table keeps reading size instead of shrinking to fit", () => {
+  const tall = layoutExplode([{ line: 1, kind: "table", source: "|a|" }], [], "kind", new Map([["p:1", { w: 680, h: 1200 }]]));
+  assert.equal(frameFor(tall.parts[0], "table", view, tall.world).zoom, 1);
+  assert.ok(pagesFor(tall.parts[0], "table", view, tall.world) > 1);
+});
+
 test("bounded world: zoom never below the whole note, view never past an edge", () => {
   const floor = minZoom(layout.world, view);
   const note = frameFocus(layout, { level: "note" }, view).viewport;
@@ -116,13 +139,13 @@ test("bounded world: zoom never below the whole note, view never past an edge", 
 });
 
 test("snap stops: arrows walk reading order, wheel climbs element → section → note and back", () => {
-  let focus = stepFocus(layout, { level: "note" }, 1);
+  let focus = stepFocus(layout, { level: "note" }, 1, view);
   assert.deepEqual(focus, { level: "element", id: "p:1" });
-  focus = stepFocus(layout, focus, 1);
+  focus = stepFocus(layout, focus, 1, view);
   assert.equal(focus.id, "p:3");
-  focus = stepFocus(layout, focus, 1);
+  focus = stepFocus(layout, focus, 1, view);
   assert.equal(focus.id, "a:h1");
-  assert.equal(stepFocus(layout, { level: "element", id: "p:1" }, -1).id, "p:1", "stops at the first");
+  assert.equal(stepFocus(layout, { level: "element", id: "p:1" }, -1, view).id, "p:1", "stops at the first");
   const out = zoomFocus(layout, focus, true);
   assert.equal(out.level, "section");
   assert.equal(out.section, 0);
