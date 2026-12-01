@@ -37,6 +37,8 @@ import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type 
 import { fallbackQuestion, isCapture, sourceDraft, suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
 import { glassMarks } from "./fold/glass-marks";
+import { indexBlocks, liveBlocks } from "../glass/anchor-map";
+import { bulkReanchor } from "../glass/reanchor";
 import type { GlassMagnet } from "../glass/glass-model";
 import type { SrsCard } from "../glass/srs-model";
 import { squash } from "../../shared/fold-project.mjs";
@@ -504,23 +506,25 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const explodeLinks = useMemo<InkLinkInput[]>(() => {
     if (exploded === undefined || !magnets?.length) return [];
     const sortedParts = [...explodeParts].sort((a, b) => a.line - b.line);
-    const resolveEnd = (end: ArrowEnd): string | undefined => {
+    const arrows = magnets.flatMap(magnet => magnet.deleted ? [] : arrowFromMagnet(magnet) ?? []);
+    const ends = arrows.flatMap(arrow => [["from", arrow.from], ["to", arrow.to]] as const)
+      .flatMap(([side, end], at) => end.kind === "element" ? [{ id: `${arrows[at >> 1].id}:${side}`, anchor: end.anchor }] : []);
+    const blocks = liveBlocks(context, document.createElement("div"));
+    const lines = new Map(bulkReanchor(ends, blocks, indexBlocks(blocks)).map(row => [row.id, row.state === "tray" ? null : row.line]));
+    const resolveEnd = (end: ArrowEnd, key: string): string | undefined => {
       if (end.kind === "magnet") return `a:${end.magnet}`;
-      const line = end.anchor.landmarks.find(l => l.kind === "block")?.line;
+      const line = lines.get(key);
       if (line == null) return undefined;
       const owner = sortedParts.findLast(part => part.line <= line) ?? sortedParts[0];
       return owner ? `p:${owner.line}` : undefined;
     };
     const out: InkLinkInput[] = [];
-    for (const magnet of magnets) {
-      if (magnet.deleted) continue;
-      const arrow = arrowFromMagnet(magnet);
-      if (!arrow) continue;
-      const from = resolveEnd(arrow.from), to = resolveEnd(arrow.to);
+    for (const arrow of arrows) {
+      const from = resolveEnd(arrow.from, `${arrow.id}:from`), to = resolveEnd(arrow.to, `${arrow.id}:to`);
       if (from && to && from !== to) out.push({ id: arrow.id, from, to, ...(arrow.label ? { label: arrow.label } : {}), color: arrow.color });
     }
     return out;
-  }, [exploded, magnets, explodeParts]);
+  }, [exploded, magnets, explodeParts, context]);
   function openExplode() {
     const scroller = document.querySelector<HTMLElement>(".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])");
     const top = scroller?.getBoundingClientRect().top ?? 0;
@@ -559,20 +563,21 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
     if (!note || !host.canvas || !openBoard) return;
     const targetFile = boardFileForNote(note);
-    const slash = targetFile.lastIndexOf("/");
-    const folder = slash >= 0 ? targetFile.slice(0, slash) : "";
-    const name = (slash >= 0 ? targetFile.slice(slash + 1) : targetFile).replace(/\.canvas$/i, "");
     try {
-      let board = await host.canvas({ action: "read", file: targetFile }).catch((failure: { code?: string }) => {
+      const board: { file: string; text: string; hash: string } | null = await host.canvas({ action: "read", file: targetFile }).catch((failure: { code?: string }) => {
         if (failure?.code === "ENOENT") return null;
         throw failure;
       });
-      if (!board) board = await host.canvas({ action: "create", folder, name });
-      const existing = parseCanvas(board.text).canvas;
-      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, existing);
-      await host.canvas({ action: "save", file: board.file, text: serializeCanvas(merged), base: board.hash });
+      const parsed = board ? parseCanvas(board.text) : null;
+      if (board && !parsed?.editable) {
+        setExploded(undefined);
+        openBoard(undefined, { file: board.file });
+        return;
+      }
+      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, parsed?.canvas);
+      const written = await host.canvas({ action: "save", file: board?.file ?? targetFile, text: serializeCanvas(merged), base: board?.hash ?? null });
       setExploded(undefined);
-      openBoard(undefined, { file: board.file, focusId: focusId ? focusMap[focusId] : undefined });
+      openBoard(undefined, { file: written.file, focusId: focusId ? focusMap[focusId] : undefined });
     } catch (failure) {
       setError(t((failure as Error).message));
     }

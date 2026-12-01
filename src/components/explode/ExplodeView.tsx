@@ -145,13 +145,15 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
   const measured = (id: string) => { const size = sizes.get(id); return size ? { measured: { width: size.w, height: size.h } } : {}; };
   const quotesByPart = new Map<string, string[]>();
   for (const artefact of layout.artefacts) {
-    const q = artefact.text;
+    const q = artefact.kind === "clip" || artefact.kind === "highlight" ? artefact.text : undefined;
     if (q) quotesByPart.set(artefact.part, [...quotesByPart.get(artefact.part) ?? [], q]);
   }
   const activePart = peeking?.to ?? (focus.level === "element" && focus.id ? layout.artefacts.find(a => a.id === focus.id)?.part : undefined);
   const pills = new Map<string, LinkPill[]>();
   const pushPill = (nodeId: string, pill: LinkPill) => pills.set(nodeId, [...pills.get(nodeId) ?? [], pill]);
+  const placed = new Set([...layout.parts, ...layout.artefacts].map(item => item.id));
   for (const link of links) {
+    if (!placed.has(link.from) || !placed.has(link.to)) continue;
     pushPill(link.from, { id: link.id, to: link.to, label: link.label });
     pushPill(link.to, { id: link.id, to: link.from, label: link.label });
   }
@@ -329,7 +331,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       }
     }
     if (event.key === "Tab") {
-      const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
+      const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button, .explode-layers button") ?? []];
       const first = buttons[0], last = buttons.at(-1);
       const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
       const inBar = !!current && buttons.includes(current);
