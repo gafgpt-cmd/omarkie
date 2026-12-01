@@ -322,12 +322,29 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     move(picking, anchor);
     return true;
   });
+  const handleExplodeKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable=true],[role="dialog"]')) return;
+    if (event.key.toLowerCase() !== "x") return;
+    if (picking || selection || exploded !== undefined || fold.open || cleanVisible || cards || !context || document.querySelector(".utility-dialog")) return;
+    event.preventDefault();
+    openExplode();
+  });
+  useEffect(() => {
+    if (!ready) return;
+    const onKey = (event: KeyboardEvent) => handleExplodeKey(event);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [ready]);
   const handleKeys = useEffectEvent((event: KeyboardEvent) => {
     if (event.isComposing || event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true]")) return;
     if (event.key === "Escape" && picking) { setPicking(undefined); return; }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.key === "`") { setPeek(true); event.preventDefault(); }
-    else if (!picking && !selection && exploded === undefined && event.key.toLowerCase() === "x" && context && !document.querySelector(".utility-dialog") && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); openExplode(); }
+    if (event.key === "`") {
+      if (cards || exploded !== undefined || fold.open || cleanVisible) return;
+      setPeek(true);
+      event.preventDefault();
+    }
     else if (!picking && selection && !busy) {
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
@@ -442,7 +459,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [magnets, setMagnets] = useState<GlassMagnet[]>();
   // Exploded note: undefined closed, else the source line the reader was at when it opened.
   const [exploded, setExploded] = useState<number | null>();
-  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = (foldOpen || exploded !== undefined) && glass && !!note;
+  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = ((foldOpen && glass) || exploded !== undefined) && !!note;
   useEffect(() => {
     if (!glassWanted || !note) { setMagnets(undefined); return; }
     let current = true;
@@ -544,15 +561,19 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const quote = target.quote.trim();
     if (!quote) return;
     const magnet = `excerpt-${crypto.randomUUID().slice(0, 8)}`;
-    const reply = await api({
-      note,
-      action: "add",
-      magnet,
-      fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target) },
-    });
-    if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
-    dismiss();
-    if (open) setExploded(target.line);
+    try {
+      const reply = await api({
+        note,
+        action: "add",
+        magnet,
+        fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target) },
+      });
+      if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
+      dismiss();
+      if (open) setExploded(target.line);
+    } catch (failure) {
+      setError(t((failure as Error).message || "Could not keep the line."));
+    }
   }
   function pullDroppedExcerpt(quote: string, line?: number) {
     const current = editor()?.readingContext();

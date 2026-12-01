@@ -992,8 +992,14 @@ export default function App() {
         setAbout(false);
       }
       const action = commandForKey(event);
-      const printable = action ? commandsByAction.get(action)?.key : undefined;
+      const commandDef = action ? commandsByAction.get(action) : undefined;
+      const printable = commandDef?.key;
       if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (action && document.querySelector(".fold-view, .explode-view") && (
+        commandDef?.context === "rich" || commandDef?.context === "table" ||
+        ["undo", "redo", "select-word", "delete-word", "select-line", "select-scope", "jump-selection",
+          "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action)
+      )) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
       if (action) {
         event.preventDefault();
