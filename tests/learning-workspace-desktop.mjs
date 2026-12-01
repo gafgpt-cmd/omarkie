@@ -77,6 +77,7 @@ try {
   }
   await button(options, "Done").press("Enter");
   const confidence = (name, where = rail) => where.getByRole("button", { name: `Paragraph 3: ${name}`, exact: true });
+  await rail.locator("details.study-confidence > summary").click();
   await confidence("Not rated").press("Enter");
   await expect(confidence("Lost")).toBeVisible();
   await choose("d");
