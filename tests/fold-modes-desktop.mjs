@@ -153,9 +153,11 @@ try {
   await expect(fold(page, t)).toBeVisible();
 
   // Squeezing away a unit with an open peek drops the peek and keeps focus inside FoldView across a paint frame so Esc leaves the mode directly.
+  await page.mouse.move(0, 0);
   await unit(page, 2).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".fold-peek")).toHaveCount(1);
+  await expect(page.locator(".fold-grip")).toHaveCount(1);
   await page.keyboard.press("m");
   await expect(marks).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".fold-peek")).toHaveCount(0);
@@ -225,12 +227,12 @@ try {
   await page.keyboard.press("Escape");
   await expect(hits).toBeEnabled();
 
-  // At Key stop, searching a Full-only word then expanding to Full refreshes CSS highlights.
+  // At Key stop, searching a word Key drops on unmarked passages then expanding to Full refreshes CSS highlights.
   await stop(page, "3", "key");
   await settle(page);
   await page.keyboard.press("/");
   await query.fill("volume");
-  await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(0);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(1);
   await page.keyboard.press("Enter");
   await stop(page, "1", "full");
   await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(8);

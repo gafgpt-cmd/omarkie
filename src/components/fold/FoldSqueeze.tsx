@@ -104,7 +104,8 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
       body.className = "fold-seam-text"; body.textContent = text;
       button.append(lead, body);
     }
-    button.addEventListener("click", () => unfoldRun(run));
+    // Seams outlive the render that drew them: click through to the live mode.
+    button.addEventListener("click", () => latest.current.unfoldRun(run));
     return button;
   }
   const hitState = useRef({ hitsMode, keep, needle: query.trim() });
@@ -208,8 +209,8 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
       if (unit) spread(unit);
     }
   }
-  const latest = useRef({ pick, pinched, locked });
-  latest.current = { pick, pinched, locked };
+  const latest = useRef({ pick, pinched, locked, unfoldRun });
+  latest.current = { pick, pinched, locked, unfoldRun };
   // Touch: two fingers on two passages pinching in fold what lies between; spreading on a seam or a passage opens.
   useEffect(() => {
     const element = scroller.current;
