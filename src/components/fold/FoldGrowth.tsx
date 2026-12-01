@@ -17,8 +17,8 @@ export function FoldGrowth({ growth, counts, seek, play, close }: {
   close(): void;
 }) {
   const range = useRef<HTMLInputElement>(null), back = useRef<HTMLButtonElement>(null);
-  const ready = typeof growth === "object";
-  useEffect(() => { (ready ? range.current : back.current)?.focus({ preventScroll: true }); }, [ready, growth === "loading"]);
+  const ready = typeof growth === "object", steppable = ready && growth.points.length > 1;
+  useEffect(() => { (steppable ? range.current : back.current)?.focus({ preventScroll: true }); }, [ready, steppable, growth === "loading"]);
   const backButton = <button ref={back} type="button" className="fold-growth-back" onClick={close}>{t("Back to now")}</button>;
   if (!ready) return <div className="fold-growth" role="group" aria-label={t("How it grew")}>
     <p className="fold-growth-note" role="status">{growth === "loading" ? t("Reading the history…") : growth === "error" ? t("The history could not be read") : t("No history to replay yet")}</p>
