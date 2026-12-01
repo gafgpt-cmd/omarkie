@@ -891,7 +891,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setLandmarks(previous => JSON.stringify(previous) === JSON.stringify(landmarks) ? previous : landmarks);
     setBoards(previous => JSON.stringify(previous) === JSON.stringify(nextBoards) ? previous : nextBoards);
     setComments(previous => JSON.stringify(previous) === JSON.stringify(nextComments) ? previous : nextComments);
-    setInk(previous => !previous.length && !nextInk.length ? previous : nextInk);
+    // Always a fresh list: the pencil draws ahead of the journal, so an empty read after an empty read must still reconcile it.
+    setInk(nextInk);
     setLabels(previous => JSON.stringify(previous) === JSON.stringify(nextLabels) ? previous : nextLabels);
     setClips(previous => JSON.stringify(previous) === JSON.stringify(nextClips) ? previous : nextClips);
     setExtraPages(previous => JSON.stringify(previous) === JSON.stringify(nextPages) ? previous : nextPages);
