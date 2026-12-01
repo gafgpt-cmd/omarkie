@@ -166,7 +166,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(marks).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => shown(page)).toEqual(all);
-  // Leaving a mode while a seam is focused keeps focus inside FoldView so shortcuts keep working.
+  // Leaving a mode while a seam is focused keeps focus inside FoldView so shortcuts keep working; M also toggles from a seam.
   await page.keyboard.press("m");
   await expect(seams(page)).toHaveCount(2);
   await seams(page).first().focus();
@@ -174,10 +174,32 @@ try {
   await settle(page);
   await expect(marks).toHaveAttribute("aria-pressed", "false");
   assert.equal(await page.evaluate(() => !!document.querySelector(".fold-view")?.contains(document.activeElement)), true);
+  await page.keyboard.press("m");
+  await expect(seams(page)).toHaveCount(2);
+  await seams(page).first().focus();
+  await page.keyboard.press("m");
+  await settle(page);
+  await expect(marks).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => shown(page)).toEqual(all);
+  assert.equal(await page.evaluate(() => !!document.querySelector(".fold-view")?.contains(document.activeElement)), true);
+
+  // Entering Marks or Hits drops a pending range pick so mode status and the Hits input show immediately.
+  await unit(page, 2).focus();
+  await page.keyboard.press("r");
+  await expect(unit(page, 2)).toHaveAttribute("data-fold-picked", "");
+  await page.keyboard.press("m");
+  await expect(unit(page, 2)).not.toHaveAttribute("data-fold-picked", "");
+  await expect(marks).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status").filter({ hasText: t("{{n}} marked passages", { n: 1 }) })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(marks).toHaveAttribute("aria-pressed", "false");
 
   // Hits: / opens the mode with the editor's search; only passages with it stay, the hits highlighted on the page.
-  await page.locator(".fold-document").focus();
+  await unit(page, 2).focus();
+  await page.keyboard.press("r");
+  await expect(unit(page, 2)).toHaveAttribute("data-fold-picked", "");
   await page.keyboard.press("/");
+  await expect(unit(page, 2)).not.toHaveAttribute("data-fold-picked", "");
   await expect(hits).toHaveAttribute("aria-pressed", "true");
   const query = page.getByRole("searchbox", { name: t("Keep passages with"), exact: true });
   await expect(query).toBeFocused();
@@ -239,8 +261,12 @@ try {
   await page.keyboard.press("Escape");
   await expect(hits).toHaveAttribute("aria-pressed", "false");
 
-  // At Takeaway stop, Hits and + override .fold-off on kept hits and opened neighbours; Topic leaves to Key on /.
+  // Switching stops clears a pending range pick; at Takeaway stop, Hits and + override .fold-off on kept hits and opened neighbours; Topic leaves to Key on /.
+  await unit(page, 2).focus();
+  await page.keyboard.press("r");
+  await expect(unit(page, 2)).toHaveAttribute("data-fold-picked", "");
   await stop(page, "4", "takeaway");
+  await expect(unit(page, 2)).not.toHaveAttribute("data-fold-picked", "");
   await settle(page);
   await page.keyboard.press("/");
   await query.fill("phrenic");

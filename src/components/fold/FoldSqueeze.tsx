@@ -131,6 +131,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     const wasInside = !!article.current?.contains(document.activeElement);
     view.squeeze(hidden, seam, reveal, pinned);
     onSqueeze?.();
+    if (pending !== null && (!view.units[pending] || !showing(view.units[pending]))) update(() => ({ pending: null }));
     const target = focusAfter.current === null ? undefined : view.units.slice(focusAfter.current).find(showing);
     focusAfter.current = null;
     if (target) { target.root.focus({ preventScroll: true }); target.root.scrollIntoView({ block: "nearest" }); }
@@ -183,7 +184,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     const next = squeeze.mode === mode ? "all" : mode;
     if (next !== "all") onEnterMode?.();
     const initial = next === "hits" && !squeeze.query ? searchQuery?.().trim() ?? "" : squeeze.query;
-    update(state => ({ squeeze: { ...setMode(state.squeeze, next), query: initial } }));
+    update(state => ({ pending: null, squeeze: { ...setMode(state.squeeze, next), query: initial } }));
     if (next === "hits") requestAnimationFrame(() => input.current?.select());
     else if (input.current?.contains(document.activeElement)) article.current?.focus({ preventScroll: true });
   }

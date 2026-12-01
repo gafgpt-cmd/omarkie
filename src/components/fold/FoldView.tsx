@@ -254,7 +254,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (!topicShown && activeUnit && !showing(activeUnit) && article.current?.contains(active)) article.current.focus({ preventScroll: true });
   };
   const squeezed = useFoldSqueeze({
-    engine, scroller, article, ladder, id, marks: shown, off: short, locked: cut || !!growth || topicShown, searchQuery,
+    engine, scroller, article, ladder, id, marks: shown, off: short, locked: cut || !!growth || topicShown || !!edition || estudioShown, searchQuery,
     notify: message => setNotice({ message }),
     onSqueeze: () => {
       if (engine.current) dropHiddenPeek(engine.current);
@@ -296,11 +296,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, [playing]);
   useEffect(() => {
     // Edition mode has its own page: the fold page waits, then lands straight on the stop picked there.
-    if (editing || estudioShown) { wasEditing.current = true; return; }
+    if (editing || estudioShown) { wasEditing.current = true; squeezeLatest.current.clear(false); return; }
     const view = engine.current, target = landing.current, mark = focusAfter.current;
     landing.current = null; focusAfter.current = null;
     if (!view) return;
-    setDeck(null); setPicking(null); setGrip(null);
+    setDeck(null); setPicking(null); setGrip(null); squeezeLatest.current.clear(false);
     if (wasEditing.current) {
       wasEditing.current = false;
       view.jump(index);
@@ -427,13 +427,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         const next = Math.max(0, Math.min(STOPS.length - 1, view.stopOf(unit) + Math.sign(pending)));
         pending = 0;
         view.switchTo(next, unit);
+        if (!showing(unit)) squeezeLatest.current.clear(false);
         return;
       }
       target = null;
       setScrubbing(true);
       view.scrub(Math.max(0, Math.min(STOPS.length - 1, view.value + event.deltaY / (WHEEL_STEP * 2))));
       clearTimeout(timer);
-      timer = window.setTimeout(() => { const settled = view.release(); setScrubbing(false); setHint(false); if (STOPS[settled] === "topic") squeezeLatest.current.clear(true); setStop(STOPS[settled]); }, 160);
+      timer = window.setTimeout(() => { const settled = view.release(); setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]); }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
@@ -609,13 +610,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       if (estudioAvailable) {
         if (cut) toggleCut();
         if (growth) setGrowth(null);
+        squeezed.clear(false);
         if (peekRef.current) closePeek(false);
         setLens(null); setPicking(null); setDeck(null); setTray(false); setGrip(null); setMenu(null);
         setStop("estudio");
       }
       return;
     }
-    if (STOPS[next] === "topic") squeezed.clear(true);
+    squeezed.clear(STOPS[next] === "topic");
     if (next === index && !edition && !estudioShown) engine.current?.switchTo(next);
     // Edition reprojection runs outside the key handler.
     if (edition) startTransition(() => setStop(STOPS[next]));
@@ -640,6 +642,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (!editions) return;
     if (cut) toggleCut();
     if (growth) setGrowth(null);
+    squeezed.clear(false);
     setPicking(null); setDeck(null); setTray(false);
     if (choosing) closePicker(); else startTransition(() => setChoosing(true));
   }
@@ -935,7 +938,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     }}
     onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || (event.target as Element).closest(".fold-send")) return;
-    const key = event.key, target = event.target as HTMLElement, unit = engine.current?.unitOf(target), inPopup = !!target.closest(".fold-pop, .fold-pick, .fold-strip");
+    const key = event.key, target = event.target as HTMLElement, unit = engine.current?.unitOf(target), inPopup = !!target.closest(".fold-pop, .fold-pick, .fold-strip"), onButton = !!target.closest("button:not(.fold-seam)");
     let handled = true;
     if (key === "Escape") {
       if (picking) { setPicking(null); getSelection()?.removeAllRanges(); picking.unit.root.focus({ preventScroll: true }); }
@@ -950,19 +953,19 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if (key === "Enter" && !event.shiftKey && unit && target === unit.root) togglePeek(unit);
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut && !growth) selectLine(unit);
     else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
-    else if ((key === "p" || key === "P") && !edition && !choosing && !target.closest("input,textarea,select,button")) openPatient();
+    else if ((key === "p" || key === "P") && !edition && !choosing && !onButton && !target.closest("input,textarea,select")) openPatient();
     else if (key === "?" && !estudioShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
-    else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle])")) toggleCut();
-    else if ((key === "t" || key === "T") && !edition && !estudioShown && !target.closest("button")) void toggleGrowth();
+    else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle]):not(.fold-seam)")) toggleCut();
+    else if ((key === "t" || key === "T") && !edition && !estudioShown && !onButton) void toggleGrowth();
     else if (key === "[") pick(estudioShown ? localLast : Math.max(0, stepStop(index, -1, merged)));
     else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), stepStop(index, 1, merged)));
     else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
     // On the page itself, left and right step the level like the slider does.
-    else if ((key === "ArrowLeft" || key === "ArrowRight") && !edition && !estudioShown && (target === article.current || target === unit?.root))
+    else if ((key === "ArrowLeft" || key === "ArrowRight") && !edition && !estudioShown && (target === article.current || target === unit?.root || target.classList.contains("fold-seam")))
       pick(key === "ArrowLeft" ? Math.max(0, stepStop(index, -1, merged)) : Math.min(localLast, stepStop(index, 1, merged)));
     else if ((key === "r" || key === "R") && unit && target === unit.root && !cut && !growth) squeezed.pick(unit);
     else if ((key === "+" || key === "=") && unit && target === unit.root && !cut && !growth) squeezed.spread(unit);
-    else if ((key === "m" || key === "M") && !edition && !estudioShown && !growth && !target.closest("button") && (squeezed.marked || squeezed.mode === "marks")) squeezed.toggle("marks");
+    else if ((key === "m" || key === "M") && !edition && !estudioShown && !growth && !onButton && (squeezed.marked || squeezed.mode === "marks")) squeezed.toggle("marks");
     else if (key === "/" && !edition && !estudioShown && !growth) squeezed.toggle("hits");
     else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit);
     else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic,input')) moveFocus(key === "ArrowDown" ? 1 : -1);
