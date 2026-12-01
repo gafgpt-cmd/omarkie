@@ -13,7 +13,7 @@ import "./explode.css";
 
 interface LinkPill { id: string; to: string; label?: string }
 type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean; links: LinkPill[] }, "part">;
-type ArtefactNode = Node<{ artefact: PlacedArtefact; focused: boolean; peeking: boolean; links: LinkPill[] }, "artefact">;
+type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boolean; peeking: boolean; links: LinkPill[] }, "artefact">;
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 
@@ -125,8 +125,8 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
       <div className="explode-artefact-actions">
         {polish && <button type="button" className="explode-fling" data-explode-fling={rawId} aria-label={t("Move to other side")} title={t("Move to other side")}
           onClick={event => { event.stopPropagation(); polish.fling(rawId, otherSide); }}><ArrowLeftRight size={11} aria-hidden="true" /></button>}
-        {polish?.ask && artefact.text && <button type="button" className="explode-ai-square" data-explode-ai={artefact.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
-          onClick={event => { event.stopPropagation(); polish.ask?.(artefact.text!, artefact.line); }}><Sparkles size={11} aria-hidden="true" /></button>}
+        {polish?.ask && data.ask && <button type="button" className="explode-ai-square" data-explode-ai={artefact.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
+          onClick={event => { event.stopPropagation(); polish.ask?.(data.ask, artefact.line); }}><Sparkles size={11} aria-hidden="true" /></button>}
       </div>
     </div>
     {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
@@ -162,12 +162,18 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
     let rendered = html.get(part.source);
     if (rendered === undefined) { rendered = renderMarkdown(part.source, documentId); html.set(part.source, rendered); }
     const partQuotes = quotesByPart.get(part.id) ?? [];
-    const tinted = partQuotes.length ? tintExcerptHtml(rendered, partQuotes) : rendered;
+    let tinted = rendered;
+    if (partQuotes.length) {
+      const key = `${part.source}\u0000${partQuotes.join("\u0001")}`;
+      tinted = html.get(key) ?? tintExcerptHtml(rendered, partQuotes);
+      html.set(key, tinted);
+    }
     nodes.push({ id: part.id, type: "part", position: { x: part.x, y: part.y }, style: { width: part.w }, ...measured(part.id), focusable: false,
       data: { part, html: tinted, focused: (peeking ? peeking.to === part.id : focus.level === "element" && focus.id === part.id), hasExcerpt: partQuotes.length > 0, tetherActive: activePart === part.id, links: pills.get(part.id) ?? [] } });
   }
+  const sourceOf = new Map(layout.parts.map(part => [part.id, part.source.trim()]));
   for (const artefact of layout.artefacts) nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
-    data: { artefact, focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [] } });
+    data: { artefact, ask: artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [] } });
   return nodes;
 }
 
@@ -360,6 +366,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 
   const floor = view ? minZoom(layout.world, view) : 0.05;
   return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
+    onPointerDownCapture={() => { didPeek.current = false; }}
     onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
     onDragOver={event => { if (onPullExcerpt && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
     onDrop={event => {

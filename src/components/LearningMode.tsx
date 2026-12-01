@@ -564,7 +564,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const folder = slash >= 0 ? targetFile.slice(0, slash) : "";
     const name = (slash >= 0 ? targetFile.slice(slash + 1) : targetFile).replace(/\.canvas$/i, "");
     try {
-      let board = await host.canvas({ action: "read", file: targetFile }).catch(() => null);
+      let board = await host.canvas({ action: "read", file: targetFile }).catch((failure: { code?: string }) => {
+        if (failure?.code === "ENOENT") return null;
+        throw failure;
+      });
       if (!board) board = await host.canvas({ action: "create", folder, name });
       const existing = parseCanvas(board.text).canvas;
       const { canvas: merged, focusMap } = explodeToCanvas(layout, note, existing);

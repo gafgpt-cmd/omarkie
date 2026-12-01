@@ -34,3 +34,21 @@ test("OM-154: explodeToCanvas maps parts & artefacts to JSON Canvas nodes withou
   assert.equal(second.focusMap["p:3"], first.focusMap["p:3"]);
   assert.equal(second.focusMap["a:sticky-1"], first.focusMap["a:sticky-1"]);
 });
+
+test("OM-154: re-opening after a paragraph is inserted above keeps each card on its own text", () => {
+  const heading = { line: 1, kind: "heading", source: "# Ward Guide" };
+  const furosemide = "Intravenous furosemide relieves congestion.";
+  const before = layoutExplode([heading, { line: 3, kind: "text", source: furosemide }],
+    [{ id: "sticky-1", line: 3, kind: "note", text: "Check potassium" }], "kind");
+  const first = explodeToCanvas(before, "ward.md");
+
+  const after = layoutExplode([heading, { line: 3, kind: "text", source: "Monitor urine output." }, { line: 5, kind: "text", source: furosemide }],
+    [{ id: "sticky-1", line: 5, kind: "note", text: "Check potassium" }], "kind");
+  const second = explodeToCanvas(after, "ward.md", first.canvas);
+  const nodes = canvasNodes(second.canvas);
+  assert.equal(nodes.length, 4);
+  assert.equal(nodes.filter(node => node.text === furosemide).length, 1);
+  assert.equal(second.focusMap["p:5"], first.focusMap["p:3"]);
+  assert.equal(nodes.find(node => node.id === second.focusMap["p:3"])?.text, "Monitor urine output.");
+  assert.equal(canvasEdges(second.canvas).length, 1);
+});
