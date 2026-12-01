@@ -124,6 +124,7 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
       assert.deepEqual([size.width, size.height], axis === "row" ? [8, 14] : [14, 8]);
     }
     await page.getByTestId("learning-mode-toggle").click();
+    await page.locator(".study-rail details.study-confidence > summary").click();
     const dot = page.locator(".study-confidence:visible button").first();
     await dot.scrollIntoViewIfNeeded();
     await targets(dot);

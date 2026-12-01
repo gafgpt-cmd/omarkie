@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "7bac6a915eed4a3474e616b15d052cc81694e8a4718e4759d860dc57fefef4ac"
+      "sha256": "e4fbf6d61debd66ad1e0d9dfa55e09ec77d3a51d699059c36f0c1d8da32d4842"
     },
     {
       "id": "glass-swap",
@@ -19012,7 +19012,7 @@
       "gaps": []
     },
     {
-      "id": "glass-study-2a19c8e117b61398",
+      "id": "glass-study-85b7c25a6f9a26e2",
       "source": "glass-study",
       "section": "Glass study",
       "lines": [
@@ -19020,13 +19020,13 @@
         3
       ],
       "kind": "prose",
-      "text": "Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards and marked bubbles all feed the same FSRS-6 queue.",
-      "sourceText": "Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards and marked bubbles all feed the same FSRS-6 queue.",
+      "text": "Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards, marked bubbles and [Study cards](document-workflows.md#study-cards) all feed the same FSRS-6 queue.",
+      "sourceText": "Pin names on a picture, hide them, review what you missed. One card framework: labels, menu cards, marked bubbles and [Study cards](document-workflows.md#study-cards) all feed the same FSRS-6 queue.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [],
       "gaps": [
-        "GAP-glass-study-2a19c8e117b61398"
+        "GAP-glass-study-85b7c25a6f9a26e2"
       ]
     },
     {
@@ -20911,7 +20911,7 @@
       "gaps": []
     },
     {
-      "id": "glass-study-290751173d0f13a4",
+      "id": "glass-study-1f171058fba2ab54",
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
@@ -20919,8 +20919,72 @@
         94
       ],
       "kind": "prose",
-      "text": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.",
-      "sourceText": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.",
+      "text": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, cockpit stats, exam filter. Pure.",
+      "sourceText": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, cockpit stats, exam filter. Pure.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-6105ab83fd40a905",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        95,
+        95
+      ],
+      "kind": "prose",
+      "text": "- `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.",
+      "sourceText": "- `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-b79c41d88d70a53b",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        96,
+        96
+      ],
+      "kind": "prose",
+      "text": "- `shared/inline-cards.mjs`: inline `Q:/A:`, `::` and `:::` Markdown card parser. Pure.",
+      "sourceText": "- `shared/inline-cards.mjs`: inline `Q:/A:`, `::` and `:::` Markdown card parser. Pure.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-07e8fbdd667c4320",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        97,
+        97
+      ],
+      "kind": "prose",
+      "text": "- `shared/question-gen.mjs`: offline table MCQ, cloze, short-answer and past-exam mimic generator. Pure.",
+      "sourceText": "- `shared/question-gen.mjs`: offline table MCQ, cloze, short-answer and past-exam mimic generator. Pure.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-778a552ae62cbfc7",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        98,
+        98
+      ],
+      "kind": "prose",
+      "text": "- `shared/mastery-map.mjs`: 7/30/90-day retention stats, review streak and per-section mastery map. Pure.",
+      "sourceText": "- `shared/mastery-map.mjs`: 7/30/90-day retention stats, review streak and per-section mastery map. Pure.",
       "classification": "context",
       "classificationReason": "Implementation-location index, not a second behavioral contract.",
       "tests": [],
@@ -20931,8 +20995,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        95,
-        95
+        99,
+        99
       ],
       "kind": "prose",
       "text": "- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.",
@@ -20947,8 +21011,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        96,
-        96
+        100,
+        100
       ],
       "kind": "prose",
       "text": "- `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.",
@@ -20963,8 +21027,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        97,
-        97
+        101,
+        101
       ],
       "kind": "prose",
       "text": "- `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.",
@@ -20979,8 +21043,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        98,
-        98
+        102,
+        102
       ],
       "kind": "prose",
       "text": "- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.",
@@ -20995,8 +21059,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        99,
-        99
+        103,
+        103
       ],
       "kind": "prose",
       "text": "- `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.",
@@ -21011,8 +21075,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        100,
-        100
+        104,
+        104
       ],
       "kind": "prose",
       "text": "- `src/components/ExamPanel.tsx`: cue walk and preview grades.",
@@ -21027,8 +21091,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        101,
-        101
+        105,
+        105
       ],
       "kind": "prose",
       "text": "- `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.",
@@ -21039,12 +21103,28 @@
       "gaps": []
     },
     {
+      "id": "glass-study-e3b23e987c7a3876",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        106,
+        106
+      ],
+      "kind": "prose",
+      "text": "- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.",
+      "sourceText": "- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
       "id": "glass-study-e1769992f15b51e1",
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        102,
-        102
+        107,
+        107
       ],
       "kind": "prose",
       "text": "- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.",
@@ -21059,8 +21139,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        103,
-        103
+        108,
+        108
       ],
       "kind": "prose",
       "text": "- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.",
@@ -21075,8 +21155,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        104,
-        104
+        109,
+        109
       ],
       "kind": "prose",
       "text": "- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.",
@@ -21091,8 +21171,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        106,
-        106
+        111,
+        111
       ],
       "kind": "heading",
       "text": "## Proof",
@@ -21103,16 +21183,16 @@
       "gaps": []
     },
     {
-      "id": "glass-study-c7641750a3a69884",
+      "id": "glass-study-23afad252cf02aba",
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        108,
-        114
+        113,
+        120
       ],
       "kind": "fence",
-      "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnpm run test:review\n```",
-      "sourceText": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnpm run test:review\n```",
+      "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
+      "sourceText": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
       "classification": "example",
       "classificationReason": "Illustrative source/schema/command/layout example; normative prose and table contracts are traced separately.",
       "tests": [],
@@ -21123,8 +21203,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        116,
-        118
+        122,
+        124
       ],
       "kind": "prose",
       "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.",
@@ -21141,8 +21221,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        120,
-        120
+        126,
+        126
       ],
       "kind": "prose",
       "text": "Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.",
@@ -29422,8 +29502,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-study-2a19c8e117b61398",
-      "requirement": "glass-study-2a19c8e117b61398",
+      "id": "GAP-glass-study-85b7c25a6f9a26e2",
+      "requirement": "glass-study-85b7c25a6f9a26e2",
       "kind": "assertion-trace",
       "reason": "No inspected named test/assertion establishes this exact behavior/operation combination. The complete quoted source row remains mandatory: this is missing coverage evidence, not an approved omission or a demonstrated app failure.",
       "resolution": "Inspect the production consumers of the quoted requirement, then link the named test case and exact assertions covering every clause. If the original requirement is intentionally superseded, record its authoritative decision instead of deleting the source text.",
@@ -32534,9 +32614,10 @@
       "file": "tests/fold-view-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "assert.equal(ink.author, \"underline\")",
-        "assert.equal(ink.added, \"none\")",
-        "assert.match(ink.marker ?? \"\", /…/)"
+        "assert.equal(restInk.author, \"none\")",
+        "assert.equal(restInk.added, \"none\")",
+        "assert.match(restInk.marker ?? \"\", /…/)",
+        "assert.equal(hoverInk.author, \"underline\")"
       ]
     },
     {
@@ -33366,7 +33447,7 @@
       "file": "tests/glass-sync.test.mjs",
       "case": "cockpit pages cover unopened notes and update with unclaimed file changes",
       "assertions": [
-        "assert.deepEqual(await service.request({ action: \"study-cards\" }), { due: [], weak: [], nextDue: null })",
+        "assert.deepEqual(await service.request({ action: \"study-cards\" }), {\n      due: [],\n      weak: [],\n      nextDue: null,\n      mastery: [],\n      retention: {\n        windows: [\n          { days: 7, passed: 0, total: 0, rate: null },\n          { days: 30, passed: 0, total: 0, rate: null },\n          { days: 90, passed: 0, total: 0, rate: null },\n        ],\n        streakDays: 0,\n      },\n    })",
         "assert.deepEqual(first.notes[0], { note: \"note-00.md\", sections: [{ key: \"note0#0\", text: \"Note 0\", line: 1 }] })",
         "assert.equal(first.notes.length, 64)",
         "assert.deepEqual(second.notes.map(row => row.note), [\"note-64.md\"])",
@@ -33593,8 +33674,10 @@
         "expect(front).toHaveText(nextFront)",
         "assert.equal(nextQuestion.text, nextFront)",
         "expect(questions).toHaveCount(2)",
-        "assert.equal(cardQuestion.text, prompts[0])",
-        "assert.equal(nextCard.text, prompts[1])",
+        "assert.equal(cardQuestion.text, await shown.textContent())",
+        "assert.ok(prompts.includes(cardQuestion.text))",
+        "assert.equal(nextCard.text, await shown.textContent())",
+        "assert.ok(prompts.includes(nextCard.text))",
         "assert.equal((await logRows(log)).length, 9, \"answers and closed views never start speech\")",
         "assert.equal(await readFile(path.join(vault, note), \"utf8\"), source)",
         "assert.deepEqual(requests, [])"

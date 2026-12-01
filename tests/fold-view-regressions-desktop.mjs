@@ -95,10 +95,10 @@ const keyStop = async (page, key, name) => {
 };
 
 async function railCheck(page, subject) {
-  const boxes = await page.locator(".layers-rail > .study-fold-rail").evaluate(rail => {
+  const boxes = await page.locator('.layers-rail > [data-rail-group="read"]').evaluate(rail => {
     const parent = rail.parentElement, toggle = rail.querySelector(".fold-toggle");
     const box = rail.getBoundingClientRect(), button = toggle.getBoundingClientRect(), edge = parent.getBoundingClientRect().left + parent.clientWidth;
-    const before = [...parent.querySelectorAll(":scope > header, :scope > .glass-layers")].map(node => node.getBoundingClientRect().bottom);
+    const before = [...parent.querySelectorAll(":scope > header")].map(node => node.getBoundingClientRect().bottom);
     return { top: box.top, previous: Math.max(...before), over: button.right - edge, clipped: toggle.scrollWidth - toggle.clientWidth };
   });
   gate(Number.isFinite(boxes.previous) && boxes.top >= boxes.previous - 0.5 && boxes.over <= 1 && boxes.clipped <= 1,
@@ -205,18 +205,20 @@ async function themeDetails(page, t, language, deckLine) {
     await theme(page, t, value);
     for (const [key, stopName] of [["3", "key"], ["5", "topic"]]) {
       await keyStop(page, key, stopName);
+      if (stopName !== "topic") await page.locator(".fold-document .fold-unit:not(.fold-off):has(.fold-w:not(.fold-added,.fold-atom))").first().hover();
       const style = await page.evaluate(stopName => {
         const query = selector => document.querySelector(selector);
         const column = query(stopName === "topic" ? ".fold-topic-page" : ".fold-document");
         const bar = query(".fold-bar"), strip = query(".fold-strip"), box = column.getBoundingClientRect();
         const css = getComputedStyle(column), b = bar.getBoundingClientRect();
         const theme = getComputedStyle(document.documentElement).getPropertyValue("--interface-font").trim();
-        const source = column.querySelector(stopName === "topic" ? ".fold-source" : ".fold-w:not(.fold-added,.fold-atom)");
+        const source = column.querySelector(stopName === "topic" ? ".fold-source" : ".fold-unit:hover .fold-w:not(.fold-added,.fold-atom)");
         const ink = getComputedStyle(source), rgba = window.regress.parse(ink.textDecorationColor);
         return { theme, bar: getComputedStyle(bar).fontFamily, strip: strip?.getClientRects().length ? getComputedStyle(strip).fontFamily : null,
           underline: ink.textDecorationLine, alpha: rgba?.[3],
           drift: Math.abs((b.left + b.right) / 2 - (box.left + (box.width + parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)) / 2)) };
       }, stopName);
+      if (stopName !== "topic") await page.mouse.move(0, 0);
       const font = value => value.toLowerCase().replace(/["'\s]/g, "");
       gate(style.theme && font(style.bar) === font(style.theme) && (stopName === "topic" || style.strip && font(style.strip) === font(style.theme)),
         `T01 ${language}/${value}/${stopName}: bar and strip use ${style.theme}`);
@@ -358,10 +360,16 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await theme(page, t, "omarchy-light");
     await ring("en-light");
 
-    // R3: raw table rows are the author's words and carry the source ink at every stop that shows them.
+    // R3: raw table rows are the author's words and carry the source ink on hover/focus at every stop that shows them.
     await keyStop(page, "1", "full");
-    const cells = await page.evaluate(() => [...document.querySelectorAll(".fold-document .fold-unit:not(.fold-off) :is(th, td)")].filter(cell => cell.getClientRects().length)
-      .map(cell => { for (let node = cell; node && !node.classList.contains("fold-unit"); node = node.parentElement) if (getComputedStyle(node).textDecorationLine.includes("underline")) return true; return false; }));
+    const tableUnits = page.locator(".fold-document .fold-unit:not(.fold-off):has(th, td)");
+    const cells = [];
+    for (let i = 0, n = await tableUnits.count(); i < n; i++) {
+      await tableUnits.nth(i).hover();
+      cells.push(...await tableUnits.nth(i).evaluate(unit => [...unit.querySelectorAll(":is(th, td)")].filter(cell => cell.getClientRects().length)
+        .map(cell => { for (let node = cell; node && !node.classList.contains("fold-unit"); node = node.parentElement) if (getComputedStyle(node).textDecorationLine.includes("underline")) return true; return false; })));
+    }
+    await page.mouse.move(0, 0);
     gate(cells.length > 0 && cells.every(Boolean), `R3 ward/full: ${cells.filter(inked => !inked).length} of ${cells.length} table cells without source ink`);
 
     // F02 + F20: the "Why this line?" card explains the stop the reader is on, and its labels are no headings out of order.

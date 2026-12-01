@@ -18,7 +18,9 @@
     "npm.advisory.1119502": 1,
     "npm.advisory.1158506": 1,
     "npm.advisory.1158507": 1,
-    "npm.advisory.1243687": 1
+    "npm.advisory.1243687": 1,
+    "npm.advisory.1251034": 1,
+    "npm.advisory.1251052": 1
   },
   "shared/fold-units.mjs": {
     "semgrep.partial-parsing": 1

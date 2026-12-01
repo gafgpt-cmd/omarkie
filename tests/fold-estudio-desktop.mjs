@@ -238,11 +238,11 @@ try {
         const rail = page.locator(".study-rail");
         await expect(rail).toBeVisible();
         await expect.poll(() => rail.evaluate(node => {
-          const section = node.querySelector(".study-fold-rail"), bounds = section.getBoundingClientRect();
-          const glass = node.querySelector(".glass-layers").getBoundingClientRect();
-          const sheets = section.nextElementSibling.getBoundingClientRect();
+          const section = node.querySelector('[data-rail-group="read"]'), bounds = section.getBoundingClientRect();
+          const header = node.querySelector("header").getBoundingClientRect();
+          const next = section.nextElementSibling.getBoundingClientRect();
           return node.scrollWidth === node.clientWidth && section.scrollWidth <= section.clientWidth &&
-            glass.bottom <= bounds.top && bounds.bottom <= sheets.top;
+            header.bottom <= bounds.top + 0.5 && bounds.bottom <= next.top + 0.5;
         }), "UiFoldStudy:D20 the Spanish Fold rail neither overlaps adjacent sections nor scrolls sideways").toBe(true);
       }
       const count = study.getByRole("table", { name: d.numbers, exact: true });

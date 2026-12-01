@@ -79,8 +79,10 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
     await expect(view(page)).toHaveAttribute("data-stop", "key");
     await settle(page);
     await check("source-ink underline marks the author's words and only them", async () => {
-      const ink = await page.evaluate(() => [...document.querySelectorAll(".fold-scroller .fold-unit:not(.fold-off) .fold-w")].filter(word => word.getClientRects().length)
+      await page.locator(".fold-scroller .fold-unit:not(.fold-off):has(.fold-w:not(.fold-added))").first().hover();
+      const ink = await page.evaluate(() => [...document.querySelectorAll(".fold-scroller .fold-unit:hover .fold-w")].filter(word => word.getClientRects().length)
         .map(word => ({ added: word.classList.contains("fold-added"), underline: getComputedStyle(word).textDecorationLine.includes("underline"), text: word.textContent })));
+      await page.mouse.move(0, 0);
       const author = ink.filter(word => !word.added), added = ink.filter(word => word.added);
       // glass-fold-magic §1: "Author words keep a faint source-ink underline".
       assert.ok(author.length > 0 && author.every(word => word.underline), `author words without the underline: ${author.filter(word => !word.underline).map(word => word.text).slice(0, 8).join(" ")}`);
