@@ -7,6 +7,8 @@ import {
 import type { SrsGrade } from "../glass/srs-model";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
+import { parseInlineCards } from "../../shared/inline-cards.mjs";
+import { generateQuestions, mimicExam } from "../../shared/question-gen.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
@@ -37,6 +39,7 @@ export default function Flashcards({ id, content, panel, close }: {
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
   const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
+  const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
@@ -106,8 +109,29 @@ export default function Flashcards({ id, content, panel, close }: {
   function generate() {
     const candidates = collectReadingItems(content);
     const notes = entries?.filter(entry => entry.type === "note") ?? [];
+    const inline = parseInlineCards(content).map(item => ({ front: item.front, back: item.back, anchor: item.anchor }));
+    const { fresh: freshInline } = freshImports(cards, inline, manualCards);
     const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallbackQuestion, manualCards);
-    setDrafts(suggestions.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+    const merged = [...suggestions, ...freshInline].slice(0, Math.max(0, cardsPerNote - manualCards));
+    setImportNote(freshInline.length ? t("{{total}} inline cards found (Q:/A:, ::).", { total: freshInline.length }) : "");
+    setDrafts(merged.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+  }
+
+  function generateOfflineQuestions() {
+    const limit = Math.max(0, cardsPerNote - manualCards);
+    const produced = generateQuestions(content, { limit, placeholder: t("[…]") });
+    const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
+    setImportNote(fresh.length ? t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }) : "");
+    setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+  }
+
+  function buildMimicExam() {
+    const limit = Math.max(0, cardsPerNote - manualCards);
+    const { profile, questions } = mimicExam(content, pastExam, { limit, placeholder: t("[…]") });
+    const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
+    setMimicOpen(false);
+    setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: fresh.length, mcq: Math.round(profile.mcqRatio * 100) }));
+    setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   async function saveCards() {
@@ -206,9 +230,20 @@ export default function Flashcards({ id, content, panel, close }: {
           items={cards.map(item => ({ id: item.id, question: item.front, answer: item.back }))} />
           : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
         {manualCards >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
+        {mimicOpen && <form className="mimic-exam-form" onSubmit={event => { event.preventDefault(); buildMimicExam(); }}>
+          <label>{t("Paste past exam questions")}
+            <textarea value={pastExam} rows={4} placeholder={t("1. Question...\nA) Option 1\nB) Option 2")} onChange={event => setPastExam(event.target.value)} />
+          </label>
+          <div className="dialog-actions">
+            <button type="button" onClick={() => setMimicOpen(false)}>{t("取消")}</button>
+            <button type="submit" className="primary-button" disabled={!pastExam.trim() || manualCards >= cardsPerNote}>{t("Build mimic exam")}</button>
+          </div>
+        </form>}
         <div className="dialog-actions">
           <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
           <button type="button" disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
+          <button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button>
+          <button type="button" data-mimic-exam aria-pressed={mimicOpen} disabled={busy || manualCards >= cardsPerNote} onClick={() => setMimicOpen(open => !open)}>{t("Mimic exam")}</button>
           <button type="button" className="primary-button" disabled={busy} onClick={() => void run(review)}>{t("考考我")}</button>
         </div>
       </>}

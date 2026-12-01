@@ -4,6 +4,7 @@ import { FSRS, Rating, createEmptyCard, generatorParameters } from "ts-fsrs";
 import cardLimits from "./srs-card-limits.json" with { type: "json" };
 import { validReadingProgress } from "./incremental-reading.mjs";
 import { leechThreshold } from "./leech-rescue.mjs";
+import { retentionStats } from "./mastery-map.mjs";
 
 export const srsGrades = ["again", "hard", "good", "easy"];
 export const srsGradeLabels = { again: "Again", hard: "Hard", good: "Good", easy: "Easy" };
@@ -267,14 +268,15 @@ export function cockpitCards(study, now = Date.now()) {
     if (reviews) reviews.push(review);
     else byCard.set(review.id, [review]);
   }
-  const due = [], weak = [];
+  const due = [], weak = [], mastery = [];
   let nextDue = null;
   for (const card of study.cards.values()) {
     if (card.suspended || card.source === "inline-prompt") continue;
-    const { id, noteId, note, front, source } = card;
+    const { id, noteId, note, front, back, source } = card;
     const reviews = byCard.get(id) ?? [];
     if (reviews.length > 1) reviews.sort((left, right) => left.at.localeCompare(right.at));
     const schedule = replaySchedule(card, reviews), at = schedule.due.getTime();
+    mastery.push({ id, noteId, note, front, back, due: at, reps: schedule.reps, lapses: schedule.lapses, stability: schedule.stability });
     if (at <= now) due.push({ id, noteId, note, front, at });
     else if (nextDue === null || at < nextDue) nextDue = at;
     if (schedule.lapses || reviews.at(-1)?.rating === "again") {
@@ -283,7 +285,7 @@ export function cockpitCards(study, now = Date.now()) {
     }
   }
   due.sort((left, right) => left.at - right.at || left.id.localeCompare(right.id));
-  return { due, weak, nextDue };
+  return { due, weak, nextDue, mastery, retention: retentionStats(study.reviews, now) };
 }
 
 // Exam previews fold the same items to a cue and never schedule; the filter is pure on purpose.

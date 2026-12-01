@@ -1,0 +1,19 @@
+{
+  "{{total}} inline cards found (Q:/A:, ::).": "{{total}} carduri inline găsite (Q:/A:, ::).",
+  "Offline generator: {{total}} questions ready to review.": "Generator local: {{total}} întrebări gata de verificat.",
+  "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).": "Examen similar: {{total}} întrebări potrivite ({{mcq}}% grilă).",
+  "Paste past exam questions": "Lipește întrebări din examene anterioare",
+  "1. Question...\nA) Option 1\nB) Option 2": "1. Întrebare...\nA) Opțiunea 1\nB) Opțiunea 2",
+  "Build mimic exam": "Creează examen similar",
+  "Generate questions": "Generează întrebări",
+  "Mimic exam": "Examen similar",
+  "Retention stats": "Retenție",
+  "{{days}}d retention": "Retenție {{days}}z",
+  "{{passed}}/{{total}}": "{{passed}}/{{total}}",
+  "Streak": "Serie",
+  "{{days}}d": "{{days}}z",
+  "Mastery map": "Hartă de stăpânire",
+  "Weak": "Slab",
+  "{{cards}} cards · {{days}}d": "{{cards}} carduri · {{days}}z",
+  "Unseen": "Nevăzut"
+}

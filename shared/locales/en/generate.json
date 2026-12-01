@@ -1,0 +1,19 @@
+{
+  "{{total}} inline cards found (Q:/A:, ::).": "{{total}} inline cards found (Q:/A:, ::).",
+  "Offline generator: {{total}} questions ready to review.": "Offline generator: {{total}} questions ready to review.",
+  "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).": "Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).",
+  "Paste past exam questions": "Paste past exam questions",
+  "1. Question...\nA) Option 1\nB) Option 2": "1. Question...\nA) Option 1\nB) Option 2",
+  "Build mimic exam": "Build mimic exam",
+  "Generate questions": "Generate questions",
+  "Mimic exam": "Mimic exam",
+  "Retention stats": "Retention stats",
+  "{{days}}d retention": "{{days}}d retention",
+  "{{passed}}/{{total}}": "{{passed}}/{{total}}",
+  "Streak": "Streak",
+  "{{days}}d": "{{days}}d",
+  "Mastery map": "Mastery map",
+  "Weak": "Weak",
+  "{{cards}} cards · {{days}}d": "{{cards}} cards · {{days}}d",
+  "Unseen": "Unseen"
+}
