@@ -1,19 +1,23 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Columns2, Map as MapIcon, X } from "lucide-react";
 import { renderMarkdown } from "../../editor/markdown";
 import { t } from "../../i18n";
+import { foldDragType } from "../fold/drag";
 import {
-  explodeSizes, frameFocus, layoutExplode, minZoom, nextSideMode, stepFocus, zoomFocus,
+  explodeSizes, frameFocus, layoutExplode, minZoom, nextSideMode, peekTarget, stepFocus, tetherLive, zoomFocus,
   type ArtefactInput, type ArtefactKind, type ExplodeLayout, type Focus, type PartInput, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
 } from "./explode-model";
 import "./explode.css";
 
-type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean }, "part">;
-type ArtefactNode = Node<{ artefact: PlacedArtefact; focused: boolean }, "artefact">;
+type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean }, "part">;
+type ArtefactNode = Node<{ artefact: PlacedArtefact; focused: boolean; peeking: boolean }, "artefact">;
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
+
+interface PeekApi { holdStart(artefactId: string, partId: string): void; holdEnd(): void; consumeClick(): boolean }
+const PeekContext = createContext<PeekApi | null>(null);
 
 const sideKey = "omarkie-explode-side";
 const readSide = (): SideMode => { try { const value = localStorage.getItem(sideKey); return value === "right" || value === "left" ? value : "kind"; } catch { return "kind"; } };
@@ -21,6 +25,7 @@ const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").ma
 // One wheel gesture (a trackpad fling fires many events) moves one stop.
 const wheelGap = 240;
 const flight = 180;
+const holdMs = 220;
 
 const kindLabel: Readonly<Record<ArtefactKind, string>> = {
   highlight: "高亮", ink: "Ink", card: "Card", note: "Note", question: "Question", clip: "Clip", drawing: "Image", label: "Label",
@@ -28,16 +33,60 @@ const kindLabel: Readonly<Record<ArtefactKind, string>> = {
 const sideLabel: Readonly<Record<SideMode, string>> = { kind: "Dock: by kind", right: "Dock: all right", left: "Dock: all left" };
 const handles = (["left", "right"] as const).map(side => <Handle key={side} id={side} type="source" position={side === "left" ? Position.Left : Position.Right} isConnectable={false} className="explode-handle" />);
 
+// Faintly tint excerpted quotes inside a rendered source block without touching raw HTML structure.
+function tintExcerptHtml(html: string, quotes: readonly string[]): string {
+  const needles = quotes.map(q => q.trim()).filter(q => q.length >= 4);
+  if (!needles.length || typeof document === "undefined") return html;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = html;
+  for (const needle of needles) {
+    const lower = needle.toLowerCase();
+    const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
+    let node: Text | null;
+    while ((node = walker.nextNode() as Text | null)) {
+      if (node.parentElement?.closest("mark.explode-source-tint")) continue;
+      const text = node.nodeValue ?? "";
+      const idx = text.toLowerCase().indexOf(lower);
+      if (idx < 0) continue;
+      const frag = document.createDocumentFragment();
+      if (idx > 0) frag.append(text.slice(0, idx));
+      const mark = document.createElement("mark");
+      mark.className = "explode-source-tint";
+      mark.textContent = text.slice(idx, idx + needle.length);
+      frag.append(mark);
+      if (idx + needle.length < text.length) frag.append(text.slice(idx + needle.length));
+      node.parentNode?.replaceChild(frag, node);
+      break;
+    }
+  }
+  return tpl.innerHTML;
+}
+
 const PartCard = memo(function PartCard({ data }: NodeProps<PartNode>) {
-  return <article className="explode-part" data-explode-kind={data.part.kind} data-line={data.part.line} data-focused={data.focused || undefined}>
+  return <article className="explode-part" data-explode-kind={data.part.kind} data-line={data.part.line}
+    data-focused={data.focused || undefined} data-has-excerpt={data.hasExcerpt || undefined} data-tether-active={data.tetherActive || undefined}>
     <div className="explode-part-body" dangerouslySetInnerHTML={{ __html: data.html }} />{handles}
   </article>;
 });
 const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode>) {
   const { artefact } = data, sheet = artefact.kind === "highlight";
-  return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side} data-focused={data.focused || undefined}
+  const peek = useContext(PeekContext);
+  const timer = useRef<number | null>(null);
+  const clear = () => {
+    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+    peek?.holdEnd();
+  };
+  return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side}
+    data-focused={data.focused || undefined} data-peeking={data.peeking || undefined}
     data-colour={sheet ? artefact.colour : undefined}
-    style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}>
+    title={t("Hold Space to peek source")}
+    style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}
+    onPointerDown={event => {
+      if (event.button !== 0 || !peek) return;
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => { timer.current = null; peek.holdStart(artefact.id, artefact.part); }, holdMs);
+    }}
+    onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear}>
     <small>{t(kindLabel[artefact.kind])}</small>
     {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
     {handles}
@@ -49,34 +98,47 @@ const SectionFrame = memo(function SectionFrame({ data }: NodeProps<SectionNode>
 const nodeTypes = { part: PartCard, artefact: ArtefactCard, section: SectionFrame };
 
 // Controlled nodes carry their measured size back in, or React Flow hides them until it measures again.
-function nodesOf(layout: ExplodeLayout, focus: Focus, documentId: string, html: Map<string, string>, sizes: ReadonlyMap<string, Size>): ExplodeNode[] {
+function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; to: string } | null, documentId: string, html: Map<string, string>, sizes: ReadonlyMap<string, Size>): ExplodeNode[] {
   const pad = 24, nodes: ExplodeNode[] = [];
   const measured = (id: string) => { const size = sizes.get(id); return size ? { measured: { width: size.w, height: size.h } } : {}; };
+  const quotesByPart = new Map<string, string[]>();
+  for (const artefact of layout.artefacts) {
+    const q = artefact.quote || artefact.text;
+    if (q) quotesByPart.set(artefact.part, [...quotesByPart.get(artefact.part) ?? [], q]);
+  }
+  const activePart = peeking?.to ?? (focus.level === "element" && focus.id ? layout.artefacts.find(a => a.id === focus.id)?.part : undefined);
   for (const section of layout.sections) nodes.push({ id: `s:${section.index}`, type: "section", position: { x: section.x - pad, y: section.y - pad },
     style: { width: section.w + pad * 2, height: section.h + pad * 2 }, measured: { width: section.w + pad * 2, height: section.h + pad * 2 }, zIndex: -1, focusable: false, selectable: false,
     data: { section, focused: focus.level === "section" && focus.section === section.index } });
   for (const part of layout.parts) {
     let rendered = html.get(part.source);
     if (rendered === undefined) { rendered = renderMarkdown(part.source, documentId); html.set(part.source, rendered); }
+    const partQuotes = quotesByPart.get(part.id) ?? [];
+    const tinted = partQuotes.length ? tintExcerptHtml(rendered, partQuotes) : rendered;
     nodes.push({ id: part.id, type: "part", position: { x: part.x, y: part.y }, style: { width: part.w }, ...measured(part.id), focusable: false,
-      data: { part, html: rendered, focused: focus.level === "element" && focus.id === part.id } });
+      data: { part, html: tinted, focused: (peeking ? peeking.to === part.id : focus.level === "element" && focus.id === part.id), hasExcerpt: partQuotes.length > 0, tetherActive: activePart === part.id } });
   }
   for (const artefact of layout.artefacts) nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
-    data: { artefact, focused: focus.level === "element" && focus.id === artefact.id } });
+    data: { artefact, focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id } });
   return nodes;
 }
 
 // Leaders: from the page edge facing the artefact to the artefact's near edge.
-function edgesOf(layout: ExplodeLayout): Edge[] {
+// Stays live while both source and excerpt are visible (or while peeking/focused).
+function edgesOf(layout: ExplodeLayout, viewport: Viewport | undefined, view: View | undefined, focus: Focus, peeking: { from: string; to: string } | null): Edge[] {
   return layout.artefacts.map(artefact => {
     const near: Side = artefact.side === "right" ? "left" : "right";
+    const isPeek = peeking?.from === artefact.id;
+    const isLive = isPeek || (focus.level === "element" && focus.id === artefact.id) || tetherLive(layout, artefact, viewport, view);
+    const cls = isPeek ? "explode-leader explode-tether-live explode-tether-peek" : isLive ? "explode-leader explode-tether-live" : "explode-leader";
     return { id: `l:${artefact.id}`, source: artefact.part, sourceHandle: artefact.side, target: artefact.id, targetHandle: near,
-      type: "straight", focusable: false, selectable: false, className: "explode-leader" };
+      type: "straight", focusable: false, selectable: false, className: cls };
   });
 }
 
-function Exploded({ parts, artefacts, documentId, start, onClose }: {
-  parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onClose(line?: number): void;
+function Exploded({ parts, artefacts, documentId, start, onPullExcerpt, onClose }: {
+  parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number;
+  onPullExcerpt?(quote: string, line?: number): void; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
@@ -88,10 +150,28 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
     const owner = start == null ? undefined : [...parts].sort((left, right) => left.line - right.line).findLast(part => part.line <= start);
     return owner ? { level: "element", id: `p:${owner.line}` } : { level: "note" };
   });
+  const [peeking, setPeeking] = useState<{ from: string; to: string } | null>(null);
+  const didPeek = useRef(false);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
-  const nodes = useMemo(() => nodesOf(layout, focus, documentId, html.current, sizes), [layout, focus, documentId, sizes]);
-  const edges = useMemo(() => edgesOf(layout), [layout]);
   const [rest, setRest] = useState<Viewport>();
+  const nodes = useMemo(() => nodesOf(layout, focus, peeking, documentId, html.current, sizes), [layout, focus, peeking, documentId, sizes]);
+  const edges = useMemo(() => edgesOf(layout, rest, view, focus, peeking), [layout, rest, view, focus, peeking]);
+  const liveTethers = useMemo(() => edges.filter(edge => edge.className?.includes("explode-tether-live")).length, [edges]);
+
+  const peekApi = useMemo<PeekApi>(() => ({
+    holdStart(artefactId, partId) {
+      didPeek.current = true;
+      setPeeking({ from: artefactId, to: partId });
+    },
+    holdEnd() {
+      setPeeking(current => current ? null : current);
+    },
+    consumeClick() {
+      if (!didPeek.current) return false;
+      didPeek.current = false;
+      return true;
+    },
+  }), []);
 
   useLayoutEffect(() => {
     const element = shell.current;
@@ -105,16 +185,17 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
   }, []);
   useEffect(() => { shell.current?.focus({ preventScroll: true }); }, []);
 
-  // Every change of focus, size or layout lands the camera on its one resting frame.
+  // Every change of focus, peek, size or layout lands the camera on its one resting frame.
+  const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const first = useRef(true);
   useEffect(() => {
     if (!view) return;
-    const { viewport } = frameFocus(layout, focus, view);
+    const { viewport } = frameFocus(layout, cameraFocus, view);
     setRest(viewport);
     const instant = first.current || !measured || reduced();
     if (measured) first.current = false;
     void flow.setViewport(viewport, instant ? undefined : { duration: flight });
-  }, [flow, layout, focus, view, measured]);
+  }, [flow, layout, cameraFocus, view, measured]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<ExplodeNode>) => {
     const next: [string, Size][] = [];
@@ -146,6 +227,14 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.target instanceof HTMLElement && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
+    if (event.key === " ") {
+      const target = peekTarget(layout, focus);
+      if (target) {
+        event.preventDefault();
+        if (!event.repeat) setPeeking(target);
+        return;
+      }
+    }
     if (event.key === "Tab") {
       const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
       const first = buttons[0], last = buttons.at(-1);
@@ -164,9 +253,31 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
     else if (event.key === "Escape" || event.key === "Enter") { event.preventDefault(); event.stopPropagation(); close(); }
   };
 
+  const keysUp = (event: ReactKeyboardEvent) => {
+    if (event.key === " " && peeking) {
+      event.preventDefault();
+      setPeeking(null);
+    }
+  };
+
   const floor = view ? minZoom(layout.world, view) : 0.05;
-  return <div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1} onKeyDown={keys}
-    data-level={focus.level} data-focus={focus.level === "element" ? focus.id : focus.level === "section" ? `s:${focus.section}` : "note"}
+  return <PeekContext.Provider value={peekApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
+    onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
+    onDragOver={event => { if (onPullExcerpt && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
+    onDrop={event => {
+      if (!onPullExcerpt) return;
+      const raw = event.dataTransfer.getData(foldDragType);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as { text?: string; line?: number };
+          if (parsed.text?.trim()) { event.preventDefault(); onPullExcerpt(parsed.text.trim(), parsed.line); return; }
+        } catch { /* fall through to plain text */ }
+      }
+      const plain = event.dataTransfer.getData("text/plain").trim();
+      if (plain) { event.preventDefault(); onPullExcerpt(plain, lineOf(focus)); }
+    }}
+    data-level={cameraFocus.level} data-focus={cameraFocus.level === "element" ? cameraFocus.id : cameraFocus.level === "section" ? `s:${cameraFocus.section}` : "note"}
+    data-peeking={peeking ? peeking.to : undefined} data-live-tethers={liveTethers}
     data-zoom={rest ? rest.zoom.toFixed(4) : undefined} data-camera={rest ? `${rest.x.toFixed(2)} ${rest.y.toFixed(2)} ${rest.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
@@ -176,15 +287,19 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
     </header>
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
-      onNodeClick={(_, node) => setFocus(node.type === "section" ? { level: "section", section: (node.data as SectionNode["data"]).section.index } : { level: "element", id: node.id })}
+      connectionMode={ConnectionMode.Loose}
+      onNodeClick={(_, node) => {
+        if (peekApi.consumeClick()) return;
+        setFocus(node.type === "section" ? { level: "section", section: (node.data as SectionNode["data"]).section.index } : { level: "element", id: node.id });
+      }}
       nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
       panOnDrag={false} panOnScroll={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling
       minZoom={floor} maxZoom={explodeSizes.maxZoom}
       defaultViewport={{ x: 0, y: 0, zoom: 1 }} proOptions={{ hideAttribution: true }} />
-  </div>;
+  </div></PeekContext.Provider>;
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onClose(line?: number): void }) {
+export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onClose(line?: number): void }) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

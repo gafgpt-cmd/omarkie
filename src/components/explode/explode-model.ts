@@ -16,11 +16,11 @@ export interface Viewport { x: number; y: number; zoom: number }
 export interface Size { w: number; h: number }
 
 export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
-export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
+export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; quote?: string; colour?: string }
 
 export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
-export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; colour?: string }
+export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; quote?: string; colour?: string }
 export interface Section extends Rect { index: number; title: string; line: number }
 export interface ExplodeLayout { parts: PlacedPart[]; artefacts: PlacedArtefact[]; sections: Section[]; world: Rect; order: string[] }
 
@@ -141,7 +141,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
-        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
+        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.quote ? { quote: artefact.quote } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
       bottom[side] = top + box.h;
       placedArtefacts.push(item);
       sectionsAt[section].members.push(item);
@@ -266,4 +266,28 @@ export function zoomFocus(layout: ExplodeLayout, focus: Focus, out: boolean): Fo
     return enter(layout, section, 1);
   }
   return focus;
+}
+
+// OM-150: Whether a world rectangle intersects the current viewport.
+export function rectVisible(rect: Rect, viewport: Viewport, view: View): boolean {
+  const left = rect.x * viewport.zoom + viewport.x;
+  const top = rect.y * viewport.zoom + viewport.y;
+  const right = left + rect.w * viewport.zoom;
+  const bottom = top + rect.h * viewport.zoom;
+  return right > 0 && left < view.w && bottom > 0 && top < view.h;
+}
+
+// OM-150: Excerpt tether stays live whenever both the excerpt artefact and its source part are visible.
+export function tetherLive(layout: ExplodeLayout, artefact: PlacedArtefact, viewport?: Viewport, view?: View): boolean {
+  if (!viewport || !view) return false;
+  const part = layout.parts.find(item => item.id === artefact.part);
+  if (!part) return false;
+  return rectVisible(part, viewport, view) && rectVisible(artefact, viewport, view);
+}
+
+// OM-150: Hold-to-peek target for an artefact focus (flies to its source part; never alters FSRS).
+export function peekTarget(layout: ExplodeLayout, focus: Focus): { from: string; to: string } | undefined {
+  if (focus.level !== "element" || !focus.id) return undefined;
+  const artefact = layout.artefacts.find(item => item.id === focus.id);
+  return artefact ? { from: artefact.id, to: artefact.part } : undefined;
 }
