@@ -221,6 +221,17 @@ try {
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
+  // Tab stays inside the overlay: past the last button it wraps to the first, and back.
+  const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await view(page).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
 
   // Esc folds it back onto the page, at the element last framed.
   await page.keyboard.press("Home");

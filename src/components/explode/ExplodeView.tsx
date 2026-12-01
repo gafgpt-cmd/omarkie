@@ -146,6 +146,13 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
 
   const keys = (event: ReactKeyboardEvent) => {
     if (event.target instanceof HTMLElement && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
+    if (event.key === "Tab") {
+      const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
+      const first = buttons[0], last = buttons.at(-1);
+      const wrap = event.shiftKey ? (event.target === first || event.target === shell.current) && last : event.target === last && first;
+      if (wrap) { event.preventDefault(); wrap.focus(); }
+      return;
+    }
     const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
     if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
