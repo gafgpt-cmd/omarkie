@@ -90,7 +90,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       </div>}
       {localRoute ? <div id="payload-send-notice" className="payload-notice">
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
-        <p>{live?.owner ? t("Connected: {{agent}}", { agent: live.owner }) : t("Queue a question, then run")} {!live?.owner && <code>omarkie-axi poll --wait</code>}</p>
+        <p>{live?.owner ? t("Connected: {{agent}}", { agent: live.owner }) : t("No local agent is connected yet. Your question waits here until one picks it up.")}</p>
       </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
       {sourcePreview ? <details className="tutor-source"><summary dangerouslySetInnerHTML={{ __html: sourcePreview.quote }} />
         <div dangerouslySetInnerHTML={{ __html: sourcePreview.text }} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
@@ -106,7 +106,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
         </label>
         <div className="study-actions">
           <button type="submit" className="primary-button" disabled={!canSend || !validSource || busy || pendingWrites || (textRequired[mode] && !question.trim()) || (mode === "propose" && (!editable || !canPropose))}>
-            {t(mode === "answer" ? "Send question" : mode === "propose" ? "Draft proposal" : tutorLabels[mode])}
+            {/* Never the same name as the mode button above it. */}
+            {mode === "answer" ? t("Send question") : mode === "propose" ? t("Draft proposal") : t("Send: {{action}}", { action: t(tutorLabels[mode]) })}
           </button>
           {mode === "answer" && <button type="button" disabled={!canSend || !validSource || busy || pendingWrites || !editable || !canPropose || !question.trim()} onClick={() => void send("propose")}>{t("Propose edit")}</button>}
         </div>

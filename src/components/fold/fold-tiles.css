@@ -1,0 +1,39 @@
+/* Glass tiles over Fold: each unit wears a clear pane. No blur; a static gradient and a thin edge.
+   Panes sit under the rails, the level bar and the ladder (all z-index 1+), so no control is ever covered. */
+.fold-view[data-tiles] .fold-unit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  padding: 0 6px 1px;
+  border: 1px solid rgb(148 170 200 / 24%);
+  border-radius: 6px;
+  background: linear-gradient(150deg, rgb(232 242 255 / 30%) 0%, rgb(255 255 255 / 6%) 38%, rgb(255 255 255 / 2%) 62%, rgb(214 230 250 / 14%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 65%);
+  color: var(--muted);
+  font: 600 10px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+/* Tiles the stop folds away ride the nearest shown line as a small count; they come back in place on unfold. */
+.fold-view[data-tiles] .fold-unit[data-tile-hidden]::before { content: "▾ " attr(data-tile-hidden); }
+.fold-view[data-tiles] .fold-unit::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 40%) 46%, rgb(255 255 255 / 10%) 54%, transparent 66%);
+  opacity: 0;
+  pointer-events: none;
+}
+.fold-view[data-tiles] .fold-unit:is(:hover, :focus-visible)::after { opacity: 1; transition: opacity 180ms ease-out; }
+:root[data-appearance="dark"] .fold-view[data-tiles] .fold-unit::before {
+  border-color: rgb(190 210 240 / 15%);
+  background: linear-gradient(150deg, rgb(200 220 255 / 9%) 0%, rgb(255 255 255 / 3%) 40%, rgb(255 255 255 / 1%) 62%, rgb(170 200 240 / 6%) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
+}
+:root[data-appearance="dark"] .fold-view[data-tiles] .fold-unit::after { background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 12%) 46%, transparent 62%); }
+@media (prefers-reduced-motion: reduce) { .fold-view[data-tiles] .fold-unit:is(:hover, :focus-visible)::after { transition: none; } }
+@media print { .fold-view[data-tiles] .fold-unit::before, .fold-view[data-tiles] .fold-unit::after { display: none; } }

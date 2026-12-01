@@ -63,7 +63,10 @@ function Lane<T>({ id, icon, title, empty, rows, action, row }: {
   </section>;
 }
 
-export default function StudyCockpit({ vault, close, openSource }: { vault: string; close(): void; openSource(target: CockpitTarget): Promise<void> }) {
+// `note` is the note on screen: its unread sections lead the list.
+export default function StudyCockpit({ vault, note: current, close, openSource }: {
+  vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>;
+}) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [failed, setFailed] = useState(false), [retry, setRetry] = useState(0);
   const [review, setReview] = useState<{ id?: string } | null>(null);
@@ -160,9 +163,9 @@ export default function StudyCockpit({ vault, close, openSource }: { vault: stri
           row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} onClick={() => void jump(spot)}>
             <strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
           </button></li>} />
-        <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={snapshot.unread}
+        <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={[...snapshot.unread.filter(row => row.note === current), ...snapshot.unread.filter(row => row.note !== current)]}
           row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} onClick={() => void jump({ note, section: section.key })}>
-            <strong>{section.text || t("Opening")}</strong><small>{note}</small>
+            <strong>{section.text || t("Before the first heading")}</strong><small>{note}</small>
           </button></li>} />
       </div>}
     </div>

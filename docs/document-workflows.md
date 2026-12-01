@@ -106,9 +106,9 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Drag the picture or its grip to move it. Drag the resize handle on the inner edge. **Peel off** removes the scrap; **Undo** restores it.
 - **Write into note… → Accept** imports the image as a note asset and inserts `![label](path){width=240 float=right}`. Save the note as usual. Other Markdown apps can still render the image.
 - Hold **Peek** to see the base page. Turn off Learning mode to edit Markdown.
-- **Incremental reading** (Learning rail): a bounded daily passage from a saved note; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
-- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic. Estudio is model-written. Opens at Key; stop is session-only.
-  - Keys: `[` `]` step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Cómo creció → Corte → fold (leaves at the fold's top line).
+- **Incremental reading** (Learning rail): a bounded daily passage from a saved note: one section, past the frontmatter, shown without Markdown marks; its bookmark survives edits. **Extract to Glass** keeps exact text; pick an extract, select the answer, preview the cloze and **Schedule cloze** into the FSRS queue. Keys: arrows select a sentence, `Shift` extends, `Enter` extracts, `C` opens cloze. Undo restores the passage or extract; the note is never rewritten.
+- **Fold view** (`Ctrl+Shift+H`, `⌘⇧H` on macOS; also Display menu, toolbar overflow, Learning rail) replaces the page with a read-only fold and turns Learning mode on. Local stops: Full, Brief, Key, Takeaway, Topic; Brief hides when it keeps every word of Full. Estudio is model-written. Opens at Key; stop is session-only.
+  - Keys: `[` `]` (or `←` `→` on the page) step, `1`-`6` jump, `↑` `↓` move between lines, `Esc` closes peek → Cómo creció → Corte → fold (leaves at the fold's top line).
   - Evidence peek: `Enter` or `Alt`+click a line. Shows the line's Full source + `Source · line N`. Stop never changes. `Esc` closes it at the same y.
   - Open in editor: `Shift+Enter` (or the peek button). Fold closes, source line lands at the same y, its block flashes 1.2 s. `Esc` or **Back to fold** reopens the fold there.
   - Rayos X: hold `Alt` (or press-hold the pen) for a lens showing the source + marks under the pointer. No layout shift. Keyboard: lens sits on the focused line.
@@ -205,7 +205,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
 - Edit the questions and answers. Save only the selected cards.
 - For a single card, select text in Learning mode and choose **Make it a card**. Opening the composer saves nothing.
-- **Test me** queues new and due cards across the open folder. Recall before revealing; then rate from 0 to 5.
+- **Test me** queues new and due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Rate from 0 to 5; the status line shows when that card returns. A Repaso popover closes when Test me starts.
 - Ratings below 4 repeat in the session. Ratings below 3 restart the [SM-2](https://www.supermemo.com/en/blog/application-of-a-computer-to-improve-the-results-obtained-in-working-with-the-supermemo-method) schedule.
 - Cards and ratings stay in `.omarkie/store.jsonl`. The schedule is replayed from ratings. Source Markdown stays untouched.
 - To save a Markdown copy, see [Learning mode](#learning-mode).
@@ -222,7 +222,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - Open a folder in the Electron app. Choose **Study cockpit** in the toolbar.
 - **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. This is not the SM-2 deck.
 - **Weak spots**: forgotten cards and quiz misses. Open an item to return to its note.
-- **Unread sections**: headings and opening text not yet seen on this device. Choose one to jump there.
+- **Unread sections**: headings and opening text not yet seen on this device; the open note's come first. Choose one to jump there.
 - Updates as the folder changes or cards come due. No setup, model call, or Markdown changes.
 
 ## Reading images

@@ -49,6 +49,11 @@ try {
   await page.keyboard.press("Alt+Enter");
   await page.getByRole("group", { name: "Selection actions", exact: true }).getByRole("button", { name: "Make it a card", exact: true }).click();
   await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveValue(excerpt);
+  // Q16: a lone draft has no pick box, and a long question grows its box instead of clipping behind its own scrollbar.
+  await expect(cards.getByRole("checkbox")).toHaveCount(0);
+  const question = cards.getByRole("textbox", { name: "Question", exact: true });
+  await question.fill("Which passage, read slowly and aloud, makes one more card for the noble gases? ".repeat(5).trim());
+  assert.ok(await question.evaluate(box => box.scrollHeight <= box.clientHeight + 1 && box.clientHeight > 80), "question box clips its text");
   assert.ok(requests.some(url => /\/Flashcards-/.test(url)));
   await assert.rejects(stat(sidecar), { code: "ENOENT" });
   await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
@@ -63,26 +68,39 @@ try {
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));
 
+  // Q8: an open Repaso popover gives way to Test me. Q4: the page under the card neither keeps the selection nor shows the answer.
+  const repaso = page.locator("aside.srs-panel");
+  await page.locator("[data-srs-open]:visible").click();
+  await expect(repaso).toBeVisible();
+  await rich.getByText("Noble gas 1:", { exact: false }).selectText();
+  assert.notEqual(await page.evaluate(() => getSelection().toString()), "");
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(reveal).toBeFocused();
+  await expect(repaso).toHaveCount(0);
   await expect(study).not.toContainText(saved[0].back);
+  assert.equal(await page.evaluate(() => getSelection().toString()), "");
+  const veil = () => page.evaluate(() => getComputedStyle(document.querySelector(".writing-area > .document-editor:not([hidden])")).filter);
+  await expect.poll(veil).toMatch(/blur/);
   await page.keyboard.press("5");
   await expect(reveal).toBeFocused();
   await expect(study).toContainText("Rated: 0 · Remaining: 6");
   const firstGrade = study.getByRole("button", { name: /No recall/ });
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
+  await expect.poll(veil).toBe("none");
   for (let grade = 0; grade <= 5; grade++) {
     if (grade !== 0) await reveal.click();
     await expect(firstGrade).toBeFocused();
     await page.keyboard.press(String(grade));
     await expect(study).toContainText(`Rated: ${grade + 1} · Remaining: ${6 - Math.max(0, grade - 3)}`);
+    if (grade === 0) await expect(study).toContainText("Next: 24 h");
   }
   for (let n = 0; n < 4; n++) {
     await reveal.click();
     await study.getByRole("button", { name: /Perfect recall/ }).click();
   }
   await expect(study).toContainText("Review complete.");
+  await expect(study).toContainText("Next: 24 h");
   const answers = (await journal()).filter(entry => entry.type === "answer");
   assert.deepEqual(answers.map(entry => entry.rating), [0, 1, 2, 3, 4, 5, 5, 5, 5, 5]);
   assert.deepEqual(answers.slice(6).map(entry => entry.cardId), answers.slice(0, 4).map(entry => entry.cardId));

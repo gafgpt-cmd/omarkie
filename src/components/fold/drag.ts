@@ -23,7 +23,8 @@ export interface FoldPayload {
   quote: string;
 }
 
-export interface FoldTarget { kind: "page" | "sheet" | "tray"; id: string; label: string }
+// `at`: the glass tile a page drop landed on; the card pins there instead of at the line's own evidence.
+export interface FoldTarget { kind: "page" | "sheet" | "tray"; id: string; label: string; at?: { line: number; endLine: number } }
 export interface FoldSent { message: string; undo?(): Promise<void>; line?: number }
 // Filled by Learning mode while the study sheets are live; Fold view asks it where a line can go.
 export interface FoldOut {

@@ -38,12 +38,15 @@ import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } f
 import { FoldEngine, sameLadder, type FoldUnitView, type WordUnit } from "./morph";
 import { READ_DWELL, usePersonal } from "./personal";
 import { PreFoldStrip } from "./PreFoldStrip";
+import { readGlassTiles } from "../../glass/tile-model";
+import { tileRiders } from "./tiles";
 import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rails";
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
-import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./stops";
+import { STOPS, snapStop, stepStop, stopLabel, type FoldStart, type FoldStop } from "./stops";
 import { useEstudio } from "./useEstudio";
 import type { LadderState } from "./useLadder";
 import "./fold.css";
+import "./fold-tiles.css";
 
 const WHEEL_STEP = 60;
 // Sections count as opened when their author words rest on screen at Key or wider.
@@ -149,10 +152,15 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
   const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
     : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
+  // Brief that keeps every word of Full is one stop, not two.
+  const merged = !folded && ladder.stops.brief.shown === ladder.stops.full.shown ? STOPS.indexOf("brief") : -1;
+  useEffect(() => { if (stop === "brief" && merged >= 0 && !short) setStop("full"); }, [stop, merged, short, setStop]);
   const section = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), article = useRef<HTMLElement>(null), engine = useRef<FoldEngine | null>(null);
   const tabLine = useRef<HTMLElement | null>(null);
   const rails = useRef<FoldRails | null>(null), [, setPainted] = useState(0), [ticks, setTicks] = useState<{ shown: number; total: number }[]>();
   const [hint, setHint] = useState(true), [stripOpen, setStripOpen] = useState(false);
+  // Glass tiles ride Fold as panes on every unit; the setting is the Glass toggle, read once per open.
+  const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
   const actionsButton = useRef<HTMLButtonElement>(null), [patient, setPatient] = useState(false);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
@@ -217,7 +225,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const glass = new FoldRails(view, root, ladder, () => setPainted(count => count + 1));
     glass.setHints(latest.current.hints);
     glass.setMarks(latest.current.shown);
-    engine.current = view; rails.current = glass; view.riders = glass;
+    engine.current = view; rails.current = glass; view.riders = tiles ? tileRiders(glass, () => view.units) : glass;
     setTicks(glass.ticks());
     view.jump(latest.current.index);
     const { line, y, focus } = latest.current.start;
@@ -243,7 +251,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
       setPeek(null); setLens(null); setCut(false); setPicking(null); setDeck(null); setGrip(null); setMenu(null);
     };
-  }, [ladder, id, strip]);
+  }, [ladder, id, strip, tiles]);
   useEffect(() => {
     const view = engine.current, glass = rails.current;
     if (view && glass && glass.setHints(hints)) view.reflow(() => glass.paint());
@@ -984,7 +992,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const topicOut = topicShown ? [...rails.current?.marks ?? shown].sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity)) : [];
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
   const listenLabel = speaking ? t("停止朗读") : t("Listen to Key");
-  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined}
+  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined} data-tiles={tiles ? "on" : undefined}
     onBlurCapture={event => {
       if (deck && event.relatedTarget !== deck.chip && !event.currentTarget.querySelector(".fold-deck-pop")?.contains(event.relatedTarget))
         setDeck(null);
@@ -998,7 +1006,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       if (!source) return;
       event.preventDefault(); event.stopPropagation();
       dragEnd();
-      if (page && payload) void send(source.root, page, payload);
+      // With tiles on, a line dropped on another unit's tile pins its card to that tile.
+      const tile = tiles ? engine.current?.unitOf(event.target as Element) : undefined;
+      if (page && payload) void send(source.root, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page, payload);
       else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
     }}
     onCopy={event => {
@@ -1037,9 +1047,12 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if (key === "?" && !estudioShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
     else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle])")) toggleCut();
     else if ((key === "t" || key === "T") && !edition && !estudioShown && !target.closest("button")) void toggleGrowth();
-    else if (key === "[") pick(estudioShown ? localLast : Math.max(0, index - 1));
-    else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), index + 1));
+    else if (key === "[") pick(estudioShown ? localLast : Math.max(0, stepStop(index, -1, merged)));
+    else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), stepStop(index, 1, merged)));
     else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
+    // On the page itself, left and right step the level like the slider does.
+    else if ((key === "ArrowLeft" || key === "ArrowRight") && !edition && !estudioShown && (target === article.current || target === unit?.root))
+      pick(key === "ArrowLeft" ? Math.max(0, stepStop(index, -1, merged)) : Math.min(localLast, stepStop(index, 1, merged)));
     else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit.root, payloadOf(unit));
     else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic,input')) moveFocus(key === "ArrowDown" ? 1 : -1);
     else handled = false;
@@ -1128,7 +1141,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     </div>}
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
       {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
-    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
       edition={editing} toggleEdition={editions ? toggleEdition : undefined}
@@ -1149,7 +1162,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         if (!edition) engine.current?.release();
-        pick(Math.round(value));
+        pick(snapStop(value, merged));
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }}>

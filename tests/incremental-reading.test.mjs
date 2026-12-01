@@ -1,8 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  localReadingDay, readingBookmark, readingCloze, readingPassage, readingResume, readingSelection, readingSpans, readingSpanStep, validReadingProgress,
+  localReadingDay, readingBookmark, readingCloze, readingPassage, readingRaw, readingResume, readingSelection, readingSpans, readingSpanStep, readingView,
+  validReadingProgress,
 } from "../shared/incremental-reading.mjs";
+
+test("a passage is one section past the frontmatter, and reads without markup", () => {
+  const note = "---\ntags: [block]\n---\n# Plexus\n\n## Interscalene\n\n> [!warning] Phrenic palsy\n> Almost **every** block paralyses the [[Diaphragm|hemidiaphragm]].\n\n- Volume: 10-20 mL, see [the guide](https://example.org).\n\n| Block | Risk |\n|---|---|\n| ISB | `phrenic` |\n\n## Supraclavicular\n\nThe spinal of the arm.\n";
+  const first = readingPassage(note, 0);
+  assert.equal(note.slice(first.from, first.from + 8), "# Plexus");
+  assert.doesNotMatch(first.text, /tags|Supraclavicular/);
+  const view = readingView(first.text);
+  assert.equal(view.text, "Plexus\n\nInterscalene\n\nPhrenic palsy\nAlmost every block paralyses the hemidiaphragm.\n\n• Volume: 10-20 mL, see the guide.\n\n Block · Risk \n ISB · phrenic ");
+  const second = readingPassage(note, first.next);
+  assert.equal(readingView(second.text).text, "Supraclavicular\n\nThe spinal of the arm.");
+  assert.equal(readingPassage(note, second.next), null);
+  // A selection in the view maps back to the source text under it.
+  const at = view.text.indexOf("every block"), raw = readingRaw(view, first.text, at, at + "every block".length);
+  assert.equal(first.text.slice(raw.from, raw.to), "**every** block");
+  const word = view.text.indexOf("hemidiaphragm"), alias = readingRaw(view, first.text, word, word + "hemidiaphragm".length);
+  assert.equal(first.text.slice(alias.from, alias.to), "[[Diaphragm|hemidiaphragm]]");
+});
 import { cardId, cardView, noteRecall, parseStudyText, studySummary } from "../shared/srs-core.mjs";
 
 const parse = (...records) => parseStudyText(records.map(record => JSON.stringify(record)).join("\n"));

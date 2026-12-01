@@ -58,7 +58,17 @@ test("sentences come out of lists item by item and out of callouts without their
   assert.deepEqual(redFlags(units), [
     { line: 5, quote: "Never mix the infusion with calcium in the same line." },
     { line: 8, quote: "Avoid boluses in frail patients." },
+    { line: 8, quote: "Use the pump for every dose." },
   ]);
+});
+
+test("Takeaway keeps a warning callout whole, even a sentence with no red-flag word", () => {
+  const note = "# Block\n\nIndicated for shoulder surgery and done under ultrasound guidance in most centres today. The patient sits upright for the block.\n\n> [!warning] Phrenic palsy\n> Almost every interscalene block paralyses the hemidiaphragm on that side.\n\n> [!note] Tip\n> Almost every block is faster with a linear probe.\n";
+  const units = extractUnits(note);
+  const takeaway = foldDocumentLadder(note, { pins: redFlags(units), units }).stops.takeaway.text;
+  assert.match(takeaway, /\[!warning\] Phrenic palsy/);
+  assert.match(takeaway, /paralyses the hemidiaphragm/);
+  assert.doesNotMatch(takeaway, /linear probe/);
 });
 
 test("a ladder from pre-extracted units matches one from the text, and pinned units carry their plain stops", () => {

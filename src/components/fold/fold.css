@@ -394,6 +394,7 @@
 .fold-stop small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .fold-stop .fold-ticks { font-size: 10px; }
 .fold-stop[data-current] { background: var(--fold-accent); color: var(--paper); }
+.fold-stop[data-merged] { display: none; }
 .fold-gap { width: 1px; margin: 4px 6px; border-inline-start: 1px dashed var(--border); }
 .fold-estudio[data-unavailable] { opacity: 0.55; cursor: default; }
 .fold-actions { display: flex; }

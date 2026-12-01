@@ -12,7 +12,7 @@ import "./study-review.css";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
-function interval(due: string, now = Date.now()) {
+export function interval(due: string, now = Date.now()) {
   const minutes = Math.max(0, Math.round((Date.parse(due) - now) / 60_000));
   if (minutes < 60) return t("{{value}} min", { value: minutes });
   if (minutes < 48 * 60) return t("{{value}} h", { value: Math.round(minutes / 60) });
@@ -75,6 +75,12 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
+  // A popover gives way when Test me starts, so it never sits over the test.
+  useEffect(() => {
+    if (inline) return;
+    window.addEventListener("omarkie:test-me", close);
+    return () => window.removeEventListener("omarkie:test-me", close);
+  }, [inline, close]);
   const cardStart = useRef(performance.now());
   const locked = useRef(false), rescued = useRef(false);
   const latest = useRef({ card, revealed, index, busy, close, notes, rescuing });

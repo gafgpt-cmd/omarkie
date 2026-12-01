@@ -1,15 +1,17 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Download, MoreHorizontal, Presentation } from "lucide-react";
 import { t } from "../../i18n";
-import { STOPS, stopLabel as labelOf } from "./stops";
+import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio. Playback stays reachable independently of the actions disclosure.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber takes the hint's row.
-export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, listen, actionsButton, recall, patient, children }: {
+export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, listen, actionsButton, recall, patient, children }: {
   index: number;
   percents: number[];
+  // A stop that shows the same as the one before it: hidden, and the slider steps over it.
+  merged?: number;
   ticks?: readonly { shown: number; total: number }[];
   disabled: boolean;
   hint: boolean;
@@ -42,10 +44,12 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
   };
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
   const valueAt = (x: number) => {
-    const centres = [...track.current!.querySelectorAll<HTMLElement>(study.available ? "[data-stop]" : "[data-stop]:not(.fold-estudio)")].map(item => { const rect = item.getBoundingClientRect(); return rect.left + rect.width / 2; });
-    if (x <= centres[0]) return 0;
-    for (let i = 1; i < centres.length; i++) if (x <= centres[i]) return i - 1 + (x - centres[i - 1]) / (centres[i] - centres[i - 1]);
-    return centres.length - 1;
+    const shown = [...track.current!.querySelectorAll<HTMLElement>(study.available ? "[data-stop]:not([data-merged])" : "[data-stop]:not(.fold-estudio):not([data-merged])")];
+    const centres = shown.map(item => { const rect = item.getBoundingClientRect(); return rect.left + rect.width / 2; });
+    const at = shown.map(item => item.classList.contains("fold-estudio") ? STOPS.length : STOPS.indexOf(item.dataset.stop as typeof STOPS[number]));
+    if (x <= centres[0]) return at[0];
+    for (let i = 1; i < centres.length; i++) if (x <= centres[i]) return at[i - 1] + (x - centres[i - 1]) / (centres[i] - centres[i - 1]) * (at[i] - at[i - 1]);
+    return at[at.length - 1];
   };
   const isStudy = index === STOPS.length, last = STOPS.length - Number(!study.available);
   const reported = Math.min(last, preview ?? index), reportsStudy = reported === STOPS.length;
@@ -59,8 +63,8 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
         aria-valuetext={disabled ? t("Too short to fold") : tick?.total ? (reportsStudy ? `${label} · ${tick.shown}/${tick.total}` : t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: label, percent: percents[reported], shown: tick.shown, total: tick.total })) : words}
         onKeyDown={event => {
           if (disabled) return;
-          const next = event.key === "ArrowRight" || event.key === "ArrowUp" ? index + 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? index - 1
-            : event.key === "Home" ? 0 : event.key === "End" ? last : null;
+          const step = event.key === "ArrowRight" || event.key === "ArrowUp" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowDown" ? -1 : 0;
+          const next = step ? stepStop(index, step, merged) : event.key === "Home" ? 0 : event.key === "End" ? last : null;
           if (next === null) return;
           event.preventDefault(); event.stopPropagation();
           pick(Math.max(0, Math.min(last, next)));
@@ -85,7 +89,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
           drag.current = null;
           setPreview(null);
           const value = valueAt(event.clientX);
-          if (current.moved) release(value); else pick(Math.round(value));
+          if (current.moved) release(value); else pick(snapStop(value, merged));
         }}
         onLostPointerCapture={event => {
           const current = drag.current;
@@ -94,7 +98,7 @@ export function FoldBar({ index, percents, ticks, disabled, hint, pick, scrub, r
           setPreview(null);
           if (current.moved) release(current.value);
         }}>
-        {STOPS.map((stop, i) => <span key={stop} data-stop={stop} className="fold-stop" aria-hidden="true" data-current={i === index || undefined} title={`${stopLabel(i)} · ${i + 1}`}>
+        {STOPS.map((stop, i) => <span key={stop} data-stop={stop} className="fold-stop" aria-hidden="true" data-current={i === index || undefined} data-merged={i === merged || undefined} title={`${stopLabel(i)} · ${i + 1}`}>
           <span>{stopLabel(i)}</span><small>{percents[i]}%</small>
           {!!ticks?.[i]?.total && <small className="fold-ticks">{ticks[i].shown}/{ticks[i].total}</small>}
         </span>)}

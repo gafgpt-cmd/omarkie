@@ -137,6 +137,8 @@
 .layers-selection form div { display: flex; justify-content: end; gap: 4px; }
 .layers-selection textarea { display: block; width: 100%; min-height: 70px; resize: vertical; margin: 4px 0; font: inherit; padding: 6px; background: var(--paper); color: var(--ink); border: 1px solid var(--border); border-radius: 4px; }
 .layers-selection [role="alert"], .study-rail [role="alert"] { overflow-wrap: anywhere; color: var(--ink); border-inline-start: 3px solid var(--accent); padding-inline-start: 7px; }
+/* The panel takes focus only as a landing spot for Escape; no ring around the whole panel. */
+.tutor-panel:focus { outline: none; }
 .tutor-panel h2 { display: flex; align-items: center; gap: 7px; }
 .tutor-panel h2 small { color: var(--muted); font-size: 11px; font-weight: normal; }
 .tutor-panel .payload-notice { color: var(--muted); font-size: 12px; }

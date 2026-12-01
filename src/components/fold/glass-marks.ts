@@ -32,6 +32,8 @@ export function glassMarks(magnets: readonly GlassMagnet[], context: ReadingCont
   for (const magnet of magnets) {
     if (magnet.deleted) continue;
     const fields = magnet.fields ?? {}, kind = String(fields.kind ?? magnet.kind ?? "");
+    // A tile is the page's own ice, not a mark: Fold draws it as the unit's pane.
+    if (kind === "tile") continue;
     if (kind === "ink") {
       const stroke = inkStrokeFromMagnet(magnet);
       stroke?.parts.forEach((part, at) => {

@@ -62,19 +62,24 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
   return { fresh, saved, skipped };
 }
 
-export function dueCards(entries: readonly ReadingEntry[], now: number): StoredCard[] {
-  // One durable answer event per rating. Replay avoids a second, partially committed schedule write.
+export const cardKey = (document: string, id: string) => JSON.stringify([document, id]);
+
+// One durable answer event per rating. Replay avoids a second, partially committed schedule write.
+export function cardSchedules(entries: readonly ReadingEntry[]) {
   const answers = entries.filter(entry => entry.type === "answer").sort((a, b) => a.at.localeCompare(b.at));
   const schedules = new Map<string, ReviewSchedule>();
-  const key = (document: string, id: string) => JSON.stringify([document, id]);
   for (const answer of answers) {
-    const card = key(answer.document, answer.cardId);
+    const card = cardKey(answer.document, answer.cardId);
     schedules.set(card, scheduleReview(schedules.get(card), answer.rating as RecallRating, answer.at));
   }
+  return schedules;
+}
+
+export function dueCards(entries: readonly ReadingEntry[], now: number, schedules = cardSchedules(entries)): StoredCard[] {
   const due: { card: StoredCard; at: number }[] = [];
   for (const entry of entries) {
     if (entry.type !== "card") continue;
-    const schedule = schedules.get(key(entry.document, entry.id));
+    const schedule = schedules.get(cardKey(entry.document, entry.id));
     const at = schedule ? Date.parse(schedule.dueAt) : now;
     if (at <= now) due.push({ card: entry, at });
   }

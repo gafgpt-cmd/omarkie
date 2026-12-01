@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { cardsPerNote, dueCards, freshImports, plainHighlights, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
-import type { RecallRating } from "../flashcard-schedule";
+import { cardKey, cardSchedules, cardsPerNote, dueCards, freshImports, plainHighlights, sourceDraft, suggestCards, type CardDraft, type StoredCard } from "../flashcards";
+import { scheduleReview, type RecallRating, type ReviewSchedule } from "../flashcard-schedule";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
 import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
+import { interval } from "./SrsPanel";
 import "./flashcards.css";
 
 export interface FlashcardPanel {
@@ -19,7 +20,8 @@ export interface FlashcardPanel {
 }
 
 type Draft = CardDraft & { selected: boolean };
-type Session = { queue: StoredCard[]; revealed: boolean; rated: number };
+// `next` is when the last graded card comes back, from the same SM-2 replay the queue uses.
+type Session = { queue: StoredCard[]; revealed: boolean; rated: number; schedules: Map<string, ReviewSchedule>; next?: string };
 
 function fallback(target: ReadingTarget) {
   const heading = target.headings.at(-1);
@@ -83,6 +85,15 @@ export default function Flashcards({ id, content, panel, close }: {
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
 
+  // Until the answer shows, the page under the card could give it away: drop the selection and veil the page.
+  const asking = !!card && !session?.revealed;
+  useEffect(() => {
+    if (!asking) return;
+    window.getSelection()?.removeAllRanges();
+    document.documentElement.dataset.recall = "";
+    return () => { delete document.documentElement.dataset.recall; };
+  }, [asking]);
+
   async function run(operation: () => void | Promise<void>) {
     if (locked.current) return;
     locked.current = true;
@@ -111,7 +122,10 @@ export default function Flashcards({ id, content, panel, close }: {
 
   async function review() {
     const items = await store(id, { action: "list", scope: "vault", types: ["card", "answer"] });
-    setSession({ queue: dueCards(items, Date.now()), revealed: false, rated: 0 });
+    const schedules = cardSchedules(items);
+    // The test takes the stage: a Repaso popover must not sit over it.
+    window.dispatchEvent(new Event("omarkie:test-me"));
+    setSession({ queue: dueCards(items, Date.now(), schedules), revealed: false, rated: 0, schedules });
   }
 
   async function rate(rating: RecallRating) {
@@ -119,7 +133,9 @@ export default function Flashcards({ id, content, panel, close }: {
     await store(id, { action: "put", owner: card.document, item: { type: "answer", id: crypto.randomUUID(), cardId: card.id, rating } });
     const remaining = session.queue.slice(1);
     if (rating < 4) remaining.push(card);
-    setSession({ queue: remaining, revealed: false, rated: session.rated + 1 });
+    const key = cardKey(card.document, card.id), schedule = scheduleReview(session.schedules.get(key), rating, new Date().toISOString());
+    const schedules = new Map(session.schedules).set(key, schedule);
+    setSession({ queue: remaining, revealed: false, rated: session.rated + 1, schedules, next: schedule.dueAt });
   }
 
   const grades = [t("完全想不起来"), t("错误，看到答案才想起"), t("错误，但答案熟悉"), t("正确，但很费力"), t("正确，略有迟疑"), t("完全正确")];
@@ -142,7 +158,8 @@ export default function Flashcards({ id, content, panel, close }: {
       {loading && <p role="status">{t("正在读取卡片…")}</p>}
       {error && <p role="alert">{error}</p>}
       {session ? <>
-        <p className="dialog-note" role="status">{t("已作答：{{rated}} · 待复习：{{remaining}}", { rated: session.rated, remaining: session.queue.length })}</p>
+        <p className="dialog-note" role="status">{t("已作答：{{rated}} · 待复习：{{remaining}}", { rated: session.rated, remaining: session.queue.length })}
+          {session.next && <> · {t("Next: {{interval}}", { interval: interval(session.next) })}</>}</p>
         {card ? <>
           <article className="recall-card" aria-live="polite">
             <small>{[card.document, ...(card.anchor?.headings ?? [])].join(" › ")}</small>
@@ -163,10 +180,11 @@ export default function Flashcards({ id, content, panel, close }: {
         {drafts.length === 0 && <p role="status">{panel.imported ? t("No new cards to import from this note.") : t("没有可用的新高亮或页边笔记。")}</p>}
         {drafts.length > 0 && <p className="dialog-note">{t("检查并编辑卡片，然后保存选中的卡片。")}</p>}
         {drafts.map((draft, index) => <fieldset key={draft.id} disabled={busy}>
-          <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
+          {/* One draft needs no pick: Save or Cancel already decide it. */}
+          {drafts.length > 1 && <legend><label className="checkbox-option"><input type="checkbox" checked={draft.selected} disabled={busy} onChange={event => {
             const checked = event.target.checked;
             setDrafts(current => current!.map(item => item.id === draft.id ? { ...item, selected: checked } : item));
-          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>
+          }} />{t("卡片 {{number}}", { number: index + 1 })}</label></legend>}
           {draft.selected && <>
             <label>{t("问题")}<textarea value={draft.front} maxLength={65536} required onChange={event => {
               const front = event.target.value;

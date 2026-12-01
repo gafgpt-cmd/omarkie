@@ -11,7 +11,7 @@ import { readWork, watchWork } from "./frame-cadence.mjs";
 const shots = process.env.OMARKIE_INCREMENTAL_SHOTS;
 const excerpt = "A compass points north.", front = "A compass points […].";
 const name = "bearings.md";
-const source = ["# A book of bearings", excerpt, ...Array.from({ length: 75 }, (_, index) =>
+const source = "---\r\ntags: [compass]\r\n---\r\n" + ["# A book of bearings", excerpt, ...Array.from({ length: 75 }, (_, index) =>
   `Trail ${index + 1} begins at the observation point. Compare the map with a visible landmark before choosing a route.`)].join("\r\n\r\n") + "\r\n";
 if (shots) await mkdir(shots, { recursive: true });
 
@@ -57,14 +57,14 @@ async function journey(locale, theme, full) {
     await trigger.press("Enter");
     await expect(today).toBeFocused();
     const first = await today.inputValue();
-    assert.ok(first.startsWith(`# A book of bearings\n\n${excerpt}`));
+    assert.ok(first.startsWith(`A book of bearings\n\n${excerpt}`) && !/tags|#/u.test(first), first.slice(0, 80));
     assert.ok(first.length < source.length / 2 && first.length <= 2400);
     await snap("today");
     const highlighted = () => today.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd));
     await today.press("Home");
     if (full) {
       await today.press("Shift+ArrowDown");
-      await expect.poll(highlighted).toBe(`# A book of bearings\n\n${excerpt}`);
+      await expect.poll(highlighted).toBe(`A book of bearings\n\n${excerpt}`);
       await today.press("Home");
     }
     await today.press("ArrowDown");

@@ -85,12 +85,12 @@ export function anchorOf(block: GlassBlock): GlassAnchor {
 }
 
 // Creation point → the paragraph it lands on: inside the block, else the nearest one vertically.
-export function nearestBlock(blocks: readonly GlassBlock[], point: { x: number; y: number }): GlassBlock | undefined {
+export function nearestBlock(blocks: readonly GlassBlock[], point: { x: number; y: number }, shiftOf?: (block: GlassBlock) => { dx: number; dy: number } | undefined): GlassBlock | undefined {
   let inside: GlassBlock | undefined, nearest: GlassBlock | undefined, distance = Infinity;
   for (const block of blocks) {
     const element = block.element;
     if (!element) continue;
-    const rect = element.getBoundingClientRect();
+    const raw = element.getBoundingClientRect(), shift = shiftOf?.(block), rect = shift ? new DOMRect(raw.x + shift.dx, raw.y + shift.dy, raw.width, raw.height) : raw;
     if (point.y >= rect.top && point.y <= rect.bottom && point.x >= rect.left && point.x <= rect.right) inside = block;
     const gap = point.y < rect.top ? rect.top - point.y : point.y > rect.bottom ? point.y - rect.bottom : 0;
     if (gap < distance) { nearest = block; distance = gap; }
