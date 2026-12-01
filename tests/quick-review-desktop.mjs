@@ -28,6 +28,11 @@ async function memoryFold(language) {
     await openFold(page, t);
     await slider(page, t).press("5");
     const memory = fold(page, t).getByRole("button", exact(t("Memory fold")));
+    const actions = fold(page, t).locator(".fold-actions-toggle");
+    if (await actions.count()) {
+      await actions.press("Enter");
+      await expect(memory).toBeVisible();
+    }
     await memory.press("Enter");
     const dialog = page.locator("dialog.fold-recall");
     const toggle = dialog.getByRole("button", exact(t("Quick review")));
@@ -78,7 +83,7 @@ async function memoryFold(language) {
     await expect(dialog.locator("[data-grade]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(memory).toBeFocused();
+    await expect((await actions.count()) ? actions : memory).toBeFocused();
     assert.equal(await readFile(path.join(folder, "Lock.md"), "utf8"), source);
     assert.deepEqual(errors, []);
   } finally { await app.close(); }
