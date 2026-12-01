@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { _electron as electron, expect } from "playwright/test";
 import { estudioElements } from "../shared/fold-estudio.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
@@ -26,7 +27,7 @@ const gate = (holds, message) => { if (!holds) { problems.push(message); console
 async function section(name, run) {
   const started = Date.now();
   try { await run(); } catch (error) {
-    const text = String(error?.message ?? error).replace(/\u001b\[\d+m/g, "").split("\n").filter(Boolean).slice(0, 8).join(" / ");
+    const text = stripVTControlCharacters(String(error?.message ?? error)).split("\n").filter(Boolean).slice(0, 8).join(" / ");
     gate(false, `${name}: section stopped: ${text}`);
   }
   report(name, "section", { wall: `${((Date.now() - started) / 1000).toFixed(1)}s` });
@@ -47,7 +48,6 @@ const WARD = fixture("01-adhf-ward-guide", "ward.md"), CRISIS = fixture("03-hipe
 const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]];
 const norm = text => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 const wordsOf = text => text.split(/\s+/).map(norm).filter(Boolean);
-const squash = text => text.replace(/\s+/g, " ").trim();
 const containsRun = (haystack, needle) => haystack.some((_, at) => needle.every((word, k) => haystack[at + k] === word));
 const sentencesOf = line => (line.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? []).map(sentence => sentence.trim());
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

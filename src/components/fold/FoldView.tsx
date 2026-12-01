@@ -626,7 +626,6 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     // The engine takes a new stop after this render, and that clears the line's own override.
     const stop = STOPS[view.stop === index ? view.stopOf(peek.unit) : index];
     return { answer: foldLineAnswer(ladder, at, stop), shown: entry.stops[stop] ?? "" };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [peek, index, ladder]);
   function pick(next: number) {
     if (short && !edition) {

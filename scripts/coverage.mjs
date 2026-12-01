@@ -148,7 +148,7 @@ async function collect(artifacts) {
   let baseline;
   try { baseline = await json(baselineFile); } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    throw new Error(`No observed baseline committed. Bootstrap only from this successful run: node scripts/coverage.mjs --update-baseline --from ${JSON.stringify(directory)}`);
+    throw new Error(`No observed baseline committed. Bootstrap only from this successful run: node scripts/coverage.mjs --update-baseline --from ${JSON.stringify(directory)}`, { cause: error });
   }
   ratchet(actual.measurement, baseline);
   console.log("Coverage ratchet passed");

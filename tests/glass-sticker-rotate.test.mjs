@@ -32,7 +32,6 @@ async function mount(element) {
   await act(async () => root.render(element));
   return { root, render: next => act(async () => root.render(next)), unmount: () => act(async () => root.unmount()) };
 }
-const settle = async () => { for (let turn = 0; turn < 4; turn += 1) await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); }); };
 
 // The paper is 72 px square at (100, 100): its centre is (136, 136) and the handle sits straight above it.
 const centre = { x: 136, y: 136 }, grab = { x: 136, y: 80 };

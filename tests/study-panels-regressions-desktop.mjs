@@ -290,7 +290,6 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
 });
 
 test("GS20 first board card fits at natural size", async () => {
-    const board = page.getByRole("button", { name: "Canvas board", exact: true });
     const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     // GS-20: the first Text card on an empty board fits at 100%, not 400%.
     await page.getByRole("button", { name: t("显示"), exact: true }).click();

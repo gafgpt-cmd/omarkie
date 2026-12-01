@@ -1049,7 +1049,7 @@ test("recall-date", async ({}, info) => {
     const glyph = await recall.locator(".fold-recall-grade").evaluate(node => {
       const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
       let text;
-      while ((text = walker.nextNode()) && !/[✓◐✗]/u.test(text.textContent)) {}
+      while ((text = walker.nextNode()) && !/[✓◐✗]/u.test(text.textContent)) { /* skip text without a grade glyph */ }
       if (!text) throw new Error("Visible recall feedback has no actual grade glyph");
       return { symbol: parseFloat(getComputedStyle(text.parentElement).fontSize), text: parseFloat(getComputedStyle(node).fontSize) };
     });

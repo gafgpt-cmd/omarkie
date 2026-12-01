@@ -127,7 +127,7 @@ export class MarkdownDocument {
     this.closeGroup();
     // The tree and the change listeners already followed each composition edit; the replay only records the one undo step.
     this.replaying = true;
-    let changed = false;
+    let changed;
     try { changed = after.rawSource === null ? this.replace(0,this.text.length,after.text,"composition",after.selection) : this.replaceSource(after.rawSource,"composition",after.selection); }
     finally { this.replaying = false; }
     this.closeGroup(); return changed;

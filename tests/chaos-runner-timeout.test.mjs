@@ -26,7 +26,7 @@ function chaos(t, rows, args = regressions) {
     { cwd: root, encoding: "utf8", timeout: 5_000 });
   if (run.stderr) process.stderr.write(run.stderr);
   let summary = null;
-  try { summary = JSON.parse(readFileSync(json, "utf8")); } catch {}
+  try { summary = JSON.parse(readFileSync(json, "utf8")); } catch { /* no summary written: asserted below */ }
   return { run, summary };
 }
 
