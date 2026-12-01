@@ -821,7 +821,16 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} documentId={id}
-      start={exploded ?? undefined} onClose={closeExplode} /></Suspense>, writingArea)}
+      start={exploded ?? undefined}
+      onAskPiece={tutor ? (text, line) => {
+        const current = editor()?.readingContext();
+        const blocks = current ? readingBlocks(current) : [];
+        const block = blocks.find(b => b.line === line) ?? blocks.findLast(b => b.line <= line) ?? blocks[0];
+        const target: ReadingTarget = block ? { ...block, quote: text.trim().slice(0, 240) } : { block: text, headings: [], line, quote: text.trim().slice(0, 240) };
+        setExploded(undefined);
+        tutorAt(target, "answer");
+      } : undefined}
+      onClose={closeExplode} /></Suspense>, writingArea)}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
