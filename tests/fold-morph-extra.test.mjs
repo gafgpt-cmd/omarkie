@@ -372,6 +372,27 @@ test("units the observer reports far away lay out a frame later, nearest first; 
   assert.equal(has(unit.root, "fold-near"), false);
 });
 
+test("a whole-page stop change flips far units' words in short tasks after it; a unit arriving shows its words first", async () => {
+  const tick = () => new Promise(resolve => setTimeout(resolve));
+  const view = engineOf(page(40)), { engine } = view;
+  near(view, engine.units.slice(0, 10));
+  const close = engine.units[5], middle = engine.units[30], far = engine.units[40];
+  engine.switchTo(1);
+  assert.equal(has(token(close, "p5w2"), "fold-off"), true);
+  assert.equal(has(far.root, "fold-off"), false);
+  assert.equal(has(token(far, "p40w2"), "fold-off"), false);
+  near(view, [middle]);
+  flush();
+  assert.equal(has(token(middle, "p30w2"), "fold-off"), true);
+  for (let round = 0; round < 50 && !has(token(far, "p40w2"), "fold-off"); round++) await tick();
+  assert.deepEqual(named(far, "fold-off").length, named(close, "fold-off").length);
+  // Disposed before its catch-up ran, the engine flips nothing more.
+  engine.switchTo(0);
+  engine.dispose();
+  await tick();
+  assert.equal(has(token(far, "p40w2"), "fold-off"), true);
+});
+
 test("Corte marks the words the current stop drops while the page lays out at Full", () => {
   const view = engineOf(page()), { engine, container } = view;
   engine.jump(1);
