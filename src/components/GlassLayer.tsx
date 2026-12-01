@@ -1151,7 +1151,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!current && plainTile(next)) return;
     setTiles(list => current ? list.map(tile => tile.id === current.id ? next : tile) : [...list, next]);
     // Storage refuses a set that names the kind: a magnet keeps the kind it was born with.
-    const { kind: _kind, ...shapeFields } = tileFields(next);
+    const shapeFields = Object.fromEntries(Object.entries(tileFields(next)).filter(([key]) => key !== "kind"));
     void send(current ? { action: "set", magnet: current.id, fields: shapeFields } : { action: "add", magnet: next.id, fields: tileFields(next) });
   }, [send]);
 
@@ -1494,7 +1494,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
     const block = blocks.current.find(item => item.line === tile.line), at = block?.element?.getBoundingClientRect();
     if (!block || !at) return;
-    const rtl = rtlNow(), shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
+    const rtl = getComputedStyle(root).direction === "rtl", shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
     const stickie: StickyNote = {
       id: newStickyId(), text: text.slice(0, 4_000), color: stickyColors[0], anchor: anchorOf(block),
       x: Math.round(rtl ? at.right + shift.dx - point.x : point.x - at.left - shift.dx), y: Math.round(point.y - at.top - shift.dy),
@@ -1504,7 +1504,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setSelected(stickie.id);
     setNotice("Stuck to the tile.");
     void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
-  }, [send]);
+  }, [root, send]);
 
   // G21: one recorder at a time, a pill that names the state, and audio that never leaves the vault.
   const setVoiceRun = (next: VoiceRun | undefined) => { runRef.current = next; setRun(next); };
