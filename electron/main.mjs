@@ -199,12 +199,22 @@ async function openPdf(file) {
 }
 const handshakes = new Map();
 ipcMain.on("workspace:prepared", (event, id, value) => { if (event.sender !== window?.webContents) return; handshakes.get(id)?.(value); });
-function prepareOperation(phase, change) { return new Promise((resolve, reject) => { const id = randomUUID(), timeout = setTimeout(() => { handshakes.delete(id); reject(new Error(t("文件操作等待超时。"))); }, 30000); handshakes.set(id, value => { clearTimeout(timeout); handshakes.delete(id); resolve(value); }); window.webContents.send("workspace:operation", id, phase, change); }); }
+function prepareOperation(phase, change) {
+  if (!window || window.isDestroyed()) return Promise.reject(new Error(t("文件操作已取消。")));
+  return new Promise((resolve, reject) => {
+    const id = randomUUID(), timeout = setTimeout(() => { handshakes.delete(id); reject(new Error(t("文件操作等待超时。"))); }, 30000);
+    handshakes.set(id, value => { clearTimeout(timeout); handshakes.delete(id); resolve(value); });
+    try { window.webContents.send("workspace:operation", id, phase, change); }
+    catch (error) { clearTimeout(timeout); handshakes.delete(id); reject(error); }
+  });
+}
 let operationQueue = Promise.resolve();
 async function fileOperationNow(operation) {
+  let prepared = false;
   try {
     if (operation.action === "trash") { const answer = await dialog.showMessageBox(window, { message: t("移到废纸篓？"), detail: operation.path, buttons: [t("取消"), t("移到废纸篓")], cancelId: 0 }); if (answer.response !== 1) return null; }
     if (!await prepareOperation("prepare", { removedPath: operation.action === "trash" ? operation.path : undefined })) throw new Error(t("文件操作已取消。"));
+    prepared = true;
     const execute = move => workspace.execute(operation, store, file => shell.trashItem(file), move);
     const folder = operation.action === "undo" ? workspace.undo?.folder : store.folder;
     const movedDeck = ["rename", "move", "undo", "trash"].includes(operation.action);
@@ -213,7 +223,9 @@ async function fileOperationNow(operation) {
     workspace.apply(change, store);
     if (movedDeck) markDeck();
     await prepareOperation("commit", change); return change;
-  } finally { await prepareOperation("release", {}); }
+  } finally {
+    if (prepared && window && !window.isDestroyed()) await prepareOperation("release", {}).catch(() => {});
+  }
 }
 let bibliography;
 
@@ -336,6 +348,7 @@ async function closeGlassRuntime() {
   foldRuntime = null;
   await fold?.then(host => host.close()).catch(() => {});
   glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+  await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
   await current.sync?.close().catch(() => {});
   await current.service?.close().catch(() => {});
@@ -454,20 +467,25 @@ async function bindGlassBridge(folder, root = glassRuntime.root) {
   if (state === "listening") glassRetries = 0;
 }
 let glassWatch = { folder: null, root: null, close: null };
+let glassWatchQueue = Promise.resolve();
 let voiceRuntime, voiceRuns = new Map();
-async function syncGlassWatch() {
-  const folder = store.folder;
-  if (glassWatch.folder === folder) return;
-  const close = glassWatch.close;
-  glassWatch = { folder, root: null, close: null };
-  await close?.();
-  if (!folder) return;
-  const root = await realpath(folder).catch(() => null);
-  if (!root) return;
-  const { watchGlass } = await import("./glass-state.mjs");
-  if (glassWatch.folder !== folder) return;
-  glassWatch.root = root;
-  glassWatch.close = await watchGlass(root, visible => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible }); });
+function syncGlassWatch() {
+  const run = glassWatchQueue.then(async () => {
+    const folder = store.folder;
+    if (glassWatch.folder === folder && (!folder || glassWatch.root)) return;
+    const close = glassWatch.close;
+    glassWatch = { folder, root: null, close: null };
+    await close?.();
+    if (!folder) return;
+    const root = await realpath(folder).catch(() => null);
+    if (!root) { glassWatch.folder = null; return; }
+    const { watchGlass } = await import("./glass-state.mjs");
+    if (store.folder !== folder) return;
+    glassWatch.root = root;
+    glassWatch.close = await watchGlass(root, visible => { if (glassWatch.folder === folder) window?.webContents.send("glass:event", { visible }); });
+  });
+  glassWatchQueue = run.catch(() => {});
+  return run;
 }
 function releaseBibliography() { bibliography?.close(); bibliography = undefined; }
 async function vaultBibliography(folder) {
@@ -677,6 +695,7 @@ const handlers = {
     return { shared: request.action === "read" ? await readShared(glassWatch.root, options) : await writeShared(glassWatch.root, request.shared, options) };
   },
   sharedGlass: async (_, note) => {
+    await syncGlassWatch();
     if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
     const requested = path.isAbsolute(String(note ?? "")) ? String(note) : path.join(glassWatch.root, String(note ?? ""));
     const relative = path.relative(await realpath(glassWatch.root), await realpath(requested));
@@ -685,6 +704,7 @@ const handlers = {
     return { note: relative.split(path.sep).join("/"), id: layer.record?.id ?? null, magnets: layer.magnets, readOnly: true };
   },
   glassExport: async (_, request = {}) => {
+    await syncGlassWatch();
     if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
     const mode = String(request.mode ?? "");
     if (!["page", "flat", "handout", "cheatsheet", "bundle", "fold", "slides"].includes(mode)) throw new Error(t("导出选项无效。"));
@@ -716,6 +736,7 @@ const handlers = {
     return { ...exported, note, display: exported.out };
   },
   glassImport: async () => {
+    await syncGlassWatch();
     if (!glassWatch.root) throw new Error(t("请先打开文件夹并保存文档。"));
     const result = await dialog.showOpenDialog(window, { title: t("导入玻璃导出包"), properties: ["openDirectory"] });
     if (result.canceled) return null;
@@ -1117,7 +1138,7 @@ app
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     let quitAfterGlass = false;
     app.on("before-quit", event => {
-      if (!glassRuntime.service) return;
+      if (!glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
       if (quitAfterGlass) return;
       quitAfterGlass = true;
