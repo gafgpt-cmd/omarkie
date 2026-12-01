@@ -371,6 +371,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
     return offsetIn(block, { x: point.x - shift.dx, y: point.y - shift.dy }, rtl);
   };
+  const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
@@ -1323,7 +1324,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const surface = layer.current;
     if (!surface || !latest.current.note) return;
     if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     if (!block) return;
     // A click drops the note exactly under the pointer; the eight-pixel grid is for drags.
     const rtl = rtlNow(), at = block.element?.getBoundingClientRect(), shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
@@ -1369,7 +1370,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const beginVoice = async (mode: VoiceRun["mode"], point: { x: number; y: number }) => {
     if (runRef.current || !latest.current.note) return;
     if (!voice.configured) { setNotice("Set OMARKIE_STT to use voice."); return; }
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     if (!block) { setNotice("Click a paragraph to record there."); return; }
     if (mode === "memo" && lockedLayer("image")) { setNotice("Media layer is locked."); return; }
     if (mode === "dictation" && lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
@@ -1489,7 +1490,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const createSheet = useCallback((kind: "clip" | "extra-page", point: { x: number; y: number }) => {
     if (!latest.current.note) { setNotice("Save this note first."); return; }
     if (lockedLayer(kind)) { setNotice("Notes & stickers layer is locked."); return; }
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     if (!block) return;
     const offset = offsetOf(block, point);
     const id = newClipId();
@@ -1561,7 +1562,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (lockedLayer("cutout")) { setNotice("Media layer is locked."); return; }
     if (box.width < cutoutDefaults.minCropPx || box.height < cutoutDefaults.minCropPx) { setNotice("Cut at least 10 px."); return; }
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     if (!block?.element) { setNotice("Cut over a paragraph or a picture."); return; }
     const elementBox = block.element.getBoundingClientRect();
     const region = regionOf({ x: elementBox.left, y: elementBox.top, width: elementBox.width, height: elementBox.height }, box);
@@ -1817,7 +1818,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!latest.current.note) { setNotice("Save this note first."); return; }
     for (const file of files) {
       if (file.size > imageDefaults.maxBytes) { setNotice(`${file.name} is larger than ${Math.round(imageDefaults.maxBytes / 1024 / 1024)} MB.`); continue; }
-      const block = nearestBlock(blocks.current, point) ?? blocks.current[0];
+      const block = nearestAt(point) ?? blocks.current[0];
       if (!block) { setNotice("Put the picture on a paragraph."); continue; }
       const tileAt = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 }, box = block.element ? (r => new DOMRect(r.x + tileAt.dx, r.y + tileAt.dy, r.width, r.height))(block.element.getBoundingClientRect()) : undefined;
       const width = Math.round(Math.max(180, Math.min(360, (box?.width ?? 640) / 2)));
@@ -1911,7 +1912,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   const imageDrop = useCallback((image: GlassImage, drop: { dx: number; dy: number; clientX: number; clientY: number }) => {
     if (image.wrap === "left" || image.wrap === "right") {
-      const block = nearestBlock(blocks.current, { x: drop.clientX, y: drop.clientY });
+      const block = nearestAt({ x: drop.clientX, y: drop.clientY });
       if (!block) return;
       patchImage(image.id, { anchor: anchorOf(block), x: 0, y: 0 }, true);
       return;
@@ -1939,7 +1940,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // A sticker lands on the Notes & stickers layer: built-in sheet art or one custom image.
   const placeSticker = useCallback((point: { x: number; y: number }) => {
     if (!latest.current.note) return;
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     if (!block) return;
     const offset = offsetOf(block, point);
     const mark = stickerAt(block, offset);
@@ -2165,7 +2166,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     }
     if (result.kind === "circle") {
       const center = centroid(points);
-      const block = nearestBlock(blocks.current, center);
+      const block = nearestAt(center);
       const id = block?.element?.dataset.cid;
       const quote = enclosedText(points);
       // A circle around nothing keeps its ink: a stray loop must not open an empty bubble.
@@ -2196,7 +2197,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!surface) return;
     const frame = surface.getBoundingClientRect();
     const at = point ?? { x: frame.left + Math.min(frame.width / 2, 320), y: frame.top + 160 };
-    const block = nearestBlock(blocks.current, at);
+    const block = nearestAt(at);
     const id = block?.element?.dataset.cid;
     if (!block || !id) { setNotice("Point at the page, then Alt+? or Ask here."); return; }
     window.dispatchEvent(new CustomEvent("omarkie:comment-request", { detail: { id, line: block.line } }));
@@ -2247,7 +2248,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const text = reply && "value" in reply ? reply.value?.text : undefined;
       if (!text) throw new Error("The OCR hook found no text in that ink.");
       const point = { x: pick.rect.x + pick.rect.width / 2, y: pick.rect.y + pick.rect.height / 2 };
-      const block = nearestBlock(blocks.current, point) ?? blocks.current[0];
+      const block = nearestAt(point) ?? blocks.current[0];
       if (!block) return;
       const offset = offsetOf(block, point);
       const note: StickyNote = { id: newStickyId(), text, color: stickyColors[0], anchor: anchorOf(block),
@@ -2580,7 +2581,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         const view = editor()?.view();
         const line = view ? view.state.doc.lineAt(view.state.selection.main.head).number : -1;
         const block = blocks.current.find(item => item.line === line && item.element)
-          ?? nearestBlock(blocks.current, { x: scroller.getBoundingClientRect().left + 120, y: scroller.getBoundingClientRect().top + 120 });
+          ?? nearestAt({ x: scroller.getBoundingClientRect().left + 120, y: scroller.getBoundingClientRect().top + 120 });
         const rect = block?.element?.getBoundingClientRect();
         if (rect) createSheet("clip", { x: rect.left + rect.width / 2, y: rect.top + Math.min(rect.height / 2, 24) });
         return;
@@ -2757,7 +2758,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const view = editor()?.view();
     const line = view ? view.state.doc.lineAt(view.state.selection.main.head).number : -1;
     const block = blocks.current.find(item => item.line === line && item.element)
-      ?? nearestBlock(blocks.current, { x: surface.left + 160, y: surface.top + 140 });
+      ?? nearestAt({ x: surface.left + 160, y: surface.top + 140 });
     const rect = block?.element?.getBoundingClientRect();
     return rect ? { x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + 4 } : { x: surface.left + 160, y: surface.top + 140 };
   };
@@ -2819,7 +2820,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!latest.current.note) { setNotice("Save this note first."); return; }
     if (lockedLayer("board")) { setNotice("The Media layer is locked."); return; }
     const point = cardPoint();
-    const block = nearestBlock(blocks.current, point);
+    const block = nearestAt(point);
     const id = `b${crypto.randomUUID().replaceAll("-", "").slice(0, 10)}`;
     const request: Record<string, unknown> = { action: "board", mode: "add", magnet: id, name: "Board" };
     if (block) {
