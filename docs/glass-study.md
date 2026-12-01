@@ -92,6 +92,7 @@ omarkie-axi exam off --note review.md
 
 - `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.
 - `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.
+- `shared/deck-magnet.mjs`, `shared/deck-queue.mjs`: study-card twins and one-time SM-2 migration into `study.jsonl`. Pure.
 - `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.
 - `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.
 - `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.
@@ -99,6 +100,7 @@ omarkie-axi exam off --note review.md
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
+- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.
 - `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.
 - `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.
 - `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.
@@ -106,7 +108,7 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs
+node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs
 node tests/glass-study-desktop.mjs
 node tests/leech-rescue-desktop.mjs
 node tests/anki-desktop.mjs

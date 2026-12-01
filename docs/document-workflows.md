@@ -209,7 +209,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - One review queue: study cards join the FSRS queue that Repaso, the cockpit and Estudio cards use. Same due counts everywhere.
 - **Test me** starts that queue: due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Grade `1`–`4` (Again, Hard, Good, Easy); the status line shows when that card returns. A Repaso popover closes when Test me starts.
 - **Again** repeats the card in the session.
-- Cards stay in `.omarkie/store.jsonl`; grades go to the FSRS study journal. Source Markdown stays untouched.
+- Cards stay in `.omarkie/store.jsonl`; grades go to the FSRS study journal (on hosts without Glass, such as macOS, **Test me** falls back to SM-2 in `.omarkie/store.jsonl`). Source Markdown stays untouched.
 - Old 0–5 ratings migrate once, kept with their dates: 0–2 Again, 3 Hard, 4 Good, 5 Easy. Safe to rerun; nothing is written twice.
 - To save a Markdown copy, see [Learning mode](#learning-mode).
 - [Obsidian Spaced Repetition](https://stephenmwangi.com/obsidian-spaced-repetition/flashcards/reviewing/) (MIT): review UI ideas only; no code copied.
