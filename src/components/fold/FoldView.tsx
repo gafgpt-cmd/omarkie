@@ -37,11 +37,14 @@ import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } f
 import { FoldEngine, sameLadder, type FoldUnitView, type WordUnit } from "./morph";
 import { READ_DWELL, usePersonal } from "./personal";
 import { PreFoldStrip } from "./PreFoldStrip";
+import { readGlassTiles } from "../../glass/tile-model";
+import { tileRiders } from "./tiles";
 import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rails";
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
 import { STOPS, snapStop, stepStop, stopLabel, type FoldStart, type FoldStop } from "./stops";
 import { useEstudio } from "./useEstudio";
 import "./fold.css";
+import "./fold-tiles.css";
 
 const WHEEL_STEP = 60;
 // Sections count as opened when their author words rest on screen at Key or wider.
@@ -147,6 +150,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const section = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), article = useRef<HTMLElement>(null), engine = useRef<FoldEngine | null>(null);
   const rails = useRef<FoldRails | null>(null), [, setPainted] = useState(0), [ticks, setTicks] = useState<{ shown: number; total: number }[]>();
   const [hint, setHint] = useState(true), [stripOpen, setStripOpen] = useState(false);
+  // Glass tiles ride Fold as panes on every unit; the setting is the Glass toggle, read once per open.
+  const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
   const recallButton = useRef<HTMLButtonElement>(null);
   const [patient, setPatient] = useState(false), patientButton = useRef<HTMLButtonElement>(null);
@@ -210,7 +215,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const glass = new FoldRails(view, root, ladder, () => setPainted(count => count + 1));
     glass.setHints(latest.current.hints);
     glass.setMarks(latest.current.shown);
-    engine.current = view; rails.current = glass; view.riders = glass;
+    engine.current = view; rails.current = glass; view.riders = tiles ? tileRiders(glass, () => view.units) : glass;
     setTicks(glass.ticks());
     view.jump(latest.current.index);
     const { line, y, focus } = latest.current.start;
@@ -234,7 +239,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
       setPeek(null); setLens(null); setCut(false); setPicking(null); setDeck(null); setGrip(null); setMenu(null);
     };
-  }, [ladder, id, strip]);
+  }, [ladder, id, strip, tiles]);
   useEffect(() => {
     const view = engine.current, glass = rails.current;
     if (view && glass && glass.setHints(hints)) view.reflow(() => glass.paint());
@@ -884,7 +889,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const orphans = rails.current?.projection?.orphans ?? [], checks = shown.filter(mark => mark.check), trayCount = orphans.length + checks.length;
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
   const listenLabel = speaking ? t("停止朗读") : t("Listen to Key");
-  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined}
+  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined} data-tiles={tiles ? "on" : undefined}
     style={cut ? { "--cut-at": `${cutValue}%` } as React.CSSProperties : undefined}
     onDragOver={event => { if (!pageTarget(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
     onDrop={event => {
@@ -892,7 +897,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       if (!source) return;
       event.preventDefault(); event.stopPropagation();
       dragEnd();
-      if (page) void send(source, page);
+      // With tiles on, a line dropped on another unit's tile pins its card to that tile.
+      const tile = tiles ? engine.current?.unitOf(event.target as Element) : undefined;
+      if (page) void send(source, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page);
       else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
     }}
     onCopy={event => {
