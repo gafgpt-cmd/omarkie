@@ -7,8 +7,10 @@ import { listenBridge } from "./tutor-transport.mjs";
 
 const { readingAnchor } = readingCore(digest);
 const ttl = 60 * 60 * 1000;
+// Curtain verbs whose reply is prose about the passage; a quiz, a verdict or an edit cites nothing.
+const cited = new Set(["answer", "simplify", "explain", "exam", "glossary"]);
 
-export function tutorSessions(store) {
+export function tutorSessions(store, cite) {
   const vaults = new Map(), bindings = new Map();
   let tail = Promise.resolve();
   function serialize(run) {
@@ -57,7 +59,14 @@ export function tutorSessions(store) {
         try { vault.close = listenBridge(root, broker); await vault.close; }
         catch (error) { vault.close = undefined; throw error; }
       }
-      const result = broker.submit(window.id, request);
+      let sources;
+      if (cited.has(request.verb) && request.origin !== "bubble") {
+        const headings = Array.isArray(request.target?.headings) ? request.target.headings.slice(0, 6) : [];
+        const query = [request.question, ...headings].map(value => String(value ?? "").slice(0, 1000)).join("\n");
+        sources = (await cite(root, query).catch(() => undefined))?.map((source, index) => ({ id: `S${index + 1}`, ...source }));
+        if (!current() || window.isDestroyed()) throw new Error("Open a saved Markdown note in this vault.");
+      }
+      const result = broker.submit(window.id, request, sources);
       if (result.error) throw new Error(result.error);
       return result;
     });

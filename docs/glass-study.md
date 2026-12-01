@@ -72,6 +72,7 @@ Preview grades write nothing, so a mock exam never moves a due date. **Quiz only
 - **Ask AI to grade** sends the cue, source and response to the Tutor only when requested. It never changes the local result.
 - **Make card → Accept** adds a source-linked FSRS card due now. Practice does not change any schedule.
 - **Teach-back** (switch inside Memory fold): explain the hidden Key in your own words, typed or dictated. A local word and detail check marks each Key phrase matched, not matched or needing review, with missing details; paraphrases may not match. No model, no note writes.
+- **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.
 
 ## Commands
 

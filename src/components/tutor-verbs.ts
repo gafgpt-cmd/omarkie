@@ -1,7 +1,8 @@
 import type { ReadingTarget } from "../../shared/reading-store.ts";
+import type { TutorSource } from "../types";
 export type TutorVerb = "answer" | "propose" | "simplify" | "check" | "explain" | "quiz" | "grade" | "exam" | "glossary";
 export type TutorDraft = { anchor: ReadingTarget; verb: TutorVerb; text?: string; parent?: string; context?: { before?: string; after?: string } };
-export type TutorReply = TutorDraft & { question: string; body: string; id: string; replacement?: string; confidence?: 1 | 2 | 3 };
+export type TutorReply = TutorDraft & { question: string; body: string; id: string; replacement?: string; confidence?: 1 | 2 | 3; sources?: TutorSource[] };
 export const tutorLabels = {
   answer: "Answer", propose: "Propose edit", simplify: "Simplify", check: "Check correction", explain: "Explain back",
   quiz: "Quiz me", grade: "Check my answer", exam: "Exam points", glossary: "Glossary",

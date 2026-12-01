@@ -38,7 +38,7 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       if (event.type === "expired") { setProblem(t("Tutor request expired.")); settle(undefined); return; }
       void (async () => {
         try {
-          const result = tutorReply(ask.draft, ask.question, event.text);
+          const result = { ...tutorReply(ask.draft, ask.question, event.text), ...(event.sources ? { sources: event.sources } : {}) };
           // A swap rewrite is consumed by its own panel; it must not also become a study answer.
           if (!ask.quiet) await onReply(result);
           if (lease.current === active && !ask.quiet && ask.surface === "curtain" && result.verb !== "propose") setReply(result);

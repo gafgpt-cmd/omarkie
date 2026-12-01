@@ -558,6 +558,11 @@ export class GlassSync {
     return { query, count: results.length, results };
   }
 
+  async cite(query) {
+    if (this.scanning) await this.firstBatch;
+    return this.requestIndex("cite", { query });
+  }
+
   async concepts(request) {
     if (this.scanning) await this.scanTask;
     return this.requestIndex("concepts", { term: request.term });

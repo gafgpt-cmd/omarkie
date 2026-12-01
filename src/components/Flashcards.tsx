@@ -7,6 +7,7 @@ import { collectReadingItems } from "../../shared/reading-collector.ts";
 import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
+import { QuickReview } from "./QuickReview";
 import { interval } from "./SrsPanel";
 import "./flashcards.css";
 
@@ -38,7 +39,7 @@ export default function Flashcards({ id, content, panel, close }: {
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(null), [quick, setQuick] = useState(false);
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null);
   const region = useRef<HTMLElement>(null);
   const selected = drafts?.filter(draft => draft.selected) || [];
@@ -180,9 +181,12 @@ export default function Flashcards({ id, content, panel, close }: {
           <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button></div>
       </form> : !loading && entries && <>
         <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: cards.length, limit: cardsPerNote })}</p>
-        {cards.length > 0 && <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>}
+        {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
+          items={cards.map(item => ({ id: item.id, question: item.front, answer: item.back }))} />
+          : <ul className="flashcard-list">{cards.map(item => <li key={item.id}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
         {cards.length >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         <div className="dialog-actions">
+          <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
           <button type="button" disabled={busy || cards.length >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
           <button type="button" className="primary-button" disabled={busy} onClick={() => void run(review)}>{t("考考我")}</button>
         </div>

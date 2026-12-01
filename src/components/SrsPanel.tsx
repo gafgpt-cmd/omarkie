@@ -8,6 +8,7 @@ import { QuestionSpeech } from "./QuestionSpeech";
 import { readingClipId } from "../../shared/incremental-reading.mjs";
 import { needsRescue } from "../../shared/leech-rescue.mjs";
 import LeechRescue from "./LeechRescue";
+import { QuickReview } from "./QuickReview";
 import "./study-review.css";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
@@ -81,8 +82,22 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   }, [inline, close]);
   const cardStart = useRef(performance.now());
   const locked = useRef(false);
-  const latest = useRef({ card, revealed, index, busy, close, notes, rescuing });
-  latest.current = { card, revealed, index, busy, close, notes, rescuing };
+  const [quick, setQuick] = useState(false), quickAt = useRef(0);
+  const sheet = useMemo(() => quick ? due.due.filter(entry => entry.dueIn <= 0).map(entry => ({
+    id: entry.id, meta: entry.note, question: <CardText card={entry} text={entry.front} />,
+    answer: entry.back ? <CardText card={entry} text={entry.back} /> : t("No answer stored."),
+  })) : [], [quick, due.due]);
+  const latest = useRef({ card, revealed, index, busy, close, notes, rescuing, quick });
+  latest.current = { card, revealed, index, busy, close, notes, rescuing, quick };
+  // Fast reading pauses the session clock and the card's answer time.
+  function toggleQuick() {
+    if (!quick) quickAt.current = performance.now();
+    else {
+      const paused = performance.now() - quickAt.current;
+      sessionStart.current += paused; cardStart.current += paused;
+    }
+    setQuick(!quick);
+  }
 
   useEffect(() => {
     let live = true;
@@ -110,10 +125,10 @@ export default function SrsPanel({ close, openSource, notes, start }: {
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
   useEffect(() => {
-    if (loading || !card) return;
+    if (loading || !card || quick) return;
     const timer = setInterval(() => setElapsed(performance.now() - sessionStart.current), 1000);
     return () => clearInterval(timer);
-  }, [loading, card]);
+  }, [loading, card, quick]);
   useLayoutEffect(() => { if (inline) panel.current?.focus(); }, [inline]);
 
   const grade = useCallback(async (value: SrsGrade) => {
@@ -172,9 +187,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       const current = latest.current;
       if (current.rescuing) return;
       if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
-      if (!current.card || current.busy) return;
+      if (!current.card || current.busy || current.quick) return;
       if (event.key === " " || event.key === "Enter") {
-        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue], [data-anki]")) return;
+        if (target?.closest(inline ? "button" : "[data-srs-source], [data-srs-next], [data-srs-close], [data-question-speech], [data-srs-rescue], [data-anki], [data-srs-quick]")) return;
         event.preventDefault();
         if (!current.revealed) setRevealed(true);
         else void grade("good");
@@ -194,10 +209,12 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   if (rescuing && card) return <LeechRescue id={card.id} close={() => { setRescuing(false); setRevealed(false); void refresh(); }} />;
   const body = <aside className="srs-panel" ref={panel} tabIndex={inline ? -1 : undefined} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
-      <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
-      <span className="srs-source">{card ? card.note : t("Study queue")}</span>
+      <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
+      <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>
+      <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button>
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
+    {quick ? <QuickReview label={t("Quick review")} items={sheet} note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No cards due")} /> : <>
     <label className="srs-budget">{t("Minutes today")}
       <input data-srs-budget type="number" min="1" max="240" step="1" value={minutes} disabled={index > 0 || busy}
         onChange={event => {
@@ -237,6 +254,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
       <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
     </div>}
+    </>}
     {!inline && <div className="srs-actions srs-anki">
       <button type="button" data-anki="import" disabled={busy} onClick={() => void anki("import")}>{t("Import from Anki…")}</button>
       <button type="button" data-anki="export" disabled={busy} onClick={() => void anki("export")}>{t("Export to Anki…")}</button>
