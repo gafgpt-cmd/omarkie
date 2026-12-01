@@ -128,7 +128,8 @@ module.exports = function readingCore(digest, translate = message => message) {
       }
       case "mark": {
         const start = number(item.start, 0, 262_143), end = number(item.end, start + 1, 262_144);
-        return { ...base, sheet: identifier(item.sheet), anchor: target(item.anchor), start, end, colour: colour(item.colour), deleted: boolean(item.deleted ?? false) };
+        const front = item.front === undefined ? undefined : text(item.front);
+        return { ...base, sheet: identifier(item.sheet), anchor: target(item.anchor), start, end, colour: colour(item.colour), deleted: boolean(item.deleted ?? false), ...(front === undefined ? {} : { front }) };
       }
       case "ink": return { ...base, sheet: identifier(item.sheet), anchor: target(item.anchor), from: text(item.from), to: item.to === "" ? "" : text(item.to), deleted: boolean(item.deleted ?? false) };
       case "confidence": return { ...base, anchor: target(item.anchor), level: number(item.level, 0, 3) };
