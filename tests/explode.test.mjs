@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { artefactFrom, clampViewport, explodeSizes, frameFocus, frameFor, layoutExplode, minZoom, nextSideMode, pagesFor, partKind, sideFor, stepFocus, zoomFocus } from "../src/components/explode/explode-model.ts";
+
+const view = { w: 1200, h: 800 };
+const parts = [
+  { line: 1, kind: "heading", source: "# Block" },
+  { line: 3, kind: "text", source: "Interscalene block spares the ulnar nerve." },
+  { line: 5, kind: "image", source: "![plexus](plexus.png)" },
+  { line: 7, kind: "heading", source: "## Risks" },
+  { line: 9, kind: "callout", source: "> [!warning] Phrenic palsy" },
+  { line: 11, kind: "table", source: "| a | b |\n|---|---|\n| 1 | 2 |" },
+];
+const artefacts = [
+  { id: "h1", line: 3, kind: "highlight", text: "ulnar" },
+  { id: "c1", line: 3, kind: "card", text: "Which nerve is spared?" },
+  { id: "c2", line: 4, kind: "card", text: "Second card" },
+  { id: "n1", line: 9, kind: "note", text: "Check SpO2" },
+];
+const layout = layoutExplode(parts, artefacts, "kind");
+const onScreen = (viewport, rect) => ({ x: rect.x * viewport.zoom + viewport.x, y: rect.y * viewport.zoom + viewport.y, w: rect.w * viewport.zoom, h: rect.h * viewport.zoom });
+const inside = (box, size) => box.x >= -0.5 && box.y >= -0.5 && box.x + box.w <= size.w + 0.5 && box.y + box.h <= size.h + 0.5;
+
+test("block kinds come from the editor node", () => {
+  assert.equal(partKind("heading_open", "# A"), "heading");
+  assert.equal(partKind("paragraph_open", "![x](a.png)"), "image");
+  assert.equal(partKind("paragraph_open", "![label](assets/a.png){width=240 float=right}"), "image");
+  assert.equal(partKind("paragraph_open", "![a \\[b\\]](a.png){width=200}"), "image");
+  assert.equal(partKind("paragraph_open", "![[diagram.png]]"), "image");
+  assert.equal(partKind("paragraph_open", "![[diagram.webp#center|300]]{float=left}"), "image");
+  assert.equal(partKind("paragraph_open", "![[Note]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[Note#Section.png]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[file.base]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[lecture.m4a]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[clip.mp4]]"), "text");
+  assert.equal(partKind("paragraph_open", "![x](a.png){not-an-attr}"), "text");
+  assert.equal(partKind("paragraph_open", "![x](a.png){width=200} extra"), "text");
+  assert.equal(partKind("paragraph_open", "Text ![x](a.png) more"), "text");
+  assert.equal(partKind("blockquote_open", "> [!warning] Red flag"), "callout");
+  assert.equal(partKind("blockquote_open", "> quote"), "text");
+  assert.equal(partKind("table_open", "|a|"), "table");
+  assert.equal(partKind("frontmatter", "---\na: 1\n---"), undefined);
+  assert.equal(partKind("paragraph_open", "   "), undefined);
+});
+
+test("Fold marks become artefacts; unplaced marks stay in their tray", () => {
+  assert.deepEqual(artefactFrom({ id: "h", kind: "highlight", line: 3, quote: "ulnar", colour: "amber" }), { id: "h", line: 3, kind: "highlight", text: "ulnar", colour: "amber" });
+  assert.equal(artefactFrom({ id: "i", kind: "ink", line: 2, ink: { color: "#f00" } }).colour, "#f00");
+  assert.equal(artefactFrom({ id: "s", kind: "sticky", line: 2, text: "x" }).kind, "note");
+  assert.equal(artefactFrom({ id: "m", kind: "magnet", type: "image", line: 2 }).kind, "drawing");
+  assert.equal(artefactFrom({ id: "q", kind: "magnet", type: "question", line: 2 }).kind, "question");
+  assert.equal(artefactFrom({ id: "o", kind: "magnet", line: null }), undefined);
+});
+
+test("artefacts dock by kind: practice right, reference left; the dial overrides", () => {
+  assert.equal(sideFor("card", "kind"), "right");
+  assert.equal(sideFor("note", "kind"), "right");
+  assert.equal(sideFor("highlight", "kind"), "left");
+  assert.equal(sideFor("clip", "kind"), "left");
+  assert.equal(sideFor("highlight", "right"), "right");
+  assert.equal(sideFor("card", "left"), "left");
+  assert.deepEqual([nextSideMode("kind"), nextSideMode("right"), nextSideMode("left")], ["right", "left", "kind"]);
+  const card = layout.artefacts.find(item => item.id === "a:c1"), mark = layout.artefacts.find(item => item.id === "a:h1");
+  assert.ok(card.x >= explodeSizes.column, "card right of the page");
+  assert.ok(mark.x + mark.w <= 0, "highlight left of the page");
+});
+
+test("the page explodes in reading order; artefacts sit at their part and never cross", () => {
+  const ys = layout.parts.map(part => part.y);
+  assert.deepEqual(ys, [...ys].sort((left, right) => left - right));
+  const text = layout.parts.find(part => part.line === 3), [first, second] = layout.artefacts.filter(item => item.side === "right");
+  assert.equal(first.y, text.y, "first card level with its block");
+  assert.ok(second.y >= first.y + first.h, "the next card stacks below, not over");
+  assert.deepEqual(layout.order.slice(0, 5), ["p:1", "p:3", "a:h1", "a:c1", "a:c2"]);
+  assert.equal(layout.sections.length, 2);
+  const risks = layout.parts.find(part => part.line === 7), image = layout.parts.find(part => part.line === 5);
+  assert.ok(risks.y - (image.y + image.h) >= explodeSizes.sectionGap, "sections pull apart wider than blocks");
+  // Measured sizes replace the estimate.
+  const measured = layoutExplode(parts, artefacts, "kind", new Map([["p:3", { w: 680, h: 300 }]]));
+  assert.equal(measured.parts.find(part => part.line === 3).h, 300);
+});
+
+test("per-kind zoom: text at reading size, a mark fills a third, a card fits, a picture fits whole", () => {
+  const text = layout.parts.find(part => part.kind === "text");
+  const read = frameFor(text, "text", view, layout.world);
+  assert.equal(read.zoom, explodeSizes.read, "body text at 16 px");
+  assert.ok(inside(onScreen(read, text), view));
+
+  const mark = layout.artefacts.find(item => item.kind === "highlight");
+  const third = frameFor(mark, "highlight", view, layout.world), box = onScreen(third, mark);
+  assert.ok(Math.abs(Math.max(box.w / view.w, box.h / view.h) - 1 / 3) < 0.01, `mark fills ${box.w / view.w} x ${box.h / view.h}`);
+
+  const card = layout.artefacts.find(item => item.kind === "card");
+  const fit = frameFor(card, "card", view, layout.world), cardBox = onScreen(fit, card);
+  assert.ok(inside(cardBox, view));
+  assert.ok(cardBox.h >= view.h * 0.69 || cardBox.w >= view.w * 0.69 || fit.zoom === explodeSizes.cardZoom, "card fills the view with a margin");
+  const sticky = layout.artefacts.find(item => item.kind === "note");
+  assert.equal(frameFor(sticky, "note", view, layout.world).zoom, frameFor({ ...sticky }, "card", view, layout.world).zoom, "a note artefact zooms like a card, not like the whole note");
+
+  const image = layout.parts.find(part => part.kind === "image");
+  const whole = frameFor(image, "image", view, layout.world), imageBox = onScreen(whole, image);
+  assert.ok(inside(imageBox, view));
+  assert.ok(Math.abs(Math.max(imageBox.w / view.w, imageBox.h / view.h) - 0.88) < 0.01);
+});
+
+test("narrow view: text fits the width instead of overflowing", () => {
+  const narrow = { w: 500, h: 800 }, text = layout.parts.find(part => part.kind === "text");
+  const read = frameFor(text, "text", narrow, layout.world);
+  assert.ok(read.zoom < 1);
+  assert.ok(inside(onScreen(read, text), narrow));
+});
+
+test("a tall block frames its top, not its middle", () => {
+  const tall = layoutExplode([{ line: 1, kind: "text", source: "x" }], [], "kind", new Map([["p:1", { w: 680, h: 4000 }]]));
+  const read = frameFor(tall.parts[0], "text", view, tall.world);
+  assert.equal(read.zoom, 1);
+  assert.equal(read.y, explodeSizes.frame - tall.parts[0].y);
+});
+
+test("a tall block reads page by page: every line reached at reading zoom, then on to the next stop", () => {
+  const tall = layoutExplode([{ line: 1, kind: "list", source: "x" }, { line: 3, kind: "text", source: "y" }], [], "kind", new Map([["p:1", { w: 680, h: 4000 }]]));
+  const block = tall.parts[0], pages = pagesFor(block, "list", view, tall.world);
+  assert.ok(pages > 1);
+  let focus = { level: "element", id: "p:1" }, covered = 0, seen = 0;
+  for (; focus.id === "p:1"; focus = stepFocus(tall, focus, 1, view), seen++) {
+    const frame = frameFor(block, "list", view, tall.world, focus.page ?? 0), box = onScreen(frame, block);
+    assert.equal(frame.zoom, 1, "every page at reading size");
+    assert.ok(box.y <= explodeSizes.frame + 0.5 && (-box.y + explodeSizes.frame) / frame.zoom <= covered + 0.5, "no gap between pages");
+    covered = (view.h - explodeSizes.frame - box.y) / frame.zoom;
+  }
+  assert.equal(seen, pages);
+  assert.ok(covered >= block.h - 0.5, "the last page shows the block's end");
+  assert.equal(focus.id, "p:3");
+  assert.deepEqual(stepFocus(tall, focus, -1, view), { level: "element", id: "p:1", page: pages - 1 }, "back lands on the last page");
+});
+
+test("a tall table keeps reading size instead of shrinking to fit", () => {
+  const tall = layoutExplode([{ line: 1, kind: "table", source: "|a|" }], [], "kind", new Map([["p:1", { w: 680, h: 1200 }]]));
+  assert.equal(frameFor(tall.parts[0], "table", view, tall.world).zoom, 1);
+  assert.ok(pagesFor(tall.parts[0], "table", view, tall.world) > 1);
+});
+
+test("fitted kinds do not spuriously paginate on shorter panes, and resized page indices clamp", () => {
+  const short = { w: 1200, h: 500 };
+  const doc = layoutExplode(
+    [{ line: 1, kind: "image", source: "![x](a.png)" }, { line: 3, kind: "table", source: "|a|" }, { line: 5, kind: "text", source: "next" }],
+    [],
+    "kind",
+    new Map([["p:1", { w: 680, h: 500 }], ["p:3", { w: 680, h: 400 }], ["p:5", { w: 680, h: 1200 }]]),
+  );
+  const img = doc.parts[0], tbl = doc.parts[1], tail = doc.parts[2];
+  assert.equal(pagesFor(img, "image", short, doc.world), 1);
+  const imgBox = onScreen(frameFor(img, "image", short, doc.world), img);
+  assert.ok(inside(imgBox, short));
+  assert.ok(Math.abs(imgBox.y + imgBox.h / 2 - short.h / 2) < 1);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:1" }, 1, short), { level: "element", id: "p:3" });
+
+  assert.equal(pagesFor(tbl, "table", short, doc.world), 1);
+  const tblBox = onScreen(frameFor(tbl, "table", short, doc.world), tbl);
+  assert.ok(inside(tblBox, short));
+  assert.ok(Math.abs(tblBox.y + tblBox.h / 2 - short.h / 2) < 1);
+
+  const compact = { w: 1200, h: 350 };
+  const section = frameFocus(layout, { level: "section", section: 0 }, compact);
+  assert.ok(inside(onScreen(section.viewport, section.rect), compact));
+  const whole = frameFocus(layout, { level: "note" }, compact);
+  assert.ok(inside(onScreen(whole.viewport, whole.rect), compact));
+
+  assert.equal(pagesFor(tail, "text", view, doc.world), 2);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:5", page: 5 }, -1, view), { level: "element", id: "p:5" });
+  const taller = { w: 1200, h: 1400 };
+  assert.equal(pagesFor(tail, "text", taller, doc.world), 1);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:5", page: 5 }, -1, taller), { level: "element", id: "p:3" });
+});
+
+test("bounded world: zoom never below the whole note, view never past an edge", () => {
+  const floor = minZoom(layout.world, view);
+  const note = frameFocus(layout, { level: "note" }, view).viewport;
+  assert.ok(note.zoom >= floor);
+  const far = clampViewport({ x: 99_999, y: -99_999, zoom: 1 }, layout.world, view);
+  assert.ok(far.x <= -layout.world.x, "not past the left edge");
+  assert.ok(far.y >= view.h - (layout.world.y + layout.world.h), "not past the bottom edge");
+});
+
+test("snap stops: arrows walk reading order, wheel climbs element → section → note and back", () => {
+  let focus = stepFocus(layout, { level: "note" }, 1, view);
+  assert.deepEqual(focus, { level: "element", id: "p:1" });
+  focus = stepFocus(layout, focus, 1, view);
+  assert.equal(focus.id, "p:3");
+  focus = stepFocus(layout, focus, 1, view);
+  assert.equal(focus.id, "a:h1");
+  assert.equal(stepFocus(layout, { level: "element", id: "p:1" }, -1, view).id, "p:1", "stops at the first");
+  const out = zoomFocus(layout, focus, true);
+  assert.equal(out.level, "section");
+  assert.equal(out.section, 0);
+  const map = zoomFocus(layout, out, true);
+  assert.equal(map.level, "note");
+  assert.equal(zoomFocus(layout, map, true).level, "note", "no zoom past the map");
+  assert.equal(zoomFocus(layout, zoomFocus(layout, map, false), false).id, "a:h1", "back in to the same element");
+  const section = frameFocus(layout, { level: "section", section: 1 }, view);
+  assert.ok(inside(onScreen(section.viewport, section.rect), view));
+});
