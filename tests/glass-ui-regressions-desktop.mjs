@@ -480,8 +480,10 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       const inkBefore = await count(page, "ink");
       await page.locator('[data-glass-tool="ink"]').click();
       const target = await rich.getByText(filler[2]).boundingBox();
-      await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down(); await page.mouse.move(target.x + 260, target.y + 12, { steps: 8 }); await page.mouse.up();
+      // The notice is a 3 s toast from the press; each idle synthetic move can take ~1 s, so read it before dragging.
+      await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down();
       await expect(page.locator(".glass-notice")).toHaveText("Ink layer is locked.");
+      await page.mouse.move(target.x + 260, target.y + 12, { steps: 8 }); await page.mouse.up();
       assert.equal(await page.evaluate(() => getSelection()?.toString() ?? ""), "");
       assert.equal(await count(page, "ink"), inkBefore);
       await page.locator('[data-glass-tool="select"]').click();
@@ -502,6 +504,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("GS-28 an AI card made without a title is named by its question", async () => {
+      // The pencil case floats over the pane's bottom edge; a reader scrolls the paragraph up before clicking it.
+      await rich.getByText(filler[11]).evaluate(element => element.scrollIntoView({ block: "center" }));
       await rich.getByText(filler[11]).click();
       await page.locator('[data-glass-tool="card"]').click();
       const dialog = page.locator("[data-card-new]");
@@ -812,7 +816,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await page.locator('[data-arrow-path="a-one"]').press("Enter");
       await target('[data-arrow-tools="a-one"] button');
       await page.keyboard.press("Escape");
-      const stickerId = await placeSticker(page, filler[6], "star", { x: 450 });
+      // G03 leaves a default (star) sticker on the page; a kind no other case places keeps the count exact.
+      const stickerId = await placeSticker(page, filler[6], "question", { x: 450 });
       const sticker = page.locator(`.glass-sticker[data-magnet="${stickerId}"]`);
       await page.keyboard.press("Escape");
       await sticker.click();
@@ -1286,6 +1291,9 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(660, 500));
         await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([660, 500]);
         const card = page.locator(`[data-card="${id}"]`), tray = page.locator(".glass-tray");
+        // Phase 2's edition leaves placement checks; at 660x500 their tray covers this short note, so fold it as a reader would.
+        const checks = page.locator('.glass-check [data-glass-check-toggle][aria-expanded="true"]');
+        if (await checks.count()) await checks.click();
         await card.locator("[data-card-pill]").scrollIntoViewIfNeeded();
         await card.locator("[data-card-pill]").click();
         await expect(card.locator(".glass-card-heading")).toHaveText(title);

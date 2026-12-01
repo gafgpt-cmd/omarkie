@@ -134,7 +134,7 @@ await runMenuAudit(async () => {
   await rich().focus(); await page.keyboard.press("F9");
   await expect(page.locator(".app-shell")).toHaveClass(/typewriter-mode/);
   await page.locator(".menu-bar").getByRole("button", { name: "Display", exact: true }).press("Enter");
-  await expect(page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: /Typewriter Mode/ })).toBeChecked();
+  await expect(page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: /Typewriter mode/ })).toBeChecked();
   await page.keyboard.press("Escape"); await page.keyboard.press("F9");
   pass("Typewriter menu check", "Checked mark follows keyboard state");
   await page.locator(".menu-bar").getByRole("button", { name: "File", exact: true }).press("Enter");
