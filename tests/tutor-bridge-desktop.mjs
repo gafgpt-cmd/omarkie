@@ -24,8 +24,11 @@ const offlineEdit = "Contour lines close together indicate a steep slope.";
 const liveNote = "Read the contour interval before estimating a slope.";
 const liveEdit = "A saddle is the low point between two peaks.";
 const answer = "The same elevation change occurs across a **shorter horizontal distance**.";
+// Another vault note the Tutor should cite: found by the local lexical index, opened and selected on click.
+const terrain = "terrain.md", slope = "Steepness shows where contour lines bunch together: their spacing sets the gradient.";
 for (const folder of [home, vault, other]) await mkdir(folder);
 await writeFile(file, source);
+await writeFile(path.join(vault, terrain), `# Terrain\n\n## Slope\n\n${slope}\n`);
 await writeFile(path.join(other, doc), source);
 const fixtures = { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
   content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\r\n" }] };
@@ -125,6 +128,8 @@ try {
   assert.equal(polled.ask.id, id);
   assert.equal(polled.ask.question, question);
   assert.equal(polled.ask.status, "seen");
+  assert.deepEqual(polled.ask.sources[0], { id: "S1", doc: terrain, line: 5, headings: "Terrain › Slope", text: slope });
+  assert.match(polled.ask.cite, /inline as \[S1\]/);
   await expect(panel.getByRole("status")).toHaveText("Agent received the question");
   await success("status", id, "working");
   await expect(panel.getByRole("status")).toHaveText("Agent is working");
@@ -132,6 +137,7 @@ try {
   await success("reply", id, "--text", answer);
   await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("shorter horizontal distance");
   await expect(panel.getByRole("status")).toHaveText("Agent replied");
+  await expect(panel.getByText("No vault section supports this answer.", { exact: true })).toBeVisible();
   await success("status", id, "done");
 
   await success("scrap", "add", "--doc", doc, "--block", blocks[1].hash, "--text", liveNote);
@@ -147,13 +153,22 @@ try {
   const takeover = run(["poll", "--wait", "--takeover", "--owner", "Second listener"]);
   await expect(panel.getByText("Connected: Second listener")).toBeVisible();
   assert.equal((await listener).output.error, "LISTENER_REPLACED");
-  await newQuestion.fill("What is one clue?");
+  await newQuestion.fill("Which clue shows steepness?");
   await button(panel, "Send question").click();
   const followup = await takeover;
-  assert.equal(followup.output.ask.question, "What is one clue?");
-  await success("reply", followup.output.ask.id, "--text", answer);
-  await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("shorter horizontal distance");
+  assert.equal(followup.output.ask.question, "Which clue shows steepness?");
+  assert.equal(followup.output.ask.sources[0].doc, terrain);
+  await success("reply", followup.output.ask.id, "--text", `${answer} [S1]`);
+  const reply = panel.getByRole("region", { name: "Tutor answer" });
+  await expect(reply).toContainText("shorter horizontal distance");
+  await expect(reply).not.toContainText("[S1]");
+  await expect(reply.getByText("No vault section supports this answer.")).toHaveCount(0);
+  await expect(reply.getByRole("list", { name: "Vault sources" })).toContainText(`S1 · ${terrain}:5 · Terrain › Slope`);
   await snapshot("reply-and-proposals");
+  await button(reply, `Source S1: ${terrain}:5`).click();
+  await expect(rich.getByText(slope, { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => getSelection().toString())).toBe(slope);
+  await snapshot("citation-opened");
   await toggle.click();
   await expect(panel).toHaveCount(0);
   await expect.poll(socketPresent).toBe(false);
@@ -162,7 +177,7 @@ try {
   assert.deepEqual(await readFile(file), Buffer.from(source));
   assert.deepEqual(network, []);
   assert.deepEqual(errors, []);
-  console.log("Tutor AXI: offline journal, local authenticated asks, takeover, receipts, vault isolation, no Markdown writes or HTTP requests.");
+  console.log("Tutor AXI: offline journal, local authenticated asks, takeover, receipts, vault isolation, cited vault sections, no Markdown writes or HTTP requests.");
 } finally {
   await app.close();
   if (qa) await writeFile(path.join(qa, "learning-axi-transcript.txt"), transcript.join("\n"));
