@@ -11,7 +11,7 @@ const imageTypes = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".g
 const decoded = value => { try { return decodeURIComponent(value); } catch { return value; } };
 export function imageName(source) {
   let pathname = source;
-  try { pathname = new URL(source).pathname; } catch {}
+  try { pathname = new URL(source).pathname; } catch { /* not a URL: keep the path as given */ }
   return path.basename(decoded(pathname)) || "image.png";
 }
 export async function downloadImage(source, options) {

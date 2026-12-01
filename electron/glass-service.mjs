@@ -70,7 +70,7 @@ const recordLine = record => `${JSON.stringify(record.opId ? record : { ...recor
 
 // A name a journal line carries (asset, display copy, audio, board id) joins a store folder, and
 // journals also arrive from sync, shared vaults and bundles: only a plain file name may be joined.
-const plainName = value => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !/[/\\\u0000]/.test(value);
+const plainName = value => typeof value === "string" && value !== "" && value !== "." && value !== ".." && !/[/\\]/.test(value) && !value.includes("\0");
 const boardIdPattern = /^[A-Za-z0-9_-]{1,64}$/;
 
 // A path is stored under its own spelling and under NFC. The same file handed back in the other
@@ -2076,7 +2076,7 @@ export class GlassService {
   }
 
   async swapApply(request) {
-    let { name, file, note, journal, text, elements } = await this.swapContext(request);
+    let { name, file, note, text, elements } = await this.swapContext(request);
     const element = this.swapElementOf(elements, request.element);
     const actions = swapActionsFor(element);
     if (!actions.length) throw Object.assign(new Error("This element cannot be swapped."), { code: "UNSUPPORTED_KIND" });
@@ -2159,7 +2159,7 @@ export class GlassService {
     await this.initialize();
     this.assertWritable();
     note = await this.identify(name);
-    journal = this.journalFor(note);
+    const journal = this.journalFor(note);
     let magnetId = null, undoRel = null, assetWritten = false;
     let discardAttachment;
     if (mode === "replace") {

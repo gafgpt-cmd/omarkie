@@ -5,6 +5,7 @@ import sharp from "sharp";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
 import { appReady, readinessReport } from "./app-readiness.mjs";
@@ -23,7 +24,7 @@ export function gates(suite) {
     async check(gate, subject, run) {
       try { await run(); console.log(`${suite}: ${gate} ${subject} PASS`); return true; }
       catch (error) {
-        const reason = String(error?.message ?? error).split("\n").map(line => line.trim()).filter(Boolean).slice(0, 3).join(" | ").replace(/\u001b\[[0-9;]*m/g, "");
+        const reason = stripVTControlCharacters(String(error?.message ?? error)).split("\n").map(line => line.trim()).filter(Boolean).slice(0, 3).join(" | ");
         failures.push({ gate, subject, reason });
         console.log(`${suite}: ${gate} ${subject} FAIL ${reason}`);
         return false;

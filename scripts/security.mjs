@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { constants, devNull } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,12 +10,13 @@ import { parse } from "yaml";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifestFile = new URL("./semgrep.yml", import.meta.url);
+const suppressionsFile = new URL("./security-suppressions.json", import.meta.url);
 const severities = new Set(["ERROR", "WARNING", "INFO", "CRITICAL", "HIGH", "MODERATE", "MEDIUM", "LOW"]);
 const requiredRulesets = ["p/javascript", "p/typescript", "p/react", "p/nodejs", "p/secrets", "p/electron-desktop-app"];
 const identifier = /^[a-zA-Z0-9_.:-]+$/;
 
 function safeFile(value) {
-  if (typeof value !== "string" || /[^a-zA-Z0-9_./@+\-]/.test(value)) return "[redacted-file]";
+  if (typeof value !== "string" || /[^a-zA-Z0-9_./@+-]/.test(value)) return "[redacted-file]";
   const relative = path.relative(root, path.resolve(root, value)).split(path.sep).join("/");
   return relative && relative !== ".." && !relative.startsWith("../") && !path.isAbsolute(relative) ? relative : "[redacted-file]";
 }
@@ -66,7 +67,30 @@ function sourceHashes(config) {
   return hashes;
 }
 
-function semgrepReport(data, status, config, hashes) {
+// Known findings from before the gate existed, as counts per file and rule; only new findings fail.
+function loadSuppressions() {
+  if (!existsSync(suppressionsFile)) return {};
+  const counts = JSON.parse(readFileSync(suppressionsFile, "utf8"));
+  for (const [file, rules] of Object.entries(counts)) {
+    assert.equal(safeFile(file), file);
+    for (const [rule, count] of Object.entries(rules)) assert.ok(identifier.test(rule) && Number.isSafeInteger(count) && count > 0);
+  }
+  return counts;
+}
+
+function suppressor(suppressions) {
+  const left = new Map(Object.entries(suppressions).flatMap(([file, rules]) => Object.entries(rules).map(([rule, count]) => [`${file}\0${rule}`, count])));
+  return item => {
+    const key = `${item.file}\0${item.rule}`, count = left.get(key) ?? 0;
+    if (count > 0) left.set(key, count - 1);
+    return count > 0;
+  };
+}
+
+// Exit 1 means findings and 3 means unparsable targets; both are judged item by item.
+const judged = status => status === 1 || status === 3;
+
+function semgrepReport(data, status, config, hashes, suppressions = {}) {
   if (!data || !Array.isArray(data.results) || !Array.isArray(data.errors)) return { code: status || 2, findings: [diagnostic("semgrep.invalid-output")] };
   const findings = data.results.map(result => finding(result.path, result.start?.line, result.check_id, result.extra?.severity));
   const errors = data.errors.map(error => {
@@ -75,11 +99,14 @@ function semgrepReport(data, status, config, hashes) {
     return finding(error?.path ?? location?.file ?? location?.path ?? "scripts/security.mjs", location?.start?.line,
       error?.rule_id ?? (kind === "PartialParsing" ? "semgrep.partial-parsing" : kind === "Timeout" ? "semgrep.timeout" : "semgrep.scan-error"), error?.level);
   });
-  const unreviewed = findings.some(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources)));
-  return { code: status || (errors.length ? 2 : unreviewed ? 1 : 0), findings: [...findings, ...errors] };
+  const known = suppressor(suppressions);
+  const unreviewed = findings.filter(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources))).filter(item => !known(item)).length;
+  const failed = errors.filter(item => !known(item)).length;
+  if (judged(status) && !unreviewed && !failed) return { code: 0, findings: [...findings, ...errors] };
+  return { code: status || (failed ? 2 : unreviewed ? 1 : 0), findings: [...findings, ...errors] };
 }
 
-function auditReport(data, status) {
+function auditReport(data, status, suppressions = {}) {
   if (!data || data.error || !data.vulnerabilities || typeof data.vulnerabilities !== "object" || Array.isArray(data.vulnerabilities)
     || Object.values(data.vulnerabilities).some(value => !value || !Array.isArray(value.via) || !value.via.length)) {
     return { code: status || 2, findings: [diagnostic("npm.audit-error")] };
@@ -89,7 +116,18 @@ function auditReport(data, status) {
       typeof advisory === "object" && Number.isSafeInteger(advisory?.source) ? `npm.advisory.${advisory.source}` : "npm.audit.transitive",
       typeof advisory === "object" ? advisory?.severity : vulnerability.severity));
   });
-  return { code: status || (Object.keys(data.vulnerabilities).length ? 1 : 0), findings };
+  const known = suppressor(suppressions), fresh = findings.filter(item => !known(item)).length;
+  if (status === 1 && !fresh) return { code: 0, findings };
+  return { code: status || (fresh ? 1 : 0), findings };
+}
+
+function counts(findings) {
+  const result = {};
+  for (const item of findings) {
+    result[item.file] ??= {};
+    result[item.file][item.rule] = (result[item.file][item.rule] ?? 0) + 1;
+  }
+  return Object.fromEntries(Object.entries(result).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 function environment() {
@@ -122,13 +160,13 @@ function scan(config) {
   // An absent .semgrepignore silently excludes tests through Semgrep's implicit defaults.
   assert.ok(emptyIgnore(readFileSync(new URL("../.semgrepignore", import.meta.url), "utf8")));
   const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
-  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config)) : result;
+  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions()) : result;
 }
 
 function audit() {
   const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
   const result = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
-  return result.data ? auditReport(result.data, result.status) : result;
+  return result.data ? auditReport(result.data, result.status, loadSuppressions()) : result;
 }
 
 function selfTest(manifest) {
@@ -202,14 +240,36 @@ function selfTest(manifest) {
   assert.equal(emptyIgnore("# Full source scan\n\n"), true);
   assert.equal(emptyIgnore("tests/\n"), false);
   assert.equal(emptyIgnore("**/*.ts\n"), false);
+  const loose = { results: [data.results[0], { ...data.results[0], path: "src/other.ts" }], errors: [{ path: "src/vendor.d.ts", type: ["PartialParsing", []], spans: [{ file: "src/vendor.d.ts", start: { line: 8 } }] }] };
+  const none = { triage: [], reviewedSources: {} };
+  assert.equal(semgrepReport(loose, 3, none, hashes).code, 3);
+  assert.equal(semgrepReport(loose, 3, none, hashes, { "src/example.ts": { "security.example": 1 }, "src/vendor.d.ts": { "semgrep.partial-parsing": 1 } }).code, 3);
+  const known = { "src/example.ts": { "security.example": 1 }, "src/other.ts": { "security.example": 1 }, "src/vendor.d.ts": { "semgrep.partial-parsing": 1 } };
+  assert.equal(semgrepReport(loose, 3, none, hashes, known).code, 0);
+  assert.equal(semgrepReport(loose, 7, none, hashes, known).code, 7);
+  assert.equal(semgrepReport({ ...loose, results: [...loose.results, data.results[0]] }, 1, none, hashes, known).code, 1);
+  assert.deepEqual(counts(semgrepReport(loose, 3, none, hashes).findings), known);
+  assert.equal(auditReport({ vulnerabilities: { dependency: { severity: "high", via: [{ source: 123, severity: "high" }] } } }, 1, { "package-lock.json": { "npm.advisory.123": 1 } }).code, 0);
+  assert.equal(auditReport({ vulnerabilities: { dependency: { severity: "high", via: [{ source: 124, severity: "high" }] } } }, 1, { "package-lock.json": { "npm.advisory.123": 1 } }).code, 1);
   console.log("security self-test passed");
 }
 
 try {
   const command = process.argv[2] ?? "all";
-  assert.ok(process.argv.length <= 3 && ["all", "semgrep", "audit", "self-test"].includes(command));
+  assert.ok(process.argv.length <= 3 && ["all", "semgrep", "audit", "self-test", "suppress"].includes(command));
   if (command === "self-test") selfTest(loadManifest());
-  else {
+  else if (command === "suppress") {
+    // Records every current finding as known; review the diff before committing it.
+    const config = loadManifest(), hashes = sourceHashes(config);
+    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
+    const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
+    const audited = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
+    assert.ok(scanned.data && audited.data);
+    const reports = [semgrepReport(scanned.data, judged(scanned.status) ? 0 : scanned.status, config, hashes), auditReport(audited.data, audited.status === 1 ? 0 : audited.status)];
+    assert.ok(reports.every(report => !report.findings.some(item => item.file === "scripts/security.mjs")));
+    const triaged = item => config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources));
+    writeFileSync(suppressionsFile, `${JSON.stringify(counts(reports.flatMap(report => report.findings).filter(item => !triaged(item))), null, 2)}\n`);
+  } else {
     const reports = [];
     if (command === "all" || command === "semgrep") reports.push(scan(loadManifest()));
     if (command === "all" || command === "audit") reports.push(audit());

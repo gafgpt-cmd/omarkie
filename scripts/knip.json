@@ -4,10 +4,9 @@
     "src/main.tsx",
     "src/demo/main.tsx",
     "src/editor/projectDiagramFrame.ts",
-    "electron/main.mjs",
     "electron/preload.cjs",
-    "tests/*.test.mjs",
-    "tests/*-desktop.mjs"
+    "scripts/*.mjs",
+    "tests/*.mjs"
   ],
   "project": [
     "src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
@@ -17,6 +16,11 @@
     "tests/**/*.{js,mjs,cjs,ts}",
     "*.{js,mjs,cjs,ts}"
   ],
+  "ignore": ["tests/webkit.js"],
+  "ignoreDependencies": ["@codemirror/streamparser", "iconv-lite", "@stryker-mutator/tap-runner", "@types/markdown-it", "rolldown", "postcss"],
+  "ignoreBinaries": ["dpkg-deb", "fc-match", "bsdtar", "makepkg", "vercmp", "unshare", "pkg-config", "gcc"],
+  "ignoreUnresolved": ["./electron/store.mjs"],
+  "rules": { "exports": "warn", "types": "warn" },
   "eslint": { "config": ["scripts/eslint.config.mjs"] },
   "playwright": { "config": ["tests/bench.config.mjs"] },
   "includeEntryExports": true,

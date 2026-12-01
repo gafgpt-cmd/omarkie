@@ -61,7 +61,7 @@ function publicIdentifierSites() {
   const sites = [];
   let method;
   for (const [index, line] of readFileSync(file, "utf8").split("\n").entries()) {
-    method = /^  async (\w+)\(/.exec(line)?.[1] ?? method;
+    method = /^ {2}async (\w+)\(/.exec(line)?.[1] ?? method;
     if (Object.hasOwn(expressions, method) && line.trim() === expressions[method]) sites.push({ method, line: index + 1 });
   }
   assert.equal(new Set(sites.map(site => site.method)).size, sites.length, "Public-ID whitelist must not be ambiguous; unknown expressions delegate unchanged");
@@ -409,7 +409,7 @@ export async function launchBench(testInfo, flow) {
   return { app, page, env, t, ...fixture, d: copy[variant.language], capture, close, publicIdentifiers };
   } catch (error) {
     try { await closeApp(); }
-    catch (cleanupError) { throw new AggregateError([error, cleanupError], "App setup and teardown failed"); }
+    catch (cleanupError) { throw new AggregateError([error, cleanupError], "App setup and teardown failed", { cause: cleanupError }); }
     throw error;
   }
 }

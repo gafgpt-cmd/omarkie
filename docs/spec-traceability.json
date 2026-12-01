@@ -31306,7 +31306,7 @@
         "expect(words).toHaveAttribute(\"aria-expanded\", \"true\")",
         "assert.ok(glyphPath && glyphPath.length > 20, \"the glyph draws the stroke\")",
         "expect(inPlace).toHaveAttribute(\"d\", glyphPath)",
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))"
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))"
       ]
     },
     {
@@ -31326,9 +31326,9 @@
       "file": "tests/fold-glass-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))",
-        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"2/6\"])",
-        "expect(page.locator(\".fold-track\")).toHaveAttribute(\"aria-valuetext\", /2\\/6 marcas$/)"
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))",
+        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"0/6\"])",
+        "expect(page.locator(\".fold-track\")).toHaveAttribute(\"aria-valuetext\", /0\\/6 marcas$/)"
       ]
     },
     {
@@ -32068,8 +32068,8 @@
         "expect(inPlace).toHaveAttribute(\"d\", glyphPath)",
         "expect(unit(page, PITFALLS).locator(\".fold-pin\")).toHaveCount(level ? 1 : 0)",
         "expect(unit(page, PITFALLS).getByRole(\"img\", { name: `${t(\"Pinned: kept in the author's words\")} · ${t(\"{{kept}}: {{level}} alone would drop it from your highlight\", { kept: t(\"Condition kept\"), level: t(level) })}`, exact: true })).toHaveText(\"★\")",
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))",
-        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"2/6\"])",
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))",
+        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"0/6\"])",
         "expect(trayPop).toContainText(t(\"Without a line\"))",
         "expect(trayPop).toContainText(REASSESS)"
       ]
@@ -32613,9 +32613,9 @@
       "assertions": [
         "expect(unit(page, PITFALLS).locator(\".fold-pin\")).toHaveCount(level ? 1 : 0)",
         "expect(unit(page, PITFALLS).getByRole(\"img\", { name: `${t(\"Pinned: kept in the author's words\")} · ${t(\"{{kept}}: {{level}} alone would drop it from your highlight\", { kept: t(\"Condition kept\"), level: t(level) })}`, exact: true })).toHaveText(\"★\")",
-        "expect(unit(page, PITFALLS)).toHaveClass(/fold-off/)",
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))",
-        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"2/6\"])"
+        "expect(unit(page, PITFALLS)).not.toHaveClass(/fold-off/)",
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))",
+        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"0/6\"])"
       ]
     },
     {
@@ -32844,8 +32844,8 @@
         "assert.ok(glyphPath && glyphPath.length > 20, \"the glyph draws the stroke\")",
         "expect(inPlace).toHaveAttribute(\"d\", glyphPath)",
         "expect(glyph).toHaveCount(0)",
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))",
-        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"2/6\"])",
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))",
+        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"0/6\"])",
         "expect(unit(page, ASSESSMENT).getByRole(\"button\", { name: \"tus palabras · 1\", exact: true })).toBeVisible()"
       ]
     },
@@ -33175,8 +33175,8 @@
       "assertions": [
         "expect(unit(page, PITFALLS).locator(\".fold-pin\")).toHaveCount(level ? 1 : 0)",
         "expect(unit(page, PITFALLS).getByRole(\"img\", { name: `${t(\"Pinned: kept in the author's words\")} · ${t(\"{{kept}}: {{level}} alone would drop it from your highlight\", { kept: t(\"Condition kept\"), level: t(level) })}`, exact: true })).toHaveText(\"★\")",
-        "expect(out).toContainText(t(\"Out of fold · {{n}}\", { n: 4 }))",
-        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"2/6\"])",
+        "expect(out).toHaveText(t(\"Out of fold · {{n}}\", { n: 6 }))",
+        "assert.deepEqual(await ticks(page), [\"6/6\", \"6/6\", \"6/6\", \"6/6\", \"0/6\"])",
         "expect(trayPop).toContainText(t(\"Without a line\"))",
         "expect(trayPop).toContainText(REASSESS)"
       ]

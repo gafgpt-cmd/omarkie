@@ -32,7 +32,6 @@ async function mount(element) {
   await act(async () => root.render(element));
   return { root, render: next => act(async () => root.render(next)), unmount: () => act(async () => root.unmount()) };
 }
-const settle = async () => { for (let turn = 0; turn < 4; turn += 1) await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); }); };
 
 const arrow = { id: "a-1", from: { kind: "element", element: "e1" }, to: { kind: "element", element: "e2" }, style: "curved", color: "ink", head: "solid", label: "causes" };
 const route = { id: "a-1", d: "M0 0 L10 10", from: { x: 0, y: 0 }, to: { x: 10, y: 10 }, label: { x: 5, y: 5 }, head: "", filled: true };

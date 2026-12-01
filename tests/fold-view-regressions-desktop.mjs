@@ -256,7 +256,6 @@ const steadiest = (before, after) => before.reduce((best, entry) => {
   return now && (!best || Math.abs(now.top - entry.top) < best.shift) ? { line: entry.line, shift: Math.abs(now.top - entry.top) } : best;
 }, null);
 const atRest = async page => { await settle(page); await page.waitForTimeout(250); await settle(page); };
-const contrastOf = (page, selector, property) => page.locator(selector).first().evaluate((element, property) => window.regress.contrast(getComputedStyle(element)[property], element), property);
 const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1] ?? null;
 
 // ---------- Ward guide with marks (EN) ----------

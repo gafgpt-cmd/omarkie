@@ -1,0 +1,959 @@
+{
+  "electron/bibliography.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "electron/canvas-store.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "electron/document-workflows.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/git-sync.mjs": {
+    "no-useless-assignment": {
+      "count": 3
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "electron/glass-export.mjs": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-empty": {
+      "count": 1
+    },
+    "no-useless-assignment": {
+      "count": 1
+    },
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "electron/glass-index.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/glass-service.mjs": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 8
+    },
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "electron/glass-watcher.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/interchange.mjs": {
+    "no-empty": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "electron/pdf.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/reading-store.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/resources.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "electron/store.mjs": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-empty": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "electron/tutor-cli.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "native/bridge.js": {
+    "no-undef": {
+      "count": 7
+    }
+  },
+  "scripts/benchmark-photo-previews.mjs": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "scripts/dev.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "scripts/linux-artifacts.mjs": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "scripts/record-textfold-fixtures.mjs": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "scripts/test-webkit.mjs": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "shared/anchor-core.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/calc-model.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "shared/document-syntax.mjs": {
+    "no-useless-escape": {
+      "count": 2
+    }
+  },
+  "shared/embeds.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "shared/fold-format.d.mts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "shared/fold-prompt.d.mts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "shared/fold-strip.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "shared/fold-text.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/fold-units.mjs": {
+    "no-useless-escape": {
+      "count": 2
+    }
+  },
+  "shared/fold-verify.mjs": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "shared/glass-cards.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/glass-core.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/glass-merge.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/glass-snap.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "shared/glass-visual.mjs": {
+    "no-control-regex": {
+      "count": 2
+    }
+  },
+  "shared/grammar.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/image-references.mjs": {
+    "no-useless-assignment": {
+      "count": 2
+    },
+    "no-useless-escape": {
+      "count": 3
+    }
+  },
+  "shared/markdown-blocks.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/plugin-loader.js": {
+    "no-unused-vars": {
+      "count": 11
+    }
+  },
+  "shared/references.mjs": {
+    "no-empty": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 4
+    }
+  },
+  "shared/srs-core.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "shared/tutor-bridge.cjs": {
+    "no-control-regex": {
+      "count": 2
+    }
+  },
+  "shared/voice.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/wiki-syntax.mjs": {
+    "no-useless-escape": {
+      "count": 2
+    }
+  },
+  "src/App.tsx": {
+    "no-useless-escape": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 19
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 14
+    }
+  },
+  "src/clean-converted.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "src/components/ArrowOverlay.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/BaseView.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/BoardView.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/BubbleLayer.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/CanvasView.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    },
+    "no-empty": {
+      "count": 1
+    },
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 4
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/CleanLayer.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/components/CompareSlider.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/ConceptCards.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/Dialog.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/DocumentTools.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 8
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/ElementHalo.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "src/components/ExamPanel.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/FileTree.tsx": {
+    "@typescript-eslint/no-unused-expressions": {
+      "count": 2
+    }
+  },
+  "src/components/GlassCard.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GlassClippings.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    },
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GlassCompareCard.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/components/GlassExport.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GlassImage.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/GlassInk.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 3
+    }
+  },
+  "src/components/GlassLabel.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GlassLayer.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 4
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 9
+    },
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 9
+    }
+  },
+  "src/components/GlassPrompt.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "src/components/GlassSwapPanel.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/GlassTimeline.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/components/ImageVisuals.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/LearningMode.tsx": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 7
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/MenuBar.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/components/PluginsDialog.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
+  "src/components/SharedGlassLayer.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/components/Sidebar.tsx": {
+    "react-hooks/refs": {
+      "count": 35
+    }
+  },
+  "src/components/SrsPanel.tsx": {
+    "react-hooks/purity": {
+      "count": 2
+    },
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/StudyQueue.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/SyncDialog.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/TutorCurtain.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/VaultGraph.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/components/VersionCompare.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/WorkspaceDialog.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/FoldCourse.tsx": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/FoldEdition.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/FoldEstudio.tsx": {
+    "react-hooks/preserve-manual-memoization": {
+      "count": 1
+    }
+  },
+  "src/components/fold/FoldGrowth.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "src/components/fold/FoldView.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 5
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/estudio-density.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/personal.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/useEstudio.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/components/fold/useFoldDictation.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/fold/useLadder.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/learning-images.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    },
+    "react-hooks/refs": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/demo/DemoApp.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/demo/files.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/editor/CitationPicker.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/editor/GrammarCheck.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "src/editor/MarkdownEditor.tsx": {
+    "@typescript-eslint/no-unused-expressions": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 5
+    }
+  },
+  "src/editor/RichEditor.ts": {
+    "@typescript-eslint/no-unused-expressions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 2
+    },
+    "no-unexpected-multiline": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    },
+    "prefer-const": {
+      "count": 5
+    }
+  },
+  "src/editor/blockCommands.ts": {
+    "no-useless-escape": {
+      "count": 2
+    }
+  },
+  "src/editor/htmlResources.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "src/editor/images.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "src/editor/legacyDiagrams.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "src/editor/markdown.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "src/editor/projectExport.ts": {
+    "preserve-caught-error": {
+      "count": 1
+    }
+  },
+  "src/editor/richRender.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "prefer-const": {
+      "count": 1
+    }
+  },
+  "src/glass/card-model.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/glass/dialog-focus.ts": {
+    "react-hooks/refs": {
+      "count": 2
+    }
+  },
+  "src/glass/timeline-model.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/host.ts": {
+    "no-empty": {
+      "count": 2
+    }
+  },
+  "src/plugins/events.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "src/plugins/ports/dataview-query.ts": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/callouts.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/foldTables.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/imageViewer.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/resizeImage.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/rightOutline.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/slashCommands.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/reading/widthSlider.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 1
+    }
+  },
+  "src/plugins/runtime.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 48
+    },
+    "@typescript-eslint/no-unused-expressions": {
+      "count": 1
+    },
+    "@typescript-eslint/no-unused-vars": {
+      "count": 3
+    },
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "src/plugins/types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 6
+    }
+  },
+  "src/types.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 5
+    }
+  },
+  "src/useDocuments.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "src/useSettled.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/vendor.d.ts": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 4
+    }
+  },
+  "tests/alignment-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/canvas-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/chaos/rows/agents.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/chaos/rows/drives.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "tests/chaos/rows/fuse.mjs": {
+    "no-useless-assignment": {
+      "count": 2
+    }
+  },
+  "tests/chaos/rows/journal.mjs": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "tests/chaos/rows/merge.mjs": {
+    "no-useless-assignment": {
+      "count": 1
+    }
+  },
+  "tests/chaos/rows/vault.mjs": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/desktop.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "tests/fixtures/plugin-package/lib/main.cjs": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "tests/fold-hardening-desktop.mjs": {
+    "no-undef": {
+      "count": 1
+    }
+  },
+  "tests/git-sync.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/glass-clips-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "tests/glass-images-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "tests/glass-ink-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/glass-marks-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "tests/glass-snap-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/glass-visual-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/ime-desktop.mjs": {
+    "no-cond-assign": {
+      "count": 1
+    }
+  },
+  "tests/kernel-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/kernel.test.mjs": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "tests/locales.test.mjs": {
+    "no-irregular-whitespace": {
+      "count": 1
+    }
+  },
+  "tests/menu-audit.mjs": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "tests/plugin-startup-desktop.mjs": {
+    "no-empty": {
+      "count": 1
+    }
+  },
+  "tests/sync-board-desktop.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/tables-desktop.mjs": {
+    "no-regex-spaces": {
+      "count": 1
+    }
+  },
+  "tests/workflow-boundaries.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  }
+}

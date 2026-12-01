@@ -48,7 +48,7 @@ export function keyboardOnly(page) {
     await page.evaluate(() => { window.__foldProofPointer.seen = []; window.__foldProofPointer.armed = true; });
     for (const [device, methods] of Object.entries(POINTER_API)) for (const method of methods)
       page[device][method] = () => { throw new Error(`keyboard-only segment used page.${device}.${method}()`); };
-    let seen = [], failed = true, result;
+    let seen, failed = true, result;
     try {
       result = await part();
       failed = false;
