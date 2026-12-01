@@ -115,7 +115,8 @@ export async function command(executable, args, cwd, directory, label, env = {})
   const started = new Date().toISOString();
   try {
     const result = await new Promise(resolve => {
-      const child = spawn(executable, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", out.fd, err.fd] });
+      // A parent commit can leave a handle open after its test fails; never wait on it forever.
+      const child = spawn(executable, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", out.fd, err.fd], timeout: 30 * 60_000, killSignal: "SIGKILL" });
       child.once("error", error => resolve({ exit: null, signal: null, error: error.message }));
       child.once("close", (exit, signal) => resolve({ exit, signal }));
     });
@@ -215,7 +216,7 @@ export async function runCase(entry, cwd, directory, label, baseline, batches = 
     await mkdir(screenshots);
     await Promise.all(["home", "cache", "config", "data", "state"].map(suffix =>
       mkdir(path.join(directory, `${label}-${suffix}`), { mode: 0o700 })));
-    const args = entry.runner === "node" ? ["--import", "./tests/setup-language.mjs", "--test", "--test-concurrency=1",
+    const args = entry.runner === "node" ? ["--import", "./tests/setup-language.mjs", "--test", "--test-concurrency=1", "--test-force-exit",
       `--test-name-pattern=^${entry.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, `--test-reporter=${self}`, `--test-reporter-destination=${eventsFile}`, entry.file]
       : entry.args ? [...entry.args, "--workers=1", "--retries=0", `--output=${path.join(directory, `${label}-playwright`)}`] : [entry.file];
     const result = await command(process.execPath, args, cwd, directory, label, {
@@ -227,7 +228,7 @@ export async function runCase(entry, cwd, directory, label, baseline, batches = 
       XDG_STATE_HOME: path.join(directory, `${label}-state`), TMPDIR: path.join(directory, "tmp"),
       SWC_NATIVE_BINDING_CACHE: path.join(directory, "swc-cache"), npm_config_cache: path.join(directory, "npm-cache"),
     });
-    let events = [], metadataError, playwrightReport, playwrightReportFile;
+    let events, metadataError, playwrightReport, playwrightReportFile;
     try {
       events = entry.runner === "node" ? (await readFile(eventsFile, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) : [];
       assert.ok(events.every(event => {
@@ -279,6 +280,9 @@ async function appendCanonicalSandboxArgument(source) {
 }
 
 export async function prepare(manifest, scratch, baselines) {
+  // CI names a fresh evidence folder; create it so the first run does not fail on a missing path.
+  assert.ok(!`${path.resolve(scratch)}/`.startsWith(root), "scratch must be outside the checkout");
+  await mkdir(scratch, { recursive: true, mode: 0o700 });
   const destination = await realpath(scratch);
   assert.ok(destination !== root.slice(0, -1) && !destination.startsWith(root), "scratch must be outside the checkout");
   for (const entry of manifest.cases) for (const name of entry.requiresEnv ?? []) {
