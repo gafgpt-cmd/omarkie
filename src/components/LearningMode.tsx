@@ -508,6 +508,31 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
   }
+  async function pullExcerpt(target: ReadingTarget, open = true) {
+    const api = window.desktop?.glass;
+    if (!api || !note || !saved) return;
+    const quote = target.quote.trim();
+    if (!quote) return;
+    const magnet = `excerpt-${crypto.randomUUID().slice(0, 8)}`;
+    const reply = await api({
+      note,
+      action: "add",
+      magnet,
+      fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target) },
+    });
+    if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
+    dismiss();
+    if (open) setExploded(target.line);
+  }
+  function pullDroppedExcerpt(quote: string, line?: number) {
+    const current = editor()?.readingContext();
+    if (!current || !quote.trim()) return;
+    const blocks = readingBlocks(current);
+    const block = (line != null ? blocks.find(b => b.line === line) ?? blocks.findLast(b => b.line <= line) : undefined)
+      ?? blocks.find(b => b.block.includes(quote.trim()))
+      ?? blocks[0];
+    if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
+  }
   async function foldHighlight(line: number, endLine: number, quote: string, colour: SheetColour) {
     const current = editor()?.readingContext(), needle = squash(quote);
     if (!current || !saved || !needle) return false;
@@ -764,7 +789,20 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     aria-label={`${t("Fold view")}: ${stopLabel(fold.stop)}`}>{stopLabel(fold.stop)}{fold.stop !== "estudio" && <><small className="fold-route">{t("local")}</small><small className="fold-age">{t("now")}</small></>}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
-    onClick={() => exploded === undefined ? openExplode() : closeExplode()} title={`${t("Explode the note")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
+    onClick={() => exploded === undefined ? openExplode() : closeExplode()}
+    onDragOver={event => { if (saved && note && window.desktop?.glass && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
+    onDrop={event => {
+      const raw = event.dataTransfer.getData(foldDragType);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as { text?: string; line?: number };
+          if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); return; }
+        } catch { /* fall through */ }
+      }
+      const plain = event.dataTransfer.getData("text/plain").trim();
+      if (plain) { event.preventDefault(); pullDroppedExcerpt(plain); }
+    }}
+    title={`${t("Explode the note")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
   const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
@@ -821,7 +859,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} documentId={id}
-      start={exploded ?? undefined} onClose={closeExplode} /></Suspense>, writingArea)}
+      start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
@@ -855,6 +893,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           {colours.map(colour => <button type="button" key={colour} data-colour={colour} disabled={busy} data-layer-action={activeSheet === "highlights" || undefined} aria-label={t("Highlight: {{colour}}", { colour: t(colour) })} onClick={() => mark(colour)}><span className="study-swatch" /></button>)}
         </div>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}>{t("制作卡片")}</button>
+        {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt onClick={() => void pullExcerpt(selection.target)}>{t("Pull excerpt")}</button>}
         {openBoard && note && <button type="button" title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={15} />{t("Clip to board")}</button>}
         {openBoard && note && selection.target.headings.length > 0 && <button type="button" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={15} />{t("Heading to board")}</button>}
         {saved && <button type="button" onClick={() => {

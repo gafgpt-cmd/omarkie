@@ -13,14 +13,19 @@
 .explode-view .react-flow__node { padding: 0; border: 0; background: none; cursor: pointer; }
 .explode-view .react-flow__node-section { cursor: zoom-in; }
 .explode-handle { opacity: 0; pointer-events: none; }
-.explode-leader path { stroke-dasharray: 4 4; }
+.explode-leader path { stroke-dasharray: 4 4; transition: stroke 140ms ease, stroke-width 140ms ease, opacity 140ms ease; }
+.explode-leader.explode-tether-live path { stroke-dasharray: none; stroke: var(--accent); stroke-width: 2; opacity: .88; }
+.explode-leader.explode-tether-peek path { stroke-width: 2.5; opacity: 1; }
 
 /* Body text is 16 px at zoom 1: the camera's reading zoom is 1. */
 .explode-part {
   box-sizing: border-box; padding: 14px 20px; border-radius: 8px; background: var(--paper); color: var(--ink);
   font-size: 16px; line-height: 1.6; box-shadow: 0 1px 4px #0002, 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-  transition: box-shadow 160ms ease-out;
+  transition: box-shadow 160ms ease-out, background 160ms ease-out;
 }
+.explode-part[data-has-excerpt] { background: color-mix(in srgb, var(--accent) 4%, var(--paper)); }
+.explode-part[data-tether-active] { box-shadow: 0 0 0 2px var(--accent), 0 4px 20px color-mix(in srgb, var(--accent) 26%, transparent); }
+.explode-source-tint { background: color-mix(in srgb, var(--accent) 16%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
 .explode-part-body > :first-child { margin-top: 0; }
 .explode-part-body > :last-child { margin-bottom: 0; }
 .explode-part-body img { max-width: 100%; height: auto; display: block; margin-inline: auto; }
