@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scheduleReview } from "../src/flashcard-schedule.ts";
-import { dueCards, sourceDraft, suggestCards } from "../src/flashcards.ts";
+import { dueCards, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards } from "../src/flashcards.ts";
 
 const start = "2026-02-20T10:30:00.000Z";
 const anchor = (quote, block = `The answer is ${quote}.`) => ({ quote, block, headings: ["Facts"], line: 3, hash: `hash-${quote}` });
@@ -45,4 +45,62 @@ test("replay restores due cards across files and does not advance same-session r
   assert.deepEqual(dueCards(entries, Date.parse(again)).map(item => item.id), ["new"]);
   assert.deepEqual(dueCards(entries, Date.parse(due)).map(item => item.id), ["new", "review"]);
   assert.deepEqual(dueCards(entries, Date.parse("2026-02-22T10:30:00.000Z")).map(item => item.id), ["review", "future", "new"]);
+});
+
+test("Test me uses Glass FSRS when available, falls back to readingStore when Glass is absent, and errors when neither exists", async () => {
+  const glassCalls = [], storeCalls = [];
+  const glass = async request => {
+    glassCalls.push(request);
+    if (request.action === "srs-due") return { due: [{ id: "s-1", note: "facts.md", front: "Q?", back: "A" }] };
+    if (request.action === "srs-review") return { card: { id: request.id, note: "facts.md", front: "Q?", back: "A", due: "2026-02-22T10:30:00.000Z" } };
+    throw new Error("unexpected");
+  };
+  const deckEntries = [card("c-1", "helium"), card("c-2", "neon")];
+  const readingStore = async (docId, request) => {
+    storeCalls.push([docId, request]);
+    if (request.action === "list") return deckEntries;
+    if (request.action === "put") return { ...request.item, document: request.owner, at: start };
+    throw new Error("unexpected");
+  };
+
+  // Desktop host: glass + readingStore present -> uses glass exclusively.
+  const desktop = await startFlashcardReview("doc-1", { glass, readingStore });
+  assert.equal(desktop.mode, "glass");
+  assert.equal(storeCalls.length, 0);
+  const desktopRated = await rateFlashcard("doc-1", { ...desktop, revealed: true }, "easy", { glass, readingStore, durationMs: 2500 });
+  assert.equal(desktopRated.queue.length, 0);
+  assert.equal(desktopRated.rated, 1);
+  assert.equal(desktopRated.next, "2026-02-22T10:30:00.000Z");
+  assert.equal(storeCalls.length, 0);
+  assert.deepEqual(glassCalls.map(item => item.action), ["srs-due", "srs-review"]);
+
+  // Desktop host where glass fails -> propagates error instead of silently falling back to readingStore.
+  await assert.rejects(
+    startFlashcardReview("doc-1", { glass: async () => { throw new Error("Glass locked"); }, readingStore }),
+    /Glass locked/,
+  );
+  assert.equal(storeCalls.length, 0);
+
+  // Native macOS host: glass absent, readingStore present -> lists, schedules, and records answers via readingStore.
+  const now = Date.parse(start);
+  let seq = 0;
+  const native = await startFlashcardReview("doc-1", { readingStore, now });
+  assert.equal(native.mode, "deck");
+  assert.deepEqual(native.queue.map(item => item.id), ["c-1", "c-2"]);
+  const afterAgain = await rateFlashcard("doc-1", { ...native, revealed: true }, "again", { readingStore, now, answerId: () => `ans-${++seq}` });
+  assert.deepEqual(afterAgain.queue.map(item => item.id), ["c-2", "c-1"]);
+  assert.equal(afterAgain.rated, 1);
+  assert.equal(afterAgain.next, "2026-02-21T10:30:00.000Z");
+  const afterHard = await rateFlashcard("doc-1", { ...afterAgain, revealed: true }, "hard", { readingStore, now, answerId: () => `ans-${++seq}` });
+  assert.deepEqual(afterHard.queue.map(item => item.id), ["c-1"]);
+  const afterGood = await rateFlashcard("doc-1", { ...afterHard, revealed: true }, "good", { readingStore, now, answerId: () => `ans-${++seq}` });
+  assert.equal(afterGood.queue.length, 0);
+  assert.equal(afterGood.rated, 3);
+  assert.deepEqual(
+    storeCalls.filter(([, req]) => req.action === "put").map(([, req]) => [req.owner, req.item.cardId, req.item.rating]),
+    [["facts.md", "c-1", 0], ["facts.md", "c-2", 3], ["facts.md", "c-1", 4]],
+  );
+
+  // Neither glass nor readingStore -> unavailable error.
+  await assert.rejects(startFlashcardReview("doc-1", {}), /Study storage is not available here\./);
 });

@@ -75,6 +75,7 @@ export function parseStudyText(value) {
         magnet: record.magnet, front: record.front, back: record.back,
         source: text(record.source, srsDefaults.sourceLimit), created: record.created,
         ...(cards.get(record.id)?.suspended ? { suspended: true } : {}),
+        ...(cards.get(record.id)?.suspendedBy ? { suspendedBy: cards.get(record.id).suspendedBy } : {}),
         ...(cards.get(record.id)?.rescueLapses !== undefined ? { rescueLapses: cards.get(record.id).rescueLapses } : {}),
         ...(cards.get(record.id)?.preRescue ? { preRescue: cards.get(record.id).preRescue } : {}),
       });
@@ -82,6 +83,7 @@ export function parseStudyText(value) {
       const card = cards.get(record.id);
       if (!card || typeof record.suspended !== "boolean") { invalid += 1; continue; }
       card.suspended = record.suspended;
+      if (record.suspended && record.by === "deck") card.suspendedBy = "deck"; else delete card.suspendedBy;
     } else if (record.op === "rescue") {
       const original = cards.get(record.id), replacements = record.cards;
       if (!original || !record.before || record.before.front !== original.front || record.before.back !== original.back
@@ -93,6 +95,7 @@ export function parseStudyText(value) {
           || card.source !== original.source || (index > 0 && cards.has(card.id)))) { invalid += 1; continue; }
       for (const card of replacements) cards.set(card.id, { ...card, rescueLapses: card.id === original.id ? record.lapses : 0,
         ...(card.id === original.id && original.suspended ? { suspended: true } : {}),
+        ...(card.id === original.id && original.suspendedBy ? { suspendedBy: original.suspendedBy } : {}),
         ...(card.id === original.id ? { preRescue: [...(original.preRescue ?? []), { front: original.front, back: original.back }] } : {}) });
     } else if (record.op === "review") {
       const rating = normalizeGrade(record.rating);

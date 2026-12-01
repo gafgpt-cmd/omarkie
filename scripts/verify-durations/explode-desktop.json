@@ -1,0 +1,4 @@
+{
+  "command": "node tests/explode-desktop.mjs",
+  "seconds": 25
+}

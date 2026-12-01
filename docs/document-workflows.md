@@ -162,6 +162,11 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Estudio **Weak spots**: cue → answer, why (`Forgot 2 times in review`), **Accept** turns a missed exam cell into a review card. **Dudas**: each doubt (Doubt scraps, Doubts sheet, `?` stickers) with the exact sentence it sits on and your words.
     - Topic `◌`: a section you never opened. Read = 1 s on screen at Key or wider, in the fold or the editor.
     - Ranked at render. Never in `fold.json`, the fold cache key, pins, exports or the note.
+- **Explode the note** (`X`, or the button beside Fold view in the Learning rail and chips): pulls the page apart into its parts in one column, opening at the part in view. Read-only.
+  - Visible highlights and Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. Choice remembered.
+  - Camera snaps to one item at its own zoom (no free pan or zoom): pictures fit; text, tables and cards keep at least reading size and read in pages when taller than the view; highlights and ink frame large.
+  - Keys: arrows step (each part, then its artefacts; tall text/tables page by page), wheel, `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part, artefact or section to frame it. `Tab` cycles only the bar buttons.
+  - `Esc` or `Enter` returns to the page at the framed line.
 - Minor edits reattach scraps at 0.8 similarity; missing or ambiguous anchors go to **Loose scraps**. Existing margin notes appear as scraps without rewriting history.
 - **Export notes and cards** saves a separate Markdown copy for the vault. It never overwrites a file.
 - Back up `.omarkie` with the vault. Image bytes live in `.omarkie/scraps/`; image placements and other study items live in `.omarkie/store.jsonl`.
@@ -212,22 +217,24 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
 - Edit the questions and answers. Save only the selected cards.
 - For a single card, select text in Learning mode and choose **Make it a card**. Opening the composer saves nothing.
-- **Test me** queues new and due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Rate from 0 to 5; the status line shows when that card returns. A Repaso popover closes when Test me starts.
-- Ratings below 4 repeat in the session. Ratings below 3 restart the [SM-2](https://www.supermemo.com/en/blog/application-of-a-computer-to-improve-the-results-obtained-in-working-with-the-supermemo-method) schedule.
-- Cards and ratings stay in `.omarkie/store.jsonl`. The schedule is replayed from ratings. Source Markdown stays untouched.
+- One review queue: study cards join the FSRS queue that Repaso, the cockpit and Estudio cards use. Same due counts everywhere.
+- **Test me** starts that queue: due cards across the open folder. Recall before revealing: the page selection clears and the source is veiled. Grade `1`–`4` (Again, Hard, Good, Easy); the status line shows when that card returns. A Repaso popover closes when Test me starts.
+- **Again** repeats the card in the session.
+- Cards stay in `.omarkie/store.jsonl`; grades go to the FSRS study journal (on hosts without Glass, such as macOS, **Test me** falls back to SM-2 in `.omarkie/store.jsonl`). Source Markdown stays untouched.
+- Old 0–5 ratings migrate once, kept with their dates: 0–2 Again, 3 Hard, 4 Good, 5 Easy. Safe to rerun; nothing is written twice.
 - To save a Markdown copy, see [Learning mode](#learning-mode).
 - [Obsidian Spaced Repetition](https://stephenmwangi.com/obsidian-spaced-repetition/flashcards/reviewing/) (MIT): review UI ideas only; no code copied.
 
 ### Estudio cards and exam
 
-- **Fold → Estudio → Accept** (or **Accept all**) sends proposals to the FSRS **Review** queue, not the SM-2 deck.
+- **Fold → Estudio → Accept** (or **Accept all**) sends proposals to the FSRS **Review** queue.
 - In **Review**, **Jump to source** selects the evidence, down to the original table cell. Changed source? No guess.
 - **Quiz cells** hides comparison and number answers until revealed. Practice grades add no cards and change no due dates.
 
 ### Study cockpit
 
 - Open a folder in the Electron app. Choose **Study cockpit** in the toolbar.
-- **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. This is not the SM-2 deck.
+- **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. Study cards included.
 - **Weak spots**: forgotten cards and quiz misses. Open an item to return to its note.
 - **Unread sections**: headings and opening text not yet seen on this device; the open note's come first. Choose one to jump there.
 - Updates as the folder changes or cards come due. No setup, model call, or Markdown changes.

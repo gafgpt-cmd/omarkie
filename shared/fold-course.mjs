@@ -1,5 +1,6 @@
 import { extractPolarity, isRedFlag } from "./fold-check.mjs";
 import { extractUnits } from "./fold-units.mjs";
+import { deckMagnet, deckSource } from "./deck-magnet.mjs";
 
 export function foldCourseNote(markdown) {
   const units = extractUnits(markdown);
@@ -42,7 +43,8 @@ export function courseFsrsCards(study, names, notePath) {
     const count = misses.get(card.id);
     if (!count) continue;
     const note = notePath(card.noteId);
-    if (names.has(note)) cards.push({ id: `fsrs:${card.id}`, note, front: card.front, back: card.back, source: card.source, misses: count });
+    if (names.has(note)) cards.push({ id: `fsrs:${card.id}`, note, front: card.front, back: card.back, source: card.source, misses: count,
+      ...(card.source === deckSource ? { magnet: card.magnet } : {}) });
   }
   return cards;
 }
@@ -56,9 +58,22 @@ export function courseReadingCards(entries, names) {
   }
   for (const item of entries) if (item.type === "card") {
     const id = key(item.document, item.id), count = misses.get(id);
-    if (count) cards.push({ id: `reading:${id}`, note: item.document, front: item.front, back: item.back, line: item.anchor?.line, misses: count });
+    if (count) cards.push({ id: `reading:${id}`, note: item.document, front: item.front, back: item.back, line: item.anchor?.line, misses: count, magnet: deckMagnet(item.id) });
   }
   return cards;
+}
+
+// A deck card in the one FSRS queue counts there; its reading-store row only lends the source line.
+// A row without a twin (the queue could not be read) still counts on its own.
+export function mergeCourseCards(fsrs, reading) {
+  const rows = new Map(reading.map(card => [JSON.stringify([card.note, card.magnet]), card]));
+  const merged = fsrs.map(card => {
+    const key = JSON.stringify([card.note, card.magnet]), row = card.magnet && rows.get(key);
+    if (!row) return card;
+    rows.delete(key);
+    return { ...card, line: row.line };
+  });
+  return [...merged, ...rows.values()];
 }
 
 export function compareCourseCards(left, right) {

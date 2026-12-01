@@ -139,6 +139,7 @@ export async function fixture(content) {
   if (await page.locator(".source-toggle").getAttribute("aria-pressed") === "true") await command("source");
   await expect(page.locator(".document-title")).toContainText(path.basename(file));
   await expect(rich()).toBeVisible();
+  await expect(rich()).toHaveAttribute("contenteditable", /^(true|false)$/);
   return file;
 }
 export async function sourceText() {

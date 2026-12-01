@@ -1,0 +1,269 @@
+// Exploded note: the page pulled apart into its parts (one column, reading order), Glass artefacts docked
+// beside the part they ride, by kind. The camera only ever rests framed on one thing (a part, an artefact,
+// a section or the whole note) at the zoom that thing reads best at; the world is bounded to the note.
+import { imageAttributes } from "../../../shared/document-syntax.mjs";
+
+export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
+export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
+export type ExplodeKind = PartKind | ArtefactKind;
+export type Side = "left" | "right";
+export type SideMode = "kind" | "right" | "left";
+export type Level = "element" | "section" | "note";
+
+export interface Rect { x: number; y: number; w: number; h: number }
+export interface View { w: number; h: number }
+export interface Viewport { x: number; y: number; zoom: number }
+export interface Size { w: number; h: number }
+
+export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
+export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
+
+export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
+export interface PlacedPart extends Placed { kind: PartKind; source: string }
+export interface PlacedArtefact extends Placed { kind: ArtefactKind; side: Side; part: string; text?: string; colour?: string }
+export interface Section extends Rect { index: number; title: string; line: number }
+export interface ExplodeLayout { parts: PlacedPart[]; artefacts: PlacedArtefact[]; sections: Section[]; world: Rect; order: string[] }
+
+export const explodeSizes = {
+  column: 680, dock: 280, dockGap: 72, partGap: 28, sectionGap: 96, stackGap: 16, margin: 160,
+  // Body text is 16 px at zoom 1: the reading zoom is 1.
+  read: 1, maxZoom: 3, cardZoom: 2, frame: 32,
+} as const;
+
+// How the camera frames each kind. read: body text at reading size (fit the width if the view is narrower);
+// third: the mark fills about a third of the view; fit: the whole thing with `pad` of the view around it.
+type Rule = { mode: "read" } | { mode: "third" } | { mode: "fit"; pad: number; cap: number };
+const explodeRules: Readonly<Record<ExplodeKind, Rule>> = {
+  heading: { mode: "read" }, text: { mode: "read" }, list: { mode: "read" }, callout: { mode: "read" }, code: { mode: "read" },
+  highlight: { mode: "third" }, ink: { mode: "third" },
+  card: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom }, note: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom },
+  question: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom }, label: { mode: "fit", pad: 0.15, cap: explodeSizes.cardZoom },
+  table: { mode: "fit", pad: 0.06, cap: explodeSizes.maxZoom }, image: { mode: "fit", pad: 0.06, cap: explodeSizes.maxZoom },
+  clip: { mode: "fit", pad: 0.06, cap: explodeSizes.maxZoom }, drawing: { mode: "fit", pad: 0.06, cap: explodeSizes.maxZoom },
+};
+
+// D8 by kind: practice (cards, questions, the reader's own notes) docks right; reference (highlights, ink,
+// clips, drawings, labels) docks left.
+const practice: ReadonlySet<ArtefactKind> = new Set(["card", "question", "note"]);
+export function sideFor(kind: ArtefactKind, mode: SideMode): Side {
+  return mode === "kind" ? practice.has(kind) ? "right" : "left" : mode;
+}
+const sideModes: readonly SideMode[] = ["kind", "right", "left"];
+export const nextSideMode = (mode: SideMode) => sideModes[(sideModes.indexOf(mode) + 1) % sideModes.length];
+
+const markdownImage = /^!\[(?:\\.|[^\\\]])*\]\([^)\n]*\)/u;
+const wikiEmbed = /^!\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]*)?\]\]/u;
+const imageExtension = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i;
+function isImageOnly(source: string): boolean {
+  const trimmed = source.trim();
+  const wiki = wikiEmbed.exec(trimmed);
+  let rest: string;
+  if (wiki) {
+    if (!imageExtension.test(wiki[1].trim().split("#")[0].trim())) return false;
+    rest = trimmed.slice(wiki[0].length);
+  } else {
+    const md = markdownImage.exec(trimmed);
+    if (!md) return false;
+    rest = trimmed.slice(md[0].length);
+  }
+  if (!rest) return true;
+  const attrs = imageAttributes(rest);
+  return attrs !== null && attrs.source.length === rest.length;
+}
+// A rendered block's kind from the editor node that holds it; undefined: not a part (blank, frontmatter, rule).
+export function partKind(kind: string, source: string): PartKind | undefined {
+  if (!source.trim()) return undefined;
+  switch (kind) {
+    case "heading_open": return "heading";
+    case "bullet_list_open": case "ordered_list_open": return "list";
+    case "blockquote_open": return /^\s*>\s*\[!/u.test(source) ? "callout" : "text";
+    case "fence": case "code_block": case "math_block": return "code";
+    case "table_open": return "table";
+    case "paragraph_open": return isImageOnly(source) ? "image" : "text";
+    case "html_block": case "html_preview": return "text";
+    default: return undefined;
+  }
+}
+
+// A Fold mark (study highlight, Glass magnet, ink part) as an artefact; a mark no paragraph holds stays in its tray.
+export interface MarkInput { id: string; kind: string; line: number | null; type?: string; text?: string; quote?: string; colour?: string; ink?: { color?: string } }
+const magnetKinds: Readonly<Record<string, ArtefactKind>> = {
+  clip: "clip", card: "card", image: "drawing", question: "question", label: "label", arrow: "label", comment: "note", voice: "note", other: "label",
+};
+export function artefactFrom(mark: MarkInput): ArtefactInput | undefined {
+  if (mark.line == null) return undefined;
+  const kind: ArtefactKind | undefined = mark.kind === "highlight" ? "highlight" : mark.kind === "ink" ? "ink" : mark.kind === "sticky" ? "note"
+    : mark.kind === "card" ? "card" : mark.kind === "magnet" ? magnetKinds[mark.type ?? "other"] ?? "label" : undefined;
+  if (!kind) return undefined;
+  const text = (mark.text || mark.quote || "").trim(), colour = mark.ink?.color || mark.colour;
+  return { id: mark.id, line: mark.line, kind, ...(text ? { text } : {}), ...(colour ? { colour } : {}) };
+}
+
+const estimate = (part: PartInput): Size => ({
+  w: explodeSizes.column,
+  h: part.kind === "image" ? 320 : part.kind === "heading" ? 48 : 28 + 26 * Math.ceil(Math.max(1, part.source.length) / 80),
+});
+const union = (rects: readonly Rect[]): Rect => {
+  const left = Math.min(...rects.map(rect => rect.x)), top = Math.min(...rects.map(rect => rect.y));
+  const right = Math.max(...rects.map(rect => rect.x + rect.w)), bottom = Math.max(...rects.map(rect => rect.y + rect.h));
+  return { x: left, y: top, w: right - left, h: bottom - top };
+};
+const title = (source: string) => source.replace(/^#+\s*/u, "").trim();
+
+// Parts stack in reading order, a wider gap before each heading; artefacts stack beside their part in
+// document order on their side, so leaders never cross. `sizes` holds measured sizes by id.
+export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map()): ExplodeLayout {
+  const { column, dock, dockGap, partGap, sectionGap, stackGap, margin } = explodeSizes;
+  const sorted = [...parts].sort((left, right) => left.line - right.line);
+  const placedParts: PlacedPart[] = [], placedArtefacts: PlacedArtefact[] = [], order: string[] = [];
+  const sectionsAt: { title: string; line: number; members: Rect[] }[] = [];
+  const byPart = new Map<number, ArtefactInput[]>();
+  for (const artefact of artefacts) {
+    // An artefact rides the last part at or above its line.
+    const owner = sorted.findLast(part => part.line <= artefact.line) ?? sorted[0];
+    if (!owner) continue;
+    byPart.set(owner.line, [...byPart.get(owner.line) ?? [], artefact]);
+  }
+  let y = 0;
+  const bottom: Record<Side, number> = { left: -Infinity, right: -Infinity };
+  for (const part of sorted) {
+    if (part.kind === "heading" || !sectionsAt.length) {
+      if (placedParts.length) y += sectionGap - partGap;
+      sectionsAt.push({ title: part.kind === "heading" ? title(part.source) : "", line: part.line, members: [] });
+    }
+    const section = sectionsAt.length - 1, id = `p:${part.line}`, size = sizes.get(id) ?? estimate(part);
+    const placed: PlacedPart = { id, kind: part.kind, line: part.line, source: part.source, section, x: 0, y, w: column, h: size.h };
+    placedParts.push(placed);
+    sectionsAt[section].members.push(placed);
+    order.push(id);
+    for (const artefact of byPart.get(part.line) ?? []) {
+      const side = sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
+      const top = Math.max(y, bottom[side] + stackGap);
+      const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
+        x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
+        ...(artefact.text ? { text: artefact.text } : {}), ...(artefact.colour ? { colour: artefact.colour } : {}) };
+      bottom[side] = top + box.h;
+      placedArtefacts.push(item);
+      sectionsAt[section].members.push(item);
+      order.push(artefactId);
+    }
+    y += size.h + partGap;
+  }
+  const sections = sectionsAt.map((section, index) => ({ index, title: section.title, line: section.line, ...union(section.members) }));
+  const content = sections.length ? union(sections) : { x: 0, y: 0, w: column, h: 0 };
+  // The world always holds both dock lanes, so a side switch never moves the page itself.
+  const left = Math.min(content.x, -dockGap - dock), right = Math.max(content.x + content.w, column + dockGap + dock);
+  const world = { x: left - margin, y: content.y - margin, w: right - left + margin * 2, h: content.h + margin * 2 };
+  return { parts: placedParts, artefacts: placedArtefacts, sections, world, order };
+}
+
+const fitZoom = (rect: Rect, view: View, pad: number) =>
+  Math.min(view.w * (1 - pad * 2) / Math.max(1, rect.w), view.h * (1 - pad * 2) / Math.max(1, rect.h));
+
+// The zoom-out floor: the whole note (the map) fills the view.
+export const minZoom = (world: Rect, view: View) => Math.min(explodeSizes.read, fitZoom(world, view, 0));
+
+// Keep the view inside the world: centred on an axis the world does not fill, never past an edge otherwise.
+export function clampViewport(viewport: Viewport, world: Rect, view: View): Viewport {
+  const axis = (offset: number, start: number, length: number, screen: number) => {
+    const size = length * viewport.zoom;
+    if (size <= screen) return (screen - size) / 2 - start * viewport.zoom;
+    return Math.min(-start * viewport.zoom, Math.max(screen - (start + length) * viewport.zoom, offset));
+  };
+  return { zoom: viewport.zoom, x: axis(viewport.x, world.x, world.w, view.w), y: axis(viewport.y, world.y, world.h, view.h) };
+}
+
+// Pictures may shrink to fit; anything holding text never drops below the zoom it reads at.
+const pictures: ReadonlySet<ExplodeKind | "section" | "whole"> = new Set(["image", "drawing", "section", "whole"]);
+const pageShare = 0.85;
+function ruleFor(kind: ExplodeKind | "section" | "whole"): Rule {
+  return kind === "section" || kind === "whole" ? { mode: "fit", pad: 0.04, cap: explodeSizes.read } : explodeRules[kind];
+}
+function zoomFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): number {
+  const { frame, read, maxZoom } = explodeSizes;
+  const rule = ruleFor(kind);
+  const reading = Math.min(read, (view.w - frame * 2) / Math.max(1, rect.w));
+  let zoom = rule.mode === "read" ? reading
+    : rule.mode === "third" ? Math.min(maxZoom, view.w / 3 / Math.max(1, rect.w), view.h / 3 / Math.max(1, rect.h))
+    : Math.min(rule.cap, fitZoom(rect, view, rule.pad));
+  if (!pictures.has(kind)) zoom = Math.max(zoom, reading);
+  return Math.max(minZoom(world, view), Math.min(maxZoom, zoom));
+}
+// A thing taller than the view at its zoom reads in pages down its length: world units past the first
+// screen, and the step between pages (a little overlap so no line is lost between them).
+function overflow(rect: Rect, kind: ExplodeKind | "section" | "whole", zoom: number, view: View) {
+  if (pictures.has(kind)) return { over: 0, stride: 1, margin: explodeSizes.frame };
+  const rule = ruleFor(kind);
+  const margin = Math.min(explodeSizes.frame, rule.mode === "fit" ? view.h * rule.pad : rule.mode === "third" ? view.h / 3 : explodeSizes.frame);
+  const screen = Math.max(1, view.h - margin * 2) / zoom;
+  const over = rect.h - screen;
+  return { over: over > 1e-6 ? over : 0, stride: screen * pageShare, margin };
+}
+
+// How many snap stops a thing takes: 1, or one per page of a tall thing.
+export function pagesFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): number {
+  const { over, stride } = overflow(rect, kind, zoomFor(rect, kind, view, world), view);
+  return over > 0 ? 1 + Math.ceil(over / stride) : 1;
+}
+
+// The one resting viewport for a thing of `kind` at `rect`: its per-kind zoom, centred, clamped to the world.
+// A tall thing frames its top, then each later page, the last flush with its bottom.
+export function frameFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect, page = 0): Viewport {
+  const zoom = zoomFor(rect, kind, view, world), { over, stride, margin } = overflow(rect, kind, zoom, view);
+  const x = view.w / 2 - (rect.x + rect.w / 2) * zoom;
+  const y = over > 0 ? margin - (rect.y + Math.min(Math.max(0, page) * stride, over)) * zoom : view.h / 2 - (rect.y + rect.h / 2) * zoom;
+  return clampViewport({ x, y, zoom }, world, view);
+}
+
+function elementOf(layout: ExplodeLayout, id: string): PlacedPart | PlacedArtefact | undefined {
+  return layout.parts.find(part => part.id === id) ?? layout.artefacts.find(artefact => artefact.id === id);
+}
+
+export interface Focus { level: Level; id?: string; section?: number; page?: number }
+
+// Where the camera rests for a focus, and what it frames.
+export function frameFocus(layout: ExplodeLayout, focus: Focus, view: View): { viewport: Viewport; rect: Rect } {
+  const element = focus.id ? elementOf(layout, focus.id) : undefined;
+  if (focus.level === "element" && element) return { viewport: frameFor(element, element.kind, view, layout.world, focus.page), rect: element };
+  const section = layout.sections[focus.section ?? element?.section ?? -1];
+  if (focus.level === "section" && section) return { viewport: frameFor(section, "section", view, layout.world), rect: section };
+  const world = layout.sections.length ? union(layout.sections) : layout.world;
+  return { viewport: frameFor(world, "whole", view, layout.world), rect: world };
+}
+
+// From the map or a section, forward enters at its first element.
+function enter(layout: ExplodeLayout, section: number, by: 1 | -1): Focus {
+  const { order } = layout;
+  if (!order.length) return { level: "note" };
+  const first = order.findIndex(id => elementOf(layout, id)?.section === section);
+  return { level: "element", id: order[by > 0 ? Math.max(0, first) : Math.max(0, first - 1)] };
+}
+
+// Next/previous snap stop in reading order (parts, each followed by its artefacts; a tall one page by page).
+export function stepFocus(layout: ExplodeLayout, focus: Focus, by: 1 | -1, view: View): Focus {
+  const { order } = layout;
+  const at = focus.level === "element" && focus.id ? order.indexOf(focus.id) : -1;
+  if (at < 0) return enter(layout, focus.level === "section" ? focus.section ?? 0 : 0, by);
+  const element = elementOf(layout, order[at])!;
+  const pages = pagesFor(element, element.kind, view, layout.world);
+  const page = Math.max(0, Math.min(focus.page ?? 0, pages - 1));
+  if (by > 0 && page + 1 < pages) return { level: "element", id: element.id, page: page + 1 };
+  if (by < 0 && page > 0) return page > 1 ? { level: "element", id: element.id, page: page - 1 } : { level: "element", id: element.id };
+  const next = Math.min(order.length - 1, Math.max(0, at + by));
+  if (next === at) return page > 0 ? { level: "element", id: element.id, page } : { level: "element", id: element.id };
+  const target = elementOf(layout, order[next])!, last = by < 0 ? pagesFor(target, target.kind, view, layout.world) - 1 : 0;
+  return last > 0 ? { level: "element", id: target.id, page: last } : { level: "element", id: target.id };
+}
+
+// Wheel out: element → its section → the whole note. Wheel in: back down the same path.
+export function zoomFocus(layout: ExplodeLayout, focus: Focus, out: boolean): Focus {
+  const element = focus.id ? elementOf(layout, focus.id) : undefined;
+  const section = focus.section ?? element?.section ?? 0;
+  if (out) return focus.level === "element" ? { level: "section", section, id: focus.id } : { level: "note", section, id: focus.id };
+  if (focus.level === "note") return { level: "section", section, id: focus.id };
+  if (focus.level === "section") {
+    if (element?.section === section) return { level: "element", id: element.id };
+    return enter(layout, section, 1);
+  }
+  return focus;
+}

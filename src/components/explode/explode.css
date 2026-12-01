@@ -1,0 +1,55 @@
+/* Exploded note: floats over the page, its Glass and the Glass tray; the page's parts in the middle, artefacts docked beside. */
+.explode-view {
+  position: absolute; inset: 0; z-index: 42; display: flex; flex-direction: column;
+  background: color-mix(in srgb, var(--paper) 94%, var(--ink)); outline: none;
+  animation: explode-in 160ms cubic-bezier(.2, 1.3, .4, 1);
+}
+.explode-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--paper); }
+.explode-bar button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--paper); color: var(--ink); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.explode-bar button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.explode-bar button:last-child { margin-inline-start: auto; }
+.explode-hint { margin: 0; color: var(--muted); font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.explode-view .react-flow { flex: 1; min-height: 0; --xy-background-color: transparent; --xy-edge-stroke: color-mix(in srgb, var(--ink) 35%, transparent); font: inherit; }
+.explode-view .react-flow__node { padding: 0; border: 0; background: none; cursor: pointer; }
+.explode-view .react-flow__node-section { cursor: zoom-in; }
+.explode-handle { opacity: 0; pointer-events: none; }
+.explode-leader path { stroke-dasharray: 4 4; }
+
+/* Body text is 16 px at zoom 1: the camera's reading zoom is 1. */
+.explode-part {
+  box-sizing: border-box; padding: 14px 20px; border-radius: 8px; background: var(--paper); color: var(--ink);
+  font-size: 16px; line-height: 1.6; box-shadow: 0 1px 4px #0002, 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: box-shadow 160ms ease-out;
+}
+.explode-part-body > :first-child { margin-top: 0; }
+.explode-part-body > :last-child { margin-bottom: 0; }
+.explode-part-body img { max-width: 100%; height: auto; display: block; margin-inline: auto; }
+.explode-part-body table { border-collapse: collapse; width: 100%; }
+.explode-part-body :is(th, td) { border: 1px solid var(--border); padding: 4px 8px; text-align: start; }
+.explode-part-body pre { overflow: hidden; white-space: pre-wrap; }
+.explode-part[data-explode-kind="heading"] { background: none; box-shadow: none; }
+.explode-part[data-explode-kind="callout"] { border-inline-start: 4px solid var(--accent); }
+
+.explode-artefact {
+  --explode-mark: var(--accent);
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 82%, transparent); color: var(--ink); font-size: 14px; line-height: 1.45;
+  border: 1px solid color-mix(in srgb, var(--explode-mark) 45%, var(--border)); border-top: 4px solid var(--explode-mark);
+  box-shadow: 0 2px 10px #0002; backdrop-filter: none;
+}
+.explode-artefact[data-colour] { --explode-mark: var(--study-colour); }
+.explode-artefact small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.explode-artefact p { margin: 0; overflow-wrap: anywhere; }
+.explode-artefact[data-explode-kind="highlight"] p { background: color-mix(in srgb, var(--explode-mark) 35%, transparent); border-radius: 3px; padding: 0 3px; }
+.explode-swatch { display: block; height: 10px; border-radius: 5px; background: var(--explode-mark); }
+
+.explode-section { box-sizing: border-box; width: 100%; height: 100%; border-radius: 14px; border: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent); }
+.explode-section span { position: absolute; top: -22px; inset-inline-start: 12px; color: var(--muted); font-size: 13px; }
+.explode-section[data-focused] { border-color: var(--accent); }
+:is(.explode-part, .explode-artefact)[data-focused] { box-shadow: 0 0 0 2px var(--accent), 0 4px 18px #0003; }
+
+@keyframes explode-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .explode-view { animation: none; }
+  .explode-part { transition: none; }
+}

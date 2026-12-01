@@ -50,7 +50,7 @@ Two Obsidian plugins are rewritten as first-party Omarkie modules in `src/plugin
 - Ports see only `utils.ports`, gated by their catalog `capabilities`. Network, file writes, Node/shell, `App`/workspace internals, DOM/CSS/editor extensions: refused with a message naming the call. Turning a port off ends its access, removes its output and stops its events.
 - Notes are never written. Removing or disabling a port leaves them byte-identical.
 - Dataview not supported: `TASK`, `CALENDAR`, `csv()`, DataviewJS, inline `key:: value` fields, regex functions, `elink()`, `hash()`, `durationformat()`. `file.mtime` / `file.ctime` read as empty with a warning. Results cap at 500 rows.
-- Spaced Repetition: its `<!--SR:…-->` review state is ignored, not converted; Study cards keeps its own SM-2 schedule. Already-saved cards are skipped on re-import; a note holds at most 10 cards. Bold and `{{curly}}` cloze patterns: enable in **Plugin settings** (`BOLD_CLOZE`, `CURLY_CLOZE`).
+- Spaced Repetition: its `<!--SR:…-->` review state is ignored, not converted; imported cards start fresh in the FSRS queue. Already-saved cards are skipped on re-import; a note holds at most 10 cards. Bold and `{{curly}}` cloze patterns: enable in **Plugin settings** (`BOLD_CLOZE`, `CURLY_CLOZE`).
 
 ## Installing another plugin
 
