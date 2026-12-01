@@ -69,6 +69,7 @@ import {
 import { encodeVoiceWav, lectureDefaults, timestampLabel, voiceDefaults, voiceKeyMatches, type Utterance } from "../../shared/voice.mjs";
 import GlassSwapPanel from "./GlassSwapPanel";
 import type { MeasureMode } from "./ImageVisuals";
+import { t } from "../i18n";
 import "./glass.css";
 import "./board.css";
 
@@ -2861,10 +2862,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, []);
 
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label="Pencil case" data-glass-tray>
-    <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label="Select" title="Select, move, resize" onClick={() => setTool("select")}><MousePointer2 size={15} /></button>
+    <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label="Select" title="Select, move, resize" onClick={() => setTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
     <button type="button" data-glass-tool="timeline" aria-label="Timeline" title="Timeline: pin audio or video, link the transcript"
       onClick={() => void createTimeline()}><AudioLines size={15} /></button>
-    <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label="Sticky note" title="Sticky note (N)" onClick={() => setTool("sticky")}><StickyIcon size={15} /></button>
+    <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label="Sticky note" title="Sticky note (N)" onClick={() => setTool("sticky")}><StickyIcon size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticky")}</span></button>
     <button type="button" data-glass-tool="image" aria-label="Image" title="Image: drop, paste or choose a file" onClick={() => picker.current?.click()}><ImageIcon size={15} /></button>
     {boardEnabled && <button type="button" data-glass-board aria-label="Boards" title="Boards: optional Excalidraw diagrams"
       onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>}
@@ -2882,9 +2883,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         if (files.length) void addImages(files, { x: (surface?.left ?? 0) + 120, y: (surface?.top ?? 0) + 160 });
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-tool="ink" aria-pressed={tool === "ink" && inkTool !== "eraser"} aria-label="Pen" title="Pen (P)" onClick={() => chooseInk("pen")}><PenLine size={15} /></button>
-    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label="Highlighter" title="Highlighter (H)" onClick={() => chooseInk("highlighter")}><Highlighter size={15} /></button>
-    <button type="button" data-glass-tool="eraser" aria-pressed={tool === "ink" && inkTool === "eraser"} aria-label="Eraser" title="Eraser (E)" onClick={() => chooseInk("eraser")}><Eraser size={15} /></button>
+    <button type="button" data-glass-tool="ink" aria-pressed={tool === "ink" && inkTool !== "eraser"} aria-label="Pen" title="Pen (P)" onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span></button>
+    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label="Highlighter" title="Highlighter (H)" onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
+    <button type="button" data-glass-tool="eraser" aria-pressed={tool === "ink" && inkTool === "eraser"} aria-label="Eraser" title="Eraser (E)" onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
     <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label="Sticker" title="Stickers" onClick={() => setTool("sticker")}><Star size={15} /></button>
     <button type="button" data-glass-tool="arrow" aria-pressed={tool === "arrow"} aria-label="Arrow" title="Arrow between two things" onClick={() => setTool("arrow")}><ArrowUpRight size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
@@ -2906,14 +2907,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-magic aria-pressed={magic} aria-label="Smart ink" title="Smart ink: circle words, underline, draw an arrow"
       onClick={() => { const next = !magic; setMagic(next); if (!next) setChip(null); setNotice(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."); }}><Wand2 size={15} /></button>
     <button type="button" data-glass-ask aria-label="Ask here" title="Ask here (Alt+?)"
-      onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /></button>
+      onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
     {ocrReady && <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label="Read ink" title="Read a drawn stroke with the OCR hook"
       onClick={() => { setOcrMode(current => !current); setTool("select"); setChip(null); setNotice(ocrMode ? "Ink reading off." : "Click an ink stroke to read it."); }}><ScanText size={15} /></button>}
     <button type="button" data-glass-scrub-open aria-label="Time scrub" title="Time scrub: replay how the glass grew"
       onClick={() => void openScrub()}><History size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="card" aria-haspopup="dialog" aria-label="Card" title="Card: section, tutor answer or quiz"
-      onClick={() => setCardOpen(true)}><SquareStack size={15} /></button>
+      onClick={() => setCardOpen(true)}><SquareStack size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Card")}</span></button>
     <button type="button" data-labels-hide aria-pressed={study.labelsHidden} aria-label={study.labelsHidden ? "Show labels" : "Hide labels"}
       title={study.labelsHidden ? "Show labels" : "Hide labels: quiz yourself on the pinned names"}
       onClick={() => setStudyMode({ labelsHidden: !study.labelsHidden })}>{study.labelsHidden ? <Eye size={15} /> : <EyeOff size={15} />}</button>
@@ -2921,7 +2922,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => {
         if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
         setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
-      }}><GraduationCap size={15} /></button>
+      }}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-ink-undo aria-label="Undo ink" title="Undo ink" disabled={!inkHistory.undo}
       onClick={() => inkApi.current?.undo()}><Undo2 size={15} /></button>
@@ -2934,7 +2935,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => void undoMerge()}>↺</button>}
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-trash aria-expanded={openTrash} aria-haspopup="dialog" aria-label={`Glass trash, ${trash.length}`}
-      title="Glass trash" onClick={() => setOpenTrash(open => !open)}><Trash2 size={15} /><span className="glass-tray-count" data-glass-trash-count>{trash.length}</span></button>
+      title="Glass trash" onClick={() => setOpenTrash(open => !open)}><Trash2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Trash")}</span><span className="glass-tray-count" data-glass-trash-count data-empty={trash.length === 0 || undefined}>{trash.length}</span></button>
     <span className="glass-tray-status" data-glass-saved={saved} role="status">{statusLabel}</span>
   </div>;
   const inkPalette = tool === "ink" ? <div className="glass-palette" role="group" aria-label="Ink colours and widths" data-ink-palette>
