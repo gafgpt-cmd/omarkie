@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { syncDeckQueue } from "../electron/deck-queue.mjs";
@@ -140,7 +140,8 @@ test("a deck card stays one weak spot in the course: the queue counts it, the de
 });
 
 test("a vault's real deck journal migrates into its study queue; Repaso and the cockpit count the same cards", async t => {
-  const root = await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-")), folder = path.join(root, "vault");
+  // The app opens a vault at its real path (electron/main.mjs realpaths it); a symlinked TMPDIR must not leak in.
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-"))), folder = path.join(root, "vault");
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(path.join(folder, "Pharma"), { recursive: true });
   await writeFile(path.join(folder, "Pharma/Opioids.md"), "# Opioids\n\nNaloxone onset IV: 1-2 min.\n");
@@ -172,7 +173,8 @@ test("a vault's real deck journal migrates into its study queue; Repaso and the 
 });
 
 test("a vault without deck cards gets no study store", async t => {
-  const root = await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-")), folder = path.join(root, "vault");
+  // The app opens a vault at its real path (electron/main.mjs realpaths it); a symlinked TMPDIR must not leak in.
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-"))), folder = path.join(root, "vault");
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(folder);
   const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture" }).open({ passive: true });
