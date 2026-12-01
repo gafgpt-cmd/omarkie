@@ -23,10 +23,6 @@ export function markHiddenTiles(units: readonly { root: HTMLElement }[]) {
   }
 }
 
-export function clearHiddenTiles(units: readonly { root: HTMLElement }[]) {
-  for (const { root } of units) if (root.dataset.tileHidden !== undefined) delete root.dataset.tileHidden;
-}
-
 // The markers follow every commit: rails paint first, then the counts settle on the shown lines.
 export function tileRiders(riders: Riders, units: () => readonly { root: HTMLElement }[]): Riders {
   return {

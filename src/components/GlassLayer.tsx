@@ -1901,12 +1901,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     window.addEventListener("paste", paste, true);
     document.addEventListener("dragstart", lift, true);
     document.addEventListener("dragend", landed, true);
+    document.addEventListener("drop", landed);
     return () => {
       scroller.removeEventListener("dragover", over, true);
       scroller.removeEventListener("drop", drop, true);
       window.removeEventListener("paste", paste, true);
       document.removeEventListener("dragstart", lift, true);
       document.removeEventListener("dragend", landed, true);
+      document.removeEventListener("drop", landed);
     };
   }, [addImages, note, scroller, stickText]);
 
