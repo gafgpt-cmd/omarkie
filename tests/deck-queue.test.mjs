@@ -98,6 +98,21 @@ test("a later answer, a renamed note, a trashed and restored note, and a rescue 
   assert.equal(parseStudyText(text).reviews.filter(review => review.id === twin.id).length, 2, "history kept through the edit");
 });
 
+test("an oversized deck card keeps its place and history in the queue with clamped text", () => {
+  const long = { ...deck[2], front: "Q".repeat(5000), back: "A".repeat(25_000) };
+  const answers = [answer(long, "2026-09-05T08:00:00.000Z", 4), answer(long, "2026-09-06T08:00:00.000Z", 1)];
+  const first = deckQueueRecords([long, ...answers], parseStudyText(""), () => "n-opioids", rev).records;
+  const twin = first.find(record => record.op === "card");
+  assert.equal(twin.front.length, 4000);
+  assert.equal(twin.back.length, 20_000);
+  assert.ok(twin.front.endsWith("…") && twin.back.endsWith("…"));
+  assert.deepEqual(first.filter(record => record.op === "review").map(record => record.rating), ["good", "again"]);
+  const study = parseStudyText(journal(first));
+  assert.equal(study.cards.size, 1);
+  assert.deepEqual(deckQueueRecords([long, ...answers], study, () => "n-opioids", rev).records, []);
+  assert.equal(long.back.length, 25_000);
+});
+
 test("a deck twin the reader suspended stays suspended through sync, trash and restore", () => {
   let text = journal(deckQueueRecords([...deck, ...history], parseStudyText(""), document => notes[document] ?? null, rev).records);
   const run = entries => {

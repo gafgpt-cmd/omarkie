@@ -10,7 +10,7 @@ function deckGrade(rating) {
     : rating < 3 ? "again" : rating === 3 ? "hard" : rating === 4 ? "good" : "easy";
 }
 
-const fits = card => card.front.trim() && card.front.length <= srsDefaults.frontLimit && card.back.length <= srsDefaults.backLimit;
+const clamp = (value, limit) => value.length <= limit ? value : `${value.slice(0, limit - 1)}…`;
 
 /** Deck cards and answers from the reading store (vault scope), the parsed study journal, and the
  *  note id of each document (`noteIdOf(document)`, null when the document has no note id yet).
@@ -18,7 +18,8 @@ const fits = card => card.front.trim() && card.front.length <= srsDefaults.front
  *  Answers { records, missing }: journal records to append, and documents that still need a note id. */
 export function deckQueueRecords(entries, study, noteIdOf, rev) {
   const cards = entries.filter(entry => entry.type === "card" && typeof entry.id === "string" && typeof entry.document === "string"
-    && typeof entry.front === "string" && typeof entry.back === "string" && fits(entry));
+    && typeof entry.front === "string" && typeof entry.back === "string" && entry.front.trim())
+    .map(entry => ({ ...entry, front: clamp(entry.front, srsDefaults.frontLimit), back: clamp(entry.back, srsDefaults.backLimit) }));
   const answers = new Map();
   for (const entry of entries) {
     if (entry.type !== "answer" || !deckGrade(entry.rating) || !Number.isFinite(Date.parse(entry.at))) continue;
