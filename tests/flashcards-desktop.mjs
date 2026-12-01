@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
-import { cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
+import { deckMagnet } from "../shared/deck-magnet.mjs";
+import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");
@@ -65,6 +66,9 @@ try {
   const saved = await journal();
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));
+  // An older app already rated the last card 5 on the SM-2 deck: the one queue keeps that answer as an FSRS review.
+  const legacy = { id: "legacy-answer", type: "answer", cardId: saved.at(-1).id, rating: 5, document: "facts.md", at: new Date(Date.now() - 60_000).toISOString() };
+  await appendFile(path.join(sidecar, "store.jsonl"), JSON.stringify({ v: 1, entry: legacy }) + "\n");
 
   // Q8: an open Repaso popover gives way to Test me. Q4: the page under the card neither keeps the selection nor shows the answer.
   const repaso = page.locator("aside.srs-panel");
@@ -84,18 +88,19 @@ try {
   await expect.poll(veil).toBe("none");
   // One queue: Test me grades the deck in FSRS, the queue Repaso and the cockpit count.
   await study.getByRole("button", { name: "1 · Again", exact: true }).click();
-  await expect(study).toContainText(/Rated: 1 · Remaining: 6 · Next: \d+ min/);
-  for (let n = 0; n < saved.length; n++) {
+  await expect(study).toContainText(/Rated: 1 · Remaining: 5 · Next: \d+ min/);
+  for (let n = 0; n < saved.length - 1; n++) {
     await reveal.click();
     await study.getByRole("button", { name: "4 · Easy", exact: true }).click();
   }
   await expect(study).toContainText("Review complete.");
   await expect(study).toContainText(/Next: \d+ (h|d)/);
-  assert.equal((await journal()).filter(entry => entry.type === "answer").length, 0, "grades go to the FSRS queue, not the deck journal");
+  assert.equal((await journal()).filter(entry => entry.type === "answer").length, 1, "grades go to the FSRS queue, not the deck journal");
   const queue = parseStudyText(await readFile(path.join(sidecar, "study.jsonl"), "utf8"));
   assert.equal(queue.cards.size, saved.length);
-  assert.deepEqual(queue.reviews.map(review => review.rating), ["again", ...Array(saved.length).fill("easy")]);
-  assert.equal(queue.reviews.at(-1).id, queue.reviews[0].id);
+  assert.deepEqual(queue.reviews.map(review => review.rating), ["easy", "again", ...Array(saved.length - 1).fill("easy")]);
+  assert.equal(queue.reviews[0].id, cardId(queue.cards.values().next().value.noteId, deckMagnet(saved.at(-1).id)));
+  assert.equal(queue.reviews.at(-1).id, queue.reviews[1].id);
   assert.equal(studySummary(queue, Date.now()).due, 0);
   assert.equal(cockpitCards(queue, Date.now()).due.length, 0);
   assert.equal(await readFile(file, "utf8"), source);

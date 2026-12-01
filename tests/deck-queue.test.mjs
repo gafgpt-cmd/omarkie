@@ -6,7 +6,8 @@ import path from "node:path";
 import { syncDeckQueue } from "../electron/deck-queue.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { deckSnapshot } from "../electron/reading-store.mjs";
-import { deckGrade, deckMagnet, deckQueueRecords, deckSource } from "../shared/deck-queue.mjs";
+import { deckMagnet, deckSource } from "../shared/deck-magnet.mjs";
+import { deckQueueRecords } from "../shared/deck-queue.mjs";
 import { compareCourseCards, courseFsrsCards, courseReadingCards, mergeCourseCards } from "../shared/fold-course.mjs";
 import { cardId, cockpitCards, dueStudyCards, parseStudyText, scheduleOf, studySummary } from "../shared/srs-core.mjs";
 
@@ -32,9 +33,9 @@ const rev = () => `rev-${++clock}`;
 const journal = records => records.map(record => JSON.stringify(record)).join("\n") + "\n";
 
 test("SM-2 grades map onto FSRS: a miss is Again, 3 Hard, 4 Good, 5 Easy", () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(deckGrade), ["again", "again", "again", "hard", "good", "easy"]);
-  assert.equal(deckGrade(6), null);
-  assert.equal(deckGrade(2.5), null);
+  const ratings = [0, 1, 2, 3, 4, 5, 6, 2.5].map((rating, index) => answer(deck[2], `2026-09-02T09:0${index}:00.000Z`, rating));
+  const { records } = deckQueueRecords([deck[2], ...ratings], parseStudyText(""), () => "n-opioids", rev);
+  assert.deepEqual(records.filter(record => record.op === "review").map(record => record.rating), ["again", "again", "again", "hard", "good", "easy"]);
   assert.equal(deckMagnet("abc"), "deck-abc");
   const long = deckMagnet("x".repeat(120));
   assert.match(long, /^deck-[0-9a-f]{16}$/);

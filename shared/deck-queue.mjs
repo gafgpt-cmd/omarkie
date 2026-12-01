@@ -4,10 +4,8 @@
 import { deckMagnet, deckSource } from "./deck-magnet.mjs";
 import { cardId, srsDefaults } from "./srs-core.mjs";
 
-export { deckMagnet, deckSource };
-
 // SM-2 below 3 is a miss; 3 recalled with effort, 4 after hesitation, 5 perfect.
-export function deckGrade(rating) {
+function deckGrade(rating) {
   return !Number.isInteger(rating) || rating < 0 || rating > 5 ? null
     : rating < 3 ? "again" : rating === 3 ? "hard" : rating === 4 ? "good" : "easy";
 }
