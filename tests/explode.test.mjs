@@ -33,7 +33,7 @@ test("block kinds come from the editor node", () => {
 });
 
 test("Fold marks become artefacts; unplaced marks stay in their tray", () => {
-  assert.deepEqual(artefactFrom({ id: "h", kind: "highlight", line: 3, quote: "ulnar", colour: "yellow" }), { id: "h", line: 3, kind: "highlight", text: "ulnar", colour: "yellow" });
+  assert.deepEqual(artefactFrom({ id: "h", kind: "highlight", line: 3, quote: "ulnar", colour: "amber" }), { id: "h", line: 3, kind: "highlight", text: "ulnar", colour: "amber" });
   assert.equal(artefactFrom({ id: "i", kind: "ink", line: 2, ink: { color: "#f00" } }).colour, "#f00");
   assert.equal(artefactFrom({ id: "s", kind: "sticky", line: 2, text: "x" }).kind, "note");
   assert.equal(artefactFrom({ id: "m", kind: "magnet", type: "image", line: 2 }).kind, "drawing");

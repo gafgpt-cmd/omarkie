@@ -37,6 +37,7 @@
   border: 1px solid color-mix(in srgb, var(--explode-mark) 45%, var(--border)); border-top: 4px solid var(--explode-mark);
   box-shadow: 0 2px 10px #0002; backdrop-filter: none;
 }
+.explode-artefact[data-colour] { --explode-mark: var(--study-colour); }
 .explode-artefact small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .explode-artefact p { margin: 0; overflow-wrap: anywhere; }
 .explode-artefact[data-explode-kind="highlight"] p { background: color-mix(in srgb, var(--explode-mark) 35%, transparent); border-radius: 3px; padding: 0 3px; }

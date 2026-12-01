@@ -34,9 +34,10 @@ const PartCard = memo(function PartCard({ data }: NodeProps<PartNode>) {
   </article>;
 });
 const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode>) {
-  const { artefact } = data;
+  const { artefact } = data, sheet = artefact.kind === "highlight";
   return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side} data-focused={data.focused || undefined}
-    style={artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}>
+    data-colour={sheet ? artefact.colour : undefined}
+    style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}>
     <small>{t(kindLabel[artefact.kind])}</small>
     {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
     {handles}
