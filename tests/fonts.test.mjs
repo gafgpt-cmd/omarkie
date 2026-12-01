@@ -35,7 +35,7 @@ test("chosen fonts override text, headings and code, and follow the live Omarchy
 test("Toypora keeps the classic reading set and toggles light/night", () => {
   const [light, night] = toyporaThemes;
   assert.equal(light.name, "Toypora");
-  assert.match(light.css, /--paper:#ffffff;.*--ink:#333333/);
+  assert.match(light.css, /--paper:#ffffff;.*--ink:#333333;.*--accent:[^;]*#3675ad/);
   assert.match(light.css, /--document-font:"Open Sans"/);
   assert.equal(night.dark, true);
   assert.equal(toggledTheme("toypora"), "toypora-night");
@@ -64,6 +64,7 @@ test("cross themes: Omarchy colours with classic fonts, classic colours with the
   const classic = omarchyFontsTheme("Iosevka");
   assert.equal(classic.id, "toypora-omarchy");
   assert.equal(classic.paper, "#ffffff");
+  assert.match(classic.css, /--paper:#ffffff;.*--accent:[^;]*#3675ad/);
   assert.match(classic.css, /--document-font:"Liberation Sans"/);
   assert.match(classic.css, /--chrome-font:"Iosevka","JetBrainsMono Nerd Font"/);
   assert.equal(toggledTheme("omarchy-toypora", true), "omarchy-light");
