@@ -16,6 +16,15 @@
 .explode-leader path { stroke-dasharray: 4 4; transition: stroke 140ms ease, stroke-width 140ms ease, opacity 140ms ease; }
 .explode-leader.explode-tether-live path { stroke-dasharray: none; stroke: var(--accent); stroke-width: 2; opacity: .88; }
 .explode-leader.explode-tether-peek path { stroke-width: 2.5; opacity: 1; }
+.explode-ink-link path { stroke: var(--accent); stroke-width: 2.25; cursor: pointer; pointer-events: stroke; }
+.explode-ink-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.explode-ink-pill {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper)); color: var(--accent);
+  font: inherit; font-size: 11px; line-height: 1.3; cursor: pointer;
+}
+.explode-ink-pill:hover { background: color-mix(in srgb, var(--accent) 18%, var(--paper)); }
 
 /* Body text is 16 px at zoom 1: the camera's reading zoom is 1. */
 .explode-part {

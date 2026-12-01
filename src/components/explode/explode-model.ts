@@ -17,6 +17,7 @@ export interface Size { w: number; h: number }
 
 export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
 export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; quote?: string; colour?: string }
+export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
 export interface Placed extends Rect { id: string; kind: ExplodeKind; line: number; section: number }
 export interface PlacedPart extends Placed { kind: PartKind; source: string }
@@ -290,4 +291,18 @@ export function peekTarget(layout: ExplodeLayout, focus: Focus): { from: string;
   if (focus.level !== "element" || !focus.id) return undefined;
   const artefact = layout.artefacts.find(item => item.id === focus.id);
   return artefact ? { from: artefact.id, to: artefact.part } : undefined;
+}
+
+// OM-153: Ink arrow live two-way link opacity fades smoothly with distance between the linked elements.
+export function inkLinkOpacity(from: Rect, to: Rect): number {
+  const dx = (to.x + to.w / 2) - (from.x + from.w / 2);
+  const dy = (to.y + to.h / 2) - (from.y + from.h / 2);
+  const distance = Math.hypot(dx, dy);
+  if (distance <= 280) return 0.95;
+  return Number(Math.max(0.22, 0.95 - ((distance - 280) / 1600) * 0.73).toFixed(2));
+}
+
+// OM-153: Tap either end of a two-way ink link -> fly to the opposite end.
+export function otherLinkEnd(link: Pick<InkLinkInput, "from" | "to">, currentId?: string): string {
+  return currentId === link.from ? link.to : link.from;
 }
