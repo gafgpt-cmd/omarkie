@@ -1,0 +1,4 @@
+{
+  "command": "node tests/shell-polish-desktop.mjs",
+  "seconds": 49
+}
