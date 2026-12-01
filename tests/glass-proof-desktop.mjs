@@ -201,8 +201,11 @@ const flows = {
       await glass.tabTo(page, range);
       await c.control("scrub-range", range);
       const max = await range.getAttribute("max");
+      // The slider moves on the key; a long history replays in the service, so the moment shown is the proof.
+      const shown = index => expect(page.locator("[data-glass-scrub-at]")).toHaveAttribute("data-glass-scrub-at", `${index + 1}/${Number(max) + 1}`);
       await page.keyboard.press("Home");
       await expect(range).toHaveValue("0");
+      await shown(0);
       earliest = await objectsOnPage(page);
       await page.keyboard.press("End");
       await expect(range).toHaveValue(max);
@@ -222,6 +225,7 @@ const flows = {
         await page.keyboard.press("ArrowLeft");
         back += 1;
         await expect(range).toHaveValue(String(Number(max) - back));
+        await shown(Number(max) - back);
       }
       const timing = await page.evaluate(() => { const log = window.__scrub; window.__scrub = null; return log; });
       steps = timing.pressed.map((at, index) => timing.shown[index] - at).filter(Number.isFinite);
