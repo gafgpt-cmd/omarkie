@@ -9,6 +9,7 @@ import {
 } from "./markdown.ts";
 import type { DocumentNode } from "./model.ts";
 import { t } from "../i18n.ts";
+import { properties } from "../../shared/frontmatter.mjs";
 export interface Leaf {
   id: string;
   nodeId: string;
@@ -76,6 +77,15 @@ export function codePosition(
       : encodeCodeBody(raw.slice(0, position), prefix).length) +
     (raw[position - 1] === "\n" && position < raw.length ? (raw[position] === "\n" ? prefix.trimEnd().length : prefix.length) : 0)
   );
+}
+// Frontmatter reads as a row of property chips; the YAML shows only while the caret is in it. Unreadable YAML stays raw.
+function propertyChips(source: string) {
+  const shown = (value: unknown): string => Array.isArray(value) ? value.map(shown).join(", ") : value instanceof Date ? value.toISOString().slice(0, 10)
+    : value !== null && typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
+  let chips: string[];
+  // Cyclic YAML aliases make shown() overflow; that frontmatter stays raw too.
+  try { chips = Object.entries(properties(source)).map(([key, value]) => `<span class="md-property"><b>${escapeHtml(key)}</b> ${escapeHtml(shown(value))}</span>`); } catch { return ""; }
+  return chips.length ? `<div class="md-properties md-ui" contenteditable="false" role="group" aria-label="${escapeHtml(t("属性"))}">${chips.join("")}</div>` : "";
 }
 export const escapeHtml = (text: string) =>
   text.replace(
@@ -196,7 +206,7 @@ export function renderNode(
     holder.innerHTML = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">html</span></div>`;
   } else if (node.kind === "frontmatter") {
     const id = leaf(node.source, null, "code");
-    holder.innerHTML = `<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre>`;
+    holder.innerHTML = `<div class="md-frontmatter-block">${propertyChips(node.source)}<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre></div>`;
   } else if (node.kind === "footnote_definition") {
     const definition = /^(\[\^([^\]]+)\]:[ \t]*)([\s\S]*)$/.exec(node.source)!;
     pointer = definition[1].length;

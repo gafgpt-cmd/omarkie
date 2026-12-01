@@ -1251,6 +1251,18 @@ export class RichEditor {
         this.publish(false);
       return;
     }
+    // A click on the property chips opens the YAML under them, caret on the first property.
+    const chips = target.closest<HTMLElement>(".md-properties");
+    if (chips) {
+      const block = this.model.node(chips.closest<HTMLElement>("[data-cid]")?.dataset.cid || "");
+      if (!block) return;
+      event.preventDefault();
+      const at = block.from + block.source.indexOf("\n") + 1;
+      this.model.selection = { anchor: at, head: at };
+      this.restore();
+      this.updateWritingMode();
+      return;
+    }
     const link = target.closest<HTMLAnchorElement>("a");
     if (link) {
       event.preventDefault();

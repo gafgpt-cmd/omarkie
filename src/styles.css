@@ -1432,3 +1432,8 @@ svg {
   min-height: 0;
 }
 /* windowed rendering end */
+.md-properties { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0; cursor: text; }
+.md-property { padding: 2px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--code); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
+.md-property b { font-weight: 600; color: var(--muted); }
+.md-frontmatter-block:not(.is-active):has(> .md-properties) > .md-frontmatter { height: 0; padding: 0; border: 0; overflow: hidden; }
+.md-frontmatter-block.is-active > .md-properties { display: none; }

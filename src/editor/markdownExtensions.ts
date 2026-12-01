@@ -9,9 +9,32 @@ interface SyntaxEnvironment {
   fragment?: boolean; lineOffset?: number; headings?: DocumentHeading[];
   footnoteDefinitions?: Record<string, FootnoteDefinition>; footnoteNumbers?: Record<string, number>;
 }
+const ALERT_ICONS: Record<string, string> = {
+  info: `<circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 4.3v1"/>`,
+  tip: `<path d="M5.5 10.5a4.5 4.5 0 1 1 5 0V12h-5zM6 14h4"/>`,
+  important: `<path d="M2 2.5h12v8.5H7l-3 3V11H2zM8 4.5v3.5M8 9.3v1"/>`,
+  warning: `<path d="M8 1.8 15 14H1zM8 6v4M8 11.3v1"/>`,
+  danger: `<path d="M5.2 1.5h5.6l3.7 3.7v5.6l-3.7 3.7H5.2l-3.7-3.7V5.2zM8 4.5v4.5M8 10.8v1"/>`,
+  success: `<circle cx="8" cy="8" r="6.5"/><path d="m5 8.2 2 2 4-4.4"/>`,
+  question: `<circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 1 1 2.7 1.9c-.5.2-.7.6-.7 1.1v.5M8 11.3v1"/>`,
+  bug: `<rect x="4.5" y="5" width="7" height="9" rx="3.5"/><path d="M8 7.5V14M4.5 9H1.5M14.5 9h-3M5.5 3.5 6.5 5M10.5 3.5 9.5 5"/>`,
+  example: `<path d="M3 4h10M3 8h10M3 12h6"/>`,
+  quote: `<path d="M3 9.5V6.5a3 3 0 0 1 3-3M3 9.5h3v3.5H3zM9 9.5V6.5a3 3 0 0 1 3-3M9 9.5h3v3.5H9z"/>`,
+};
+const ALERT_FAMILY: Record<string, string> = {
+  note: "info", info: "info", abstract: "info", summary: "info", tldr: "info", todo: "info",
+  tip: "tip", hint: "tip", important: "important",
+  warning: "warning", caution: "warning", attention: "warning",
+  danger: "danger", error: "danger", failure: "danger", fail: "danger", missing: "danger",
+  success: "success", check: "success", done: "success",
+  question: "question", help: "question", faq: "question",
+  bug: "bug", example: "example", quote: "quote", cite: "quote",
+};
+export const alertIcon = (kind: string) => ALERT_FAMILY[kind.toLowerCase()] ?? "info";
+
 export function alertTitle(kind: string, custom = false) {
-  const label = custom ? "" : kind[0].toUpperCase() + kind.slice(1).toLowerCase();
-  return `<span class="markdown-alert-title"><svg class="alert-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7v4M8 4.3v1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${label}</span>`;
+  const label = custom ? "" : kind[0].toUpperCase() + kind.slice(1).toLowerCase(), icon = alertIcon(kind);
+  return `<span class="markdown-alert-title"><svg class="alert-icon" data-icon="${icon}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${ALERT_ICONS[icon]}</svg>${label}</span>`;
 }
 export function configureDocumentRendering(md: MarkdownIt) {
   md.core.ruler.before("text_join", "smart_punctuation", smartPunctuationRule);

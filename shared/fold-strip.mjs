@@ -20,10 +20,15 @@ export function markGroup(mark) {
   return mark.type === "label" || mark.type === "arrow" ? "navigation" : "magnet";
 }
 
-/** Pins for every sentence that carries a red flag, as the fold splits sentences. */
+const CAUTION = /^\s*>\s*\[!(?:warning|caution|attention|danger|error|important|failure|fail|bug)\]/i;
+
+/** Pins for every sentence that carries a red flag, as the fold splits sentences; a warning callout is a red flag whole. */
 export function redFlags(units) {
   const pins = [];
-  for (const unit of units) for (const sentence of unitSentences(unit)) if (isRedFlag(sentence)) pins.push({ line: unit.line, quote: sentence });
+  for (const unit of units) {
+    const warning = unit.kind === "callout" && CAUTION.test(unit.markdown);
+    for (const sentence of unitSentences(unit)) if (warning || isRedFlag(sentence)) pins.push({ line: unit.line, quote: sentence });
+  }
   return pins;
 }
 

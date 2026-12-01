@@ -4,6 +4,9 @@ export interface ReadingPassage { from: number; text: string; next: number }
 export interface PassageSelection { from: number; to: number; text: string }
 export interface ReadingCloze { front: string; back: string }
 export function readingPassage(text: string, at: number): ReadingPassage | null;
+export interface ReadingView { text: string; map: number[] }
+export function readingView(raw: string): ReadingView;
+export function readingRaw(view: ReadingView, raw: string, from: number, to: number): { from: number; to: number };
 export function readingBookmark(text: string, offset: number): ReadingBookmark;
 export function readingSourcePosition(text: string, exact: string, at: number): number | null;
 export function readingResume(text: string, bookmark?: ReadingBookmark): number | null;

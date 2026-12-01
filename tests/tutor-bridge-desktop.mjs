@@ -86,6 +86,14 @@ try {
   await page.keyboard.press("Alt+Enter");
   await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
   await expect(panel.getByRole("button", { name: "Local agent", pressed: true })).toBeVisible();
+  // Q9: plain words while no agent listens, no ring around the panel, and no two buttons share a name.
+  await expect(panel).toContainText("No local agent is connected yet.");
+  await expect(panel).not.toContainText("omarkie-axi");
+  assert.equal(await panel.evaluate(node => { node.focus(); return getComputedStyle(node).outlineStyle; }), "none");
+  await button(panel, "Quiz me").click();
+  await expect(panel.getByRole("button", { name: "Quiz me", exact: true })).toHaveCount(1);
+  await expect(button(panel, "Send: Quiz me")).toBeVisible();
+  await button(panel, "Answer").click();
   await expect(panel.getByText(offlineEdit, { exact: true })).toBeVisible();
   await expect(panel.getByText("Clarify spacing", { exact: true })).toBeVisible();
   assert.equal(await socketPresent(), false);
