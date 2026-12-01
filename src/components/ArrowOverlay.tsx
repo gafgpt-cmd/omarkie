@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { arrowColors, arrowHeads, arrowStyles, type ArrowColor, type ArrowEnd, type ArrowStyle } from "../../shared/glass-marks.mjs";
-import { arrowPath, edgePoint, headPath, type ArrowMark, type ArrowRoute, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
+import { arrowDistanceOpacity, arrowPath, edgePoint, headPath, type ArrowMark, type ArrowRoute, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
 import "./arrows.css";
 
 export interface Hit { end: ArrowEnd; box: EndMark; name: string }
@@ -25,14 +25,15 @@ interface Props {
 
 const colorOf = (color: ArrowColor) => color === "red" ? "#cf3b32" : color === "blue" ? "#2f6fb5" : color === "green" ? "#2f9e5f" : "var(--ink, #333)";
 
-const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect }: Pick<Props, "routes" | "arrows" | "selected" | "onSelect">) {
+const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect, onFly }: Pick<Props, "routes" | "arrows" | "selected" | "onSelect"> & { onFly(point: Point): void }) {
   const byId = new Map(arrows.map(arrow => [arrow.id, arrow]));
   return <svg className="glass-arrow-paths" aria-label="Glass arrows" data-glass-layer="notes">
     {routes.map(route => {
       const arrow = byId.get(route.id);
       if (!arrow) return null;
       const on = selected === route.id;
-      return <g key={route.id} data-arrow={route.id} data-selected={on || undefined} className="glass-arrow" style={{ color: colorOf(arrow.color) }}>
+      const opacity = on ? 1 : arrowDistanceOpacity(route.from, route.to);
+      return <g key={route.id} data-arrow={route.id} data-selected={on || undefined} data-arrow-opacity={opacity} className="glass-arrow" style={{ color: colorOf(arrow.color), opacity }}>
         {on && <path className="glass-arrow-halo" d={route.d} />}
         <path className="glass-arrow-line" data-arrow-path={route.id} d={route.d} role="button" tabIndex={0}
           aria-label={arrow.label ? `Arrow, ${arrow.label}` : "Arrow"}
@@ -44,6 +45,14 @@ const ArrowPaths = memo(function ArrowPaths({ routes, arrows, selected, onSelect
         {route.head && <path className="glass-arrow-head" data-arrow-head={route.id} d={route.head}
           fill={route.filled ? "currentColor" : "none"} stroke={route.filled ? "none" : "currentColor"}
           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" />}
+        <circle className="glass-arrow-end" data-arrow-end="from" data-arrow-link={route.id} cx={route.from.x} cy={route.from.y} r={6}
+          role="button" tabIndex={0} aria-label="Fly to arrow target"
+          onPointerDown={event => { event.stopPropagation(); onFly(route.to); }}
+          onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onFly(route.to); } }} />
+        <circle className="glass-arrow-end" data-arrow-end="to" data-arrow-link={route.id} cx={route.to.x} cy={route.to.y} r={6}
+          role="button" tabIndex={0} aria-label="Fly to arrow start"
+          onPointerDown={event => { event.stopPropagation(); onFly(route.from); }}
+          onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onFly(route.from); } }} />
         {arrow.label && <text className="glass-arrow-label" data-arrow-label-text={route.id} x={route.label.x} y={route.label.y}
           textAnchor="middle" dominantBaseline="middle" pointerEvents="none">{arrow.label}</text>}
       </g>;
@@ -252,8 +261,12 @@ export default function ArrowOverlay(props: Props) {
       head: root.current.querySelector(`[data-arrow-head="${route.id}"]`) });
   };
 
+  const flyTo = useCallback((point: Point) => {
+    scroller.scrollTo({ top: Math.max(0, point.y - 120), behavior: "smooth" });
+  }, [scroller]);
+
   return <div className="glass-arrow-overlay" ref={root} data-glass-arrows style={{ height: `${view.page}px` }}>
-    <ArrowPaths routes={routes} arrows={arrows} selected={selected} onSelect={onSelect} />
+    <ArrowPaths routes={routes} arrows={arrows} selected={selected} onSelect={onSelect} onFly={flyTo} />
     <ArrowJumps routes={routes} view={view} names={names} scroller={scroller} />
     <div className="glass-arrow-snap" ref={snap} hidden />
     {arrow && route && <ArrowTools arrow={arrow} route={route} view={view} onUpdate={onUpdate} onDelete={onDelete} onSelect={onSelect} />}

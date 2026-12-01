@@ -41,6 +41,8 @@
 .glass-sticker-delete { top: -10px; right: -10px; width: 20px; height: 20px; border-radius: 50%; cursor: pointer; }
 .glass-sticker-rotate:hover, .glass-sticker-delete:hover, .glass-sticker-grip:hover { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
 .glass-sticker[data-dragging] .glass-sticker-paper { filter: drop-shadow(0 10px 14px #00000066); }
+.glass-arrow-end { pointer-events: auto; cursor: pointer; fill: currentColor; stroke: var(--paper, #fff); stroke-width: 1.5; opacity: 0.78; transition: opacity 120ms ease; }
+.glass-arrow-end:hover, .glass-arrow-end:focus-visible { opacity: 1; }
 
 /* The sticker sheet opens from the pencil case. */
 .glass-palette {
