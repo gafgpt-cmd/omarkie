@@ -71,4 +71,4 @@ Installed npm dependency, not vendored or ported. Adoption gate:
 - Egress: only URLs in the code are `reactflow.dev` help/attribution strings; never fetched.
 - Attribution badge hidden (`proOptions.hideAttribution`, allowed by the MIT licence); credited here.
 - No telemetry or phone-home in the package.
-- Update owner: whoever bumps the pin re-runs `tests/canvas-desktop.mjs` and the egress grep.
+- Update owner: whoever bumps the pin re-runs `tests/canvas-desktop.mjs`, `tests/explode-desktop.mjs` and the egress grep.

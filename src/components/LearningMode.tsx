@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, FolderOpen, Heading, HelpCircle, Layers, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
+import { BookOpen, Expand, FolderOpen, Heading, HelpCircle, Layers, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -29,6 +29,7 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
+import { artefactFrom, partKind } from "./explode/explode-model";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
@@ -41,6 +42,7 @@ import { cardAnchor, newCardId } from "../glass/card-model";
 import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
+const ExplodeView = lazy(() => import("./explode/ExplodeView"));
 
 type Sheet = Extract<StudyItem, { type: "sheet" }>;
 type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
@@ -319,6 +321,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (event.key === "Escape" && picking) { setPicking(undefined); return; }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "`") { setPeek(true); event.preventDefault(); }
+    else if (!picking && !selection && exploded === undefined && event.key.toLowerCase() === "x" && context && !document.querySelector(".utility-dialog") && !(event.target instanceof Element && event.target.closest('[role="dialog"]'))) { event.preventDefault(); openExplode(); }
     else if (!picking && selection && !busy) {
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
@@ -431,16 +434,18 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   // Fold view projects these marks onto its lines; it writes through `highlight` and `undo` only.
   const [magnets, setMagnets] = useState<GlassMagnet[]>();
-  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note;
+  // Exploded note: undefined closed, else the source line the reader was at when it opened.
+  const [exploded, setExploded] = useState<number | null>();
+  const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = (foldOpen || exploded !== undefined) && glass && !!note;
   useEffect(() => {
-    if (!foldGlass || !note) { setMagnets(undefined); return; }
+    if (!glassWanted || !note) { setMagnets(undefined); return; }
     let current = true;
     const load = () => window.desktop?.glass?.({ note, action: "list" })
       .then((reply: { ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null) => { if (current && reply?.ok) setMagnets(reply.value?.magnets ?? []); }).catch(() => {});
     void load();
     const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => { if (!event?.note || event.note === note) void load(); });
     return () => { current = false; stop?.(); };
-  }, [foldGlass, note]);
+  }, [glassWanted, note]);
   const glassList = useMemo(() => magnets ? glassMarks(magnets, context) : [], [magnets, context]);
   // The note's cards, so the fold strip counts highlights still without one; read again when the card panel closes.
   const [noteCards, setNoteCards] = useState<StoredCard[]>();
@@ -484,6 +489,27 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   });
   useEffect(() => () => { published.current = ""; fold.marks.set(emptyFoldMarks); }, [fold.marks]);
   useEffect(() => { if (!foldOpen) published.current = ""; }, [foldOpen]);
+  // Exploded note: the page's parts plus the marks riding them (study highlights, Glass magnets).
+  const explodeParts = useMemo(() => exploded === undefined || !context ? [] : context.nodes.flatMap(node => {
+    const kind = partKind(node.kind, node.source);
+    return kind ? [{ line: node.line, kind, source: node.source }] : [];
+  }), [exploded, context]);
+  const explodeMarks: FoldMark[] = [];
+  if (exploded !== undefined) for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) explodeMarks.push(highlightMark(entry));
+  const explodeFound = exploded === undefined ? [] : [...explodeMarks, ...glassList].flatMap(mark => artefactFrom(mark) ?? []);
+  // Same artefacts, same array: the exploded view relays out only when one changes.
+  const explodeKey = JSON.stringify(explodeFound);
+  const explodeArtefacts = useMemo(() => explodeFound, [explodeKey]);
+  function openExplode() {
+    const scroller = document.querySelector<HTMLElement>(".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])");
+    const top = scroller?.getBoundingClientRect().top ?? 0;
+    const block = scroller && [...scroller.querySelectorAll<HTMLElement>(".rich-document > [data-cid]")].find(element => element.getBoundingClientRect().bottom > top + 8);
+    setExploded(context?.nodes.find(node => node.id === block?.dataset.cid)?.line ?? null);
+  }
+  function closeExplode(line?: number) {
+    setExploded(undefined);
+    if (line != null) editor()?.jump(line);
+  }
   async function foldHighlight(line: number, endLine: number, quote: string, colour: SheetColour) {
     const current = editor()?.readingContext(), needle = squash(quote);
     if (!current || !saved || !needle) return false;
@@ -739,6 +765,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
     aria-label={`${t("Fold view")}: ${stopLabel(fold.stop)}`} title={t("Local fold · model lines when you choose")}>{stopLabel(fold.stop)}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
+  const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
+    onClick={() => exploded === undefined ? openExplode() : closeExplode()} title={`${t("Explode the note")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
+  const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
     setSolo(undefined);
@@ -787,7 +816,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
-        <div className="rail-read-controls">{foldButton}{saved && peekButton}</div>
+        <div className="rail-read-controls">{foldButton}{explodeButton}{saved && peekButton}</div>
         <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
         <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <>
@@ -810,7 +839,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </aside>, sheetsRoot)}
     <div className="study-chips" role="group" aria-label={t("Layers")}>
-      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{saved && <ul>{sheetButtons}</ul>}</div>
+      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
       <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{understanding}</>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
@@ -818,6 +847,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {searching && <LearningSearch id={id} open={openSearchHit} close={() => setSearching(false)} />}
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
+    {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} documentId={id}
+      start={exploded ?? undefined} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}

@@ -835,6 +835,7 @@ export default function App() {
     document.title = active ? `${active.name} — Omarkie` : "Omarkie";
   }, [active?.name]);
   useEffect(() => {
+    if (document.activeElement?.closest('.menu-bar, .more-menu, [role="dialog"]') || document.querySelector('.menu-bar-panel, .more-menu, [role="dialog"]')) return;
     editor()?.focus();
   }, [session.activeId]);
   commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop }) => {
