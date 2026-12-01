@@ -211,7 +211,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
   - Inline cards in plain Markdown merge first: multi-line `Q:` / `A:`, `front :: back`, and bidirectional `front ::: back` (skips frontmatter, fenced code, display math and table rows).
 - **Generate questions** builds deterministic offline drafts from the note: MCQs from Markdown tables (columns with ≥3 distinct values; distractors come only from sibling rows), clozes from `==highlights==`, `**bold**` or doses/measurements, and short-answer cards from `Term: definition` lines.
-- **Mimic exam** takes pasted past exam questions, matches their count, MCQ vs short/cloze ratio and keywords against the note, and drafts matching cards offline.
+- **Mimic exam** takes pasted past exam questions, matches their count (within the 10-card per-note limit), MCQ vs short/cloze ratio and keywords against the note, and drafts matching cards offline.
 - Edit the questions and answers. Save only the selected cards.
 - For a single card, select text in Learning mode and choose **Make it a card**. Opening the composer saves nothing.
 - **Capture** (selection actions): one object is the highlight, a Study card (question front, selected text back) and an FSRS review item. No copy. Deleting the highlight suspends its review. Captures do not count toward the 10-card limit.
