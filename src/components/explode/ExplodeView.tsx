@@ -17,7 +17,7 @@ type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boole
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 
-interface PeekApi { holdStart(artefactId: string, partId: string): void; holdEnd(): void; consumeClick(): boolean }
+interface PeekApi { holdStart(artefactId: string, partId: string): void; holdEnd(cancelled?: boolean): void; consumeClick(): boolean }
 const PeekContext = createContext<PeekApi | null>(null);
 const FlyContext = createContext<((id: string) => void) | null>(null);
 interface PolishApi {
@@ -55,21 +55,20 @@ const handles = (["left", "right"] as const).map(side => <Handle key={side} id={
 // Faintly tint excerpted quotes inside a rendered source block without touching raw HTML structure.
 function tintExcerptHtml(html: string, quotes: readonly string[]): string {
   const needles = quotes.map(q => q.trim()).filter(q => q.length >= 4);
-  if (!needles.length || typeof document === "undefined") return html;
-  const tpl = document.createElement("template");
-  tpl.innerHTML = html;
+  if (!needles.length || typeof document === "undefined" || typeof DOMParser === "undefined") return html;
+  const doc = new DOMParser().parseFromString(html, "text/html");
   for (const needle of needles) {
     const lower = needle.toLowerCase();
-    const walker = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT);
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
     let node: Text | null;
     while ((node = walker.nextNode() as Text | null)) {
       if (node.parentElement?.closest("mark.explode-source-tint")) continue;
       const text = node.nodeValue ?? "";
       const idx = text.toLowerCase().indexOf(lower);
       if (idx < 0) continue;
-      const frag = document.createDocumentFragment();
+      const frag = doc.createDocumentFragment();
       if (idx > 0) frag.append(text.slice(0, idx));
-      const mark = document.createElement("mark");
+      const mark = doc.createElement("mark");
       mark.className = "explode-source-tint";
       mark.textContent = text.slice(idx, idx + needle.length);
       frag.append(mark);
@@ -78,7 +77,7 @@ function tintExcerptHtml(html: string, quotes: readonly string[]): string {
       break;
     }
   }
-  return tpl.innerHTML;
+  return doc.body.innerHTML;
 }
 
 function LinkPills({ links }: { links: readonly LinkPill[] }) {
@@ -105,9 +104,10 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
   const rawId = artefact.id.startsWith("a:") ? artefact.id.slice(2) : artefact.id;
   const otherSide: Side = artefact.side === "right" ? "left" : "right";
   const timer = useRef<number | null>(null);
-  const clear = () => {
+  useEffect(() => () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } }, []);
+  const clear = (cancelled: boolean) => {
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
-    peek?.holdEnd();
+    peek?.holdEnd(cancelled);
   };
   return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side}
     data-focused={data.focused || undefined} data-peeking={data.peeking || undefined}
@@ -119,7 +119,7 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = window.setTimeout(() => { timer.current = null; peek.holdStart(artefact.id, artefact.part); }, holdMs);
     }}
-    onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear}>
+    onPointerUp={() => clear(false)} onPointerCancel={() => clear(true)} onPointerLeave={() => clear(true)}>
     <div className="explode-artefact-head">
       <small>{t(kindLabel[artefact.kind])}</small>
       <div className="explode-artefact-actions">
@@ -181,10 +181,11 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
 
 // Leaders (live while source and excerpt are visible or peeking) + OM-153 ink arrow two-way links.
 function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport: Viewport | undefined, view: View | undefined, focus: Focus, peeking: { from: string; to: string } | null): Edge[] {
+  const partsById = new Map(layout.parts.map(part => [part.id, part]));
   const leaders: Edge[] = layout.artefacts.map(artefact => {
     const near: Side = artefact.side === "right" ? "left" : "right";
     const isPeek = peeking?.from === artefact.id;
-    const isLive = isPeek || (focus.level === "element" && focus.id === artefact.id) || tetherLive(layout, artefact, viewport, view);
+    const isLive = isPeek || (focus.level === "element" && focus.id === artefact.id) || tetherLive(layout, artefact, viewport, view, partsById);
     const cls = isPeek ? "explode-leader explode-tether-live explode-tether-peek" : isLive ? "explode-leader explode-tether-live" : "explode-leader";
     return { id: `l:${artefact.id}`, source: artefact.part, sourceHandle: artefact.side, target: artefact.id, targetHandle: near,
       type: "straight", focusable: false, selectable: false, className: cls };
@@ -245,7 +246,9 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       didPeek.current = true;
       setPeeking({ from: artefactId, to: partId });
     },
-    holdEnd() {
+    holdEnd(cancelled = false) {
+      if (cancelled) didPeek.current = false;
+      else if (didPeek.current) requestAnimationFrame(() => { didPeek.current = false; });
       setPeeking(current => current ? null : current);
     },
     consumeClick() {
@@ -280,6 +283,19 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   }, []);
   useEffect(() => { shell.current?.focus({ preventScroll: true }); }, []);
 
+  useEffect(() => {
+    const valid = new Set(layout.order);
+    if (peeking && (!valid.has(peeking.from) || !valid.has(peeking.to))) setPeeking(null);
+    if (focus.level === "element" && focus.id && !valid.has(focus.id)) {
+      const fallback = layout.parts[0]?.id;
+      setHistory(current => {
+        const stack = current.stack.slice();
+        stack[current.index] = fallback ? { level: "element", id: fallback } : { level: "note" };
+        return { ...current, stack };
+      });
+    }
+  }, [layout, focus, peeking]);
+
   // Every change of focus, peek, size or layout lands the camera on its one resting frame.
   const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const first = useRef(true);
@@ -311,9 +327,10 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      const now = performance.now(), quiet = now - lastWheel.current > wheelGap;
+      if (Math.abs(event.deltaY) < 1) return;
+      const now = performance.now();
+      if (now - lastWheel.current <= wheelGap) return;
       lastWheel.current = now;
-      if (!quiet || Math.abs(event.deltaY) < 1) return;
       move(old => zoomFocus(layout, old, event.deltaY > 0));
     };
     element.addEventListener("wheel", wheel, { passive: false, capture: true });
@@ -347,11 +364,14 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       setHistory(current => stepHistory(current, event.key === "ArrowLeft" ? -1 : 1).history);
       return;
     }
-    if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight") && focus.level === "element" && focus.id?.startsWith("a:")) {
-      event.preventDefault();
-      fling(focus.id.slice(2), event.key === "ArrowLeft" ? "left" : "right");
+    if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      if (focus.level === "element" && focus.id?.startsWith("a:") && layout.order.includes(focus.id)) {
+        event.preventDefault();
+        fling(focus.id.slice(2), event.key === "ArrowLeft" ? "left" : "right");
+      }
       return;
     }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
     if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);

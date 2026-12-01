@@ -288,9 +288,9 @@ export function rectVisible(rect: Rect, viewport: Viewport, view: View): boolean
 }
 
 // OM-150: Excerpt tether stays live whenever both the excerpt artefact and its source part are visible.
-export function tetherLive(layout: ExplodeLayout, artefact: PlacedArtefact, viewport?: Viewport, view?: View): boolean {
+export function tetherLive(layout: ExplodeLayout, artefact: PlacedArtefact, viewport?: Viewport, view?: View, partsById?: ReadonlyMap<string, PlacedPart>): boolean {
   if (!viewport || !view) return false;
-  const part = layout.parts.find(item => item.id === artefact.part);
+  const part = partsById ? partsById.get(artefact.part) : layout.parts.find(item => item.id === artefact.part);
   if (!part) return false;
   return rectVisible(part, viewport, view) && rectVisible(artefact, viewport, view);
 }
