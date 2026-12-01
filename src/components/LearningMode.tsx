@@ -31,7 +31,7 @@ import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
 import { artefactFrom, partKind } from "./explode/explode-model";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
-import { suggestCards, type StoredCard } from "../flashcards";
+import { fallbackQuestion, isCapture, sourceDraft, suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
 import { glassMarks } from "./fold/glass-marks";
 import type { GlassMagnet } from "../glass/glass-model";
@@ -455,7 +455,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       .then(items => { if (current) setNoteCards(items.filter((item): item is StoredCard => item.type === "card")); }).catch(() => {});
     return () => { current = false; };
   }, [foldOpen, saved, cardsOpen, id, store]);
-  const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) ? [entry.anchor] : []), [study.entries, visibleSheet]);
+  const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry) ? [entry.anchor] : []), [study.entries, visibleSheet]);
   const uncarded = useMemo(() => noteCards ? suggestCards(noteCards, highlights, [], "", () => "").length : 0, [noteCards, highlights]);
   const foldActions = useRef({ highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth });
   foldActions.current = { highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth };
@@ -651,6 +651,14 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: selection.target, colour, ...selection.range } as const;
     void write(item, { ...item, deleted: true }, true);
   }
+  // OM-151: one capture = highlight + card + FSRS review item (same object, no copy).
+  async function captureOne() {
+    if (!selection?.range || selection.range.start >= selection.range.end) return;
+    const target = selection.target;
+    const draft = sourceDraft(target, t("[…]"), fallbackQuestion(target));
+    const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: target, colour: "amber" as const, ...selection.range, front: draft.front } as const;
+    if (await write(item, { ...item, deleted: true }, true)) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  }
   function beginDraft(kind: typeof draftKind) { setDraftKind(kind); setDraft(""); }
   async function saveNote(check = false) {
     const body = draft?.trim(), anchor = selection?.target;
@@ -845,7 +853,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
     {!peek && selection && createPortal(<div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
-      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (draft === undefined ? 125 : 148))) }}
+      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - 185)) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
       {draft === undefined ? <>
         {saved && <><button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} />{t("Note")}</button>
@@ -854,6 +862,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         {selection.range && <div className="study-actions" role="group" aria-label={t("高亮")}>
           {colours.map(colour => <button type="button" key={colour} data-colour={colour} disabled={busy} data-layer-action={activeSheet === "highlights" || undefined} aria-label={t("Highlight: {{colour}}", { colour: t(colour) })} onClick={() => mark(colour)}><span className="study-swatch" /></button>)}
         </div>}
+        {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}>{t("Capture")}</button>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}>{t("制作卡片")}</button>
         {openBoard && note && <button type="button" title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={15} />{t("Clip to board")}</button>}
         {openBoard && note && selection.target.headings.length > 0 && <button type="button" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={15} />{t("Heading to board")}</button>}

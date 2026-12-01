@@ -4,7 +4,7 @@ import { deckQueueRecords } from "../shared/deck-queue.mjs";
 /** `entries`: the reading store's deck cards and answers, vault scope. Answers { cards, reviews } written. */
 export async function syncDeckQueue(service, entries) {
   service.assertReady();
-  if (!entries.some(entry => entry.type === "card") && !service.initialized) return { cards: 0, reviews: 0 };
+  if (!entries.some(entry => entry.type === "card" || (entry.type === "mark" && !entry.deleted && typeof entry.front === "string" && entry.front.trim())) && !service.initialized) return { cards: 0, reviews: 0 };
   // The app opens a vault without making its store; the first deck card to keep makes it.
   if (!service.initialized) await service.initialize();
   if (service.readOnly) return { cards: 0, reviews: 0 };
