@@ -21,7 +21,7 @@ outsideCheckout(evidence);
 let ancestor = evidence;
 while (!existsSync(ancestor)) ancestor = path.dirname(ancestor);
 outsideCheckout(realpathSync(ancestor));
-const variants = ["en", "es"].flatMap(language => builtInThemes.flatMap(theme =>
+export const variants = ["en", "es"].flatMap(language => builtInThemes.flatMap(theme =>
   [1440, 720].flatMap(width => [1, 2].map(zoom => ({
     name: `${language}-${theme.id}-${width}-${zoom * 100}`,
     metadata: { language, theme: theme.id, dark: theme.dark, width, height: 900, zoom },

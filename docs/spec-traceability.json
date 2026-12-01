@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "3548a85fdeae1856fcc060253dfa45fc7b925d0378b6acc203358fb6e84152c2"
+      "sha256": "498b471f6cecdfa18da3f90489e0eee74d8506432896f509b26a746b79440819"
     },
     {
       "id": "glass-anchors",
@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "b235372115de8c1b0bbcd77fb935d652e551cdd33777e3ef68f2c265d24a0295"
+      "sha256": "7bac6a915eed4a3474e616b15d052cc81694e8a4718e4759d860dc57fefef4ac"
     },
     {
       "id": "glass-swap",
@@ -15470,7 +15470,7 @@
     {
       "id": "fold-eval-2f39b6792058ece1",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         14,
         14
@@ -15695,7 +15695,7 @@
       ]
     },
     {
-      "id": "fold-eval-77669438c49aac60",
+      "id": "fold-eval-9da6b20e528a694c",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §5.3 · Estudio quality",
       "lines": [
@@ -15703,13 +15703,13 @@
         22
       ],
       "kind": "table-row",
-      "text": "Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; Doc spot-checks 3",
-      "sourceText": "| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; Doc spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |",
+      "text": "Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3",
+      "sourceText": "| Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
       "gaps": [
-        "GAP-fold-eval-77669438c49aac60"
+        "GAP-fold-eval-9da6b20e528a694c"
       ]
     },
     {
@@ -15763,7 +15763,7 @@
     {
       "id": "fold-eval-153aba419dfba584",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         29,
         29
@@ -16067,7 +16067,7 @@
     {
       "id": "fold-eval-2f39b6792058ece1-2",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         50,
         50
@@ -16276,7 +16276,7 @@
     {
       "id": "fold-eval-457c20ac57f812e2",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         63,
         63
@@ -16516,7 +16516,7 @@
     {
       "id": "fold-eval-457c20ac57f812e2-2",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         81,
         81
@@ -16696,7 +16696,7 @@
       ]
     },
     {
-      "id": "fold-eval-f0d46f98fc3c4bd1",
+      "id": "fold-eval-d6cdeb7ee5daf633",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval / §9.6 · Cross-cutting checks / Follow-ups before release",
       "lines": [
@@ -16704,26 +16704,26 @@
         108
       ],
       "kind": "prose",
-      "text": "- **Blind quality:** get the Claude ratings and Doc spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.",
-      "sourceText": "- **Blind quality:** get the Claude ratings and Doc spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.",
+      "text": "- **Blind quality:** get the Claude ratings and reviewer spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.",
+      "sourceText": "- **Blind quality:** get the Claude ratings and reviewer spot-check below. No observed product failure in the completed headless checks; these are release evidence gaps.",
       "classification": "requirement",
       "classificationReason": "Release criterion or explicit remaining proof/trial action; result columns are evidence, not a pass claim.",
       "tests": [],
       "gaps": [
-        "GAP-fold-eval-f0d46f98fc3c4bd1"
+        "GAP-fold-eval-d6cdeb7ee5daf633"
       ]
     },
     {
-      "id": "fold-eval-3ad68f6568bc18b9",
+      "id": "fold-eval-6e2cc832266f2a68",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         110,
         110
       ],
       "kind": "heading",
-      "text": "## Doc trial · results blank",
-      "sourceText": "## Doc trial · results blank",
+      "text": "## Reviewer trial · results blank",
+      "sourceText": "## Reviewer trial · results blank",
       "classification": "context",
       "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
       "tests": [],
@@ -16732,7 +16732,7 @@
     {
       "id": "fold-eval-f30c987f4795e0e3",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         112,
         112
@@ -16750,7 +16750,7 @@
     {
       "id": "fold-eval-e1904749e98c3b03",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         113,
         113
@@ -16768,7 +16768,7 @@
     {
       "id": "fold-eval-894440f5cc8dd285",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         114,
         114
@@ -16786,7 +16786,7 @@
     {
       "id": "fold-eval-f14f431ae9f802ba",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         115,
         115
@@ -16802,16 +16802,16 @@
       ]
     },
     {
-      "id": "fold-eval-c1509151f95fb07c",
+      "id": "fold-eval-3d88c69c7303a1f5",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         117,
         117
       ],
       "kind": "table-header",
-      "text": "| Fixture | Claude A/B scores | Doc A/B scores | Missing/wrong facts or UI issues |",
-      "sourceText": "| Fixture | Claude A/B scores | Doc A/B scores | Missing/wrong facts or UI issues |",
+      "text": "| Fixture | Claude A/B scores | Reviewer A/B scores | Missing/wrong facts or UI issues |",
+      "sourceText": "| Fixture | Claude A/B scores | Reviewer A/B scores | Missing/wrong facts or UI issues |",
       "classification": "context",
       "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
       "tests": [],
@@ -16820,7 +16820,7 @@
     {
       "id": "fold-eval-457c20ac57f812e2-3",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         118,
         118
@@ -16836,7 +16836,7 @@
     {
       "id": "fold-eval-ee98fa3896ac5ee6",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         119,
         119
@@ -16852,7 +16852,7 @@
     {
       "id": "fold-eval-041afffeef7515a9",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         120,
         120
@@ -16868,7 +16868,7 @@
     {
       "id": "fold-eval-4a33bb2d1489c540",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         121,
         121
@@ -16884,7 +16884,7 @@
     {
       "id": "fold-eval-6a3b66cf64b46e4e",
       "source": "fold-eval",
-      "section": "OM-120 · Fold eval / Doc trial · results blank",
+      "section": "OM-120 · Fold eval / Reviewer trial · results blank",
       "lines": [
         123,
         125
@@ -20779,12 +20779,35 @@
       "gaps": []
     },
     {
+      "id": "glass-study-3871bb9125a671fe",
+      "source": "glass-study",
+      "section": "Glass study / Memory fold",
+      "lines": [
+        75,
+        75
+      ],
+      "kind": "prose",
+      "text": "- **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.",
+      "sourceText": "- **Quick review** (switch in Memory fold, the exam bar, Repaso and the card list): fast-read list of every question with its answer shown. ↑↓ / j k / Home End move. Never grades, never changes FSRS or SM-2 schedules. Normal recall keeps its no-peek backdrop.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/quick-review-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-quick-review-desktop",
+          "scope": "Quick review across Memory fold, Repaso and card review shows every question and answer with keyboard navigation, keeps the no-peek recall backdrop intact, and never grades or mutates FSRS/SM-2 schedules."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-study-3fedf73c88a8091b",
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        76,
-        76
+        77,
+        77
       ],
       "kind": "heading",
       "text": "## Commands",
@@ -20799,8 +20822,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        78,
-        86
+        79,
+        87
       ],
       "kind": "fence",
       "text": "```sh\nomarkie-axi glass label add --note review.md --image <magnet> --text \"Median nerve\" --x 0.55 --y 0.45\nomarkie-axi glass label hide --note review.md --magnet <label>\nomarkie-axi glass label reveal --note review.md\nomarkie-axi srs due --vault .\nomarkie-axi srs review --card <id> --grade good\nomarkie-axi exam on --note review.md\nomarkie-axi exam off --note review.md\n```",
@@ -20817,8 +20840,8 @@
       "source": "glass-study",
       "section": "Glass study / Commands",
       "lines": [
-        88,
-        88
+        89,
+        89
       ],
       "kind": "prose",
       "text": "`--preview` on `srs review` returns the next interval without writing a review.",
@@ -20860,8 +20883,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        90,
-        90
+        91,
+        91
       ],
       "kind": "heading",
       "text": "## Code",
@@ -20876,8 +20899,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        92,
-        92
+        93,
+        93
       ],
       "kind": "prose",
       "text": "- `shared/glass-labels.mjs`: target and pin validation, normalized point, text box. Pure.",
@@ -20892,8 +20915,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        93,
-        93
+        94,
+        94
       ],
       "kind": "prose",
       "text": "- `shared/srs-core.mjs`: journal parse, FSRS replay, due queue, exam filter. Pure.",
@@ -20908,8 +20931,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        94,
-        94
+        95,
+        95
       ],
       "kind": "prose",
       "text": "- `shared/leech-rescue.mjs`: leech threshold, offline split/rewrite/mnemonic proposals. Pure.",
@@ -20924,8 +20947,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        95,
-        95
+        96,
+        96
       ],
       "kind": "prose",
       "text": "- `src/components/GlassLabel.tsx`: pin, leader, hidden quiz, edit and drag.",
@@ -20940,8 +20963,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        96,
-        96
+        97,
+        97
       ],
       "kind": "prose",
       "text": "- `src/components/SrsPanel.tsx`, `StudyQueue.tsx`: due count and keyboard review.",
@@ -20956,8 +20979,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        97,
-        97
+        98,
+        98
       ],
       "kind": "prose",
       "text": "- `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.",
@@ -20972,8 +20995,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        98,
-        98
+        99,
+        99
       ],
       "kind": "prose",
       "text": "- `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.",
@@ -20988,8 +21011,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        99,
-        99
+        100,
+        100
       ],
       "kind": "prose",
       "text": "- `src/components/ExamPanel.tsx`: cue walk and preview grades.",
@@ -21004,8 +21027,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        100,
-        100
+        101,
+        101
       ],
       "kind": "prose",
       "text": "- `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.",
@@ -21020,8 +21043,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        101,
-        101
+        102,
+        102
       ],
       "kind": "prose",
       "text": "- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.",
@@ -21036,8 +21059,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        102,
-        102
+        103,
+        103
       ],
       "kind": "prose",
       "text": "- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.",
@@ -21052,8 +21075,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        103,
-        103
+        104,
+        104
       ],
       "kind": "prose",
       "text": "- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.",
@@ -21068,8 +21091,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        105,
-        105
+        106,
+        106
       ],
       "kind": "heading",
       "text": "## Proof",
@@ -21084,8 +21107,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        107,
-        113
+        108,
+        114
       ],
       "kind": "fence",
       "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnpm run test:review\n```",
@@ -21100,8 +21123,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        115,
-        117
+        116,
+        118
       ],
       "kind": "prose",
       "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.",
@@ -21118,8 +21141,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        119,
-        119
+        120,
+        120
       ],
       "kind": "prose",
       "text": "Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.",
@@ -29007,8 +29030,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-eval-77669438c49aac60",
-      "requirement": "fold-eval-77669438c49aac60",
+      "id": "GAP-fold-eval-9da6b20e528a694c",
+      "requirement": "fold-eval-9da6b20e528a694c",
       "kind": "human-review",
       "reason": "Original blind Claude score ≥4/5 versus a hand-made sheet and Doc spot-checks of three outputs remain unmeasured. Lexical assertions, axe, screenshots and generic PNG approval establish neither. This task authorizes Codex only; no other provider/model scoring was run.",
       "resolution": "Obtain authorization for, then record the originally specified independent blind ≥4/5 comparison against the hand-made sheet and Doc spot-checks of three real outputs, with missing/wrong-fact evidence. Do not substitute fabricated, lexical-proxy or generic image-approval scores.",
@@ -29079,8 +29102,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-eval-f0d46f98fc3c4bd1",
-      "requirement": "fold-eval-f0d46f98fc3c4bd1",
+      "id": "GAP-fold-eval-d6cdeb7ee5daf633",
+      "requirement": "fold-eval-d6cdeb7ee5daf633",
       "kind": "human-review",
       "reason": "This source calls for an explicit captain choice, blind quality rating or human spot-check; no completed decision/rating is recorded by this trace.",
       "resolution": "Record the actual authorized decision or blinded per-sheet rubric scores and captain spot-check of fixtures 01, 03 and 08. Do not invent ratings or substitute unit checks.",
@@ -32227,16 +32250,16 @@
       "assertions": [
         "assert.deepEqual(estudioProblems(sheet), [], `${id}: stored sheet shape`)",
         "assert.ok(line.evidence.length && line.evidence.every(entry => evidenceFits(elements.get(entry.elementId)?.text, entry)), `${id}: ungrounded line ${line.text}`)",
-        "assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped: [] }, `${id}: checker tally`)",
+        "assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped }, `${id}: checker tally`)",
         "assert.ok(!lines.some(line => line.text.includes(NUMBER_GAP)), `${id}: a number gap`)",
         "assert.ok(held, `${id}: must-keep number ${number.value} ${number.unit} (${number.context})`)",
         "assert.ok(held, `${id}: must-keep ${kind} \"${entry.phrase}\"`)",
         "assert.ok(recalled.length / mustKeep.highYield.length >= 0.8,\n    `${id}: star recall ${recalled.length}/${mustKeep.highYield.length}; missed ${mustKeep.highYield.filter(fact => !recalled.includes(fact)).map(fact => fact.fact).join(\" | \")}`)",
-        "assert.ok(sheet.vs.length >= 1, `${id}: a vs table`)",
-        "assert.ok(sheet.numeros.length >= 3, `${id}: a numbers table`)",
-        "assert.ok(sheet.flujo.length >= 1, `${id}: a flow`)",
-        "assert.ok(sheet.nunca.length >= 1, `${id}: a never-do block`)",
-        "assert.ok(sheet.mnemonics.length >= 1, `${id}: a mnemonic`)",
+        "assert.ok(produced(\"vs\") >= 1, `${id}: a vs table`)",
+        "assert.ok(produced(\"numeros\") >= 3, `${id}: a numbers table`)",
+        "assert.ok(produced(\"flujo\") >= 1, `${id}: a flow`)",
+        "assert.ok(produced(\"nunca\") >= 1, `${id}: a never-do block`)",
+        "assert.ok(produced(\"mnemonics\") >= 1, `${id}: a mnemonic`)",
         "assert.ok(sheet.oneLiner && countWords(sheet.oneLiner.text) <= ESTUDIO_LIMITS.oneLinerWords, `${id}: one-liner`)",
         "assert.ok(sheet.cards.length >= 5 && sheet.cards.length <= ESTUDIO_LIMITS.cards, `${id}: 5-10 cards`)",
         "assert.ok(sheet[block].length <= ESTUDIO_LIMITS[limit], `${id}: ${block} cap`)",
@@ -32266,7 +32289,7 @@
       "case": "recorded 04-beta-blockers: unsupported after label retries then safely drops without an answer; every other fact survives",
       "assertions": [
         "assert.ok(item, \"the recorded producer defect remains unchanged\")",
-        "assert.deepEqual(sheet.checks, {\n    lines: 23, gapped: 0, long: 0,\n    dropped: [{ block: \"numeros\", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }],\n  })",
+        "assert.deepEqual(sheet.checks, { lines: 23, gapped: 0, long: 0, dropped })",
         "assert.deepEqual(estudioProblems(sheet), [])",
         "assert.deepEqual(sheetLines(sheet).map(line => line.text).sort(),\n    sheetLines(recorded).map(line => line.text).filter(line => line !== unsupported).sort(),\n    \"all remaining recorded facts, source taper rule, traps and recall feedback stay present verbatim\")"
       ]
@@ -34933,9 +34956,7 @@
         "expect(input).toBeVisible()",
         "expect(label).toHaveCount(1)",
         "expect(label.locator(\".glass-label-name\")).toHaveText(\"Median nerve\")",
-        "assert.ok(labelMagnet, \"the label is stored as a magnet\")",
-        "assert.deepEqual(labelMagnet.fields.target, { kind: \"magnet\", magnet: imageId })",
-        "assert.equal(labelMagnet.fields.text, \"Median nerve\")",
+        "expect.poll(async () => {\n      labelMagnet = (await axiIn(vault, env, \"glass\", \"list\", \"--note\", doc)).magnets.find(magnet => magnet.fields.kind === \"label\");\n      return labelMagnet && { target: labelMagnet.fields.target, text: labelMagnet.fields.text };\n    }, { message: \"the label is stored as a magnet\" }).toEqual({ target: { kind: \"magnet\", magnet: imageId }, text: \"Median nerve\" })",
         "assert.equal(await page.locator(\".glass-image\").count(), 1, \"the page keeps the picture mark\")",
         "assert.equal(hid.hidden, true)",
         "assert.equal(hid.count, 1)",
@@ -37455,6 +37476,16 @@
         "assert.throws(() => assertNoStoreSecrets({ vaultId: \"x\", syncToken: \"t\" }), /keychain/u)",
         "assert.throws(() => assertNoStoreSecrets({ nested: { password: \"t\" } }), /keychain/u)",
         "assert.doesNotThrow(() => assertNoStoreSecrets({ version: 1, vaultId: \"abc\", mode: \"inside\" }))"
+      ]
+    },
+    {
+      "id": "ASSERT-quick-review-desktop",
+      "file": "tests/quick-review-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "assert.ok(count >= 2, `quick review lists every round, got ${count}`)",
+        "assert.notEqual(await backdrop(), \"rgba(0, 0, 0, 0)\")",
+        "assert.equal((await check.request({ action: \"srs-due\" })).count, 3, \"quick review must not schedule a card\")"
       ]
     }
   ]
