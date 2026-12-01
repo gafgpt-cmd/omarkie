@@ -1,5 +1,6 @@
 import type { ReadingEntry, ReadingItem, ReadingStore, ReadingTarget } from "../shared/reading-store.ts";
 import { scheduleReview, type RecallRating, type ReviewSchedule } from "./flashcard-schedule.ts";
+import { t } from "./i18n.ts";
 
 export type StoredCard = Extract<ReadingEntry, { type: "card" }>;
 export type CardDraft = Extract<ReadingItem, { type: "card" }>;
@@ -24,6 +25,19 @@ export function sourceDraft(target: ReadingTarget, placeholder: string, fallback
   const context = answer && block.replaceAll(answer, placeholder).replaceAll(`==${placeholder}==`, placeholder);
   const front = context && context !== block && /[\p{L}\p{N}]/u.test(context.replaceAll(placeholder, "")) ? context : fallback;
   return { front, back, anchor: target };
+}
+
+export function fallbackQuestion(target: ReadingTarget) {
+  const heading = target.headings.at(-1);
+  return heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
+}
+
+export const isCapture = (entry: ReadingEntry): entry is Extract<ReadingEntry, { type: "mark" }> & { front: string } =>
+  entry.type === "mark" && !entry.deleted && !!entry.front?.trim();
+
+export function asCard(entry: ReadingEntry): StoredCard | null {
+  if (entry.type === "card") return entry;
+  return isCapture(entry) ? { id: entry.id, type: "card", front: entry.front, back: entry.anchor.quote, anchor: entry.anchor, document: entry.document, at: entry.at } : null;
 }
 
 export function suggestCards(cards: readonly StoredCard[], highlights: readonly ReadingTarget[], notes: readonly StoredNote[],

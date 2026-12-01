@@ -30,7 +30,7 @@ import type { CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
-import { sourceDraft, suggestCards, type StoredCard } from "../flashcards";
+import { fallbackQuestion, isCapture, sourceDraft, suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
 import { glassMarks } from "./fold/glass-marks";
 import type { GlassMagnet } from "../glass/glass-model";
@@ -450,7 +450,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       .then(items => { if (current) setNoteCards(items.filter((item): item is StoredCard => item.type === "card")); }).catch(() => {});
     return () => { current = false; };
   }, [foldOpen, saved, cardsOpen, id, store]);
-  const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) ? [entry.anchor] : []), [study.entries, visibleSheet]);
+  const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry) ? [entry.anchor] : []), [study.entries, visibleSheet]);
   const uncarded = useMemo(() => noteCards ? suggestCards(noteCards, highlights, [], "", () => "").length : 0, [noteCards, highlights]);
   const foldActions = useRef({ highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth });
   foldActions.current = { highlight: foldHighlight, undo: undoLast, makeCards, growth: foldGrowth };
@@ -629,9 +629,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   async function captureOne() {
     if (!selection?.range || selection.range.start >= selection.range.end) return;
     const target = selection.target;
-    const heading = target.headings.at(-1);
-    const fallback = heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
-    const draft = sourceDraft(target, t("[…]"), fallback);
+    const draft = sourceDraft(target, t("[…]"), fallbackQuestion(target));
     const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: target, colour: "amber" as const, ...selection.range, front: draft.front } as const;
     if (await write(item, { ...item, deleted: true }, true)) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }

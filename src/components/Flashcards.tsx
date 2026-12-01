@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
-  cardsPerNote, freshImports, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
+  asCard, cardsPerNote, fallbackQuestion, freshImports, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
   type CardDraft, type ReviewSession,
 } from "../flashcards";
 import type { SrsGrade } from "../glass/srs-model";
@@ -26,11 +26,6 @@ export interface FlashcardPanel {
 type Draft = CardDraft & { selected: boolean };
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
-function fallback(target: ReadingTarget) {
-  const heading = target.headings.at(-1);
-  return heading && !heading.includes(target.quote.trim()) ? t("“{{heading}}”这一节的重点是什么？", { heading }) : t("这段选中文字是什么？");
-}
-
 export default function Flashcards({ id, content, panel, close }: {
   id: string; content: string; panel: FlashcardPanel;
   close(): void;
@@ -47,11 +42,8 @@ export default function Flashcards({ id, content, panel, close }: {
   const selected = drafts?.filter(draft => draft.selected) || [];
   // OM-151: active one-capture marks (highlight + card + FSRS review item, same object) join the cards list with no copy.
   const cards = (entries ?? []).flatMap(entry => {
-    if (entry.type === "card") return [{ ...entry, capture: false }];
-    if (entry.type === "mark" && !entry.deleted && entry.front?.trim()) {
-      return [{ id: entry.id, type: "card" as const, front: entry.front, back: entry.anchor.quote, anchor: entry.anchor, document: entry.document, at: entry.at, capture: true }];
-    }
-    return [];
+    const stored = asCard(entry);
+    return stored ? [{ ...stored, capture: entry.type === "mark" }] : [];
   });
   const card = session?.queue[0];
   const cardSource = !session ? "" : session.mode === "glass"
@@ -64,8 +56,7 @@ export default function Flashcards({ id, content, panel, close }: {
     void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
-      const existing = items.flatMap(item => item.type === "card" ? [item] : item.type === "mark" && !item.deleted && item.front?.trim()
-        ? [{ id: item.id, type: "card" as const, front: item.front, back: item.anchor.quote, anchor: item.anchor, document: item.document, at: item.at }] : []);
+      const existing = items.flatMap(item => asCard(item) ?? []);
       if (panel.imported) {
         const { fresh, saved, skipped } = freshImports(existing, panel.imported.drafts);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
@@ -75,13 +66,13 @@ export default function Flashcards({ id, content, panel, close }: {
           skipped ? t("{{skipped}} left out: a note holds at most {{limit}} cards.", { skipped, limit: cardsPerNote }) : "",
         ].filter(Boolean).join(" "));
       } else if (panel.highlights) {
-        const fresh = suggestCards(existing, panel.highlights, [], t("[…]"), fallback);
+        const fresh = suggestCards(existing, panel.highlights, [], t("[…]"), fallbackQuestion);
         setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
         setImportNote(t("{{count}} card drafts from your highlights: review them, then save.", { count: fresh.length }));
       } else {
         setImportNote("");
         if (panel.target && existing.length < cardsPerNote)
-          setDrafts([{ ...sourceDraft(panel.target, t("[…]"), fallback(panel.target)), ...panel.answer, id: crypto.randomUUID(), type: "card", selected: true }]);
+          setDrafts([{ ...sourceDraft(panel.target, t("[…]"), fallbackQuestion(panel.target)), ...panel.answer, id: crypto.randomUUID(), type: "card", selected: true }]);
       }
     }).catch(error => { if (current) setError((error as Error).message); })
       .finally(() => { if (current) setLoading(false); });
@@ -114,7 +105,7 @@ export default function Flashcards({ id, content, panel, close }: {
   function generate() {
     const candidates = collectReadingItems(content);
     const notes = entries?.filter(entry => entry.type === "note") ?? [];
-    const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallback);
+    const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallbackQuestion);
     setDrafts(suggestions.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
