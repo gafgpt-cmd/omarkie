@@ -330,10 +330,10 @@ export class FoldEngine {
   switchTo(stop: number, only?: FoldUnitView, glide = true) {
     this.endSegment();
     if (this.cutting) { if (!only) this.recut(stop); return; }
-    if (only) { if (this.stopOf(only) === this.effectiveStop(only, stop)) return; }
+    if (only) { if ((this.revealed.has(only) && !shows(only.present, stop)) || this.stopOf(only) === stop) return; }
     else if (stop === this.stop && !this.overrides.size) return;
     const near = only ? [only] : this.near(), before = glide ? this.measure(this.pieces(near)) : null;
-    const next = (unit: FoldUnitView) => only ? (unit === only ? this.effectiveStop(unit, stop) : this.stopOf(unit)) : this.effectiveStop(unit, stop);
+    const next = (unit: FoldUnitView) => only ? (unit === only ? stop : this.stopOf(unit)) : this.effectiveStop(unit, stop);
     const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next), anchorTop = anchor?.root.getBoundingClientRect().top;
     let origins;
     if (only) { this.overrides.set(only, stop); origins = this.commit([only]); }
