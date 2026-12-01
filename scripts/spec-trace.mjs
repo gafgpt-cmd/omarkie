@@ -13,7 +13,7 @@ const nonempty = value => typeof value === "string" && value.trim().length > 0;
 const canonical = ["fold-design.md", "glass-fold-magic.md", "ideas.md", "next-features-plan.md", "captain-decisions.md"].map(name => `docs/specs/${name}`);
 
 // Inventory every Markdown leaf, including examples and otherwise unparsed text. No modal-word filter.
-export function inventorySource(source, text) {
+function inventorySource(source, text) {
   const lines = text.split("\n"), tokens = markdown.parse(text, {});
   const blocks = [], covered = new Set(), headings = [], occurrences = new Map();
   let header = false, columnHeaders = [];
@@ -219,7 +219,7 @@ async function visualApprovalGaps(manifest, requirements, gaps) {
   return pending;
 }
 
-export async function validateTrace(manifest, { strictGaps = false } = {}) {
+async function validateTrace(manifest, { strictGaps = false } = {}) {
   assert.equal(manifest.version, 1, "unsupported trace manifest version");
   assert.ok(Array.isArray(manifest.sources) && Array.isArray(manifest.requirements) && Array.isArray(manifest.gaps) && Array.isArray(manifest.decisions) && Array.isArray(manifest.evidence), "missing manifest tables");
   const docs = (await readdir(path.join(root, "docs"))).filter(name => /^glass-.*\.md$/.test(name) || /-eval\.md$/.test(name)).map(name => `docs/${name}`);

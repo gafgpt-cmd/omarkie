@@ -22,9 +22,9 @@ export const variants = [
   { id: "en-dark-reduced", language: "en", theme: "omarchy-dark", reducedMotion: true },
   { id: "es-light-reduced", language: "es", theme: "omarchy-light", reducedMotion: true },
 ];
-export const WIDTH = 1440, HEIGHT = 900;
+const WIDTH = 1440, HEIGHT = 900;
 // A 1440x900 WebM of a driven moment is hundreds of kilobytes; an empty or one-frame container is a few.
-export const TRIVIAL_VIDEO_BYTES = 30_000;
+const TRIVIAL_VIDEO_BYTES = 30_000;
 const output = () => path.resolve(process.env.OMARKIE_QA_DIR || "test-results", "fold-proof");
 
 // Pointer input the page sees while a keyboard-only segment runs. A click made by Enter or Space carries no pointer type.
@@ -42,7 +42,7 @@ const POINTER_API = { mouse: ["move", "down", "up", "click", "dblclick", "wheel"
 // Returns `guard`: `await guard(async () => { ... })` runs the part with every pointer path closed. Playwright's mouse and
 // touchscreen throw at the call; pointer events reaching the page any other way (locator.click, hover, a dispatched
 // PointerEvent) fail the part when it ends. Reach controls with page.keyboard, not locator.focus(), to keep the proof honest.
-export function keyboardOnly(page) {
+function keyboardOnly(page) {
   return async function guard(part) {
     await page.evaluate(installTrap, TRAPPED);
     await page.evaluate(() => { window.__foldProofPointer.seen = []; window.__foldProofPointer.armed = true; });
@@ -64,7 +64,7 @@ export function keyboardOnly(page) {
 }
 
 // Computed `--paper` / `--ink` of the page, each resolved to sRGB with its relative luminance (WCAG).
-export function paletteOf(page) {
+function paletteOf(page) {
   return page.evaluate(() => {
     const root = document.documentElement, style = getComputedStyle(root);
     const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });

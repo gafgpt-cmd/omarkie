@@ -1,7 +1,7 @@
 import { builtInThemes } from "../src/themes.ts";
 import { defaultChromeFont } from "../src/fonts.ts";
 
-export const themeAuditExceptions = [
+const themeAuditExceptions = [
   { selector: ".theme-preview", checks: ["paint", "font", "contrast"], reason: "Palette thumbnails illustrate other registered themes, not the active interface." },
   { selector: ".glass-note", checks: ["paint"], reason: "Persisted physical sticky-paper colours identify the user's annotation; text contrast and interface font are still audited." },
   { selector: "canvas, img, svg, .glass-sticker, .glass-note-colour, .fold-swatch, .study-swatch", checks: ["paint", "font"], reason: "Authored artwork, mathematical glyphs and colour swatches are content, not interface panels." },

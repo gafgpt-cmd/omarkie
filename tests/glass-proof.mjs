@@ -212,7 +212,7 @@ export async function vaultState(folder) {
 }
 export const sha = async file => createHash("sha256").update(await readFile(file)).digest("hex");
 
-export async function learningByMenu(page, t) {
+async function learningByMenu(page, t) {
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
   const item = page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true });
   if ((await item.getAttribute("aria-checked")) !== "true") await item.click();

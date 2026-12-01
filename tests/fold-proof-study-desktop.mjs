@@ -50,9 +50,11 @@ export function proofSuite(suite) {
 }
 
 export const ward = await readFile(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url), "utf8");
-export const wardLines = ward.split("\n"), lineOf = start => wardLines.findIndex(text => text.startsWith(start)) + 1;
+export const wardLines = ward.split("\n");
+const lineOf = start => wardLines.findIndex(text => text.startsWith(start)) + 1;
 export const DEFINITION = lineOf("Acute decompensated heart failure is"), ASSESSMENT = lineOf("Assess perfusion");
-export const TREATMENT = lineOf("Intravenous furosemide"), PITFALLS = lineOf("Do not give fluids");
+export const TREATMENT = lineOf("Intravenous furosemide");
+const PITFALLS = lineOf("Do not give fluids");
 export const unit = (page, line) => page.locator(`.fold-unit[data-line="${line}"]`);
 export const view = page => page.locator(".fold-view");
 export const focusInFold = page => page.evaluate(() => !!document.activeElement?.closest(".fold-view"));
