@@ -69,7 +69,7 @@ try {
 
   // 3) Study cards shows the same object (flippable Q front / source back).
   await rail.getByRole("button", { name: "Study cards", exact: true }).click();
-  await expect(cards).toContainText("Cards in this note: 1 / 10");
+  await expect(cards).toContainText("Cards in this note: 0 / 10");
   const captureItem = cards.locator('li[data-one-capture="true"]');
   await expect(captureItem).toHaveCount(1);
   await captureItem.locator("summary").click();

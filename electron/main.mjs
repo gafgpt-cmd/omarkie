@@ -753,7 +753,7 @@ const handlers = {
     if (request?.action !== "export") {
       const result = await readingStore(store, id, request);
       if (request?.action === "put" && (request.item?.type === "card" || request.item?.type === "answer"
-        || (request.item?.type === "mark" && (typeof request.item?.front === "string" || request.item?.deleted)))) markDeck();
+        || (request.item?.type === "mark" && typeof request.item?.front === "string"))) markDeck();
       return result;
     }
     const entries = await readingStore(store, id, { action: "list", scope: "vault", types: ["note", "card", "scrap"], studyNotes: true });

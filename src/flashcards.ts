@@ -41,10 +41,10 @@ export function asCard(entry: ReadingEntry): StoredCard | null {
 }
 
 export function suggestCards(cards: readonly StoredCard[], highlights: readonly ReadingTarget[], notes: readonly StoredNote[],
-  placeholder: string, fallback: (target: ReadingTarget) => string): Omit<CardDraft, "id" | "type">[] {
+  placeholder: string, fallback: (target: ReadingTarget) => string, manual = cards.length): Omit<CardDraft, "id" | "type">[] {
   const seen = new Set(cards.flatMap(card => card.anchor ? [anchorKey(card.anchor)] : []));
   const drafts: Omit<CardDraft, "id" | "type">[] = [];
-  const limit = cardsPerNote - cards.length;
+  const limit = cardsPerNote - manual;
   for (const target of highlights) {
     if (drafts.length >= limit) break;
     if (target.block.length > 262144 || target.quote.length > 65536 || target.headings.some(heading => heading.length > 262144)) continue;
@@ -67,7 +67,7 @@ export function suggestCards(cards: readonly StoredCard[], highlights: readonly 
 }
 
 /** Imported drafts not saved yet, within the per-note limit. A card is the same when source, answer and question match. */
-export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit<CardDraft, "id" | "type">[]) {
+export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit<CardDraft, "id" | "type">[], manual = cards.length) {
   const key = (card: Pick<CardDraft, "front" | "anchor">) => card.anchor ? JSON.stringify([anchorKey(card.anchor), normalize(card.front)]) : "";
   const seen = new Set(cards.map(key));
   const fresh: Omit<CardDraft, "id" | "type">[] = [];
@@ -76,7 +76,7 @@ export function freshImports(cards: readonly StoredCard[], drafts: readonly Omit
     const id = key(draft);
     if (seen.has(id)) { saved++; continue; }
     seen.add(id);
-    if (fresh.length >= cardsPerNote - cards.length) { skipped++; continue; }
+    if (fresh.length >= cardsPerNote - manual) { skipped++; continue; }
     fresh.push(draft);
   }
   return { fresh, saved, skipped };
