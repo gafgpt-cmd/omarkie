@@ -8,9 +8,12 @@ export const desktopTests = [
   "tests/shell-regressions-desktop.mjs",
   "tests/glass-regressions-desktop.mjs",
   "tests/glass-ui-regressions-desktop.mjs",
+  "tests/glass-study-desktop.mjs",
   "tests/fold-view-regressions-desktop.mjs",
   "tests/fold-estudio-desktop.mjs",
   "tests/fold-proof-core2-desktop.mjs",
+  "tests/quick-review-desktop.mjs",
+  "tests/tutor-bridge-desktop.mjs",
 ];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

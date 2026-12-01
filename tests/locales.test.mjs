@@ -36,8 +36,11 @@ async function dynamicKeys() {
   const { stickerIds, stickerName } = await import("../src/glass/sticker-model.ts");
   for (const sticker of stickerIds) keys.add(stickerName({ sticker }));
   keys.add(stickerName({ image: "custom" }));
-  const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === "object") { for (const field of ["label", "title"]) if (typeof value[field] === "string" && cjk.test(value[field])) keys.add(value[field]); Object.values(value).forEach(walk); } };
+  const walk = value => { if (Array.isArray(value)) value.forEach(walk); else if (value && typeof value === "object") { for (const field of ["label", "title"]) if (typeof value[field] === "string") keys.add(value[field]); Object.values(value).forEach(walk); } };
   walk(JSON.parse(await readFile(path.join(root, "shared/commands.json"), "utf8")));
+  for (const key of Object.keys(JSON.parse(await readFile(path.join(root, "shared/locales/en/glass-runtime.json"), "utf8")))) {
+    if (!/_(zero|one|two|few|many|other)$/.test(key)) keys.add(key);
+  }
   return keys;
 }
 const placeholders = text => [...text.matchAll(/\{\{(\w+)\}\}/g)].map(match => match[1]).sort().join(",");

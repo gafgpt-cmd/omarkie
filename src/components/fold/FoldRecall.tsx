@@ -7,6 +7,7 @@ import { t } from "../../i18n";
 import type { LiveTutor } from "../tutor-live";
 import type { FoldStudyCard } from "./estudio-study";
 import { FoldTeachBack } from "./FoldTeachBack";
+import { QuickReview } from "../QuickReview";
 import { gradeRecall, recallCard, recallRounds, type RecallGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
@@ -20,8 +21,11 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   ladder: FoldDocumentLadder; title: string; note: string; canAccept: boolean;
   judge?: LiveTutor["send"]; close(): void;
 }) {
-  const [teachBack, setTeachBack] = useState(false);
+  const [teachBack, setTeachBack] = useState(false), [quick, setQuick] = useState(false);
   const rounds = useMemo(() => recallRounds(ladder), [ladder]);
+  const sheet = useMemo(() => rounds.flatMap((round, at) => round.questions.map((item, index) => ({
+    id: `${at}-${index}`, meta: stopLabel(round.stop), question: plain(item.cue), answer: item.hidden.map(plain).join("\n"),
+  }))), [rounds]);
   const [stage, setStage] = useState(0), [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState(""), [result, setResult] = useState<RecallGrade>();
   const [proposal, setProposal] = useState<FoldStudyCard | null>(null);
@@ -35,7 +39,7 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
   const round = rounds[stage], question = round?.questions[index];
   const done = !question, last = !!round && index === round.questions.length - 1;
   const voice = useFoldDictation(input, text => setAnswer(current => [current.trim(), text].filter(Boolean).join(" ").slice(0, answerLimit)), setError);
-  const label = teachBack ? t("Teach-back") : t("Memory fold");
+  const label = teachBack ? t("Teach-back") : quick ? t("Quick review") : t("Memory fold");
   const modelQuestion = result && answer.trim() ? JSON.stringify({ cue: question?.cue, answer: answer.trim() }) : "";
   const reference = useMemo(() => question?.hidden.join("\n") ?? "", [question]);
 
@@ -48,8 +52,8 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
     };
   }, []);
   useLayoutEffect(() => {
-    if (!teachBack) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
-  }, [stage, index, result, done, teachBack]);
+    if (!teachBack && !quick) (done ? finished.current : result ? feedback.current : input.current)?.focus({ preventScroll: true });
+  }, [stage, index, result, done, teachBack, quick]);
   // The control just pressed is replaced: Make card by Accept, Accept by its status.
   useLayoutEffect(() => {
     if (proposal) acceptButton.current?.focus({ preventScroll: true });
@@ -100,12 +104,15 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
     onKeyDown={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!saving.current) close(); }}>
     <header className="exam-head">
       <strong>{label}</strong>
-      {!teachBack && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
-      <button type="button" className="fold-teach-toggle" onClick={() => setTeachBack(!teachBack)}
+      {!teachBack && !quick && round && <span>{stopLabel(round.stop)} · {index + 1}/{round.questions.length}</span>}
+      <button type="button" className="fold-teach-toggle" onClick={() => { setTeachBack(!teachBack); setQuick(false); }}
         disabled={card === "saving" || voice.phase !== "idle"}>{teachBack ? t("Memory fold") : t("Teach-back")}</button>
+      <button type="button" className="fold-teach-toggle quick-review-toggle" aria-pressed={quick} onClick={() => { setQuick(!quick); setTeachBack(false); }}
+        disabled={card === "saving" || voice.phase !== "idle"}>{t("Quick review")}</button>
       <button type="button" className="exam-close" aria-label={t("Close")} onClick={close} disabled={card === "saving"}>×</button>
     </header>
-    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : <>
+    {teachBack ? <FoldTeachBack ladder={ladder} title={title} /> : quick ? <QuickReview label={t("Quick review")} items={sheet}
+      note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No folded details to recall.")} /> : <>
     {done ? <><p>{t(rounds.length ? "Recall complete" : "No folded details to recall.")}</p>
       <div className="exam-actions"><button ref={finished} type="button" onClick={close}>{t("Close")}</button></div></> : <>
       <p className="exam-cue fold-recall-cue" dir="auto">{plain(question.cue)}</p>
