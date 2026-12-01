@@ -48,6 +48,21 @@ test("pinching apart one hit brings back only its neighbours", () => {
   assert.deepEqual(hiddenRuns(hiddenUnits(10, opened, keep), 10), [[0, 2]]);
 });
 
+test("opening neighbours or a seam trims collapsed ranges across mode switches", () => {
+  const folded = collapse(openSqueeze, 1, 5);
+  const spread = openNeighbours(folded, 1, hiddenUnits(10, folded, null));
+  assert.equal(spread.opened.size, 0);
+  assert.deepEqual(hiddenRuns(hiddenUnits(10, spread, null), 10), [[3, 4]]);
+  const roundTrip = setMode(setMode(spread, "marks"), "all");
+  assert.deepEqual(hiddenRuns(hiddenUnits(10, roundTrip, null), 10), [[3, 4]]);
+  const stale = { ...folded, opened: new Set([2]) };
+  const unfolded = unfold(stale, [2, 4]);
+  assert.equal(unfolded.opened.size, 0);
+  assert.deepEqual(hiddenRuns(hiddenUnits(10, unfolded, null), 10), []);
+  const split = unfold(setMode(collapse(openSqueeze, 0, 6), "hits"), [1, 2]);
+  assert.deepEqual(hiddenRuns(hiddenUnits(10, setMode(split, "all"), null), 10), [[3, 5]]);
+});
+
 test("hits ignore case and accents and map back to the source text", () => {
   const text = "Bloqueo ANESTÉSICO del plexo; anestesico local.";
   assert.deepEqual(searchHits(text, "anestesico").map(([from, to]) => text.slice(from, to)), ["ANESTÉSICO", "anestesico"]);

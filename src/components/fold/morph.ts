@@ -479,6 +479,7 @@ export class FoldEngine {
     for (const run of hiddenRuns(hidden, this.units.length)) this.units[run[0]].root.before(seam(run));
     const origins = this.riders?.paint();
     if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
+    if (this.cutting) this.remeasureCut();
     this.glide(before, [...this.pieces(this.near()), ...seams()], origins);
   }
 
@@ -509,7 +510,8 @@ export class FoldEngine {
   // Width changed: words rewrapped, so cached geometry is stale.
   remeasureCut() {
     this.cuts.clear();
-    if (this.cutting) for (const unit of this.nearUnits) this.cutUnit(unit);
+    if (!this.cutting) return;
+    for (const unit of new Set([...this.nearUnits, ...this.near()])) this.cutUnit(unit);
   }
 
   private recut(stop: number) {
@@ -522,6 +524,7 @@ export class FoldEngine {
   }
 
   private cutUnit(unit: FoldUnitView) {
+    if (!showing(unit)) return;
     let geometry = this.cuts.get(unit);
     if (!geometry) {
       const left = this.scroller.getBoundingClientRect().left;

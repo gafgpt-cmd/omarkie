@@ -43,19 +43,29 @@ export function between(a: number, b: number): Run | null {
   return from <= to ? [from, to] : null;
 }
 
+function excise(collapsed: readonly Run[], [from, to]: Run): Run[] {
+  const kept: Run[] = [];
+  for (const [start, end] of collapsed) {
+    if (end < from || start > to) { kept.push([start, end]); continue; }
+    if (start < from) kept.push([start, from - 1]);
+    if (end > to) kept.push([to + 1, end]);
+  }
+  return kept;
+}
+
 export function collapse(squeeze: Squeeze, a: number, b: number): Squeeze {
   const range = between(a, b);
   if (!range) return squeeze;
-  const opened = new Set([...squeeze.opened].filter(at => at < range[0] || at > range[1]));
+  const opened = squeeze.mode === "all" ? new Set<number>() : new Set([...squeeze.opened].filter(at => at < range[0] || at > range[1]));
   return { ...squeeze, collapsed: [...squeeze.collapsed, range], opened };
 }
 
 // A seam opens its run: collapses touching it go, and in a squeeze mode its passages stay shown.
-export function unfold(squeeze: Squeeze, [from, to]: Run): Squeeze {
-  const collapsed = squeeze.collapsed.filter(([start, end]) => end < from || start > to);
-  if (squeeze.mode === "all") return { ...squeeze, collapsed };
+export function unfold(squeeze: Squeeze, range: Run): Squeeze {
+  const collapsed = excise(squeeze.collapsed, range);
+  if (squeeze.mode === "all") return { ...squeeze, collapsed, opened: new Set() };
   const opened = new Set(squeeze.opened);
-  for (let at = from; at <= to; at++) opened.add(at);
+  for (let at = range[0]; at <= range[1]; at++) opened.add(at);
   return { ...squeeze, collapsed, opened };
 }
 
@@ -63,7 +73,8 @@ export function unfold(squeeze: Squeeze, [from, to]: Run): Squeeze {
 export function openNeighbours(squeeze: Squeeze, at: number, hidden: ReadonlySet<number>): Squeeze {
   const near = [at - 1, at + 1].filter(index => hidden.has(index));
   if (!near.length) return squeeze;
-  return { ...squeeze, opened: new Set([...squeeze.opened, ...near]) };
+  const collapsed = near.reduce((runs, index) => excise(runs, [index, index]), squeeze.collapsed);
+  return { ...squeeze, collapsed, opened: squeeze.mode === "all" ? new Set() : new Set([...squeeze.opened, ...near]) };
 }
 
 export function setMode(squeeze: Squeeze, mode: SqueezeMode): Squeeze {
