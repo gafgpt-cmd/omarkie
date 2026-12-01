@@ -1,0 +1,250 @@
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { unitAtLine } from "../../../shared/fold-project.mjs";
+import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
+import { speechText } from "../../editor/markdown";
+import { t } from "../../i18n";
+import type { FoldMark } from "./fold-marks";
+import { showing, type FoldEngine, type FoldUnitView } from "./morph";
+import { between, collapse, hiddenRuns, hiddenUnits, hitUnits, openNeighbours, openSqueeze, searchHits, seamSummary, setMode, unfold, type Run, type Squeeze, type SqueezeMode } from "./squeeze";
+import { stopLabel } from "./stops";
+import "./fold-squeeze.css";
+
+// Two fingers closing to this share of their first span fold what lies between them; opening past PINCH_OUT unfolds.
+const PINCH_IN = 0.7;
+const PINCH_OUT = 1.4;
+interface Pinch { a: Element | null; b: Element | null; span: number; ratio: number }
+interface Held { ladder: FoldDocumentLadder; squeeze: Squeeze; pending: number | null }
+
+const runOf = (seam: HTMLElement): Run => [Number(seam.dataset.from), Number(seam.dataset.to)];
+
+// The query's ranges over a unit's shown text; words the stop drops and margin riders are not text here.
+function hitRanges(root: HTMLElement, query: string) {
+  const nodes: Text[] = [], starts: number[] = [];
+  let text = "";
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: node => node.parentElement?.closest(".fold-off, .fold-rail, .fold-rider, .fold-peek") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) { starts.push(text.length); nodes.push(node as Text); text += node.nodeValue ?? ""; }
+  let at = 0;
+  const locate = (offset: number) => { while (at + 1 < starts.length && starts[at + 1] <= offset) at++; return [nodes[at], offset - starts[at]] as const; };
+  return searchHits(text, query).map(([from, to]) => {
+    const range = new Range();
+    range.setStart(...locate(from));
+    const [node, offset] = locate(to - 1);
+    range.setEnd(node, offset + 1);
+    return range;
+  });
+}
+
+// Shrinking the page is Fold: a range collapse between two picked passages, and the Marks and Hits modes that keep
+// only marked passages or search hits. Each hidden run stands as one seam that says what it holds and opens on tap.
+export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, marks, off, searchQuery, notify }: {
+  engine: RefObject<FoldEngine | null>;
+  scroller: RefObject<HTMLDivElement | null>;
+  article: RefObject<HTMLElement | null>;
+  ladder: FoldDocumentLadder;
+  id: string;
+  index: number;
+  marks: readonly FoldMark[];
+  // Too short to fold: nothing squeezes.
+  off: boolean;
+  // The editor's current search, the Hits mode's first query.
+  searchQuery?(): string;
+  notify(message: string): void;
+}) {
+  const [held, setHeld] = useState<Held>(() => ({ ladder, squeeze: openSqueeze, pending: null }));
+  // A new page keeps the mode and query; picked passages and folded ranges were its units.
+  const fresh = (state: Held): Held => state.ladder === ladder ? state : { ladder, squeeze: { ...state.squeeze, collapsed: [], opened: new Set() }, pending: null };
+  if (held.ladder !== ladder) setHeld(fresh(held));
+  const { squeeze, pending } = fresh(held);
+  const update = (change: (state: Held) => Partial<Held>) => setHeld(state => { const base = fresh(state); return { ...base, ...change(base) }; });
+  const query = useDeferredValue(squeeze.query), hitsMode = squeeze.mode === "hits";
+  const texts = useMemo(() => hitsMode ? ladder.byUnit.map(entry => speechText(entry.stops.full ?? "")) : null, [ladder, hitsMode]);
+  const marked = useMemo(() => new Set(marks.flatMap(mark => mark.line === null ? [] : [unitAtLine(ladder.units, mark.line)]).filter(at => at >= 0)), [marks, ladder]);
+  const keep = useMemo(() => {
+    const found = squeeze.mode === "marks" ? marked : squeeze.mode === "hits" && texts ? hitUnits(texts, query) : null;
+    return found?.size ? found : null;
+  }, [squeeze.mode, marked, texts, query]);
+  const hidden = useMemo(() => off ? new Set<number>() : hiddenUnits(ladder.byUnit.length, squeeze, keep), [off, ladder, squeeze, keep]);
+  const plain = useMemo(() => new Map<string, string>(), [ladder]);
+  const textAt = (at: number, level: "takeaway" | "key") => {
+    const markdown = ladder.byUnit[at]?.stops[level] ?? "", key = `${level}:${at}`;
+    let text = plain.get(key);
+    if (text === undefined) plain.set(key, text = markdown ? speechText(markdown) : "");
+    return text;
+  };
+  const focusAfter = useRef<number | null>(null), applied = useRef<{ view: FoldEngine | null; key: string }>({ view: null, key: "" });
+  const input = useRef<HTMLInputElement>(null);
+
+  function unfoldRun(run: Run) {
+    focusAfter.current = run[0];
+    update(state => ({ squeeze: unfold(state.squeeze, run) }));
+  }
+  function seam(run: Run) {
+    const button = document.createElement("button"), count = run[1] - run[0] + 1, { level, text } = seamSummary(run, textAt);
+    button.type = "button"; button.className = "fold-seam";
+    button.dataset.from = String(run[0]); button.dataset.to = String(run[1]);
+    button.title = t("Unfold these passages · Enter");
+    const head = document.createElement("span");
+    head.className = "fold-seam-count"; head.textContent = t("~{{n}} ¶ folded", { n: count });
+    button.append(head);
+    if (text) {
+      const lead = document.createElement("span"), body = document.createElement("span");
+      lead.className = "fold-seam-level"; lead.textContent = stopLabel(level);
+      body.className = "fold-seam-text"; body.textContent = text;
+      button.append(lead, body);
+    }
+    button.addEventListener("click", () => unfoldRun(run));
+    return button;
+  }
+  const runsKey = hiddenRuns(hidden, ladder.byUnit.length).map(run => run.join("-")).join();
+  useLayoutEffect(() => {
+    const view = engine.current;
+    if (!view) return;
+    const first = applied.current.view !== view;
+    if (!first && applied.current.key === runsKey) return;
+    applied.current = { view, key: runsKey };
+    if (first && !runsKey) return;
+    view.squeeze(hidden, seam);
+    const target = focusAfter.current === null ? undefined : view.units.slice(focusAfter.current).find(showing);
+    focusAfter.current = null;
+    if (target) { target.root.focus({ preventScroll: true }); target.root.scrollIntoView({ block: "nearest" }); }
+  });
+  // The first picked passage stands out until the second one is picked.
+  useLayoutEffect(() => {
+    const root = pending === null ? undefined : engine.current?.units[pending]?.root;
+    root?.setAttribute("data-fold-picked", "");
+    return () => root?.removeAttribute("data-fold-picked");
+  }, [pending, ladder, id, engine]);
+  // Hits mode marks the query where it reads on the page, at the current stop.
+  useEffect(() => {
+    const view = engine.current, needle = query.trim();
+    if (!view || !hitsMode || !keep || !needle || !globalThis.Highlight || !CSS.highlights) return;
+    const ranges = [...keep].flatMap(at => { const unit = view.units[at]; return unit && showing(unit) ? hitRanges(unit.root, needle) : []; });
+    CSS.highlights.set("fold-hit", new Highlight(...ranges));
+    return () => { CSS.highlights.delete("fold-hit"); };
+  }, [engine, hitsMode, keep, query, index, runsKey, ladder]);
+
+  function close(a: number, b: number) {
+    if (!between(a, b)) notify(t("Nothing lies between these passages"));
+    update(state => ({ pending: null, squeeze: collapse(state.squeeze, a, b) }));
+  }
+  // R or Shift+click: the first passage waits; the second folds everything between them.
+  function pick(unit: FoldUnitView) {
+    const at = engine.current?.units.indexOf(unit) ?? -1;
+    if (at < 0 || off) return;
+    if (pending === null) update(() => ({ pending: at }));
+    else if (pending === at) update(() => ({ pending: null }));
+    else close(pending, at);
+  }
+  // Pinch apart on a shown passage: only the hidden passages right beside it come back. False when none is hidden.
+  function spread(unit: FoldUnitView) {
+    const at = engine.current?.units.indexOf(unit) ?? -1;
+    if (at < 0 || openNeighbours(squeeze, at, hidden) === squeeze) return false;
+    focusAfter.current = at;
+    update(state => ({ squeeze: openNeighbours(state.squeeze, at, hidden) }));
+    return true;
+  }
+  function toggle(mode: Exclude<SqueezeMode, "all">) {
+    if (off) return;
+    const next = squeeze.mode === mode ? "all" : mode;
+    const initial = next === "hits" && !squeeze.query ? searchQuery?.().trim() ?? "" : squeeze.query;
+    update(state => ({ squeeze: { ...setMode(state.squeeze, next), query: initial } }));
+    if (next === "hits") requestAnimationFrame(() => input.current?.select());
+    else if (input.current?.contains(document.activeElement)) article.current?.focus({ preventScroll: true });
+  }
+  // Esc lets go of a picked passage, then of the mode. False when there was neither.
+  function escape() {
+    if (pending !== null) { update(() => ({ pending: null })); return true; }
+    if (squeeze.mode === "all") return false;
+    const inside = !!input.current?.contains(document.activeElement);
+    update(state => ({ squeeze: setMode(state.squeeze, "all") }));
+    if (inside) article.current?.focus({ preventScroll: true });
+    return true;
+  }
+  function pinched({ a, b, ratio }: Pinch) {
+    const view = engine.current;
+    if (!view || view.cutting) return;
+    if (ratio <= PINCH_IN) {
+      const one = view.unitOf(a), two = view.unitOf(b);
+      if (one && two && one !== two) close(view.units.indexOf(one), view.units.indexOf(two));
+    } else if (ratio >= PINCH_OUT) {
+      const fold = a?.closest<HTMLElement>(".fold-seam") ?? b?.closest<HTMLElement>(".fold-seam");
+      if (fold) { unfoldRun(runOf(fold)); return; }
+      const unit = view.unitOf(a) ?? view.unitOf(b);
+      if (unit) spread(unit);
+    }
+  }
+  const latest = useRef({ pick, pinched });
+  latest.current = { pick, pinched };
+  // Touch: two fingers on two passages pinching in fold what lies between; spreading on a seam or a passage opens.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element || off) return;
+    let pinch: Pinch | null = null;
+    const span = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 2) { pinch = null; return; }
+      const [one, two] = [event.touches[0], event.touches[1]];
+      pinch = { a: document.elementFromPoint(one.clientX, one.clientY), b: document.elementFromPoint(two.clientX, two.clientY), span: span(event.touches), ratio: 1 };
+    };
+    const move = (event: TouchEvent) => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      pinch.ratio = span(event.touches) / Math.max(1, pinch.span);
+    };
+    const end = (event: TouchEvent) => {
+      if (!pinch || event.touches.length >= 2) return;
+      const done = pinch;
+      pinch = null;
+      if (event.type === "touchend") latest.current.pinched(done);
+    };
+    // Shift+click picks a passage, as R does; the press would otherwise extend the text selection.
+    const press = (event: PointerEvent) => {
+      if (!event.shiftKey || event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest(".fold-peek, button, a")) return;
+      const unit = engine.current?.unitOf(event.target as Element);
+      if (!unit) return;
+      event.preventDefault();
+      unit.root.focus({ preventScroll: true });
+      latest.current.pick(unit);
+    };
+    element.addEventListener("touchstart", start, { passive: true });
+    element.addEventListener("touchmove", move, { passive: false });
+    element.addEventListener("touchend", end);
+    element.addEventListener("touchcancel", end);
+    element.addEventListener("pointerdown", press, true);
+    return () => {
+      element.removeEventListener("touchstart", start);
+      element.removeEventListener("touchmove", move);
+      element.removeEventListener("touchend", end);
+      element.removeEventListener("touchcancel", end);
+      element.removeEventListener("pointerdown", press, true);
+    };
+  }, [scroller, engine, off]);
+
+  const firstHit = () => {
+    const view = engine.current, at = keep ? Math.min(...keep) : -1, unit = view?.units[at];
+    if (unit) { unit.root.focus({ preventScroll: true }); unit.root.scrollIntoView({ block: "nearest" }); }
+  };
+  const count = keep?.size ?? 0;
+  const row: ReactNode = pending !== null ? <p className="fold-bar-note" role="status">{t("Passage picked · pick another with R or Shift+click to fold what lies between · Esc cancels")}</p>
+    : squeeze.mode === "hits" ? <div className="fold-squeeze-row">
+      <input ref={input} type="search" className="fold-squeeze-query" value={squeeze.query} aria-label={t("Keep passages with")} placeholder={t("Search this note")}
+        onChange={event => { const value = event.target.value; update(state => ({ squeeze: { ...state.squeeze, query: value, opened: new Set() } })); }}
+        onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); firstHit(); } if (event.key !== "Escape") event.stopPropagation(); }} />
+      <span className="fold-bar-note" role="status">{count ? t("{{n}} passages with hits", { n: count }) : query.trim() ? t("No hits") : t("Type to keep only the passages with hits")}</span>
+    </div>
+    : squeeze.mode === "marks" ? <p className="fold-bar-note" role="status">{count ? t("{{n}} marked passages", { n: count }) : t("No marked passages")}</p>
+    : null;
+  const buttons = (disabled: boolean) => <>
+    <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="marks" aria-pressed={squeeze.mode === "marks"} disabled={disabled || off || (!marked.size && squeeze.mode !== "marks")}
+      title={t("Keep only marked passages · M")} onClick={() => toggle("marks")}>
+      <span>{t("Marks")}</span><small aria-hidden="true">M</small>
+    </button>
+    <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="hits" aria-pressed={squeeze.mode === "hits"} disabled={disabled || off}
+      title={t("Keep only search hits · /")} onClick={() => toggle("hits")}>
+      <span>{t("Hits")}</span><small aria-hidden="true">/</small>
+    </button>
+  </>;
+  return { mode: squeeze.mode, marked: marked.size > 0, row, buttons, pick, spread, toggle, escape };
+}

@@ -1,6 +1,7 @@
 import { morphPlan, scrubSegment, nearestStop, WORD_MORPH_LIMIT } from "../../../shared/fold-morph.mjs";
 import type { DocumentUnit, FoldDocumentLadder } from "../../../shared/fold-units.mjs";
 import { renderMarkdown } from "../../editor/markdown";
+import { hiddenRuns, type Run } from "./squeeze";
 import { STOPS } from "./stops";
 
 export const GLIDE_MS = 180;
@@ -15,6 +16,7 @@ const FRAME_FALLBACK_MS = 50;
 const ATOM = "img,video,iframe,code,.mathjax-node";
 const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,blockquote,tr,dt,dd,figure,pre,aside,details";
 const ALL = (1 << STOPS.length) - 1;
+const SQUEEZED = "fold-squeezed";
 
 export interface WordUnit { kind: "words"; unit: DocumentUnit; root: HTMLElement; present: number; stop: number; tokens: HTMLElement[]; bits: Uint8Array; blocks: HTMLElement[]; blockBits: Uint8Array }
 interface RawUnit { kind: "raw"; unit: DocumentUnit; root: HTMLElement; present: number; stop: number; variants: HTMLElement[] }
@@ -145,6 +147,8 @@ export function buildUnits(container: HTMLElement, ladder: FoldDocumentLadder, d
 }
 
 const shows = (mask: number, stop: number) => (mask >> stop & 1) === 1;
+// On the page: its stop keeps it and no range collapse or squeeze mode folds it away.
+export const showing = (unit: FoldUnitView) => !unit.root.classList.contains("fold-off") && !unit.root.classList.contains(SQUEEZED);
 
 export function applyStop(unit: FoldUnitView, stop: number) {
   const from = unit.stop;
@@ -279,7 +283,7 @@ export class FoldEngine {
   private pieces(units: FoldUnitView[]) {
     const elements: HTMLElement[] = [];
     for (const unit of units) {
-      if (unit.root.classList.contains("fold-off")) continue;
+      if (!showing(unit)) continue;
       if (unit.kind === "words" && this.wordMorph) {
         for (const token of unit.tokens) { if (!token.classList.contains("fold-off")) elements.push(token); }
         if (this.peek && unit.root.contains(this.peek)) elements.push(this.peek);
@@ -389,7 +393,7 @@ export class FoldEngine {
   reveal(stop: number, elementId: string, top: number) {
     this.jump(stop);
     const from = this.units.findIndex(unit => unit.unit.elementId === elementId);
-    const target = from < 0 ? undefined : this.units.slice(from).find(unit => !unit.root.classList.contains("fold-off"));
+    const target = from < 0 ? undefined : this.units.slice(from).find(showing);
     if (!target) return null;
     // As scrollToLine: units above at placeholder height would resize after the scroll and move the target.
     for (const unit of this.units) { unit.root.classList.add("fold-near"); if (unit === target) break; }
@@ -425,13 +429,13 @@ export class FoldEngine {
 
   topLine() {
     const top = this.scroller.getBoundingClientRect().top;
-    return (this.units.find(unit => unit.root.getBoundingClientRect().bottom > top && !unit.root.classList.contains("fold-off")) ?? this.units[0])?.unit.line ?? 1;
+    return (this.units.find(unit => unit.root.getBoundingClientRect().bottom > top && showing(unit)) ?? this.units[0])?.unit.line ?? 1;
   }
 
   // The last shown unit that starts at or before a source line.
   unitAtLine(line: number) {
     let target: FoldUnitView | undefined;
-    for (const unit of this.units) { if (unit.unit.line > line) break; if (!unit.root.classList.contains("fold-off")) target = unit; }
+    for (const unit of this.units) { if (unit.unit.line > line) break; if (showing(unit)) target = unit; }
     return target;
   }
 
@@ -460,6 +464,22 @@ export class FoldEngine {
     const landing = this.landing;
     this.landing = null;
     landing?.();
+  }
+
+  // Fold the page down to what a range collapse or a squeeze mode keeps: every hidden run becomes one seam.
+  squeeze(hidden: ReadonlySet<number>, seam: (run: Run) => HTMLElement) {
+    this.endSegment();
+    const seams = () => [...this.container.querySelectorAll<HTMLElement>(":scope > .fold-seam")];
+    const near = this.near(), before = this.measure([...this.pieces(near), ...seams()]), top = this.scroller.getBoundingClientRect().top;
+    const anchor = near.find(unit => showing(unit) && !hidden.has(this.units.indexOf(unit)) && unit.root.getBoundingClientRect().bottom > top);
+    const anchorTop = anchor?.root.getBoundingClientRect().top;
+    this.riders?.capture();
+    for (const old of seams()) old.remove();
+    this.units.forEach((unit, at) => unit.root.classList.toggle(SQUEEZED, hidden.has(at)));
+    for (const run of hiddenRuns(hidden, this.units.length)) this.units[run[0]].root.before(seam(run));
+    const origins = this.riders?.paint();
+    if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
+    this.glide(before, [...this.pieces(this.near()), ...seams()], origins);
   }
 
   // Corte: the page lays out at Full; words the current stop drops are marked and either side of the divider shows or hides them.

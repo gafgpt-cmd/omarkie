@@ -1,0 +1,17 @@
+{
+  "Unfold these passages · Enter": "Desplega aquests passatges · Enter",
+  "~{{n}} ¶ folded": "~{{n}} ¶ plegats",
+  "Nothing lies between these passages": "No hi ha res entre aquests passatges",
+  "Passage picked · pick another with R or Shift+click to fold what lies between · Esc cancels": "Passatge triat · tria'n un altre amb R o Maj+clic per plegar el que hi ha entre tots dos · Esc cancel·la",
+  "Keep passages with": "Conserva passatges amb",
+  "Search this note": "Cerca en aquesta nota",
+  "{{n}} passages with hits": "{{n}} passatges amb coincidències",
+  "No hits": "Sense coincidències",
+  "Type to keep only the passages with hits": "Escriu per conservar només els passatges amb coincidències",
+  "{{n}} marked passages": "{{n}} passatges marcats",
+  "No marked passages": "No hi ha passatges marcats",
+  "Keep only marked passages · M": "Conserva només els passatges marcats · M",
+  "Marks": "Marques",
+  "Keep only search hits · /": "Conserva només les coincidències · /",
+  "Hits": "Coincidències"
+}
