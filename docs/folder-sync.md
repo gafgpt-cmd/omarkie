@@ -40,7 +40,7 @@ Peer to peer, no account, no cloud. One folder = one vault.
 4. In the Syncthing web UI (`http://127.0.0.1:8384`), on every device:
    - **Settings → General → Anonymous Usage Reporting**: Disabled.
    - **Settings → Connections**: turn off **Global Discovery** and **Enable Relaying**. Keep **Local Discovery** only on a trusted network.
-   - Add each peer by device ID with an explicit address, e.g. `tcp://192.168.1.20:22000`, not `dynamic`.
+   - Add each peer by device ID with an explicit address, e.g. `tcp://192.0.2.20:22000`, not `dynamic`.
 5. Share the vault folder with the peers. **File Versioning**: **Trash Can** (keeps replaced and deleted files in `.stversions`) or **Staggered** for a timeline.
 6. Add `.stignore` in the vault root so machine-local files stay put:
 

@@ -843,6 +843,7 @@
 .fold-course-pages { justify-content: center; margin-block: 8px 0; }
 .exam-head .fold-teach-toggle { margin-inline-start: auto; border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; color: var(--ink); background: var(--paper); font: inherit; cursor: pointer; }
 .fold-teach-toggle + .exam-close { margin-left: 0; }
+.exam-head .fold-teach-toggle + .fold-teach-toggle { margin-inline-start: 0; }
 .fold-teach-toggle:hover, .fold-teach-back .exam-actions button:hover:not(:disabled) { border-color: var(--accent); }
 .fold-teach-toggle:disabled, .fold-teach-back .exam-actions button:disabled { opacity: 0.5; cursor: default; }
 .fold-teach-back { margin-block-start: 12px; }

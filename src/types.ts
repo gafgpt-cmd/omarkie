@@ -126,9 +126,11 @@ interface FoldVerifyResult { revision: string; cells: SheetVerificationCell[] }
 export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (
   { type: "receipt"; id: string; owner: string | null; status: TutorReceipt } |
-  { type: "reply"; id: string; owner: string | null; text: string } |
+  { type: "reply"; id: string; owner: string | null; text: string; sources?: TutorSource[] } |
   { type: "agent"; owner: string | null } | { type: "expired"; id: string } | { type: "refresh" }
 );
+/** A vault block the app found for a Tutor ask; the answer cites it as [S1]. */
+export interface TutorSource { id: string; doc: string; line: number; headings: string[]; text: string }
 export interface StudySearchMatch { document: string; line: number | null; kind: string; text: string }
 export interface Host {
   readingStore?: ReadingStore;

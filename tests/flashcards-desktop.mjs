@@ -68,6 +68,20 @@ try {
   assert.deepEqual(saved.map(entry => entry.back), [excerpt, "helium", "neon", "argon", "krypton", "xenon"]);
   assert.ok(saved.every(entry => entry.document === "facts.md" && entry.anchor.hash));
 
+  // Quick review: every saved card with its answer, keyboard-walkable, nothing written.
+  const quick = cards.getByRole("button", { name: "Quick review", exact: true });
+  await quick.click();
+  await expect(quick).toHaveAttribute("aria-pressed", "true");
+  const quickItems = cards.locator("[data-quick-review-item]");
+  await expect(quickItems).toHaveCount(6);
+  assert.deepEqual(await quickItems.locator(".quick-review-answer").allTextContents(), saved.map(entry => entry.back));
+  await expect(quickItems.first()).toBeFocused();
+  await page.keyboard.press("j");
+  await expect(quickItems.nth(1)).toBeFocused();
+  await quick.click();
+  await expect(quickItems).toHaveCount(0);
+  assert.deepEqual(await journal(), saved);
+
   // Q8: an open Repaso popover gives way to Test me. Q4: the page under the card neither keeps the selection nor shows the answer.
   const repaso = page.locator("aside.srs-panel");
   await page.locator("[data-srs-open]:visible").click();
