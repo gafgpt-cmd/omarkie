@@ -3,7 +3,7 @@ import { Paperclip } from "lucide-react";
 import { captureAnchor, contextWidth } from "../../shared/anchor-core.mjs";
 import { sha256 } from "../../shared/fold-units.mjs";
 import {
-  localReadingDay, readingBookmark, readingCloze, readingPassage, readingResume, readingSelection, readingSpans, readingSpanStep,
+  localReadingDay, readingBookmark, readingCloze, readingPassage, readingRaw, readingResume, readingSelection, readingSpans, readingSpanStep, readingView,
   type PassageSelection, type ReadingCloze, type ReadingProgress,
 } from "../../shared/incremental-reading.mjs";
 import type { ReadingContext } from "../editor/MarkdownEditor";
@@ -97,7 +97,8 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
   const done = !!progress?.current && progress.current.day >= day;
   const clip = clips.clips.find(item => item.id === selected);
   const passageGuide = useId(), answerGuide = useId();
-  const sentences = useMemo(() => passage ? readingSpans(passage.text, language, "sentence") : [], [passage]);
+  const view = useMemo(() => passage ? readingView(passage.text) : null, [passage]);
+  const sentences = useMemo(() => view ? readingSpans(view.text, language, "sentence") : [], [view]);
   const words = useMemo(() => clip ? readingSpans(clip.text, language, "word") : [], [clip]);
   const scheduled = clip ? cards.filter(card => card.source === sourceOf(clip.id)) : [];
   const already = scheduled.some(card => card.front === choice?.front && card.back === choice.back);
@@ -164,17 +165,18 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
   }
 
   function saveExtract(openCloze: boolean) {
-    if (!passage || !extract) return;
+    if (!passage || !view || !extract) return;
     run(async () => {
       requireSource();
-      const at = passage.from + extract.from;
-      const placement = clipAnchor(snapshot, at, extract.text);
+      // The clip keeps the source text under the selection, so it still finds its place in the note.
+      const raw = readingRaw(view, passage.text, extract.from, extract.to), at = passage.from + raw.from, text = passage.text.slice(raw.from, raw.to);
+      const placement = clipAnchor(snapshot, at, text);
       if (!placement) throw new Error(t("Select text within a source paragraph."));
-      const id = `reading-${sha256(JSON.stringify([at, extract.text])).slice(0, 32)}`;
+      const id = `reading-${sha256(JSON.stringify([at, text])).slice(0, 32)}`;
       if (!clips.clips.some(item => item.id === id)) {
         const result = clips.trashed.has(id) ? await glass<{ magnet?: GlassMagnet }>(note, "restore", { magnet: id })
           : await glass<{ magnet?: GlassMagnet }>(note, "add", { magnet: id,
-            fields: { ...placement, source: { ...placement.source, path: note }, kind: "clip", text: extract.text, x: 12, y: 12, folded: true } });
+            fields: { ...placement, source: { ...placement.source, path: note }, kind: "clip", text, x: 12, y: 12, folded: true } });
         const next = result.magnet && clipFromMagnet(result.magnet);
         if (!next) throw new Error(t("Reading storage is unavailable."));
         setClips(current => ({ ...current, clips: [next, ...current.clips] }));
@@ -203,7 +205,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
 
   function passageKeys(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (!passage) return;
-    if (selectionKeys(event, sentences, (from, to) => setExtract(readingSelection(passage.text, from, to)))) return;
+    if (view && selectionKeys(event, sentences, (from, to) => setExtract(readingSelection(view.text, from, to)))) return;
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || event.repeat) return;
     const cloze = event.key.toLowerCase() === "c";
     if (!cloze && event.key !== "Enter") return;
@@ -232,9 +234,9 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
           : <>
             <label>
               <strong>{t("Today's passage")}</strong>
-              <textarea ref={passageInput} rows={11} readOnly spellCheck={false} value={passage.text} dir="auto"
+              <textarea ref={passageInput} rows={11} readOnly spellCheck={false} value={view?.text ?? ""} dir="auto"
                 aria-describedby={passageGuide} onKeyDown={passageKeys}
-                onSelect={event => range(event.currentTarget, (from, to) => setExtract(readingSelection(passage.text, from, to)))} />
+                onSelect={event => range(event.currentTarget, (from, to) => setExtract(readingSelection(view?.text ?? "", from, to)))} />
             </label>
             <p id={passageGuide} className="dialog-note">{t("Select text to keep as a Glass clip.")} {t("Arrows select a sentence. Shift extends. Enter extracts. C opens cloze.")}</p>
             <p className="reading-announcement" role="status" dir="auto">{extract?.text}</p>
