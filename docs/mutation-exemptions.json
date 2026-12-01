@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "policy": {
     "scores": "Raw Stryker scores. Rationales never remove mutants from scores or reports. No baseline has been measured.",
-    "sharedSurvivors": "Survived and NoCoverage require a real consumer assertion or an exact equivalent/non-contract proof. Missing coverage alone is never a rationale.",
+    "survivors": "In every mutated shared/ and src/ module, Survived and NoCoverage require a real consumer assertion or an exact equivalent/non-contract proof. Missing coverage alone is never a rationale.",
     "identity": ["file", "sourceHash", "mutatorName", "replacement", "location"],
     "sourceHash": "SHA-256 of the exact file.source string in mutation.json, not the instrumented sandbox file.",
     "requiredRationale": ["category", "reason", "contract", "evidence"],

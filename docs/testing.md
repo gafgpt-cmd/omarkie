@@ -43,7 +43,7 @@
 - `npm run test:mutation`: incremental Stryker PR scan, blocks PRs; full scan weekly.
 - `npm run test:mutation:full`: complete core mutation run; also scheduled weekly.
 - `npm run test:mutation:micro`: small mutation check while developing.
-- Shared survivors need an exact source fingerprint and an equivalence rationale.
+- Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
 - `--list` inventories proof cases only. It never counts as execution.
