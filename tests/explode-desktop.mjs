@@ -221,19 +221,26 @@ try {
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
-  // Tab stays inside the overlay: past the last button it wraps to the first, and back.
+  // Tab stays inside the overlay: walks bar + layer controls, wraps past the last button to the first, and back.
   const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
+  const layers = page.locator(".explode-layers button");
+  const layerCount = await layers.count();
+  const lastControl = layerCount > 0 ? layers.last() : close;
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-explode-board]")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
+  for (let i = 0; i < layerCount; i++) {
+    await page.keyboard.press("Tab");
+    await expect(layers.nth(i)).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(close).toBeFocused();
+  await expect(lastControl).toBeFocused();
   await view(page).focus();
   await page.keyboard.press("Shift+Tab");
-  await expect(close).toBeFocused();
+  await expect(lastControl).toBeFocused();
   await page.keyboard.press("Home");
   await landed(page);
   const link = page.locator(".explode-part-body a").first();
@@ -245,7 +252,7 @@ try {
   await link.click();
   await expect(link).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await expect(close).toBeFocused();
+  await expect(lastControl).toBeFocused();
 
   // Esc folds it back onto the page, at the element last framed.
   await page.keyboard.press("Home");

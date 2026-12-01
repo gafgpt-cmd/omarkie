@@ -332,11 +332,14 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     }
     if (event.key === "Tab") {
       const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button, .explode-layers button") ?? []];
-      const first = buttons[0], last = buttons.at(-1);
+      if (!buttons.length) return;
+      event.preventDefault();
       const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
-      const inBar = !!current && buttons.includes(current);
-      const wrap = event.shiftKey ? (!inBar || current === first) && last : (!inBar || current === last) && first;
-      if (wrap) { event.preventDefault(); wrap.focus(); }
+      const index = current ? buttons.indexOf(current) : -1;
+      const next = index < 0
+        ? (event.shiftKey ? buttons.at(-1) : buttons[0])
+        : buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length];
+      next?.focus();
       return;
     }
     if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
