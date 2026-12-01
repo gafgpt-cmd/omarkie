@@ -152,7 +152,7 @@ try {
   await expect.poll(() => shown(page)).toEqual(all);
   await expect(fold(page, t)).toBeVisible();
 
-  // Squeezing away a unit with an open peek drops the peek so Esc leaves the mode directly.
+  // Squeezing away a unit with an open peek drops the peek and keeps focus inside FoldView across a paint frame so Esc leaves the mode directly.
   await unit(page, 2).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".fold-peek")).toHaveCount(1);
@@ -160,9 +160,18 @@ try {
   await expect(marks).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".fold-peek")).toHaveCount(0);
   await expect(page.locator(".fold-grip")).toHaveCount(0);
+  await settle(page);
   await page.keyboard.press("Escape");
   await expect(marks).toHaveAttribute("aria-pressed", "false");
   await expect.poll(() => shown(page)).toEqual(all);
+  // Leaving a mode while a seam is focused keeps focus inside FoldView so shortcuts keep working.
+  await page.keyboard.press("m");
+  await expect(seams(page)).toHaveCount(2);
+  await seams(page).first().focus();
+  await page.keyboard.press("Escape");
+  await settle(page);
+  await expect(marks).toHaveAttribute("aria-pressed", "false");
+  assert.equal(await page.evaluate(() => !!document.querySelector(".fold-view")?.contains(document.activeElement)), true);
 
   // Hits: / opens the mode with the editor's search; only passages with it stay, the hits highlighted on the page.
   await page.locator(".fold-document").focus();
@@ -215,6 +224,40 @@ try {
   await expect(hits).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Escape");
   await expect(hits).toBeEnabled();
+
+  // At Key stop, searching a Full-only word then expanding to Full refreshes CSS highlights.
+  await stop(page, "3", "key");
+  await settle(page);
+  await page.keyboard.press("/");
+  await query.fill("volume");
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(0);
+  await page.keyboard.press("Enter");
+  await stop(page, "1", "full");
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(8);
+  await page.keyboard.press("Escape");
+  await expect(hits).toHaveAttribute("aria-pressed", "false");
+
+  // At Takeaway stop, Hits and + override .fold-off on kept hits and opened neighbours; Topic leaves to Key on /.
+  await stop(page, "4", "takeaway");
+  await settle(page);
+  await page.keyboard.press("/");
+  await query.fill("phrenic");
+  await expect.poll(() => shown(page)).toEqual([2, 6]);
+  await expect.poll(() => page.evaluate(() => CSS.highlights.get("fold-hit")?.size ?? 0)).toBe(2);
+  await page.keyboard.press("Enter");
+  await expect(unit(page, 2)).toBeFocused();
+  await page.keyboard.press("+");
+  await expect.poll(() => shown(page)).toEqual([1, 2, 3, 6]);
+  await page.keyboard.press("Escape");
+  await expect(hits).toHaveAttribute("aria-pressed", "false");
+  await stop(page, "5", "topic");
+  await expect(page.locator(".fold-topic")).toBeVisible();
+  await page.keyboard.press("/");
+  await expect(page.locator(".fold-topic")).toHaveCount(0);
+  await expect(fold(page, t)).toHaveAttribute("data-stop", "key");
+  await expect(hits).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => shown(page)).toEqual([2, 6]);
+  await page.keyboard.press("Escape");
 
   await closeFold(page);
   await expect(fold(page, t)).toHaveCount(0);

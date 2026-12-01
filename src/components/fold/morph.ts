@@ -188,6 +188,7 @@ export class FoldEngine {
   peek: HTMLElement | null = null;
   riders: Riders | null = null;
   private overrides = new Map<FoldUnitView, number>();
+  private revealed = new Set<FoldUnitView>();
   private segment: Segment | null = null;
   private stepping: (() => void) | null = null;
   private landing: (() => void) | null = null;
@@ -239,7 +240,11 @@ export class FoldEngine {
     if (this.arriving.size) this.arrivals = nextFrame(this.layArrivals);
   };
 
-  stopOf(unit: FoldUnitView) { return this.overrides.get(unit) ?? this.stop; }
+  private effectiveStop(unit: FoldUnitView, stop: number) {
+    return this.revealed.has(unit) && !shows(unit.present, stop) ? 0 : stop;
+  }
+
+  stopOf(unit: FoldUnitView) { return this.effectiveStop(unit, this.overrides.get(unit) ?? this.stop); }
 
   unitOf(element: Element | null) {
     const root = element?.closest(".fold-unit");
@@ -257,10 +262,10 @@ export class FoldEngine {
   }
 
   // The visible change; its measure is what the 50 ms commit budget holds. Riders follow the words they ride.
-  private commit(stop: number, units = this.units) {
+  private commit(units = this.units) {
     this.riders?.capture();
     const start = performance.now();
-    for (const unit of units) applyStop(unit, units === this.units ? stop : this.stopOf(unit));
+    for (const unit of units) applyStop(unit, this.stopOf(unit));
     void this.scroller.scrollHeight;
     performance.measure("omarkie:fold-commit", { start, end: performance.now() });
     return this.riders?.paint();
@@ -317,7 +322,7 @@ export class FoldEngine {
     this.endSegment();
     if (this.cutting) { this.recut(stop); return; }
     this.overrides.clear(); this.stop = stop; this.value = stop;
-    this.commit(stop);
+    this.commit();
   }
 
   // Change the whole page (or one unit with an override) and glide what survives from where it was; `glide` false
@@ -325,14 +330,14 @@ export class FoldEngine {
   switchTo(stop: number, only?: FoldUnitView, glide = true) {
     this.endSegment();
     if (this.cutting) { if (!only) this.recut(stop); return; }
-    if (only) { if (this.stopOf(only) === stop) return; }
+    if (only) { if (this.stopOf(only) === this.effectiveStop(only, stop)) return; }
     else if (stop === this.stop && !this.overrides.size) return;
     const near = only ? [only] : this.near(), before = glide ? this.measure(this.pieces(near)) : null;
-    const next = (unit: FoldUnitView) => only ? (unit === only ? stop : this.stopOf(unit)) : stop;
+    const next = (unit: FoldUnitView) => only ? (unit === only ? this.effectiveStop(unit, stop) : this.stopOf(unit)) : this.effectiveStop(unit, stop);
     const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next), anchorTop = anchor?.root.getBoundingClientRect().top;
     let origins;
-    if (only) { this.overrides.set(only, stop); origins = this.commit(stop, [only]); }
-    else { this.overrides.clear(); this.stop = stop; this.value = stop; origins = this.commit(stop); }
+    if (only) { this.overrides.set(only, stop); origins = this.commit([only]); }
+    else { this.overrides.clear(); this.stop = stop; this.value = stop; origins = this.commit(); }
     if (anchor && anchorTop !== undefined && anchor !== only) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
     if (before) this.glide(before, this.pieces(near), origins);
   }
@@ -373,19 +378,19 @@ export class FoldEngine {
     this.land();
     if (!this.segment || this.cutting) { this.switchTo(target); return target; }
     const near = this.near(), before = this.measure(this.pieces(near));
-    const anchor = this.anchor(near, () => this.stop, () => target), anchorTop = anchor?.root.getBoundingClientRect().top;
+    const anchor = this.anchor(near, unit => this.stopOf(unit), unit => this.effectiveStop(unit, target)), anchorTop = anchor?.root.getBoundingClientRect().top;
     this.endSegment();
     this.stop = target; this.value = target;
-    const origins = this.commit(target);
+    const origins = this.commit();
     if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
     this.glide(before, this.pieces(near), origins);
     return target;
   }
 
   private keepAnchor(stop: number) {
-    const anchor = this.anchor(this.near(), unit => this.stopOf(unit), () => stop), top = anchor?.root.getBoundingClientRect().top;
+    const anchor = this.anchor(this.near(), unit => this.stopOf(unit), unit => this.effectiveStop(unit, stop)), top = anchor?.root.getBoundingClientRect().top;
     this.overrides.clear(); this.stop = stop;
-    this.commit(stop);
+    this.commit();
     if (anchor && top !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
   }
 
@@ -403,9 +408,9 @@ export class FoldEngine {
   }
 
   private prepare(from: number, to: number): Segment {
-    const near = this.near(), anchor = this.anchor(near, () => from, () => to);
+    const near = this.near(), anchor = this.anchor(near, unit => this.effectiveStop(unit, from), unit => this.effectiveStop(unit, to));
     const pieces = this.pieces(near), before = this.measure(pieces), anchorTop = anchor?.root.getBoundingClientRect().top ?? 0;
-    for (const unit of near) applyStop(unit, to);
+    for (const unit of near) applyStop(unit, this.effectiveStop(unit, to));
     const offset = anchor ? anchor.root.getBoundingClientRect().top - anchorTop : 0;
     const moves: Move[] = [], fades: HTMLElement[] = [];
     for (const element of pieces) {
@@ -414,7 +419,7 @@ export class FoldEngine {
       const rect = element.getBoundingClientRect(), dx = rect.left - was[0], dy = rect.top - offset - was[1];
       if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) moves.push({ element, dx, dy });
     }
-    for (const unit of near) applyStop(unit, from);
+    for (const unit of near) applyStop(unit, this.effectiveStop(unit, from));
     return { from, to, moves, fades, offset, live: false };
   }
 
@@ -467,18 +472,31 @@ export class FoldEngine {
   }
 
   // Fold the page down to what a range collapse or a squeeze mode keeps: every hidden run becomes one seam.
-  squeeze(hidden: ReadonlySet<number>, seam: (run: Run) => HTMLElement) {
+  squeeze(hidden: ReadonlySet<number>, seam: (run: Run) => HTMLElement, reveal: ReadonlySet<number> = new Set(), pinOpen: ReadonlySet<number> = new Set()) {
     this.endSegment();
     const seams = () => [...this.container.querySelectorAll<HTMLElement>(":scope > .fold-seam")];
     const near = this.near(), before = this.measure([...this.pieces(near), ...seams()]), top = this.scroller.getBoundingClientRect().top;
-    const anchor = near.find(unit => showing(unit) && !hidden.has(this.units.indexOf(unit)) && unit.root.getBoundingClientRect().bottom > top);
+    const willShow = (unit: FoldUnitView, at: number) => {
+      if (hidden.has(at)) return false;
+      const base = this.overrides.get(unit) ?? this.stop;
+      return shows(unit.present, (reveal.has(at) || pinOpen.has(at)) && !shows(unit.present, base) ? 0 : base);
+    };
+    const anchor = near.find(unit => showing(unit) && willShow(unit, this.units.indexOf(unit)) && unit.root.getBoundingClientRect().bottom > top);
     const anchorTop = anchor?.root.getBoundingClientRect().top;
     this.riders?.capture();
+    this.revealed.clear();
+    for (const at of reveal) if (!hidden.has(at) && this.units[at]) this.revealed.add(this.units[at]);
+    for (const at of pinOpen) {
+      const unit = this.units[at];
+      if (unit && !hidden.has(at) && !shows(unit.present, this.stopOf(unit))) this.overrides.set(unit, 0);
+    }
     for (const old of seams()) old.remove();
     this.units.forEach((unit, at) => unit.root.classList.toggle(SQUEEZED, hidden.has(at)));
+    if (this.cutting) for (const unit of this.units) { clearCut(unit); markCut(unit, this.stopOf(unit)); }
+    else for (const unit of this.units) applyStop(unit, this.stopOf(unit));
     for (const run of hiddenRuns(hidden, this.units.length)) this.units[run[0]].root.before(seam(run));
     const origins = this.riders?.paint();
-    if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
+    if (anchor && anchorTop !== undefined && showing(anchor)) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
     if (this.cutting) this.remeasureCut();
     this.glide(before, [...this.pieces(this.near()), ...seams()], origins);
   }
@@ -517,7 +535,7 @@ export class FoldEngine {
   private recut(stop: number) {
     this.overrides.clear(); this.stop = stop; this.value = stop;
     const start = performance.now();
-    for (const unit of this.units) { clearCut(unit); markCut(unit, stop); }
+    for (const unit of this.units) { clearCut(unit); markCut(unit, this.stopOf(unit)); }
     this.cuts.clear();
     for (const unit of this.nearUnits) this.cutUnit(unit);
     performance.measure("omarkie:fold-commit", { start, end: performance.now() });
