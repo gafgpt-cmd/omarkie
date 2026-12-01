@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Columns2, Map as MapIcon, X } from "lucide-react";
+import { Columns2, LayoutDashboard, Map as MapIcon, X } from "lucide-react";
 import { renderMarkdown } from "../../editor/markdown";
 import { t } from "../../i18n";
 import {
@@ -75,8 +75,9 @@ function edgesOf(layout: ExplodeLayout): Edge[] {
   });
 }
 
-function Exploded({ parts, artefacts, documentId, start, onClose }: {
-  parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onClose(line?: number): void;
+function Exploded({ parts, artefacts, documentId, start, onOpenBoard, onClose }: {
+  parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number;
+  onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
@@ -170,6 +171,7 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
       <button type="button" data-explode-side onClick={() => setSide(old => { const next = nextSideMode(old); try { localStorage.setItem(sideKey, next); } catch { /* the dial still holds for this view */ } return next; })}
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>
+      {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Open free board")}><LayoutDashboard size={14} />{t("Open free board")}</button>}
       <p className="explode-hint">{t("Arrows step, wheel zooms between stops, Esc returns to the page")}</p>
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
     </header>
@@ -183,6 +185,6 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onClose(line?: number): void }) {
+export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; documentId: string; start?: number; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onClose(line?: number): void }) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

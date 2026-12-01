@@ -26,10 +26,11 @@ import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
 import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
-import type { CanvasNode } from "../../shared/json-canvas.mjs";
+import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
-import { artefactFrom, partKind } from "./explode/explode-model";
+import { artefactFrom, partKind, type ExplodeLayout } from "./explode/explode-model";
+import { boardFileForNote, explodeToCanvas } from "./explode/explode-canvas";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
@@ -86,7 +87,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   askPayload?(source: string): void;
   cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null> }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
-  openBoard?(clips?: CanvasNode[]): void; tutorRequest?: { text: string; at: number };
+  openBoard?(clips?: CanvasNode[], options?: { file?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
 }) {
@@ -508,6 +509,25 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
   }
+  // OM-154: Free-board escape hatch: open current 3-page layout in the paired .canvas file and fly to the focused card.
+  async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
+    if (!note || !host.canvas || !openBoard) return;
+    const targetFile = boardFileForNote(note);
+    const slash = targetFile.lastIndexOf("/");
+    const folder = slash >= 0 ? targetFile.slice(0, slash) : "";
+    const name = (slash >= 0 ? targetFile.slice(slash + 1) : targetFile).replace(/\.canvas$/i, "");
+    try {
+      let board = await host.canvas({ action: "read", file: targetFile }).catch(() => null);
+      if (!board) board = await host.canvas({ action: "create", folder, name });
+      const existing = parseCanvas(board.text).canvas;
+      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, existing);
+      await host.canvas({ action: "save", file: board.file, text: serializeCanvas(merged), base: board.hash });
+      setExploded(undefined);
+      openBoard(undefined, { file: board.file, focusId: focusId ? focusMap[focusId] : undefined });
+    } catch (failure) {
+      setError(t((failure as Error).message));
+    }
+  }
   async function foldHighlight(line: number, endLine: number, quote: string, colour: SheetColour) {
     const current = editor()?.readingContext(), needle = squash(quote);
     if (!current || !saved || !needle) return false;
@@ -821,7 +841,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {dailyReading && note && <Suspense fallback={null}><IncrementalReading note={note} snapshot={dailyReading} saved={glassSaved}
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} documentId={id}
-      start={exploded ?? undefined} onClose={closeExplode} /></Suspense>, writingArea)}
+      start={exploded ?? undefined} onOpenBoard={note && host.canvas && openBoard ? (layout, focusId) => void openExplodeBoard(layout, focusId) : undefined} onClose={closeExplode} /></Suspense>, writingArea)}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}

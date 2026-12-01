@@ -224,6 +224,8 @@ try {
   // Tab stays inside the overlay: past the last button it wraps to the first, and back.
   const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
   await page.keyboard.press("Tab");
+  await expect(page.locator("[data-explode-board]")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
