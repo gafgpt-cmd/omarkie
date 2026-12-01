@@ -18,8 +18,7 @@
 .fold-unit:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 /* Words are inline blocks so they can glide; whitespace between them still breaks lines. */
 .fold-document .fold-w { display: inline-block; transform-origin: left center; }
-/* Source ink (D5): author words stay calm at rest and underline on hover/focus or while source-ink/Corte mode is active. */
-.fold-view:is([data-source-ink], .fold-cutting) .fold-document .fold-w:not(.fold-added, .fold-atom, .fold-cut),
+/* Source ink (D5): author words stay calm at rest and underline on hover/focus. */
 .fold-document .fold-unit:is(:hover, :focus-within) .fold-w:not(.fold-added, .fold-atom, .fold-cut) { text-decoration: underline 1px color-mix(in srgb, var(--accent) 33%, transparent); text-underline-offset: 0.22em; }
 .fold-document .fold-added { color: var(--muted); }
 .fold-document .fold-off { display: none !important; }

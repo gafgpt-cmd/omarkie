@@ -782,7 +782,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, level);
   };
   const understanding = !peek && !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} />;
-  const totalMarks = [...counts.values()].reduce((sum, n) => sum + n, 0);
   return <>
     {sheetsRoot && createPortal(<aside className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><h2><Layers size={15} />{t("Layers")}</h2><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
@@ -792,7 +791,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
         <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <>
-          <h4 className="study-sheet-heading">{t("Study sheets")}{totalMarks > 0 && <small className="study-sheet-total">{totalMarks}</small>}</h4>
+          <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
           <ul>{sheetButtons}</ul>
           {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
         </> : <p>{t("请先打开文件夹并保存文档。")}</p>}

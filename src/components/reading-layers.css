@@ -68,7 +68,6 @@
 .study-sheet[aria-pressed="true"], .study-actions button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
 .study-sheet small { margin-inline-start: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 .study-sheet small[data-empty] { opacity: 0.45; }
-.study-sheet-total { margin-inline-start: 6px; padding: 0 5px; border-radius: 999px; background: var(--paper); border: 1px solid var(--border); font-weight: 500; font-variant-numeric: tabular-nums; }
 .rail-group { padding-block: 8px; border-top: 1px solid var(--border); }
 .rail-group:first-of-type { padding-top: 2px; border-top: 0; }
 .rail-word { margin: 0 0 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
