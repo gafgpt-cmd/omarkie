@@ -242,7 +242,8 @@ const flows = {
     c.value("step-p95", p95(steps).toFixed(1), "ms");
     assert.ok(earliest < live, `the start of history shows less than now (${earliest} vs ${live})`);
     assert.equal(steps.length, back, "every step back showed a new moment");
-    assert.ok(p95(steps) <= FRAME, `each scrub step shows within ${FRAME} ms (p95 ${p95(steps).toFixed(1)} ms)`);
+    const budget = c.recording ? 100 : FRAME;
+    assert.ok(p95(steps) <= budget, `each scrub step shows within ${budget} ms (p95 ${p95(steps).toFixed(1)} ms)`);
     await expect.poll(() => objectsOnPage(page), "Return to now shows the glass as it is").toBe(live);
     // Replaying history writes nothing: the journal is as it was.
     assert.deepEqual(await journal(folder), written, "scrubbing leaves the glass journal unchanged");
@@ -325,19 +326,22 @@ for (const variant of variants) {
   const n = glass.corpus[variant.language];
   const { home, folder } = await glass.makeHome(variant.language, { [n.note]: glass.source(n), [n.other]: n.reference });
   const file = path.join(folder, n.note), motion = [];
-  for (const [flow, run] of Object.entries(flows)) {
-    if (onlyFlow && flow !== onlyFlow) continue;
-    const subject = `${flow}-${variant.name}`, from = Date.now();
+  // The recorder's frame capture shares the CPU with the app: recorded runs prove the moments,
+  // one unrecorded scrub per variant is held to the frame budget.
+  const runs = onlyFlow ? [[onlyFlow, false]] : [...Object.keys(flows).map(flow => [flow, true]), ["timeline", false]];
+  for (const [flow, recording] of runs) {
+    const run = flows[flow];
+    const subject = `${flow}${recording || onlyFlow ? "" : "-timed"}-${variant.name}`, from = Date.now();
     const value = (name, value, unit) => g.value("proof", subject, name, value, unit);
     let app, recorded, names = new Map(), seen = [];
     try {
-      app = await glass.launchApp({ language: variant.language, home, folder, video: onlyFlow ? undefined : path.join(out, ".raw"), reducedMotion: variant.reduced });
+      app = await glass.launchApp({ language: variant.language, home, folder, video: recording ? path.join(out, ".raw") : undefined, reducedMotion: variant.reduced });
       if (onlyFlow) await app.app.context().tracing.start({ screenshots: true, snapshots: true });
       const { page, t } = app;
       if (await page.evaluate(() => document.documentElement.dataset.theme) !== variant.theme) await theme(page, t, variant.theme);
       await glass.glassOn(page, t);
       await glass.watchMotion(page);
-      const c = { ...app, n, variant, folder, names, value,
+      const c = { ...app, n, variant, folder, names, value, recording,
         control: async (key, locator) => names.set(key, await locator.first().evaluate(node => (node.getAttribute("aria-label") ?? node.textContent ?? "").replace(/\d+/g, "").trim())) };
       const bytes = await glass.sha(file);
       // The moment itself, and its key invariant.
@@ -362,7 +366,7 @@ for (const variant of variants) {
       });
       await app?.app.close();
     }
-    if (!onlyFlow) await g.check("proof", `${subject} recording`, async () => {
+    if (recording) await g.check("proof", `${subject} recording`, async () => {
       const { size, webm } = await video(await recorded?.path(), path.join(out, `${subject}.webm`));
       value("recording-size", Math.round(size / 1024), "KiB");
       assert.ok(webm && size > 20 * 1024, `test-results/glass-proof/${subject}.webm is a WebM recording (${size} bytes)`);

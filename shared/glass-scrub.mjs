@@ -83,6 +83,17 @@ export function scrubPreviews(lines, points) {
   return points.map(point => magnetsAt(lines, point.at).magnets);
 }
 
+// Past the preview cap a bounded journal goes to the reader once and replays there, one step at a time:
+// a long history still steps without a journal read per step.
+export function scrubJournal(lines) {
+  let size = 0;
+  for (const line of lines) {
+    size += line.length + 1;
+    if (size > 1_048_576) return undefined;
+  }
+  return [...lines];
+}
+
 // Every magnet that ever stood on the glass, with the spans it stood: [from, to] wall-clock ms,
 // `to` null while it still stands. A first write opens a span, a delete closes it, a restore reopens it.
 // Fields are the magnet as it stands now (or stood last), so the reader sees it where it sits today.
