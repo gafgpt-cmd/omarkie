@@ -201,13 +201,17 @@ function checksum(bytes) {
 }
 
 // An export only ever writes new files beside the vault: never the note it copies, never the glass store.
-async function exportTarget(out, root, noteFile) {
+async function exportTarget(out, root, noteFile, appData) {
   const target = path.resolve(out);
   const parent = await realpath(path.dirname(target)).catch(() => path.dirname(target));
   const absolute = path.join(parent, path.basename(target));
   if (absolute === noteFile) throw new Error("Choose another name; an export never overwrites the note it copies.");
-  const inside = path.relative(path.join(root, ".omarkie"), absolute);
-  if (!inside.startsWith("..") && !path.isAbsolute(inside)) throw new Error("An export cannot write inside the glass store.");
+  const store = await glassStore(root, { appData });
+  for (const forbidden of [path.join(root, ".omarkie"), store.directory]) {
+    const resolvedStore = await realpath(forbidden).catch(() => path.resolve(forbidden));
+    const inside = path.relative(resolvedStore, absolute);
+    if (!inside.startsWith("..") && !path.isAbsolute(inside)) throw new Error("An export cannot write inside the glass store.");
+  }
   return absolute;
 }
 
@@ -364,7 +368,7 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
     if (asset) images.set(magnet.id, asset);
   }
   if (mode === "bundle") {
-    const folder = await exportTarget(path.basename(out) === sanitizeTitle(title) ? out : path.join(out, sanitizeTitle(title)), root, resolved.file);
+    const folder = await exportTarget(path.basename(out) === sanitizeTitle(title) ? out : path.join(out, sanitizeTitle(title)), root, resolved.file, appData);
     if (await info(folder)) throw new Error("That export folder already exists; choose a new name.");
     await mkdir(folder, { recursive: true });
     const files = [];
@@ -413,7 +417,7 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
   }
   const extension = mode === "page" ? path.extname(out) || ".md" : ".md";
   if (!markdown.test(out)) out += extension;
-  out = await exportTarget(out, root, resolved.file);
+  out = await exportTarget(out, root, resolved.file, appData);
   if (mode === "page") {
     await mkdir(path.dirname(out), { recursive: true });
     await writeAtomic(out, source);
@@ -518,18 +522,32 @@ export async function importGlassBundle({ root, bundle, appData }) {
   if (!manifest || manifest.version !== glassVersion || typeof manifest.note !== "string") throw new Error("That folder is not an Omarkie glass bundle.");
   const wanted = path.basename(manifest.note);
   const sourceNote = path.join(bundle, wanted);
-  if (!(await info(sourceNote))?.isFile()) throw new Error("The bundle has no Markdown note.");
-  const sourceBytes = await readFile(sourceNote);
+  const sourceMeta = await info(sourceNote);
+  if (!sourceMeta?.isFile() || sourceMeta.isSymbolicLink()) throw new Error("The bundle has no Markdown note.");
+  const sourceReal = await realpath(sourceNote).catch(() => null);
+  const sourceInside = sourceReal ? path.relative(bundle, sourceReal) : "..";
+  if (!sourceReal || !sourceInside || sourceInside.startsWith("..") || path.isAbsolute(sourceInside))
+    throw new Error("The bundle has no Markdown note.");
+  const sourceBytes = await readFile(sourceReal);
+  const assertSafeTarget = async candidate => {
+    const parent = await existingParent(root, candidate);
+    const insideDot = path.join(root, ".omarkie");
+    if (!parent || parent === insideDot || parent.startsWith(`${insideDot}${path.sep}`))
+      throw new Error("The bundle note path is outside this vault.");
+  };
   let { note: noteName, file: target } = bundleNotePath(root, manifest.note);
-  if (await info(target)) {
-    const existing = await readFile(target);
-    if (!existing.equals(sourceBytes)) {
+  await assertSafeTarget(target);
+  const targetMeta = await info(target);
+  if (targetMeta) {
+    const sameFile = targetMeta.isFile() && !targetMeta.isSymbolicLink() && (await readFile(target)).equals(sourceBytes);
+    if (!sameFile) {
       ({ note: noteName, file: target } = bundleNotePath(root, noteName.replace(/\.(?:md|markdown|mdown)$/i, " (imported).md")));
+      await assertSafeTarget(target);
       if (await info(target)) throw new Error("A different note with that name already exists.");
     }
   }
   await mkdir(path.dirname(target), { recursive: true });
-  const existing = await readFile(target).catch(() => null);
+  const existing = (await info(target))?.isFile() ? await readFile(target).catch(() => null) : null;
   if (!existing) await writeAtomic(target, sourceBytes);
   try {
     const bom = sourceBytes[0] === 0xef && sourceBytes[1] === 0xbb && sourceBytes[2] === 0xbf;
@@ -560,10 +578,27 @@ export async function importGlassBundle({ root, bundle, appData }) {
   let journalName = null;
   const bundleGlass = path.join(bundle, ".omarkie", "glass");
   const bundleNotes = path.join(bundle, ".omarkie", "notes.jsonl");
-  if (await info(bundleGlass)) {
-    for (const name of (await readdir(bundleGlass)).sort()) {
-      if (!name.endsWith(".jsonl")) continue;
-      const lines = (await readFile(path.join(bundleGlass, name), "utf8")).split("\n").filter(line => line.trim());
+  const safeBundleFile = async candidate => {
+    const metadata = await info(candidate);
+    if (!metadata?.isFile() || metadata.isSymbolicLink()) return null;
+    const resolved = await realpath(candidate).catch(() => null);
+    if (!resolved) return null;
+    const rel = path.relative(bundle, resolved);
+    if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return null;
+    return resolved;
+  };
+  const bundleGlassMeta = await info(bundleGlass);
+  if (bundleGlassMeta?.isDirectory() && !bundleGlassMeta.isSymbolicLink()) {
+    const bundleGlassReal = await realpath(bundleGlass).catch(() => null);
+    const glassRel = bundleGlassReal ? path.relative(bundle, bundleGlassReal) : "..";
+    if (!bundleGlassReal || glassRel.startsWith("..") || path.isAbsolute(glassRel))
+      throw new Error("The bundle's glass journal is not readable.");
+    const jsonlFiles = (await readdir(bundleGlassReal)).filter(name => name.endsWith(".jsonl")).sort();
+    if (jsonlFiles.length > 1) throw new Error("An Omarkie bundle holds at most one glass journal.");
+    for (const name of jsonlFiles) {
+      const journalSource = await safeBundleFile(path.join(bundleGlassReal, name));
+      if (!journalSource) throw new Error("The bundle's glass journal is not readable.");
+      const lines = (await readFile(journalSource, "utf8")).split("\n").filter(line => line.trim());
       const bundled = journalId(name);
       if (!bundled) throw new Error("The bundle's glass journal is not readable.");
       if (!noteId) noteId = known.has(bundled) ? freshNoteId(known, usedIds) : bundled;
@@ -582,8 +617,9 @@ export async function importGlassBundle({ root, bundle, appData }) {
       await writeAtomic(targetJournal, `${merged.join("\n")}\n`);
     }
   }
-  if (await info(bundleNotes)) {
-    for (const line of (await readFile(bundleNotes, "utf8")).split("\n").filter(line => line.trim())) {
+  const safeBundleNotes = await safeBundleFile(bundleNotes);
+  if (safeBundleNotes) {
+    for (const line of (await readFile(safeBundleNotes, "utf8")).split("\n").filter(line => line.trim())) {
       let record;
       try { record = JSON.parse(line); } catch { continue; }
       if (record?.op !== "note") continue;

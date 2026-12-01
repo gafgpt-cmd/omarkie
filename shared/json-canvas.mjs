@@ -217,6 +217,7 @@ export function groupNodes(canvas, ids, { id, label, padding = canvasLimits.grid
   const nodes = canvasNodes(canvas), members = nodes.filter(node => chosen.has(node.id));
   const bounds = nodeBounds(members);
   if (!bounds) throw new CanvasError("Select cards to group.");
+  if (nodes.length >= canvasLimits.nodes) throw new CanvasError(`Boards are limited to ${canvasLimits.nodes} cards.`, "CANVAS_TOO_LARGE");
   const group = {
     id: id ?? newCanvasId(canvasIds(canvas)), type: "group",
     x: coordinate(bounds.x - padding), y: coordinate(bounds.y - padding * 1.5),
