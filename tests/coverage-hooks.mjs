@@ -21,6 +21,9 @@ async function saveCoverage(entries, directory) {
       assert.equal(data.version, 3);
       assert.ok(Array.isArray(data.sources) && data.sources.length, "Empty renderer source map");
       cache[entry.url] = { data, url: mapURL.href };
+    } else if (path.basename(filename).startsWith("rolldown-runtime-")) {
+      // The bundler's own helper chunk has no project source to map back to.
+      continue;
     } else if (filename.includes(`${path.sep}dist${path.sep}`)) {
       throw new Error(`Missing renderer source map: ${filename}; build with npm run build -- --sourcemap`);
     }

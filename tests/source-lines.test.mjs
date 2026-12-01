@@ -14,7 +14,7 @@ for (const key of ["window", "document", "DOMParser", "HTMLElement", "Node"]) gl
 const { imageReferences } = await import("../src/editor/images.ts");
 const { localImageSources, parseBlocks, renderMarkdown } = await import("../src/editor/markdown.ts");
 const { conversionMarkdown } = await import("../src/editor/print.ts");
-test('Electron letterhead strips only complete metadata across supported endings', async () => {
+test('Electron letterhead strips only complete metadata across supported endings', { skip: !(await pandocPath()) }, async () => {
   const converter = await pandocPath(); assert.ok(converter);
   const root = await mkdtemp(path.join(os.tmpdir(), 'letterhead-endings-')), exec = promisify(execFile);
   for (const ending of ['\n', '\r\n', '\r']) for (const bom of ['', '\uFEFF']) {

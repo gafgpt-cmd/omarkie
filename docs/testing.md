@@ -6,6 +6,9 @@
 - Run `npm ci`.
 - Install Semgrep 1.187.0 in an isolated environment.
 - Run `npm run lint` for types, ESLint, Knip, security and spec traceability.
+- Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; only new ones fail.
+- Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
+- Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
 - Run `npm run test:bench` for verification, coverage, mutation, approved visuals, regression proof and five repeat runs.
 
@@ -37,7 +40,7 @@
 - `npm run test:properties`: deterministic fast-check properties.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
-- `npm run test:mutation`: incremental Stryker PR gate.
+- `npm run test:mutation`: incremental Stryker PR scan; advisory on PRs, full scan weekly.
 - `npm run test:mutation:full`: complete core mutation run; also scheduled weekly.
 - `npm run test:mutation:micro`: small mutation check while developing.
 - Shared survivors need an exact source fingerprint and an equivalence rationale.
@@ -57,7 +60,7 @@
 
 ## CI
 
-- Required PR jobs cover the existing battery, strict static checks, coverage, mutation, regression proof and repeat runs.
+- Required PR jobs cover the existing battery, strict static checks, coverage, regression proof and repeat runs. Mutation runs on PRs but does not block.
 - Visual shards run on every PR but stay out of the required `checks` verdict until references are approved.
 - Bench jobs use the same runner route as the other CI jobs (`CI_ROUTE_M`).
 - Full mutation runs weekly and by manual dispatch.

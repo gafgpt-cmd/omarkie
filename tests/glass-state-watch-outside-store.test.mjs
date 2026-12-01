@@ -15,7 +15,7 @@ after(async () => { for (const root of scratch) await rm(root, { recursive: true
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-test("a note saved in a vault with an outside store does not broadcast the overlay off", async () => {
+test("a note saved in a vault with an outside store does not broadcast the overlay off", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-watch-outside-"));
   scratch.push(root);
   const folder = path.join(root, "vault"), appData = path.join(root, "app-data");

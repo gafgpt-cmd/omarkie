@@ -25,7 +25,7 @@ async function vault() {
 
 const open = (folder, appData) => new GlassService({ root: folder, appData, device: "state-device" }).open();
 
-test("Glass can be switched on in a read-only vault before any glass was written", async () => {
+test("Glass can be switched on in a read-only vault before any glass was written", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const { folder, appData } = await vault();
   await lockDirectory(folder, 0o500);
   let service, later;
@@ -59,7 +59,7 @@ test("Glass can be switched on in a read-only vault before any glass was written
   }
 });
 
-test("a switch that app data refuses too still names the refusal", async () => {
+test("a switch that app data refuses too still names the refusal", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const { folder, appData } = await vault();
   await lockDirectory(folder, 0o500);
   await lockDirectory(appData, 0o500);

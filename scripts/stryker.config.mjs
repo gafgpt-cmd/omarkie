@@ -33,7 +33,8 @@ export function outsideCheckout(directory) {
 
 const checkoutId = createHash("sha256").update(root).digest("hex").slice(0, 12);
 export const artifacts = outsideCheckout(process.env.OM_MUTATION_ARTIFACT_DIR || path.join(tmpdir(), "omarkie-mutation", checkoutId));
-export const heapMB = 256;
+// The Stryker parent holds every mutated file; 256 MB ran out on an 89-file PR scan.
+export const heapMB = 2048;
 
 export default {
   $schema: "../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
