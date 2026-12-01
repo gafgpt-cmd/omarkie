@@ -346,11 +346,11 @@ export async function prepare(manifest, scratch, baselines) {
         await mkdir(path.dirname(path.join(target, name)), { recursive: true });
         await copyFile(path.join(fixed, name), path.join(target, name));
       }
-      if (process.getuid?.() === 0 && process.env.OMARKIE_VISUAL_CONTAINER === "1") {
+      if (process.env.OMARKIE_VISUAL_CONTAINER === "1") {
         const name = "tests/desktop-window.mjs", file = path.join(target, name), source = await readFile(file, "utf8");
         const overlay = await appendCanonicalSandboxArgument(source);
         await writeFile(file, overlay.source);
-        launcherOverlays.push({ parent, file: name, kind: "canonical-root launcher argument only; original isolation and ozone logic preserved",
+        launcherOverlays.push({ parent, file: name, kind: "canonical-container launcher argument only; original isolation and ozone logic preserved",
           sourceSha256: createHash("sha256").update(source).digest("hex"), patchedSha256: createHash("sha256").update(overlay.source).digest("hex"),
           insertions: overlay.insertions, initializerSpan: overlay.initializerSpan, typescriptVersion: overlay.typescriptVersion });
       }

@@ -180,8 +180,6 @@ jobs:
           echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/omarkie-bench"
           chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
-          chown root:root node_modules/electron/dist/chrome-sandbox
-          chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Run the actual bench gate
         env:
           GATE: ${{ matrix.gate }}
