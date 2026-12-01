@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { journalTimeline, magnetsAt, parseScrubTime, scrubPreviews } from "../shared/glass-scrub.mjs";
+import { journalTimeline, magnetsAt, parseScrubTime, scrubJournal, scrubPreviews } from "../shared/glass-scrub.mjs";
 
 const clock = (t, counter = 0) => `${t.toString(16)}-${counter}`;
 const set = (magnetId, field, value, t, counter = 0) => JSON.stringify({ op: "set", magnetId, field, value, hlc: clock(t, counter), device: "device-a" });
@@ -62,6 +62,16 @@ test("large histories still support an exact replay without cloning every snapsh
   const large = [set("m-a", "text", text, 1000), set("m-a", "kind", "sticky", 1001)];
   assert.equal(scrubPreviews(large, journalTimeline(large).points), undefined);
   assert.equal(magnetsAt(large, 1001).magnets[0].fields.text, text);
+});
+
+test("past the preview cap a bounded journal goes to the reader once; past 1 MB it stays in the service", () => {
+  const lines = Array.from({ length: 65 }, (_, i) => set("m-a", "text", `edit ${i}`, 1000 + i));
+  const shipped = scrubJournal(lines);
+  assert.deepEqual(shipped, lines);
+  assert.notEqual(shipped, lines);
+  assert.equal(magnetsAt(shipped, 1032).magnets[0].fields.text, "edit 32");
+  const huge = [set("m-a", "text", "a".repeat(1_048_576), 1000)];
+  assert.equal(scrubJournal(huge), undefined);
 });
 
 test("scrub never rewrites the journal", () => {

@@ -10,6 +10,7 @@ export const mutate = [
   "!shared/i18n.mjs",
   "!shared/plugin-module.mjs",
   "!shared/tutor-bridge.cjs",
+  "!shared/tts.mjs",
   "src/{characters,clean-converted,commands,flashcard-schedule,flashcards,speech-playback}.ts",
   "src/glass/{arrow-model,review-plan,timeline-model,voice-model}.ts",
   "src/components/fold/{drag,estudio-study,recall}.ts",

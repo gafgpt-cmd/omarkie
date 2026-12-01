@@ -154,7 +154,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Fix the synthetic fixture epoch
-        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+        run: |
+          epoch=$(git -c safe.directory="$GITHUB_WORKSPACE" log -1 --format=%ct)
+          echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
       - name: Restore incremental mutation evidence
         if: matrix.gate == 'mutation'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9

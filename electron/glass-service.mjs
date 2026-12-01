@@ -37,7 +37,7 @@ import {
   linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
-import { journalTimeline, magnetLives, magnetsAt, parseScrubTime, scrubPreviews } from "../shared/glass-scrub.mjs";
+import { journalTimeline, magnetLives, magnetsAt, parseScrubTime, scrubJournal, scrubPreviews } from "../shared/glass-scrub.mjs";
 import { cardGrowth } from "../shared/fold-growth.mjs";
 import {
   attributionText, candidateAllowed, capProposals, compareSet, isSwapId, latestSwaps, normalLicence, onlineAllowed,
@@ -1551,7 +1551,8 @@ export class GlassService {
     const replay = await this.readJournal(file);
     const timeline = journalTimeline(replay.lines);
     const previews = request.previews === true ? scrubPreviews(replay.lines, timeline.points) : undefined;
-    return { ...this.describe(note, file), ...timeline, ...(previews && { previews }) };
+    const journalLines = request.previews === true && !previews ? scrubJournal(replay.lines) : undefined;
+    return { ...this.describe(note, file), ...timeline, ...(previews && { previews }), ...(journalLines && { journalLines }) };
   }
 
   async scrub(request) {

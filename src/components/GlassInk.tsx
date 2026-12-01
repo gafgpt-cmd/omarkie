@@ -432,8 +432,12 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (latest.current.tool === "eraser") { applyErase({ x: event.clientX, y: event.clientY }); return; }
     for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
-    scheduleLive();
-  }, [applyErase, scheduleLive]);
+    // Pointer moves already arrive once per frame: drawing here puts the stroke in the frame being built,
+    // where a scheduled frame would show it one refresh late.
+    cancelAnimationFrame(liveFrame.current);
+    liveFrame.current = 0;
+    flushLive();
+  }, [applyErase, flushLive]);
 
   const endGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;

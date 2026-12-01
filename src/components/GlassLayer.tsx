@@ -50,6 +50,7 @@ import GlassTimeline from "./GlassTimeline";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, type GlassLayerId } from "../../shared/glass-layers.mjs";
+import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
@@ -148,6 +149,7 @@ interface GlassReply extends GlassHistoryState {
   counts?: Record<string, number>;
   points?: ScrubPoint[];
   previews?: GlassMagnet[][];
+  journalLines?: string[];
   at?: number;
   lines?: number;
 }
@@ -185,6 +187,16 @@ interface ScrubSession {
   note: string;
   points: ScrubPoint[];
   previews?: GlassMagnet[][];
+  // Replayed here, step by step, when the history is past the preview cap.
+  journalLines?: string[];
+  replayed?: Map<number, readonly GlassMagnet[]>;
+}
+function preparedScrub(session: ScrubSession, index: number): readonly GlassMagnet[] | undefined {
+  const ready = session.previews?.[index] ?? session.replayed?.get(index);
+  if (ready || !session.journalLines) return ready;
+  const magnets = magnetsAt(session.journalLines, session.points[index].at).magnets;
+  session.replayed?.set(index, magnets);
+  return magnets;
 }
 interface ScrubView {
   points: ScrubPoint[];
@@ -2308,6 +2320,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // Time scrub: the journal's HLC order replayed as glass states, read-only until "return to now".
   const showScrub = useCallback((session: ScrubSession, index: number, magnets: readonly GlassMagnet[]) => {
+    // The next key press lands on a neighbour: replay it while the reader looks at this one.
+    if (session.journalLines) requestIdleCallback(() => {
+      for (const near of [index - 1, index + 1]) {
+        if (scrubSession.current === session && near >= 0 && near < session.points.length) preparedScrub(session, near);
+      }
+    });
     const counts = applyMagnets(magnets);
     setScrubAim(null);
     setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
@@ -2324,10 +2342,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const points = value.points ?? [];
       if (!points.length) { setNotice("No glass history to replay yet."); return; }
       const index = points.length - 1;
-      const magnets = value.previews?.[index] ??
+      const session: ScrubSession = { note, points, previews: value.previews, journalLines: value.journalLines, replayed: new Map() };
+      const magnets = preparedScrub(session, index) ??
         (await glassCall({ note, action: "scrub", at: points[index].at })).magnets ?? [];
       if (!current()) return;
-      const session = { note, points, previews: value.previews };
       scrubSession.current = session;
       setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined); setChip(null); setTool("select");
       showScrub(session, index, magnets);
@@ -2338,7 +2356,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const session = scrubSession.current;
     if (!session) return;
     const mine = ++scrubRequest.current;
-    const magnets = session.previews?.[index];
+    const magnets = preparedScrub(session, index);
     if (magnets) { showScrub(session, index, magnets); return; }
     setScrubAim(index);
     void glassCall({ note: session.note, action: "scrub", at: session.points[index].at }).then(value => {
