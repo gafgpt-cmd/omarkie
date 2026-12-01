@@ -3,7 +3,9 @@
 
 const clean = text => String(text ?? "").trim().replace(/\s+/g, " ");
 const stripMd = text => clean(String(text ?? "").replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1"));
-const wordsOf = text => new Set(clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4));
+const tokensOf = text => clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
+const wordsOf = text => new Set(tokensOf(text));
+const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
 const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|%|L\/min)\b/i;
 
 function splitTableCells(line) {
@@ -32,20 +34,26 @@ function parseBlocks(markdown) {
   while (index < lines.length) {
     const raw = lines[index];
     const trimmed = raw.trim();
-    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
-    if (fenceMatch) {
-      if (!fence) fence = fenceMatch[1][0];
-      else if (trimmed.startsWith(fence.repeat(3))) fence = null;
+    if (fence) {
+      if (trimmed.length >= fence.len && trimmed === fence.char.repeat(trimmed.length)) fence = null;
       index++;
       continue;
     }
-    if (fence || !trimmed) { index++; continue; }
+    const fenceMatch = FENCE_OPEN_RE.exec(trimmed);
+    if (fenceMatch) {
+      const marker = fenceMatch[1] ?? fenceMatch[2];
+      fence = { char: marker[0], len: marker.length };
+      index++;
+      continue;
+    }
+    if (!trimmed) { index++; continue; }
 
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(trimmed);
     if (heading) {
       const depth = heading[1].length;
-      headings.length = depth - 1;
-      headings[depth - 1] = stripMd(heading[2]);
+      const text = stripMd(heading[2]);
+      while (headings.length && headings.at(-1).depth >= depth) headings.pop();
+      if (text) headings.push({ depth, text });
       index++;
       continue;
     }
@@ -62,13 +70,13 @@ function parseBlocks(markdown) {
         cursor++;
       }
       if (headers.length >= 2 && rows.length >= 2) {
-        tables.push({ headers, rows, headings: [...headings], line: startLine });
+        tables.push({ headers, rows, headings: headings.map(h => h.text), line: startLine });
       }
       index = cursor;
       continue;
     }
 
-    blocks.push({ raw, text: trimmed.replace(/^>\s*(?:\[![\w-]+\]\s*)?/, "").replace(/^[-*+]\s+/, ""), line: index + 1, headings: [...headings] });
+    blocks.push({ raw, text: trimmed.replace(/^>\s*(?:\[![\w-]+\]\s*)?/, "").replace(/^[-*+]\s+/, ""), line: index + 1, headings: headings.map(h => h.text) });
     index++;
   }
   return { blocks, tables };
@@ -108,25 +116,45 @@ function makeMcqQuestions(tables) {
   return out;
 }
 
+function maskSpan(source, index, length, placeholder) {
+  let sentinel = "\uE000";
+  while (source.includes(sentinel)) sentinel += "\uE000";
+  return stripMd(`${source.slice(0, index)}${sentinel}${source.slice(index + length)}`).replace(sentinel, () => placeholder);
+}
+
 function makeClozeQuestions(blocks, placeholder) {
   const out = [];
   for (const block of blocks) {
     const plain = stripMd(block.text);
     if (plain.length < 18) continue;
     // Priority 1: ==highlighted== span; Priority 2: **bold** span; Priority 3: clinical dose/number.
-    let target = null;
+    let target = null, masked = null;
     const hl = /==([^=]{2,80})==/.exec(block.text);
-    if (hl) target = clean(hl[1]);
+    if (hl) {
+      const candidate = stripMd(hl[1]);
+      if (candidate) {
+        target = candidate;
+        masked = maskSpan(block.text, hl.index, hl[0].length, placeholder);
+      }
+    }
     if (!target) {
       const bold = /\*\*([^*]{2,60})\*\*/.exec(block.text);
-      if (bold && !bold[1].endsWith(":")) target = clean(bold[1]);
+      if (bold) {
+        const candidate = stripMd(bold[1]);
+        if (candidate && !candidate.endsWith(":")) {
+          target = candidate;
+          masked = maskSpan(block.text, bold.index, bold[0].length, placeholder);
+        }
+      }
     }
     if (!target) {
       const dose = DOSE_RE.exec(plain);
-      if (dose) target = clean(dose[0]);
+      if (dose) {
+        target = clean(dose[0]);
+        masked = clean(`${plain.slice(0, dose.index)}${placeholder}${plain.slice(dose.index + dose[0].length)}`);
+      }
     }
-    if (!target) continue;
-    const masked = plain.replace(target, placeholder);
+    if (!target || !masked) continue;
     if (masked === plain || masked.replaceAll(placeholder, "").trim().length < 10) continue;
     out.push({
       kind: "cloze",
@@ -202,7 +230,7 @@ export function parsePastExam(text) {
   const mcqRatio = items.length ? Number((mcqCount / items.length).toFixed(2)) : 0;
   const shortRatio = Number((1 - mcqRatio).toFixed(2));
   const freq = new Map();
-  for (const w of wordsOf(normalized)) freq.set(w, (freq.get(w) ?? 0) + 1);
+  for (const w of tokensOf(normalized)) freq.set(w, (freq.get(w) ?? 0) + 1);
   const keywords = [...freq.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20).map(([w]) => w);
   return { count, mcqRatio, shortRatio, keywords };
 }
@@ -210,8 +238,8 @@ export function parsePastExam(text) {
 export function mimicExam(noteMarkdown, pastExamText, options = {}) {
   const profile = parsePastExam(pastExamText);
   const limit = Math.max(1, Math.min(25, options.limit ?? profile.count));
-  const prefer = profile.mcqRatio >= 0.5 ? ["mcq", "cloze", "short"] : ["short", "cloze", "mcq"];
-  const all = generateQuestions(noteMarkdown, { limit: Math.max(limit * 3, 20), placeholder: options.placeholder, prefer });
+  const placeholder = options.placeholder ?? "[…]";
+  const { blocks, tables } = parseBlocks(noteMarkdown);
   const keySet = new Set(profile.keywords);
   const score = question => {
     let overlap = 0;
@@ -220,6 +248,42 @@ export function mimicExam(noteMarkdown, pastExamText, options = {}) {
     }
     return overlap;
   };
-  const ranked = [...all].sort((a, b) => score(b) - score(a) || a.anchor.line - b.anchor.line);
-  return { profile, questions: ranked.slice(0, limit) };
+  const rank = list => [...list].sort((a, b) => score(b) - score(a) || a.anchor.line - b.anchor.line || a.front.localeCompare(b.front));
+  const take = (pool, count, seen) => {
+    const out = [];
+    for (const q of pool) {
+      if (out.length >= count) break;
+      const key = `${q.anchor.line}:${q.back.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(q);
+    }
+    return out;
+  };
+
+  const mcqPool = rank(makeMcqQuestions(tables));
+  const nonMcqPool = rank([...makeShortQuestions(blocks), ...makeClozeQuestions(blocks, placeholder)]);
+  const mcqTarget = Math.round(limit * profile.mcqRatio);
+  const nonMcqTarget = limit - mcqTarget;
+
+  const seen = new Set();
+  const pickedMcq = take(mcqPool, mcqTarget, seen);
+  const pickedNonMcq = take(nonMcqPool, nonMcqTarget, seen);
+
+  const questions = [];
+  let mi = 0, ni = 0;
+  const paired = pickedMcq.length + pickedNonMcq.length;
+  for (let k = 1; k <= paired; k++) {
+    if (mi < pickedMcq.length && (ni >= pickedNonMcq.length || mi < Math.round(k * profile.mcqRatio))) {
+      questions.push(pickedMcq[mi++]);
+    } else {
+      questions.push(pickedNonMcq[ni++]);
+    }
+  }
+  const shortfall = limit - questions.length;
+  if (shortfall > 0) {
+    const fallback = profile.mcqRatio >= 0.5 ? [...mcqPool, ...nonMcqPool] : [...nonMcqPool, ...mcqPool];
+    questions.push(...take(fallback, shortfall, seen));
+  }
+  return { profile, questions };
 }

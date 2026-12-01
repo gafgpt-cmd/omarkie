@@ -36,7 +36,10 @@ function classify(cards) {
   const reviewed = cards.filter(c => c.reps > 0);
   if (!reviewed.length) return { state: "unseen", stability: 0 };
   const stabilities = reviewed.map(c => c.stability).sort((a, b) => a - b);
-  const median = stabilities[Math.floor(stabilities.length / 2)] ?? 0;
+  const mid = Math.floor(stabilities.length / 2);
+  const median = stabilities.length % 2 === 1
+    ? stabilities[mid]
+    : (stabilities[mid - 1] + stabilities[mid]) / 2;
   const lapses = reviewed.reduce((sum, c) => sum + c.lapses, 0);
   const state = lapses > 0 || median < 3 ? "weak" : median < 14 ? "shaky" : "solid";
   return { state, stability: Number(median.toFixed(1)) };

@@ -2,6 +2,7 @@
 // Pure, deterministic, skips frontmatter, fenced code blocks and display math.
 
 const clean = text => String(text ?? "").trim().replace(/\s+/g, " ");
+const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
 
 function stripInlineCode(line) {
   return line.replace(/`[^`]*`/g, match => " ".repeat(match.length));
@@ -51,7 +52,7 @@ export function parseInlineCards(markdown) {
       front: f,
       back: b,
       kind,
-      anchor: { block: block.trim(), headings: [...headings], line: lineNumber, quote: b.slice(0, 240) },
+      anchor: { block: block.trim(), headings: headings.map(h => h.text), line: lineNumber, quote: b.slice(0, 240) },
     });
   };
 
@@ -60,14 +61,18 @@ export function parseInlineCards(markdown) {
     const trimmed = raw.trim();
 
     // Fenced code blocks.
-    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
-    if (fenceMatch) {
-      if (!fence) fence = fenceMatch[1][0];
-      else if (trimmed.startsWith(fence.repeat(3))) fence = null;
+    if (fence) {
+      if (trimmed.length >= fence.len && trimmed === fence.char.repeat(trimmed.length)) fence = null;
       index++;
       continue;
     }
-    if (fence) { index++; continue; }
+    const fenceMatch = FENCE_OPEN_RE.exec(trimmed);
+    if (fenceMatch) {
+      const marker = fenceMatch[1] ?? fenceMatch[2];
+      fence = { char: marker[0], len: marker.length };
+      index++;
+      continue;
+    }
 
     // Display math blocks.
     if (trimmed.startsWith("$$")) {
@@ -81,8 +86,9 @@ export function parseInlineCards(markdown) {
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(trimmed);
     if (heading) {
       const depth = heading[1].length;
-      headings.length = depth - 1;
-      headings[depth - 1] = clean(heading[2]);
+      const text = clean(heading[2]);
+      while (headings.length && headings.at(-1).depth >= depth) headings.pop();
+      if (text) headings.push({ depth, text });
       index++;
       continue;
     }
@@ -97,7 +103,7 @@ export function parseInlineCards(markdown) {
       let answerStart = -1;
       while (cursor < lines.length) {
         const nextTrim = lines[cursor].trim();
-        if (!nextTrim || /^#{1,6}\s+/.test(nextTrim) || /^(`{3,}|~{3,})/.test(nextTrim)) break;
+        if (!nextTrim || /^#{1,6}\s+/.test(nextTrim) || FENCE_OPEN_RE.test(nextTrim)) break;
         const aMatch = /^(?:A|R)\s*:\s*(.*)$/i.exec(nextTrim);
         if (aMatch) {
           answerStart = cursor;
@@ -106,7 +112,7 @@ export function parseInlineCards(markdown) {
           cursor++;
           while (cursor < lines.length) {
             const cont = lines[cursor].trim();
-            if (!cont || /^(?:Q|P)\s*:/i.test(cont) || /^#{1,6}\s+/.test(cont) || /^(`{3,}|~{3,})/.test(cont)) break;
+            if (!cont || /^(?:Q|P)\s*:/i.test(cont) || /^#{1,6}\s+/.test(cont) || FENCE_OPEN_RE.test(cont)) break;
             aParts.push(cont);
             rawBlock.push(lines[cursor]);
             cursor++;

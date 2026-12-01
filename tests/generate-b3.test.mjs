@@ -52,15 +52,125 @@ test("D2: parseInlineCards handles Q:/A:, ::, and bidirectional ::: while ignori
 });
 
 test("D3: generateQuestions produces deterministic MCQ, cloze, and short questions from note facts without inventing distractors", () => {
-  const qs = generateQuestions(NOTE, { limit: 8 });
+  const qs = generateQuestions(NOTE, { limit: 12 });
   const kinds = new Set(qs.map(q => q.kind));
   assert.ok(kinds.has("mcq"), "generates MCQ from comparison table");
   assert.ok(kinds.has("cloze"), "generates cloze from highlight/dose");
   assert.ok(kinds.has("short"), "generates short answer from definition");
-  const mcq = qs.find(q => q.kind === "mcq");
-  assert.equal(mcq.choices.length, 4);
-  assert.ok(mcq.choices.every(c => ["4.5 mg/kg", "2.5 mg/kg", "3 mg/kg", "5 mg/kg", "Fast", "Slow", "Medium"].includes(c)));
-  assert.ok(mcq.back.includes(mcq.choices[mcq.answerIndex]));
+
+  const expectedByPrompt = new Map([
+    ["Lidocaine — Max dose?", { answer: "4.5 mg/kg", column: ["4.5 mg/kg", "2.5 mg/kg", "3 mg/kg", "5 mg/kg"] }],
+    ["Bupivacaine — Max dose?", { answer: "2.5 mg/kg", column: ["4.5 mg/kg", "2.5 mg/kg", "3 mg/kg", "5 mg/kg"] }],
+    ["Ropivacaine — Max dose?", { answer: "3 mg/kg", column: ["4.5 mg/kg", "2.5 mg/kg", "3 mg/kg", "5 mg/kg"] }],
+    ["Mepivacaine — Max dose?", { answer: "5 mg/kg", column: ["4.5 mg/kg", "2.5 mg/kg", "3 mg/kg", "5 mg/kg"] }],
+    ["Lidocaine — Onset?", { answer: "Fast", column: ["Fast", "Slow", "Medium"] }],
+    ["Bupivacaine — Onset?", { answer: "Slow", column: ["Fast", "Slow", "Medium"] }],
+    ["Ropivacaine — Onset?", { answer: "Medium", column: ["Fast", "Slow", "Medium"] }],
+    ["Mepivacaine — Onset?", { answer: "Fast", column: ["Fast", "Slow", "Medium"] }],
+  ]);
+  const mcqs = qs.filter(q => q.kind === "mcq");
+  assert.ok(mcqs.length >= 4);
+  for (const mcq of mcqs) {
+    const prompt = mcq.front.split("\n")[0];
+    const oracle = expectedByPrompt.get(prompt);
+    assert.ok(oracle, `unexpected MCQ prompt: ${prompt}`);
+    assert.equal(mcq.choices[mcq.answerIndex], oracle.answer, `${prompt} must map to ${oracle.answer}`);
+    assert.ok(mcq.choices.every(c => oracle.column.includes(c)), `${prompt} choices must come from its table column`);
+    assert.equal(mcq.back, `${["A", "B", "C", "D"][mcq.answerIndex]}) ${oracle.answer}`);
+  }
+  assert.ok(mcqs.some(q => q.front.startsWith("Lidocaine — Max dose?")));
+});
+
+test("D2/D3: dense heading stacks with skipped levels and nested code fences", () => {
+  const md = [
+    "## Induction",
+    "",
+    "Propofol :: GABA-A agonist",
+    "",
+    "#### Deep detail",
+    "",
+    "==**Propofol** 2 mg/kg== is standard for adult induction.",
+    "",
+    "Concentration of ==ion== rises during infusion.",
+    "",
+    "````markdown",
+    "```",
+    "Fake :: card inside nested fence",
+    "````js",
+    "Q: Still inside fence?",
+    "A: Should be ignored.",
+    "==Still fenced== must not become a cloze.",
+    "````",
+    "",
+    "Ketamine :: NMDA antagonist",
+  ].join("\n");
+
+  const inline = parseInlineCards(md);
+  assert.deepEqual(inline.map(c => [c.front, c.back, c.anchor.headings]), [
+    ["Propofol", "GABA-A agonist", ["Induction"]],
+    ["Ketamine", "NMDA antagonist", ["Induction", "Deep detail"]],
+  ]);
+  for (const card of inline) {
+    const roundTripped = JSON.parse(JSON.stringify(card.anchor.headings));
+    assert.ok(roundTripped.every(h => typeof h === "string" && h.length > 0));
+  }
+
+  const generated = generateQuestions(md, { limit: 10 });
+  const clozes = generated.filter(q => q.kind === "cloze");
+  assert.deepEqual(clozes.map(c => [c.front, c.back, c.anchor.headings]), [
+    ["[…] is standard for adult induction.", "Propofol 2 mg/kg", ["Induction", "Deep detail"]],
+    ["Concentration of […] rises during infusion.", "ion", ["Induction", "Deep detail"]],
+  ]);
+  for (const q of generated) {
+    const roundTripped = JSON.parse(JSON.stringify(q.anchor.headings));
+    assert.ok(roundTripped.every(h => typeof h === "string" && h.length > 0));
+  }
+});
+
+test("D3: parsePastExam ranks keywords by frequency and mimicExam honors mcqRatio", () => {
+  const filler = [
+    "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+    "india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa",
+    "quebec", "romeo", "sierra", "tango", "uniform", "victor",
+  ].join(" ");
+  const pastMcq = [
+    `1. ${filler} ropivacaine sugammadex`,
+    "A) Option one",
+    "B) Option two",
+    "",
+    "2. Which reversal agent is sugammadex and which anesthetic is ropivacaine?",
+    "A) Ropivacaine",
+    "B) Sugammadex",
+    "",
+    "3. Repeat sugammadex and ropivacaine dosing.",
+    "A) 2 mg/kg",
+    "B) 4 mg/kg",
+  ].join("\n");
+  const profile = parsePastExam(pastMcq);
+  assert.equal(profile.mcqRatio, 1);
+  assert.deepEqual(profile.keywords.slice(0, 2), ["ropivacaine", "sugammadex"]);
+
+  const noteWithHighScoringCloze = `${NOTE}\n==Sugammadex== reverses ropivacaine and sugammadex toxicity rapidly.\n`;
+  const allMcq = mimicExam(noteWithHighScoringCloze, pastMcq, { limit: 4 });
+  assert.equal(allMcq.questions.length, 4);
+  assert.ok(allMcq.questions.every(q => q.kind === "mcq"), "100% MCQ exam must not let cloze displace MCQs");
+
+  const pastShort = [
+    "1. Explain lidocaine max dose and onset.",
+    "2. Explain ropivacaine cardiotoxicity versus bupivacaine.",
+  ].join("\n\n");
+  const noMcq = mimicExam(NOTE, pastShort, { limit: 2 });
+  assert.equal(noMcq.profile.mcqRatio, 0);
+  assert.ok(noMcq.questions.every(q => q.kind !== "mcq"), "0% MCQ exam must prefer non-MCQ questions");
+
+  const pastMixed = [
+    "1. Which drug has 3 mg/kg max dose?\nA) Lidocaine\nB) Ropivacaine",
+    "2. Explain ropivacaine cardiotoxicity.",
+  ].join("\n\n");
+  const mixed = mimicExam(NOTE, pastMixed, { limit: 4 });
+  assert.equal(mixed.profile.mcqRatio, 0.5);
+  assert.equal(mixed.questions.filter(q => q.kind === "mcq").length, 2);
+  assert.equal(mixed.questions.filter(q => q.kind !== "mcq").length, 2);
 });
 
 test("D3: mimicExam matches past-exam MCQ ratio and prioritizes topic keywords", () => {
@@ -124,4 +234,15 @@ test("D4: noteMasteryMap classifies sections by FSRS stability and lapses", () =
     ["h4", "unseen"],
   ]);
   assert.deepEqual(map.summary, { solid: 1, shaky: 1, weak: 1, unseen: 1 });
+
+  const evenMap = noteMasteryMap(
+    [{ key: "h2", text: "Local anesthetics", level: 2 }],
+    [
+      { id: "e1", note: "block.md", front: "Local anesthetics low", due: now + 1e6, reps: 1, lapses: 0, stability: 1 },
+      { id: "e2", note: "block.md", front: "Local anesthetics high", due: now + 1e7, reps: 4, lapses: 0, stability: 20 },
+    ],
+    now,
+  );
+  assert.equal(evenMap.sections[0].stability, 10.5);
+  assert.equal(evenMap.sections[0].state, "shaky");
 });

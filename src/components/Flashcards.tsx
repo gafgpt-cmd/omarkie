@@ -112,22 +112,21 @@ export default function Flashcards({ id, content, panel, close }: {
     const inline = parseInlineCards(content).map(item => ({ front: item.front, back: item.back, anchor: item.anchor }));
     const { fresh: freshInline } = freshImports(cards, inline, manualCards);
     const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallbackQuestion, manualCards);
-    const merged = [...suggestions, ...freshInline].slice(0, Math.max(0, cardsPerNote - manualCards));
-    setImportNote(freshInline.length ? t("{{total}} inline cards found (Q:/A:, ::).", { total: freshInline.length }) : "");
+    const merged = [...freshInline, ...suggestions].slice(0, Math.max(0, cardsPerNote - manualCards));
+    const inlineCount = Math.min(freshInline.length, merged.length);
+    setImportNote(inlineCount ? t("{{total}} inline cards found (Q:/A:, ::).", { total: inlineCount }) : "");
     setDrafts(merged.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   function generateOfflineQuestions() {
-    const limit = Math.max(0, cardsPerNote - manualCards);
-    const produced = generateQuestions(content, { limit, placeholder: t("[…]") });
+    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
     const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     setImportNote(fresh.length ? t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }) : "");
     setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
   }
 
   function buildMimicExam() {
-    const limit = Math.max(0, cardsPerNote - manualCards);
-    const { profile, questions } = mimicExam(content, pastExam, { limit, placeholder: t("[…]") });
+    const { profile, questions } = mimicExam(content, pastExam, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
     const { fresh } = freshImports(cards, questions.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     setMimicOpen(false);
     setImportNote(t("Mimic exam: {{total}} questions matched ({{mcq}}% MCQ).", { total: fresh.length, mcq: Math.round(profile.mcqRatio * 100) }));
