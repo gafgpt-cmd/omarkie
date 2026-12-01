@@ -29,14 +29,10 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { stopLabel, type FoldStop } from "./fold/stops";
-<<<<<<< HEAD
-import { artefactFrom, partKind, type InkLinkInput } from "./explode/explode-model";
+import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
+import { boardFileForNote, explodeToCanvas } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
-=======
-import { artefactFrom, partKind, type ExplodeLayout } from "./explode/explode-model";
-import { boardFileForNote, explodeToCanvas } from "./explode/explode-canvas";
->>>>>>> efb47d64 (feat(explode): add 1-click free-board escape hatch sharing .canvas file and flying to focused card (OM-154))
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { suggestCards, type StoredCard } from "../flashcards";
 import { growthPoints, type GrowthCard, type Life } from "../../shared/fold-growth.mjs";
@@ -535,7 +531,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
   }
-<<<<<<< HEAD
   async function pullExcerpt(target: ReadingTarget, open = true) {
     const api = window.desktop?.glass;
     if (!api || !note || !saved) return;
@@ -560,7 +555,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       ?? blocks.find(b => b.block.includes(quote.trim()))
       ?? blocks[0];
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
-=======
+  }
   // OM-154: Free-board escape hatch: open current 3-page layout in the paired .canvas file and fly to the focused card.
   async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
     if (!note || !host.canvas || !openBoard) return;
@@ -579,7 +574,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     } catch (failure) {
       setError(t((failure as Error).message));
     }
->>>>>>> efb47d64 (feat(explode): add 1-click free-board escape hatch sharing .canvas file and flying to focused card (OM-154))
   }
   async function foldHighlight(line: number, endLine: number, quote: string, colour: SheetColour) {
     const current = editor()?.readingContext(), needle = squash(quote);
@@ -908,7 +902,16 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       currentText={() => editor()?.readingContext()?.text} close={() => setDailyReading(undefined)} /></Suspense>}
     {writingArea && createPortal(<Suspense fallback={null}><ExplodeView key={id} parts={explodeParts} artefacts={explodeArtefacts} links={explodeLinks} documentId={id}
       start={exploded ?? undefined} onPullExcerpt={saved && note && window.desktop?.glass ? pullDroppedExcerpt : undefined}
-      onOpenBoard={note && host.canvas && openBoard ? (layout, focusId) => void openExplodeBoard(layout, focusId) : undefined} onClose={closeExplode} /></Suspense>, writingArea)}
+      onOpenBoard={note && host.canvas && openBoard ? (layout, focusId) => void openExplodeBoard(layout, focusId) : undefined}
+      onAskPiece={tutor ? (text, line) => {
+        const current = editor()?.readingContext();
+        const blocks = current ? readingBlocks(current) : [];
+        const block = blocks.find(b => b.line === line) ?? blocks.findLast(b => b.line <= line) ?? blocks[0];
+        const target: ReadingTarget = block ? { ...block, quote: text.trim().slice(0, 240) } : { block: text, headings: [], line, quote: text.trim().slice(0, 240) };
+        setExploded(undefined);
+        tutorAt(target, "answer");
+      } : undefined}
+      onClose={closeExplode} /></Suspense>, writingArea)}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}

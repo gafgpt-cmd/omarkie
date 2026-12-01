@@ -1,13 +1,13 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Columns2, LayoutDashboard, Link2, Map as MapIcon, X } from "lucide-react";
+import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Sparkles, X } from "lucide-react";
 import { renderMarkdown } from "../../editor/markdown";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import {
-  explodeSizes, frameFocus, inkLinkOpacity, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, stepFocus, tetherLive, zoomFocus,
-  type ArtefactInput, type ArtefactKind, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
+  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, stepFocus, stepHistory, tetherLive, zoomFocus,
+  type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
 } from "./explode-model";
 import "./explode.css";
 
@@ -20,9 +20,23 @@ type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 interface PeekApi { holdStart(artefactId: string, partId: string): void; holdEnd(): void; consumeClick(): boolean }
 const PeekContext = createContext<PeekApi | null>(null);
 const FlyContext = createContext<((id: string) => void) | null>(null);
+interface PolishApi {
+  fling(rawId: string, side: Side): void;
+  ask?(text: string, line: number): void;
+}
+const PolishContext = createContext<PolishApi | null>(null);
 
 const sideKey = "omarkie-explode-side";
+const overrideKey = "omarkie-explode-overrides";
 const readSide = (): SideMode => { try { const value = localStorage.getItem(sideKey); return value === "right" || value === "left" ? value : "kind"; } catch { return "kind"; } };
+const readOverrides = (): Record<string, Side> => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(overrideKey) || "{}") as Record<string, unknown>;
+    const out: Record<string, Side> = {};
+    for (const [k, v] of Object.entries(raw)) if (v === "left" || v === "right") out[k] = v;
+    return out;
+  } catch { return {}; }
+};
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 // One wheel gesture (a trackpad fling fires many events) moves one stop.
 const wheelGap = 240;
@@ -31,6 +45,9 @@ const holdMs = 220;
 
 const kindLabel: Readonly<Record<ArtefactKind, string>> = {
   highlight: "高亮", ink: "Ink", card: "Card", note: "Note", question: "Question", clip: "Clip", drawing: "Image", label: "Label",
+};
+const layerLabel: Readonly<Record<ExplodeLayer, string>> = {
+  cards: "Cards", notes: "Notes", highlights: "Highlights", ink: "Ink", clips: "Clips",
 };
 const sideLabel: Readonly<Record<SideMode, string>> = { kind: "Dock: by kind", right: "Dock: all right", left: "Dock: all left" };
 const handles = (["left", "right"] as const).map(side => <Handle key={side} id={side} type="source" position={side === "left" ? Position.Left : Position.Right} isConnectable={false} className="explode-handle" />);
@@ -73,14 +90,20 @@ function LinkPills({ links }: { links: readonly LinkPill[] }) {
 }
 
 const PartCard = memo(function PartCard({ data }: NodeProps<PartNode>) {
+  const polish = useContext(PolishContext);
   return <article className="explode-part" data-explode-kind={data.part.kind} data-line={data.part.line}
     data-focused={data.focused || undefined} data-has-excerpt={data.hasExcerpt || undefined} data-tether-active={data.tetherActive || undefined}>
+    {polish?.ask && <button type="button" className="explode-ai-square" data-explode-ai={data.part.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
+      onClick={event => { event.stopPropagation(); polish.ask?.(data.part.source, data.part.line); }}><Sparkles size={12} aria-hidden="true" /></button>}
     <div className="explode-part-body" dangerouslySetInnerHTML={{ __html: data.html }} /><LinkPills links={data.links} />{handles}
   </article>;
 });
 const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode>) {
   const { artefact } = data, sheet = artefact.kind === "highlight";
   const peek = useContext(PeekContext);
+  const polish = useContext(PolishContext);
+  const rawId = artefact.id.startsWith("a:") ? artefact.id.slice(2) : artefact.id;
+  const otherSide: Side = artefact.side === "right" ? "left" : "right";
   const timer = useRef<number | null>(null);
   const clear = () => {
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
@@ -92,12 +115,20 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
     title={t("Hold Space to peek source")}
     style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}
     onPointerDown={event => {
-      if (event.button !== 0 || !peek) return;
+      if (event.button !== 0 || !peek || (event.target instanceof HTMLElement && event.target.closest("button"))) return;
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = window.setTimeout(() => { timer.current = null; peek.holdStart(artefact.id, artefact.part); }, holdMs);
     }}
     onPointerUp={clear} onPointerCancel={clear} onPointerLeave={clear}>
-    <small>{t(kindLabel[artefact.kind])}</small>
+    <div className="explode-artefact-head">
+      <small>{t(kindLabel[artefact.kind])}</small>
+      <div className="explode-artefact-actions">
+        {polish && <button type="button" className="explode-fling" data-explode-fling={rawId} aria-label={t("Move to other side")} title={t("Move to other side")}
+          onClick={event => { event.stopPropagation(); polish.fling(rawId, otherSide); }}><ArrowLeftRight size={11} aria-hidden="true" /></button>}
+        {polish?.ask && artefact.text && <button type="button" className="explode-ai-square" data-explode-ai={artefact.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
+          onClick={event => { event.stopPropagation(); polish.ask?.(artefact.text!, artefact.line); }}><Sparkles size={11} aria-hidden="true" /></button>}
+      </div>
+    </div>
     {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
     <LinkPills links={data.links} />
     {handles}
@@ -167,28 +198,39 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
   return [...leaders, ...inkEdges];
 }
 
-function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onClose }: {
+function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcerpt, onOpenBoard, onAskPiece, onClose }: {
   parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number;
-  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onClose(line?: number): void;
+  onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
   const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map());
   const [side, setSide] = useState<SideMode>(readSide);
+  const [overrides, setOverrides] = useState<Record<string, Side>>(readOverrides);
+  const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<ExplodeLayer>>(() => new Set());
   const [view, setView] = useState<View>();
-  const layout = useMemo(() => layoutExplode(parts, artefacts, side, sizes), [parts, artefacts, side, sizes]);
-  const [focus, setFocus] = useState<Focus>(() => {
+  const visibleArtefacts = useMemo(() => artefacts.filter(item => !hiddenLayers.has(layerOf(item.kind))), [artefacts, hiddenLayers]);
+  const layout = useMemo(() => layoutExplode(parts, visibleArtefacts, side, sizes, overrides), [parts, visibleArtefacts, side, sizes, overrides]);
+  const [history, setHistory] = useState<CameraHistory>(() => {
     const owner = start == null ? undefined : [...parts].sort((left, right) => left.line - right.line).findLast(part => part.line <= start);
-    return owner ? { level: "element", id: `p:${owner.line}` } : { level: "note" };
+    return initHistory(owner ? { level: "element", id: `p:${owner.line}` } : { level: "note" });
   });
   const [peeking, setPeeking] = useState<{ from: string; to: string } | null>(null);
   const didPeek = useRef(false);
+  const focus = history.stack[history.index] ?? { level: "note" };
+  const setFocus = useCallback((next: Focus | ((old: Focus) => Focus)) => {
+    setHistory(current => {
+      const old = current.stack[current.index] ?? { level: "note" };
+      const target = typeof next === "function" ? next(old) : next;
+      return pushHistory(current, target);
+    });
+  }, []);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
   const [rest, setRest] = useState<Viewport>();
   const nodes = useMemo(() => nodesOf(layout, focus, peeking, links, documentId, html.current, sizes), [layout, focus, peeking, links, documentId, sizes]);
   const edges = useMemo(() => edgesOf(layout, links, rest, view, focus, peeking), [layout, links, rest, view, focus, peeking]);
   const liveTethers = useMemo(() => edges.filter(edge => edge.className?.includes("explode-tether-live")).length, [edges]);
-  const flyTo = useCallback((id: string) => setFocus({ level: "element", id }), []);
+  const flyTo = useCallback((id: string) => setFocus({ level: "element", id }), [setFocus]);
 
   const peekApi = useMemo<PeekApi>(() => ({
     holdStart(artefactId, partId) {
@@ -204,6 +246,19 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       return true;
     },
   }), []);
+  const presentLayers = useMemo(() => {
+    const set = new Set<ExplodeLayer>();
+    for (const item of artefacts) set.add(layerOf(item.kind));
+    return explodeLayers.filter(layer => set.has(layer));
+  }, [artefacts]);
+  const fling = useCallback((rawId: string, nextSide: Side) => {
+    setOverrides(old => {
+      const updated = { ...old, [rawId]: nextSide };
+      try { localStorage.setItem(overrideKey, JSON.stringify(updated)); } catch { /* in-memory override holds */ }
+      return updated;
+    });
+  }, []);
+  const polishApi = useMemo<PolishApi>(() => ({ fling, ask: onAskPiece }), [fling, onAskPiece]);
 
   useLayoutEffect(() => {
     const element = shell.current;
@@ -276,9 +331,20 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       if (wrap) { event.preventDefault(); wrap.focus(); }
       return;
     }
+    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      setHistory(current => stepHistory(current, event.key === "ArrowLeft" ? -1 : 1).history);
+      return;
+    }
+    if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight") && focus.level === "element" && focus.id?.startsWith("a:")) {
+      event.preventDefault();
+      fling(focus.id.slice(2), event.key === "ArrowLeft" ? "left" : "right");
+      return;
+    }
     const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
     if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);
+    else if (event.key === "Backspace") { event.preventDefault(); move(old => zoomFocus(layout, old, true)); }
     else if (event.key === "Home") { event.preventDefault(); move(old => ({ ...old, level: "note" })); }
     else if (event.key === "-" || event.key === "PageUp") { event.preventDefault(); move(old => zoomFocus(layout, old, true)); }
     else if (event.key === "+" || event.key === "=" || event.key === "PageDown") { event.preventDefault(); move(old => zoomFocus(layout, old, false)); }
@@ -293,7 +359,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   };
 
   const floor = view ? minZoom(layout.world, view) : 0.05;
-  return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
+  return <PeekContext.Provider value={peekApi}><FlyContext.Provider value={flyTo}><PolishContext.Provider value={polishApi}><div ref={shell} className="explode-view" role="region" aria-label={t("Exploded note")} tabIndex={-1}
     onKeyDown={keys} onKeyUp={keysUp} onBlur={() => { if (peeking) setPeeking(null); }}
     onDragOver={event => { if (onPullExcerpt && (event.dataTransfer.types.includes(foldDragType) || event.dataTransfer.types.includes("text/plain"))) event.preventDefault(); }}
     onDrop={event => {
@@ -310,6 +376,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     }}
     data-level={cameraFocus.level} data-focus={cameraFocus.level === "element" ? cameraFocus.id : cameraFocus.level === "section" ? `s:${cameraFocus.section}` : "note"}
     data-peeking={peeking ? peeking.to : undefined} data-live-tethers={liveTethers}
+    data-history-index={history.index} data-history-length={history.stack.length}
     data-zoom={rest ? rest.zoom.toFixed(4) : undefined} data-camera={rest ? `${rest.x.toFixed(2)} ${rest.y.toFixed(2)} ${rest.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
@@ -329,14 +396,24 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
         const link = (edge.data as { link?: InkLinkInput } | undefined)?.link;
         if (link) flyTo(otherLinkEnd(link, focus.id));
       }}
+      onPaneClick={() => move(old => zoomFocus(layout, old, true))}
       nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
       panOnDrag={false} panOnScroll={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling
       minZoom={floor} maxZoom={explodeSizes.maxZoom}
       defaultViewport={{ x: 0, y: 0, zoom: 1 }} proOptions={{ hideAttribution: true }} />
-  </div></FlyContext.Provider></PeekContext.Provider>;
+    {presentLayers.length > 0 && <div className="explode-layers" role="group" aria-label={t("Explode layers")}>
+      {presentLayers.map(layer => {
+        const on = !hiddenLayers.has(layer);
+        return <button key={layer} type="button" data-explode-layer={layer} aria-pressed={on}
+          onClick={() => setHiddenLayers(old => { const next = new Set(old); if (next.has(layer)) next.delete(layer); else next.add(layer); return next; })}>
+          {t(layerLabel[layer])}
+        </button>;
+      })}
+    </div>}
+  </div></PolishContext.Provider></FlyContext.Provider></PeekContext.Provider>;
 }
 
 // The note pulled apart beside its Glass artefacts; Esc folds it back onto the page at the part in view.
-export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onClose(line?: number): void }) {
+export default function ExplodeView(props: { parts: readonly PartInput[]; artefacts: readonly ArtefactInput[]; links?: readonly InkLinkInput[]; documentId: string; start?: number; onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void }) {
   return <ReactFlowProvider><Exploded {...props} /></ReactFlowProvider>;
 }

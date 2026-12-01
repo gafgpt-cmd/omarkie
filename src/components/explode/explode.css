@@ -61,6 +61,35 @@
 .explode-section span { position: absolute; top: -22px; inset-inline-start: 12px; color: var(--muted); font-size: 13px; }
 .explode-section[data-focused] { border-color: var(--accent); }
 :is(.explode-part, .explode-artefact)[data-focused] { box-shadow: 0 0 0 2px var(--accent), 0 4px 18px #0003; }
+.explode-part { position: relative; }
+.explode-artefact-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.explode-artefact-actions { display: inline-flex; align-items: center; gap: 4px; }
+.explode-fling {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0;
+  border: 1px solid var(--border); border-radius: 5px; background: var(--paper); color: var(--muted); cursor: pointer;
+  opacity: 0; transition: opacity 120ms ease;
+}
+.explode-artefact:is(:hover, [data-focused]) .explode-fling, .explode-fling:focus-visible { opacity: 1; }
+.explode-fling:hover { border-color: var(--accent); color: var(--accent); }
+/* AI yellow square (lavish style): ready on hover/focus of any delimited element in Explode. */
+.explode-ai-square {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0;
+  border: 2px solid #eab308; border-radius: 5px; background: color-mix(in srgb, #facc15 24%, var(--paper)); color: #854d0e;
+  cursor: pointer; opacity: 0; transition: opacity 120ms ease, transform 120ms ease;
+}
+.explode-part > .explode-ai-square { position: absolute; top: 8px; inset-inline-end: 8px; }
+:is(.explode-part, .explode-artefact):is(:hover, [data-focused]) .explode-ai-square, .explode-ai-square:focus-visible { opacity: 1; }
+.explode-ai-square:hover { transform: scale(1.06); background: color-mix(in srgb, #facc15 38%, var(--paper)); }
+.explode-layers {
+  position: absolute; bottom: 14px; inset-inline-start: 14px; z-index: 5;
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--paper); box-shadow: 0 4px 14px #0002;
+}
+.explode-layers button {
+  border: 1px solid transparent; border-radius: 999px; padding: 3px 9px; background: none; color: var(--muted);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.explode-layers button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--paper)); color: var(--ink); }
 
 @keyframes explode-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {

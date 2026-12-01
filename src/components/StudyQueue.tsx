@@ -42,7 +42,7 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
 
   if (!note) return null;
   return <>
-    <button type="button" className="study-due" data-srs-open data-srs-count={count} data-srs-total={total}
+    <button type="button" className="study-due" data-srs-open data-srs-count={count} data-srs-total={total} data-due-ready={count > 0 || undefined}
       title={t("Spaced repetition: due cards in this vault")} onClick={() => setOpen(true)}>
       {t("Review")} <strong>{count}</strong> {t("due")}{total ? <small> / {total}</small> : null}
     </button>

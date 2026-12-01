@@ -6,6 +6,15 @@ import { imageAttributes } from "../../../shared/document-syntax.mjs";
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
 export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
 export type ExplodeKind = PartKind | ArtefactKind;
+export type ExplodeLayer = "cards" | "notes" | "highlights" | "ink" | "clips";
+export const explodeLayers: readonly ExplodeLayer[] = ["cards", "notes", "highlights", "ink", "clips"];
+export function layerOf(kind: ArtefactKind): ExplodeLayer {
+  if (kind === "card" || kind === "question") return "cards";
+  if (kind === "highlight") return "highlights";
+  if (kind === "ink") return "ink";
+  if (kind === "clip" || kind === "drawing") return "clips";
+  return "notes";
+}
 export type Side = "left" | "right";
 export type SideMode = "kind" | "right" | "left";
 export type Level = "element" | "section" | "note";
@@ -113,7 +122,7 @@ const title = (source: string) => source.replace(/^#+\s*/u, "").trim();
 
 // Parts stack in reading order, a wider gap before each heading; artefacts stack beside their part in
 // document order on their side, so leaders never cross. `sizes` holds measured sizes by id.
-export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map()): ExplodeLayout {
+export function layoutExplode(parts: readonly PartInput[], artefacts: readonly ArtefactInput[], mode: SideMode, sizes: ReadonlyMap<string, Size> = new Map(), overrides?: Readonly<Record<string, Side>>): ExplodeLayout {
   const { column, dock, dockGap, partGap, sectionGap, stackGap, margin } = explodeSizes;
   const sorted = [...parts].sort((left, right) => left.line - right.line);
   const placedParts: PlacedPart[] = [], placedArtefacts: PlacedArtefact[] = [], order: string[] = [];
@@ -138,7 +147,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
     sectionsAt[section].members.push(placed);
     order.push(id);
     for (const artefact of byPart.get(part.line) ?? []) {
-      const side = sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
+      const side = overrides?.[artefact.id] ?? sideFor(artefact.kind, mode), artefactId = `a:${artefact.id}`, box = sizes.get(artefactId) ?? { w: dock, h: 96 };
       const top = Math.max(y, bottom[side] + stackGap);
       const item: PlacedArtefact = { id: artefactId, kind: artefact.kind, line: artefact.line, section, side, part: id,
         x: side === "right" ? column + dockGap : -dockGap - dock, y: top, w: dock, h: box.h,
@@ -305,4 +314,18 @@ export function inkLinkOpacity(from: Rect, to: Rect): number {
 // OM-153: Tap either end of a two-way ink link -> fly to the opposite end.
 export function otherLinkEnd(link: Pick<InkLinkInput, "from" | "to">, currentId?: string): string {
   return currentId === link.from ? link.to : link.from;
+}
+
+export interface CameraHistory { stack: Focus[]; index: number }
+const sameFocus = (a: Focus, b: Focus) => a.level === b.level && a.id === b.id && a.section === b.section && a.page === b.page;
+export function initHistory(focus: Focus): CameraHistory { return { stack: [focus], index: 0 }; }
+export function pushHistory(history: CameraHistory, focus: Focus): CameraHistory {
+  const current = history.stack[history.index];
+  if (current && sameFocus(current, focus)) return history;
+  const next = [...history.stack.slice(0, history.index + 1), focus].slice(-50);
+  return { stack: next, index: next.length - 1 };
+}
+export function stepHistory(history: CameraHistory, delta: -1 | 1): { history: CameraHistory; focus: Focus } {
+  const index = Math.max(0, Math.min(history.stack.length - 1, history.index + delta));
+  return { history: index === history.index ? history : { ...history, index }, focus: history.stack[index] };
 }
