@@ -136,6 +136,7 @@ try {
       const call = { slot: "estudio", outLang: language };
       await expect(slidesButton).toBeEnabled();
       assert.deepEqual(requests.slice(before), [call, call], "only explicit retry calls after a disconnect");
+      await expect(fold(page, t).locator(".fold-toast")).toHaveCount(0, { timeout: 10_000 });
       await onScreen(study.getByRole("button", { name: d.wide, exact: true }));
       await audit?.("Grounded Estudio at 200%");
       await zoom(app, page, 1);
