@@ -173,7 +173,7 @@ function makeShortQuestions(blocks) {
     if (plain.length < 20) continue;
     // Pattern: "Term: definition" or "Term — definition" (excluding Q:/A: already handled by inline-cards).
     const def = /^([A-ZÁÉÍÓÚÑ][^:]{2,50}):\s+(.{10,})$/.exec(plain);
-    if (def && !/^(?:Q|A|P|R)$/i.test(def[1].trim())) {
+    if (def && !/^(?:Q|A)$/i.test(def[1].trim())) {
       const term = clean(def[1]), explanation = clean(def[2]);
       out.push({
         kind: "short",

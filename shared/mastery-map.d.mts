@@ -39,6 +39,7 @@ export interface MasteryCardSample {
   reps: number;
   lapses: number;
   stability: number;
+  lastRating?: string | null;
 }
 
 export function retentionStats(

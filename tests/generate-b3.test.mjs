@@ -49,6 +49,23 @@ test("D2: parseInlineCards handles Q:/A:, ::, and bidirectional ::: while ignori
   ]);
   assert.deepEqual(cards[0].anchor.headings, ["Brachial plexus", "Interscalene block"]);
   assert.ok(cards[0].anchor.line > 5);
+
+  const clinical = [
+    "P: 72 bpm",
+    "R: 16 rpm",
+    "",
+    "Q: Does Q pair with R?",
+    "R: No",
+    "",
+    "P: Does P pair with A?",
+    "A: No",
+    "",
+    "Q: Valid question?",
+    "A: Valid answer.",
+  ].join("\n");
+  assert.deepEqual(parseInlineCards(clinical).map(c => [c.front, c.back]), [
+    ["Valid question?", "Valid answer."],
+  ]);
 });
 
 test("D3: generateQuestions produces deterministic MCQ, cloze, and short questions from note facts without inventing distractors", () => {
@@ -245,4 +262,50 @@ test("D4: noteMasteryMap classifies sections by FSRS stability and lapses", () =
   );
   assert.equal(evenMap.sections[0].stability, 10.5);
   assert.equal(evenMap.sections[0].state, "shaky");
+
+  const recoveredMap = noteMasteryMap(
+    [
+      { key: "rec-solid", text: "Airway", level: 2 },
+      { key: "rec-shaky", text: "Hemodynamics", level: 2 },
+      { key: "recent-again", text: "Ventilation", level: 2 },
+    ],
+    [
+      { id: "r1", note: "n.md", front: "Airway rescue", due: now + 1e8, reps: 6, lapses: 2, stability: 30, lastRating: "good" },
+      { id: "r2", note: "n.md", front: "Hemodynamics target", due: now + 1e7, reps: 4, lapses: 1, stability: 8, lastRating: "good" },
+      { id: "r3", note: "n.md", front: "Ventilation PEEP", due: now + 1e7, reps: 5, lapses: 1, stability: 18, lastRating: "again" },
+    ],
+    now,
+  );
+  assert.deepEqual(recoveredMap.sections.map(s => [s.key, s.state]), [
+    ["rec-solid", "solid"],
+    ["rec-shaky", "shaky"],
+    ["recent-again", "weak"],
+  ]);
+
+  const matchingMap = noteMasteryMap(
+    [
+      { key: "opening", text: "Overview", level: 1 },
+      { key: "zh1", text: "诱导", level: 2 },
+      { key: "zh2", text: "拮抗", level: 2 },
+      { key: "iv", text: "IV", level: 2 },
+      { key: "ph", text: "pH", level: 2 },
+      { key: "age", text: "Age", level: 2 },
+    ],
+    [
+      { id: "m1", note: "n.md", front: "丙泊酚诱导剂量", due: now + 1e7, reps: 4, lapses: 0, stability: 20, lastRating: "good" },
+      { id: "m2", note: "n.md", front: "纳洛酮拮抗阿片", due: now + 1e6, reps: 2, lapses: 0, stability: 6, lastRating: "good" },
+      { id: "m3", note: "n.md", front: "IV propofol bolus", due: now + 1e7, reps: 3, lapses: 0, stability: 16, lastRating: "good" },
+      { id: "m4", note: "n.md", front: "Arterial pH normal", due: now + 1e6, reps: 2, lapses: 0, stability: 5, lastRating: "good" },
+      { id: "m5", note: "n.md", front: "Dosage of lidocaine in pharmacology", back: "Give liver support", due: now - 1000, reps: 2, lapses: 1, stability: 1, lastRating: "again" },
+    ],
+    now,
+  );
+  assert.deepEqual(matchingMap.sections.map(s => [s.key, s.cards, s.state]), [
+    ["opening", 0, "unseen"],
+    ["zh1", 1, "solid"],
+    ["zh2", 1, "shaky"],
+    ["iv", 1, "solid"],
+    ["ph", 1, "shaky"],
+    ["age", 0, "unseen"],
+  ]);
 });

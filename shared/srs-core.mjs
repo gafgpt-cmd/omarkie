@@ -276,7 +276,7 @@ export function cockpitCards(study, now = Date.now()) {
     const reviews = byCard.get(id) ?? [];
     if (reviews.length > 1) reviews.sort((left, right) => left.at.localeCompare(right.at));
     const schedule = replaySchedule(card, reviews), at = schedule.due.getTime();
-    mastery.push({ id, noteId, note, front, back, due: at, reps: schedule.reps, lapses: schedule.lapses, stability: schedule.stability });
+    mastery.push({ id, noteId, note, front, back, due: at, reps: schedule.reps, lapses: schedule.lapses, stability: schedule.stability, lastRating: reviews.at(-1)?.rating ?? null });
     if (at <= now) due.push({ id, noteId, note, front, at });
     else if (nextDue === null || at < nextDue) nextDue = at;
     if (schedule.lapses || reviews.at(-1)?.rating === "again") {

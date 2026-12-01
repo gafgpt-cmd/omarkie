@@ -3,6 +3,15 @@
 const DAY_MS = 86_400_000;
 const dayKey = ms => new Date(ms).toISOString().slice(0, 10);
 const norm = text => String(text ?? "").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/[^\p{L}\p{N}\s]+/gu, " ").trim();
+const CJK_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
+
+function headingTokens(text) {
+  const clean = norm(text);
+  if (!clean) return { cjk: [], words: [] };
+  const cjk = [...new Set(clean.match(CJK_RE) ?? [])];
+  const words = [...new Set(clean.replace(CJK_RE, " ").split(/\s+/).filter(w => w.length >= 2))];
+  return { cjk, words };
+}
 
 export function retentionStats(reviews, now = Date.now()) {
   const real = (Array.isArray(reviews) ? reviews : []).filter(r => r && !r.preview && Number.isFinite(Date.parse(r.at)));
@@ -40,8 +49,8 @@ function classify(cards) {
   const median = stabilities.length % 2 === 1
     ? stabilities[mid]
     : (stabilities[mid - 1] + stabilities[mid]) / 2;
-  const lapses = reviewed.reduce((sum, c) => sum + c.lapses, 0);
-  const state = lapses > 0 || median < 3 ? "weak" : median < 14 ? "shaky" : "solid";
+  const recentLapse = reviewed.some(c => c.lastRating === "again");
+  const state = recentLapse || median < 3 ? "weak" : median < 14 ? "shaky" : "solid";
   return { state, stability: Number(median.toFixed(1)) };
 }
 
@@ -50,23 +59,24 @@ export function noteMasteryMap(sections, cards, now = Date.now()) {
   const pool = Array.isArray(cards) ? cards : [];
   const buckets = new Map(list.map(section => [section.key, []]));
 
-  // Match each card to the most specific heading section whose words appear in the card front/back.
+  // Match each card to the most specific heading section via CJK substrings or whole-word tokens.
   const tokensBySection = list.map(section => ({
     key: section.key,
-    words: norm(section.text).split(/\s+/).filter(w => w.length >= 3),
+    ...headingTokens(section.text),
   }));
 
   for (const card of pool) {
     const hay = norm(`${card.front} ${card.back ?? ""}`);
+    const hayWords = new Set(hay.replace(CJK_RE, " ").split(/\s+/).filter(Boolean));
     let bestKey = null, bestScore = 0;
     for (const sec of tokensBySection) {
-      if (!sec.words.length) continue;
+      if (!sec.words.length && !sec.cjk.length) continue;
       let score = 0;
-      for (const w of sec.words) if (hay.includes(w)) score += 1;
+      for (const w of sec.words) if (hayWords.has(w)) score += 1;
+      for (const c of sec.cjk) if (hay.includes(c)) score += 1;
       if (score > bestScore) { bestScore = score; bestKey = sec.key; }
     }
-    const target = bestKey ?? list[0]?.key;
-    if (target && buckets.has(target)) buckets.get(target).push(card);
+    if (bestKey && buckets.has(bestKey)) buckets.get(bestKey).push(card);
   }
 
   const summary = { solid: 0, shaky: 0, weak: 0, unseen: 0 };

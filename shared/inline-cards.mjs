@@ -93,8 +93,8 @@ export function parseInlineCards(markdown) {
       continue;
     }
 
-    // Multi-line Q: / A: block (case-insensitive Q:/A: or P:/R:).
-    const qStart = /^(?:Q|P)\s*:\s*(.+)$/i.exec(trimmed);
+    // Multi-line Q: / A: block (case-insensitive).
+    const qStart = /^Q\s*:\s*(.+)$/i.exec(trimmed);
     if (qStart) {
       const startLine = index + 1;
       const qParts = [qStart[1].trim()];
@@ -104,7 +104,7 @@ export function parseInlineCards(markdown) {
       while (cursor < lines.length) {
         const nextTrim = lines[cursor].trim();
         if (!nextTrim || /^#{1,6}\s+/.test(nextTrim) || FENCE_OPEN_RE.test(nextTrim)) break;
-        const aMatch = /^(?:A|R)\s*:\s*(.*)$/i.exec(nextTrim);
+        const aMatch = /^A\s*:\s*(.*)$/i.exec(nextTrim);
         if (aMatch) {
           answerStart = cursor;
           rawBlock.push(lines[cursor]);
@@ -112,7 +112,7 @@ export function parseInlineCards(markdown) {
           cursor++;
           while (cursor < lines.length) {
             const cont = lines[cursor].trim();
-            if (!cont || /^(?:Q|P)\s*:/i.test(cont) || /^#{1,6}\s+/.test(cont) || FENCE_OPEN_RE.test(cont)) break;
+            if (!cont || /^Q\s*:/i.test(cont) || /^#{1,6}\s+/.test(cont) || FENCE_OPEN_RE.test(cont)) break;
             aParts.push(cont);
             rawBlock.push(lines[cursor]);
             cursor++;
@@ -120,7 +120,7 @@ export function parseInlineCards(markdown) {
           pushCard(qParts.join(" "), aParts.join(" "), "qa", startLine, rawBlock.join("\n"));
           break;
         }
-        if (/^(?:Q|P)\s*:/i.test(nextTrim)) break;
+        if (/^Q\s*:/i.test(nextTrim)) break;
         qParts.push(nextTrim);
         rawBlock.push(lines[cursor]);
         cursor++;
