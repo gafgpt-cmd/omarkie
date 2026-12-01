@@ -80,11 +80,11 @@ export function codePosition(
 }
 // Frontmatter reads as a row of property chips; the YAML shows only while the caret is in it. Unreadable YAML stays raw.
 function propertyChips(source: string) {
-  let values: Record<string, unknown>;
-  try { values = properties(source); } catch { return ""; }
   const shown = (value: unknown): string => Array.isArray(value) ? value.map(shown).join(", ") : value instanceof Date ? value.toISOString().slice(0, 10)
     : value !== null && typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
-  const chips = Object.entries(values).map(([key, value]) => `<span class="md-property"><b>${escapeHtml(key)}</b> ${escapeHtml(shown(value))}</span>`);
+  let chips: string[];
+  // Cyclic YAML aliases make shown() overflow; that frontmatter stays raw too.
+  try { chips = Object.entries(properties(source)).map(([key, value]) => `<span class="md-property"><b>${escapeHtml(key)}</b> ${escapeHtml(shown(value))}</span>`); } catch { return ""; }
   return chips.length ? `<div class="md-properties md-ui" contenteditable="false" role="group" aria-label="${escapeHtml(t("属性"))}">${chips.join("")}</div>` : "";
 }
 export const escapeHtml = (text: string) =>
