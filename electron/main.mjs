@@ -198,11 +198,17 @@ async function openPdf(file) {
   return null;
 }
 const handshakes = new Map();
-ipcMain.on("workspace:prepared", (event, id, value) => { if (event.sender !== window?.webContents) return; handshakes.get(id)?.(value); });
+const timedOutPrepares = new Set();
+ipcMain.on("workspace:prepared", (event, id, value) => {
+  if (event.sender !== window?.webContents) return;
+  const finish = handshakes.get(id);
+  if (finish) { finish(value); return; }
+  if (timedOutPrepares.delete(id) && value) void prepareOperation("release", {}).catch(() => {});
+});
 function prepareOperation(phase, change) {
   if (!window || window.isDestroyed()) return Promise.reject(new Error(t("文件操作已取消。")));
   return new Promise((resolve, reject) => {
-    const id = randomUUID(), timeout = setTimeout(() => { handshakes.delete(id); reject(new Error(t("文件操作等待超时。"))); }, 30000);
+    const id = randomUUID(), timeout = setTimeout(() => { handshakes.delete(id); if (phase === "prepare") timedOutPrepares.add(id); reject(new Error(t("文件操作等待超时。"))); }, 30000);
     handshakes.set(id, value => { clearTimeout(timeout); handshakes.delete(id); resolve(value); });
     try { window.webContents.send("workspace:operation", id, phase, change); }
     catch (error) { clearTimeout(timeout); handshakes.delete(id); reject(error); }
@@ -1355,6 +1361,7 @@ app
       });
       window.on("focus", () => { void glassRuntime.sync?.focus().catch(() => {}); });
       window.on("closed", () => {
+        timedOutPrepares.clear();
         stopSpeech();
         detachTutor(contents);
         window = null;

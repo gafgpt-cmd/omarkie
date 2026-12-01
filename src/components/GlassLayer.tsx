@@ -2069,12 +2069,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       : arrows.some(item => item.id === id) ? "arrow" : cards.some(item => item.id === id) ? "card"
       : images.some(item => item.id === id) ? "image" : clips.some(item => item.id === id) ? "clip"
       : extraPages.some(item => item.id === id) ? "extra-page" : cutouts.some(item => item.id === id) ? "cutout"
-      : voices.some(item => item.id === id) ? "voice" : compares.some(item => item.id === id) ? "compare"
-      : timelines.some(item => item.id === id) ? "timeline" : comments.some(item => item.id === id) ? "comment" : undefined;
+      : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment" : undefined;
     if (kind && lockedLayer(kind)) { setNotice("That layer is locked."); return; }
     forget(id);
     void send({ action: "delete", magnet: id });
-  }, [arrows, cards, clips, comments, compares, cutouts, extraPages, forget, images, magnets, send, stickers, timelines, voices]);
+  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, send, stickers, voices]);
 
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {
