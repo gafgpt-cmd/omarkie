@@ -152,6 +152,18 @@ try {
   await expect.poll(() => shown(page)).toEqual(all);
   await expect(fold(page, t)).toBeVisible();
 
+  // Squeezing away a unit with an open peek drops the peek so Esc leaves the mode directly.
+  await unit(page, 2).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".fold-peek")).toHaveCount(1);
+  await page.keyboard.press("m");
+  await expect(marks).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".fold-peek")).toHaveCount(0);
+  await expect(page.locator(".fold-grip")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(marks).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => shown(page)).toEqual(all);
+
   // Hits: / opens the mode with the editor's search; only passages with it stay, the hits highlighted on the page.
   await page.locator(".fold-document").focus();
   await page.keyboard.press("/");
@@ -188,6 +200,22 @@ try {
   await expect.poll(() => shown(page)).toEqual(all);
   await expect(seams(page)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("fold-hit"))).toBe(false);
+
+  // Corte blocks Shift+click range picks; Cómo creció disables Marks/Hits and /.
+  await page.keyboard.press("c");
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-cut", "true");
+  await unit(page, 1).click({ modifiers: ["Shift"] });
+  await expect(unit(page, 1)).not.toHaveAttribute("data-fold-picked", "");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".fold-view")).not.toHaveAttribute("data-cut", "true");
+  await page.keyboard.press("t");
+  await expect(marks).toBeDisabled();
+  await expect(hits).toBeDisabled();
+  await page.keyboard.press("/");
+  await expect(hits).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Escape");
+  await expect(hits).toBeEnabled();
+
   await closeFold(page);
   await expect(fold(page, t)).toHaveCount(0);
   assert.deepEqual(errors, []);

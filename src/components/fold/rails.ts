@@ -8,7 +8,7 @@ import type { SheetColour } from "../../../shared/reading-store.ts";
 import { resolveBox } from "../../glass/ink-model";
 import { t } from "../../i18n";
 import type { FoldMark } from "./fold-marks";
-import type { FoldEngine, FoldUnitView, Riders, WordUnit } from "./morph";
+import { showing, type FoldEngine, type FoldUnitView, type Riders, type WordUnit } from "./morph";
 import { STOPS, stopLabel, type Stop } from "./stops";
 
 /** Post-fold hints, from the strip's choice; quiet, and never applied by themselves. */
@@ -361,12 +361,12 @@ export class FoldRails implements Riders {
     const style = getComputedStyle(this.container), width = this.container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
     const key = `${mark.id}@${width}`, cached = this.sizes.get(key);
     if (cached) return cached;
-    const entry = this.ladder.byUnit[index], live = !unit.root.classList.contains("fold-off") && entry.stops[STOPS[this.stopAt(index)]] === entry.stops.full;
+    const entry = this.ladder.byUnit[index], live = showing(unit) && entry.stops[STOPS[this.stopAt(index)]] === entry.stops.full;
     let root = unit.root;
     if (!live) {
       root = unit.root.cloneNode(true) as HTMLElement;
       for (const extra of root.querySelectorAll(".fold-rail, .fold-rider, .fold-peek")) extra.remove();
-      root.classList.remove("fold-off");
+      root.classList.remove("fold-off", "fold-squeezed");
       root.classList.add("fold-near", "fold-measure");
       if (unit.kind === "raw") root.querySelectorAll<HTMLElement>(":scope > .fold-variant").forEach((variant, at) => { variant.hidden = at > 0; });
       else {

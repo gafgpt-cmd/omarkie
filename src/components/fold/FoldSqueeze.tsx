@@ -22,7 +22,7 @@ function hitRanges(root: HTMLElement, query: string) {
   const nodes: Text[] = [], starts: number[] = [];
   let text = "";
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: node => node.parentElement?.closest(".fold-off, .fold-rail, .fold-rider, .fold-peek") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    acceptNode: node => node.parentElement?.closest(".fold-off, .fold-rail, .fold-rider, .fold-peek, [hidden]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   });
   for (let node = walker.nextNode(); node; node = walker.nextNode()) { starts.push(text.length); nodes.push(node as Text); text += node.nodeValue ?? ""; }
   let at = 0;
@@ -38,7 +38,7 @@ function hitRanges(root: HTMLElement, query: string) {
 
 // Shrinking the page is Fold: a range collapse between two picked passages, and the Marks and Hits modes that keep
 // only marked passages or search hits. Each hidden run stands as one seam that says what it holds and opens on tap.
-export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, marks, off, searchQuery, notify }: {
+export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, marks, off, locked, searchQuery, notify, onSqueeze }: {
   engine: RefObject<FoldEngine | null>;
   scroller: RefObject<HTMLDivElement | null>;
   article: RefObject<HTMLElement | null>;
@@ -48,9 +48,11 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
   marks: readonly FoldMark[];
   // Too short to fold: nothing squeezes.
   off: boolean;
+  locked: boolean;
   // The editor's current search, the Hits mode's first query.
   searchQuery?(): string;
   notify(message: string): void;
+  onSqueeze?(): void;
 }) {
   const [held, setHeld] = useState<Held>(() => ({ ladder, squeeze: openSqueeze, pending: null }));
   // A new page keeps the mode and query; picked passages and folded ranges were its units.
@@ -106,6 +108,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
     applied.current = { view, key: runsKey };
     if (first && !runsKey) return;
     view.squeeze(hidden, seam);
+    onSqueeze?.();
     const target = focusAfter.current === null ? undefined : view.units.slice(focusAfter.current).find(showing);
     focusAfter.current = null;
     if (target) { target.root.focus({ preventScroll: true }); target.root.scrollIntoView({ block: "nearest" }); }
@@ -132,7 +135,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
   // R or Shift+click: the first passage waits; the second folds everything between them.
   function pick(unit: FoldUnitView) {
     const at = engine.current?.units.indexOf(unit) ?? -1;
-    if (at < 0 || off) return;
+    if (at < 0 || off || locked) return;
     if (pending === null) update(() => ({ pending: at }));
     else if (pending === at) update(() => ({ pending: null }));
     else close(pending, at);
@@ -140,10 +143,16 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
   // Pinch apart on a shown passage: only the hidden passages right beside it come back. False when none is hidden.
   function spread(unit: FoldUnitView) {
     const at = engine.current?.units.indexOf(unit) ?? -1;
-    if (at < 0 || openNeighbours(squeeze, at, hidden) === squeeze) return false;
+    if (at < 0 || off || locked || openNeighbours(squeeze, at, hidden) === squeeze) return false;
     focusAfter.current = at;
     update(state => ({ squeeze: openNeighbours(state.squeeze, at, hidden) }));
     return true;
+  }
+  function clear(exitMode: boolean) {
+    if (pending === null && (!exitMode || squeeze.mode === "all")) return;
+    const inside = exitMode && !!input.current?.contains(document.activeElement);
+    update(state => ({ pending: null, squeeze: exitMode && state.squeeze.mode !== "all" ? setMode(state.squeeze, "all") : state.squeeze }));
+    if (inside) article.current?.focus({ preventScroll: true });
   }
   function toggle(mode: Exclude<SqueezeMode, "all">) {
     if (off) return;
@@ -164,7 +173,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
   }
   function pinched({ a, b, ratio }: Pinch) {
     const view = engine.current;
-    if (!view || view.cutting) return;
+    if (!view || view.cutting || locked) return;
     if (ratio <= PINCH_IN) {
       const one = view.unitOf(a), two = view.unitOf(b);
       if (one && two && one !== two) close(view.units.indexOf(one), view.units.indexOf(two));
@@ -175,8 +184,8 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
       if (unit) spread(unit);
     }
   }
-  const latest = useRef({ pick, pinched });
-  latest.current = { pick, pinched };
+  const latest = useRef({ pick, pinched, locked });
+  latest.current = { pick, pinched, locked };
   // Touch: two fingers on two passages pinching in fold what lies between; spreading on a seam or a passage opens.
   useEffect(() => {
     const element = scroller.current;
@@ -184,7 +193,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
     let pinch: Pinch | null = null;
     const span = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
     const start = (event: TouchEvent) => {
-      if (event.touches.length !== 2) { pinch = null; return; }
+      if (latest.current.locked || event.touches.length !== 2) { pinch = null; return; }
       const [one, two] = [event.touches[0], event.touches[1]];
       pinch = { a: document.elementFromPoint(one.clientX, one.clientY), b: document.elementFromPoint(two.clientX, two.clientY), span: span(event.touches), ratio: 1 };
     };
@@ -201,7 +210,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
     };
     // Shift+click picks a passage, as R does; the press would otherwise extend the text selection.
     const press = (event: PointerEvent) => {
-      if (!event.shiftKey || event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest(".fold-peek, button, a")) return;
+      if (latest.current.locked || !event.shiftKey || event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest(".fold-peek, button, a")) return;
       const unit = engine.current?.unitOf(event.target as Element);
       if (!unit) return;
       event.preventDefault();
@@ -246,5 +255,5 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, index, m
       <span>{t("Hits")}</span><small aria-hidden="true">/</small>
     </button>
   </>;
-  return { mode: squeeze.mode, marked: marked.size > 0, row, buttons, pick, spread, toggle, escape };
+  return { mode: squeeze.mode, marked: marked.size > 0, row, buttons, pick, spread, toggle, escape, clear };
 }
