@@ -1,6 +1,7 @@
 // Exploded note: the page pulled apart into its parts (one column, reading order), Glass artefacts docked
 // beside the part they ride, by kind. The camera only ever rests framed on one thing (a part, an artefact,
 // a section or the whole note) at the zoom that thing reads best at; the world is bounded to the note.
+import { imageAttributes } from "../../../shared/document-syntax.mjs";
 
 export type PartKind = "heading" | "text" | "list" | "callout" | "code" | "table" | "image";
 export type ArtefactKind = "highlight" | "ink" | "card" | "note" | "question" | "clip" | "drawing" | "label";
@@ -50,7 +51,25 @@ export function sideFor(kind: ArtefactKind, mode: SideMode): Side {
 const sideModes: readonly SideMode[] = ["kind", "right", "left"];
 export const nextSideMode = (mode: SideMode) => sideModes[(sideModes.indexOf(mode) + 1) % sideModes.length];
 
-const imageOnly = /^\s*(!\[[^\]]*\]\([^)]*\)|!\[\[[^\]]*\]\])\s*$/u;
+const markdownImage = /^!\[(?:\\.|[^\\\]])*\]\([^)\n]*\)/u;
+const wikiEmbed = /^!\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]*)?\]\]/u;
+const imageExtension = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i;
+function isImageOnly(source: string): boolean {
+  const trimmed = source.trim();
+  const wiki = wikiEmbed.exec(trimmed);
+  let rest: string;
+  if (wiki) {
+    if (!imageExtension.test(wiki[1].trim().split("#")[0].trim())) return false;
+    rest = trimmed.slice(wiki[0].length);
+  } else {
+    const md = markdownImage.exec(trimmed);
+    if (!md) return false;
+    rest = trimmed.slice(md[0].length);
+  }
+  if (!rest) return true;
+  const attrs = imageAttributes(rest);
+  return attrs !== null && attrs.source.length === rest.length;
+}
 // A rendered block's kind from the editor node that holds it; undefined: not a part (blank, frontmatter, rule).
 export function partKind(kind: string, source: string): PartKind | undefined {
   if (!source.trim()) return undefined;
@@ -60,7 +79,7 @@ export function partKind(kind: string, source: string): PartKind | undefined {
     case "blockquote_open": return /^\s*>\s*\[!/u.test(source) ? "callout" : "text";
     case "fence": case "code_block": case "math_block": return "code";
     case "table_open": return "table";
-    case "paragraph_open": return imageOnly.test(source) ? "image" : "text";
+    case "paragraph_open": return isImageOnly(source) ? "image" : "text";
     case "html_block": case "html_preview": return "text";
     default: return undefined;
   }
@@ -157,9 +176,12 @@ export function clampViewport(viewport: Viewport, world: Rect, view: View): View
 // Pictures may shrink to fit; anything holding text never drops below the zoom it reads at.
 const pictures: ReadonlySet<ExplodeKind | "section" | "whole"> = new Set(["image", "drawing", "section", "whole"]);
 const pageShare = 0.85;
+function ruleFor(kind: ExplodeKind | "section" | "whole"): Rule {
+  return kind === "section" || kind === "whole" ? { mode: "fit", pad: 0.04, cap: explodeSizes.read } : explodeRules[kind];
+}
 function zoomFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): number {
   const { frame, read, maxZoom } = explodeSizes;
-  const rule = kind === "section" || kind === "whole" ? { mode: "fit", pad: 0.04, cap: read } as const : explodeRules[kind];
+  const rule = ruleFor(kind);
   const reading = Math.min(read, (view.w - frame * 2) / Math.max(1, rect.w));
   let zoom = rule.mode === "read" ? reading
     : rule.mode === "third" ? Math.min(maxZoom, view.w / 3 / Math.max(1, rect.w), view.h / 3 / Math.max(1, rect.h))
@@ -169,23 +191,27 @@ function zoomFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View
 }
 // A thing taller than the view at its zoom reads in pages down its length: world units past the first
 // screen, and the step between pages (a little overlap so no line is lost between them).
-function overflow(rect: Rect, zoom: number, view: View) {
-  const screen = Math.max(1, view.h - explodeSizes.frame * 2) / zoom;
-  return { over: rect.h - screen, stride: screen * pageShare };
+function overflow(rect: Rect, kind: ExplodeKind | "section" | "whole", zoom: number, view: View) {
+  if (pictures.has(kind)) return { over: 0, stride: 1, margin: explodeSizes.frame };
+  const rule = ruleFor(kind);
+  const margin = Math.min(explodeSizes.frame, rule.mode === "fit" ? view.h * rule.pad : rule.mode === "third" ? view.h / 3 : explodeSizes.frame);
+  const screen = Math.max(1, view.h - margin * 2) / zoom;
+  const over = rect.h - screen;
+  return { over: over > 1e-6 ? over : 0, stride: screen * pageShare, margin };
 }
 
 // How many snap stops a thing takes: 1, or one per page of a tall thing.
-export function pagesFor(rect: Rect, kind: ExplodeKind, view: View, world: Rect): number {
-  const { over, stride } = overflow(rect, zoomFor(rect, kind, view, world), view);
+export function pagesFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect): number {
+  const { over, stride } = overflow(rect, kind, zoomFor(rect, kind, view, world), view);
   return over > 0 ? 1 + Math.ceil(over / stride) : 1;
 }
 
 // The one resting viewport for a thing of `kind` at `rect`: its per-kind zoom, centred, clamped to the world.
 // A tall thing frames its top, then each later page, the last flush with its bottom.
 export function frameFor(rect: Rect, kind: ExplodeKind | "section" | "whole", view: View, world: Rect, page = 0): Viewport {
-  const zoom = zoomFor(rect, kind, view, world), { over, stride } = overflow(rect, zoom, view);
+  const zoom = zoomFor(rect, kind, view, world), { over, stride, margin } = overflow(rect, kind, zoom, view);
   const x = view.w / 2 - (rect.x + rect.w / 2) * zoom;
-  const y = over > 0 ? explodeSizes.frame - (rect.y + Math.min(page * stride, over)) * zoom : view.h / 2 - (rect.y + rect.h / 2) * zoom;
+  const y = over > 0 ? margin - (rect.y + Math.min(Math.max(0, page) * stride, over)) * zoom : view.h / 2 - (rect.y + rect.h / 2) * zoom;
   return clampViewport({ x, y, zoom }, world, view);
 }
 
@@ -218,11 +244,13 @@ export function stepFocus(layout: ExplodeLayout, focus: Focus, by: 1 | -1, view:
   const { order } = layout;
   const at = focus.level === "element" && focus.id ? order.indexOf(focus.id) : -1;
   if (at < 0) return enter(layout, focus.level === "section" ? focus.section ?? 0 : 0, by);
-  const element = elementOf(layout, order[at])!, page = focus.page ?? 0;
-  if (by > 0 && page + 1 < pagesFor(element, element.kind, view, layout.world)) return { level: "element", id: element.id, page: page + 1 };
+  const element = elementOf(layout, order[at])!;
+  const pages = pagesFor(element, element.kind, view, layout.world);
+  const page = Math.max(0, Math.min(focus.page ?? 0, pages - 1));
+  if (by > 0 && page + 1 < pages) return { level: "element", id: element.id, page: page + 1 };
   if (by < 0 && page > 0) return page > 1 ? { level: "element", id: element.id, page: page - 1 } : { level: "element", id: element.id };
   const next = Math.min(order.length - 1, Math.max(0, at + by));
-  if (next === at) return focus;
+  if (next === at) return page > 0 ? { level: "element", id: element.id, page } : { level: "element", id: element.id };
   const target = elementOf(layout, order[next])!, last = by < 0 ? pagesFor(target, target.kind, view, layout.world) - 1 : 0;
   return last > 0 ? { level: "element", id: target.id, page: last } : { level: "element", id: target.id };
 }

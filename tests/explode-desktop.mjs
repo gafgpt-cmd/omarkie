@@ -55,7 +55,7 @@ async function focusOn(page, id) {
   await landed(page);
 }
 
-const { app, page, errors, t } = await launch("en", { "ward.md": ward });
+const { app, page, errors, t } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) for context.\n` });
 try {
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
   await page.reload();
@@ -230,6 +230,18 @@ try {
   await page.keyboard.press("Shift+Tab");
   await expect(close).toBeFocused();
   await view(page).focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Home");
+  await landed(page);
+  const link = page.locator(".explode-part-body a").first();
+  await link.click();
+  await landed(page);
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
+  await link.click();
+  await expect(link).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(close).toBeFocused();
 

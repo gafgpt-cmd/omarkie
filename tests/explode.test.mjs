@@ -24,6 +24,17 @@ const inside = (box, size) => box.x >= -0.5 && box.y >= -0.5 && box.x + box.w <=
 test("block kinds come from the editor node", () => {
   assert.equal(partKind("heading_open", "# A"), "heading");
   assert.equal(partKind("paragraph_open", "![x](a.png)"), "image");
+  assert.equal(partKind("paragraph_open", "![label](assets/a.png){width=240 float=right}"), "image");
+  assert.equal(partKind("paragraph_open", "![a \\[b\\]](a.png){width=200}"), "image");
+  assert.equal(partKind("paragraph_open", "![[diagram.png]]"), "image");
+  assert.equal(partKind("paragraph_open", "![[diagram.webp#center|300]]{float=left}"), "image");
+  assert.equal(partKind("paragraph_open", "![[Note]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[Note#Section.png]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[file.base]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[lecture.m4a]]"), "text");
+  assert.equal(partKind("paragraph_open", "![[clip.mp4]]"), "text");
+  assert.equal(partKind("paragraph_open", "![x](a.png){not-an-attr}"), "text");
+  assert.equal(partKind("paragraph_open", "![x](a.png){width=200} extra"), "text");
   assert.equal(partKind("paragraph_open", "Text ![x](a.png) more"), "text");
   assert.equal(partKind("blockquote_open", "> [!warning] Red flag"), "callout");
   assert.equal(partKind("blockquote_open", "> quote"), "text");
@@ -127,6 +138,39 @@ test("a tall table keeps reading size instead of shrinking to fit", () => {
   const tall = layoutExplode([{ line: 1, kind: "table", source: "|a|" }], [], "kind", new Map([["p:1", { w: 680, h: 1200 }]]));
   assert.equal(frameFor(tall.parts[0], "table", view, tall.world).zoom, 1);
   assert.ok(pagesFor(tall.parts[0], "table", view, tall.world) > 1);
+});
+
+test("fitted kinds do not spuriously paginate on shorter panes, and resized page indices clamp", () => {
+  const short = { w: 1200, h: 500 };
+  const doc = layoutExplode(
+    [{ line: 1, kind: "image", source: "![x](a.png)" }, { line: 3, kind: "table", source: "|a|" }, { line: 5, kind: "text", source: "next" }],
+    [],
+    "kind",
+    new Map([["p:1", { w: 680, h: 500 }], ["p:3", { w: 680, h: 400 }], ["p:5", { w: 680, h: 1200 }]]),
+  );
+  const img = doc.parts[0], tbl = doc.parts[1], tail = doc.parts[2];
+  assert.equal(pagesFor(img, "image", short, doc.world), 1);
+  const imgBox = onScreen(frameFor(img, "image", short, doc.world), img);
+  assert.ok(inside(imgBox, short));
+  assert.ok(Math.abs(imgBox.y + imgBox.h / 2 - short.h / 2) < 1);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:1" }, 1, short), { level: "element", id: "p:3" });
+
+  assert.equal(pagesFor(tbl, "table", short, doc.world), 1);
+  const tblBox = onScreen(frameFor(tbl, "table", short, doc.world), tbl);
+  assert.ok(inside(tblBox, short));
+  assert.ok(Math.abs(tblBox.y + tblBox.h / 2 - short.h / 2) < 1);
+
+  const compact = { w: 1200, h: 350 };
+  const section = frameFocus(layout, { level: "section", section: 0 }, compact);
+  assert.ok(inside(onScreen(section.viewport, section.rect), compact));
+  const whole = frameFocus(layout, { level: "note" }, compact);
+  assert.ok(inside(onScreen(whole.viewport, whole.rect), compact));
+
+  assert.equal(pagesFor(tail, "text", view, doc.world), 2);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:5", page: 5 }, -1, view), { level: "element", id: "p:5" });
+  const taller = { w: 1200, h: 1400 };
+  assert.equal(pagesFor(tail, "text", taller, doc.world), 1);
+  assert.deepEqual(stepFocus(doc, { level: "element", id: "p:5", page: 5 }, -1, taller), { level: "element", id: "p:3" });
 });
 
 test("bounded world: zoom never below the whole note, view never past an edge", () => {

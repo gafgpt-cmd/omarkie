@@ -149,7 +149,9 @@ function Exploded({ parts, artefacts, documentId, start, onClose }: {
     if (event.key === "Tab") {
       const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button") ?? []];
       const first = buttons[0], last = buttons.at(-1);
-      const wrap = event.shiftKey ? (event.target === first || event.target === shell.current) && last : event.target === last && first;
+      const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
+      const inBar = !!current && buttons.includes(current);
+      const wrap = event.shiftKey ? (!inBar || current === first) && last : (!inBar || current === last) && first;
       if (wrap) { event.preventDefault(); wrap.focus(); }
       return;
     }
