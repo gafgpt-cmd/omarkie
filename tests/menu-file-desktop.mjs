@@ -134,7 +134,8 @@ await runMenuAudit(async () => {
     const header = await rich().locator(".md-frontmatter code").textContent();
     assert.match(header, /^---\n[\s\S]+\n---$/);
     await rich().locator('[data-kind="empty"]').last().click({ force: true });
-    await typeDocument(header, "New saved");
+    // The property chips above the YAML are part of the document text but never of the file.
+    await typeDocument(await rich().locator(".md-frontmatter-block").textContent(), "New saved");
     const untitled = path.join(data, `save-new-${route}.md`);
     await application.evaluate(({ dialog }, file) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: file }); }, untitled);
     await assert.rejects(stat(untitled), { code: "ENOENT" });
