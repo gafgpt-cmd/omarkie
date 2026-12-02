@@ -4,7 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "30 3 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -98,7 +104,6 @@ jobs:
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 30
     env:
-      NODE_OPTIONS: --max-old-space-size=1024
       SEMGREP_SEND_METRICS: "off"
       SEMGREP_ENABLE_VERSION_CHECK: "0"
     steps:
@@ -117,6 +122,8 @@ jobs:
           echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
       - name: Preserve static gate evidence
         shell: bash
+        env:
+          NODE_OPTIONS: --max-old-space-size=1024
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-security"
           npm run lint 2>&1 | tee "$RUNNER_TEMP/omarkie-security/checks.log"
@@ -129,17 +136,13 @@ jobs:
           retention-days: 7
 
   bench-core:
+    # Fast blocking PR gate: multi-core diff-scoped mutation on PRs, full incremental on main/nightly.
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
-    timeout-minutes: 180
+    timeout-minutes: 90
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       options: --shm-size=1g
-    strategy:
-      fail-fast: false
-      matrix:
-        gate: [coverage, mutation, regressions, flakes]
     env:
-      NODE_OPTIONS: --max-old-space-size=1024
       OMARKIE_VISUAL_CONTAINER: "1"
       OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       TZ: UTC
@@ -148,7 +151,97 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # The container runs as root over a runner-owned checkout; every git call below needs it trusted.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.13.1"
+          cache: npm
+      - run: npm ci
+      - name: Restore incremental mutation evidence
+        id: mutation-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
+          key: mutation-linux-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
+            mutation-linux-node26-
+      - name: Hand the checkout and bench scratch to pwuser
+        run: |
+          echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/omarkie-bench/mutation/core/cache"
+          chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+      - name: Run PR mutation gate
+        env:
+          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
+          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
+        run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
+      - name: Return the checkout and bench scratch to the runner
+        if: always() && env.WORKSPACE_OWNER != ''
+        run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+      - name: Save incremental mutation evidence
+        if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
+          key: mutation-linux-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-mutation
+          path: ${{ runner.temp }}/omarkie-bench/mutation/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  bench-deep:
+    # Deep multi-suite audit gates: run on main, nightly schedule, manual dispatch, or PR label `full-bench`.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-bench')
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 120
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
+      options: --shm-size=1g
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - gate: coverage
+            shard: ""
+            slug: ""
+          - gate: regressions
+            shard: "1/4"
+            slug: "-1-of-4"
+          - gate: regressions
+            shard: "2/4"
+            slug: "-2-of-4"
+          - gate: regressions
+            shard: "3/4"
+            slug: "-3-of-4"
+          - gate: regressions
+            shard: "4/4"
+            slug: "-4-of-4"
+          - gate: flakes
+            shard: "1/4"
+            slug: "-1-of-4"
+          - gate: flakes
+            shard: "2/4"
+            slug: "-2-of-4"
+          - gate: flakes
+            shard: "3/4"
+            slug: "-3-of-4"
+          - gate: flakes
+            shard: "4/4"
+            slug: "-4-of-4"
+    env:
+      OMARKIE_VISUAL_CONTAINER: "1"
+      OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -160,37 +253,28 @@ jobs:
         run: |
           epoch=$(git log -1 --format=%ct)
           echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
-      - name: Restore incremental mutation evidence
-        if: matrix.gate == 'mutation'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: |
-            mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
       - run: npm run build
       - name: Install the latest Pandoc, verified against its release digest
         run: bash scripts/install-pandoc.sh
         env:
           GH_TOKEN: ${{ github.token }}
-      # Root ignores read-only file modes, so the gate runs as the image's unprivileged pwuser.
       - name: Hand the checkout and bench scratch to pwuser
         run: |
           node -e "require('electron')"
           echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/omarkie-bench"
           chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
-      - name: Run the actual bench gate
+      - name: Run the deep bench gate
         env:
           GATE: ${{ matrix.gate }}
-          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
+          SHARD: ${{ matrix.shard }}
+          NODE_OPTIONS: --max-old-space-size=1024
         run: |
           as_pwuser() { setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser "$@"; }
           case "$GATE" in
             coverage) as_pwuser npm run test:coverage -- --artifacts "$RUNNER_TEMP/omarkie-bench/coverage" ;;
-            mutation) as_pwuser npm run test:mutation ;;
-            regressions) as_pwuser npm run test:regressions -- --scratch "$RUNNER_TEMP/omarkie-bench/regressions" ;;
-            flakes) as_pwuser npm run test:flakes -- --scratch "$RUNNER_TEMP/omarkie-bench/flakes" ;;
+            regressions) as_pwuser npm run test:regressions -- --shard "$SHARD" --scratch "$RUNNER_TEMP/omarkie-bench/regressions" ;;
+            flakes) as_pwuser npm run test:flakes -- --shard "$SHARD" --scratch "$RUNNER_TEMP/omarkie-bench/flakes" ;;
             *) echo "::error::Unknown bench gate: $GATE"; exit 1 ;;
           esac
       - name: Return the checkout and bench scratch to the runner
@@ -199,12 +283,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bench-${{ matrix.gate }}
+          name: bench-${{ matrix.gate }}${{ matrix.slug }}
           path: ${{ runner.temp }}/omarkie-bench/
           if-no-files-found: error
           retention-days: 7
 
+  detect-visual:
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.refs.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Detect approved references
+        id: refs
+        run: |
+          if [ -f tests/visual-baselines/capture.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::bench-visual skipped: no approved references (tests/visual-baselines/capture.json absent)"; fi
+
   bench-visual:
+    needs: [detect-visual]
+    if: needs.detect-visual.outputs.ready == 'true'
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 180
     container:
@@ -215,7 +315,6 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     env:
-      NODE_OPTIONS: --max-old-space-size=1024
       OMARKIE_VISUAL_CONTAINER: "1"
       OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       TZ: UTC
@@ -223,25 +322,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Detect approved references
-        id: refs
-        run: |
-          if [ -f tests/visual-baselines/capture.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "::notice::bench-visual skipped: no approved references (tests/visual-baselines/approval.json pending captain approval)"; fi
-      - if: steps.refs.outputs.ready == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "26.13.1"
           cache: npm
-      - if: steps.refs.outputs.ready == 'true'
-        run: npm ci
-      - if: steps.refs.outputs.ready == 'true'
-        name: Compare approved Electron references and audit every view
+      - run: npm ci
+      - name: Compare approved Electron references and audit every view
         env:
           SHARD: ${{ matrix.shard }}
+          NODE_OPTIONS: --max-old-space-size=1024
           OMARKIE_BENCH_DIR: ${{ runner.temp }}/omarkie-bench/visual
         run: npm run test:visual -- --shard="$SHARD/17"
       - uses: actions/upload-artifact@v4
-        if: always() && steps.refs.outputs.ready == 'true'
+        if: always()
         with:
           name: bench-visual-${{ matrix.shard }}
           path: ${{ runner.temp }}/omarkie-bench/visual/
@@ -250,7 +343,7 @@ jobs:
 
   checks:
     # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
-    needs: [checks-shard, bench-static, bench-core]
+    needs: [checks-shard, bench-static, bench-core, bench-deep]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
@@ -270,10 +363,13 @@ jobs:
         run: |
           node scripts/verify.mjs --summary test-results/verify
           if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
-          if [ "$BENCH_JOBS" != "success success" ]; then echo "::error::bench jobs: $BENCH_JOBS"; exit 1; fi
+          if [ "$BENCH_STATIC" != success ] || [ "$BENCH_CORE" != success ]; then echo "::error::bench jobs: static=$BENCH_STATIC core=$BENCH_CORE"; exit 1; fi
+          if [ "$BENCH_DEEP" != success ] && [ "$BENCH_DEEP" != skipped ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
         env:
           SHARD_JOBS: ${{ needs.checks-shard.result }}
-          BENCH_JOBS: ${{ needs.bench-static.result }} ${{ needs.bench-core.result }}
+          BENCH_STATIC: ${{ needs.bench-static.result }}
+          BENCH_CORE: ${{ needs.bench-core.result }}
+          BENCH_DEEP: ${{ needs.bench-deep.result }}
 
   chaos:
     # Daily-life chaos rows: unprivileged everywhere, plus the FUSE helper (no root at run time).

@@ -1,0 +1,40 @@
+name: CI base image
+
+on:
+  schedule:
+    - cron: "0 4 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/ci.Dockerfile
+      - scripts/install-pandoc.sh
+      - .github/workflows/ci-image.yml
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ci-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build and push CI base image
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/omarkie-ci
+          SHA_TAG: sha-${{ github.sha }}
+        run: |
+          IMAGE_LOWER=$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          docker build -f scripts/ci.Dockerfile -t "${IMAGE_LOWER}:latest" -t "${IMAGE_LOWER}:${SHA_TAG}" .
+          docker push "${IMAGE_LOWER}:latest"
+          docker push "${IMAGE_LOWER}:${SHA_TAG}"

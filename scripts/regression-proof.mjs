@@ -10,7 +10,7 @@ import { parseArgs, stripVTControlCharacters } from "node:util";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const self = fileURLToPath(import.meta.url);
 const manifestPath = path.join(root, "tests/regression-manifest.json");
-const usage = "node scripts/regression-proof.mjs [--list | --self-test] [--scratch <outside-checkout>] [--manifest <file>] [--case <id>]...";
+const usage = "node scripts/regression-proof.mjs [--list | --self-test] [--scratch <outside-checkout>] [--manifest <file>] [--shard <k>/<N>] [--case <id>]...";
 const environmentError = /ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_DLOPEN_FAILED|NODE_MODULE_VERSION|Cannot find (?:module|package)|SyntaxError:|hookFailed|before hook|after hook|(?:browserType|electron)\.launch:|Failed to launch|Missing X server|error while loading shared libraries|EACCES:|ENOSPC:|JavaScript heap out of memory|(?:spawn(?:Sync)?|execFile) [^\n]+ ENOENT|(?:npm|node|git): (?:not found|command not found)/;
 const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*)?|\.git|node_modules|\.?(?:secrets?|credentials?|private|vaults?)(?:\..*)?)$/i.test(part)
     && !/^vaults?\.[cm]?[jt]sx?$/i.test(part))
@@ -28,17 +28,44 @@ export function options(args, flakes = false) {
   if (args.length === 1 && args[0] === "-V") return { version: true };
   const { values } = parseArgs({ args, strict: true, allowPositionals: false, options: {
     help: { type: "boolean" }, version: { type: "boolean", short: "v" }, list: { type: "boolean" },
-    "self-test": { type: "boolean" }, scratch: { type: "string" }, manifest: { type: "string" }, case: { type: "string", multiple: true },
+    "self-test": { type: "boolean" }, scratch: { type: "string" }, manifest: { type: "string" }, shard: { type: "string" }, case: { type: "string", multiple: true },
   } });
   if (values.help || values.version) return values;
   if (flakes && values["self-test"]) throw new Error("--self-test belongs to regression-proof.mjs");
   if (values.scratch !== undefined && !values.scratch) throw new Error("--scratch needs a non-empty directory");
+  if (values.shard !== undefined) {
+    const match = /^(\d+)\/(\d+)$/.exec(values.shard);
+    if (!match) throw new Error("--shard must have the form <index>/<total>");
+    const index = Number(match[1]), total = Number(match[2]);
+    if (total < 1 || index < 1 || index > total) throw new Error(`--shard ${values.shard} is out of range`);
+  }
   if (values.list && values.scratch) throw new Error("--list and --scratch are mutually exclusive");
   if (!values.list && !values.scratch) values.scratch = process.env.OMARKIE_REGRESSION_SCRATCH || tmpdir();
   return values;
 }
 
-export async function inventory(file = manifestPath, ids, includeControls = false) {
+export function shardCases(cases, spec) {
+  if (!spec) return cases;
+  const [, rawIndex, rawTotal] = /^(\d+)\/(\d+)$/.exec(spec);
+  const index = Number(rawIndex), total = Number(rawTotal);
+  const byFile = new Map();
+  for (const entry of cases) {
+    const group = byFile.get(entry.file) ?? [];
+    group.push(entry);
+    byFile.set(entry.file, group);
+  }
+  const buckets = Array.from({ length: total }, () => ({ count: 0, cases: [] }));
+  const groups = [...byFile.values()].sort((a, b) => b.length - a.length || a[0].file.localeCompare(b[0].file));
+  for (const group of groups) {
+    buckets.sort((a, b) => a.count - b.count);
+    buckets[0].cases.push(...group);
+    buckets[0].count += group.length;
+  }
+  const order = new Map(cases.map((entry, position) => [entry.id, position]));
+  return buckets[index - 1].cases.sort((a, b) => order.get(a.id) - order.get(b.id));
+}
+
+export async function inventory(file = manifestPath, ids, includeControls = false, shard) {
   const manifest = JSON.parse(await readFile(file, "utf8"));
   assert.equal(manifest.version, 1, "unsupported regression manifest version");
   assert.ok(Array.isArray(manifest.cases) && manifest.cases.length, "manifest needs real regression cases");
@@ -106,7 +133,8 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
     assert.ok(fix.commit === null || /^[a-f0-9]{40}$/.test(fix.commit), `${id}: commit must be SHA or null for working changes`);
   }
   for (const id of ids ?? []) assert.ok(seen.has(id), `unknown regression case ${id}`);
-  return { ...manifest, cases: ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases };
+  const selected = ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases;
+  return { ...manifest, cases: shardCases(selected, shard) };
 }
 
 async function command(executable, args, cwd, directory, label, env = {}) {
@@ -529,10 +557,10 @@ async function main() {
   if (config.version) { console.log("1.0.0"); return; }
   if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
   if (config["self-test"]) { await selfTest(config.scratch); return; }
-  const manifest = await inventory(config.manifest, config.case);
+  const manifest = await inventory(config.manifest, config.case, false, config.shard);
   if (config.list) { list(manifest); return; }
   const { directory, snapshots, snapshot } = await prepare(manifest, config.scratch, true);
-  const report = { kind: "fail-first", snapshot, cases: [] };
+  const report = { kind: "fail-first", snapshot, shard: config.shard ?? null, cases: [] };
   const batches = new Map();
   for (const entry of manifest.cases) {
     const parent = manifest.fixes[entry.fix].parent;
@@ -541,8 +569,13 @@ async function main() {
     report.cases.push({ id: entry.id, test: entry.name, file: entry.file, parent, before, fixed, ok: before.ok && fixed.ok });
     await save(directory, report);
   }
-  console.log(`result: ${report.cases.every(entry => entry.ok) ? "pass" : "fail"}\ncases: ${report.cases.length}\nevidence: ${JSON.stringify(path.join(directory, "results.json"))}`);
-  if (report.cases.some(entry => !entry.ok)) process.exitCode = 1;
+  const failed = report.cases.filter(entry => !entry.ok);
+  console.log(`result: ${failed.length === 0 ? "pass" : "fail"}\ncases: ${report.cases.length}\nfailed: ${failed.length}\nevidence: ${JSON.stringify(path.join(directory, "results.json"))}`);
+  for (const entry of failed) {
+    const detail = [!entry.fixed.ok && `fixed(${entry.fixed.reason})`, !entry.before.ok && `parent(${entry.before.reason})`].filter(Boolean).join(", ");
+    console.log(`FAIL ${entry.id} [${entry.file}]: ${entry.test} -> ${detail}`);
+  }
+  if (failed.length) process.exitCode = 1;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === self) await main().catch(error => {

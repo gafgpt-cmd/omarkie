@@ -88,6 +88,15 @@ function summarize(report, manifest, expectedModules) {
   return { modules, survivors, unreviewed, stale, pending: modules.reduce((total, module) => total + module.counts.Pending, 0) };
 }
 
+function changedModules(modules, baseRef) {
+  const verify = spawnSync("git", ["rev-parse", "--verify", "--quiet", baseRef], { cwd: root, encoding: "utf8" });
+  if (verify.status !== 0) return null;
+  const diff = spawnSync("git", ["diff", "--name-only", `${baseRef}...HEAD`], { cwd: root, encoding: "utf8" });
+  if (diff.status !== 0) return null;
+  const touched = new Set(diff.stdout.split(/\r?\n/).map(line => line.trim()).filter(Boolean));
+  return modules.filter(file => touched.has(file));
+}
+
 function selfTest() {
   const location = { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } };
   const report = { files: { "shared/probe.mjs": { source: "x", mutants: statusNames.map((status, id) => ({ id: String(id), status, mutatorName: "BooleanLiteral", replacement: "false", location })) } } };
@@ -126,7 +135,7 @@ function selfTest() {
   assert.throws(() => outsideCheckout(root));
   assert.throws(() => outsideCheckout(path.join(root, "reports")));
   assert.throws(() => outsideCheckout(path.dirname(root)));
-  assert.equal(config.concurrency, 1);
+  assert.ok(Number.isInteger(config.concurrency) && config.concurrency >= 1 && config.concurrency <= 4);
   assert.equal(config.coverageAnalysis, "perTest");
   assert.equal(config.cleanTempDir, false);
   assert.deepEqual(config.reporters, ["clear-text", "json"]);
@@ -135,17 +144,30 @@ function selfTest() {
 
 function main() {
   const args = process.argv.slice(2);
-  assert(args.length <= 1 && [undefined, "--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(args[0]), "Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help]");
-  if (args[0] === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results; full mode reruns all mutants; micro mode exercises study-sections only.");
+  let mode = undefined;
+  let baseRef = process.env.OM_MUTATION_BASE || "";
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--changed") {
+      baseRef = args[++i] ?? "";
+      assert(baseRef, "--changed requires a git base ref");
+    } else if (["--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(arg)) {
+      assert(!mode, "Only one mode flag may be passed");
+      mode = arg;
+    } else {
+      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help] [--changed <base-ref>]`);
+    }
+  }
+  if (mode === "--help") {
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); full mode reruns all mutants; micro mode exercises study-sections only.");
     return;
   }
-  if (args[0] === "--self-test") return selfTest();
-  const micro = args[0] === "--micro";
-  const full = args[0] === "--full" || micro;
+  if (mode === "--self-test") return selfTest();
+  const micro = mode === "--micro";
+  const full = mode === "--full" || micro;
   const scope = micro ? ["shared/study-sections.mjs"] : config.mutate;
   const tests = micro ? ["tests/study-sections.test.mjs"] : config.tap.testFiles;
-  const modules = selectedFiles(scope);
+  let modules = selectedFiles(scope);
   const testPaths = selectedFiles(tests);
   assert(modules.length && testPaths.length, "Mutation scope and native tests must be nonempty");
   validateExemptions(json(manifestPath));
@@ -154,28 +176,44 @@ function main() {
     assert.equal(metadata.version, "10.1.1", `${name} must be pinned to 10.1.1`);
     return `${name}@${metadata.version}`;
   });
+  let diffScoped = false;
+  if (!full && baseRef) {
+    const narrowed = changedModules(modules, baseRef);
+    if (narrowed !== null) {
+      modules = narrowed;
+      diffScoped = true;
+    }
+  }
+  const activeScope = diffScoped ? modules : scope;
   // Stryker diffs mutated modules and native tests; fingerprint everything it cannot diff.
   const inputs = incrementalInputs(selectedFiles(["package*.json", "*config*", "scripts/**", "shared/**", "src/**", "electron/**", "tests/**", "docs/mutation-exemptions.json", "!tests/visual-baselines/**"]), modules, testPaths)
     .filter(file => statSync(path.join(root, file)).isFile());
-  const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, scope, tests, "zh", "UTC", heapMB]);
+  const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, activeScope, tests, "zh", "UTC", heapMB]);
   const output = path.join(artifacts, micro ? "micro" : "core");
   const cache = path.join(output, "cache", key, "incremental.json");
-  const plan = { mode: micro ? "micro" : full ? "full" : "pr", key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
-  if (args[0] === "--check") {
+  const plan = { mode: micro ? "micro" : full ? "full" : "pr", diffScoped, baseRef: diffScoped ? baseRef : null, concurrency: config.concurrency, key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
+  if (mode === "--check") {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
   mkdirSync(output, { recursive: true });
   outsideCheckout(realpathSync(output));
+  writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
+  if (diffScoped && modules.length === 0) {
+    writeFileSync(path.join(output, "mutation.json"), JSON.stringify({ schemaVersion: "1", thresholds: { high: 80, low: 60 }, files: {} }, null, 2) + "\n");
+    writeFileSync(path.join(output, "module-scores.json"), "[]\n");
+    writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: [], unreviewed: [], stale: [], pending: 0 }, null, 2) + "\n");
+    console.log(`Mutation --pr: 0 mutated modules changed since ${baseRef}; skipping Stryker.`);
+    return;
+  }
   const temporary = path.join(output, "tmp");
   mkdirSync(temporary, { recursive: true });
-  writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
   const cli = path.join(path.dirname(require.resolve("@stryker-mutator/core/package.json")), "bin/stryker.js");
   const runConfig = path.join(output, "stryker.config.json");
   writeFileSync(runConfig, JSON.stringify({
     ...config,
     $schema: path.join(root, "node_modules/@stryker-mutator/core/schema/stryker-schema.json"),
-    mutate: scope,
+    mutate: activeScope,
     tap: { ...config.tap, testFiles: tests },
     force: full,
     incrementalFile: cache,

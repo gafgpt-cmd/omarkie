@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { tmpdir } from "node:os";
+import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,6 +37,8 @@ export const artifacts = outsideCheckout(process.env.OM_MUTATION_ARTIFACT_DIR ||
 // The Stryker parent holds every mutated file; 256 MB ran out on an 89-file PR scan.
 export const heapMB = 2048;
 
+export const concurrency = Math.max(1, Math.min(4, Number(process.env.OM_MUTATION_CONCURRENCY) || Math.max(1, availableParallelism() - 1)));
+
 export default {
   $schema: "../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   mutate,
@@ -48,7 +50,7 @@ export default {
     forceBail: true,
   },
   coverageAnalysis: "perTest",
-  concurrency: 1,
+  concurrency,
   testRunnerNodeArgs: ["--max-old-space-size=256"],
   cleanTempDir: false,
   tempDirName: path.join(artifacts, "sandboxes"),

@@ -20,7 +20,6 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       options: --shm-size=1g
     env:
-      NODE_OPTIONS: --max-old-space-size=768
       TZ: UTC
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -38,6 +37,7 @@ jobs:
           chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-mutation"
       - name: Run every core mutant without incremental reuse
         env:
+          NODE_OPTIONS: --max-old-space-size=768
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-mutation
         run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation:full
       - name: Return the checkout and mutation scratch to the runner
