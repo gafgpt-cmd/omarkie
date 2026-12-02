@@ -152,16 +152,19 @@ const lecturePlayer = (page, t) => fold(page, t).getByRole("button", { name: t("
   .or(fold(page, t).getByRole("button", { name: t("Pause lecture") }));
 async function stableLectureStops(page, t) {
   const slider = page.getByRole("slider", { name: t("Fold level"), exact: true });
-  const centres = () => slider.locator(".fold-stop").evaluateAll(stops => stops.map(stop => {
+  const visibleStops = slider.locator(".fold-stop:not([data-merged])");
+  const centres = () => visibleStops.evaluateAll(stops => stops.map(stop => {
     const box = stop.getBoundingClientRect();
     return box.left + box.width / 2;
   }));
-  await slider.press("1");
+  await slider.press("Home");
   await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
   await settle(page);
   const full = await centres();
-  for (const [key, level] of [["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]]) {
-    await slider.press(key);
+  const levels = await visibleStops.evaluateAll(stops => stops.map(s => s.dataset.stop)
+    .filter(s => s && s !== "full" && s !== "estudio"));
+  for (const level of levels) {
+    await slider.press("ArrowRight");
     await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", level);
     await settle(page);
     await expect(lecturePlayer(page, t)).toBeVisible();

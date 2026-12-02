@@ -16,21 +16,32 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" } } });
 
 function shardNeeds(steps) {
-  const files = new Set();
+  const queue = [], seen = new Set();
   for (const command of steps) {
     for (const token of command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []) {
-      for (const matched of globSync(token, { cwd: root })) files.add(matched);
+      for (const matched of globSync(token, { cwd: root })) {
+        const absolute = path.resolve(root, matched);
+        if (!seen.has(absolute)) { seen.add(absolute); queue.push(absolute); }
+      }
     }
   }
-  let chromium = false, libreoffice = false, pandoc = false, poppler = false;
-  for (const file of files) {
-    const source = readFileSync(path.join(root, file), "utf8");
+  let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
+  while (queue.length) {
+    const file = queue.pop();
+    const source = readFileSync(file, "utf8");
     if (/\bchromium\.launch\b/.test(source)) chromium = true;
+    if (/\brecordVideo\b/.test(source)) ffmpeg = true;
     if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
     if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
     if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
+    for (const match of source.matchAll(/\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]/g)) {
+      const resolved = path.resolve(path.dirname(file), match[1]);
+      if (resolved.startsWith(root) && existsSync(resolved) && !seen.has(resolved)) {
+        seen.add(resolved); queue.push(resolved);
+      }
+    }
   }
-  return { chromium, libreoffice, pandoc, poppler };
+  return { chromium, ffmpeg, libreoffice, pandoc, poppler };
 }
 
 function run(command) {

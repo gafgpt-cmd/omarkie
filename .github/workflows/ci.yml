@@ -71,12 +71,17 @@ jobs:
           if [ "${NEEDS_CHROMIUM}" = "true" ]; then
             npx playwright install --with-deps chromium
             echo "Playwright Chromium and OS packages: ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${NEEDS_FFMPEG}" = "true" ]; then
+            npx playwright install-deps chromium
+            npx playwright install ffmpeg
+            echo "Playwright OS packages and ffmpeg (Chromium skipped): ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
           else
             npx playwright install-deps chromium
             echo "Playwright OS packages only (Chromium skipped): ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
           fi
         env:
           NEEDS_CHROMIUM: ${{ steps.needs.outputs.chromium }}
+          NEEDS_FFMPEG: ${{ steps.needs.outputs.ffmpeg }}
       # Every shard's desktop suites load dist/; one shard still runs the build steps as its verify slice.
       - run: npm run build
       - name: Install desktop verification dependencies
@@ -158,6 +163,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-security"
           npm run lint 2>&1 | tee "$RUNNER_TEMP/omarkie-security/checks.log"
+      - name: Verify mutation harness and exemption manifest
+        run: node scripts/mutation.mjs --self-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -167,13 +174,14 @@ jobs:
           retention-days: 7
 
   bench-core:
-    # Fast blocking PR gate: 4-way sharded multi-core diff-scoped mutation on PRs, sharded full incremental on main/nightly.
+    # 8-way sharded Stryker mutation audit: runs on main, nightly, manual dispatch, or PR label `full-bench` (self-test runs on every PR in bench-static).
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-bench')
     runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       options: --shm-size=1g
@@ -198,8 +206,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
+            mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-
@@ -212,7 +221,7 @@ jobs:
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
           OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
-          OM_MUTATION_SHARD: ${{ matrix.part }}/4
+          OM_MUTATION_SHARD: ${{ matrix.part }}/8
         run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
       - name: Return the checkout and bench scratch to the runner
         if: always() && env.WORKSPACE_OWNER != ''
@@ -222,11 +231,11 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bench-mutation-${{ matrix.part }}-of-4
+          name: bench-mutation-${{ matrix.part }}-of-8
           path: |
             ${{ runner.temp }}/omarkie-bench/mutation/
             !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
@@ -406,7 +415,8 @@ jobs:
         run: |
           node scripts/verify.mjs --summary test-results/verify
           if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
-          if [ "$BENCH_STATIC" != success ] || [ "$BENCH_CORE" != success ]; then echo "::error::bench jobs: static=$BENCH_STATIC core=$BENCH_CORE"; exit 1; fi
+          if [ "$BENCH_STATIC" != success ]; then echo "::error::bench-static job: $BENCH_STATIC"; exit 1; fi
+          if [ "$BENCH_CORE" != success ] && [ "$BENCH_CORE" != skipped ]; then echo "::error::bench-core jobs: $BENCH_CORE"; exit 1; fi
           if [ "$BENCH_DEEP" != success ] && [ "$BENCH_DEEP" != skipped ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
         env:
           SHARD_JOBS: ${{ needs.checks-shard.result }}
