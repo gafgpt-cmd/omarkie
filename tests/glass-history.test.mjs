@@ -7,6 +7,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 import { exportGlassNote } from "../electron/glass-export.mjs";
 import { replayMerges } from "../shared/glass-merge.mjs";
 import { writeGlass } from "../electron/glass-state.mjs";
+import { HISTORY_DEPTH } from "../electron/glass-history.mjs";
 
 const anchor = { version: 2, landmarks: [{ kind: "block", block: "A paragraph.", headings: ["Note"] }] };
 const sticky = { kind: "sticky", text: "Remember", anchor };
@@ -226,4 +227,15 @@ test("history follows a note and its canonical journal after real filesystem ren
   await assert.rejects(stat(path.join(root, "note.md")), error => error.code === "ENOENT");
   await assert.rejects(stat(oldJournal), error => error.code === "ENOENT");
   assert.match(await readFile(newJournal, "utf8"), /"op":"merge-undo"/);
+});
+
+test("a long board session keeps a bounded undo stack and the newest save still undoes", async t => {
+  const { request } = await vault(t);
+  await request("board", { mode: "add", magnet: "board", anchor });
+  const initial = await request("board", { mode: "load", magnet: "board" });
+  const scene = x => ({ ...initial.scene, elements: [{ id: "shape", type: "rectangle", x, y: 5 }] });
+  for (let x = 0; x <= HISTORY_DEPTH + 5; x++) await request("board", { mode: "save", magnet: "board", scene: scene(x) });
+  assert.equal((await request("history")).undoDepth, HISTORY_DEPTH);
+  await request("undo");
+  assert.deepEqual((await request("board", { mode: "load", magnet: "board" })).scene, scene(HISTORY_DEPTH + 4));
 });

@@ -623,6 +623,7 @@
   inset: 0 0 var(--fold-bar-clear, 0px);
   z-index: 1;
   overflow: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   background: var(--paper);
   container-type: inline-size;

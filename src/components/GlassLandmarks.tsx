@@ -181,7 +181,7 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
   }
   return <>
     {overlays.size > 0 && <LearningOverlays root={root} nodes={nodes} groups={[...overlays.values()]} />}
-    {tray.length > 0 && <aside className="glass-landmark-tray" data-glass-tray aria-label={t("Check placement")}>
+    {tray.length > 0 && <aside className="glass-landmark-tray" aria-label={t("Check placement")}>
       <header><h2>{t("Check placement")}</h2><span>{tray.length}</span></header>
       <ul>{tray.map(item => <li key={item.id} data-glass-tray-item={item.id}>
         <p title={item.context}>{item.context || item.label}</p>

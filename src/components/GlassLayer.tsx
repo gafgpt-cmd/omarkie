@@ -477,6 +477,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [selected, setSelected] = useState<string>();
   const [selectedArrow, setSelectedArrow] = useState<string>();
   const [grid, setGrid] = useState<GlassGrid>(readGlassGrid);
+  const nudged = (at: { x: number; y: number }, dx: number, dy: number) => {
+    const move = (value: number, delta: number) => grid.on ? (Math.round(value / grid.size) + Math.sign(delta)) * grid.size : value + delta;
+    return { x: move(at.x, rtlNow() ? -dx : dx), y: move(at.y, dy) };
+  };
   const [magic, setMagic] = useState(readGlassMagic);
   const magicRef = useRef(magic);
   magicRef.current = magic;
@@ -3500,8 +3504,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         onColor={color => { setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, color } : item)); void send({ action: "set", magnet: stickie.id, fields: { color } }); }}
         onNudge={(dx, dy) => {
           if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
-          const step = grid.on ? grid.size : 1;
-          const x = Math.round((stickie.x + dx) / step) * step, y = Math.round((stickie.y + dy) / step) * step;
+          const { x, y } = nudged(stickie, dx, dy);
           setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, x, y } : item));
           void send({ action: "set", magnet: stickie.id, fields: { x, y } });
         }}
@@ -3557,8 +3560,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         onSelect={() => { setSelected(sticker.id); setSelectedArrow(undefined); }}
         onRotate={rotate => { setStickers(current => current.map(item => item.id === sticker.id ? { ...item, rotate } : item)); void send({ action: "set", magnet: sticker.id, fields: { rotate } }); }}
         onNudge={(dx, dy) => {
-          const step = grid.on ? grid.size : 1;
-          const x = Math.round((sticker.x + dx) / step) * step, y = Math.round((sticker.y + dy) / step) * step;
+          const { x, y } = nudged(sticker, dx, dy);
           setStickers(current => current.map(item => item.id === sticker.id ? { ...item, x, y } : item));
           void send({ action: "set", magnet: sticker.id, fields: { x, y } });
         }}

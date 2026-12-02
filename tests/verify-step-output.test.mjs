@@ -66,14 +66,20 @@ test("a step whose last line has no newline still gets its first error noted", t
   assert.deepEqual(result.failed[0].notes, ["FAIL: no trailing newline"]);
 });
 
-test("a successful step over its recorded duration fails before elapsed time rounds to zero", t => {
-  const { run, result } = verifyStep(t, "process.stdout.write('completed');", 0.000001);
+test("a successful step over its recorded duration plus rounding slack fails the performance budget", t => {
+  const { run, result } = verifyStep(t, `await (${later})(900); process.stdout.write('completed');`, 0.000001);
   assert.equal(run.status, 1);
   assert.match(run.stdout, /completed/);
   assert.equal(result.failed[0].kind, "performance");
   assert.equal(result.failed[0].code, 0);
-  assert.equal(result.failed[0].budgetSeconds, 0.000001 * 1.25);
+  assert.equal(result.failed[0].budgetSeconds, (0.000001 + 0.5) * 1.25);
   assert.ok(result.failed[0].elapsedSeconds > result.failed[0].budgetSeconds);
   assert.equal(result.seconds[result.failed[0].command], result.failed[0].elapsedSeconds);
   assert.match(run.stderr, /VERIFY FAIL/);
+});
+
+test("a step recorded as a whole second passes when it runs at its real sub-second-longer speed", t => {
+  const { run, result } = verifyStep(t, `await (${later})(1400); process.stdout.write('completed');`, 1);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
 });

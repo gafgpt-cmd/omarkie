@@ -145,7 +145,8 @@ function Markdown({ text, study }: { text: string; study?: boolean }) {
   return <div className={`canvas-markdown nowheel${study ? " canvas-study-body" : ""}`} tabIndex={0}
     aria-label={study ? t("Estudio") : undefined} role={study ? "region" : undefined}
     onKeyDown={event => {
-      if (/^(Arrow|Page|Home$|End$)/.test(event.key)) event.stopPropagation();
+      const body = event.currentTarget;
+      if (/^(Arrow|Page|Home$|End$)/.test(event.key) && (study || body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) event.stopPropagation();
     }} onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

@@ -52,6 +52,7 @@ import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
 import { readingClipId, readingSourcePosition } from "../shared/incremental-reading.mjs";
+import { citationRange } from "../shared/tutor-citations.mjs";
 import { anchorFrom } from "./glass/glass-state";
 import type { LiveTutor } from "./components/tutor-live";
 import { READ_DWELL, markRead } from "./components/fold/personal";
@@ -298,19 +299,22 @@ export default function App() {
   }
   const sharedSupported = !!window.desktop?.sharedGlassState;
   const [sharedOn, setSharedOn] = useState(false);
+  const sharedOnRef = useRef(false), sharedSeq = useRef(0);
+  const settleShared = (shared: boolean) => { sharedOnRef.current = shared; setSharedOn(shared); };
   useEffect(() => {
+    sharedSeq.current += 1;
     if (!sharedSupported) return;
     let current = true;
-    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) setSharedOn(value.shared === true); }).catch(() => {});
+    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) settleShared(value.shared === true); }).catch(() => {});
     return () => { current = false; };
   }, [sharedSupported, session.folder]);
   function toggleSharedGlass() {
     if (!sharedSupported) return;
-    const shared = !sharedOn;
-    setSharedOn(shared);
+    const shared = !sharedOnRef.current, seq = ++sharedSeq.current;
+    settleShared(shared);
     void host.sharedGlassState!({ action: "write", shared })
-      .then(value => setSharedOn(value.shared === true))
-      .catch((error: Error) => { setSharedOn(!shared); session.setMessage(error.message); });
+      .then(value => { if (seq === sharedSeq.current) settleShared(value.shared === true); })
+      .catch((error: Error) => { if (seq === sharedSeq.current) { settleShared(!shared); session.setMessage(error.message); } });
   }
   const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
   const readingVisible = learningEnabled && !!active && !focus && painted;
@@ -449,30 +453,36 @@ export default function App() {
     window.addEventListener("keydown", back);
     return () => window.removeEventListener("keydown", back);
   }, [foldReturn]);
-  async function openStudySource(card: SrsCard) {
-    const folder = session.folder;
-    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === card.note);
-    const current = vaultRelative(folder, active?.path) === card.note ? active : null;
+  type SourceBlock = { from: number; to: number; line: number };
+  // Opens a vault note and selects the block `locate` finds in it; false when the block is gone.
+  async function revealSource(note: string, locate: (record: DocumentRecord) => Promise<SourceBlock | null | undefined> | SourceBlock | null | undefined) {
+    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === note);
+    const current = vaultRelative(session.folder, active?.path) === note ? active : null;
     const record = current || (file && await session.openToken(file.token));
     if (!record) throw new Error(t("Linked note is not in this folder."));
-    const clip = readingClipId(card.source);
-    let target: { from: number; to: number; line: number } | undefined;
-    if (clip) {
-      const reply = await window.desktop?.glass?.({ action: "show", note: card.note, magnet: clip });
-      const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
-      if (fields?.kind === "clip" && typeof fields.text === "string") {
-        const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
-        const text = record.content.replace(/\r\n?/gu, "\n"), quote = fields.text;
-        const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
-        if (from !== null) target = { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
-      }
-    } else target = estudioSource(record.content, card.source);
-    if (!target) throw new Error(t("Source changed"));
+    const target = await locate(record);
+    if (!target) return false;
     const range = { from: target.from, to: target.to };
     if (foldVisible && current) foldReveal.current = { id: record.id, line: target.line, y: 0, range };
     else jumpTo(record.id, target.line, range);
     if (foldVisible) setFoldId(null);
     if (cleanVisible) closeClean();
+    return true;
+  }
+  async function locateStudySource(note: string, content: string, source: string) {
+    const clip = readingClipId(source);
+    if (!clip) return estudioSource(content, source);
+    const reply = await window.desktop?.glass?.({ action: "show", note, magnet: clip });
+    const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
+    if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
+    const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
+    const text = content.replace(/\r\n?/gu, "\n"), quote = fields.text;
+    const from = readingSourcePosition(text, quote, position?.value.char ?? -1);
+    return from === null ? undefined : { from, to: from + quote.length, line: 1 + (text.slice(0, from).match(/\n/gu)?.length ?? 0) };
+  }
+  async function openStudySource(card: SrsCard) {
+    const found = await revealSource(card.note, record => locateStudySource(card.note, record.content, card.source));
+    if (!found) throw new Error(t("Source changed"));
   }
   async function openCourseSource(file: FileEntry, line: number, source?: string) {
     const vault = course?.vault;
@@ -505,7 +515,8 @@ export default function App() {
       if (!target) throw new Error(t("Source changed"));
       line = target.line;
     } else if (source) {
-      const target = estudioSource(record.content, source);
+      const target = await locateStudySource(note, record.content, source);
+      if (stale()) throw new Error(t("Linked note is not in this folder."));
       if (!target && exact) throw new Error(t("Source changed"));
       if (target) { line = target.line; range = { from: target.from, to: target.to }; }
     } else if (evidence?.length) {
@@ -546,10 +557,10 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  function openCanvas(clips?: CanvasNode[], last = false) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, at: Date.now() });
+    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number) {
     setCanvasRequest(null);
@@ -856,6 +867,7 @@ export default function App() {
     document.title = active ? `${active.name} — Omarkie` : "Omarkie";
   }, [active?.name]);
   useEffect(() => {
+    if (document.activeElement?.closest('.menu-bar, .more-menu, [role="dialog"]') || document.querySelector('.menu-bar-panel, .more-menu, [role="dialog"]')) return;
     editor()?.focus();
   }, [session.activeId]);
   commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop }) => {
@@ -908,7 +920,6 @@ export default function App() {
     else if (action === "shared-glass") toggleSharedGlass();
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
-    else if (action === "sync") setSyncOpen(true);
     else if (action === "canvas-boards") openCanvas();
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
@@ -1012,8 +1023,16 @@ export default function App() {
         setAbout(false);
       }
       const action = commandForKey(event);
-      const printable = action ? commandsByAction.get(action)?.key : undefined;
+      const commandDef = action ? commandsByAction.get(action) : undefined;
+      const printable = commandDef?.key;
       if (printable && /^[A-Za-z]$/.test(printable) && event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+      if (action && document.querySelector(".fold-view, .explode-view") && (
+        commandDef?.context === "rich" || commandDef?.context === "table" ||
+        ["redo", "select-word", "delete-word", "select-line", "select-scope", "jump-selection",
+          "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action) ||
+        (action === "undo" && !!document.querySelector(".explode-view"))
+      )) return;
+      if ((action === "undo" || action === "redo") && event.target instanceof Element && event.target.closest(".glass-layer, [data-glass-tray]")) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
       if (action) {
         event.preventDefault();
@@ -1197,7 +1216,13 @@ export default function App() {
                     });
                   }}
                   onReference={async url => {
-                    if (url.startsWith("#")) { const heading = extractHeadings(record.content).find(heading => heading.id === decodeURIComponent(url.slice(1))); if (heading) editors.current.get(record.id)?.jump(heading.line); return; }
+                    if (url.startsWith("#")) {
+                      let id = url.slice(1);
+                      try { id = decodeURIComponent(id); } catch { /* keep raw fragment */ }
+                      const heading = extractHeadings(record.content).find(heading => heading.id === id);
+                      if (heading) editors.current.get(record.id)?.jump(heading.line);
+                      return;
+                    }
                     if (session.folder || /^omarkie-(wiki|tag):/.test(url)) setTools({ tab: "references", id: record.id, request: url });
                     else await host.openDocumentLink(record.id, url);
                   }}
@@ -1228,6 +1253,7 @@ export default function App() {
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
               editions={foldEditions(session.documents, session.folder ? session.files : [], active.id)}
               openPalace={host.canvas && session.folder ? (study, trigger) => setCanvasRequest({ study, trigger, at: Date.now() }) : undefined}
+              searchQuery={() => editor()?.searchQuery() ?? ""}
             /></Suspense>}
             {foldReturn && !foldVisible && readingVisible && active?.id === foldReturn.id &&
               <button type="button" className="leave-focus" onClick={returnToFold}>{t("Back to fold · Esc")}</button>}
@@ -1237,7 +1263,7 @@ export default function App() {
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
-              openBoard={host.canvas && session.folder ? clips => openCanvas(clips, true) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
@@ -1247,6 +1273,7 @@ export default function App() {
                 configure: () => setDialog("preferences") } : undefined}
               openFiles={openFilesRail} openCard={openFlashcards}
               openStudySource={openStudySource}
+              openCitation={source => revealSource(source.doc, record => citationRange(record.content, source))}
               askPayload={payloadAvailable ? source => openPayload("question", source) : undefined}
               openSearchHit={async match => {
                 const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === match.document);
@@ -1334,7 +1361,7 @@ export default function App() {
           });
         }} openNote={(file, line) => void openCanvasNote(file, line)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
-      <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault}
+      <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}

@@ -5,6 +5,10 @@ import { replayJournalText } from "../shared/glass-core.mjs";
 
 const writes = new Set(["add", "set", "delete", "restore", "asset-display", "clip-save", "voice-memo", "voice-lecture",
   "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss"]);
+export const HISTORY_DEPTH = 100;
+const HISTORY_BYTES = 64 * 1024 * 1024;
+const entryBytes = entry => entry.events.reduce((sum, event) =>
+  sum + (Buffer.isBuffer(event.forward) ? event.forward.length : 0) + (Buffer.isBuffer(event.inverse) ? event.inverse.length : 0), 0);
 export const recordsHistory = input => writes.has(input.action) || input.action === "board" && input.mode !== "load" || input.action === "card" && input.mode === "page";
 
 export class GlassHistory {
@@ -51,6 +55,8 @@ export class GlassHistory {
       if (active.group && previous === this.lastEntry && previous.group === active.group) previous.events.push(...transaction.events);
       else stack.undo.push({ group: active.group, events: transaction.events });
       stack.redo.length = 0;
+      let bytes = stack.undo.reduce((sum, entry) => sum + entryBytes(entry), 0);
+      while (stack.undo.length > 1 && (stack.undo.length > HISTORY_DEPTH || bytes > HISTORY_BYTES)) bytes -= entryBytes(stack.undo.shift());
       last = stack.undo.at(-1);
     }
     if (last) this.lastEntry = last;
