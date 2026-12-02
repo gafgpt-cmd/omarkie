@@ -377,6 +377,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const inkApi = useRef<InkApi | null>(null);
   const historyGroup = useRef<string | undefined>(undefined);
   const historyConflict = useRef<"undo" | "redo" | undefined>(undefined);
+  const chipGroup = useRef<string | undefined>(undefined);
   const acceptHistory = useCallback((value?: GlassHistoryState) => {
     if (typeof value?.canUndo !== "boolean" || typeof value.canRedo !== "boolean") return;
     const canUndo = value.canUndo, canRedo = value.canRedo;
@@ -387,6 +388,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (value.undoState && owner.current === scope && request.note === latest.current.note) {
       acceptHistory(value.undoState);
       if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
+      if (chipGroup.current && request.historyGroup !== chipGroup.current) { chipGroup.current = undefined; setChip(null); }
     }
     return value;
   }, [acceptHistory, scope, vault]);
@@ -2340,6 +2342,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const actions = make();
       const apply = () => grouped(actions.apply, low ? undefined : strokeGroup);
       const revert = () => grouped(actions.revert);
+      chipGroup.current = low ? undefined : strokeGroup;
       if (low) setChip({ kind: chipKind, low: true, at, apply, revert: () => {} });
       else { apply(); setChip({ kind: chipKind, low: false, at, revert }); }
     };
