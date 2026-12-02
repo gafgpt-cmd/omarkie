@@ -279,11 +279,11 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     : squeeze.mode === "marks" ? <p className="fold-bar-note" role="status">{count ? t("{{n}} marked passages", { n: count }) : t("No marked passages")}</p>
     : null;
   const buttons = (disabled: boolean) => <>
-    <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="marks" aria-pressed={squeeze.mode === "marks"} disabled={disabled || off || (!marked.size && squeeze.mode !== "marks")}
+    <button type="button" className="fold-stop fold-mode" data-mode="marks" aria-pressed={squeeze.mode === "marks"} disabled={disabled || off || (!marked.size && squeeze.mode !== "marks")}
       aria-label={t("Marks")} title={t("Keep only marked passages · M")} onClick={() => toggle("marks")}>
       <Highlighter className="fold-mode-icon" size={14} aria-hidden="true" /><span>{t("Marks")}</span><small aria-hidden="true">M</small>
     </button>
-    <button type="button" className="fold-stop fold-cut-toggle fold-mode" data-mode="hits" aria-pressed={squeeze.mode === "hits"} disabled={disabled || off}
+    <button type="button" className="fold-stop fold-mode" data-mode="hits" aria-pressed={squeeze.mode === "hits"} disabled={disabled || off}
       aria-label={t("Hits")} title={t("Keep only search hits · /")} onClick={() => toggle("hits")}>
       <Search className="fold-mode-icon" size={14} aria-hidden="true" /><span>{t("Hits")}</span><small aria-hidden="true">/</small>
     </button>
