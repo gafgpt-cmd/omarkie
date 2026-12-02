@@ -289,8 +289,14 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 
   useEffect(() => {
     const { history: nextHistory, peeking: nextPeeking } = reconcileExplode(layout, history, peeking);
-    if (nextPeeking !== peeking) setPeeking(nextPeeking);
-    if (nextHistory !== history) setHistory(current => reconcileExplode(layout, current, null).history);
+    if (nextPeeking === peeking && nextHistory === history) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (nextPeeking !== peeking) setPeeking(nextPeeking);
+      if (nextHistory !== history) setHistory(current => reconcileExplode(layout, current, null).history);
+    });
+    return () => { cancelled = true; };
   }, [layout, history, peeking]);
 
   // Every change of focus, peek, size or layout lands the camera on its one resting frame.
