@@ -163,9 +163,9 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
     - Topic `◌`: a section you never opened. Read = 1 s on screen at Key or wider, in the fold or the editor.
     - Ranked at render. Never in `fold.json`, the fold cache key, pins, exports or the note.
 - **Explode the note** (`X`, or the button beside Fold view in the Learning rail and chips): pulls the page apart into its parts in one column, opening at the part in view. Never edits the note text.
-  - Visible highlights and Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. Choice remembered.
+  - Visible highlights and Glass artefacts dock beside the part they ride. **Dock** dial: by kind (cards, questions, notes right; highlights, ink, clips, drawings, labels left), all right, all left. `D` turns it. Choice remembered.
   - Camera snaps to one item at its own zoom (no free pan or zoom): pictures fit; text, tables and cards keep at least reading size and read in pages when taller than the view; highlights and ink frame large.
-  - Keys: arrows step (each part, then its artefacts; tall text/tables page by page), wheel, `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part, artefact or section to frame it. `Tab` cycles only the bar and layer buttons.
+  - Keys: arrows or `Tab` / `Shift+Tab` step (each part, then its artefacts; tall text/tables page by page), wheel, `+` `-` or `PageUp` `PageDown` zoom out to section and whole note and back, `Home` whole note. Click a part, artefact or section to frame it. `D` also moves focus into the top bar; there `Tab` cycles only the bar and layer buttons, `Esc` leaves. Page selection shortcuts are off while exploded.
   - Step out one level: `Backspace` or click empty space. Camera history: `Alt+Left` / `Alt+Right`.
   - Layer buttons (Cards, Notes, Highlights, Ink, Clips): one tap hides or shows that layer. Only layers present show.
   - Side fling: `⇄` on an artefact, or `Shift+Left` / `Shift+Right` on the framed one, moves it to that side. Overrides the Dock dial for that piece; remembered.
