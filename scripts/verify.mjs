@@ -26,8 +26,8 @@ function shardNeeds(steps) {
   for (const file of files) {
     const source = readFileSync(path.join(root, file), "utf8");
     if (/\bchromium\.launch\b/.test(source)) chromium = true;
-    if (/\b(libreOfficePath|libreoffice|soffice)\b/.test(source)) libreoffice = true;
-    if (/\bpandoc\b/i.test(source)) pandoc = true;
+    if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
+    if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
     if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
   }
   return { chromium, libreoffice, pandoc, poppler };

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import * as verifySteps from "../scripts/verify-steps.mjs";
 
 const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
 
@@ -21,7 +22,7 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   const result = path.join(root, "result.json");
   const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", ...extraEnv };
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
-  return { run, result: JSON.parse(readFileSync(result, "utf8")) };
+  return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
 }
 
 const later = "ms => new Promise(resolve => setTimeout(resolve, ms))";
@@ -107,7 +108,7 @@ test("CI retries a PERF-only spike once and passes when the retry is within budg
 });
 
 test("CI never retries functional failures even when CI is true", t => {
-  const { run, result } = verifyStep(t, `
+  const { run, root, result } = verifyStep(t, `
     import { appendFileSync } from "node:fs";
     appendFileSync("runs.log", "x");
     process.stderr.write("FAIL: real failure\\n");
@@ -115,19 +116,36 @@ test("CI never retries functional failures even when CI is true", t => {
   `, 0.000001, { CI: "true" });
   assert.equal(run.status, 1);
   assert.equal(result.failed.length, 1);
+  assert.equal(readFileSync(path.join(root, "runs.log"), "utf8"), "x", "the failing step ran exactly once");
   assert.doesNotMatch(run.stderr, /verify PERF retry/);
 });
 
-test("--needs inspects shard test sources to report only required system dependencies", () => {
+test("--needs reports every tool a shard's suites reach, on whichever shard they land", () => {
   const repoRoot = fileURLToPath(new URL("..", import.meta.url));
-  const check = shard => {
-    const out = spawnSync(process.execPath, [path.join(scripts, "verify.mjs"), "--shard", shard, "--needs"], { cwd: repoRoot, encoding: "utf8" });
+  const count = 18;
+  const shards = Array.from({ length: count }, (_, i) => {
+    const out = spawnSync(process.execPath, [path.join(scripts, "verify.mjs"), "--shard", `${i + 1}/${count}`, "--needs"], { cwd: repoRoot, encoding: "utf8" });
     assert.equal(out.status, 0, out.stderr);
     return Object.fromEntries(out.stdout.trim().split("\n").map(line => line.split("=")));
+  });
+  const { stepDurations, verifyPlan, shardPlan } = verifySteps;
+  const seconds = stepDurations(path.join(scripts, "verify-durations"));
+  const plan = shardPlan(verifyPlan(JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts, seconds), count, seconds);
+  const shardOf = suite => plan.findIndex(({ steps }) => steps.some(command =>
+    (command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []).some(token => path.matchesGlob(suite, token))));
+  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, Playwright Chromium.
+  const required = {
+    "tests/reading-desktop.mjs": ["pandoc"],
+    "tests/source-lines.test.mjs": ["pandoc"],
+    "tests/menu-file-desktop.mjs": ["pandoc"],
+    "tests/compatibility-desktop.mjs": ["pandoc", "libreoffice"],
+    "tests/interchange.test.mjs": ["pandoc", "libreoffice"],
+    "tests/companion-browser.mjs": ["chromium"],
   };
-  const all = Array.from({ length: 18 }, (_, i) => check(`${i + 1}/18`));
-  assert.equal(all.filter(n => n.chromium === "true").length, 2, "only 2 shards run Playwright Chromium");
-  assert.equal(all.filter(n => n.libreoffice === "true").length, 2, "only 2 shards run LibreOffice");
-  assert.ok(all.filter(n => n.pandoc === "true").length <= 6, "only converter shards install Pandoc");
-  assert.ok(all.filter(n => n.poppler === "true").length <= 3, "only PDF text shards install poppler");
+  for (const [suite, tools] of Object.entries(required)) {
+    const index = shardOf(suite);
+    assert.ok(index >= 0, `${suite} runs in some shard`);
+    for (const tool of tools) assert.equal(shards[index][tool], "true", `shard ${index + 1} runs ${suite}, so it needs ${tool}`);
+  }
+  assert.ok(shards.some(needs => needs.libreoffice === "false" && needs.chromium === "false" && needs.pandoc === "false"), "a shard with no converter suite installs none");
 });

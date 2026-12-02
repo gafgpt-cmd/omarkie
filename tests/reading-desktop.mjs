@@ -8,7 +8,9 @@ import sharp from "sharp";
 import { JSDOM } from "jsdom";
 import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { pandocPath } from "../electron/interchange.mjs";
 const t = createTranslator("en");
+if (process.env.OMARKIE_REQUIRE_CONVERTERS) assert.ok(await pandocPath(), "Pandoc must be installed for the real Word export check");
 
 const evidence = process.env.OMARKIE_QA_DIR || await mkdtemp(path.join(os.tmpdir(), "omarkie-reading-evidence-"));
 await mkdir(evidence, { recursive: true });

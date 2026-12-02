@@ -135,16 +135,19 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      - name: Fingerprint the scanner's interpreter
+        id: semgrep-python
+        run: echo "key=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')-$(printf '%s' "$HOME" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
       - name: Cache the bounded security scanner
         id: semgrep-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/omarkie-semgrep
-          key: semgrep-${{ runner.os }}-${{ runner.arch }}-1.187.0
+          key: semgrep-${{ runner.os }}-${{ runner.arch }}-py${{ steps.semgrep-python.outputs.key }}-1.187.0
       - name: Install the bounded security scanner
         run: |
-          if [ ! -x "$HOME/.cache/omarkie-semgrep/bin/semgrep" ]; then
-            python3 -m venv "$HOME/.cache/omarkie-semgrep"
+          if ! "$HOME/.cache/omarkie-semgrep/bin/semgrep" --version >/dev/null 2>&1; then
+            python3 -m venv --clear "$HOME/.cache/omarkie-semgrep"
             "$HOME/.cache/omarkie-semgrep/bin/pip" install --disable-pip-version-check semgrep==1.187.0
           fi
           echo "$HOME/.cache/omarkie-semgrep/bin" >> "$GITHUB_PATH"
