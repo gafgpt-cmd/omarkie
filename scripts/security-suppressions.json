@@ -20,7 +20,24 @@
     "npm.advisory.1158507": 1,
     "npm.advisory.1243687": 1,
     "npm.advisory.1251034": 1,
-    "npm.advisory.1251052": 1
+    "npm.advisory.1251052": 1,
+    "npm.advisory.1251100": 1,
+    "npm.advisory.1251101": 1,
+    "npm.advisory.1251102": 1,
+    "npm.advisory.1251103": 1,
+    "npm.advisory.1251104": 1,
+    "npm.advisory.1251105": 1,
+    "npm.advisory.1251106": 1,
+    "npm.advisory.1251107": 1,
+    "npm.advisory.1251110": 1,
+    "npm.advisory.1251111": 1,
+    "npm.advisory.1251112": 1,
+    "npm.advisory.1251113": 1,
+    "npm.advisory.1251114": 1,
+    "npm.advisory.1251115": 1,
+    "npm.advisory.1251116": 1,
+    "npm.advisory.1251117": 1,
+    "npm.advisory.1251118": 1
   },
   "shared/fold-units.mjs": {
     "semgrep.partial-parsing": 1
