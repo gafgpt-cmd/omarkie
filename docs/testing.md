@@ -61,8 +61,12 @@
 
 ## CI
 
-- Required PR jobs cover the existing battery, strict static checks, coverage, regression proof and repeat runs. Mutation runs on PRs and blocks. Visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`).
-- Visual shards run on every PR but stay out of the required `checks` verdict until references are approved.
+- Required PR jobs (`checks`): existing battery shards, strict static checks (`bench-static`), mutation (`bench-core`).
+- PR mutation is diff-scoped to modules changed vs the base branch (`OM_MUTATION_BASE`); main, nightly and `full-bench` PRs run the full incremental scan.
+- `bench-deep` (coverage, sharded regressions, sharded flakes) runs on main, nightly, manual dispatch, or a PR labelled `full-bench` (`full-bench.yml`). On other PRs it is skipped and does not block `checks`.
+- New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
+- `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`). Visual shards stay out of the required `checks` verdict until references are approved.
 - Bench jobs use the same runner route as the other CI jobs (`CI_ROUTE_M`).
-- Full mutation runs weekly and by manual dispatch.
+- `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
+- Full mutation runs weekly (`mutation-weekly.yml`) and by manual dispatch.
 - Artifacts preserve failures as well as successful evidence.
