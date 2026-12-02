@@ -289,7 +289,7 @@ export class FoldEngine {
     // An arriving heading can become the first visible unit without replacing the line being read.
     const anchor = held && box && box.height > 0 && box.bottom > frame.top && box.top < frame.bottom
       ? held : this.anchor(this.near(), unit => this.stopOf(unit), unit => this.stopOf(unit));
-    if (anchor !== this.steadyAnchor) {
+    if (anchor !== this.steadyAnchor || performance.now() > this.settleUntil) {
       this.steadyAnchor = anchor;
       this.steadyTop = anchor?.root.getBoundingClientRect().top;
     }
