@@ -103,8 +103,7 @@ async function verify() {
     let elapsedSeconds = (performance.now() - started) / 1000;
     const budget = budgets[command];
     // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget.
-    const ciEnv = process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true";
-    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && ciEnv) {
+    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true") {
       console.warn(`=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
       started = performance.now();
       result = await run(command);
