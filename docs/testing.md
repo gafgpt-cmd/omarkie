@@ -5,8 +5,8 @@
 - Install the Node version pinned in `tests/visual-runtime.json`.
 - Run `npm ci`.
 - Install Semgrep 1.187.0 in an isolated environment.
-- Run `npm run lint` for types, ESLint, Knip, security and spec traceability.
-- Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; only new ones fail.
+- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security and regression-proof gate self-tests.
+- Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; new ones fail. A recorded security count above what the scan finds also fails (`security.stale-suppression`).
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
 - Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
@@ -55,6 +55,7 @@
 - Security reports retain finding metadata, not matched secret text.
 - Dependency audit findings fail the gate.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
+- Skipped or todo tests (literal `skip`/`todo` option, `.skip`, `describe.skip`, `t.skip()`) do not count as trace evidence.
 - A syntactic mapping check does not replace independent semantic review.
 - Missing measurements, unapproved references and captain decisions are not green results.
 
