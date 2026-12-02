@@ -199,7 +199,7 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
       if (event.defaultPrevented || event.isComposing || !["Escape", "Enter", "Tab"].includes(event.key)) return;
       // The swap panel owns its keys: its Esc closes it and keeps this selection, so focus can return to "Change".
       if (event.target instanceof Element && event.target.closest("[data-glass='on'], [data-review-prompt], [data-swap-panel]")) return;
-      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (document.querySelector('[role="dialog"], dialog[open], .fold-view, .explode-view')) return;
       if (event.key === "Escape") {
         if (!selectElement.current) return;
         event.stopPropagation();

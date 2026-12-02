@@ -10,6 +10,9 @@
 /* The floating sheets stay inside the viewport above the tray and scroll (200% zoom, short windows). */
 .srs-panel[role="dialog"] { max-height: calc(100vh - var(--glass-tray-height, 38px) - 66px); overflow-y: auto; }
 aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58px); overflow-y: auto; }
+@media screen and (min-width: 821px) {
+  body:has(.layers-right) > .srs-panel:not(.leech-rescue) { right: calc(clamp(252px, 23vw, 320px) + 20px); }
+}
 .srs-head, .exam-head { display: flex; align-items: center; gap: 8px; }
 .srs-head strong, .exam-head strong { font-variant-numeric: tabular-nums; }
 .srs-source { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted, #777); font-size: 11px; }
@@ -50,3 +53,15 @@ aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58p
 .exam-filter { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted, #777); font-size: 11px; }
 .exam-filter input { accent-color: var(--accent, #326eaa); }
 .exam-grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.srs-quick { flex: none; padding: 2px 8px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
+.srs-quick:disabled { opacity: 0.5; cursor: default; }
+.srs-quick + .srs-close { margin-left: 0; }
+.srs-panel[data-feedback="good"] { animation: srs-burst 190ms ease-out; }
+.srs-panel[data-feedback="again"] { animation: srs-shake 190ms ease-in-out; }
+.study-due[data-due-ready] { animation: srs-wiggle 260ms ease-in-out 1; }
+@keyframes srs-burst { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, #2e9e5b 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes srs-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+@keyframes srs-wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2deg); } 70% { transform: rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .srs-panel[data-feedback], .study-due[data-due-ready] { animation: none; }
+}

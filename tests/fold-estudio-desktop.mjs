@@ -215,6 +215,7 @@ try {
           .filter(button => size(button) !== stop).map(button => button.title);
       });
       assert.deepEqual(mismatched, [], "UiFoldStudy:D7 Estudio bar actions use the stop size");
+      await expect(fold(page, t).locator(".fold-toast")).toHaveCount(0, { timeout: 10_000 });
       await onScreen(study.getByRole("button", { name: d.wide, exact: true }));
       if (language === "en" || language === "es") {
         const palace = study.getByRole("button", { name: language === "es" ? "Añadir al palacio de la memoria" : "Add to memory palace", exact: true });

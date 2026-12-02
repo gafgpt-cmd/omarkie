@@ -8,18 +8,19 @@ import { QuestionSpeech } from "./QuestionSpeech";
 import { readingClipId } from "../../shared/incremental-reading.mjs";
 import { needsRescue } from "../../shared/leech-rescue.mjs";
 import LeechRescue from "./LeechRescue";
+import { QuickReview } from "./QuickReview";
 import "./study-review.css";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
-function interval(due: string, now = Date.now()) {
+export function interval(due: string, now = Date.now()) {
   const minutes = Math.max(0, Math.round((Date.parse(due) - now) / 60_000));
   if (minutes < 60) return t("{{value}} min", { value: minutes });
   if (minutes < 48 * 60) return t("{{value}} h", { value: Math.round(minutes / 60) });
   return t("{{value}} d", { value: Math.round(minutes / 1440) });
 }
 
-async function glassCall(request: Record<string, unknown>) {
+export async function glassCall(request: Record<string, unknown>) {
   const api = window.desktop?.glass;
   if (!api) throw new Error(t("Study storage is not available here."));
   const reply = await api(request);
@@ -71,14 +72,37 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [error, setError] = useState("");
   const [rescuing, setRescuing] = useState(false);
   const [ankiNote, setAnkiNote] = useState("");
+  const [feedback, setFeedback] = useState<"good" | "again" | null>(null);
+  const feedbackTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current); }, []);
   const plan = useMemo(() => sessionPlan(due.due, minutes, start), [due.due, minutes, start]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
   const sessionStart = useRef(performance.now());
+  // A popover gives way when Test me starts, so it never sits over the test.
+  useEffect(() => {
+    if (inline) return;
+    window.addEventListener("omarkie:test-me", close);
+    return () => window.removeEventListener("omarkie:test-me", close);
+  }, [inline, close]);
   const cardStart = useRef(performance.now());
   const locked = useRef(false), rescued = useRef(false);
-  const latest = useRef({ card, revealed, index, busy, close, notes, rescuing });
-  latest.current = { card, revealed, index, busy, close, notes, rescuing };
+  const [quick, setQuick] = useState(false), quickAt = useRef(0);
+  const sheet = useMemo(() => quick ? due.due.filter(entry => entry.dueIn <= 0).map(entry => ({
+    id: entry.id, meta: entry.note, question: <CardText card={entry} text={entry.front} />,
+    answer: entry.back ? <CardText card={entry} text={entry.back} /> : t("No answer stored."),
+  })) : [], [quick, due.due]);
+  const latest = useRef({ card, revealed, index, busy, close, notes, rescuing, quick });
+  latest.current = { card, revealed, index, busy, close, notes, rescuing, quick };
+  // Fast reading pauses the session clock and the card's answer time.
+  function toggleQuick() {
+    if (!quick) quickAt.current = performance.now();
+    else {
+      const paused = performance.now() - quickAt.current;
+      sessionStart.current += paused; cardStart.current += paused;
+    }
+    setQuick(!quick);
+  }
 
   useEffect(() => {
     let live = true;
@@ -107,10 +131,10 @@ export default function SrsPanel({ close, openSource, notes, start }: {
 
   useEffect(() => { cardStart.current = performance.now(); }, [card?.id, minutes]);
   useEffect(() => {
-    if (loading || !card) return;
+    if (loading || !card || quick || rescuing) return;
     const timer = setInterval(() => setElapsed(performance.now() - sessionStart.current), 1000);
     return () => clearInterval(timer);
-  }, [loading, card]);
+  }, [loading, card, quick, rescuing]);
   useLayoutEffect(() => { if (inline) panel.current?.focus(); }, [inline]);
   // The sheet takes focus on open and gives it back to its opener on close.
   useLayoutEffect(() => {
@@ -137,6 +161,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     try {
       await glassCall({ action: "srs-review", id: current.id, grade: value,
         ...(durationMs <= 600_000 ? { durationMs } : {}) });
+      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
+      setFeedback(value === "again" ? "again" : value === "good" || value === "easy" ? "good" : null);
+      feedbackTimer.current = window.setTimeout(() => { setFeedback(null); feedbackTimer.current = null; }, 220);
       setRevealed(false);
       setIndex(current => current + 1);
       setElapsed(performance.now() - sessionStart.current);
@@ -170,7 +197,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         value.existing ? t("{{count}} cards were already here", { count: value.existing }) : "",
         value.skipped ? t("{{count}} cards left out: nothing to ask as text", { count: value.skipped }) : "",
       ].filter(Boolean).join(" · "));
-      if (value.imported) { setIndex(0); setRevealed(false); await refresh(); }
+      if (value.imported) { sessionStart.current = performance.now(); setElapsed(0); setIndex(0); setRevealed(false); await refresh(); }
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { locked.current = false; setBusy(false); }
   }
@@ -184,7 +211,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       const current = latest.current;
       if (current.rescuing) return;
       if (!inline && event.key === "Escape") { event.preventDefault(); current.close(); return; }
-      if (!current.card || current.busy) return;
+      if (!current.card || current.busy || current.quick) return;
       if (event.key === " " || event.key === "Enter") {
         // A focused button answers its own key: a grade button grades its grade, any other control acts.
         if (target?.closest("button, [role='button'], a[href], summary")) return;
@@ -214,12 +241,14 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       setIndex(at < 0 ? Math.max(index, cards.length) : at);
     });
   }} />;
-  const body = <aside className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
+  const body = <aside className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel data-feedback={feedback ?? undefined} role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
     <header className="srs-head">
-      <strong data-srs-count>{loading ? t("正在读取卡片…") : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
-      <span className="srs-source">{card ? card.note : t("Study queue")}</span>
+      <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
+      <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>
+      <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button>
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
+    {quick ? <QuickReview label={t("Quick review")} items={sheet} note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No cards due")} /> : <>
     <label className="srs-budget">{t("Minutes today")}
       <input data-srs-budget type="number" min="1" max="240" step="1" value={minutes} disabled={index > 0 || busy}
         onChange={event => {
@@ -259,6 +288,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
         : due.total ? t("Nothing is due. The next review comes back on its own.") : t("No study cards yet. Miss a hidden label to make one.")}</p>
       <div className="srs-actions"><button type="button" data-srs-close onClick={close}>{t(inline ? "Back" : "Close")}</button></div>
     </div>}
+    </>}
     {!inline && <div className="srs-actions srs-anki">
       <button type="button" data-anki="import" disabled={busy} onClick={() => void anki("import")}>{t("Import from Anki…")}</button>
       <button type="button" data-anki="export" disabled={busy} onClick={() => void anki("export")}>{t("Export to Anki…")}</button>

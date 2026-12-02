@@ -6,5 +6,5 @@ export { defaultKeymap, indentWithTab, indentMore, indentLess, selectParentSynta
 export const sourceLanguage = yamlFrontmatter({ content: markdown({ base: markdownLanguage }) });
 export { syntaxHighlighting, bracketMatching, indentUnit, syntaxTree } from "@codemirror/language";
 export { closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
-export { search, searchKeymap, openSearchPanel, findNext as cmFindNext, findPrevious as cmFindPrevious } from "@codemirror/search";
+export { search, searchKeymap, openSearchPanel, getSearchQuery, findNext as cmFindNext, findPrevious as cmFindPrevious } from "@codemirror/search";
 export { fenceLanguage, editorHighlightStyle } from "./fenceLanguage.ts";

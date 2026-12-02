@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { createPortal } from "react-dom";
 import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
+import { QuickReview } from "./QuickReview";
 import "./study-review.css";
 
 const grades = ["again", "hard", "good", "easy"] as const;
@@ -34,8 +35,15 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const choice = item && selections.get(item.id);
   const isRevealed = !!item && (vignette ? choice !== undefined : revealed.has(item.id));
   const selectedGrade = item && (cellGrades ?? previews).get(item.id);
-  const state = useRef({ shown, index, item, isRevealed, onIndex, onReveal, onGrade, onClose });
-  state.current = { shown, index: position, item, isRevealed, onIndex, onReveal, onGrade, onClose };
+  const [quick, setQuick] = useState(false);
+  const sheet = useMemo(() => quick ? shown.map(entry => ({
+    id: entry.id,
+    meta: entry.kind === "label" ? entry.cue : undefined,
+    question: entry.kind === "label" ? t("Name the pinned structure") : entry.kind === "case" ? `${entry.cue}\n${t("Comparison clue: {{clue}}", { clue: entry.clue })}` : entry.kind === "bubble" ? entry.cue || t("Comment") : entry.cue,
+    answer: entry.answer || t("No answer stored."),
+  })) : [], [quick, shown]);
+  const state = useRef({ shown, index, item, isRevealed, quick, onIndex, onReveal, onGrade, onClose });
+  state.current = { shown, index: position, item, isRevealed, quick, onIndex, onReveal, onGrade, onClose };
 
   // The floating panel takes focus on open and gives it back to its opener (the exam toggle) on close.
   useLayoutEffect(() => {
@@ -79,7 +87,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     const current = state.current;
     if (event.key === "Escape") { event.preventDefault(); current.onClose(); return; }
-    if (!current.item) return;
+    if (!current.item || current.quick) return;
     if (event.key === " " || event.key === "Enter") {
       if (event.target instanceof Element && event.target.closest("button, input")) return;
       event.preventDefault();
@@ -108,15 +116,30 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
 
   const name = caseMode ? t("Practice cases") : modal ? t("Estudio exam") : t("Exam mode");
   const gradeLabels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
+  const quickLabel = t("Quick review");
+  const quickToggle = <button type="button" className="quick-review-toggle" data-exam-quick aria-pressed={quick}
+    onClick={() => { setQuick(!quick); dialog.current?.focus(); }}>{quickLabel}</button>;
+  const filter = <label className="exam-filter"><input type="checkbox" data-exam-marked checked={markedOnly} onChange={event => { onMarkedOnly(event.target.checked); if (vignette) dialog.current?.focus(); }} />
+    {t(caseMode ? "Only marked cases" : "Quiz only what I marked")}</label>;
+  const closeButton = <button type="button" className="exam-close" data-exam-close aria-label={t("Leave exam mode")} onClick={onClose}>×</button>;
   const body = !item ? <>
     <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : t(markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet.")}</p>
     {modal && markedOnly && <button type="button" onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : "Show all cells")}</button>}
     <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
+  </> : quick ? <>
+    <header className="exam-head">
+      <strong>{shown.length}</strong>
+      <span className="exam-cue">{quickLabel}</span>
+      {closeButton}
+    </header>
+    <QuickReview label={quickLabel} items={sheet}
+      note={t("Answers shown · nothing graded · ↑↓ move")} />
+    <div className="exam-actions">{quickToggle}{filter}</div>
   </> : <>
     <header className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
       <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
-      <button type="button" className="exam-close" data-exam-close aria-label={t("Leave exam mode")} onClick={onClose}>×</button>
+      {closeButton}
     </header>
     {vignette ? <>
       <small className="exam-wait">{t("From the study sheet")}</small>
@@ -143,8 +166,8 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
       {!vignette && <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{t("Reveal")}</button>}
       <button type="button" data-exam-previous disabled={position === 0} onClick={() => { onIndex(position - 1); if (vignette) dialog.current?.focus(); }}>{t("Previous")}</button>
       <button type="button" data-exam-next disabled={position >= shown.length - 1} onClick={() => { onIndex(position + 1); if (vignette) dialog.current?.focus(); }}>{t("Next")}</button>
-      <label className="exam-filter"><input type="checkbox" data-exam-marked checked={markedOnly} onChange={event => { onMarkedOnly(event.target.checked); if (vignette) dialog.current?.focus(); }} />
-        {t(caseMode ? "Only marked cases" : "Quiz only what I marked")}</label>
+      {quickToggle}
+      {filter}
     </div>
     {!vignette && <div className="exam-grades" role="group" aria-label={t("Preview grades; due dates do not move")}>
       {grades.map((grade, order) => <button type="button" key={grade} data-exam-grade={grade}

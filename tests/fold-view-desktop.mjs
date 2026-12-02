@@ -48,7 +48,7 @@ let { app, page, errors, t } = await launch("en");
 try {
   await expect(rich(page).getByRole("heading").first()).toBeVisible();
   await learning(page, t);
-  const toggle = page.locator(".study-fold-rail").getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
+  const toggle = page.locator('[data-rail-group="read"]').getByRole("button", { name: `${t("Fold view")}: ${t("Key")}`, exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await openFold(page, t);
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -65,16 +65,26 @@ try {
   assert.ok(percents.map(value => parseInt(value, 10)).every((value, index, all) => index === 0 || value <= all[index - 1]), `percent per stop falls: ${percents}`);
   await settle(page);
 
-  // Source ink: author words carry a faint underline; the fold marker is not the author's.
-  const ink = await page.evaluate(() => {
+  // Source ink (D5): calm at rest, author words underline on hover/focus; the fold marker never underlines.
+  const restInk = await page.evaluate(() => {
     const shown = element => element.getClientRects().length > 0;
     const author = [...document.querySelectorAll(".fold-document .fold-w:not(.fold-added, .fold-atom)")].find(shown);
     const added = [...document.querySelectorAll(".fold-document .fold-added")].find(shown);
     return { author: author && getComputedStyle(author).textDecorationLine, added: added && getComputedStyle(added).textDecorationLine, marker: added?.textContent };
   });
-  assert.equal(ink.author, "underline");
-  assert.equal(ink.added, "none");
-  assert.match(ink.marker ?? "", /…/);
+  assert.equal(restInk.author, "none");
+  assert.equal(restInk.added, "none");
+  assert.match(restInk.marker ?? "", /…/);
+  await page.locator(".fold-document .fold-unit:has(.fold-w:not(.fold-added, .fold-atom))").first().hover();
+  const hoverInk = await page.evaluate(() => {
+    const unit = document.querySelector(".fold-document .fold-unit:hover");
+    const author = unit && [...unit.querySelectorAll(".fold-w:not(.fold-added, .fold-atom)")].find(el => el.getClientRects().length > 0);
+    const added = unit && [...unit.querySelectorAll(".fold-added")].find(el => el.getClientRects().length > 0);
+    return { author: author && getComputedStyle(author).textDecorationLine, added: added && getComputedStyle(added).textDecorationLine };
+  });
+  assert.equal(hoverInk.author, "underline");
+  if (hoverInk.added) assert.equal(hoverInk.added, "none");
+  await page.mouse.move(0, 0);
 
   // Identity: a word seen at Key is the same node at Full, and the page never re-renders.
   const before = await page.evaluate(() => {

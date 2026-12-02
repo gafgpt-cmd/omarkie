@@ -54,6 +54,15 @@ export default function Flashcards({ id, content, panel, close }: {
     ? (session.queue[0]?.note ?? "")
     : session.queue[0] ? [session.queue[0].document, ...(session.queue[0].anchor?.headings ?? [])].join(" › ") : "";
 
+  const [prevPanel, setPrevPanel] = useState(panel);
+  if (prevPanel !== panel) {
+    setPrevPanel(panel);
+    setSession(null);
+    setQuick(false);
+    setDrafts(null);
+    setError("");
+  }
+
   useEffect(() => {
     let current = true;
     if (!store) return;

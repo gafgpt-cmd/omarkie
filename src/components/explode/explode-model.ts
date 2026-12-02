@@ -62,7 +62,7 @@ const sideModes: readonly SideMode[] = ["kind", "right", "left"];
 export const nextSideMode = (mode: SideMode) => sideModes[(sideModes.indexOf(mode) + 1) % sideModes.length];
 
 const markdownImage = /^!\[(?:\\.|[^\\\]])*\]\([^)\n]*\)/u;
-const wikiEmbed = /^!\[\[([^\[\]\n|]+)(?:\|[^\[\]\n]*)?\]\]/u;
+const wikiEmbed = /^!\[\[([^[\]\n|]+)(?:\|[^[\]\n]*)?\]\]/u;
 const imageExtension = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i;
 function isImageOnly(source: string): boolean {
   const trimmed = source.trim();

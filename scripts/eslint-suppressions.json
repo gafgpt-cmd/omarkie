@@ -366,6 +366,11 @@
       "count": 2
     }
   },
+  "src/components/Flashcards.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
   "src/components/GlassCard.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -461,7 +466,7 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 7
+      "count": 8
     },
     "react-hooks/set-state-in-effect": {
       "count": 2
