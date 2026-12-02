@@ -19,7 +19,7 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const env = { ...process.env, GITHUB_ACTIONS: "", ...extraEnv };
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", ...extraEnv };
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, result: JSON.parse(readFileSync(result, "utf8")) };
 }
@@ -100,19 +100,19 @@ test("CI retries a PERF-only spike once and passes when the retry is within budg
       await (${later})(2200);
     }
     process.stdout.write("completed");
-  `, 0.000001, { GITHUB_ACTIONS: "true" });
+  `, 0.000001, { CI: "true" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(result.failed, []);
   assert.match(run.stderr, /verify PERF retry/);
 });
 
-test("CI never retries functional failures even when GITHUB_ACTIONS is true", t => {
+test("CI never retries functional failures even when CI is true", t => {
   const { run, result } = verifyStep(t, `
     import { appendFileSync } from "node:fs";
     appendFileSync("runs.log", "x");
     process.stderr.write("FAIL: real failure\\n");
     process.exitCode = 1;
-  `, 0.000001, { GITHUB_ACTIONS: "true" });
+  `, 0.000001, { CI: "true" });
   assert.equal(run.status, 1);
   assert.equal(result.failed.length, 1);
   assert.doesNotMatch(run.stderr, /verify PERF retry/);
