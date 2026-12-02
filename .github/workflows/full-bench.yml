@@ -5,7 +5,7 @@ on:
     types: [labeled]
 
 concurrency:
-  group: full-bench-${{ github.ref }}
+  group: full-bench-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 permissions:
