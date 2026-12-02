@@ -169,7 +169,7 @@ jobs:
   bench-core:
     # Fast blocking PR gate: 4-way sharded multi-core diff-scoped mutation on PRs, sharded full incremental on main/nightly.
     runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:

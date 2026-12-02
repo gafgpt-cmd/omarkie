@@ -106,8 +106,26 @@ function parseShard(spec) {
   return { index, total };
 }
 
-function partitionModules(files, shardIndex, shardCount) {
+function hashPartition(files, shardIndex, shardCount) {
   return files.filter(file => parseInt(sha256(file).slice(0, 8), 16) % shardCount === shardIndex - 1).sort();
+}
+
+function balancedPartition(files, shardIndex, shardCount, sizeOf) {
+  const buckets = Array.from({ length: shardCount }, () => ({ weight: 0, files: [] }));
+  const weighted = files.map(file => ({ file, weight: sizeOf(file) }))
+    .sort((a, b) => (b.weight - a.weight) || a.file.localeCompare(b.file));
+  for (const item of weighted) {
+    const target = buckets.reduce((low, bucket) => bucket.weight < low.weight ? bucket : low);
+    target.files.push(item.file);
+    target.weight += item.weight;
+  }
+  return buckets[shardIndex - 1].files.sort();
+}
+
+function scopePlan({ files, mutatedModules, narrowed, testPaths, shard, sizeOf = file => statSync(path.join(root, file)).size }) {
+  let modules = narrowed ?? mutatedModules;
+  if (shard) modules = narrowed ? balancedPartition(modules, shard.index, shard.total, sizeOf) : hashPartition(modules, shard.index, shard.total);
+  return { modules, inputs: incrementalInputs(files, mutatedModules, testPaths) };
 }
 
 function selfTest() {
@@ -156,14 +174,25 @@ function selfTest() {
   assert.throws(() => parseShard("0/4"));
   assert.throws(() => parseShard("5/4"));
   const syntheticFiles = ["shared/a.mjs", "shared/b.mjs", "shared/c.mjs", "src/d.ts", "src/e.ts"];
-  const partitioned = [1, 2, 3].map(idx => partitionModules(syntheticFiles, idx, 3));
-  assert.deepEqual(partitioned.flat().sort(), [...syntheticFiles].sort(), "sharding covers every module exactly once");
-  const grown = [1, 2, 3].map(idx => partitionModules([...syntheticFiles, "shared/new.mjs"], idx, 3));
-  for (const [idx, files] of partitioned.entries()) assert.deepEqual(grown[idx].filter(file => file !== "shared/new.mjs"), files, "adding a module never moves another module between shards");
-  const shardKey = (files, own) => fingerprint(incrementalInputs([...files.keys()], syntheticFiles, ["tests/probe.test.mjs"]).map(file => [file, files.get(file)]), [own]);
-  const shardFiles = new Map([...syntheticFiles.map(file => [file, "source"]), ["tests/probe.test.mjs", "test"], ["scripts/loader.mjs", "loader"]]);
-  const otherEdited = new Map(shardFiles).set(partitioned[0][0], "changed");
-  for (const idx of [1, 2]) assert.equal(shardKey(otherEdited, partitioned[idx]), shardKey(shardFiles, partitioned[idx]), "editing another shard's module keeps this shard's cache key");
+  const syntheticSizes = { "shared/a.mjs": 100, "shared/b.mjs": 400, "shared/c.mjs": 300, "src/d.ts": 200, "src/e.ts": 150 };
+  const sourceFiles = new Map([...syntheticFiles.map(file => [file, "source"]), ["tests/probe.test.mjs", "test"], ["scripts/loader.mjs", "loader"]]);
+  const plan = (files, shard, narrowed = null, mutatedModules = syntheticFiles) => scopePlan({ files: [...files.keys()], mutatedModules, narrowed, testPaths: ["tests/probe.test.mjs"], shard, sizeOf: file => syntheticSizes[file] });
+  const shards = [1, 2, 3].map(index => ({ index, total: 3 }));
+  const full = shards.map(shard => plan(sourceFiles, shard).modules);
+  assert.deepEqual(full.flat().sort(), [...syntheticFiles].sort(), "full sharding covers every module exactly once");
+  const grownFiles = [...syntheticFiles, "shared/new.mjs"];
+  const grown = shards.map(shard => plan(sourceFiles, shard, null, grownFiles).modules);
+  for (const [index, files] of full.entries()) assert.deepEqual(grown[index].filter(file => file !== "shared/new.mjs"), files, "adding a module never moves another module between full shards");
+  const fullKey = (files, shard) => {
+    const { modules, inputs } = plan(files, shard);
+    return fingerprint(inputs.map(file => [file, files.get(file)]), [modules]);
+  };
+  const owner = full.findIndex(files => files.length);
+  const otherEdited = new Map(sourceFiles).set(full[owner][0], "changed");
+  for (const shard of shards.filter((_, index) => index !== owner)) assert.equal(fullKey(otherEdited, shard), fullKey(sourceFiles, shard), "editing another shard's module keeps this shard's cache key");
+  assert.notEqual(fullKey(new Map(sourceFiles).set("scripts/loader.mjs", "changed"), shards[0]), fullKey(sourceFiles, shards[0]), "non-mutated inputs still invalidate every shard");
+  const scoped = shards.map(shard => plan(sourceFiles, shard, ["shared/b.mjs", "shared/c.mjs", "src/d.ts"]).modules);
+  assert.deepEqual(scoped, [["shared/b.mjs"], ["shared/c.mjs"], ["src/d.ts"]], "diff-scoped PR shards split changed modules evenly by size");
   console.log("Mutation config/report/cache self-checks passed (synthetic fixtures, not mutation evidence).");
 }
 
@@ -188,7 +217,7 @@ function main() {
     }
   }
   if (mode === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions the active module list across CI shards by stable path hash; full mode reruns all mutants; micro mode exercises study-sections only.");
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only.");
     return;
   }
   if (mode === "--self-test") return selfTest();
@@ -198,28 +227,23 @@ function main() {
   const scope = micro ? ["shared/study-sections.mjs"] : config.mutate;
   const tests = micro ? ["tests/study-sections.test.mjs"] : config.tap.testFiles;
   const mutatedModules = selectedFiles(scope);
-  let modules = mutatedModules;
   const testPaths = selectedFiles(tests);
-  assert(modules.length && testPaths.length, "Mutation scope and native tests must be nonempty");
+  assert(mutatedModules.length && testPaths.length, "Mutation scope and native tests must be nonempty");
   validateExemptions(json(manifestPath));
   const versions = ["@stryker-mutator/core", "@stryker-mutator/tap-runner"].map(name => {
     const metadata = json(require.resolve(`${name}/package.json`));
     assert.equal(metadata.version, "10.1.1", `${name} must be pinned to 10.1.1`);
     return `${name}@${metadata.version}`;
   });
-  let diffScoped = false;
-  if (!full && baseRef) {
-    const narrowed = changedModules(modules, baseRef);
-    if (narrowed !== null) {
-      modules = narrowed;
-      diffScoped = true;
-    }
-  }
-  if (shard) modules = partitionModules(modules, shard.index, shard.total);
-  const activeScope = (diffScoped || shard) ? modules : scope;
+  const narrowed = !full && baseRef ? changedModules(mutatedModules, baseRef) : null;
+  const diffScoped = narrowed !== null;
   // Stryker diffs mutated modules and native tests; fingerprint everything it cannot diff.
-  const inputs = incrementalInputs(selectedFiles(["package*.json", "*config*", "scripts/**", "shared/**", "src/**", "electron/**", "tests/**", "docs/mutation-exemptions.json", "!tests/visual-baselines/**"]), mutatedModules, testPaths)
-    .filter(file => statSync(path.join(root, file)).isFile());
+  const { modules, inputs } = scopePlan({
+    files: selectedFiles(["package*.json", "*config*", "scripts/**", "shared/**", "src/**", "electron/**", "tests/**", "docs/mutation-exemptions.json", "!tests/visual-baselines/**"])
+      .filter(file => statSync(path.join(root, file)).isFile()),
+    mutatedModules, narrowed, testPaths, shard,
+  });
+  const activeScope = (diffScoped || shard) ? modules : scope;
   const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, activeScope, tests, "zh", "UTC", heapMB]);
   const output = path.join(artifacts, micro ? "micro" : "core");
   const cache = path.join(output, "cache", key, "incremental.json");
