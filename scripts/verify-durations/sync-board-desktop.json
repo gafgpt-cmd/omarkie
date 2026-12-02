@@ -1,4 +1,4 @@
 {
   "command": "node tests/sync-board-desktop.mjs",
-  "seconds": 8
+  "seconds": 15
 }

@@ -234,6 +234,19 @@ const shownText = page => page.evaluate(() => {
     }),
   };
 });
+// Source ink shows on the unit under the pointer or holding focus (D5), so every fold line is read as the hovered one.
+async function shownHovered(page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("DOM.enable");
+  await cdp.send("CSS.enable");
+  const { root } = await cdp.send("DOM.getDocument", { depth: 0 });
+  const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector: ".fold-document .fold-unit" });
+  for (const nodeId of nodeIds) await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: ["hover"] });
+  try { return await shownText(page); } finally {
+    for (const nodeId of nodeIds) await cdp.send("CSS.forcePseudoState", { nodeId, forcedPseudoClasses: [] }).catch(() => {});
+    await cdp.detach();
+  }
+}
 // Which of those tokens are the author's: the words of the unit's own source lines, in the author's order.
 function classify(fx, shown) {
   const out = [];
@@ -269,7 +282,7 @@ async function neverLies(language, fx) {
     for (const [key, stopName] of STOPS) {
       await stop(page, key, stopName);
       await settle(page);
-      const tokens = classify(fx, await shownText(page)), subject = `${fx.id}/${stopName}`;
+      const tokens = classify(fx, await shownHovered(page)), subject = `${fx.id}/${stopName}`;
       const author = tokens.filter(token => token.author), added = tokens.filter(token => !token.author);
       const authorWords = author.filter(token => token.word), inked = authorWords.filter(token => token.underline), foreign = added.filter(token => token.word);
       const authorLooks = new Set(author.map(token => token.look)), same = added.filter(token => authorLooks.has(token.look));

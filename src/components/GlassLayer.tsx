@@ -383,12 +383,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const canUndo = value.canUndo, canRedo = value.canRedo;
     setHistoryState(current => current.canUndo === canUndo && current.canRedo === canRedo ? current : { canUndo, canRedo });
   }, []);
-  const glassCall = useCallback(async (request: Record<string, unknown>) => {
+  // A write clears the gesture chip only when it was issued after the chip appeared, outside the chip's group.
+  const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
     const value = await requestGlass({ ...request, vault });
     if (value.undoState && owner.current === scope && request.note === latest.current.note) {
       acceptHistory(value.undoState);
       if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
-      if (chipGroup.current && request.historyGroup !== chipGroup.current) { chipGroup.current = undefined; setChip(null); }
+      if (chipAtStart && chipGroup.current === chipAtStart && request.historyGroup !== chipAtStart) { chipGroup.current = undefined; setChip(null); }
     }
     return value;
   }, [acceptHistory, scope, vault]);
@@ -835,10 +836,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const mutation: Record<string, unknown> = { note: path, ...request };
     const group = request.historyGroup ?? historyGroup.current;
     if (group) mutation.historyGroup = group;
+    const chipAtSend = chipGroup.current;
     return queueGlassWrite(scope, async () => {
       setSaved("saving");
       try {
-        const value = await glassCall(mutation);
+        const value = await glassCall(mutation, chipAtSend);
         if (owner.current === scope && latest.current.note === path && (request.action === "undo" || request.action === "redo")) acceptHistory(value);
         if (Array.isArray(value.trash)) setTrash(value.trash);
         setSaved("saved");

@@ -287,6 +287,12 @@ try {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Tab");
   await expect(fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true })).toBeFocused();
+  // The Marks and Hits fold modes sit between Listen and the actions menu; a disabled one is skipped.
+  const modes = page.locator(".fold-bar .fold-mode:not(:disabled)"), enabledModes = await modes.count();
+  for (let mode = 0; mode < enabledModes; mode++) {
+    await page.keyboard.press("Tab");
+    await expect(modes.nth(mode)).toBeFocused();
+  }
   const actions = page.locator(".fold-actions-toggle");
   await page.keyboard.press("Tab");
   await expect(actions).toBeFocused();
@@ -296,7 +302,7 @@ try {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Shift+Tab");
   await expect(actions).toHaveAttribute("aria-expanded", "false");
-  await page.keyboard.press("Shift+Tab");
+  for (let step = 0; step <= enabledModes; step++) await page.keyboard.press("Shift+Tab");
   await expect(lecturePlayer(page, t)).toBeFocused();
 
   // Keyboard path to a card: Topic from the page, Home, arrow to the next card, Enter plays from that card's second.

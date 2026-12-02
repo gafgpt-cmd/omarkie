@@ -214,14 +214,19 @@ test("GS27 flashcards render highlights as words and preserve source marks", asy
     await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveCount(2);
     await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
     await expect(cards).toContainText("Cards in this note: 2 / 10");
+    // Desktop Test me reviews Glass FSRS cards; the saved highlight cards are read back from the Study cards list.
+    const fronts = cards.locator(".flashcard-list summary");
+    await expect(fronts).toHaveCount(2);
+    await shot(page, "gs27-flashcard");
+    for (const shown of await fronts.allInnerTexts()) {
+      check(!shown.includes("=="), `GS-27: card front shows raw highlight marks: ${shown}`);
+      assert.match(shown, /helium|neon/);
+    }
     await cards.getByRole("button", { name: "Test me", exact: true }).click();
     const study = page.getByRole("complementary", { name: "Test me", exact: true });
     const recall = study.locator(".recall-card > p");
-    await expect(recall).toContainText("Noble gas");
-    await shot(page, "gs27-flashcard");
-    const shown = await recall.innerText();
-    check(!shown.includes("=="), `GS-27: card front shows raw highlight marks: ${shown}`);
-    assert.match(shown, /helium|neon/);
+    await expect(recall).toBeVisible();
+    check(!(await recall.innerText()).includes("=="), "GS-27: Test me card front shows raw highlight marks");
     const entries = (await readFile(path.join(vault, ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(row => JSON.parse(row).entry);
     assert.ok(entries.filter(entry => entry.type === "card").every(entry => entry.front.includes("==")), "stored card text keeps its highlight marks");
     await study.getByRole("button", { name: "Back to cards", exact: true }).click();

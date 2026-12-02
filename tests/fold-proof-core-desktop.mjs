@@ -78,18 +78,6 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
     await page.keyboard.press("3");
     await expect(view(page)).toHaveAttribute("data-stop", "key");
     await settle(page);
-    await check("source-ink underline marks the author's words and only them", async () => {
-      await page.locator(".fold-scroller .fold-unit:not(.fold-off):has(.fold-w:not(.fold-added))").first().hover();
-      const ink = await page.evaluate(() => [...document.querySelectorAll(".fold-scroller .fold-unit:hover .fold-w")].filter(word => word.getClientRects().length)
-        .map(word => ({ added: word.classList.contains("fold-added"), underline: getComputedStyle(word).textDecorationLine.includes("underline"), text: word.textContent })));
-      await page.mouse.move(0, 0);
-      const author = ink.filter(word => !word.added), added = ink.filter(word => word.added);
-      // glass-fold-magic §1: "Author words keep a faint source-ink underline".
-      assert.ok(author.length > 0 && author.every(word => word.underline), `author words without the underline: ${author.filter(word => !word.underline).map(word => word.text).slice(0, 8).join(" ")}`);
-      // ...so that what the fold wrote itself reads differently.
-      assert.deepEqual(added.filter(word => word.underline).map(word => word.text), [], "words the fold added carry no source ink");
-      measure("author_words_underlined", author.length); measure("added_marks_plain", added.length);
-    });
     // Catalog copy: the level reads in the variant's language.
     await check("slider value text is in the variant's language", () => expect(track(page)).toHaveAttribute("aria-valuetext", copy.level));
     await check("[ steps one stop down, ] one stop up", async () => {
@@ -131,6 +119,18 @@ async function condensacion({ page, t, folder, variant, keyboardOnly, check, mea
   await page.locator(".fold-document").focus();
   await stop(page, "3", "key", 3);
   await settle(page);
+  await check("source-ink underline marks the author's words and only them", async () => {
+    await page.locator(".fold-scroller .fold-unit:not(.fold-off):has(.fold-w:not(.fold-added))").first().hover();
+    const ink = await page.evaluate(() => [...document.querySelectorAll(".fold-scroller .fold-unit:hover .fold-w")].filter(word => word.getClientRects().length)
+      .map(word => ({ added: word.classList.contains("fold-added"), underline: getComputedStyle(word).textDecorationLine.includes("underline"), text: word.textContent })));
+    await page.mouse.move(0, 0);
+    const author = ink.filter(word => !word.added), added = ink.filter(word => word.added);
+    // glass-fold-magic §1: "Author words keep a faint source-ink underline".
+    assert.ok(author.length > 0 && author.every(word => word.underline), `author words without the underline: ${author.filter(word => !word.underline).map(word => word.text).slice(0, 8).join(" ")}`);
+    // ...so that what the fold wrote itself reads differently.
+    assert.deepEqual(added.filter(word => word.underline).map(word => word.text), [], "words the fold added carry no source ink");
+    measure("author_words_underlined", author.length); measure("added_marks_plain", added.length);
+  });
   const centre = async name => { const box = await page.locator(`.fold-stop[data-stop="${name}"]`).boundingBox(); return [box.x + box.width / 2, box.y + box.height / 2]; };
   await check("dragging the slider condenses continuously and lands on the stop", async () => {
     const [from, y] = await centre("key"), [brief] = await centre("brief"), [full] = await centre("full");

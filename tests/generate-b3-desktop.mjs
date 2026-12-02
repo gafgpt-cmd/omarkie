@@ -62,7 +62,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
 
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  const rail = page.getByRole("complementary", { name: "Layers", exact: true })
+  const rail = page.getByRole("region", { name: "Layers", exact: true })
     .or(page.getByRole("group", { name: "Layers", exact: true }));
   const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
 
@@ -71,6 +71,8 @@ try {
 
   await page.getByRole("button", { name: "Learning mode", exact: true }).click();
   await expect(rail).toBeVisible();
+  const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+  if (await compact.isVisible()) await compact.click();
   await rail.getByRole("button", { name: "Study cards", exact: true }).click();
   await expect(cards.getByText(/Cards in this note: 0 \/ 10/)).toBeVisible();
 
