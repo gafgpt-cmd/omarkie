@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
@@ -10,13 +11,16 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-shell-polish-desktop-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const cleaner = fileURLToPath(new URL("./fixtures/clean-script.cjs", import.meta.url));
 const name = "A Markdown NOTE.md";
 const text = `# A Markdown NOTE\n\npublisher artifact\n\n| First | Second |\n|---|---|\n| One | Two |\n\n${Array.from({ length: 28 }, (_, i) => `Paragraph ${i + 1} keeps the changes pane long enough to scroll.`).join("\n\n")}\n\nMethods\n\nA reconst-\nruction.\n`;
 
 async function withShell(language, run) {
-  const data = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-shell-polish-${language}-`)));
+  const data = await realpath(await mkdtemp(path.join(scratch, `omarkie-shell-polish-${language}-`)));
   const folder = path.join(data, "vault"), file = path.join(folder, name);
   await mkdir(folder);
   await writeFile(file, text);

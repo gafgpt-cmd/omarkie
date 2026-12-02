@@ -68,3 +68,16 @@ test("a real conflict copy of such a note is absorbed into that note only", asyn
     assert.equal((await readdir(environment.glass)).length, 2, "both journals stay");
   } finally { await service.close(); }
 });
+
+test("a reader keeps the note's own journal when a copy under another title has the same id", async () => {
+  const environment = await twoNotes();
+  const journal = (await readdir(environment.glass)).find(name => name.startsWith("Costs "));
+  const id = / ~([a-z0-9]{4,32})\.jsonl$/.exec(journal)[1];
+  const remote = { op: "set", magnetId: "m-remote", field: "text", value: "remote pin", hlc: "18f00000000-0", device: "other-device" };
+  await writeFile(path.join(environment.glass, `Zeta ~${id}.jsonl`), `${JSON.stringify(remote)}\n`);
+  const service = await open(environment);
+  try {
+    assert.deepEqual(await texts(service, costs), ["costs pin", "remote pin"]);
+    assert.deepEqual(await texts(service, sales), ["sales pin"]);
+  } finally { await service.close(); }
+});

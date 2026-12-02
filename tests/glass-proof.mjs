@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -11,6 +12,9 @@ import { createTranslator } from "../shared/i18n.mjs";
 import { appReady, readinessReport } from "./app-readiness.mjs";
 import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { resize, rich } from "./fold-desktop.mjs";
+
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-glass-proof-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 // Shared driver for the Glass battery (glass-rules-desktop, glass-proof-desktop): one vault of synthetic
 // notes per language, an offline launch, and the user-level steps for each Glass action kind.
@@ -139,7 +143,7 @@ export async function luminance(page, clip) {
 }
 
 export async function makeHome(language, notes) {
-  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-glass-battery-${language}-`))), folder = path.join(home, "vault");
+  const home = await realpath(await mkdtemp(path.join(scratch, `omarkie-glass-battery-${language}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
   for (const [name, content] of Object.entries(notes)) {

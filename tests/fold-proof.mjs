@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rename, stat, writeFile } from "node:fs/promises";
@@ -7,6 +8,9 @@ import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { resize } from "./fold-desktop.mjs";
+
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-fold-proof-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 // §9.6 "Proof": every moment recorded in light + dark, ES + EN, with a keyboard-only path and a reduced-motion variant.
 // Usage:
@@ -166,7 +170,7 @@ export async function arrowToLine(page, line) {
 export async function recordMoment(moment, variant, { notes, activeId, env = {}, prepare }, drive) {
   const started = Date.now(), dir = output();
   await mkdir(dir, { recursive: true });
-  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-proof-${moment}-${variant.id}-`))), folder = path.join(home, "vault");
+  const home = await realpath(await mkdtemp(path.join(scratch, `omarkie-proof-${moment}-${variant.id}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
   for (const [name, content] of Object.entries(notes)) {

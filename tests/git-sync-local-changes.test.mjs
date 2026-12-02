@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -7,11 +8,14 @@ import { test } from "node:test";
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-git-sync-local-changes-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
 const tokenStub = { readToken: async () => null, hasToken: async () => false, keychain: () => ({ available: true, backend: "os", secure: true }) };
 
 async function remote(t) {
-  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-git-local-"));
+  const root = await mkdtemp(path.join(scratch, "omarkie-git-local-"));
   const bare = path.join(root, "remote.git");
   git(root, "init", "--bare", bare);
   git(bare, "config", "http.receivepack", "true");

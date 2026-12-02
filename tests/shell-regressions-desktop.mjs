@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import test, { beforeEach, afterEach } from "node:test";
 // Shell regressions from the UI audit: rich and source find, menus, sidebar footer, file context menu, dialogs, theme contrast, tables, Learning selection.
 import { _electron as electron, expect } from "playwright/test";
@@ -9,6 +10,9 @@ import path from "node:path";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-shell-regressions-desktop-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 const t = createTranslator("en");
 const es = JSON.parse(await readFile(new URL("../shared/locales/es/shell.json", import.meta.url), "utf8"));
@@ -40,7 +44,7 @@ const contrastScript = () => {
 let application, page, folder, findFile, findBytes;
 const errors = [];
 async function launch(language, width = 1440, height = 900) {
-  const home = await realpath(await mkdtemp(path.join(os.tmpdir(), `omarkie-shell-${language}-`))), folder = path.join(home, "vault");
+  const home = await realpath(await mkdtemp(path.join(scratch, `omarkie-shell-${language}-`))), folder = path.join(home, "vault");
   await mkdir(folder, { recursive: true });
   const documents = [];
   for (const [name, content] of Object.entries(notes)) {

@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
@@ -5,10 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import { DocumentStore } from "../electron/store.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-image-import-long-name-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 test("an image whose long name has an astral letter at the length limit is imported and referenced", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-image-name-"));
+  const directory = await mkdtemp(path.join(scratch, "omarkie-image-name-"));
   const file = path.join(directory, "note.md");
   await writeFile(file, "# Note\n");
   const store = new DocumentStore(path.join(directory, "recovery"));
@@ -27,7 +31,7 @@ test("an image whose long name has an astral letter at the length limit is impor
 });
 
 test("an astral letter that fits inside the length limit stays in the image name", async () => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-image-name-"));
+  const directory = await mkdtemp(path.join(scratch, "omarkie-image-name-"));
   const file = path.join(directory, "note.md");
   await writeFile(file, "# Note\n");
   const store = new DocumentStore(path.join(directory, "recovery"));

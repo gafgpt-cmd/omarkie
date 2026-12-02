@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
@@ -111,6 +112,7 @@ async function install() {
 
 async function selfTest() {
   const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-coverage-hooks-"));
+  process.once("exit", () => rmSync(directory, { recursive: true, force: true }));
   const script = path.join(directory, "bundle.js"), map = `${script}.map`;
   const source = "globalThis.startup = true;\n//# sourceMappingURL=bundle.js.map\n";
   await writeFile(script, source);
@@ -139,7 +141,7 @@ async function selfTest() {
   const [added] = (await readdir(directory)).filter(name => name.startsWith("renderer-") && !reports.includes(name));
   assert.deepEqual(JSON.parse(await readFile(path.join(directory, added), "utf8")).result, [entry]);
   await assert.rejects(saveCoverage([helperEntry], directory), /Missing renderer source map/);
-  console.log(`coverage hooks self-test passed; artifacts: ${directory}`);
+  console.log(`coverage hooks self-test passed`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv.includes("--self-test")) await selfTest();

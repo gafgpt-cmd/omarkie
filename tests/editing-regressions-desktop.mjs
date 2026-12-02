@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 // Real-app regressions for editor and host fixes that unit tests reach only below the UI:
 // a restored disk conflict that ends, Enter after a lone CR in source mode, an IME commit in source mode
 // followed by rich mode, and Code Block on a word selected inside a paragraph.
@@ -11,6 +12,7 @@ import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-wind
 import { appReady, ceiling, readinessReport, saved } from "./app-readiness.mjs";
 
 const data = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-editing-regressions-")));
+process.once("exit", () => rmSync(data, { recursive: true, force: true }));
 const profile = path.join(data, "profile"), editing = path.join(data, "editing-profile"), vault = path.join(data, "vault"); await mkdir(profile); await mkdir(editing); await mkdir(vault);
 const qa = process.env.OMARKIE_QA_DIR || path.join(data, "evidence"); await mkdir(qa, { recursive: true });
 

@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -32,6 +33,7 @@ async function cacheEntries() {
 const cacheBefore = await cacheEntries();
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-regressions-"));
+process.once("exit", () => rmSync(home, { recursive: true, force: true }));
 const vault = path.join(home, "vault"), doc = "tables.md", file = path.join(vault, doc), otherDoc = "other.md";
 const heading = "Glass regressions", otherHeading = "Second note";
 const first = "First paragraph keeps a sticker close while the rotate handle is dragged around it.";

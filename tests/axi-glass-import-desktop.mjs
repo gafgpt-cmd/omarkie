@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -15,6 +16,7 @@ import { endpointExists } from "../electron/tutor-transport.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-axi-glass-import-")));
+process.once("exit", () => rmSync(home, { recursive: true, force: true }));
 const source = path.join(home, "source"), live = path.join(home, "live"), closed = path.join(home, "closed");
 await Promise.all([source, live, closed].map(directory => mkdir(directory)));
 const note = "incoming.md", magnet = "m-incoming", text = "Bring this pinned reminder.";

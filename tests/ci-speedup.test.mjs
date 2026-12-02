@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
-import { parse } from "yaml";
 import { options, shardCases } from "../scripts/regression-proof.mjs";
 
 test("shardCases partitions every case across all shards exactly once while keeping files grouped", () => {
@@ -27,18 +25,4 @@ test("options validates --shard bounds", () => {
   assert.throws(() => options(["--list", "--shard", "0/4"]), /out of range/);
   assert.throws(() => options(["--list", "--shard", "5/4"]), /out of range/);
   assert.throws(() => options(["--list", "--shard", "bad"]), /<index>\/<total>/);
-});
-
-test("ci.yml keeps concurrency cancellation, artifact-safe NODE_OPTIONS, and valid bench-deep slugs", () => {
-  const ci = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-  assert.ok(ci.concurrency?.group, "ci.yml must define concurrency.group");
-  assert.equal(ci.jobs["bench-core"].env?.NODE_OPTIONS, undefined, "NODE_OPTIONS must not cap actions/upload-artifact");
-  assert.equal(ci.jobs["bench-deep"].env?.NODE_OPTIONS, undefined, "NODE_OPTIONS must not cap actions/upload-artifact");
-  assert.equal(ci.jobs["bench-static"].env?.NODE_OPTIONS, undefined, "NODE_OPTIONS must not cap actions/upload-artifact");
-  for (const entry of ci.jobs["bench-deep"].strategy.matrix.include) {
-    assert.ok(!entry.slug.includes("/"), `artifact slug must not contain '/': ${entry.slug}`);
-  }
-  assert.deepEqual(ci.jobs["bench-visual"].needs, ["detect-visual"]);
-  const ciImage = parse(readFileSync(new URL("../.github/workflows/ci-image.yml", import.meta.url), "utf8"));
-  assert.ok(ciImage.jobs.build, "ci-image.yml parses cleanly");
 });

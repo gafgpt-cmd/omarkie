@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -5,9 +6,12 @@ import path from "node:path";
 import { test } from "node:test";
 import { detectFolderSync } from "../electron/folder-sync.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-folder-sync-sibling-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 // A home folder as most machines have it: the sync apps' folders sit beside ordinary ones.
 async function home() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-folder-sync-"));
+  const root = await mkdtemp(path.join(scratch, "omarkie-folder-sync-"));
   for (const name of ["Dropbox", "OneDrive", "Nextcloud", "Google Drive", "iCloud Drive", "notes/Vault"]) await mkdir(path.join(root, name), { recursive: true });
   return root;
 }

@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -5,11 +6,14 @@ import os from "node:os";
 import path from "node:path";
 import { DocumentStore } from "../electron/store.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-restored-conflict-clears-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 const original = "# Original\n", draft = "# My draft\n", external = "# Changed by another program\n";
 
 // A draft is left in the session, the file changes while the app is closed, the app restores.
 async function restoredConflict() {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-restored-conflict-"));
+  const directory = await mkdtemp(path.join(scratch, "omarkie-restored-conflict-"));
   const file = path.join(directory, "note.md");
   await writeFile(file, original);
   const first = new DocumentStore(path.join(directory, "recovery"));

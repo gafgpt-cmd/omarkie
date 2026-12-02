@@ -1,3 +1,4 @@
+import { rmSync } from "node:fs";
 // Glass UI audit regressions (UiGlassCore G02-G21, UiGlassStudy GS-*): placement, focus, layout and contrast
 // in the real app. Oracles: rects, computed colours as WCAG ratios, document.activeElement, axe, journal bytes.
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ import { arrow, placeSticker } from "./glass-proof.mjs";
 if (process.platform === "win32") process.exit(0);
 const started = Date.now();
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-ui-"));
+process.once("exit", () => rmSync(home, { recursive: true, force: true }));
 const vault = path.join(home, "vault"), doc = "audit.md", file = path.join(vault, doc);
 const shots = process.env.OMARKIE_EVIDENCE;
 if (shots) await mkdir(shots, { recursive: true });

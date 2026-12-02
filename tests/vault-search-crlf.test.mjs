@@ -1,3 +1,4 @@
+import { mkdtempSync, rmSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, realpath, writeFile } from "node:fs/promises";
@@ -6,8 +7,11 @@ import path from "node:path";
 import { DocumentStore } from "../electron/store.mjs";
 import { Workspace } from "../electron/workspace.mjs";
 
+const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-vault-search-crlf-"));
+process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
+
 test("regex vault search anchors at the end of a line in CRLF notes as in LF notes", async () => {
-  const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-search-crlf-")));
+  const directory = await realpath(await mkdtemp(path.join(scratch, "omarkie-search-crlf-")));
   const body = ["# Title", "- [ ] buy milk", "trailing word", ""];
   await writeFile(path.join(directory, "unix.md"), body.join("\n"));
   await writeFile(path.join(directory, "windows.md"), body.join("\r\n"));
