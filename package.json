@@ -195,7 +195,8 @@
   },
   "overrides": {
     "katex": "0.18.2",
-    "glob@^13.0.5": "14.0.7"
+    "glob@^13.0.5": "14.0.7",
+    "tar@^7.5.4": "8.0.5"
   },
   "allowScripts": {
     "electron": true,

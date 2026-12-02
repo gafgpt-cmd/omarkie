@@ -5,7 +5,7 @@ const reachable = (control: HTMLElement) => control.tabIndex >= 0 && !control.cl
   && control.getClientRects().length > 0 && getComputedStyle(control).visibility === "visible";
 
 // Glass dialogs keep their own look and hooks; this lends them the keyboard of the shared Dialog:
-// focus moves in on open, a modal keeps Tab inside, Esc closes it while focus is inside, and focus goes back
+// focus moves in on open, a modal keeps Tab inside, Esc closes a modal, or a panel while focus is inside, and focus goes back
 // to the trigger, or to the fallback when the trigger is gone.
 export function useDialogFocus(root: RefObject<HTMLElement | null>, open: boolean, close: () => void,
   { modal = false, fallback }: { modal?: boolean; fallback?(): HTMLElement | null | undefined } = {}) {
@@ -20,7 +20,7 @@ export function useDialogFocus(root: RefObject<HTMLElement | null>, open: boolea
     const controls = () => [...element.querySelectorAll<HTMLElement>(tabbable)].filter(reachable);
     (controls()[0] ?? element).focus({ preventScroll: true });
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && element.contains(document.activeElement)) { event.preventDefault(); event.stopImmediatePropagation(); closing.current(); return; }
+      if (event.key === "Escape" && (modal || element.contains(document.activeElement))) { event.preventDefault(); event.stopImmediatePropagation(); closing.current(); return; }
       if (!modal || event.key !== "Tab") return;
       const list = controls(), first = list[0] ?? element, last = list.at(-1) ?? element, outside = !element.contains(document.activeElement);
       if (event.shiftKey && (outside || document.activeElement === first)) { event.preventDefault(); last.focus(); }
