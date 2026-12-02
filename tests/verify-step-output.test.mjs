@@ -133,14 +133,20 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
   const plan = shardPlan(verifyPlan(JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts, seconds), count, seconds);
   const shardOf = suite => plan.findIndex(({ steps }) => steps.some(command =>
     (command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []).some(token => path.matchesGlob(suite, token))));
-  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, Playwright Chromium.
+  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, pdftotext on exported PDFs, Playwright Chromium.
   const required = {
     "tests/reading-desktop.mjs": ["pandoc"],
     "tests/source-lines.test.mjs": ["pandoc"],
     "tests/menu-file-desktop.mjs": ["pandoc"],
+    "tests/packaged-citations-desktop.mjs": ["pandoc"],
+    "tests/document-workflows.test.mjs": ["pandoc"],
+    "tests/document-workflows-desktop.mjs": ["pandoc", "poppler"],
     "tests/compatibility-desktop.mjs": ["pandoc", "libreoffice"],
     "tests/interchange.test.mjs": ["pandoc", "libreoffice"],
+    "tests/smart-punctuation-desktop.mjs": ["poppler"],
+    "tests/bibliography-desktop.mjs": ["poppler"],
     "tests/companion-browser.mjs": ["chromium"],
+    "tests/browser-startup.mjs": ["chromium"],
   };
   for (const [suite, tools] of Object.entries(required)) {
     const index = shardOf(suite);

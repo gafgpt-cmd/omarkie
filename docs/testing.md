@@ -66,7 +66,10 @@
 - `bench-deep` (coverage, sharded regressions, sharded flakes) runs on main, nightly, manual dispatch, or a PR labelled `full-bench` (`full-bench.yml`). On other PRs it is skipped and does not block `checks`.
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`). Visual shards stay out of the required `checks` verdict until references are approved.
-- Bench jobs use the same runner route as the other CI jobs (`CI_ROUTE_M`).
+- `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
+- `bench-core` mutation runs as 4 shards (`OM_MUTATION_SHARD=N/4`), 2 Stryker workers each.
+- Each battery shard resolves its own tools (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Chromium install only on shards whose suites use them.
+- With `CI=true`, a step that exits 0 but overruns its PERF budget retries once; functional failures never retry.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
 - Full mutation runs weekly (`mutation-weekly.yml`) and by manual dispatch.
 - Artifacts preserve failures as well as successful evidence.
