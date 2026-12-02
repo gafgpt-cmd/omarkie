@@ -235,6 +235,8 @@ try {
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("fold-hit"))).toBe(false);
 
   // Corte blocks Shift+click range picks; Cómo creció disables Marks/Hits and /.
+  await stop(page, "3", "key");
+  await settle(page);
   await page.keyboard.press("c");
   await expect(page.locator(".fold-view")).toHaveAttribute("data-cut", "true");
   await unit(page, 1).click({ modifiers: ["Shift"] });

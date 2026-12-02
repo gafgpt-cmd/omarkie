@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Highlighter, Search } from "lucide-react";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
@@ -76,11 +76,12 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     for (const at of squeeze.opened) if (!hidden.has(at)) shown.add(at);
     return shown;
   }, [off, squeeze.mode, keep, squeeze.opened, hidden]);
-  const plain = useMemo(() => new Map<string, string>(), [ladder]);
+  const plainRef = useRef<{ ladder: FoldDocumentLadder; map: Map<string, string> }>({ ladder, map: new Map() });
   const textAt = (at: number, level: "takeaway" | "key") => {
+    if (plainRef.current.ladder !== ladder) plainRef.current = { ladder, map: new Map() };
     const markdown = ladder.byUnit[at]?.stops[level] ?? "", key = `${level}:${at}`;
-    let text = plain.get(key);
-    if (text === undefined) plain.set(key, text = markdown ? speechText(markdown) : "");
+    let text = plainRef.current.map.get(key);
+    if (text === undefined) plainRef.current.map.set(key, text = markdown ? speechText(markdown) : "");
     return text;
   };
   const focusAfter = useRef<number | null>(null), pinOpen = useRef<number[]>([]), applied = useRef<{ view: FoldEngine | null; key: string }>({ view: null, key: "" });
@@ -91,33 +92,15 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     if (squeeze.mode === "all") for (let at = run[0]; at <= run[1]; at++) pinOpen.current.push(at);
     update(state => ({ squeeze: unfold(state.squeeze, run) }));
   }
-  function seam(run: Run) {
-    const button = document.createElement("button"), count = run[1] - run[0] + 1, { level, text } = seamSummary(run, textAt);
-    button.type = "button"; button.className = "fold-seam";
-    button.dataset.from = String(run[0]); button.dataset.to = String(run[1]);
-    button.title = t("Unfold these passages · Enter");
-    const head = document.createElement("span");
-    head.className = "fold-seam-count"; head.textContent = t("~{{n}} ¶ folded", { n: count });
-    button.append(head);
-    if (text) {
-      const lead = document.createElement("span"), body = document.createElement("span");
-      lead.className = "fold-seam-level"; lead.textContent = stopLabel(level);
-      body.className = "fold-seam-text"; body.textContent = text;
-      button.append(lead, body);
-    }
-    // Seams outlive the render that drew them: click through to the live mode.
-    button.addEventListener("click", () => latest.current.unfoldRun(run));
-    return button;
-  }
-  const hitState = useRef({ hitsMode, keep, needle: query.trim() });
-  hitState.current = { hitsMode, keep, needle: query.trim() };
+  const onUnfoldRun = useEffectEvent((run: Run) => unfoldRun(run));
   const paintHits = () => {
     if (!globalThis.Highlight || !CSS.highlights) return;
-    const view = engine.current, { hitsMode: on, keep: units, needle } = hitState.current;
-    if (!view || !on || !units || !needle) { CSS.highlights.delete("fold-hit"); return; }
-    const ranges = [...units].flatMap(at => { const unit = view.units[at]; return unit && showing(unit) ? hitRanges(unit.root, needle) : []; });
+    const view = engine.current, needle = query.trim();
+    if (!view || !hitsMode || !keep || !needle) { CSS.highlights.delete("fold-hit"); return; }
+    const ranges = [...keep].flatMap(at => { const unit = view.units[at]; return unit && showing(unit) ? hitRanges(unit.root, needle) : []; });
     CSS.highlights.set("fold-hit", new Highlight(...ranges));
   };
+  const onPaintHits = useEffectEvent(() => paintHits());
   const runsKey = hiddenRuns(hidden, ladder.byUnit.length).map(run => run.join("-")).join();
   const applyKey = `${runsKey}|${[...reveal].sort((a, b) => a - b).join(",")}`;
   useLayoutEffect(() => {
@@ -130,9 +113,27 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
     if (first && !runsKey && !reveal.size) return;
     const pinned = new Set(pinOpen.current.splice(0));
     const wasInside = !!article.current?.contains(document.activeElement);
+    const seam = (run: Run) => {
+      const button = document.createElement("button"), count = run[1] - run[0] + 1, { level, text } = seamSummary(run, textAt);
+      button.type = "button"; button.className = "fold-seam";
+      button.dataset.from = String(run[0]); button.dataset.to = String(run[1]);
+      button.title = t("Unfold these passages · Enter");
+      const head = document.createElement("span");
+      head.className = "fold-seam-count"; head.textContent = t("~{{n}} ¶ folded", { n: count });
+      button.append(head);
+      if (text) {
+        const lead = document.createElement("span"), body = document.createElement("span");
+        lead.className = "fold-seam-level"; lead.textContent = stopLabel(level);
+        body.className = "fold-seam-text"; body.textContent = text;
+        button.append(lead, body);
+      }
+      // Seams outlive the render that drew them: click through to the live mode.
+      button.addEventListener("click", () => onUnfoldRun(run));
+      return button;
+    };
     view.squeeze(hidden, seam, reveal, pinned);
     onSqueeze?.();
-    if (pending !== null && (!view.units[pending] || !showing(view.units[pending]))) update(() => ({ pending: null }));
+    if (pending !== null && (!view.units[pending] || !showing(view.units[pending]))) queueMicrotask(() => update(() => ({ pending: null })));
     const target = focusAfter.current === null ? undefined : view.units.slice(focusAfter.current).find(showing);
     focusAfter.current = null;
     if (target) { target.root.focus({ preventScroll: true }); target.root.scrollIntoView({ block: "nearest" }); }
@@ -149,9 +150,9 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
   }, [pending, ladder, id, engine]);
   // Hits mode marks the query where it reads on the page, at the current stop.
   useEffect(() => {
-    paintHits();
+    onPaintHits();
     return () => { CSS.highlights?.delete("fold-hit"); };
-  }, [engine, hitsMode, keep, query, ladder]);
+  }, [hitsMode, keep, query, ladder]);
 
   function close(a: number, b: number) {
     if (!between(a, b)) notify(t("Nothing lies between these passages"));
@@ -211,19 +212,28 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
       if (unit) spread(unit);
     }
   }
-  const latest = useRef({ pick, pinched, locked, unfoldRun });
-  latest.current = { pick, pinched, locked, unfoldRun };
+  const onTouchStart = useEffectEvent((event: TouchEvent, setPinch: (next: Pinch | null) => void) => {
+    if (locked || event.touches.length !== 2) { setPinch(null); return; }
+    const [one, two] = [event.touches[0], event.touches[1]];
+    const span = Math.hypot(one.clientX - two.clientX, one.clientY - two.clientY);
+    setPinch({ a: document.elementFromPoint(one.clientX, one.clientY), b: document.elementFromPoint(two.clientX, two.clientY), span, ratio: 1 });
+  });
+  const onPinched = useEffectEvent((done: Pinch) => pinched(done));
+  const onShiftPress = useEffectEvent((event: PointerEvent) => {
+    if (locked || !event.shiftKey || event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest(".fold-peek, button, a")) return;
+    const unit = engine.current?.unitOf(event.target as Element);
+    if (!unit) return;
+    event.preventDefault();
+    unit.root.focus({ preventScroll: true });
+    pick(unit);
+  });
   // Touch: two fingers on two passages pinching in fold what lies between; spreading on a seam or a passage opens.
   useEffect(() => {
     const element = scroller.current;
     if (!element || off) return;
     let pinch: Pinch | null = null;
     const span = (touches: TouchList) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
-    const start = (event: TouchEvent) => {
-      if (latest.current.locked || event.touches.length !== 2) { pinch = null; return; }
-      const [one, two] = [event.touches[0], event.touches[1]];
-      pinch = { a: document.elementFromPoint(one.clientX, one.clientY), b: document.elementFromPoint(two.clientX, two.clientY), span: span(event.touches), ratio: 1 };
-    };
+    const start = (event: TouchEvent) => onTouchStart(event, next => { pinch = next; });
     const move = (event: TouchEvent) => {
       if (!pinch || event.touches.length !== 2) return;
       event.preventDefault();
@@ -233,17 +243,10 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
       if (!pinch || event.touches.length >= 2) return;
       const done = pinch;
       pinch = null;
-      if (event.type === "touchend") latest.current.pinched(done);
+      if (event.type === "touchend") onPinched(done);
     };
     // Shift+click picks a passage, as R does; the press would otherwise extend the text selection.
-    const press = (event: PointerEvent) => {
-      if (latest.current.locked || !event.shiftKey || event.button !== 0 || event.pointerType === "touch" || (event.target as Element).closest(".fold-peek, button, a")) return;
-      const unit = engine.current?.unitOf(event.target as Element);
-      if (!unit) return;
-      event.preventDefault();
-      unit.root.focus({ preventScroll: true });
-      latest.current.pick(unit);
-    };
+    const press = (event: PointerEvent) => onShiftPress(event);
     element.addEventListener("touchstart", start, { passive: true });
     element.addEventListener("touchmove", move, { passive: false });
     element.addEventListener("touchend", end);
