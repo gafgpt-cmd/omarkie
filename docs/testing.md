@@ -40,7 +40,7 @@
 - `npm run test:properties`: deterministic fast-check properties.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
-- `npm run test:mutation`: incremental Stryker PR scan, blocks PRs; full scan weekly.
+- `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`bench-core`).
 - `npm run test:mutation:full`: complete core mutation run; also scheduled weekly.
 - `npm run test:mutation:micro`: small mutation check while developing.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
