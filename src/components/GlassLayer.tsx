@@ -2327,6 +2327,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
   // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
+    setChip(null);
     if (!magicRef.current) return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
     if (points.length < 3) return;

@@ -151,8 +151,8 @@ const CONDITION_POSITIVE = [
 ];
 const CONDITION_NEG_RE = wordRegex(CONDITION_NEGATIVE);
 const CONDITION_POS_RE = wordRegex(CONDITION_POSITIVE);
-const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes de", "previo a", "previa a"]);
-const TEMPORAL_AFTER_RE = wordRegex(["after", "después de", "despues de", "tras"]);
+const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes de", "antes del", "previo a", "previo al", "previa a", "previa al"]);
+const TEMPORAL_AFTER_RE = wordRegex(["after", "después de", "después del", "despues de", "despues del", "tras"]);
 
 // Questions ask for a condition rather than asserting one. Existing condition leads must open their clause.
 const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;

@@ -67,6 +67,11 @@ test("a card only saves when its formula and units can run", async () => {
   await assert.rejects(assertCalcDefinition(calc({ unit: "moons" })), error => error.values.unit === "moons");
 });
 
+test("a rejected formula names the unknown input in its plain message for agents", async () => {
+  await assert.rejects(assertCalcDefinition(calc({ formula: "dose * height" })),
+    { message: "The formula uses height, which is not one of the card's inputs." });
+});
+
 test("a mobile microgram spelling works in the engine but the card keeps its own glyph", async () => {
   const inputs = [{ key: "dose", label: "Dose", unit: "µg/kg", min: 0, max: 100 }, weight];
   await assert.doesNotReject(assertCalcDefinition({ formula: "dose * weight", inputs, unit: "µg" }));

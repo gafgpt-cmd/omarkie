@@ -7,7 +7,7 @@ export const calcLimits = {
 
 export class CalcError extends Error {
   constructor(key, values = {}) {
-    super(key);
+    super(key.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match));
     this.name = "CalcError";
     this.key = key;
     this.values = values;

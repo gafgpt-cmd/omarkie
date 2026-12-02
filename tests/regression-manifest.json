@@ -1858,7 +1858,7 @@
       "fix": "current-ui",
       "runner": "node",
       "file": "tests/fold-estudio-regressions.test.mjs",
-      "name": "S4: a flow step's accessible name is its text, the visible number kept apart",
+      "name": "S4: Flow has SVG links between its numbered keyboard-reachable steps",
       "build": "locales"
     },
     {
@@ -1938,7 +1938,7 @@
       "fix": "current-ui",
       "runner": "node",
       "file": "tests/fold-study-text.test.mjs",
-      "name": "recall: a microphone that fails to start shows the translated message",
+      "name": "D10: recall keeps microphone focus when capture fails to start",
       "build": "locales"
     },
     {
@@ -1946,7 +1946,7 @@
       "fix": "current-ui",
       "runner": "node",
       "file": "tests/fold-study-text.test.mjs",
-      "name": "teach-back: a microphone that fails to start shows the translated message",
+      "name": "D10: teach-back keeps microphone focus when capture fails to start",
       "build": "locales"
     },
     {
@@ -2178,7 +2178,7 @@
       "fix": "current-ui",
       "runner": "node",
       "file": "tests/shell-regressions-desktop.mjs",
-      "name": "D11 D15 D24 muted and selected UI text meets contrast",
+      "name": "D11 D15 muted and selected UI text meets contrast",
       "build": "renderer"
     },
     {
@@ -2210,7 +2210,7 @@
       "fix": "current-ui",
       "runner": "node",
       "file": "tests/shell-regressions-desktop.mjs",
-      "name": "D21 Clean preview scrolls by keyboard",
+      "name": "D21 rendered, source and Clean surfaces have landmarks and reachable scroll",
       "build": "renderer"
     },
     {
@@ -2406,13 +2406,13 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
-      "name": "G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge",
+      "name": "G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
       "build": "renderer",
       "env": {
-        "GLASS_UI_ONLY": "^G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge$"
+        "GLASS_UI_ONLY": "^G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%$"
       },
-      "pass": "ok   G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge",
-      "fail": "FAIL G15 offscreen anchored discussion chips disappear instead of stacking at the pane edge",
+      "pass": "ok   G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
+      "fail": "FAIL G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
       "assertion": "offscreen discussion chip is hidden"
     },
     {
@@ -2420,13 +2420,13 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
-      "name": "G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs",
+      "name": "G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
       "build": "renderer",
       "env": {
-        "GLASS_UI_ONLY": "^G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs$"
+        "GLASS_UI_ONLY": "^G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable$"
       },
-      "pass": "ok   G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs",
-      "fail": "FAIL G17/GS-15/GS-31 Glass controls have 24 px targets without enlarging their glyphs",
+      "pass": "ok   G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
+      "fail": "FAIL G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
       "assertion": "Glass target size"
     },
     {
@@ -3083,13 +3083,13 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
-      "name": "Glass words a Scissors-created page cutout shows a readable title instead of a parser token",
+      "name": "GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
       "build": "renderer",
       "env": {
-        "GLASS_UI_ONLY": "^Glass words a Scissors-created page cutout shows a readable title instead of a parser token$"
+        "GLASS_UI_ONLY": "^GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset$"
       },
-      "pass": "ok   Glass words a Scissors-created page cutout shows a readable title instead of a parser token",
-      "fail": "FAIL Glass words a Scissors-created page cutout shows a readable title instead of a parser token",
+      "pass": "ok   GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
+      "fail": "FAIL GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
       "assertion": "a real page cutout renders its human default title"
     },
     {
@@ -4011,7 +4011,7 @@
       "runner": "node",
       "build": "locales",
       "file": "tests/verify-step-output.test.mjs",
-      "name": "a successful step over its recorded duration fails before elapsed time rounds to zero",
+      "name": "a successful step over its recorded duration plus rounding slack fails the performance budget",
       "reason": "New measured-duration CLI contract, not claimed as a historical bug proof."
     },
     {
