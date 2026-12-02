@@ -163,8 +163,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-security"
           npm run lint 2>&1 | tee "$RUNNER_TEMP/omarkie-security/checks.log"
-      - name: Verify mutation harness and exemption manifest
-        run: node scripts/mutation.mjs --self-test
       - uses: actions/upload-artifact@v4
         if: always()
         with:

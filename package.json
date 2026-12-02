@@ -48,7 +48,7 @@
     "package:arch": "npm run build && node scripts/icon.mjs && node scripts/package-arch.mjs",
     "test:parity": "node tests/parity-desktop.mjs",
     "dictionaries": "node scripts/spellcheck-dictionaries.mjs",
-    "lint": "npm run lint:types && npm run lint:eslint && npm run lint:knip && npm run test:security && npm run test:spec-trace && node scripts/regression-proof.mjs --self-test",
+    "lint": "npm run lint:types && npm run lint:eslint && npm run lint:knip && npm run test:security && npm run test:spec-trace && node scripts/regression-proof.mjs --self-test && node scripts/mutation.mjs --self-test",
     "lint:types": "node scripts/locales.mjs && tsc -b",
     "lint:eslint": "eslint --config scripts/eslint.config.mjs --suppressions-location scripts/eslint-suppressions.json --max-warnings=0 .",
     "lint:knip": "knip --config scripts/knip.json --no-progress",
