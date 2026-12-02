@@ -346,7 +346,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       setPeek(true);
       event.preventDefault();
     }
-    else if (!picking && selection && !busy && !openDialog()) {
+    else if (!picking && selection && !busy && exploded === undefined && !openDialog()) {
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
       else if (key === "c") { event.preventDefault(); openCard(selection.target); dismiss(); }

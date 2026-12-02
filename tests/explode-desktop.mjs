@@ -210,22 +210,42 @@ try {
   await page.locator("[data-explode-side]").click();
   await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
 
-  // Tab walks the bar's buttons from the keyboard; the dial turns with Enter.
+  // Tab and Shift+Tab step elements like the arrows, also from a link inside a part.
   await view(page).focus();
+  await page.keyboard.press("Home");
+  await landed(page);
   await page.keyboard.press("Tab");
-  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
+  await expect(view(page)).toHaveAttribute("data-level", "element");
+  const firstStop = await view(page).getAttribute("data-focus");
   await page.keyboard.press("Tab");
-  await expect(page.locator("[data-explode-side]")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(view(page)).toHaveAttribute("data-side-mode", "right");
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Enter");
-  await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
-  // Tab stays inside the overlay: walks bar + layer controls, wraps past the last button to the first, and back.
+  await expect(view(page)).not.toHaveAttribute("data-focus", firstStop);
+  await page.keyboard.press("Shift+Tab");
+  await expect(view(page)).toHaveAttribute("data-focus", firstStop);
+  await expect(view(page)).toBeFocused();
+  await page.keyboard.press("Home");
+  await landed(page);
+  const link = page.locator(".explode-part-body a").first();
+  await link.click();
+  await landed(page);
+  await expect(link).toBeFocused();
+  const linked = await view(page).getAttribute("data-focus");
+  await page.keyboard.press("Shift+Tab");
+  await expect(view(page)).not.toHaveAttribute("data-focus", linked);
+  await expect(view(page)).toBeFocused();
+
+  // D turns the dial and lands in the bar; the bar + layer controls keep their own Tab ring; Esc returns to the canvas.
+  const dial = page.locator("[data-explode-side]"), whole = page.locator(".explode-bar").getByRole("button", { name: t("Whole note") });
   const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
   const layers = page.locator(".explode-layers button");
   const layerCount = await layers.count();
   const lastControl = layerCount > 0 ? layers.last() : close;
+  await page.keyboard.press("d");
+  await expect(view(page)).toHaveAttribute("data-side-mode", "right");
+  await expect(dial).toBeFocused();
+  await page.keyboard.press("d");
+  await expect(view(page)).toHaveAttribute("data-side-mode", "left");
+  await page.keyboard.press("Enter");
+  await expect(view(page)).toHaveAttribute("data-side-mode", "kind");
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-explode-board]")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -235,24 +255,13 @@ try {
     await expect(layers.nth(i)).toBeFocused();
   }
   await page.keyboard.press("Tab");
-  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
+  await expect(whole).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(lastControl).toBeFocused();
-  await view(page).focus();
-  await page.keyboard.press("Shift+Tab");
-  await expect(lastControl).toBeFocused();
-  await page.keyboard.press("Home");
-  await landed(page);
-  const link = page.locator(".explode-part-body a").first();
-  await link.click();
-  await landed(page);
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.locator(".explode-bar").getByRole("button", { name: t("Whole note") })).toBeFocused();
-  await link.click();
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(lastControl).toBeFocused();
+  const held = await view(page).getAttribute("data-focus");
+  await page.keyboard.press("Escape");
+  await expect(view(page)).toBeFocused();
+  await expect(view(page)).toHaveAttribute("data-focus", held);
 
   // Esc folds it back onto the page, at the element last framed.
   await page.keyboard.press("Home");
