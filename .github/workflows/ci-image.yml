@@ -33,8 +33,10 @@ jobs:
         env:
           IMAGE: ghcr.io/${{ github.repository_owner }}/omarkie-ci
           SHA_TAG: sha-${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          DOCKER_BUILDKIT: "1"
         run: |
           IMAGE_LOWER=$(printf '%s' "$IMAGE" | tr '[:upper:]' '[:lower:]')
-          docker build -f scripts/ci.Dockerfile -t "${IMAGE_LOWER}:latest" -t "${IMAGE_LOWER}:${SHA_TAG}" .
+          docker build --secret id=gh_token,env=GH_TOKEN -f scripts/ci.Dockerfile -t "${IMAGE_LOWER}:latest" -t "${IMAGE_LOWER}:${SHA_TAG}" .
           docker push "${IMAGE_LOWER}:latest"
           docker push "${IMAGE_LOWER}:${SHA_TAG}"

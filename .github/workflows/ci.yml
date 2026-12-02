@@ -190,7 +190,10 @@ jobs:
         if: always()
         with:
           name: bench-mutation
-          path: ${{ runner.temp }}/omarkie-bench/mutation/
+          path: |
+            ${{ runner.temp }}/omarkie-bench/mutation/
+            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
+            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules/**
           if-no-files-found: ignore
           retention-days: 7
 

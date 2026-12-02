@@ -19,7 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY scripts/install-pandoc.sh /tmp/install-pandoc.sh
-RUN bash /tmp/install-pandoc.sh && rm -f /tmp/install-pandoc.sh
+RUN --mount=type=secret,id=gh_token,required=true \
+    GH_TOKEN="$(cat /run/secrets/gh_token)" bash /tmp/install-pandoc.sh && rm -f /tmp/install-pandoc.sh
 
 RUN python3 -m venv /opt/semgrep \
     && /opt/semgrep/bin/pip install --no-cache-dir --disable-pip-version-check semgrep==1.187.0
