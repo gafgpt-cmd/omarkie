@@ -6,8 +6,8 @@ import { renderMarkdown } from "../../editor/markdown";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import {
-  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, stepFocus, stepHistory, tetherLive, zoomFocus,
-  type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
+  explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
+  type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PeekState, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
 } from "./explode-model";
 import "./explode.css";
 
@@ -224,7 +224,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     const owner = start == null ? undefined : [...parts].sort((left, right) => left.line - right.line).findLast(part => part.line <= start);
     return initHistory(owner ? { level: "element", id: `p:${owner.line}` } : { level: "note" });
   });
-  const [peeking, setPeeking] = useState<{ from: string; to: string } | null>(null);
+  const [peeking, setPeeking] = useState<PeekState | null>(null);
   const didPeek = useRef(false);
   const focus = history.stack[history.index] ?? { level: "note" };
   const setFocus = useCallback((next: Focus | ((old: Focus) => Focus)) => {
@@ -284,17 +284,10 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   useEffect(() => { shell.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => {
-    const valid = new Set(layout.order);
-    if (peeking && (!valid.has(peeking.from) || !valid.has(peeking.to))) setPeeking(null);
-    if (focus.level === "element" && focus.id && !valid.has(focus.id)) {
-      const fallback = layout.parts[0]?.id;
-      setHistory(current => {
-        const stack = current.stack.slice();
-        stack[current.index] = fallback ? { level: "element", id: fallback } : { level: "note" };
-        return { ...current, stack };
-      });
-    }
-  }, [layout, focus, peeking]);
+    const { history: nextHistory, peeking: nextPeeking } = reconcileExplode(layout, history, peeking);
+    if (nextPeeking !== peeking) setPeeking(nextPeeking);
+    if (nextHistory !== history) setHistory(current => reconcileExplode(layout, current, null).history);
+  }, [layout, history, peeking]);
 
   // Every change of focus, peek, size or layout lands the camera on its one resting frame.
   const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
@@ -338,7 +331,15 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   }, [layout, move]);
 
   const keys = (event: ReactKeyboardEvent) => {
-    if (event.target instanceof HTMLElement && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
+    if (event.ctrlKey || event.metaKey) return;
+    if (event.altKey) {
+      if (!event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        setHistory(current => stepHistory(current, event.key === "ArrowLeft" ? -1 : 1).history);
+      }
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest("button") && (event.key === "Enter" || event.key === " ")) return;
     if (event.key === " ") {
       const target = peekTarget(layout, focus);
       if (target) {
@@ -351,17 +352,12 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button, .explode-layers button") ?? []];
       if (!buttons.length) return;
       event.preventDefault();
-      const current = event.target instanceof HTMLElement ? event.target.closest("button") : null;
+      const current = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
       const index = current ? buttons.indexOf(current) : -1;
       const next = index < 0
         ? (event.shiftKey ? buttons.at(-1) : buttons[0])
         : buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length];
       next?.focus();
-      return;
-    }
-    if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
-      event.preventDefault();
-      setHistory(current => stepHistory(current, event.key === "ArrowLeft" ? -1 : 1).history);
       return;
     }
     if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -371,7 +367,6 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       }
       return;
     }
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const step = (by: 1 | -1) => { event.preventDefault(); if (view) move(old => stepFocus(layout, old, by, view)); };
     if (event.key === "ArrowRight" || event.key === "ArrowDown") step(1);
     else if (event.key === "ArrowLeft" || event.key === "ArrowUp") step(-1);

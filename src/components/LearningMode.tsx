@@ -322,11 +322,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     move(picking, anchor);
     return true;
   });
+  const openDialog = () => document.querySelector('.utility-dialog, [role="dialog"], dialog[open]');
   const handleExplodeKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing || event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target instanceof HTMLElement && event.target.closest('input,textarea,select,[contenteditable=true],[role="dialog"]')) return;
+    if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"],dialog')) return;
     if (event.key.toLowerCase() !== "x") return;
-    if (picking || selection || exploded !== undefined || fold.open || cleanVisible || cards || !context || document.querySelector(".utility-dialog")) return;
+    if (picking || selection || exploded !== undefined || fold.open || cleanVisible || cards || !context || openDialog()) return;
     event.preventDefault();
     openExplode();
   });
@@ -337,15 +338,15 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => document.removeEventListener("keydown", onKey);
   }, [ready]);
   const handleKeys = useEffectEvent((event: KeyboardEvent) => {
-    if (event.isComposing || event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true]")) return;
+    if (event.isComposing || (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]'))) return;
     if (event.key === "Escape" && picking) { setPicking(undefined); return; }
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === "`") {
-      if (cards || exploded !== undefined || fold.open || cleanVisible) return;
+      if (cards || exploded !== undefined || fold.open || cleanVisible || openDialog()) return;
       setPeek(true);
       event.preventDefault();
     }
-    else if (!picking && selection && !busy) {
+    else if (!picking && selection && !busy && !openDialog()) {
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
       else if (key === "c") { event.preventDefault(); openCard(selection.target); dismiss(); }
@@ -499,7 +500,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       else if (entry.type === "scrap" && entry.kind === "doubt" && visibleSheet(entry.sheet))
         doubts.push({ id: entry.id, line: entry.anchor ? locations.get(entry.id) ?? null : null, quote: entry.anchor?.quote, text: entry.body.trim() });
     }
-    marks.push(...glassList);
+    if (foldGlass) marks.push(...glassList);
     const signature = JSON.stringify([marks, doubts, !!undo, uncarded]);
     if (signature === published.current) return;
     published.current = signature;

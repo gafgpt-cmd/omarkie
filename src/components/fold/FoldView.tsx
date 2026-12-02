@@ -435,7 +435,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setScrubbing(true);
       view.scrub(Math.max(0, Math.min(STOPS.length - 1, view.value + event.deltaY / (WHEEL_STEP * 2))));
       clearTimeout(timer);
-      timer = window.setTimeout(() => { const settled = snapStop(view.release(), merged); setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]); }, 160);
+      timer = window.setTimeout(() => {
+        const settled = snapStop(view.value, merged);
+        view.release(settled);
+        setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]);
+      }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
@@ -1052,8 +1056,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         <FileText size={15} aria-hidden="true" /><span>{t("Patient handout")}</span></button>}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
-        if (!edition) engine.current?.release();
-        pick(snapStop(value, merged));
+        const settled = snapStop(value, merged);
+        if (!edition) engine.current?.release(Math.min(localLast, settled));
+        pick(settled);
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }}>

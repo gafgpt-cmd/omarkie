@@ -325,6 +325,24 @@ export function pushHistory(history: CameraHistory, focus: Focus): CameraHistory
   const next = [...history.stack.slice(0, history.index + 1), focus].slice(-50);
   return { stack: next, index: next.length - 1 };
 }
+export interface PeekState { from: string; to: string }
+export function reconcileExplode(
+  layout: ExplodeLayout,
+  history: CameraHistory,
+  peeking: PeekState | null,
+): { history: CameraHistory; peeking: PeekState | null } {
+  const valid = new Set(layout.order);
+  const nextPeeking = peeking && (!valid.has(peeking.from) || !valid.has(peeking.to)) ? null : peeking;
+  const current = history.stack[history.index];
+  if (current?.level === "element" && current.id && !valid.has(current.id)) {
+    const fallback = layout.parts[0]?.id;
+    const stack = history.stack.slice();
+    stack[history.index] = fallback ? { level: "element", id: fallback } : { level: "note" };
+    return { history: { ...history, stack }, peeking: nextPeeking };
+  }
+  return { history, peeking: nextPeeking };
+}
+
 export function stepHistory(history: CameraHistory, delta: -1 | 1): { history: CameraHistory; focus: Focus } {
   const index = Math.max(0, Math.min(history.stack.length - 1, history.index + delta));
   return { history: index === history.index ? history : { ...history, index }, focus: history.stack[index] };
