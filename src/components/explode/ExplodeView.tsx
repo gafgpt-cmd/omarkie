@@ -215,6 +215,8 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map());
   const [side, setSide] = useState<SideMode>(readSide);
+  const dial = useRef<HTMLButtonElement>(null);
+  const turnDial = () => setSide(old => { const next = nextSideMode(old); try { localStorage.setItem(sideKey, next); } catch { /* the dial still holds for this view */ } return next; });
   const [overrides, setOverrides] = useState<Record<string, Side>>(readOverrides);
   const [hiddenLayers, setHiddenLayers] = useState<ReadonlySet<ExplodeLayer>>(() => new Set());
   const [view, setView] = useState<View>();
@@ -348,16 +350,21 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
         return;
       }
     }
-    if (event.key === "Tab") {
-      const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button, .explode-layers button") ?? []];
-      if (!buttons.length) return;
+    // Tab steps elements like the arrows; the bar keeps its own Tab ring, entered by D, left by Esc.
+    const buttons = [...shell.current?.querySelectorAll<HTMLButtonElement>(".explode-bar button, .explode-layers button") ?? []];
+    const current = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
+    const index = current ? buttons.indexOf(current) : -1;
+    if (event.key === "Tab" && index >= 0) {
       event.preventDefault();
-      const current = event.target instanceof Element ? event.target.closest<HTMLButtonElement>("button") : null;
-      const index = current ? buttons.indexOf(current) : -1;
-      const next = index < 0
-        ? (event.shiftKey ? buttons.at(-1) : buttons[0])
-        : buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length];
-      next?.focus();
+      buttons[(index + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
+      return;
+    }
+    if (event.key === "Escape" && index >= 0) { event.preventDefault(); event.stopPropagation(); shell.current?.focus({ preventScroll: true }); return; }
+    if (event.key === "d" || event.key === "D") { event.preventDefault(); turnDial(); dial.current?.focus(); return; }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      if (view) move(old => stepFocus(layout, old, event.shiftKey ? -1 : 1, view));
+      shell.current?.focus({ preventScroll: true });
       return;
     }
     if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -403,10 +410,10 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     data-zoom={rest ? rest.zoom.toFixed(4) : undefined} data-camera={rest ? `${rest.x.toFixed(2)} ${rest.y.toFixed(2)} ${rest.zoom.toFixed(4)}` : undefined} data-side-mode={side} data-ready={measured && !!view || undefined}>
     <header className="explode-bar">
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
-      <button type="button" data-explode-side onClick={() => setSide(old => { const next = nextSideMode(old); try { localStorage.setItem(sideKey, next); } catch { /* the dial still holds for this view */ } return next; })}
+      <button ref={dial} type="button" data-explode-side onClick={turnDial} aria-keyshortcuts="D"
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>
       {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Open free board")}><LayoutDashboard size={14} />{t("Open free board")}</button>}
-      <p className="explode-hint">{t("Arrows step, wheel zooms between stops, Esc returns to the page")}</p>
+      <p className="explode-hint">{t("Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page")}</p>
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
     </header>
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
