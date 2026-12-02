@@ -84,6 +84,11 @@ function caseName(node, text) {
   return null;
 }
 
+function skipOption(node) {
+  return node.arguments.some(argument => argument.type === "ObjectExpression" && argument.properties.some(property =>
+    ["skip", "todo"].includes(property.key?.name ?? property.key?.value) && (property.value?.type === "StringLiteral" || property.value?.type === "BooleanLiteral" && property.value.value)));
+}
+
 function assertionCall(node) {
   if (node.type !== "CallExpression") return false;
   if (/^assert(?:\.|$)/.test(callName(node.callee))) return true;
@@ -104,7 +109,10 @@ async function portableFile(relative, prefix) {
 }
 
 async function testIndex(file) {
-  const text = await readFile(await portableFile(file, "tests/"), "utf8");
+  return indexSource(await readFile(await portableFile(file, "tests/"), "utf8"));
+}
+
+function indexSource(text) {
   const ast = parse(text, { sourceType: "module", plugins: ["typescript", "jsx"] });
   const names = new Set(), functions = new Map(), constants = new Map(), cases = [], imports = new Map();
   for (const outer of ast.program.body) {
@@ -130,11 +138,19 @@ async function testIndex(file) {
     if (["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(node.type)
       && node.params.some(parameter => parameter.type === "ObjectPattern" && parameter.properties.some(property => property.key?.name === "check"))) names.add("check");
   });
+  const skipped = [];
+  walk(ast, node => {
+    if (node.type === "CallExpression" && (/\.(?:skip|todo)$/.test(callName(node.callee)) || skipOption(node))) skipped.push(node);
+  });
   walk(ast, node => {
     if (node.type !== "CallExpression" || !names.has(callName(node.callee))) return;
     const argument = node.arguments[0], name = caseName(argument?.type === "Identifier" ? constants.get(argument.name) : argument, text);
     const callback = node.arguments.find(argument => ["ArrowFunctionExpression", "FunctionExpression"].includes(argument.type));
-    if (name !== null && callback) cases.push({ name, callback });
+    if (name === null || !callback || skipped.some(skip => skip.start <= node.start && node.end <= skip.end)) return;
+    const context = callback.params[0]?.type === "Identifier" ? callback.params[0].name : null;
+    let skips = false;
+    walk(callback.body, child => { if (child.type === "CallExpression" && context && [`${context}.skip`, `${context}.todo`].includes(callName(child.callee))) skips = true; });
+    if (!skips) cases.push({ name, callback });
   });
   cases.push({ name: "<module entry>", callback: ast.program });
   return { text, functions, cases, imports };
@@ -380,6 +396,17 @@ async function selfTest(manifest) {
   const changedViews = structuredClone(manifest);
   changedViews.visualApproval.viewsSha256 = "0".repeat(64);
   await assert.rejects(validateTrace(changedViews), /visual view contract changed/);
+  const skippable = indexSource([
+    'import test, { describe } from "node:test";',
+    'test("runs", () => {});',
+    'test("conditional", { skip: process.env.SLOW ? "slow" : false }, () => {});',
+    'test("option skip", { skip: true }, () => {});',
+    'test("option todo", { todo: "later" }, () => {});',
+    'test.skip("method skip", () => {});',
+    'test("context skip", t => { t.skip("off"); });',
+    'describe.skip("group", () => { test("inside skipped group", () => {}); });',
+  ].join("\n"));
+  assert.deepEqual(skippable.cases.map(item => item.name), ["runs", "conditional", "<module entry>"]);
   console.log("spec-trace self-test: 8 invalid consumer trace manifests rejected; volatile results preserve IDs without hiding changed budgets");
 }
 

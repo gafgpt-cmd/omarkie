@@ -80,11 +80,14 @@ function loadSuppressions() {
 
 function suppressor(suppressions) {
   const left = new Map(Object.entries(suppressions).flatMap(([file, rules]) => Object.entries(rules).map(([rule, count]) => [`${file}\0${rule}`, count])));
-  return item => {
+  const known = item => {
     const key = `${item.file}\0${item.rule}`, count = left.get(key) ?? 0;
     if (count > 0) left.set(key, count - 1);
     return count > 0;
   };
+  known.stale = audited => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited))
+    .map(([key]) => finding(key.split("\0")[0], 1, "security.stale-suppression", "ERROR"));
+  return known;
 }
 
 // Exit 1 means findings and 3 means unparsable targets; both are judged item by item.
@@ -101,9 +104,9 @@ function semgrepReport(data, status, config, hashes, suppressions = {}) {
   });
   const known = suppressor(suppressions);
   const unreviewed = findings.filter(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources))).filter(item => !known(item)).length;
-  const failed = errors.filter(item => !known(item)).length;
-  if (judged(status) && !unreviewed && !failed) return { code: 0, findings: [...findings, ...errors] };
-  return { code: status || (failed ? 2 : unreviewed ? 1 : 0), findings: [...findings, ...errors] };
+  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false);
+  if (judged(status) && !unreviewed && !failed && !stale.length) return { code: 0, findings: [...findings, ...errors] };
+  return { code: status || (failed ? 2 : unreviewed || stale.length ? 1 : 0), findings: [...findings, ...errors, ...stale] };
 }
 
 function auditReport(data, status, suppressions = {}) {
@@ -116,9 +119,9 @@ function auditReport(data, status, suppressions = {}) {
       typeof advisory === "object" && Number.isSafeInteger(advisory?.source) ? `npm.advisory.${advisory.source}` : "npm.audit.transitive",
       typeof advisory === "object" ? advisory?.severity : vulnerability.severity));
   });
-  const known = suppressor(suppressions), fresh = findings.filter(item => !known(item)).length;
-  if (status === 1 && !fresh) return { code: 0, findings };
-  return { code: status || (fresh ? 1 : 0), findings };
+  const known = suppressor(suppressions), fresh = findings.filter(item => !known(item)).length, stale = known.stale(true);
+  if (status === 1 && !fresh && !stale.length) return { code: 0, findings };
+  return { code: status || (fresh || stale.length ? 1 : 0), findings: [...findings, ...stale] };
 }
 
 function counts(findings) {
@@ -251,6 +254,11 @@ function selfTest(manifest) {
   assert.deepEqual(counts(semgrepReport(loose, 3, none, hashes).findings), known);
   assert.equal(auditReport({ vulnerabilities: { dependency: { severity: "high", via: [{ source: 123, severity: "high" }] } } }, 1, { "package-lock.json": { "npm.advisory.123": 1 } }).code, 0);
   assert.equal(auditReport({ vulnerabilities: { dependency: { severity: "high", via: [{ source: 124, severity: "high" }] } } }, 1, { "package-lock.json": { "npm.advisory.123": 1 } }).code, 1);
+  const fixedAdvisory = auditReport({ vulnerabilities: {} }, 0, { "package-lock.json": { "npm.advisory.123": 1 }, "src/example.ts": { "security.example": 1 } });
+  assert.deepEqual(fixedAdvisory, { code: 1, findings: [{ file: "package-lock.json", line: 1, rule: "security.stale-suppression", severity: "ERROR" }] });
+  const fixedFinding = semgrepReport({ results: [], errors: [] }, 0, none, hashes, { ...known, "package-lock.json": { "npm.advisory.123": 1 } });
+  assert.equal(fixedFinding.code, 1);
+  assert.deepEqual(fixedFinding.findings.map(item => item.file), ["src/example.ts", "src/other.ts", "src/vendor.d.ts"]);
   console.log("security self-test passed");
 }
 

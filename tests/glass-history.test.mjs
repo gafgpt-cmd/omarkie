@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -238,4 +238,17 @@ test("a long board session keeps a bounded undo stack and the newest save still 
   assert.equal((await request("history")).undoDepth, HISTORY_DEPTH);
   await request("undo");
   assert.deepEqual((await request("board", { mode: "load", magnet: "board" })).scene, scene(HISTORY_DEPTH + 4));
+});
+
+test("saving over a parseable board that is not a scene keeps the original as a corrupt backup", async t => {
+  const { root, request } = await vault(t);
+  const { asset } = await request("board", { mode: "add", magnet: "board", anchor });
+  const original = '{"elements":[],"appState":null}\n';
+  await writeFile(path.join(root, asset), original);
+  assert.equal((await request("board", { mode: "load", magnet: "board" })).corrupt, true);
+  await request("board", { mode: "save", magnet: "board", scene: { type: "excalidraw", version: 2, elements: [], appState: {}, files: {} } });
+  const folder = path.dirname(path.join(root, asset));
+  const backups = (await readdir(folder)).filter(name => name.startsWith(`${path.basename(asset)}.corrupt-`));
+  assert.equal(backups.length, 1);
+  assert.equal(await readFile(path.join(folder, backups[0]), "utf8"), original);
 });

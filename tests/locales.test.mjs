@@ -103,8 +103,14 @@ test("every UI string the i18next extractor finds has a complete translation in 
       assert.ok(!inferred.has(font.name), `${font.name} is rendered verbatim, never passed to t()`);
     }
     const { stickerIds, stickerName } = await import("../src/glass/sticker-model.ts");
-    for (const sticker of stickerIds) assert.ok(extra.has(stickerName({ sticker })), sticker);
-    assert.ok(extra.has(stickerName({ image: "custom" })));
+    const names = [...stickerIds.map(sticker => stickerName({ sticker })), stickerName({ image: "custom" })];
+    for (const language of ["es", "ca", "ro", "zh"]) {
+      const translate = createTranslator(language);
+      for (const name of names) {
+        const label = translate(name);
+        assert.ok(label.trim() && label !== name, `${language} translates the English sticker label ${name}`);
+      }
+    }
   });
 });
 

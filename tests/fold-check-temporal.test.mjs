@@ -15,6 +15,9 @@ test("temporal qualifiers preserve before/after direction across English and Spa
     ["Inspeccionar el sello antes de abrir la puerta.", "Inspeccionar el sello previo a abrir la puerta.", "Inspeccionar el sello después de abrir la puerta.", "Inspeccionar el sello y abrir la puerta."],
     ["Inspeccionar el sello después de cerrar la puerta.", "Inspeccionar el sello tras cerrar la puerta.", "Inspeccionar el sello antes de cerrar la puerta.", "Inspeccionar el sello y cerrar la puerta."],
     ["Suspender el fármaco 5 días antes del procedimiento.", "Suspender el fármaco 5 días previo al procedimiento.", "Suspender el fármaco 5 días después del procedimiento.", "Suspender el fármaco 5 días con el procedimiento."],
+    ["Suspender el fármaco 48 h antes.", "Suspender el fármaco 48 h previas al procedimiento.", "Suspender el fármaco 48 h después.", "Suspender el fármaco 48 h."],
+    ["Suspender el fármaco 48 h previas al contraste.", "Suspender el fármaco 48 h antes del contraste.", "Suspender el fármaco 48 h posteriores al contraste.", "Suspender el fármaco 48 h con el contraste."],
+    ["Reanudar el fármaco 2 días luego del procedimiento.", "Reanudar el fármaco 2 días después.", "Reanudar el fármaco 2 días antes del procedimiento.", "Reanudar el fármaco 2 días con el procedimiento."],
     ["Reanudar el fármaco 2 días después del procedimiento.", "Reanudar el fármaco 2 días tras el procedimiento.", "Reanudar el fármaco 2 días antes del procedimiento.", "Reanudar el fármaco 2 días con el procedimiento."],
   ]) {
     assert.equal(checkLine(faithful, source).checks.condition, "pass", faithful);

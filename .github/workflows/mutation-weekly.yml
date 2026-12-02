@@ -31,10 +31,18 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      - name: Hand the checkout and mutation scratch to pwuser
+        run: |
+          echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/omarkie-mutation"
+          chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-mutation"
       - name: Run every core mutant without incremental reuse
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-mutation
-        run: npm run test:mutation:full
+        run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation:full
+      - name: Return the checkout and mutation scratch to the runner
+        if: always() && env.WORKSPACE_OWNER != ''
+        run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-mutation"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

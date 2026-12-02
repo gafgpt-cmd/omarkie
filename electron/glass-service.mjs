@@ -2657,11 +2657,7 @@ export class GlassService {
     }
     const scene = validBoardScene(request.scene);
     const text = `${JSON.stringify(scene, null, 2)}\n`;
-    try { JSON.parse(await readLimited(absolute, boardLimit)); }
-    catch (error) {
-      if (error instanceof SyntaxError) await copyFile(absolute, `${absolute}.corrupt-${Date.now()}`);
-      else if (error.code !== "ENOENT") throw error;
-    }
+    if ((await this.readBoard(absolute)).corrupt) await copyFile(absolute, `${absolute}.corrupt-${Date.now()}`);
     if (Buffer.byteLength(text) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
     await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
     const discardHistory = await this.history.captureFile(absolute, text, note.path);
