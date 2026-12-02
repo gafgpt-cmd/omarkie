@@ -244,11 +244,12 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.locator(".fold-view")).not.toHaveAttribute("data-cut", "true");
   await page.keyboard.press("t");
+  await expect(page.locator(".fold-growth-back")).toBeVisible();
   await expect(marks).toBeDisabled();
   await expect(hits).toBeDisabled();
   await page.keyboard.press("/");
   await expect(hits).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Escape");
+  await page.locator(".fold-growth").press("Escape");
   await expect(hits).toBeEnabled();
 
   // At Key stop, searching a word Key drops on unmarked passages then expanding to Full refreshes CSS highlights.

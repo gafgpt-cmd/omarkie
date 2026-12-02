@@ -97,6 +97,28 @@ function changedModules(modules, baseRef) {
   return modules.filter(file => touched.has(file));
 }
 
+function parseShard(spec) {
+  const match = /^(\d+)\/(\d+)$/.exec(String(spec ?? "").trim());
+  assert(match, `Invalid --shard value "${spec}"; expected "<index>/<total>" (1-based)`);
+  const index = Number(match[1]);
+  const total = Number(match[2]);
+  assert(total >= 1 && index >= 1 && index <= total, `Invalid --shard range "${spec}"; expected 1 <= index <= total`);
+  return { index, total };
+}
+
+function partitionModules(files, shardIndex, shardCount, sizeOf = file => statSync(path.join(root, file)).size) {
+  const buckets = Array.from({ length: shardCount }, () => ({ weight: 0, files: [] }));
+  const weighted = files.map(file => ({ file, weight: sizeOf(file) }))
+    .sort((a, b) => (b.weight - a.weight) || a.file.localeCompare(b.file));
+  for (const item of weighted) {
+    let target = buckets[0];
+    for (let i = 1; i < buckets.length; i++) if (buckets[i].weight < target.weight) target = buckets[i];
+    target.files.push(item.file);
+    target.weight += item.weight;
+  }
+  return buckets[shardIndex - 1].files.sort();
+}
+
 function selfTest() {
   const location = { start: { line: 1, column: 0 }, end: { line: 1, column: 1 } };
   const report = { files: { "shared/probe.mjs": { source: "x", mutants: statusNames.map((status, id) => ({ id: String(id), status, mutatorName: "BooleanLiteral", replacement: "false", location })) } } };
@@ -139,6 +161,14 @@ function selfTest() {
   assert.equal(config.coverageAnalysis, "perTest");
   assert.equal(config.cleanTempDir, false);
   assert.deepEqual(config.reporters, ["clear-text", "json"]);
+  assert.deepEqual(parseShard("2/4"), { index: 2, total: 4 });
+  assert.throws(() => parseShard("0/4"));
+  assert.throws(() => parseShard("5/4"));
+  const syntheticWeights = { "a.mjs": 100, "b.mjs": 400, "c.mjs": 300, "d.mjs": 200, "e.mjs": 150 };
+  const syntheticFiles = Object.keys(syntheticWeights);
+  const partitioned = [1, 2, 3].map(idx => partitionModules(syntheticFiles, idx, 3, f => syntheticWeights[f]));
+  assert.deepEqual(partitioned.flat().sort(), [...syntheticFiles].sort(), "sharding covers every module exactly once");
+  assert.deepEqual(partitionModules(["a.mjs"], 2, 4, () => 10), [], "extra shards beyond file count are empty");
   console.log("Mutation config/report/cache self-checks passed (synthetic fixtures, not mutation evidence).");
 }
 
@@ -146,23 +176,28 @@ function main() {
   const args = process.argv.slice(2);
   let mode = undefined;
   let baseRef = process.env.OM_MUTATION_BASE || "";
+  let shardSpec = process.env.OM_MUTATION_SHARD || "";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--changed") {
       baseRef = args[++i] ?? "";
       assert(baseRef, "--changed requires a git base ref");
+    } else if (arg === "--shard") {
+      shardSpec = args[++i] ?? "";
+      assert(shardSpec, "--shard requires <index>/<total>");
     } else if (["--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(arg)) {
       assert(!mode, "Only one mode flag may be passed");
       mode = arg;
     } else {
-      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help] [--changed <base-ref>]`);
+      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help] [--changed <base-ref>] [--shard <index>/<total>]`);
     }
   }
   if (mode === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); full mode reruns all mutants; micro mode exercises study-sections only.");
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions the active module list across balanced CI shards; full mode reruns all mutants; micro mode exercises study-sections only.");
     return;
   }
   if (mode === "--self-test") return selfTest();
+  const shard = shardSpec ? parseShard(shardSpec) : null;
   const micro = mode === "--micro";
   const full = mode === "--full" || micro;
   const scope = micro ? ["shared/study-sections.mjs"] : config.mutate;
@@ -184,14 +219,15 @@ function main() {
       diffScoped = true;
     }
   }
-  const activeScope = diffScoped ? modules : scope;
+  if (shard) modules = partitionModules(modules, shard.index, shard.total);
+  const activeScope = (diffScoped || shard) ? modules : scope;
   // Stryker diffs mutated modules and native tests; fingerprint everything it cannot diff.
   const inputs = incrementalInputs(selectedFiles(["package*.json", "*config*", "scripts/**", "shared/**", "src/**", "electron/**", "tests/**", "docs/mutation-exemptions.json", "!tests/visual-baselines/**"]), modules, testPaths)
     .filter(file => statSync(path.join(root, file)).isFile());
   const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, activeScope, tests, "zh", "UTC", heapMB]);
   const output = path.join(artifacts, micro ? "micro" : "core");
   const cache = path.join(output, "cache", key, "incremental.json");
-  const plan = { mode: micro ? "micro" : full ? "full" : "pr", diffScoped, baseRef: diffScoped ? baseRef : null, concurrency: config.concurrency, key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
+  const plan = { mode: micro ? "micro" : full ? "full" : "pr", diffScoped, baseRef: diffScoped ? baseRef : null, shard: shard ? `${shard.index}/${shard.total}` : null, concurrency: config.concurrency, key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
   if (mode === "--check") {
     console.log(JSON.stringify(plan, null, 2));
     return;
@@ -199,11 +235,12 @@ function main() {
   mkdirSync(output, { recursive: true });
   outsideCheckout(realpathSync(output));
   writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
-  if (diffScoped && modules.length === 0) {
+  if ((diffScoped || shard) && modules.length === 0) {
     writeFileSync(path.join(output, "mutation.json"), JSON.stringify({ schemaVersion: "1", thresholds: { high: 80, low: 60 }, files: {} }, null, 2) + "\n");
     writeFileSync(path.join(output, "module-scores.json"), "[]\n");
     writeFileSync(path.join(output, "survivors.json"), JSON.stringify({ survivors: [], unreviewed: [], stale: [], pending: 0 }, null, 2) + "\n");
-    console.log(`Mutation --pr: 0 mutated modules changed since ${baseRef}; skipping Stryker.`);
+    const reason = shard ? `shard ${shard.index}/${shard.total}` : `since ${baseRef}`;
+    console.log(`Mutation --pr (${reason}): 0 mutated modules assigned; skipping Stryker.`);
     return;
   }
   const temporary = path.join(output, "tmp");

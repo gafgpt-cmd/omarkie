@@ -37,7 +37,9 @@ export const artifacts = outsideCheckout(process.env.OM_MUTATION_ARTIFACT_DIR ||
 // The Stryker parent holds every mutated file; 256 MB ran out on an 89-file PR scan.
 export const heapMB = 2048;
 
-const concurrency = Math.max(1, Math.min(4, Number(process.env.OM_MUTATION_CONCURRENCY) || Math.max(1, availableParallelism() - 1)));
+const cpus = availableParallelism();
+const defaultConcurrency = cpus <= 2 ? cpus : Math.min(4, cpus - 1);
+const concurrency = Math.max(1, Math.min(4, Number(process.env.OM_MUTATION_CONCURRENCY) || defaultConcurrency));
 
 export default {
   $schema: "../node_modules/@stryker-mutator/core/schema/stryker-schema.json",

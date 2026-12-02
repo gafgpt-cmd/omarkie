@@ -60,17 +60,36 @@ jobs:
         env:
           ELECTRON_VERSION: ${{ steps.electron.outputs.version }}
           CACHE_HIT: ${{ steps.electron-cache.outputs.cache-hit }}
+      - name: Resolve shard dependencies
+        id: needs
+        run: node scripts/verify.mjs --shard ${{ matrix.shard }}/${{ strategy.job-total }} --needs >> "$GITHUB_OUTPUT"
       # Direct install, no browser cache and no container image: see browser-setup-pilot.yml for the measurements.
-      - name: Install Playwright Chromium and its OS packages
+      # Only shards running Playwright browser tests download Chromium; Electron shards need OS libs only.
+      - name: Install Playwright dependencies (and Chromium when needed)
         run: |
           SECONDS=0
-          npx playwright install --with-deps chromium
-          echo "Playwright Chromium and OS packages: ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${NEEDS_CHROMIUM}" = "true" ]; then
+            npx playwright install --with-deps chromium
+            echo "Playwright Chromium and OS packages: ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
+          else
+            npx playwright install-deps chromium
+            echo "Playwright OS packages only (Chromium skipped): ${SECONDS} s" >> "$GITHUB_STEP_SUMMARY"
+          fi
+        env:
+          NEEDS_CHROMIUM: ${{ steps.needs.outputs.chromium }}
       # Every shard's desktop suites load dist/; one shard still runs the build steps as its verify slice.
       - run: npm run build
       - name: Install desktop verification dependencies
-        run: sudo apt-get update && sudo apt-get install -y libreoffice-writer poppler-utils xvfb xauth
+        run: |
+          pkgs=(xvfb xauth)
+          if [ "${NEEDS_POPPLER}" = "true" ]; then pkgs+=(poppler-utils); fi
+          if [ "${NEEDS_LIBREOFFICE}" = "true" ]; then pkgs+=(libreoffice-writer); fi
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+        env:
+          NEEDS_POPPLER: ${{ steps.needs.outputs.poppler }}
+          NEEDS_LIBREOFFICE: ${{ steps.needs.outputs.libreoffice }}
       - name: Install the latest Pandoc, verified against its release digest
+        if: steps.needs.outputs.pandoc == 'true'
         run: bash scripts/install-pandoc.sh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -116,11 +135,19 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      - name: Cache the bounded security scanner
+        id: semgrep-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/omarkie-semgrep
+          key: semgrep-${{ runner.os }}-${{ runner.arch }}-1.187.0
       - name: Install the bounded security scanner
         run: |
-          python3 -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/pip" install --disable-pip-version-check semgrep==1.187.0
-          echo "$RUNNER_TEMP/semgrep/bin" >> "$GITHUB_PATH"
+          if [ ! -x "$HOME/.cache/omarkie-semgrep/bin/semgrep" ]; then
+            python3 -m venv "$HOME/.cache/omarkie-semgrep"
+            "$HOME/.cache/omarkie-semgrep/bin/pip" install --disable-pip-version-check semgrep==1.187.0
+          fi
+          echo "$HOME/.cache/omarkie-semgrep/bin" >> "$GITHUB_PATH"
       - name: Preserve static gate evidence
         shell: bash
         env:
@@ -137,9 +164,13 @@ jobs:
           retention-days: 7
 
   bench-core:
-    # Fast blocking PR gate: multi-core diff-scoped mutation on PRs, full incremental on main/nightly.
-    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
-    timeout-minutes: 90
+    # Fast blocking PR gate: 4-way sharded multi-core diff-scoped mutation on PRs, sharded full incremental on main/nightly.
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
       options: --shm-size=1g
@@ -164,8 +195,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
+            mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
             mutation-linux-node26-
       - name: Hand the checkout and bench scratch to pwuser
@@ -177,6 +209,7 @@ jobs:
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
           OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
+          OM_MUTATION_SHARD: ${{ matrix.part }}/4
         run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
       - name: Return the checkout and bench scratch to the runner
         if: always() && env.WORKSPACE_OWNER != ''
@@ -186,11 +219,11 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bench-mutation
+          name: bench-mutation-${{ matrix.part }}-of-4
           path: |
             ${{ runner.temp }}/omarkie-bench/mutation/
             !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
@@ -201,7 +234,7 @@ jobs:
   bench-deep:
     # Deep multi-suite audit gates: run on main, nightly schedule, manual dispatch, or PR label `full-bench`.
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-bench')
-    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 120
     container:
       image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462

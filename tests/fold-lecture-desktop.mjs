@@ -161,9 +161,8 @@ async function stableLectureStops(page, t) {
   await settle(page);
   const full = await centres();
   for (const [key, level] of [["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]]) {
-    await slider.focus();
-    await expect(slider).toBeFocused();
-    await stop(page, key, level);
+    await slider.press(key);
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", level);
     await settle(page);
     await expect(lecturePlayer(page, t)).toBeVisible();
     const shift = Math.max(...(await centres()).map((x, index) => Math.abs(x - full[index])));

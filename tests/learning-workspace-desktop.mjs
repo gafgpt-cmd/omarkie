@@ -86,7 +86,10 @@ try {
   const { at: markTime, ...original } = mark;
   assert.ok(redoTime >= markTime);
   assert.deepEqual(replayed, original);
-  await toggle.press("Enter"); await toggle.press("Enter");
+  await toggle.press("Enter");
+  await expect(rail).toBeHidden();
+  await toggle.press("Enter");
+  await expect(rail).toBeVisible();
   await expect.poll(marked).toEqual([paragraph]);
   assert.equal(await readFile(file, "utf8"), source);
   await page.keyboard.press("ControlOrMeta+,");

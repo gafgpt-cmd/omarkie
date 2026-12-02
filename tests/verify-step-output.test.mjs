@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
 
 // Runs the real verify runner over a throwaway project whose only step is the given script.
-function verifyStep(t, source, seconds) {
+function verifyStep(t, source, seconds, extraEnv = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
@@ -19,7 +19,8 @@ function verifyStep(t, source, seconds) {
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8" });
+  const env = { ...process.env, GITHUB_ACTIONS: "", ...extraEnv };
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, result: JSON.parse(readFileSync(result, "utf8")) };
 }
 
@@ -88,4 +89,45 @@ test("a one-second step keeps two seconds of absolute slack against runner noise
   const { run, result } = verifyStep(t, `await (${later})(2500); process.stdout.write('completed');`, 1);
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(result.failed, []);
+});
+
+test("CI retries a PERF-only spike once and passes when the retry is within budget", t => {
+  const { run, result } = verifyStep(t, `
+    import { existsSync, writeFileSync } from "node:fs";
+    const marker = "attempt.flag";
+    if (!existsSync(marker)) {
+      writeFileSync(marker, "1");
+      await (${later})(2200);
+    }
+    process.stdout.write("completed");
+  `, 0.000001, { GITHUB_ACTIONS: "true" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+  assert.match(run.stderr, /verify PERF retry/);
+});
+
+test("CI never retries functional failures even when GITHUB_ACTIONS is true", t => {
+  const { run, result } = verifyStep(t, `
+    import { appendFileSync } from "node:fs";
+    appendFileSync("runs.log", "x");
+    process.stderr.write("FAIL: real failure\\n");
+    process.exitCode = 1;
+  `, 0.000001, { GITHUB_ACTIONS: "true" });
+  assert.equal(run.status, 1);
+  assert.equal(result.failed.length, 1);
+  assert.doesNotMatch(run.stderr, /verify PERF retry/);
+});
+
+test("--needs inspects shard test sources to report only required system dependencies", () => {
+  const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+  const check = shard => {
+    const out = spawnSync(process.execPath, [path.join(scripts, "verify.mjs"), "--shard", shard, "--needs"], { cwd: repoRoot, encoding: "utf8" });
+    assert.equal(out.status, 0, out.stderr);
+    return Object.fromEntries(out.stdout.trim().split("\n").map(line => line.split("=")));
+  };
+  const all = Array.from({ length: 18 }, (_, i) => check(`${i + 1}/18`));
+  assert.equal(all.filter(n => n.chromium === "true").length, 2, "only 2 shards run Playwright Chromium");
+  assert.equal(all.filter(n => n.libreoffice === "true").length, 2, "only 2 shards run LibreOffice");
+  assert.ok(all.filter(n => n.pandoc === "true").length <= 6, "only converter shards install Pandoc");
+  assert.ok(all.filter(n => n.poppler === "true").length <= 3, "only PDF text shards install poppler");
 });

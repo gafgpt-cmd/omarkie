@@ -3,6 +3,7 @@
 FROM mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
 
 ENV DEBIAN_FRONTEND=noninteractive \
+    OMARKIE_CI_BAKED=1 \
     SEMGREP_SEND_METRICS=off \
     SEMGREP_ENABLE_VERSION_CHECK=0
 
