@@ -48,10 +48,10 @@
     "excludeAfterRemap": true
   },
   "observed": {
-    "summarySha256": "5a6c351baa1a798922e604a9c2991cb34127afb596fafd673bec3a7f3eca9249",
+    "summarySha256": "0c8f04c8bddbaeba46c5cadb3515aa324fa97cf27385f76289efddcc11462cdd",
     "rendererReports": 226,
-    "rendererHits": 370963,
-    "nodeReports": 630
+    "rendererHits": 373967,
+    "nodeReports": 634
   },
   "measurement": {
     "shared/anchor-core.mjs": {
@@ -140,8 +140,8 @@
         "total": 27
       },
       "branches": {
-        "covered": 88,
-        "total": 123
+        "covered": 89,
+        "total": 125
       }
     },
     "shared/concepts.mjs": {
@@ -212,8 +212,8 @@
         "total": 8
       },
       "branches": {
-        "covered": 226,
-        "total": 264
+        "covered": 225,
+        "total": 263
       }
     },
     "shared/element-model.mjs": {
@@ -230,8 +230,8 @@
         "total": 30
       },
       "branches": {
-        "covered": 203,
-        "total": 262
+        "covered": 205,
+        "total": 264
       }
     },
     "shared/element-swap.mjs": {
@@ -334,11 +334,11 @@
         "total": 2014
       },
       "functions": {
-        "covered": 125,
+        "covered": 126,
         "total": 164
       },
       "branches": {
-        "covered": 957,
+        "covered": 956,
         "total": 1082
       }
     },
@@ -374,8 +374,8 @@
         "total": 36
       },
       "branches": {
-        "covered": 238,
-        "total": 258
+        "covered": 237,
+        "total": 257
       }
     },
     "shared/fold-estudio.mjs": {
@@ -410,8 +410,8 @@
         "total": 13
       },
       "branches": {
-        "covered": 82,
-        "total": 86
+        "covered": 83,
+        "total": 87
       }
     },
     "shared/fold-format.mjs": {
@@ -644,8 +644,8 @@
         "total": 113
       },
       "branches": {
-        "covered": 782,
-        "total": 917
+        "covered": 784,
+        "total": 919
       }
     },
     "shared/fold-verify.mjs": {
@@ -716,8 +716,8 @@
         "total": 34
       },
       "branches": {
-        "covered": 208,
-        "total": 279
+        "covered": 206,
+        "total": 277
       }
     },
     "shared/glass-clips.mjs": {
@@ -734,8 +734,8 @@
         "total": 23
       },
       "branches": {
-        "covered": 91,
-        "total": 143
+        "covered": 92,
+        "total": 144
       }
     },
     "shared/glass-core.mjs": {
@@ -752,8 +752,8 @@
         "total": 53
       },
       "branches": {
-        "covered": 214,
-        "total": 241
+        "covered": 215,
+        "total": 242
       }
     },
     "shared/glass-export.mjs": {
@@ -824,8 +824,8 @@
         "total": 27
       },
       "branches": {
-        "covered": 133,
-        "total": 175
+        "covered": 134,
+        "total": 176
       }
     },
     "shared/glass-layers.mjs": {
@@ -842,8 +842,8 @@
         "total": 18
       },
       "branches": {
-        "covered": 64,
-        "total": 76
+        "covered": 65,
+        "total": 77
       }
     },
     "shared/glass-marks.mjs": {
@@ -860,8 +860,8 @@
         "total": 3
       },
       "branches": {
-        "covered": 12,
-        "total": 19
+        "covered": 13,
+        "total": 20
       }
     },
     "shared/glass-merge.mjs": {
@@ -878,8 +878,8 @@
         "total": 25
       },
       "branches": {
-        "covered": 201,
-        "total": 266
+        "covered": 202,
+        "total": 267
       }
     },
     "shared/glass-moves.mjs": {
@@ -896,8 +896,8 @@
         "total": 13
       },
       "branches": {
-        "covered": 88,
-        "total": 110
+        "covered": 90,
+        "total": 112
       }
     },
     "shared/glass-scrub.mjs": {
@@ -914,8 +914,8 @@
         "total": 16
       },
       "branches": {
-        "covered": 97,
-        "total": 110
+        "covered": 96,
+        "total": 109
       }
     },
     "shared/glass-snap.mjs": {
@@ -1220,8 +1220,8 @@
         "total": 7
       },
       "branches": {
-        "covered": 49,
-        "total": 63
+        "covered": 50,
+        "total": 64
       }
     },
     "shared/new-note.mjs": {
@@ -1274,8 +1274,8 @@
         "total": 41
       },
       "branches": {
-        "covered": 318,
-        "total": 334
+        "covered": 317,
+        "total": 333
       }
     },
     "shared/payload-endpoint.mjs": {
@@ -1544,8 +1544,8 @@
         "total": 21
       },
       "branches": {
-        "covered": 83,
-        "total": 113
+        "covered": 82,
+        "total": 112
       }
     },
     "shared/tutor-citations.mjs": {
@@ -1604,12 +1604,12 @@
     },
     "src/App.tsx": {
       "lines": {
-        "covered": 1411,
-        "total": 1411
+        "covered": 1412,
+        "total": 1412
       },
       "statements": {
-        "covered": 1411,
-        "total": 1411
+        "covered": 1412,
+        "total": 1412
       },
       "functions": {
         "covered": 0,
@@ -1857,11 +1857,11 @@
     "src/components/CanvasView.tsx": {
       "lines": {
         "covered": 0,
-        "total": 783
+        "total": 784
       },
       "statements": {
         "covered": 0,
-        "total": 783
+        "total": 784
       },
       "functions": {
         "covered": 0,
@@ -2342,11 +2342,11 @@
     },
     "src/components/fold/FoldCourse.tsx": {
       "lines": {
-        "covered": 142,
+        "covered": 143,
         "total": 167
       },
       "statements": {
-        "covered": 142,
+        "covered": 143,
         "total": 167
       },
       "functions": {
@@ -2378,12 +2378,12 @@
     },
     "src/components/fold/FoldEstudio.tsx": {
       "lines": {
-        "covered": 636,
-        "total": 636
+        "covered": 637,
+        "total": 637
       },
       "statements": {
-        "covered": 636,
-        "total": 636
+        "covered": 637,
+        "total": 637
       },
       "functions": {
         "covered": 0,
@@ -2630,20 +2630,20 @@
     },
     "src/components/fold/morph.ts": {
       "lines": {
-        "covered": 737,
-        "total": 737
+        "covered": 738,
+        "total": 738
       },
       "statements": {
-        "covered": 737,
-        "total": 737
+        "covered": 738,
+        "total": 738
       },
       "functions": {
         "covered": 109,
         "total": 126
       },
       "branches": {
-        "covered": 615,
-        "total": 724
+        "covered": 616,
+        "total": 725
       }
     },
     "src/components/fold/personal.ts": {
@@ -3026,12 +3026,12 @@
     },
     "src/components/GlassLayer.tsx": {
       "lines": {
-        "covered": 3699,
-        "total": 3699
+        "covered": 3707,
+        "total": 3707
       },
       "statements": {
-        "covered": 3699,
-        "total": 3699
+        "covered": 3707,
+        "total": 3707
       },
       "functions": {
         "covered": 0,
@@ -3530,12 +3530,12 @@
     },
     "src/components/SharedGlassLayer.tsx": {
       "lines": {
-        "covered": 69,
-        "total": 69
+        "covered": 70,
+        "total": 70
       },
       "statements": {
-        "covered": 69,
-        "total": 69
+        "covered": 70,
+        "total": 70
       },
       "functions": {
         "covered": 1,
@@ -3615,7 +3615,7 @@
       },
       "branches": {
         "covered": 16,
-        "total": 22
+        "total": 23
       }
     },
     "src/components/study-canvas.ts": {
@@ -4096,12 +4096,12 @@
         "total": 38
       },
       "functions": {
-        "covered": 1,
+        "covered": 0,
         "total": 1
       },
       "branches": {
-        "covered": 7,
-        "total": 16
+        "covered": 6,
+        "total": 7
       }
     },
     "src/editor/glass-print.ts": {
@@ -4402,12 +4402,12 @@
         "total": 2052
       },
       "functions": {
-        "covered": 118,
+        "covered": 117,
         "total": 202
       },
       "branches": {
-        "covered": 862,
-        "total": 1209
+        "covered": 844,
+        "total": 1191
       }
     },
     "src/editor/richRender.ts": {
@@ -4916,12 +4916,12 @@
     },
     "src/glass/dialog-focus.ts": {
       "lines": {
-        "covered": 38,
-        "total": 38
+        "covered": 39,
+        "total": 39
       },
       "statements": {
-        "covered": 38,
-        "total": 38
+        "covered": 39,
+        "total": 39
       },
       "functions": {
         "covered": 6,
@@ -4929,7 +4929,7 @@
       },
       "branches": {
         "covered": 18,
-        "total": 28
+        "total": 27
       }
     },
     "src/glass/element-label.ts": {
@@ -5960,20 +5960,20 @@
     },
     "total": {
       "lines": {
-        "covered": 48562,
-        "total": 52955
+        "covered": 48576,
+        "total": 52969
       },
       "statements": {
-        "covered": 48562,
-        "total": 52955
+        "covered": 48576,
+        "total": 52969
       },
       "functions": {
-        "covered": 2767,
+        "covered": 2766,
         "total": 4249
       },
       "branches": {
-        "covered": 17539,
-        "total": 21845
+        "covered": 17528,
+        "total": 21828
       }
     }
   }

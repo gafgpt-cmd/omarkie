@@ -1,4 +1,4 @@
 {
   "command": "node tests/audio-fold-desktop.mjs",
-  "seconds": 8
+  "seconds": 12
 }

@@ -171,7 +171,8 @@ function startWorker(t, root, file, code) {
     const list = () => readingStore(store, note.id, {action:"list"});
     ${code}
   `;
-  const child = spawn(process.execPath, ["--input-type=module", "-e", worker, root, file], { stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  const env = { ...process.env, NODE_TEST_CONTEXT: process.env.NODE_TEST_CONTEXT || "child-v8" };
+  const child = spawn(process.execPath, ["--input-type=module", "-e", worker, root, file], { env, stdio: ["ignore", "inherit", "inherit", "ipc"] });
   t.after(() => { if (child.exitCode === null && child.signalCode === null) child.kill(); });
   return child;
 }
