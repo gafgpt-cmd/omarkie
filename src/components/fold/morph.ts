@@ -194,7 +194,12 @@ export class FoldEngine {
   private landing: (() => void) | null = null;
   private observer: IntersectionObserver;
   private byRoot = new Map<Element, FoldUnitView>();
+  private unitIndex = new Map<FoldUnitView, number>();
   private nearUnits = new Set<FoldUnitView>();
+  private nearClean = false;
+  private nearScroll = 0;
+  private nearHeight = 0;
+  private nearScrollHeight = 0;
   // Off-screen units the band reached, by distance from the viewport, waiting for their layout frame.
   private arriving = new Map<FoldUnitView, number>();
   private arrivals: (() => void) | null = null;
@@ -205,7 +210,7 @@ export class FoldEngine {
   constructor(private scroller: HTMLElement, private container: HTMLElement, private ladder: FoldDocumentLadder, private documentId: string, reuse?: ReadonlyMap<string, string>) {
     this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
-    for (const unit of this.units) this.byRoot.set(unit.root, unit);
+    this.units.forEach((unit, at) => { this.byRoot.set(unit.root, unit); this.unitIndex.set(unit, at); });
     this.observer = new IntersectionObserver(entries => {
       for (const entry of entries) {
         const unit = this.byRoot.get(entry.target);
@@ -216,6 +221,10 @@ export class FoldEngine {
         const gap = Math.max(top - rect.bottom, rect.top - top - screen, 0);
         if (gap <= screen / 4) this.arrive(unit); else this.arriving.set(unit, gap);
       }
+      this.nearScroll = scroller.scrollTop;
+      this.nearHeight = scroller.clientHeight;
+      this.nearScrollHeight = scroller.scrollHeight;
+      this.nearClean = true;
       if (this.arriving.size && !this.arrivals) this.arrivals = nextFrame(this.layArrivals);
     }, { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
     for (const unit of this.units) this.observer.observe(unit.root);
@@ -266,6 +275,7 @@ export class FoldEngine {
     this.riders?.capture();
     const start = performance.now();
     for (const unit of units) applyStop(unit, this.stopOf(unit));
+    this.nearClean = false;
     void this.scroller.scrollHeight;
     performance.measure("omarkie:fold-commit", { start, end: performance.now() });
     return this.riders?.paint();
@@ -273,10 +283,24 @@ export class FoldEngine {
 
   private near() {
     const box = this.scroller.getBoundingClientRect(), height = box.height;
-    return this.units.filter(unit => {
+    const inBand = (unit: FoldUnitView) => {
       const rect = unit.root.getBoundingClientRect();
       return rect.height > 0 && rect.bottom >= box.top - height / 4 && rect.top <= box.bottom + height / 4;
-    });
+    };
+    if (
+      this.nearClean &&
+      this.nearUnits.size &&
+      !this.arriving.size &&
+      this.nearHeight > 0 &&
+      this.scroller.clientHeight === this.nearHeight &&
+      this.scroller.scrollHeight === this.nearScrollHeight &&
+      height <= this.nearHeight * 1.1 &&
+      Math.abs(this.scroller.scrollTop - this.nearScroll) + height / 4 < this.nearHeight * NEAR_SCREENS
+    ) {
+      const hit = [...this.nearUnits].filter(inBand);
+      if (hit.length) return hit.sort((a, b) => (this.unitIndex.get(a) ?? 0) - (this.unitIndex.get(b) ?? 0));
+    }
+    return this.units.filter(inBand);
   }
 
   // The first unit at the viewport top that both layouts show; its top stays put across a commit.
@@ -373,10 +397,10 @@ export class FoldEngine {
   }
 
   // Let go of a scrub: settle on the nearest stop, gliding from where the words are now.
-  release() {
-    const target = nearestStop(this.value, STOPS.length);
+  release(stop = nearestStop(this.value, STOPS.length)) {
+    const target = nearestStop(stop, STOPS.length);
     this.land();
-    if (!this.segment || this.cutting) { this.switchTo(target); return target; }
+    if (!this.segment || this.cutting) { this.switchTo(target); this.value = target; return target; }
     const near = this.near(), before = this.measure(this.pieces(near));
     const anchor = this.anchor(near, unit => this.stopOf(unit), unit => this.effectiveStop(unit, target)), anchorTop = anchor?.root.getBoundingClientRect().top;
     this.endSegment();
@@ -450,6 +474,7 @@ export class FoldEngine {
     const target = this.unitAtLine(line);
     if (!target) return target;
     for (const unit of this.units) { unit.root.classList.add("fold-near"); if (unit === target) break; }
+    this.nearClean = false;
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset;
     return target;
   }
@@ -460,6 +485,7 @@ export class FoldEngine {
     this.endSegment();
     const near = this.near(), before = this.measure(this.pieces(near));
     change();
+    this.nearClean = false;
     const cancel = nextFrame(() => this.land());
     this.landing = () => { cancel(); this.glide(before, this.pieces(this.near())); };
   }
@@ -495,6 +521,7 @@ export class FoldEngine {
     if (this.cutting) for (const unit of this.units) { clearCut(unit); markCut(unit, this.stopOf(unit)); }
     else for (const unit of this.units) applyStop(unit, this.stopOf(unit));
     for (const run of hiddenRuns(hidden, this.units.length)) this.units[run[0]].root.before(seam(run));
+    this.nearClean = false;
     const origins = this.riders?.paint();
     if (anchor && anchorTop !== undefined && showing(anchor)) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
     if (this.cutting) this.remeasureCut();
@@ -512,6 +539,7 @@ export class FoldEngine {
     this.cuts.clear();
     if (on) for (const unit of this.units) { applyStop(unit, 0); markCut(unit, this.stopOf(unit)); }
     else for (const unit of this.units) { clearCut(unit); applyStop(unit, this.stopOf(unit)); }
+    this.nearClean = false;
     this.riders?.paint();
     void this.scroller.scrollHeight;
     if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
@@ -536,6 +564,7 @@ export class FoldEngine {
     this.overrides.clear(); this.stop = stop; this.value = stop;
     const start = performance.now();
     for (const unit of this.units) { clearCut(unit); markCut(unit, this.stopOf(unit)); }
+    this.nearClean = false;
     this.cuts.clear();
     for (const unit of this.nearUnits) this.cutUnit(unit);
     performance.measure("omarkie:fold-commit", { start, end: performance.now() });

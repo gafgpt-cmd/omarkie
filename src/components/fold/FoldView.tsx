@@ -413,7 +413,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     let pending = 0, target: FoldUnitView | null = null, timer = 0;
     // Pinch (Ctrl+wheel): on a unit it folds that unit only; on the page margin or Topic cards it drives the slider.
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || short || estudioShown) return;
+      if (!event.ctrlKey || short || estudioShown || edition) return;
       event.preventDefault();
       const view = engine.current;
       if (!view || view.cutting) return;
@@ -424,7 +424,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         if (Math.abs(pending) < WHEEL_STEP) return;
         // Pinching apart beside a seam opens only the hidden neighbours; otherwise the unit unfolds a stop.
         if (pending < 0 && squeezeLatest.current.spread(unit)) { pending = 0; return; }
-        const next = Math.max(0, Math.min(STOPS.length - 1, view.stopOf(unit) + Math.sign(pending)));
+        const dir = pending > 0 ? 1 : -1;
+        const next = Math.max(0, Math.min(STOPS.length - 1, stepStop(view.stopOf(unit), dir, merged)));
         pending = 0;
         view.switchTo(next, unit);
         if (!showing(unit)) squeezeLatest.current.clear(false);
@@ -434,11 +435,15 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setScrubbing(true);
       view.scrub(Math.max(0, Math.min(STOPS.length - 1, view.value + event.deltaY / (WHEEL_STEP * 2))));
       clearTimeout(timer);
-      timer = window.setTimeout(() => { const settled = view.release(); setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]); }, 160);
+      timer = window.setTimeout(() => {
+        const settled = snapStop(view.value, merged);
+        view.release(settled);
+        setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]);
+      }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
     return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
-  }, [short, estudioShown, setStop]);
+  }, [short, estudioShown, edition, merged, setStop]);
   // Rayos X: hold Alt (pointer line, else the focused line) or press-and-hold the pen. A pen circle round a line asks the Tutor why it is there.
   useEffect(() => {
     const element = scroller.current!;
@@ -462,9 +467,12 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const outside = (event: Event) => event.target instanceof Element && !!event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]');
     const down = (event: KeyboardEvent) => {
       if (event.key !== "Alt" || event.repeat || outside(event)) return;
+      if (scroller.current?.inert || scroller.current?.hidden) return;
+      const hit = target();
+      if (!hit) return;
       event.preventDefault();
       alt = true; suppressed = false;
-      update();
+      setLens(hit);
     };
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
     const cancelPen = () => { if (!pen) return; clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
@@ -954,9 +962,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut && !growth) selectLine(unit);
     else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
     else if ((key === "p" || key === "P") && !edition && !choosing && !onButton && !target.closest("input,textarea,select")) openPatient();
-    else if (key === "?" && !estudioShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
-    else if ((key === "c" || key === "C") && !edition && !estudioShown && !target.closest("button:not([data-compare-handle]):not(.fold-seam)")) toggleCut();
-    else if ((key === "t" || key === "T") && !edition && !estudioShown && !onButton) void toggleGrowth();
+    else if (key === "?" && !edition && !estudioShown && !topicShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
+    else if ((key === "c" || key === "C") && !edition && !estudioShown && !topicShown && !target.closest("button:not([data-compare-handle]):not(.fold-seam)")) toggleCut();
+    else if ((key === "t" || key === "T") && !edition && !estudioShown && !topicShown && !onButton) void toggleGrowth();
     else if (key === "[") pick(estudioShown ? localLast : Math.max(0, stepStop(index, -1, merged)));
     else if (key === "]") pick(Math.min(localLast + Number(estudioAvailable), stepStop(index, 1, merged)));
     else if (/^[1-6]$/.test(key)) pick(Number(key) - 1);
@@ -1048,8 +1056,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         <FileText size={15} aria-hidden="true" /><span>{t("Patient handout")}</span></button>}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
-        if (!edition) engine.current?.release();
-        pick(snapStop(value, merged));
+        const settled = snapStop(value, merged);
+        if (!edition) engine.current?.release(Math.min(localLast, settled));
+        pick(settled);
         // The page committed in this task; Topic, if the slider settled there, mounts in one of its own.
         window.setTimeout(() => setScrubbing(false));
       }}>
