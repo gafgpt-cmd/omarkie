@@ -47,6 +47,11 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
   const [calcValues, setCalcValues] = useState<CalcValues>({});
   // A card made without a title is named the way a reload names it (an AI card by its question).
   const title = cardTitle(card);
+  // Opening a card clears the page element selection, as a comment bubble does, so its pill never covers the card.
+  const toggle = () => {
+    if (card.folded) window.dispatchEvent(new CustomEvent("omarkie:element-dismiss"));
+    onToggle();
+  };
   return <div className="glass-card" data-card={card.id} data-card-kind={card.card} data-card-layer="ai-cards" data-glass-layer="cards"
     data-folded={card.folded || undefined} data-compact={place.width === 24 || undefined} style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
     tabIndex={0} role="group" aria-label={t("{{kind}} card: {{title}}", { kind: kindLabel(card.card), title })}
@@ -59,13 +64,13 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
         if (target !== event.currentTarget) event.currentTarget.querySelector<HTMLElement>("[data-card-pill]")?.focus();
         onToggle(); return;
       }
-      if (!typing && (event.key === "f" || event.key === "F")) { event.preventDefault(); onToggle(); return; }
+      if (!typing && (event.key === "f" || event.key === "F")) { event.preventDefault(); toggle(); return; }
       if (event.target !== event.currentTarget) return;
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); }
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
       else if (!typing && (event.key === "Delete" || event.key === "Backspace")) { event.preventDefault(); onDelete(); }
     }}>
     <button type="button" className="glass-card-pill" data-card-pill aria-expanded={!card.folded}
-      title={`${title} · ${kindLabel(card.card)}`} aria-label={`${title} · ${kindLabel(card.card)}`} onClick={onToggle}>
+      title={`${title} · ${kindLabel(card.card)}`} aria-label={`${title} · ${kindLabel(card.card)}`} onClick={toggle}>
       <KindIcon kind={card.card} />
       <span className="glass-card-title">{title}</span>
       <small className="glass-card-kind">{kindLabel(card.card)}</small>
