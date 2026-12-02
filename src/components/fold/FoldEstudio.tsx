@@ -283,6 +283,7 @@ function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, u
     for (const step of steps) observer.observe(step);
     return () => observer.disconnect();
   }, [visibleRoutes, from, playing]);
+  if (from > 0 && run?.flow === index) return null;
   const heading = `${t("Flow")} · ${flow.title}`;
   if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
 

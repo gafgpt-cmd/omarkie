@@ -45,7 +45,8 @@ export default function SharedGlassLayer({ root, editor, note }: {
     schedule();
     const observer = new ResizeObserver(schedule);
     observer.observe(root);
-    return () => { if (frame) cancelAnimationFrame(frame); observer.disconnect(); };
+    window.addEventListener("scroll", schedule, true);
+    return () => { if (frame) cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("scroll", schedule, true); };
   }, [magnets, root]);
   const shown = magnets.filter(magnet => sources[magnet.id]);
   return createPortal(<details className="shared-glass-layer" data-shared-glass="on" aria-label={t("Shared glass (read-only)")} open>

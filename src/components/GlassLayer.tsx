@@ -2940,7 +2940,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         sheets: image.sheets, activeSheet: image.activeSheet,
         traces: traces.filter(trace => trace.image === image.id), labels: sheetLabels.filter(label => label.image === image.id),
         measures: measures.filter(measure => measure.image === image.id), scale: image.scale,
-        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText,
+        sheetsOpen: !!sheetsOpen[image.id], tracing: tool === "trace", traceTool, traceColor, traceSize, labelMode, labelText: labelText.trim() || t("Label"),
         measuring: tool === "measure" ? measureMode ?? null : null,
         onActiveSheet: id => patchImage(image.id, { activeSheet: id }, true),
         onTrace: fields => addTrace(fields), onLabel: fields => addSheetLabel(fields),

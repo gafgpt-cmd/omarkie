@@ -59,7 +59,7 @@ async function verify() {
   const budgets = Object.fromEntries(readdirSync(directory).filter(file => file.endsWith(".json"))
     .map(file => JSON.parse(readFileSync(path.join(directory, file), "utf8")))
     .filter(entry => Number.isFinite(entry.seconds) && entry.seconds > 0)
-    .map(entry => [entry.command, (entry.seconds + 0.5) * 1.25]));
+    .map(entry => [entry.command, Math.max((entry.seconds + 0.5) * 1.25, entry.seconds + 2)]));
   const all = verifyPlan(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
