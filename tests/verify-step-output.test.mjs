@@ -133,7 +133,7 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
   const plan = shardPlan(verifyPlan(JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts, seconds), count, seconds);
   const shardOf = suite => plan.findIndex(({ steps }) => steps.some(command =>
     (command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []).some(token => path.matchesGlob(suite, token))));
-  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, pdftotext on exported PDFs, Playwright Chromium.
+  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, pdftotext on exported PDFs, Playwright Chromium, Playwright recordVideo (ffmpeg).
   const required = {
     "tests/reading-desktop.mjs": ["pandoc"],
     "tests/source-lines.test.mjs": ["pandoc"],
@@ -147,6 +147,13 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
     "tests/bibliography-desktop.mjs": ["poppler"],
     "tests/companion-browser.mjs": ["chromium"],
     "tests/browser-startup.mjs": ["chromium"],
+    "tests/fold-proof-core-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-core2-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-study-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-study2-desktop.mjs": ["ffmpeg"],
+    "tests/glass-proof-desktop.mjs": ["ffmpeg"],
+    "tests/glass-rules-desktop.mjs": ["ffmpeg"],
+    "tests/glass-ui-regressions-desktop.mjs": ["ffmpeg"],
   };
   for (const [suite, tools] of Object.entries(required)) {
     const index = shardOf(suite);

@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" } } });
 
 function shardNeeds(steps) {
-  const queue = [], seen = new Set();
+  const queue = [], seen = new Set(), tests = path.join(root, "tests") + path.sep;
   for (const command of steps) {
     for (const token of command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []) {
       for (const matched of globSync(token, { cwd: root })) {
@@ -36,7 +36,7 @@ function shardNeeds(steps) {
     if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
     for (const match of source.matchAll(/\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]/g)) {
       const resolved = path.resolve(path.dirname(file), match[1]);
-      if (resolved.startsWith(root) && existsSync(resolved) && !seen.has(resolved)) {
+      if (resolved.startsWith(tests) && existsSync(resolved) && !seen.has(resolved)) {
         seen.add(resolved); queue.push(resolved);
       }
     }
