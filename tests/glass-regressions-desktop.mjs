@@ -305,7 +305,11 @@ try {
 
   // 6. Cache isolation: the glass index of this vault lands under the isolated home, never in the user's cache.
   await check("cache isolation: the suite leaves the real user cache alone", async () => {
-    const vaultId = JSON.parse(await readFile(path.join(vault, ".omarkie", "settings.json"), "utf8")).vaultId;
+    const settingsPath = path.join(vault, ".omarkie", "settings.json");
+    if (!await stat(settingsPath).catch(() => null)) {
+      await axi(vault, "glass", "add", "--note", doc, "--vault", vault, "--text", "cache check");
+    }
+    const vaultId = JSON.parse(await readFile(settingsPath, "utf8")).vaultId;
     assert.match(vaultId, /^[0-9a-f-]{36}$/);
     await axi(vault, "find", "harbour", "--vault", vault).catch(() => null);
     const cacheAfter = await cacheEntries();

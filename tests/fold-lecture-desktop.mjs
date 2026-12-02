@@ -157,10 +157,12 @@ async function stableLectureStops(page, t) {
     return box.left + box.width / 2;
   }));
   await slider.press("1");
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
   await settle(page);
   const full = await centres();
   for (const [key, level] of [["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]]) {
     await slider.focus();
+    await expect(slider).toBeFocused();
     await stop(page, key, level);
     await settle(page);
     await expect(lecturePlayer(page, t)).toBeVisible();

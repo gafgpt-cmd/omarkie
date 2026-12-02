@@ -2498,7 +2498,7 @@
       "fix": "current-ui",
       "runner": "gates",
       "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "F01 ward#1",
+      "name": "F01 en/before#1",
       "build": "renderer"
     },
     {

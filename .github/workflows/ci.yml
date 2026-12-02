@@ -284,7 +284,10 @@ jobs:
         if: always()
         with:
           name: bench-${{ matrix.gate }}${{ matrix.slug }}
-          path: ${{ runner.temp }}/omarkie-bench/
+          path: |
+            ${{ runner.temp }}/omarkie-bench/
+            !${{ runner.temp }}/omarkie-bench/**/node_modules
+            !${{ runner.temp }}/omarkie-bench/**/node_modules/**
           if-no-files-found: error
           retention-days: 7
 
