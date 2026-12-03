@@ -283,14 +283,6 @@
       "count": 1
     }
   },
-  "src/components/ExamPanel.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/refs": {
-      "count": 1
-    }
-  },
   "src/components/Flashcards.tsx": {
     "react-hooks/purity": {
       "count": 1
@@ -319,14 +311,6 @@
   },
   "src/components/GlassExport.tsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/GlassImage.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    },
-    "react-hooks/refs": {
       "count": 1
     }
   },
@@ -360,11 +344,6 @@
       "count": 8
     }
   },
-  "src/components/GlassPrompt.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
   "src/components/GlassSwapPanel.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -373,11 +352,6 @@
       "count": 1
     },
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/GlassTimeline.tsx": {
-    "react-hooks/refs": {
       "count": 1
     }
   },
@@ -410,11 +384,6 @@
   "src/components/SharedGlassLayer.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
-    }
-  },
-  "src/components/Sidebar.tsx": {
-    "react-hooks/refs": {
-      "count": 35
     }
   },
   "src/components/SrsPanel.tsx": {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState, useSyncExternalStore } from "react";
 import { CircleHelp, Trash2 } from "lucide-react";
 import type { GlassCard } from "../glass/card-model";
 import type { SrsGrade } from "../glass/srs-model";
@@ -15,22 +15,20 @@ export default function GlassPrompt({ card, due, preview, locked, onGrade, onDel
 }) {
   const [revealed, setRevealed] = useState(false), [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<"saved" | "error">();
-  const [elapsed, setElapsed] = useState<number>();
   const pending = useRef(false), toggle = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const ready = !preview && (due === undefined || due <= Date.now() || due === elapsed);
-
-  useEffect(() => {
-    if (preview || due === undefined) return;
-    let timer: number;
+  const subscribe = useCallback((notify: () => void) => {
+    if (preview || due === undefined) return () => {};
+    let timer: number | undefined;
     function wake(at: number) {
       const remaining = at - Date.now();
-      if (remaining <= 0) setElapsed(at);
+      if (remaining <= 0) notify();
       else timer = window.setTimeout(() => wake(at), Math.min(remaining, 2_147_483_647));
     }
     if (due > Date.now()) wake(due);
     return () => window.clearTimeout(timer);
   }, [due, preview]);
+  const ready = useSyncExternalStore(subscribe, () => !preview && (due === undefined || due <= Date.now()));
 
   async function grade(value: SrsGrade) {
     if (!ready || !revealed || pending.current) return;

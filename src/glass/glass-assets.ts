@@ -75,8 +75,8 @@ export async function imageCopy(blob: Blob, needed: (size: { width: number; heig
 }
 
 // A magnet added by an agent (or outside the renderer) has no light copy yet; make one once.
-export async function ensureDisplayCopy(note: string | undefined, image: GlassImage, patch: (fields: Record<string, unknown>) => void) {
-  if (!note || image.display || generated.has(image.id)) return;
+export async function ensureDisplayCopy(note: string, image: Pick<GlassImage, "id" | "asset" | "bytes">, patch: (fields: Pick<GlassImage, "display">) => void) {
+  if (generated.has(image.id)) return;
   generated.add(image.id);
   const original = await glassAsset(note, image.id, "original");
   if (!original) { generated.delete(image.id); return; }

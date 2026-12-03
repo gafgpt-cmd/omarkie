@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
@@ -42,8 +42,6 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     question: entry.kind === "label" ? t("Name the pinned structure") : entry.kind === "case" ? `${entry.cue}\n${t("Comparison clue: {{clue}}", { clue: entry.clue })}` : entry.kind === "bubble" ? entry.cue || t("Comment") : entry.cue,
     answer: entry.answer || t("No answer stored."),
   })) : [], [quick, shown]);
-  const state = useRef({ shown, index, item, isRevealed, quick, onIndex, onReveal, onGrade, onClose });
-  state.current = { shown, index: position, item, isRevealed, quick, onIndex, onReveal, onGrade, onClose };
 
   // The floating panel takes focus on open and gives it back to its opener (the exam toggle) on close.
   useLayoutEffect(() => {
@@ -80,38 +78,39 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
 
   function gradeItem(grade: SrsGrade, item: ExamItem) {
     if (!modal) setPreviews(current => new Map(current).set(item.id, grade));
-    state.current.onGrade(grade, item);
+    onGrade(grade, item);
   }
 
   function onKey(event: KeyboardEvent | ReactKeyboardEvent<HTMLElement>) {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-    const current = state.current;
-    if (event.key === "Escape") { event.preventDefault(); current.onClose(); return; }
-    if (!current.item || current.quick) return;
+    if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+    if (!item || quick) return;
     if (event.key === " " || event.key === "Enter") {
       if (event.target instanceof Element && event.target.closest("button, input")) return;
       event.preventDefault();
-      if (!current.isRevealed) {
-        if (current.item.kind !== "case") current.onReveal(current.item.id);
-      } else if (current.index < current.shown.length - 1) current.onIndex(current.index + 1);
+      if (!isRevealed) {
+        if (item.kind !== "case") onReveal(item.id);
+      } else if (position < shown.length - 1) onIndex(position + 1);
     } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
-      const next = current.index + (event.key === "ArrowRight" ? 1 : -1);
-      if (next >= 0 && next < current.shown.length) current.onIndex(next);
-    } else if (current.item.kind === "case" && /^[1-5]$/.test(event.key)) {
+      const next = position + (event.key === "ArrowRight" ? 1 : -1);
+      if (next >= 0 && next < shown.length) onIndex(next);
+    } else if (item.kind === "case" && /^[1-5]$/.test(event.key)) {
       event.preventDefault();
-      choose(current.item, Number(event.key) - 1);
-    } else if (current.item.kind !== "case" && /^[1-4]$/.test(event.key)) {
+      choose(item, Number(event.key) - 1);
+    } else if (item.kind !== "case" && /^[1-4]$/.test(event.key)) {
       event.preventDefault();
-      if (!current.isRevealed) current.onReveal(current.item.id);
-      else gradeItem(grades[Number(event.key) - 1], current.item);
+      if (!isRevealed) onReveal(item.id);
+      else gradeItem(grades[Number(event.key) - 1], item);
     }
   }
+  const onWindowKey = useEffectEvent(onKey);
 
   useEffect(() => {
     if (modal) return;
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const handle = (event: KeyboardEvent) => onWindowKey(event);
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
   }, [modal]);
 
   const name = caseMode ? t("Practice cases") : modal ? t("Estudio exam") : t("Exam mode");

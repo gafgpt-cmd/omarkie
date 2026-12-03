@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
@@ -16,8 +16,7 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(mark.duration);
   const [error, setError] = useState("");
-  const reportDuration = useRef(onDuration);
-  reportDuration.current = onDuration;
+  const reportDuration = useEffectEvent(onDuration);
 
   const seek = useCallback((source: number) => {
     const media = player.current;
@@ -48,7 +47,7 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     const loaded = () => {
       if (!Number.isFinite(media.duration) || media.duration <= 0) return;
       setDuration(media.duration);
-      if (Math.abs(media.duration - mark.duration) > 0.5) reportDuration.current(media.duration);
+      if (Math.abs(media.duration - mark.duration) > 0.5) reportDuration(media.duration);
     };
     const tick = () => setTime(media.currentTime);
     const start = () => setPlaying(true);
