@@ -48,7 +48,9 @@ export async function assertNativeBoardWidgets(page, capture) {
   await expect(board.locator('div[type="button"][aria-haspopup="dialog"]')).toHaveCount(0);
   await font.press("Enter");
   await expect(font).toHaveAttribute("aria-expanded", "true");
-  await expect(board.locator(".properties-content")).toBeVisible();
+  const popup = board.locator(".properties-content");
+  const drawing = board.locator(".excalidraw-container");
+  await expect(popup).toBeVisible();
   const fontChoices = board.locator(".ScrollableList__wrapper.fonts");
   await expect(fontChoices).toHaveRole("group");
   await expect(fontChoices.getByRole("button").first()).toHaveAccessibleName(/\S/);
@@ -56,10 +58,14 @@ export async function assertNativeBoardWidgets(page, capture) {
   await capture("board-light-font-picker");
   await page.keyboard.press("Escape");
   await expect(font).toHaveAttribute("aria-expanded", "false");
+  await expect(popup).toBeHidden();
+  await expect(drawing).toBeFocused();
   await font.press("Space");
   await expect(font).toHaveAttribute("aria-expanded", "true");
+  await expect(popup).toBeVisible();
   await namedDialogsAndAxe("font popup opened with Space");
   await page.keyboard.press("Escape");
   await expect(font).toHaveAttribute("aria-expanded", "false");
+  await expect(drawing).toBeFocused();
   await page.keyboard.press("Escape");
 }
