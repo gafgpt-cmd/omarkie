@@ -3597,7 +3597,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         onPointerCancel={() => { surfaceDown.current = undefined; }} />}
       {clips.map(clip => { const place = layout.places[clip.id]; return place?.status !== "resolved" ? null :
         <ClipView key={clip.id} clip={clip} place={place} selected={selected === clip.id} savedNote={clip.notePath}
-          note={note} inkColor={sheetInkColors[0]} inkSize={inkSize}
+          inkColor={sheetInkColors[0]} inkSize={inkSize}
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}

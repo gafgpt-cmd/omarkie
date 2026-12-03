@@ -10,16 +10,16 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
   onMove(dx: number, dy: number): void; onMark(marked: boolean): void;
   onGrade(grade: "good" | "again"): void; onDelete(): void;
 }) {
-  const [draft, setDraft] = useState(label.text);
+  const [draft, setDraft] = useState<string>();
+  if (!editing && draft !== undefined) setDraft(undefined);
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (editing) { input.current?.focus(); input.current?.select(); } }, [editing]);
-  useEffect(() => { if (!editing) setDraft(label.text); }, [label.text, editing]);
 
   const pinX = box.x + label.nx * box.width, pinY = box.y + label.ny * box.height;
   const textShown = !hidden || revealed;
   const commit = () => {
-    const text = draft.trim();
+    const text = (draft ?? label.text).trim();
     if (!text) { onDelete(); return; }
     if (text !== label.text) onText(text);
     onEdit(false);
@@ -60,11 +60,11 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
       {textShown ? "" : "?"}
     </button>
     {textShown && (editing
-      ? <input ref={input} className="glass-label-input" data-label-input={label.id} aria-label={t("Label text")} value={draft}
+      ? <input ref={input} className="glass-label-input" data-label-input={label.id} aria-label={t("Label text")} value={draft ?? label.text}
           maxLength={240} onChange={event => setDraft(event.target.value)} onBlur={commit}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); commit(); }
-            else if (event.key === "Escape") { event.preventDefault(); setDraft(label.text); onEdit(false); }
+            else if (event.key === "Escape") { event.preventDefault(); setDraft(undefined); onEdit(false); }
           }} />
       : <span className="glass-label-text" data-label-text={label.id}
           style={{ left: `${label.dx}px`, top: `${label.dy}px`, transform: label.dx < 0 ? "translateX(-100%)" : undefined }}
