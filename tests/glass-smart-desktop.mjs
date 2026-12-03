@@ -216,6 +216,8 @@ try {
   assert.ok(inkBox);
   await page.mouse.click(inkBox.x + inkBox.width / 2, inkBox.y + Math.min(4, inkBox.height / 2));
   await expect(page.locator(".glass-note textarea")).toHaveValue("read from ink");
+  // The note shows before its write lands; until then a press still reads ink instead of lifting the note.
+  await expect(trayOf(page).locator("[data-glass-ocr]")).toHaveAttribute("aria-pressed", "false");
   const noteCard = page.locator(".glass-note").last();
   const grip = await noteCard.locator(".glass-note-head").boundingBox();
   assert.ok(grip);
