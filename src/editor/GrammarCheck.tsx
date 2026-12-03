@@ -20,7 +20,8 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
   const [status, setStatus] = useState(""), [results, setResults] = useState<Results | null>(null);
   const [selected, setSelected] = useState<{ match: GrammarMatch; rect?: DOMRect } | null>(null);
   const popup = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
-  const current = useRef({ snapshot, surface }); current.current = { snapshot, surface };
+  const current = useRef({ snapshot, surface, currentRevision });
+  useLayoutEffect(() => { current.current = { snapshot, surface, currentRevision }; }, [snapshot, surface, currentRevision]);
   const active = results?.revision === revision ? results : null;
   const match = active && selected && active.matches.includes(selected.match) ? selected.match : null;
   const endpoint = grammarEndpoint(url ?? grammarDefault);
@@ -31,7 +32,7 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
     if (!view) return;
     let ranges: { range: Range; match: GrammarMatch }[] = [];
     const update = () => {
-      ranges = currentRevision() === active.revision && current.current.snapshot() === active.text ? active.matches.flatMap(match => {
+      ranges = current.current.currentRevision() === active.revision && current.current.snapshot() === active.text ? active.matches.flatMap(match => {
         const range = view.range(match.from, match.to);
         return range ? [{ range, match }] : [];
       }) : [];
@@ -99,8 +100,8 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
     setBusy(true); setResults(null);
     try {
       const matches = grammarMatches(await host.checkGrammar(endpoint.url, approvedOrigin, text), text);
-      if (currentRevision() === revision && current.current.snapshot() === text) setResults({ revision, text, matches });
-    } catch { if (currentRevision() === revision) setStatus(t("LanguageTool could not check this note. Check the endpoint and try again.")); }
+      if (current.current.currentRevision() === revision && current.current.snapshot() === text) setResults({ revision, text, matches });
+    } catch { if (current.current.currentRevision() === revision) setStatus(t("LanguageTool could not check this note. Check the endpoint and try again.")); }
     finally { setBusy(false); }
   }
 

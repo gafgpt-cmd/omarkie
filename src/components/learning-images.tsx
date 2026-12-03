@@ -1,5 +1,5 @@
 import { htmlFragment } from "../editor/htmlFragment.ts";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { Check, FilePlus, Grip, RotateCcw, UnfoldHorizontal, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { ScrapImage } from "../../shared/reading-store.ts";
@@ -40,37 +40,48 @@ export function readImageBytes(image: File | string): Promise<string> {
 
 export function FloatImages({ root, images }: { root: HTMLElement; images: { blockId: string; content: ReactNode }[] }) {
   const mounts = useRef(new Map<string, HTMLSpanElement>());
-  const [visible, setVisible] = useState<string[]>([]);
-  const blockIds = useRef(new Set<string>());
-  function update() {
-    const mounted = new Set<string>();
+  const [visible, setVisible] = useState<{ root: HTMLElement; mounts: ReadonlyMap<string, HTMLSpanElement> }>();
+  const updateMounts = useEffectEvent(() => {
+    const nodes = mounts.current, mounted = new Set<string>();
+    let changed = false;
+    const blockIds = new Set(images.map(image => image.blockId));
     for (const child of root.children) {
       const id = (child as HTMLElement).dataset.cid;
-      if (!id || !blockIds.current.has(id)) continue;
-      let mount = mounts.current.get(id);
+      if (!id || !blockIds.has(id)) continue;
+      let mount = nodes.get(id);
       if (!mount) {
         mount = document.createElement("span");
         mount.className = "study-floats";
         mount.contentEditable = "false";
-        mounts.current.set(id, mount);
+        nodes.set(id, mount);
+        changed = true;
       }
       if (mount.parentElement !== child) child.prepend(mount);
       mounted.add(id);
     }
-    for (const [id, mount] of mounts.current) if (!mounted.has(id)) { mount.remove(); mounts.current.delete(id); }
-    setVisible(previous => previous.length === mounted.size && previous.every(id => mounted.has(id)) ? previous : [...mounted]);
-  }
-  useLayoutEffect(() => {
-    blockIds.current = new Set(images.map(image => image.blockId));
-    update();
+    for (const [id, mount] of nodes) {
+      if (mounted.has(id)) continue;
+      mount.remove();
+      nodes.delete(id);
+      changed = true;
+    }
+    if (changed || visible?.root !== root) setVisible({ root, mounts: new Map(nodes) });
   });
   useLayoutEffect(() => {
-    const changes = new MutationObserver(update);
+    let active = true;
+    queueMicrotask(() => { if (active) updateMounts(); });
+    return () => { active = false; };
+  });
+  useLayoutEffect(() => {
+    const nodes = mounts.current;
+    const changes = new MutationObserver(() => updateMounts());
     changes.observe(root, { childList: true, subtree: true });
-    return () => { changes.disconnect(); for (const mount of mounts.current.values()) mount.remove(); mounts.current.clear(); };
+    return () => { changes.disconnect(); for (const mount of nodes.values()) mount.remove(); nodes.clear(); };
   }, [root]);
-  return images.filter(image => visible.includes(image.blockId) && mounts.current.has(image.blockId))
-    .map(image => createPortal(image.content, mounts.current.get(image.blockId)!, image.blockId));
+  return visible?.root === root ? images.flatMap(image => {
+    const target = visible.mounts.get(image.blockId);
+    return target ? [createPortal(image.content, target, image.blockId)] : [];
+  }) : null;
 }
 
 export function StudyImage({ id, name, image, busy, floating, drag, resize, peel, accept, move }: {
