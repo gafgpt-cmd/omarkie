@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, BookMarked, Calculator, Check, ChevronDown, CircleHelp, ExternalLink, FoldVertical, GitBranch, ListChecks, Sparkles, Trash2 } from "lucide-react";
 import { findIdentifiers } from "../../shared/bubble-context.mjs";
@@ -210,7 +211,7 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
     {card.card === "static" && <>
       <p className="glass-card-source" data-card-source>{card.link || t("No link")}</p>
       {staticState.status === "ok"
-        ? <div className="payload-result" data-card-content dangerouslySetInnerHTML={{ __html: renderPayload(staticState.markdown ?? "") }} />
+        ? <RenderedHtml className="payload-result" data-card-content html={renderPayload(staticState.markdown ?? "")} />
         : <p className="glass-card-broken" role="status" data-card-broken>{brokenText(staticState)}</p>}
     </>}
     {card.card === "fold" && <>
@@ -219,12 +220,12 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
         {card.stop && <span className="glass-card-stop">{card.stop === "estudio" ? t("Estudio") : stopLabel(card.stop)}</span>}
         {t("Evidence")}{card.link ? ` · ${card.link}` : ""}
       </p>
-      <blockquote className="payload-result glass-card-evidence" data-card-evidence dangerouslySetInnerHTML={{ __html: renderPayload(card.answer) }} />
+      <RenderedHtml as="blockquote" className="payload-result glass-card-evidence" data-card-evidence html={renderPayload(card.answer)} />
     </>}
     {card.card === "ai" && <>
       <p className="glass-card-question" data-card-question>{card.question}</p>
       {answer
-        ? <div className="payload-result" data-card-answer dangerouslySetInnerHTML={{ __html: renderPayload(card.answer) }} />
+        ? <RenderedHtml className="payload-result" data-card-answer html={renderPayload(card.answer)} />
         : <p className="glass-card-empty" data-card-empty>{t("No cached answer yet.")}</p>}
       {flags.length > 0 && <div className="glass-card-flags" role="alert">
         <p>{t("Identifiers found; confirm before sending")}:</p>
@@ -248,7 +249,7 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
         <button type="button" aria-expanded={choice === index} onClick={() => setChoice(current => current === index ? undefined : index)}>
           <span>{item.label}</span><ChevronDown size={12} aria-hidden="true" />
         </button>
-        {choice === index && <div className="payload-result" data-card-choice-body dangerouslySetInnerHTML={{ __html: renderPayload(item.body || item.label) }} />}
+        {choice === index && <RenderedHtml className="payload-result" data-card-choice-body html={renderPayload(item.body || item.label)} />}
       </div>)}
     </div>}
     {page && <p className="glass-card-page" role="status" data-card-page>{t("Saved as {{path}}", { path: page })}</p>}

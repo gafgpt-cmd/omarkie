@@ -250,7 +250,7 @@ export class PluginRuntime {
     const on = (name: string, callback: (...args: any[]) => unknown, order = 0, once = false) =>
       item.disposed ? () => {} : item.events.on(name, callback, order, once);
     const activeTimers = new Map<number,boolean>();
-    own(() => { for (const [id,repeat] of activeTimers) repeat ? window.clearInterval(id) : window.clearTimeout(id); activeTimers.clear(); });
+    own(() => { for (const [id,repeat] of activeTimers) { if (repeat) window.clearInterval(id); else window.clearTimeout(id); } activeTimers.clear(); });
     const timed = (repeat: boolean, callback: (...args: any[]) => unknown, delay = 0, ...args: any[]) => {
       if (item.disposed) return 0;
       const invoke = () => { if (!repeat) activeTimers.delete(id); if (!item.disposed) { try { Promise.resolve(callback(...args)).catch(error => this.fail(item,error)); } catch(error) { void this.fail(item,error); } } };
@@ -386,7 +386,7 @@ export class PluginRuntime {
         if (await plugin.prepare?.() === context.utils.PLUGIN_LOAD_ABORT) throw new Error(t("此插件不支持当前环境。"));
         if (item.disposed || this.stopped) return;
         const style = plugin.style?.(); if (typeof style === "string") context.utils.insertStyle(definition.id, style); else if (style) throw new Error(t("插件使用了尚未支持的外部样式资源。"));
-        const html = plugin.html?.(); if (html) { const node = document.createElement("div"); node.innerHTML = DOMPurify.sanitize(html); document.body.append(node); item.cleanup.push(() => node.remove()); }
+        const html = plugin.html?.(); if (html) { const node = document.createElement("div"); node.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true })); document.body.append(node); item.cleanup.push(() => node.remove()); }
         context.utils.hotkeyHub.register(plugin.hotkey?.());
         await plugin.init?.();
         if (item.disposed || this.stopped) return;

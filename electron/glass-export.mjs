@@ -350,7 +350,7 @@ async function exportFoldNote(root, resolved, source, stop, out, appData, mode, 
   }
   try { await writeFile(destination, text, slides ? { flag: "wx", mode: 0o600 } : { flag: "wx" }); }
   catch (error) {
-    if (error.code === "EEXIST") throw new Error("That export file already exists; choose a new name.");
+    if (error.code === "EEXIST") throw new Error("That export file already exists; choose a new name.", { cause: error });
     throw error;
   }
   return { mode, stop, note: resolved.note, out: destination, files: [destination], checksum: checksum(source) };

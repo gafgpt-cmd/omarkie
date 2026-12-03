@@ -53,7 +53,7 @@
 - Semgrep uses maintained JavaScript, TypeScript, React, Node, secrets and Electron rules.
 - Metrics and version checks are disabled. Parser errors and timeouts fail closed.
 - Security reports retain finding metadata, not matched secret text.
-- Dependency audit findings fail the gate.
+- Dependency audit findings outside the lint ratchet's recorded counts fail the gate.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.
 - Skipped or todo tests (literal `skip`/`todo` option, `.skip`, `describe.skip`, `t.skip()`) do not count as trace evidence.
 - A syntactic mapping check does not replace independent semantic review.

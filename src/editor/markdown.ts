@@ -1,3 +1,4 @@
+import { htmlFragment } from "./htmlFragment.ts";
 import { createMarkdown, setSyntaxOptions } from "../../shared/markdown.mjs";
 import { collectImages } from "../../shared/image-references.mjs";
 import { parserContext } from "../../shared/parser-context.mjs";
@@ -162,7 +163,8 @@ const editableConfig: Config = {
 const assetPath = (url: string) => { try { return decodeURIComponent(new URL(url).pathname); } catch { return ""; } };
 function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
   const safe = sanitizeDocumentMedia(html, allowRemoteImages ? cleanRemote : cleanLocal);
-  const template = document.createElement("template"); template.innerHTML = safe;
+  const template = document.createElement("template");
+  template.content.append(htmlFragment(safe));
   if (!allowRemoteImages) for (const element of template.content.querySelectorAll("[style]")) {
     const declarations = (element.getAttribute("style") || "").split(";").filter(value => {
       const normalized = value.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\\(?:([0-9a-f]{1,6})\s?|([^\r\n\f]))/gi, (_, hex, char) => {
@@ -258,9 +260,7 @@ export function renderMarkdown(
 }
 /** renderMarkdown for many small sources with one sanitizer pass; a source with unbalanced HTML sends the batch one by one. */
 export function renderMarkdownEach(sources: readonly string[], documentId?: string) {
-  const template = document.createElement("template");
-  template.innerHTML = cleanHtml(sources.map(source => `<div>${md.render(source, { documentId })}</div>`).join(""), documentId);
-  const parts = [...template.content.children];
+  const parts = [...htmlFragment(cleanHtml(sources.map(source => `<div>${md.render(source, { documentId })}</div>`).join(""), documentId)).children];
   return parts.length === sources.length && parts.every(part => part.localName === "div")
     ? parts.map(part => part.innerHTML)
     : sources.map(source => renderMarkdown(source, documentId));

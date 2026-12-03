@@ -41,7 +41,7 @@ export async function exportProject(format: "docx" | "pdf", folder: string, draf
         }
         prepared.push(await conversionMarkdown(chapter.body, diagrams, chapter.token));
       } catch (error) {
-        throw new Error(t("无法导出章节 {{chapter}}：{{detail}}", { chapter: chapter.relative, detail: t((error as Error).message) }));
+        throw new Error(t("无法导出章节 {{chapter}}：{{detail}}", { chapter: chapter.relative, detail: t((error as Error).message) }), { cause: error });
       }
     }
   } finally { sandbox?.remove(); }

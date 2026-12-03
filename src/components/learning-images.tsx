@@ -1,3 +1,4 @@
+import { htmlFragment } from "../editor/htmlFragment.ts";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { Check, FilePlus, Grip, RotateCcw, UnfoldHorizontal, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -15,9 +16,7 @@ export function imageTransfer(data: DataTransfer): { local: { name: string; imag
     .map(file => ({ name: file.name || t("图片"), image: file }));
   if (local.length) return { local };
   // A template keeps dropped HTML inert, including image URLs other than the one requested.
-  const template = document.createElement("template");
-  template.innerHTML = data.getData("text/html");
-  const img = template.content.querySelector("img[src]");
+  const img = htmlFragment(data.getData("text/html")).querySelector("img[src]");
   const urls = data.getData("text/uri-list");
   const source = img?.getAttribute("src") || urls.split(/\r?\n/).find(line => line && !line.startsWith("#")) || data.getData("text/plain").trim();
   const match = imageData.exec(source);

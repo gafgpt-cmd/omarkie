@@ -133,7 +133,7 @@ function FlowDiagram({ flow, title, onPick }: { flow: FlowNode; title: string; o
         mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: dark ? "dark" : "neutral", flowchart: { htmlLabels: false } });
         const { svg } = await mermaid.render(`glass-flow-${crypto.getRandomValues(new Uint32Array(3)).join("-")}`, flowMermaid(flow, { title }));
         if (!alive) return;
-        hostElement.innerHTML = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true } });
+        hostElement.replaceChildren(DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true }));
         for (const group of hostElement.querySelectorAll<SVGGElement>("g.node")) {
           const found = pathOfGroup(group.id);
           if (!found) continue;

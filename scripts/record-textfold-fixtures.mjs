@@ -218,7 +218,7 @@ export async function runTextfoldCli({
   try {
     parsed = JSON.parse(stdout);
   } catch (error) {
-    throw new Error(`TextFold output was not valid JSON: ${error.message}`);
+    throw new Error(`TextFold output was not valid JSON: ${error.message}`, { cause: error });
   }
   return parsed;
 }

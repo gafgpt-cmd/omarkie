@@ -1,3 +1,4 @@
+import { htmlFragment } from "./htmlFragment.ts";
 import createDOMPurify, { type Config, type DOMPurify } from "dompurify";
 export const bundledImageUrls = new Map<string, string>();
 export const normalizedURL = (value: string) => value.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "");
@@ -32,7 +33,8 @@ const allowedURI = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|omarkie-a
 const htmlConfig = (block: boolean): Config => ({ ALLOW_DATA_ATTR: false, FORBID_ATTR: ["contenteditable"], ALLOWED_URI_REGEXP: allowedURI, ADD_TAGS: ["video", "audio", "source", ...(block ? ["iframe"] : [])], ADD_ATTR: ["controls", ...(block ? ["allowfullscreen", "sandbox"] : [])] });
 const blockHtml = htmlConfig(true), inlineHtml = htmlConfig(false);
 export function safeDocumentHtml(html: string, documentId?: string, block = true) {
-  const template = document.createElement("template"); template.innerHTML = html;
+  const template = document.createElement("template");
+  template.content.append(htmlFragment(html));
   if (documentId) for (const element of template.content.querySelectorAll("img,video,audio,source")) {
     const source = element.getAttribute("src") || "", classified = normalizedURL(source);
     if (source && !remoteURL(classified) && (!/^[a-z][a-z\d+.-]*:/i.test(classified) || /^file:/i.test(classified) || /^[a-z]:[\\/]/i.test(classified))) {

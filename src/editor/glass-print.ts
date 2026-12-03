@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify";
 import { host } from "../host";
 import { inkSvg } from "../../shared/glass-merge.mjs";
 import { stickerSvg } from "../../shared/glass-art.mjs";
@@ -5,9 +6,20 @@ import { arrowConnections, kindOf, magnetLabel, readingOrder, sourceQuote } from
 import { t } from "../i18n";
 
 interface PrintMagnet { id: string; fields: Record<string, unknown>; kind?: string | null }
-const escapeHtml = (value: unknown) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-function lines(text: string) { return text.split(/\r?\n/).map(line => line.trimEnd()).filter(Boolean).map(line => `<p>${escapeHtml(line)}</p>`).join(""); }
+function appendLines(parent: HTMLElement, text: string) {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (!line) continue;
+    const p = document.createElement("p");
+    p.textContent = line;
+    parent.append(p);
+  }
+}
+
+function appendSafeSvg(parent: HTMLElement, svg: string) {
+  parent.append(DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true }));
+}
 
 // Paint glass into the existing print document. Reading order, callouts, SVG ink and stickers,
 // images at their magnet width, arrows as labelled connections, source quotes as footnotes.
@@ -16,11 +28,18 @@ export async function paintGlassPrint(container: HTMLElement, { note, title, mag
 }) {
   if (scope === "page") return;
   const ordered = readingOrder(magnets);
-  if (scope === "handout") container.innerHTML = "";
+  if (scope === "handout") container.replaceChildren();
   const section = document.createElement("section");
   section.className = `glass-print${scope === "handout" ? " glass-print-handout" : ""}`;
   section.dataset.scope = scope;
-  if (scope === "handout") section.innerHTML = `<h1>${escapeHtml(title)} — ${escapeHtml(t("玻璃讲义"))}</h1><p class="glass-print-source">${escapeHtml(note)}</p>`;
+  if (scope === "handout") {
+    const heading = document.createElement("h1");
+    heading.textContent = `${title} — ${t("玻璃讲义")}`;
+    const sourceEl = document.createElement("p");
+    sourceEl.className = "glass-print-source";
+    sourceEl.textContent = note;
+    section.append(heading, sourceEl);
+  }
   const footnotes: string[] = [];
   const connections = arrowConnections(ordered, t);
   for (const magnet of ordered) {
@@ -29,29 +48,71 @@ export async function paintGlassPrint(container: HTMLElement, { note, title, mag
     const label = magnetLabel(kind, fields, t);
     const source = sourceQuote(fields);
     if (source.quote) footnotes.push(source.quote);
-    const ref = source.quote ? `<sup class="glass-print-ref">[${footnotes.length}]</sup>` : "";
-    const body: string[] = [`<strong>${escapeHtml(label)}</strong>${ref}`];
-    if (kind === "sticky") body.push(lines(String(fields.text ?? "")));
+    const aside = document.createElement("aside");
+    aside.className = "glass-print-card";
+    aside.dataset.kind = kind;
+    const strong = document.createElement("strong");
+    strong.textContent = label;
+    aside.append(strong);
+    if (source.quote) {
+      const sup = document.createElement("sup");
+      sup.className = "glass-print-ref";
+      sup.textContent = `[${footnotes.length}]`;
+      aside.append(sup);
+    }
+    if (kind === "sticky") appendLines(aside, String(fields.text ?? ""));
     else if (kind === "comment") {
       const thread = Array.isArray(fields.thread) ? fields.thread : [];
       const entries = thread.map(entry => entry?.text).filter(text => typeof text === "string" && text.trim());
-      body.push(lines(entries.length ? entries.join("\n") : String(fields.text ?? "")));
+      appendLines(aside, entries.length ? entries.join("\n") : String(fields.text ?? ""));
     } else if (kind === "card") {
-      for (const value of [fields.title, fields.question, fields.answer]) if (typeof value === "string" && value.trim()) body.push(lines(value));
+      for (const value of [fields.title, fields.question, fields.answer]) if (typeof value === "string" && value.trim()) appendLines(aside, value);
     } else if (kind === "image") {
       try {
         const asset = await host.glass!({ action: "asset", note, magnet: magnet.id, which: "display" });
         const width = Math.max(80, Math.min(Number(fields.w) || 320, 520));
-        body.push(`<img src="data:${escapeHtml(asset.mime)};base64,${asset.base64}" alt="${escapeHtml(fields.name ?? label)}" width="${Math.round(width)}">`);
-      } catch { body.push(`<p>${escapeHtml(fields.name ?? t("Picture"))}</p>`); }
+        const img = document.createElement("img");
+        img.src = `data:${asset.mime};base64,${asset.base64}`;
+        img.alt = String(fields.name ?? label);
+        img.width = Math.round(width);
+        aside.append(img);
+      } catch {
+        const fallback = document.createElement("p");
+        fallback.textContent = String(fields.name ?? t("Picture"));
+        aside.append(fallback);
+      }
     } else if (kind === "ink") {
-      try { body.push(inkSvg(fields)); } catch { body.push(`<p>${escapeHtml(t("Ink"))}</p>`); }
-    } else if (kind === "sticker") body.push(stickerSvg(String(fields.sticker)));
-    section.insertAdjacentHTML("beforeend", `<aside class="glass-print-card" data-kind="${escapeHtml(kind)}">${body.join("")}</aside>`);
+      try { appendSafeSvg(aside, inkSvg(fields)); } catch {
+        const fallback = document.createElement("p");
+        fallback.textContent = t("Ink");
+        aside.append(fallback);
+      }
+    } else if (kind === "sticker") appendSafeSvg(aside, stickerSvg(String(fields.sticker)));
+    section.append(aside);
   }
   if (connections.length) {
-    section.insertAdjacentHTML("beforeend", `<div class="glass-print-arrows"><strong>${escapeHtml(t("Connections"))}</strong><ul>${connections.map(connection => `<li>${escapeHtml(connection.from)} → ${escapeHtml(connection.to)}${connection.label ? ` — ${escapeHtml(connection.label)}` : ""}</li>`).join("")}</ul></div>`);
+    const arrows = document.createElement("div");
+    arrows.className = "glass-print-arrows";
+    const strong = document.createElement("strong");
+    strong.textContent = t("Connections");
+    const ul = document.createElement("ul");
+    for (const connection of connections) {
+      const li = document.createElement("li");
+      li.textContent = `${connection.from} → ${connection.to}${connection.label ? ` — ${connection.label}` : ""}`;
+      ul.append(li);
+    }
+    arrows.append(strong, ul);
+    section.append(arrows);
   }
-  if (footnotes.length) section.insertAdjacentHTML("beforeend", `<ol class="glass-print-notes">${footnotes.map(quote => `<li>${escapeHtml(quote)}</li>`).join("")}</ol>`);
+  if (footnotes.length) {
+    const ol = document.createElement("ol");
+    ol.className = "glass-print-notes";
+    for (const quote of footnotes) {
+      const li = document.createElement("li");
+      li.textContent = quote;
+      ol.append(li);
+    }
+    section.append(ol);
+  }
   container.append(section);
 }

@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Mic, RefreshCw, Search, Sparkles, Square, Wand2, X } from "lucide-react";
 import { t } from "../i18n";
@@ -56,7 +57,7 @@ function MermaidPreview({ source }: { source: string }) {
     return () => { alive = false; };
   }, [source]);
   if (problem) return <p className="glass-swap-problem" data-swap-mermaid-error>{problem}</p>;
-  return <div className="glass-swap-mermaid" data-swap-mermaid dangerouslySetInnerHTML={{ __html: markup }} />;
+  return <RenderedHtml className="glass-swap-mermaid" data-swap-mermaid html={markup} />;
 }
 
 interface Props {

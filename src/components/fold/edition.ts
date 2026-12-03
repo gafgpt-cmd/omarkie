@@ -1,3 +1,4 @@
+import { htmlFragment } from "../../editor/htmlFragment.ts";
 // Nueva edición, page side: the fold runs in a worker; each change renders as the new text with
 // its new words in <ins> and the old words it replaced in <del> right where they stood.
 import type { Edition } from "../../../shared/fold-edition.mjs";
@@ -38,9 +39,7 @@ export function compareEditions(old: string, next: string, pins: FoldPin[]): Pro
 }
 
 function rendered(markdown: string, documentId: string) {
-  const template = document.createElement("template");
-  template.innerHTML = markdown ? renderMarkdown(markdown, documentId) : "";
-  return template.content;
+  return htmlFragment(markdown ? renderMarkdown(markdown, documentId) : "");
 }
 
 /** `next` as rendered Markdown, its words not in `old` inside <ins>, and old words with no place in `next` as <del> after the word they followed. */
