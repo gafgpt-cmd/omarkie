@@ -8,7 +8,7 @@ for (const key of ["window", "document", "Node", "NodeFilter", "Text", "HTMLElem
 Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0.0.0 Electron/38.0.0 Safari/537.36" }, configurable: true });
 const { renderMarkdown } = await import("../src/editor/markdown.ts");
 
-const image = html => { const template = document.createElement("template"); template.innerHTML = html; return template.content.querySelector("img"); };
+const image = html => JSDOM.fragment(html).querySelector("img");
 
 test("an asset image URL whose percent escapes cannot be decoded still renders", () => {
   const sources = [

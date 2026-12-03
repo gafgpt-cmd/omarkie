@@ -15,7 +15,7 @@ const note = (relative, content) => ({ token: relative, relative, content });
 const snapshot = (notes, assets = []) => ({ notes, assets: assets.map(relative => ({ relative })), truncated: false });
 const defaults = { highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true };
 async function fixture() { return realpath(await mkdtemp(path.join(os.tmpdir(), "workflow-boundaries-"))); }
-function article(content) { const element = document.createElement("article"); element.innerHTML = renderMarkdown(content, "fixture"); return element; }
+function article(content) { const element = document.createElement("article"); element.append(JSDOM.fragment(renderMarkdown(content, "fixture"))); return element; }
 
 test("copied parenthesis filenames remain complete Markdown destinations and index entries", async () => {
   const root = await fixture(), vault = path.join(root, "vault"), output = path.join(root, "output");

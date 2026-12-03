@@ -128,14 +128,14 @@ test("dynamic hotkeys support arrays, pause, unregister and IME guards; timers s
 });
 test("pinned original list-folding plugin preserves folded lists across DOM replacement without touching Markdown",async()=>{
   const root=document.getElementById('write'), original=root.innerHTML, run=runtime();
-  root.innerHTML='<ul data-cid="list"><li>first</li><li>second</li></ul>';
+  root.replaceChildren(document.importNode(JSDOM.fragment('<ul data-cid="list"><li>first</li><li>second</li></ul>'), true));
   try {
     const plugin=await definition('collapse_list',{RECORD_COLLAPSE:true,TRIANGLE_COLOR:''}); await run.value.setEnabled(plugin,true); assert.equal(run.states.collapse_list.status,'ready');
     const list=root.querySelector('ul'); list.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:-18,clientY:0})); assert.ok(list.classList.contains('plugin-collapsed-list'));
-    root.innerHTML='<ul data-cid="list"><li>first</li><li>changed</li></ul>'; run.value.documentChanged(); assert.ok(root.querySelector('ul').classList.contains('plugin-collapsed-list')); assert.equal(root.textContent,'firstchanged');
+    root.replaceChildren(document.importNode(JSDOM.fragment('<ul data-cid="list"><li>first</li><li>changed</li></ul>'), true)); run.value.documentChanged(); assert.ok(root.querySelector('ul').classList.contains('plugin-collapsed-list')); assert.equal(root.textContent,'firstchanged');
     await run.value.invoke('collapse_list','record_collapse_state'); assert.equal(run.saved.at(-1).config.RECORD_COLLAPSE,false);
     await run.value.setEnabled(plugin,false); assert.equal(document.querySelector('style[data-plugin="collapse_list"]'),null);
-  }finally {await run.value.destroy();root.innerHTML=original;}
+  }finally {await run.value.destroy();root.replaceChildren(document.importNode(JSDOM.fragment(original), true));}
 });
 test("plugin commands retain labels, checked/disabled states and selection metadata",async()=>{
   const run=runtime();let invoked;
@@ -282,7 +282,7 @@ test("Typora DOM markers are skipped without plugins and only added blocks are w
     root.querySelector('[data-cid="added"] em').textContent='y'; walks.length=0; await settle(); assert.deepEqual(walks,[]);
     await run.value.setEnabled(await definition('dark',{DARK_DEFAULT:false}),false);
     root.insertAdjacentHTML('beforeend','<h3 data-cid="later">Later</h3>'); await settle(); assert.equal(root.querySelector('[data-cid="later"]').getAttribute('cid'),null);
-  } finally {Element.prototype.querySelectorAll=query; await run.value.destroy(); root.innerHTML=original;}
+  } finally {Element.prototype.querySelectorAll=query; await run.value.destroy(); root.replaceChildren(document.importNode(JSDOM.fragment(original), true));}
 });
 test("plugins observe tracked nodes with native observers that disconnect on unload, and read computed styles",async()=>{
   const run=runtime(); const seen=[]; let computed;

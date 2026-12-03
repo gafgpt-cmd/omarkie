@@ -9,7 +9,7 @@ const { renderNode } = await import("../src/editor/richRender.ts");
 const { imageReferences } = await import("../src/editor/images.ts");
 test("wiki aliases and tags render authorized application links without source rewriting", () => {
   const source = '---\ntype: Reference\n---\n# Start\n\n[[Other note#Heading|Visible alias]] #nested/tag `[[literal]] #not-tag` \\#escaped\n';
-  const holder = document.createElement("article"); holder.innerHTML = renderMarkdown(source, "fixture");
+  const holder = document.createElement("article"); holder.append(JSDOM.fragment(renderMarkdown(source, "fixture")));
   assert.equal(holder.querySelector('a[href^="omarkie-wiki:"]').textContent, "Visible alias");
   assert.equal(decodeURIComponent(holder.querySelector('a[href^="omarkie-wiki:"]').getAttribute("href").slice(13)), "Other note#Heading");
   assert.deepEqual([...holder.querySelectorAll('a[href^="omarkie-tag:"]')].map(anchor => anchor.textContent), ["#nested/tag"]);
@@ -25,7 +25,7 @@ test("resized captioned wiki images keep one portable width across reading and e
   const source = resizedImage("![[folder/my picture.png|Caption]]", 320, 200);
   const [image] = imageReferences(source);
   assert.equal(image.source, source); assert.equal(image.to, source.length); assert.equal(image.width, "320"); assert.equal(image.alt, "Caption");
-  const holder = document.createElement("article"); holder.innerHTML = renderMarkdown(source, "fixture"); assert.equal(holder.querySelector("img").getAttribute("width"), "320");
+  const holder = document.createElement("article"); holder.append(JSDOM.fragment(renderMarkdown(source, "fixture"))); assert.equal(holder.querySelector("img").getAttribute("width"), "320");
   const plan = bundlePlan({ notes: [{ token: "note", relative: "note.md", content: source }], assets: [{ relative: "folder/my picture.png" }], truncated: false });
   assert.ok(plan.notes[0].content.includes("![Caption](../assets/folder/my%20picture.png){width=320}"));
   assert.equal((plan.notes[0].content.match(/\{width=/g) || []).length, 1);
@@ -46,7 +46,7 @@ test("section embeds render read-only with source links, rebased assets and visi
   updateEmbedFiles(Object.keys(notes).map(relative => ({ relative, modified: "1" })));
   const model = new MarkdownDocument(home);
   assert.equal(model.toMarkdown(), home);
-  const holder = document.createElement("article"); holder.innerHTML = renderMarkdown(home, "fixture");
+  const holder = document.createElement("article"); holder.append(JSDOM.fragment(renderMarkdown(home, "fixture")));
   await renderEmbeds(holder, "fixture");
   const frames = [...holder.querySelectorAll(":scope .note-embed")].filter(frame => !frame.parentElement.closest(".note-embed"));
   assert.deepEqual(frames.map(frame => frame.dataset.embedState), ["ok", "missing", "missing-heading"]);

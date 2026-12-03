@@ -85,7 +85,7 @@ test("bundled collapse_paragraph folds a section on Ctrl+click, survives block r
     click('h2[data-cid="a"]', {}); assert.deepEqual(hidden(), []);
     click('h2[data-cid="a"]', { ctrlKey: true });
     assert.ok(write.querySelector('h2[data-cid="a"]').classList.contains("plugin-collapsed-paragraph")); assert.deepEqual(hidden(), ["a1", "a2", "a3"]);
-    write.innerHTML = section; run.value.documentChanged();
+    write.replaceChildren(document.importNode(JSDOM.fragment(section), true)); run.value.documentChanged();
     assert.ok(write.querySelector('h2[data-cid="a"]').classList.contains("plugin-collapsed-paragraph")); assert.deepEqual(hidden(), ["a1", "a2", "a3"]);
     const actions = run.value.actions("collapse_paragraph");
     assert.deepEqual(actions.slice(0, 2).map(action => action.name), ["折叠全部章节", "展开全部章节"]); assert.equal(actions.find(action => action.value === "toggle_current").disabled, true);
@@ -95,5 +95,5 @@ test("bundled collapse_paragraph folds a section on Ctrl+click, survives block r
     await run.value.setEnabled(plugin, false);
     assert.deepEqual(hidden(), []); assert.equal(write.querySelector(".plugin-collapsed-paragraph"), null); assert.equal(pluginStyle("collapse_paragraph"), "");
     click('h2[data-cid="a"]', { ctrlKey: true }); assert.deepEqual(hidden(), []);
-  } finally { await run.value.destroy(); write.innerHTML = section; }
+  } finally { await run.value.destroy(); write.replaceChildren(document.importNode(JSDOM.fragment(section), true)); }
 });

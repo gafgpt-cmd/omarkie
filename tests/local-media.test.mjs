@@ -9,11 +9,7 @@ const { editableHtml, renderMarkdown } = await import("../src/editor/markdown.ts
 const blob = "blob:https://editor.test/42d375d8-5688-4d1d-a492-bf92277a8639";
 const pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWNgaGAAAAEEAIEl6+oTAAAAAElFTkSuQmCC";
 const audio = "data:audio/wav;base64,UklGRg==";
-const parse = html => {
-  const template = document.createElement("template");
-  template.innerHTML = html;
-  return template.content;
-};
+const parse = html => JSDOM.fragment(html);
 
 test("document renders preserve local media sources without allowing blob navigation", () => {
   const source = `<div><img alt="blob" src="${blob}"><img alt="data" src="${pixel}"><img alt="vault" src="photo.png"><video src="${blob}" poster="${pixel}"></video><audio src="${audio}"><source src="${blob}"></audio><a href="${blob}">link</a><a href="${pixel}">data link</a><iframe src="${blob}"></iframe></div>`;

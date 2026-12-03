@@ -14,7 +14,7 @@ const { imageReferences } = await import('../src/editor/images.ts');
 const { resizedImage, imageRange } = await import('../src/plugins/reading/imageSyntax.ts');
 const { conversionMarkdown } = await import('../src/editor/print.ts');
 const note = (relative, content) => ({ token: relative, relative, content });
-const article = source => { const node = document.createElement('article'); node.innerHTML = renderMarkdown(source, 'fixture'); return node; };
+const article = source => { const node = document.createElement('article'); node.append(JSDOM.fragment(renderMarkdown(source, 'fixture'))); return node; };
 async function converted(source) {
   const previous = window.desktop;
   window.desktop = { readResource: async () => ({ ok: true, value: { mime: 'image/png', base64: Buffer.from('image bytes').toString('base64') } }) };

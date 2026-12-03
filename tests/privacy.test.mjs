@@ -8,33 +8,31 @@ const { defaultPreferences } = await import("../src/preferences.ts");
 
 test("offline HTML drops CSS image sources but preserves explicit sizing", () => {
   const source = `<div><style>.picture { background: url(https://tracker.example/style) }</style><img src="local.png" style='width: 180px; max-width: calc(100% - 2rem); background-image: image-set("https://tracker.example/set" 1x); cursor: u\\72l(https://tracker.example/cursor), auto'></div>`;
-  const parsed = document.createElement("template");
   setMarkdownOptions(defaultPreferences);
-  parsed.innerHTML = renderMarkdown(source, "doc");
-  const image = parsed.content.querySelector("img");
+  const html = renderMarkdown(source, "doc"), parsed = JSDOM.fragment(html);
+  const image = parsed.querySelector("img");
   assert.equal(image.style.width, "180px");
   assert.equal(image.style.maxWidth, "calc(100% - 2rem)");
   assert.equal(image.getAttribute("style").trim(), "width: 180px; max-width: calc(100% - 2rem)");
-  assert.equal(parsed.content.querySelector("style"), null);
-  assert.doesNotMatch(parsed.innerHTML, /tracker\.example/);
-  parsed.innerHTML = renderMarkdown(`<div><img src="local.png" style='--figure-width: 180px; width: var(--figure-width, 160px); --unsafe: image-set("https://tracker.example/hidden" 1x)'></div>`, "doc");
-  const sized = parsed.content.querySelector("img");
+  assert.equal(parsed.querySelector("style"), null);
+  assert.doesNotMatch(html, /tracker\.example/);
+  const sizedHtml = renderMarkdown(`<div><img src="local.png" style='--figure-width: 180px; width: var(--figure-width, 160px); --unsafe: image-set("https://tracker.example/hidden" 1x)'></div>`, "doc");
+  const sized = JSDOM.fragment(sizedHtml).querySelector("img");
   assert.equal(sized.style.getPropertyValue("--figure-width"), "180px");
   assert.equal(sized.style.width, "var(--figure-width, 160px)");
-  assert.doesNotMatch(parsed.innerHTML, /tracker\.example/);
+  assert.doesNotMatch(sizedHtml, /tracker\.example/);
 });
 
 test("offline HTML classifies URLs after browser whitespace normalization", () => {
   setMarkdownOptions(defaultPreferences);
   const fixture = '<div><img src="h&#9;ttp://tracker.example/a"><img src="a&#9;b.png" srcset="local.png 1x, ht&#13;tp://tracker.example/b 2x"><video src="a&#9;b.mp4" poster="h&#10;ttp://tracker.example/c"></video><input type="image" src="&#1;http://tracker.example/d"><svg><image href="h&#9;ttp://tracker.example/e"/></svg></div>';
-  const parsed = document.createElement("template");
-  parsed.innerHTML = renderMarkdown(fixture, "doc");
-  assert.equal(parsed.content.querySelectorAll("img").length, 1);
-  assert.equal(parsed.content.querySelector("img").getAttribute("src"), "omarkie-asset://local/doc/a%09b.png");
-  assert.equal(parsed.content.querySelector("img").getAttribute("srcset"), "omarkie-asset://local/doc/local.png 1x");
-  assert.equal(parsed.content.querySelector("video").getAttribute("src"), "omarkie-asset://local/doc/a%09b.mp4");
-  assert.equal(parsed.content.querySelector("video").hasAttribute("poster"), false);
-  for (const image of parsed.content.querySelectorAll("input, svg image")) assert.equal(image.getAttribute("src") ?? image.getAttribute("href"), null);
+  const parsed = JSDOM.fragment(renderMarkdown(fixture, "doc"));
+  assert.equal(parsed.querySelectorAll("img").length, 1);
+  assert.equal(parsed.querySelector("img").getAttribute("src"), "omarkie-asset://local/doc/a%09b.png");
+  assert.equal(parsed.querySelector("img").getAttribute("srcset"), "omarkie-asset://local/doc/local.png 1x");
+  assert.equal(parsed.querySelector("video").getAttribute("src"), "omarkie-asset://local/doc/a%09b.mp4");
+  assert.equal(parsed.querySelector("video").hasAttribute("poster"), false);
+  for (const image of parsed.querySelectorAll("input, svg image")) assert.equal(image.getAttribute("src") ?? image.getAttribute("href"), null);
 });
 
 test("remote images stay blocked unless the user enables them", () => {
@@ -61,13 +59,13 @@ test("remote video, audio, source and iframe embeds stay blocked unless the user
     assert.doesNotMatch(html, /<(?:video|audio|iframe|source|track)\b/i, embed);
     assert.match(html, /class="remote-image"[^>]*>[^<]*tracker\.example/, embed);
   }
-  const mixed = document.createElement("template");
-  mixed.innerHTML = renderMarkdown('<div><video src="https://tracker.example/first.mp4" poster="local.png"><source src="https://tracker.example/second.mp4"><source src="clip.mp4"><track src="https://tracker.example/captions.vtt"></video><picture><source srcset="data:image/png;base64,AA== 1x, https://tracker.example/p.png 2x"><img src="https://tracker.example/fallback.png"></picture></div>', "doc");
-  assert.equal(mixed.content.querySelector("video source").getAttribute("src"), "omarkie-asset://local/doc/clip.mp4");
-  assert.equal(mixed.content.querySelector("video").getAttribute("poster"), "omarkie-asset://local/doc/local.png");
-  assert.equal(mixed.content.querySelector("picture source").getAttribute("srcset"), "data:image/png;base64,AA== 1x");
-  assert.ok(mixed.content.querySelector("picture img:not([src])"));
-  assert.doesNotMatch(mixed.innerHTML, /tracker\.example/);
+  const mixedHtml = renderMarkdown('<div><video src="https://tracker.example/first.mp4" poster="local.png"><source src="https://tracker.example/second.mp4"><source src="clip.mp4"><track src="https://tracker.example/captions.vtt"></video><picture><source srcset="data:image/png;base64,AA== 1x, https://tracker.example/p.png 2x"><img src="https://tracker.example/fallback.png"></picture></div>', "doc");
+  const mixed = JSDOM.fragment(mixedHtml);
+  assert.equal(mixed.querySelector("video source").getAttribute("src"), "omarkie-asset://local/doc/clip.mp4");
+  assert.equal(mixed.querySelector("video").getAttribute("poster"), "omarkie-asset://local/doc/local.png");
+  assert.equal(mixed.querySelector("picture source").getAttribute("srcset"), "data:image/png;base64,AA== 1x");
+  assert.ok(mixed.querySelector("picture img:not([src])"));
+  assert.doesNotMatch(mixedHtml, /tracker\.example/);
   const local = renderMarkdown('<div><video controls src="clip.mp4"></video></div>', "doc");
   assert.match(local, /<video[^>]+src="omarkie-asset:\/\/local\/doc\/clip\.mp4"/);
   setMarkdownOptions({ ...defaultPreferences, remoteImages: true });

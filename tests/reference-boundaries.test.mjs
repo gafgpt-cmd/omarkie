@@ -12,7 +12,7 @@ const dom = new JSDOM("<!doctype html><body></body>");
 for (const name of ["window", "document", "DOMParser", "HTMLElement", "Node"]) globalThis[name] = dom.window[name];
 const { renderMarkdown } = await import("../src/editor/markdown.ts");
 const note = (relative, content) => ({ relative, content, token: relative });
-function article(content) { const value = document.createElement("article"); value.innerHTML = renderMarkdown(content, "fixture"); return value; }
+function article(content) { const value = document.createElement("article"); value.append(JSDOM.fragment(renderMarkdown(content, "fixture"))); return value; }
 
 for (const endings of [["\n"], ["\r\n"], ["\r"], ["\r", "\r\n", "\n"]]) for (const bom of ["", "\uFEFF"]) for (const terminated of [false, true]) {
   test(`original offsets and copied bytes: ${JSON.stringify({ endings, bom: !!bom, terminated })}`, async () => {
