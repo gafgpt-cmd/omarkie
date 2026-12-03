@@ -1,6 +1,6 @@
 # Captain UI decisions (2026-11-30, drill)
 
-Captain's answers quoted; firstmate resolution after the arrow.
+Quoted decisions before the arrow; resolutions after it.
 
 ## Glass
 - Undo: "one-stack" -> one undo/redo stack for every Glass change (ink, sticky move/resize/colour, stickers, arrows, labels).

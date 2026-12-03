@@ -18,7 +18,7 @@
       "id": "ideas",
       "path": "docs/specs/ideas.md",
       "origin": "planning/ideas.md",
-      "sha256": "afaaa7234238159fa8cc9ccc89a0a6e2c37f289c8afc3cc85c8f31b1e7401553"
+      "sha256": "1b7c48400e73f31cd5c9b81988ef603dc289612540dabacc8751508205ffa887"
     },
     {
       "id": "next-features-plan",
@@ -71,8 +71,8 @@
     {
       "id": "captain-decisions",
       "path": "docs/specs/captain-decisions.md",
-      "origin": "Captain resolutions, NEW016 (portable unchanged canonical copy)",
-      "sha256": "32f60a78f5350e32240f7380c169e72b7a5ba6760dca04f13353d612c199ce20"
+      "origin": "UI decisions, NEW016 (attribution anonymized)",
+      "sha256": "7afa177e12fad650fa1b824ab1c1df6c0060ae2fce91294bdb7c8c29d38717dc"
     }
   ],
   "decisions": [
@@ -10706,7 +10706,7 @@
       "gaps": []
     },
     {
-      "id": "ideas-2a179598d708ed0f",
+      "id": "ideas-3199b143e23826cb",
       "source": "ideas",
       "section": "Omarkie learning: ideas backlog",
       "lines": [
@@ -10714,8 +10714,8 @@
         5
       ],
       "kind": "prose",
-      "text": "Doc 2026-11-26: \"put them all as ideas in the planning. from most bang to least interesting\"\nCandidates after Fold (G24 / OM-101…126). Not scheduled. Licences of anything borrowed checked before build (not verified yet).\nRank = bang: how much it changes studying for Doc × how new it is × how much existing Glass/Fold it reuses.",
-      "sourceText": "Doc 2026-11-26: \"put them all as ideas in the planning. from most bang to least interesting\"\nCandidates after Fold (G24 / OM-101…126). Not scheduled. Licences of anything borrowed checked before build (not verified yet).\nRank = bang: how much it changes studying for Doc × how new it is × how much existing Glass/Fold it reuses.",
+      "text": "User 2026-11-26: \"put them all as ideas in the planning. from most bang to least interesting\"\nCandidates after Fold (G24 / OM-101…126). Not scheduled. Licences of anything borrowed checked before build (not verified yet).\nRank = study impact × novelty × reuse of Glass/Fold.",
+      "sourceText": "User 2026-11-26: \"put them all as ideas in the planning. from most bang to least interesting\"\nCandidates after Fold (G24 / OM-101…126). Not scheduled. Licences of anything borrowed checked before build (not verified yet).\nRank = study impact × novelty × reuse of Glass/Fold.",
       "classification": "context",
       "classificationReason": "Backlog provenance, scheduling/ranking statement or cross-reference; individual proposed behaviors remain separate trace rows.",
       "tests": [],
@@ -10801,7 +10801,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -10829,7 +10829,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -10859,7 +10859,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -10889,7 +10889,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -10929,7 +10929,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -10977,7 +10977,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11005,7 +11005,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11047,7 +11047,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11093,7 +11093,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11121,7 +11121,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11167,7 +11167,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11190,7 +11190,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11236,7 +11236,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11282,7 +11282,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11316,7 +11316,7 @@
       "gaps": [],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -11364,7 +11364,7 @@
       ],
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -23107,7 +23107,7 @@
       "gaps": []
     },
     {
-      "id": "captain-decisions-e543065ee59509c0",
+      "id": "captain-decisions-2f0a5b5c6903542f",
       "source": "captain-decisions",
       "section": "Captain UI decisions (2026-11-30, drill)",
       "lines": [
@@ -23115,8 +23115,8 @@
         3
       ],
       "kind": "prose",
-      "text": "Captain's answers quoted; firstmate resolution after the arrow.",
-      "sourceText": "Captain's answers quoted; firstmate resolution after the arrow.",
+      "text": "Quoted decisions before the arrow; resolutions after it.",
+      "sourceText": "Quoted decisions before the arrow; resolutions after it.",
       "classification": "context",
       "classificationReason": "Heading or attribution context; no behavioral acceptance clause.",
       "tests": [],
@@ -28090,7 +28090,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -28103,7 +28103,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -28116,7 +28116,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -28129,7 +28129,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -28142,7 +28142,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
@@ -28155,7 +28155,7 @@
       "releaseBlocking": false,
       "applicability": {
         "kind": "unscheduled-roadmap",
-        "authority": "ideas-2a179598d708ed0f",
+        "authority": "ideas-3199b143e23826cb",
         "reason": "The original Ideas introduction explicitly leaves these unprioritized/unscheduled. Preserve the idea and any implemented consumer proof; an unimplemented residual is not an adopted current-release requirement."
       }
     },
