@@ -1,16 +1,16 @@
-import { createElement, useCallback, type HTMLAttributes, type RefObject } from "react";
+import { useCallback, type HTMLAttributes, type RefObject } from "react";
 import { htmlFragment } from "../editor/htmlFragment.ts";
 
-type Props<T extends HTMLElement> = Omit<HTMLAttributes<T>, "children" | "dangerouslySetInnerHTML"> & {
+type Props = Omit<HTMLAttributes<HTMLElement>, "children" | "dangerouslySetInnerHTML"> & {
   as?: "article" | "blockquote" | "div" | "q" | "section" | "span" | "summary";
   html: string;
-  ref?: RefObject<T | null>;
+  ref?: RefObject<HTMLElement | null>;
 };
 
-export function RenderedHtml<T extends HTMLElement>({ as = "div", html, ref, ...props }: Props<T>) {
-  const mount = useCallback((element: T | null) => {
+export function RenderedHtml({ as: Tag = "div", html, ref, ...props }: Props) {
+  const mount = useCallback((element: HTMLElement | null) => {
     if (element) element.replaceChildren(htmlFragment(html, element));
     if (ref) ref.current = element;
   }, [html, ref]);
-  return createElement(as, { ...props, ref: mount });
+  return <Tag {...props} ref={mount} />;
 }
