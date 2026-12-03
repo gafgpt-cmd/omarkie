@@ -82,8 +82,8 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `LICENSE` | Add Omarkie contributors copyright line alongside Open Typora | Preserve upstream MIT notice + fork attribution |
 | `README.md` | Rewrite for Omarkie features, themes, Omarchy, installs, offline guarantees, perf targets | Fork user documentation |
 | `index.html` | Omarkie title, light/dark icons, packaged build-identity metadata | Fork branding and About build identity |
-| `package.json` | Package identity (`omarkie`), scripts, bundled fonts, offline/study/vault deps, build config; memory palace desktop proof (OM-142) | Fork packaging, features and test scripts |
-| `package-lock.json` | Fork dependency lock and transitive security updates | Reproducible installs |
+| `package.json` | Package identity (`omarkie`), scripts, bundled fonts, offline/study/vault deps, build config; memory palace desktop proof (OM-142), DOMPurify security patch | Fork packaging, features and test scripts |
+| `package-lock.json` | Fork dependency lock and security updates | Reproducible installs |
 | `tsconfig.json` | Include `shared/fold-format.d.mts` | Typecheck fork `omarkie/fold` format module |
 | `vite.config.ts` | Serve/copy Excalidraw fonts locally (`excalidrawAssets` plugin) | Keep board add-on fully offline (no CDN) |
 
