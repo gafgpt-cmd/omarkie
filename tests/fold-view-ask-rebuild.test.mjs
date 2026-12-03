@@ -7,7 +7,7 @@ import { createServer } from "vite";
 
 const borrowed = ["window", "document", "Node", "NodeFilter", "HTMLElement", "Element", "DocumentFragment", "Range", "Text",
   "getComputedStyle", "localStorage", "CSS", "Event", "KeyboardEvent", "MouseEvent", "CustomEvent", "DOMRect", "SVGElement",
-  "HTMLInputElement", "HTMLTextAreaElement", "HTMLImageElement", "MutationObserver", "getSelection",
+  "HTMLInputElement", "HTMLTextAreaElement", "HTMLImageElement", "DOMParser", "MutationObserver", "getSelection",
   "requestAnimationFrame", "cancelAnimationFrame"];
 const stubbed = ["IntersectionObserver", "ResizeObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback", "IS_REACT_ACT_ENVIRONMENT"];
 const previous = new Map();
