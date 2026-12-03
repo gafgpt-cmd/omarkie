@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { bakeClean, previewClean, type CleanPreview } from "../cleanLayer";
@@ -63,7 +64,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
     </div>
     {error ? <p className="clean-layer-notice" role="alert">{error}</p> : !preview ? <p className="clean-layer-notice" role="status">{t("正在清理文本…")}</p> : !changed && <p className="clean-layer-notice" role="status">{t("无需清理。")}</p>}
     <div className="clean-layer-scroll" tabIndex={0}>
-      {preview && (changes ? <Changes {...preview} /> : <article ref={article} className="rich-document" onClick={event => {
+      {preview && (changes ? <Changes {...preview} /> : <RenderedHtml as="article" ref={article} className="rich-document" onClick={event => {
         const link = event.target instanceof Element && event.target.closest("a[href]");
         if (!link) return;
         event.preventDefault();
@@ -72,7 +73,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
           const anchor = [...event.currentTarget.querySelectorAll("[id]")].find(item => href === `#${item.id}` || href === `#${encodeURIComponent(item.id)}`);
           anchor?.scrollIntoView();
         }
-      }} dangerouslySetInnerHTML={{ __html: html }} />)}
+      }} html={html} />)}
     </div>
   </section>;
 }

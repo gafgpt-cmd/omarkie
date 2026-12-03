@@ -1,3 +1,4 @@
+import { htmlFragment } from "./htmlFragment.ts";
 import type { EditorView } from "@codemirror/view";
 import type { Compartment } from "@codemirror/state";
 import { codeMirror, loadCodeMirror } from "./loadCodeMirror.ts";
@@ -197,8 +198,7 @@ export class RichEditor {
         const source = code.textContent || "", language = code.dataset.highlightLanguage || "";
         void loadHighlighting().then(() => {
           if (this.root.contains(code) && !code.closest(".fence-editing") && code.textContent === source) {
-            const parsed = new DOMParser().parseFromString(highlightCode(source, language), "text/html");
-            code.replaceChildren(...parsed.body.childNodes);
+            code.replaceChildren(htmlFragment(highlightCode(source, language), code));
             code.dataset.highlightReady = "true";
             this.scheduleMeasure();
           }

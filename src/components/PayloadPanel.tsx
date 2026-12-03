@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { payloadQuestionLength } from "../../shared/payload-endpoint.mjs";
@@ -51,7 +52,7 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
       {!validSource && <p className="form-error">{t("Select non-empty text up to 24 KB to use Payload.")}</p>}
       {mode === "summary" && !summary && <button type="button" className="primary-button" aria-describedby="payload-send-notice" disabled={!connection || !validSource || busy} onClick={() => void send(false)}>{t("Send text for summary")}</button>}
       {summary && <section aria-label={t("Payload summary")}>
-        <div className="payload-result" dangerouslySetInnerHTML={{ __html: summaryHtml }} />
+        <RenderedHtml className="payload-result" html={summaryHtml} />
         <button type="button" disabled={!editable || inserted} onClick={() => {
           try { append(summary); setInserted(true); setError(""); }
           catch (err) { setError((err as Error).message); }
@@ -63,7 +64,7 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
       </form>}
       {busy && <p role="status">{t("Waiting for Payload…")}</p>}
       {error && <p role="alert" className="form-error">{error}</p>}
-      {answer && <section aria-label={t("Payload answer")} className="payload-result" dangerouslySetInnerHTML={{ __html: answer }} />}
+      {answer && <RenderedHtml as="section" aria-label={t("Payload answer")} className="payload-result" html={answer} />}
     </div>
   </aside>;
 }

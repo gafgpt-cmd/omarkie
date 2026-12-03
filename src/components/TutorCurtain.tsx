@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sparkles, X } from "lucide-react";
 import { payloadQuestionLength } from "../../shared/payload-endpoint.mjs";
@@ -100,8 +101,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
         <p>{live?.owner ? t("Connected: {{agent}}", { agent: live.owner }) : t("No local agent is connected yet. Your question waits here until one picks it up.")}</p>
       </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
-      {sourcePreview ? <details className="tutor-source"><summary dangerouslySetInnerHTML={{ __html: sourcePreview.quote }} />
-        <div dangerouslySetInnerHTML={{ __html: sourcePreview.text }} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
+      {sourcePreview ? <details className="tutor-source"><RenderedHtml as="summary" html={sourcePreview.quote} />
+        <RenderedHtml html={sourcePreview.text} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
       {anchor && !validSource && <p className="form-error">{t("Select non-empty text up to 24 KB.")}</p>}
       <div className="study-actions tutor-verbs" role="group" aria-label={t("Tutor actions")}>
         {modes.map(verb => <button type="button" key={verb} aria-pressed={verb === mode} disabled={!anchor || busy} onClick={() => choose(verb)}>{t(tutorLabels[verb])}</button>)}
@@ -125,9 +126,9 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       {proposals.length > 0 && <p>{t("Drafted on the Proposals sheet. The note is unchanged.")}</p>}
       {(error || writeError || localRoute && live?.problem) && <p role="alert" className="form-error">{error || writeError || live?.problem}</p>}
       {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>
-        <q dangerouslySetInnerHTML={{ __html: renderPayloadInline(reply.anchor.quote) }} />
+        <RenderedHtml as="q" html={renderPayloadInline(reply.anchor.quote)} />
         {reply.text && <p>{reply.text}</p>}
-        <div className="payload-result" dangerouslySetInnerHTML={{ __html: answer?.html ?? "" }} onClick={event => {
+        <RenderedHtml className="payload-result" html={answer?.html ?? ""} onClick={event => {
           const cite = (event.target as Element).closest<HTMLElement>("[data-cite]");
           if (cite) void follow(reply.sources?.[Number(cite.dataset.cite) - 1]);
         }} />

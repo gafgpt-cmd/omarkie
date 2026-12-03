@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
@@ -141,12 +142,12 @@ const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).cl
 
 function Markdown({ text, study }: { text: string; study?: boolean }) {
   const html = useMemo(() => cardHtml(text), [text]);
-  return <div className={`canvas-markdown nowheel${study ? " canvas-study-body" : ""}`} tabIndex={0}
+  return <RenderedHtml className={`canvas-markdown nowheel${study ? " canvas-study-body" : ""}`} tabIndex={0}
     aria-label={study ? t("Estudio") : undefined} role={study ? "region" : undefined}
     onKeyDown={event => {
       const body = event.currentTarget;
       if (/^(Arrow|Page|Home$|End$)/.test(event.key) && (study || body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) event.stopPropagation();
-    }} onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
+    }} onClick={inert} html={html} />;
 }
 
 const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>) {

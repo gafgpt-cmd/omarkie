@@ -1,3 +1,4 @@
+import { RenderedHtml } from "./RenderedHtml";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { autoUpdate, computePosition, flip, offset, shift, type Placement } from "@floating-ui/dom";
@@ -373,7 +374,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
           {bubble.thread.length > 0 && <ol className="bubble-thread">
             {bubble.thread.map((entry, index) => <li key={`${entry.at}:${index}`} data-bubble-role={entry.role}>
               {entry.role === "agent"
-                ? <div className="payload-result" dangerouslySetInnerHTML={{ __html: renderPayload(entry.text) }} />
+                ? <RenderedHtml className="payload-result" html={renderPayload(entry.text)} />
                 : <p>{entry.text}</p>}
               {entry.role === "agent" && <button type="button" className="bubble-pin"
                 disabled={pinned.has(`${bubble.id}:${index}`)} onClick={() => void card(entry, index)}>

@@ -1,3 +1,4 @@
+import { htmlFragment } from "./htmlFragment.ts";
 // Fills `.note-embed` placeholders (from `![[Note#Heading]]`) with a read-only rendering of the section.
 // Live: the app feeds file stamps and open drafts; frames whose notes changed re-render, the rest stay.
 import { baseEmbed, createEmbedSource, type EmbedSection, type EmbedSource } from "../../shared/embeds.mjs";
@@ -96,7 +97,7 @@ async function fill(frame: HTMLElement, note: Note & { base?: string }, chain: s
   const body = document.createElement("div");
   body.className = "note-embed-body";
   if (result.state === "ok") {
-    body.innerHTML = renderMarkdown(result.markdown ?? "", documentId, { fragment: true });
+    body.replaceChildren(htmlFragment(renderMarkdown(result.markdown ?? "", documentId, { fragment: true }), body));
     const nested = { relative: result.relative ?? "", content: result.content ?? "", base: note.base ?? note.relative };
     for (const child of outer(body)) for (const relative of await fill(child, nested, result.chain ?? [], budget, documentId)) deps.add(relative);
   } else {

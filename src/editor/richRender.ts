@@ -1,3 +1,4 @@
+import { htmlFragment } from "./htmlFragment.ts";
 import { alertTitle } from "./markdownExtensions.ts";
 import {
   editableHtml,
@@ -127,7 +128,7 @@ export function renderNode(
   leaves: Map<string, Leaf>,
   environment: Record<string, unknown> = {},
 ): HTMLElement {
-  const holder = document.createElement("div");
+  let html: string;
   const alert = /(?:^|\n)[ \t]*(?:>[ \t]*)+\[!([\w-]+)\]/.exec(node.source);
   if (alert) environment = { ...environment, alertType: alert[1].toUpperCase() };
   let pointer = 0,
@@ -196,30 +197,30 @@ export function renderNode(
   };
   if (node.kind === "empty") {
     const id = leaf(node.source);
-    holder.innerHTML = `<p><span data-leaf="${id}">${node.source ? `<span class="md-space">${escapeHtml(node.source)}</span>` : "<br />"}</span></p>`;
+    html = `<p><span data-leaf="${id}">${node.source ? `<span class="md-space">${escapeHtml(node.source)}</span>` : "<br />"}</span></p>`;
   } else if ((node.kind === "fence" || /^\$\$\s*$/.test(node.source)) && !node.source.includes("\n")) {
-    const id = leaf(node.source); holder.innerHTML = `<p><span data-leaf="${id}" class="md-fence-opening">${escapeHtml(node.source)}</span></p>`;
+    const id = leaf(node.source); html = `<p><span data-leaf="${id}" class="md-fence-opening">${escapeHtml(node.source)}</span></p>`;
   } else if (node.kind === "blockquote_open" && /^\s*(?:>\s*)+$/.test(node.source)) {
-    const id = leaf("", [0, 1]); holder.innerHTML = `<blockquote><p><span data-leaf="${id}"><br /></span></p></blockquote>`;
+    const id = leaf("", [0, 1]); html = `<blockquote><p><span data-leaf="${id}"><br /></span></p></blockquote>`;
   } else if (["html_preview", "html_block"].includes(node.kind)) {
     const { id, raw } = fenceLeaf();
-    holder.innerHTML = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">html</span></div>`;
+    html = `<div class="md-fence md-html" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId, { standalone: true })}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre><span class="fence-language">html</span></div>`;
   } else if (node.kind === "frontmatter") {
     const id = leaf(node.source, null, "code");
-    holder.innerHTML = `<div class="md-frontmatter-block">${propertyChips(node.source)}<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre></div>`;
+    html = `<div class="md-frontmatter-block">${propertyChips(node.source)}<pre class="md-frontmatter"><code data-leaf="${id}">${escapeHtml(node.source)}</code></pre></div>`;
   } else if (node.kind === "footnote_definition") {
     const definition = /^( {0,3}\[\^([^\]]+)\]:[ \t]*)([\s\S]*)$/.exec(node.source)!;
     pointer = definition[1].length;
     const id = leaf(definition[3]), number = (environment.footnoteNumbers as Record<string, number>)?.[definition[2]] || definition[2];
-    holder.innerHTML = `<aside class="md-footnote-definition" id="fn-${encodeURIComponent(definition[2])}"><span class="footnote-label md-ui" contenteditable="false">${escapeHtml(String(number))}.</span><span data-leaf="${id}">${tokenInlineHtml(definition[3], documentId, environment) || "<br />"}</span></aside>`;
+    html = `<aside class="md-footnote-definition" id="fn-${encodeURIComponent(definition[2])}"><span class="footnote-label md-ui" contenteditable="false">${escapeHtml(String(number))}.</span><span data-leaf="${id}">${tokenInlineHtml(definition[3], documentId, environment) || "<br />"}</span></aside>`;
   } else if (node.kind === "toc") {
     const id = leaf(node.source);
-    holder.innerHTML = `<div class="md-toc"><span data-leaf="${id}" class="md-toc-source">${escapeHtml(node.source)}</span><div contenteditable="false" class="md-ui">${renderMarkdown(node.source, documentId, { ...environment, fragment: true })}</div></div>`;
+    html = `<div class="md-toc"><span data-leaf="${id}" class="md-toc-source">${escapeHtml(node.source)}</span><div contenteditable="false" class="md-ui">${renderMarkdown(node.source, documentId, { ...environment, fragment: true })}</div></div>`;
   } else if (/^\$\$/.test(node.source)) {
     const { id, raw } = fenceLeaf();
-    holder.innerHTML = `<div class="md-fence md-math" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId)}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre></div>`;
+    html = `<div class="md-fence md-math" contenteditable="false" data-fence="${id}"><div class="fence-preview">${renderMarkdown(node.source, documentId)}</div><pre class="fence-body"><code>${escapeHtml(raw)}</code></pre></div>`;
   } else {
-    holder.innerHTML = editableHtml(
+    html = editableHtml(
       node.source,
       documentId,
       (token) => {
@@ -269,7 +270,7 @@ export function renderNode(
     );
   }
   const element =
-    (holder.firstElementChild as HTMLElement) || document.createElement("p");
+    (htmlFragment(html, document.createElement("div")).firstElementChild as HTMLElement) || document.createElement("p");
   element.dataset.cid = node.id;
   element.dataset.kind = node.kind;
   element.dataset.line = String(node.line);

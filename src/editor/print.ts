@@ -70,7 +70,7 @@ export async function portableHtml(content: HTMLElement, title: string, fixed?: 
     if (image.src.startsWith("data:")) return;
     image.src = (await resource(image.src)).data; image.removeAttribute("loading");
   }));
-  clone.innerHTML = DOMPurify.sanitize(clone.innerHTML, { ADD_URI_SAFE_ATTR: ["src"] });
+  clone.replaceChildren(DOMPurify.sanitize(clone.innerHTML, { ADD_URI_SAFE_ATTR: ["src"], RETURN_DOM_FRAGMENT: true }));
   const safeTitle = title.replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
   return exportHtml(clone, fixed).replace(/<link rel="stylesheet"[^>]+\/>/g, "").replace("<head>", () => `<head><title>${safeTitle}</title><style>${styles.join("\n")}</style>`);
 }
