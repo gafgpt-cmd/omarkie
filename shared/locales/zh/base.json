@@ -388,7 +388,6 @@
   "Update model fold": "更新模型折叠结果",
   "Write model fold": "使用模型折叠",
   "Some lines were restored from source": "部分行已从原文恢复",
-  "{{calls}} calls · {{seconds}} s": "{{calls}} 次调用 · {{seconds}} 秒",
   "LanguageTool check URL": "LanguageTool 检查地址",
   "LanguageTool checks notes up to 20,000 characters.": "LanguageTool 可检查最多 20,000 个字符的笔记。",
   "LanguageTool could not check this note. Check the endpoint and try again.": "LanguageTool 无法检查这篇笔记。请确认服务器地址后重试。",

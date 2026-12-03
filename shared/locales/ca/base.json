@@ -409,7 +409,6 @@
   "Update model fold": "Actualitza el plegat del model",
   "Write model fold": "Plega amb el model",
   "Some lines were restored from source": "S’han restaurat algunes línies de la font",
-  "{{calls}} calls · {{seconds}} s": "{{calls}} crides · {{seconds}} s",
   "LanguageTool check URL": "URL de revisió del LanguageTool",
   "LanguageTool checks notes up to 20,000 characters.": "LanguageTool revisa notes de fins a 20.000 caràcters.",
   "LanguageTool could not check this note. Check the endpoint and try again.": "LanguageTool no ha pogut revisar la nota. Comprova l’URL del servidor i torna-ho a provar.",

@@ -50,11 +50,10 @@ export function ModelText({ model, stop }: { model?: ModelLine; stop: FoldStop }
   </div>;
 }
 
-export function FoldLadder({ ladder, rail = false }: { ladder: LadderState; rail?: boolean }) {
+export function FoldLadder({ ladder }: { ladder: LadderState }) {
   const { supported, state, run, offline, busy, saved, error } = ladder;
-  if (!supported) return rail ? <p className="fold-hint">{t("Local fold · model lines when you choose")}</p> : null;
+  if (!supported) return null;
   const route = state?.route;
-  const meta = state?.fold?.meta;
   const written = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
   const stale = !!state?.stale;
   const reason = offline ? route?.code === "FOLD_OFFLINE" ? route.message : t("Model route unavailable. Showing local fold.")
@@ -63,16 +62,12 @@ export function FoldLadder({ ladder, rail = false }: { ladder: LadderState; rail
     : stale ? t("Some sections changed") : written && !offline ? written === state?.chunks.length ? t("Model") : t("Partly written") : t("local");
   const action = offline || error ? t("Retry") : stale ? t("Update model fold") : t("Write model fold");
   const runAction = stale && !error && !offline ? ladder.update : ladder.runModel;
-  const date = meta?.created ? new Date(meta.created) : null;
-  return <div className="fold-ladder-controls" data-rail={rail || undefined}>
-    {(rail || busy || stale || !!written || !!reason || !!run) && <div className="fold-ladder-summary">
+  return <div className="fold-ladder-controls">
+    {(busy || stale || !!written || !!reason || !!run) && <div className="fold-ladder-summary">
       <span role={offline || error ? "alert" : "status"}>
         {status}{reason && ` · ${reason}`}
         {!busy && !!run?.warnings && ` · ${t("Some lines were restored from source")}`}
       </span>
-      {rail && <><small className="fold-route">{routeName(busy || offline ? route ?? { route: "local" } : meta ?? route ?? { route: "local" })}</small>
-        {date && !offline && <time className="fold-age" dateTime={meta?.created}>{date.toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>}</>}
-      {rail && run?.calls !== undefined && <small>{t("{{calls}} calls · {{seconds}} s", { calls: run.calls, seconds: (run.ms ?? 0) / 1000 })}</small>}
     </div>}
     {busy ? <button type="button" onClick={() => void ladder.cancel()}>{t("Cancel")}</button>
       : saved && (route?.route !== "local" || error) && <button type="button" disabled={!route?.ready && !error}

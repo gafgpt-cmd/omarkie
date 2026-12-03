@@ -404,7 +404,6 @@
   "Update model fold": "Update model fold",
   "Write model fold": "Write model fold",
   "Some lines were restored from source": "Some lines were restored from source",
-  "{{calls}} calls · {{seconds}} s": "{{calls}} calls · {{seconds}} s",
   "LanguageTool check URL": "LanguageTool check URL",
   "LanguageTool checks notes up to 20,000 characters.": "LanguageTool checks notes up to 20,000 characters.",
   "LanguageTool could not check this note. Check the endpoint and try again.": "LanguageTool could not check this note. Check the endpoint and try again.",
