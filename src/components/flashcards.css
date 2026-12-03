@@ -21,4 +21,9 @@
 .flashcard-list { padding-inline-start: 20px; overflow-wrap: anywhere; }
 .flashcard-list li { margin-block: 8px; }
 .flashcard-list summary { cursor: pointer; }
+.flashcard-item-actions { display: flex; gap: 6px; margin-top: 6px; }
+.flashcard-item-actions button { padding: 3px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); color: var(--ink); }
+.flashcard-item-actions button:hover, .flashcard-item-actions button:focus-visible { border-color: var(--accent); }
+.flashcard-edit-form { border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 4px; padding: 8px 10px; }
+.flashcard-draft-actions { position: sticky; bottom: -12px; padding-block: 8px 12px; background: var(--paper); border-top: 1px solid var(--border); margin-top: 8px; }
 :root[data-recall] .writing-area > :is(.document-editor, .fold-view, .clean-layer) { filter: blur(7px); user-select: none; pointer-events: none; transition: filter 120ms; }

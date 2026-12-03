@@ -1,0 +1,185 @@
+# Omarkie User Guide
+
+Plain manual for every Omarkie mode, toolbar, card type, and shortcut.
+Core rule: study tools never alter your original Markdown unless you explicitly click **Merge down** or **Accept into Markdown**.
+
+---
+
+## 1. Quick Start Map
+
+| Goal | Click | Shortcut |
+| --- | --- | --- |
+| Write / edit live | Click anywhere in page | — |
+| Toggle raw Markdown source | Bottom-left `</>` icon | `Ctrl+/` (`Cmd+/`) |
+| Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
+| Open Glass annotation toolbar | Left rail **Glass** or **Open Glass toolbar** | `G` (outside text) |
+| Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
+| Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
+| Study cards & review | Left rail **Study cards** | — |
+| Vault progress & Mastery map | Bottom-left **Study cockpit** icon | — |
+| Ask local AI Tutor | Top-right **Tutor** (in Learning mode) | `A` (on selection) |
+| Open this guide in-app | **Help → User guide** | `F1` |
+
+---
+
+## 2. Writing & Navigation
+
+| Feature | How to use | Notes |
+| --- | --- | --- |
+| **Live Preview / Source** | Bottom-left `</>` button or `Ctrl+/` | Lossless round-trip; raw Markdown stays clean. |
+| **Sidebar (Files / Tree / Outline)** | Bottom-left sidebar icon or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
+| **Quick open** | `Ctrl+P` | Jump to any note in the folder. |
+| **Search in note / folder** | `Ctrl+F` (note) / `Ctrl+Shift+F` (vault) | Includes replace inside the active note. |
+| **Focus / Typewriter** | `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
+| **Export** | **File → Export…** or **More (`…`)** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
+| **Git Sync / Phone companion** | Bottom-left cloud icon | Syncs the vault folder with your git remote. |
+| **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
+
+---
+
+## 3. Learning Mode (Left Rail)
+
+Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
+
+### Read
+- **Fold · Key** (`Ctrl+Shift+H`): enter Fold view to collapse/expand note detail.
+- **Glass** (`G`): show or hide the Glass overlay and bottom Pencil Case toolbar.
+- **Explode the note** (`X`): open the spatial exploded view of sections + glass marks.
+- **Peek**: press and hold to temporarily hide all overlays and see the raw page.
+- **L0 Source / Live Preview / Clean converted text…**: inspect or clean the base layer.
+- **Glass layers**: eye (hide/show), lock (prevent accidental drags/edits), opacity slider per layer (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`). Layers appear automatically once you add an item.
+- **Study sheets**: color-coded margin scrap layers (`Notes`, `Highlights`, `Images`, `Tutor answers`, `Proposals`, `Doubts`, `Exam points`, `Glossary`). Click to toggle visibility; **Alt-click** to solo one sheet; click the pencil icon to set the active sheet for new notes.
+
+### Practice
+- **Study cards**: create, edit, delete, generate, and review flashcards for this note.
+- **Search scraps**: search all margin notes, highlights, and scraps across the vault.
+- **Incremental reading**: extract passages to read and process over multiple sessions.
+- **Canvas board**: open the free-form visual board for this folder.
+- **Export notes and cards**: write a Markdown summary of all study notes and cards.
+- **Understanding**: expand to rate paragraph comprehension (Not rated / Lost / Shaky / Solid).
+
+### Review
+- **Review N due**: launch FSRS spaced-repetition review for all due cards in the vault.
+
+### Selection Menu (`Alt+Enter` on selected text)
+Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
+- **Note** (`N`): attach a margin note.
+- **Doubt** (`D`): mark a question/confusion on the Doubts sheet.
+- **This is wrong** (`W`): draft an inline correction on the sheet (can ask Tutor to check).
+- **Highlight 1–4**: amber, blue, rose, green study highlights.
+- **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
+- **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
+- **Pull excerpt**: pull the selected quote into Explode view with a live tether.
+- **Clip to board / Heading to board**: send the quote or section to your Canvas board.
+- **Comment**: open a Glass comment bubble on this block.
+- **Ask Tutor** (`A`): open Tutor with this paragraph as context (`A` answer, `E` explain, `Q` quiz, `P` propose rewrite).
+
+---
+
+## 4. Glass Toolbar (Bottom Pencil Case)
+
+How to open:
+1. Enter **Learning mode** (`Ctrl+Shift+Y`).
+2. Click **Glass** in the Read controls (or **Open Glass toolbar** in the rail), or press `G` when the cursor is outside text, or use **Display → Glass overlay**.
+
+| Tool | Shortcut / Click | What it does |
+| --- | --- | --- |
+| **Select** | Click **Select** | Move, resize, select, or delete glass items. |
+| **Sticky** | `N` then click page | Place a sticky note. Double-click to edit, pick 6 colors, fold (`–`), merge into Markdown (`⇩`), or trash (`×`). |
+| **Pen / Highlight / Eraser** | `P` / `H` / `E` | Draw or highlight directly over the page. Choose colors, widths, or Bite vs Whole-stroke eraser. |
+| **Smart ink (Wand)** | Toggle in tray | Circles become comment bubbles; underlines become highlights; drawn arrows become connectors. Tap chip to keep as ink or undo. |
+| **Image** | Image icon / drag & drop / paste | Pin local images to the glass layer. |
+| **Label (Tag)** | Tag icon → click image | Pin anatomical or diagram labels on an image. Hide them with **Hide labels** (eye icon) to self-quiz. |
+| **Sticker / Arrow** | Star / Arrow icon | Place stickers or draw two-way arrows between paragraphs and marks. |
+| **Paper clip / Extra page** | Clip / Page icon | Pin a collapsible mini-page or blank lined/grid/dot sheet beside a paragraph without pushing text. |
+| **Scissors (Cutout)** | Scissors icon | Drag a rectangle or lasso to crop a lossless visual cutout from the page. |
+| **Tracing sheet / Ruler** | Pencil / Ruler icon | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |
+| **Compare images** | Columns icon | Before/after slider between any 2 images already pinned to Glass. |
+| **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
+| **Ask** | `Alt+?` or **Ask** | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
+| **Card** | **Card** button | Create a margin **Glass card** (see §5). |
+| **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |
+| **Undo / Redo / Trash** | Tray right side | Undo/redo Glass edits or restore deleted Glass marks from Trash. |
+
+---
+
+## 5. Cards & Spaced Repetition
+
+Omarkie has two complementary card tools:
+
+### A. Study Cards (Right Panel — Flashcards & FSRS)
+Open from **Practice → Study cards**:
+- **New card**: create a blank Question / Answer card manually.
+- **Edit / Delete**: expand any saved card in the list to edit its text or delete it.
+- **Make cards from highlights and notes**: auto-drafts cards from:
+  - Markdown `==highlights==` and study marks/notes
+  - Inline `Q:` / `A:` blocks and `Front :: Back` lines in your note
+- **Generate questions**: 100% offline generator — builds multiple-choice questions from Markdown tables and cloze cards from highlights, **bold** terms, and clinical doses/numbers.
+- **Mimic exam**: paste past exam questions; matches their style and MCQ percentage using your note's content.
+- **Quick review**: shows every question + answer together (`↑`/`↓` to walk) without changing due dates.
+- **Test me**: blurs the document and runs FSRS spaced repetition (`Space` reveal; `1` Again, `2` Hard, `3` Good, `4` Easy).
+
+### B. Glass Cards (Pinned on the Page)
+Open from **Glass toolbar → Card**:
+- **Section**: live transclusion of `[[Note#Section]]` in the margin.
+- **AI**: ask one question and cache the Tutor answer right beside the paragraph.
+- **Menu**: expandable `Label | content` quick-reference drawer.
+- **Calculator**: safe formula calculator with bounded inputs (`key | label | unit | min | max`) and mandatory citation.
+- **Decision flow**: interactive clinical/branching Yes/No algorithm with mandatory citation.
+- **Review prompt**: inline FSRS recall prompt pinned right above a paragraph.
+
+### C. Study Cockpit (Vault Dashboard)
+Open from bottom-left **Study cockpit** icon:
+- **Retention & Streak**: 7 / 30 / 90-day pass rate and active streak.
+- **Mastery map**: per-section status (`Solid`, `Shaky`, `Weak`, `Unseen`) for the current note; click any section to jump directly to it.
+- **Lanes**: **Due cards** (click **Review due cards**), **Weak spots**, and **Unread sections** across the entire vault.
+
+---
+
+## 6. Fold View & Explode View
+
+### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
+- Switches between **Full (100%)**, **Key (80%)**, **Takeaway (45%)**, and **Topic (10%)**.
+- Keeps cards and red-flag callouts visible (click **Adjust** at the top to toggle).
+- Bottom bar tools:
+  - **Estudio**: structured table/comparison study mode and practice cases.
+  - **Audio**: listen to the folded level read aloud.
+  - **Marks (`M`)** / **Hits (`/`)**: filter to marked blocks or search hits.
+  - **More (`…`)**: Corte (`C`), Growth (`T`), Edition diff (`E`), Recall, Patient Handout, Export Markdown / Marp slides.
+
+### Explode View (`X` or **Explode the note**)
+- Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
+- **Navigate**: `Arrow` keys or `Tab` step through elements; mouse wheel zooms between Note / Section / Element stops.
+- **Dock dial (`D`)**: cycles docked artefacts between *by kind*, *all right*, and *all left* (or click the fling icon on one card to flip its side).
+- **Peek**: hold `Space` (or press-and-hold an artefact) to jump-peek its source block.
+- **Open free board**: exports the exploded layout straight into a Canvas board.
+- **Exit**: press `Esc` (if a toolbar button has focus, press `Esc` once to return focus to the canvas, then `Esc` to exit) or click `×`.
+
+---
+
+## 7. Tutor & Local Agent
+
+- Open **Tutor** from the top-right header (in Learning mode) or press `A` on selected text.
+- Connects locally over `omarkie-axi` (no cloud API required; your vault stays local).
+- Supports cited vault answers (`[S1]` jumps straight to the source block), one-click **Make card**, and safe **Accept into Markdown** diff proposals.
+- Click **X-ray** on any selected Glass mark or bubble to inspect exact context and confirm sensitive identifiers are redacted before anything leaves the page.
+
+---
+
+## 8. High-Yield Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `F1` | Open User guide |
+| `Ctrl+/` | Toggle Live Preview / Source mode |
+| `Ctrl+Shift+Y` | Toggle Learning mode |
+| `G` (outside text) | Toggle Glass overlay & bottom toolbar |
+| `Ctrl+Shift+H` | Toggle Fold view |
+| `X` (outside text) | Toggle Explode view |
+| `Alt+Enter` | Open Selection actions menu |
+| `N` / `P` / `H` / `E` (in Glass) | Sticky / Pen / Highlighter / Eraser |
+| `Alt+?` (in Glass) | Ask bubble at pointer |
+| `Space` / `1–4` (in Review / Exam) | Reveal answer / Grade (Again, Hard, Good, Easy) |
+| `F8` / `F9` | Focus mode / Typewriter mode |
+| `Ctrl+P` / `Ctrl+Shift+F` | Quick open / Search folder |

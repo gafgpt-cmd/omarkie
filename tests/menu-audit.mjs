@@ -185,7 +185,7 @@ export async function auditEdits(edits) {
   }
 }
 // Commands that open a dialog: action, dialog title.
-export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"]];
+export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"], ["user-guide", "使用指南"]];
 // Block commands: action, starting Markdown, expected Markdown after the command.
 export const blockCommands = [["task-toggle", "- [ ] Audit text\n", /\[x\]/], ["task-done", "- [ ] Audit text\n", /\[x\]/], ["task-undone", "- [x] Audit text\n", /\[ \]/], ["indent", "- Parent\n- Audit text\n", / {2}- Audit/], ["outdent", "- Parent\n  - Audit text\n", /\n- Audit/], ["paragraph-above", "Audit text\n", /^\n/], ["paragraph-below", "Audit text\n", /Audit text\n\n/]];
 // Shared commands each suite must invoke; menu-file owns every supported command not listed here.

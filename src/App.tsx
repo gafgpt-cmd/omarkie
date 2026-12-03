@@ -79,6 +79,7 @@ const VersionCompare = lazy(() => import("./components/VersionCompare"));
 const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
+const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
 import type { CockpitTarget } from "./components/StudyCockpit";
 
 function subscribeHalfTile(listener: () => void) {
@@ -166,7 +167,7 @@ export default function App() {
   const [readOnly, setReadOnly] = useState(false);
   const pluginRuntime = useRef<PluginRuntime | null>(null);
   const [typewriter, setTypewriter] = useState(false);
-  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | InsertKind | null>(null);
+  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | InsertKind | null>(null);
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
@@ -1016,7 +1017,7 @@ export default function App() {
     }
     else if (action === "new-file" || action === "new-folder") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : t("新文件夹") });
     else if (action === "undo-file") void session.fileOperation({ action: "undo" }).catch(e => session.setMessage(e.message));
-    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "table", "link", "reference-link", "footnote"].includes(action)) {
+    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "table", "link", "reference-link", "footnote"].includes(action)) {
       setSelectedText(editor()?.selectionText() || ""); setDialog(action as typeof dialog);
     }
     else if (action === "find") editor()?.find();
@@ -1322,7 +1323,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
@@ -1409,6 +1410,7 @@ export default function App() {
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => { const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line); }} />}
+      {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}

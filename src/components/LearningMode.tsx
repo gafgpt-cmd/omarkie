@@ -96,13 +96,13 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
   openBoard?(clips?: CanvasNode[], options?: { file?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -913,7 +913,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const shownStop = fold.open ? fold.stop : fold.nextStop;
   const foldLabel = shownStop === null ? t("Too short to fold") : stopLabel(shownStop);
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
-    aria-label={`${t("Fold view")}: ${foldLabel}`} title={t("Local fold · model lines when you choose")}>{foldLabel}</button>;
+    aria-label={`${t("Fold view")}: ${foldLabel}`} title={t("Local fold · model lines when you choose")}>{shownStop === null ? foldLabel : `${t("Fold")} · ${foldLabel}`}</button>;
+  const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}
+    title={`${t("Glass overlay")} (G)`}><PenTool size={14} aria-hidden="true" />{t("Glass")}</button>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
     onClick={() => exploded === undefined ? openExplode() : closeExplode()}
@@ -969,12 +971,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
-        <div className="rail-read-controls">{foldButton}{explodeButton}{saved && peekButton}</div>
+        <div className="rail-read-controls">{foldButton}{glassButton}{explodeButton}{saved && peekButton}</div>
         <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
-        <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
+        <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <>
           <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
-          <ul>{sheetButtons}</ul>
+          <ul className="study-sheet-list">{sheetButtons}</ul>
           {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
         </> : <p>{t("请先打开文件夹并保存文档。")}</p>}
       </section>
@@ -993,8 +995,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     </section>, sheetsRoot)}
     <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
-      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
-      <GlassLayers note={note} vault={vault} glassOn={glass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
+      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
+      <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </div>

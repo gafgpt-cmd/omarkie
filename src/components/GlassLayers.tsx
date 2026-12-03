@@ -9,6 +9,7 @@ interface Props {
   note?: string;
   vault: string | null;
   glassOn: boolean;
+  onToggleGlass?(): void;
   saved: boolean;
   compact: boolean;
   studyCounts: Partial<Record<GlassLayerId, number>>;
@@ -17,7 +18,7 @@ interface Props {
 
 // Five shared layers, auto-made on first use. The rail row owns eye, lock, opacity and count;
 // the compact chip keeps the same controls reachable at 720 px.
-export default function GlassLayers({ note, vault, glassOn, saved, compact, studyCounts, onNotice }: Props) {
+export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved, compact, studyCounts, onNotice }: Props) {
   const scope = glassScope(vault, note);
   const layers = useGlassLayers(scope);
   const counts = useGlassLayerCounts(scope);
@@ -71,7 +72,9 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
 
   if (!note) return null;
   if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
-    <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>
+    {onToggleGlass ? <button type="button" className="glass-layers-open" data-glass-open-button onClick={onToggleGlass}>
+      <span>{t("Open Glass toolbar")}</span><kbd aria-hidden="true">G</kbd>
+    </button> : <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>}
   </section>;
   const shown = glassLayerIds.filter(id => layerCreated(id, layers[id], counts[id] ?? 0, studyCounts[id] ?? 0));
   const controls = (id: GlassLayerId) => {

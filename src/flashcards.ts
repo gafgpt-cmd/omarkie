@@ -38,7 +38,7 @@ export const isCapture = (entry: ReadingEntry): entry is Extract<ReadingEntry, {
   entry.type === "mark" && !entry.deleted && !!entry.front?.trim();
 
 export function asCard(entry: ReadingEntry): StoredCard | null {
-  if (entry.type === "card") return entry;
+  if (entry.type === "card") return entry.deleted ? null : entry;
   return isCapture(entry) ? { id: entry.id, type: "card", front: entry.front, back: entry.anchor.quote, anchor: entry.anchor, document: entry.document, at: entry.at } : null;
 }
 

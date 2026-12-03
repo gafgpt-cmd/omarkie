@@ -3246,9 +3246,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-compare aria-haspopup="dialog" aria-expanded={compareOpen} aria-label={t("Compare images")} title={t("Compare two images")}
       onClick={() => setCompareOpen(true)}><Columns2 size={15} /></button>
     <button type="button" data-glass-grid aria-pressed={grid.on} aria-expanded={tool === "grid"} aria-label={t("Grid")} title={t("Grid: line magnets up with the paper")} onClick={() => { setOpenTrash(false); setNotice(""); setTool(current => current === "grid" ? "select" : "grid"); }}><Grid3x3 size={15} /></button>
-    <button type="button" data-glass-tiles aria-pressed={tilesOn} aria-label="Glass tiles" title="Glass tiles: a clear square of ice over every block"
+    <button type="button" data-glass-tiles aria-pressed={tilesOn} aria-label={t("Glass tiles")} title={t("Glass tiles: a clear square of ice over every block")}
       onClick={() => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); }}><Gem size={15} /></button>
-    {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label="Move tiles" title="Move tiles: drag, size, turn and fuse the ice"
+    {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label={t("Move tiles")} title={t("Move tiles: drag, size, turn and fuse the ice")}
       onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")} title={t("Smart ink: circle words, underline, draw an arrow")}
@@ -3274,6 +3274,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
       onClick={() => {
         if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
+        if (examItems.length > 0 && !examItems.some(item => item.marked)) setExamMarkedOnly(false);
         setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
       }}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
     <span className="glass-tray-rule" aria-hidden="true" />
@@ -3808,7 +3809,7 @@ function ScaleDialog({ line, frame, close, apply }: {
     <label>{t("Decimals")}<select data-scale-precision value={precision} onChange={event => setPrecision(Number(event.target.value) as MeasurePrecision)}>
       {measurePrecisions.map(count => <option key={count} value={count}>{count}</option>)}
     </select></label>
-    <p className="glass-dialog-hint">Changing the unit keeps the number: nothing is converted silently.</p>
+    <p className="glass-dialog-hint">{t("Changing the unit keeps the number: nothing is converted silently.")}</p>
     <div className="glass-dialog-row">
       <button type="button" data-scale-apply disabled={!valid} onClick={() => apply(value, unit, precision)}>{t("Use scale")}</button>
       <button type="button" data-scale-cancel onClick={close}>{t("Cancel")}</button>
@@ -3828,13 +3829,15 @@ function CompareDialog({ images, selected, close, create }: {
   useDialogFocus(dialog, true, close, { modal: true });
   return <div className="glass-dialog glass-compare-dialog" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Compare two images")} data-compare-dialog>
     <strong>{t("Compare")}</strong>
-    <p className="glass-dialog-hint">{t("Both pictures stay local on the glass.")}</p>
-    <label>{t("Before")}<select data-compare-left value={left} onChange={event => setLeft(event.target.value)}>
-      {images.map(image => <option key={image.id} value={image.id}>{image.name}</option>)}
-    </select></label>
-    <label>{t("After")}<select data-compare-right value={right} onChange={event => setRight(event.target.value)}>
-      {images.map(image => <option key={image.id} value={image.id}>{image.name}</option>)}
-    </select></label>
+    <p className="glass-dialog-hint">{images.length < 2 ? t("Add at least two images to Glass before comparing (drop, paste, or use the Image tool).") : t("Both pictures stay local on the glass.")}</p>
+    {images.length >= 2 && <>
+      <label>{t("Before")}<select data-compare-left value={left} onChange={event => setLeft(event.target.value)}>
+        {images.map(image => <option key={image.id} value={image.id}>{image.name}</option>)}
+      </select></label>
+      <label>{t("After")}<select data-compare-right value={right} onChange={event => setRight(event.target.value)}>
+        {images.map(image => <option key={image.id} value={image.id}>{image.name}</option>)}
+      </select></label>
+    </>}
     <div className="glass-dialog-row">
       <button type="button" data-compare-create disabled={!valid} onClick={() => create(left, right)}>{t("Add compare")}</button>
       <button type="button" data-compare-cancel onClick={close}>{t("Cancel")}</button>

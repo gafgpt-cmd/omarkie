@@ -100,7 +100,7 @@ function makeMcqQuestions(tables) {
         const choices = [answer, ...distractors].sort((a, b) => a.localeCompare(b));
         const answerIndex = choices.indexOf(answer);
         const letters = ["A", "B", "C", "D"];
-        const optionsLine = choices.map((choice, i) => `${letters[i]}) ${choice}`).join("  ");
+        const optionsLine = choices.map((choice, i) => `${letters[i]}) ${choice}`).join("\n");
         out.push({
           kind: "mcq",
           front: `${entity} — ${colName}?\n${optionsLine}`,

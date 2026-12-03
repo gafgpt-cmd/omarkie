@@ -53,5 +53,5 @@ test("packages resolve the showcase at runtime with every picture its documents 
 
 test("Help offers the showcase in every host's menu", async () => {
   const groups = JSON.parse(await readFile(path.join(root, "shared/commands.json"), "utf8"));
-  assert.deepEqual(groups.find(group => group.title === "帮助")?.items.map(item => item.action), ["showcase"]);
+  assert.ok(groups.find(group => group.title === "帮助")?.items.some(item => item.action === "showcase"));
 });
