@@ -1,5 +1,5 @@
 import { RenderedHtml } from "../RenderedHtml";
-import { memo, startTransition, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Edition, EditionChange, EditionFact, EditionSide } from "../../../shared/fold-edition.mjs";
 import { projectAt, squash } from "../../../shared/fold-project.mjs";
 import { renderMarkdown } from "../../editor/markdown";
@@ -93,33 +93,49 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
   leave(): void;
 }) {
   const edition = status.state === "ready" ? status.edition : null;
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
-  const cache = useRef(new Map<string, string>()), settled = useRef(new Map<number, string>());
-  const [, setPainted] = useState(0);
+  const [expansion, setExpansion] = useState<{ edition: Edition | null; opened: ReadonlySet<number> }>(() => ({ edition, opened: new Set() }));
+  if (expansion.edition !== edition) setExpansion({ edition, opened: new Set() });
+  const { opened } = expansion;
+  type Painted = { level: Stop; html: string };
+  const [painted, setPainted] = useState<{ edition: Edition; documentId: string; cards: ReadonlyMap<number, Painted> }>();
+  const cache = useRef(new Map<string, string>());
   const list = useRef<HTMLDivElement>(null), seen = useRef(new Set<number>());
-  useEffect(() => { cache.current.clear(); settled.current.clear(); setOpened(new Set()); }, [edition]);
-  const levelOf = (index: number) => opened.has(index) ? "full" : stop;
-  const keyOf = (index: number) => `${index}:${levelOf(index)}`;
+  useEffect(() => { cache.current.clear(); }, [edition, documentId]);
+  const levelOf = useCallback((index: number) => opened.has(index) ? "full" : stop, [opened, stop]);
   // Cards on screen first, the rest in short slices; a card keeps its last text (dimmed) until the new one is ready.
   useEffect(() => {
     if (!edition) return;
-    const missing = edition.changes.map((_, index) => index).filter(index => !cache.current.has(keyOf(index)));
-    missing.sort((left, right) => Number(seen.current.has(right)) - Number(seen.current.has(left)));
+    const pending = edition.changes.map((_, index) => ({ index, level: levelOf(index) }));
+    pending.sort((left, right) => Number(seen.current.has(right.index)) - Number(seen.current.has(left.index)));
+    let cursor = 0;
     let timer = 0;
     const slice = () => {
-      const begin = performance.now();
-      while (missing.length && performance.now() - begin < SLICE_MS) {
-        const index = missing.shift()!, change = edition.changes[index], level = levelOf(index);
-        const html = change.new && change.old ? diffHtml(change.new.stops[level], change.old.stops[level], documentId)
-          : (() => { const text = (change.new ?? change.old)!.stops[level]; return text ? renderMarkdown(text, documentId) : ""; })();
-        cache.current.set(keyOf(index), html);
+      const begin = performance.now(), updates = new Map<number, Painted>();
+      while (cursor < pending.length && performance.now() - begin < SLICE_MS) {
+        const { index, level } = pending[cursor++], key = `${index}:${level}`;
+        let html = cache.current.get(key);
+        if (html === undefined) {
+          const change = edition.changes[index];
+          html = change.new && change.old ? diffHtml(change.new.stops[level], change.old.stops[level], documentId)
+            : (() => { const text = (change.new ?? change.old)!.stops[level]; return text ? renderMarkdown(text, documentId) : ""; })();
+          cache.current.set(key, html);
+        }
+        updates.set(index, { level, html });
       }
-      setPainted(count => count + 1);
-      if (missing.length) timer = window.setTimeout(slice, 0);
+      if (updates.size) setPainted(previous => {
+        const current = previous?.edition === edition && previous.documentId === documentId ? previous.cards : undefined;
+        let changed: Map<number, Painted> | undefined;
+        for (const [index, card] of updates) {
+          if (current?.get(index)?.level === card.level) continue;
+          (changed ??= new Map(current)).set(index, card);
+        }
+        return changed ? { edition, documentId, cards: changed } : previous;
+      });
+      if (cursor < pending.length) timer = window.setTimeout(slice, 0);
     };
-    slice();
+    if (pending.length) timer = window.setTimeout(slice, 0);
     return () => clearTimeout(timer);
-  }, [edition, stop, opened, documentId]);
+  }, [edition, levelOf, documentId]);
   useEffect(() => {
     const root = list.current;
     if (!root || !edition) return;
@@ -142,12 +158,20 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
   }, [projection]);
   // Cards are memoized: their handlers stay the same across renders and read this render's edition through `latest`.
   const latest = useRef({ edition, reveal });
-  latest.current = { edition, reveal };
-  const toggle = useCallback((index: number) => startTransition(() => setOpened(current => { const next = new Set(current); if (!next.delete(index)) next.add(index); return next; })), []);
+  useLayoutEffect(() => { latest.current = { edition, reveal }; }, [edition, reveal]);
+  const toggle = useCallback((index: number) => startTransition(() => setExpansion(current => {
+    const opened = new Set(current.opened);
+    if (!opened.delete(index)) opened.add(index);
+    return { ...current, opened };
+  })), []);
   const revealCard = useCallback((index: number) => {
     const side = latest.current.edition?.changes[index]?.new, card = list.current?.querySelector<HTMLElement>(`[data-index="${index}"]`);
     if (side && card) latest.current.reveal(side.line, card.getBoundingClientRect().top);
   }, []);
+  const sections = useMemo(() => edition?.changes.map(change => {
+    const headings = (change.new ?? change.old)!.headings;
+    return (headings.length > 1 ? headings.slice(1) : headings).join(" › ");
+  }), [edition]);
   const head = <header className="fold-edition-head">
     <p className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></p>
     <button type="button" className="fold-edition-leave" onClick={leave}>{t("Back to fold · Esc")}</button>
@@ -159,7 +183,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
   const facts = edition.changes.flatMap(change => change.facts);
   const numbers = facts.filter(fact => fact.class === "number").length, nevers = facts.filter(fact => fact.class === "negation" && fact.change === "added").length;
   const orphans = projection ? projection.at.orphans.length : 0;
-  let lastSection: string | null = null;
+  const cards = painted?.edition === edition && painted.documentId === documentId ? painted.cards : undefined;
   return <div className="fold-edition" tabIndex={-1} data-stop={stop} onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
     const card = (event.target as HTMLElement).closest<HTMLElement>(".fold-edition-card"), index = card ? Number(card.dataset.index) : -1;
@@ -189,14 +213,11 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
     <div ref={list} className="fold-edition-list">
       {!edition.changes.length && <p className="fold-edition-state" role="status">{t("Same text: nothing changed")}</p>}
       {edition.changes.map((change, index) => {
-        const headings = (change.new ?? change.old)!.headings, section = (headings.length > 1 ? headings.slice(1) : headings).join(" › ");
-        const label = section !== lastSection && section ? <h3 className="fold-edition-section">{section}</h3> : null;
-        lastSection = section;
-        const fresh = cache.current.get(keyOf(index));
-        if (fresh !== undefined) settled.current.set(index, fresh);
+        const section = sections![index], level = levelOf(index), card = cards?.get(index);
+        const label = section && section !== sections![index - 1] ? <h3 className="fold-edition-section">{section}</h3> : null;
         return <div key={index} className="fold-edition-group">{label}
-          <Card change={change} index={index} section={section} html={fresh ?? settled.current.get(index)} stale={fresh === undefined && settled.current.has(index)}
-            open={opened.has(index)} phase={levelOf(index)} marks={markCount.get(index) ?? 0} toggle={toggle} reveal={change.new ? revealCard : undefined} />
+          <Card change={change} index={index} section={section} html={card?.html} stale={!!card && card.level !== level}
+            open={opened.has(index)} phase={level} marks={markCount.get(index) ?? 0} toggle={toggle} reveal={change.new ? revealCard : undefined} />
         </div>;
       })}
     </div>

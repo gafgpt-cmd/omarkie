@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 import "./document-workflows.css";
 import { t } from "../i18n";
@@ -45,7 +45,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     const unsubscribe = host.onCommand(({ action }) => { if (action === "bibliography-changed") refresh(); });
     refresh();
     return () => { active = false; unsubscribe(); };
-  }, [folder, tab]);
+  }, [folder, tab, vaultBibliography]);
   async function run(task: () => Promise<unknown> | unknown) { setBusy(true); setMessage(""); try { await task(); } catch (error) { setMessage(t((error as Error).message)); } finally { setBusy(false); } }
   async function scan() {
     const value = await host.vaultSnapshot();
@@ -55,16 +55,30 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     });
     setSnapshot(value); return value;
   }
-  useEffect(() => { if (["references", "backlinks", "graph"].includes(initial)) void run(scan); }, []);
-  const index = useMemo(() => snapshot && referenceIndex(snapshot, preferences), [snapshot, preferences.highlight, preferences.subscript, preferences.superscript, preferences.emoji, preferences.inlineMath]);
+  const loadIndex = useEffectEvent(() => run(scan));
+  useEffect(() => {
+    if (!["references", "backlinks", "graph"].includes(initial)) return;
+    let active = true;
+    queueMicrotask(() => { if (active) void loadIndex(); });
+    return () => { active = false; };
+  }, [initial]);
+  const { highlight, subscript, superscript, emoji, inlineMath } = preferences;
+  const index = useMemo(() => snapshot && referenceIndex(snapshot, { highlight, subscript, superscript, emoji, inlineMath }),
+    [snapshot, highlight, subscript, superscript, emoji, inlineMath]);
   const current = index?.notes.find((note: any) => record.path && record.path === (note.path || files.find(file => file.token === note.token)?.path));
   let values: Record<string, unknown> = {}; let yamlError = "";
   try { values = properties(record.content); } catch (error) { yamlError = (error as Error).message; }
   const target = request?.startsWith("omarkie-wiki:") ? decoded(request.slice(13)) : request && !request.startsWith("omarkie-tag:") ? request : "";
   const resolution = index && current && target ? index.resolve(current, target, request?.startsWith("omarkie-wiki:")) : null;
+  const openRequestedLink = useEffectEvent(() => {
+    if (target && !current && !request?.startsWith("omarkie-wiki:")) return run(async () => { await host.openDocumentLink(record.id, target); close(); });
+    if (resolution?.state === "resolved" && resolution.candidates[0]?.token) return run(async () => { await open(resolution.candidates[0].token, resolution.line); close(); });
+  });
   useEffect(() => {
-    if (snapshot && target && !current && !request?.startsWith("omarkie-wiki:")) void run(async () => { await host.openDocumentLink(record.id, target); close(); });
-    else if (resolution?.state === "resolved" && resolution.candidates[0]?.token) void run(async () => { await open(resolution.candidates[0].token, resolution.line); close(); });
+    if (!snapshot) return;
+    let active = true;
+    queueMicrotask(() => { if (active) void openRequestedLink(); });
+    return () => { active = false; };
   }, [snapshot]);
   async function ready(folder: boolean) {
     const notes = folder ? (await scan()).notes : [{ token: undefined, relative: record.name, content: record.content }];
