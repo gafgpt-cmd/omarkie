@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 import { host } from "../host";
 import type { FileEntry, FileOperation, RecentEntry, SearchMatch, SearchResult } from "../types";
@@ -22,14 +22,23 @@ export function RecentDialog({ entries, action, close }: { entries: RecentEntry[
 }
 export function GlobalSearch({ folder, open, close }: { folder: string | null; open(match: SearchMatch): Promise<void>; close(): void }) {
   const [query, setQuery] = useState(""), [regex, setRegex] = useState(false), [caseSensitive, setCase] = useState(false);
-  const [result, setResult] = useState<SearchResult | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const sequence = useRef(0);
+  const search = useMemo(() => ({ query, regex, caseSensitive, folder }), [query, regex, caseSensitive, folder]);
+  const [completion, setCompletion] = useState<{ search: typeof search; result?: SearchResult; error?: string }>();
+  const [openFailure, setOpenFailure] = useState<{ search: typeof search; message: string }>();
+  const current = completion?.search === search ? completion : undefined;
+  const result = current?.result;
+  const error = openFailure?.search === search ? openFailure.message : current?.error;
+  const busy = !!query && !!folder && !current;
   useEffect(() => {
-    const revision = ++sequence.current; setError(""); setResult(null);
-    if (!query || !folder) { setBusy(false); return; }
-    setBusy(true);
-    const timer = setTimeout(() => { void host.searchFiles(query, { regex, caseSensitive }).then(value => { if (sequence.current === revision) setResult(value); }).catch(e => { if (sequence.current === revision) setError(e.message); }).finally(() => { if (sequence.current === revision) setBusy(false); }); }, 280);
-    return () => { clearTimeout(timer); sequence.current++; };
-  }, [query, regex, caseSensitive, folder]);
-  return <Dialog title={t("搜索文件夹内容")} close={close}><input className="quick-open-query" aria-label={t("搜索文件夹内容")} placeholder={folder ? t("搜索 Markdown 内容") : t("请先打开文件夹")} value={query} onChange={event => setQuery(event.target.value)} disabled={!folder} /><div className="search-options"><label className="checkbox-option"><input type="checkbox" checked={caseSensitive} onChange={e => setCase(e.target.checked)} />{t("区分大小写")}</label><label className="checkbox-option"><input type="checkbox" checked={regex} onChange={e => setRegex(e.target.checked)} />{t("正则表达式")}</label></div><p role="status" className="dialog-note">{busy ? t("正在搜索…") : result ? `${t("{{count}} 处匹配", { count: result.matches.length })}${result.truncated ? t("（显示前 500 处）") : ""}${result.skipped ? t("，{{count}} 个文件或子目录因大小或读取问题跳过", { count: result.skipped }) : ""}` : folder || t("打开文件夹后即可搜索。")}</p>{error && <p role="alert" className="form-error">{error}</p>}<div className="quick-open-results global-search-results">{result?.matches.map((match, index) => <button key={`${match.path}:${match.line}:${match.column}:${index}`} onClick={() => void open(match).then(close).catch(e => setError(e.message))}><span>{match.name} <small>{t("第 {{line}} 行", { line: match.line })}</small></span><code>{match.preview}</code></button>)}</div></Dialog>;
+    if (!search.query || !search.folder) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void host.searchFiles(search.query, { regex: search.regex, caseSensitive: search.caseSensitive }).then(
+        result => { if (active) setCompletion({ search, result }); },
+        error => { if (active) setCompletion({ search, error: error.message }); },
+      );
+    }, 280);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search]);
+  return <Dialog title={t("搜索文件夹内容")} close={close}><input className="quick-open-query" aria-label={t("搜索文件夹内容")} placeholder={folder ? t("搜索 Markdown 内容") : t("请先打开文件夹")} value={query} onChange={event => setQuery(event.target.value)} disabled={!folder} /><div className="search-options"><label className="checkbox-option"><input type="checkbox" checked={caseSensitive} onChange={e => setCase(e.target.checked)} />{t("区分大小写")}</label><label className="checkbox-option"><input type="checkbox" checked={regex} onChange={e => setRegex(e.target.checked)} />{t("正则表达式")}</label></div><p role="status" className="dialog-note">{busy ? t("正在搜索…") : result ? `${t("{{count}} 处匹配", { count: result.matches.length })}${result.truncated ? t("（显示前 500 处）") : ""}${result.skipped ? t("，{{count}} 个文件或子目录因大小或读取问题跳过", { count: result.skipped }) : ""}` : folder || t("打开文件夹后即可搜索。")}</p>{error && <p role="alert" className="form-error">{error}</p>}<div className="quick-open-results global-search-results">{result?.matches.map((match, index) => <button key={`${match.path}:${match.line}:${match.column}:${index}`} onClick={() => void open(match).then(close).catch(e => setOpenFailure({ search, message: e.message }))}><span>{match.name} <small>{t("第 {{line}} 行", { line: match.line })}</small></span><code>{match.preview}</code></button>)}</div></Dialog>;
 }
