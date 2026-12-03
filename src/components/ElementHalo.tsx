@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { resolveAnchor } from "../glass/anchor-map";
@@ -172,6 +172,13 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     layout();
   }
   useLayoutEffect(() => { drawRef.current = draw; });
+  const clearSelection = useEffectEvent(clear);
+  const stepSelection = useEffectEvent(step);
+  const pickTarget = useEffectEvent((target: Element) => {
+    const hit = resolved(target, model());
+    if (hit) select(hit.element, hit.node);
+    else clear();
+  });
 
   useEffect(() => {
     const surface = layer.current;
@@ -193,9 +200,7 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       if (!target || surface.contains(target) || target.closest("[data-glass='on']")) return;
-      const hit = resolved(target, model());
-      if (hit) select(hit.element, hit.node);
-      else clear();
+      pickTarget(target);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || !["Escape", "Enter", "Tab"].includes(event.key)) return;
@@ -205,7 +210,7 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
       if (event.key === "Escape") {
         if (!selectElement.current) return;
         event.stopPropagation();
-        clear();
+        clearSelection();
         return;
       }
       // Tab walks elements only while the page itself holds focus; a focused chip or control keeps the browser's Tab.
@@ -219,11 +224,11 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
         return;
       }
       if (event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (!step(event.shiftKey ? -1 : 1)) return;
+      if (!stepSelection(event.shiftKey ? -1 : 1)) return;
       event.preventDefault();
       event.stopPropagation();
     };
-    const onDismiss = () => { if (selectElement.current) clear(); };
+    const onDismiss = () => { if (selectElement.current) clearSelection(); };
     window.addEventListener("omarkie:element-dismiss", onDismiss);
     scroller.addEventListener("pointermove", onMove, { passive: true });
     scroller.addEventListener("pointerleave", onLeave);

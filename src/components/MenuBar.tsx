@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { commandGroups, commandKey, commandsByAction, shortcutLabel, type CommandDefinition } from "../commands";
 import { t } from "../i18n";
 // Linux hides the native menu bar (its font cannot follow the theme); this one renders the same commands with theme styles.
@@ -8,6 +8,7 @@ const menus = [appMenu, ...commandGroups.map(group => ({ ...group, items: group.
 export function MenuBar({ command, rendered, disabled, context, checked = {} }: { command(action: string): void; rendered: boolean; disabled: boolean; context: string; checked?: Record<string, boolean> }) {
   const [open, setOpen] = useState<number | null>(null), root = useRef<HTMLElement>(null);
   const keyboardOpen = useRef(false);
+  const trigger = useCallback((index: number) => root.current?.querySelectorAll<HTMLButtonElement>(".menu-bar-item > button")[index]?.focus(), []);
   useLayoutEffect(() => {
     if (open === null || !keyboardOpen.current) return;
     keyboardOpen.current = false;
@@ -29,9 +30,8 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
     };
     document.addEventListener("mousedown", dismiss); document.addEventListener("keydown", keyboard);
     return () => { document.removeEventListener("mousedown", dismiss); document.removeEventListener("keydown", keyboard); };
-  }, [open]);
+  }, [open, trigger]);
   const off = (item: CommandDefinition) => !!item.context && (disabled || (["rich", "table"].includes(item.context) && !rendered) || (item.context === "table" && context !== "table_open"));
-  const trigger = (index: number) => root.current?.querySelectorAll<HTMLButtonElement>(".menu-bar-item > button")[index]?.focus();
   // A keyboard-chosen item leaves focus on its menu's trigger, not on the unmounted item (dialogs return focus there).
   const run = (item: CommandDefinition) => { if (open !== null && root.current?.contains(document.activeElement)) trigger(open); setOpen(null); command(item.action); };
   // mousedown default would move focus out of the editor and drop its selection before the command runs.

@@ -45,7 +45,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
   useEffect(() => {
     const root = article.current;
     if (root) void renderEmbeds(root, preview?.id).then(() => Promise.all([renderDiagrams(root), renderMath(root)])).catch(() => {});
-  }, [html, changes]);
+  }, [html, changes, preview?.id]);
   const changed = !!preview && preview.markdown !== preview.source;
   async function apply() {
     if (!preview || !canBake || baking) return;

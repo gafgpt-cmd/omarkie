@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { indexBlocks, liveBlocks, matchIndexed, type GlassAnchor } from "../glass/anchor-map";
@@ -23,12 +23,13 @@ export default function SharedGlassLayer({ root, editor, note }: {
       failure => { if (live) setError((failure as Error).message); });
     return () => { live = false; };
   }, [note]);
+  const activeEditor = useEffectEvent(editor);
   useEffect(() => {
     if (!magnets.length) return;
     let frame = 0;
     const update = () => {
       frame = 0;
-      const blocks = liveBlocks(editor()?.readingContext(), root);
+      const blocks = liveBlocks(activeEditor()?.readingContext(), root);
       const index = indexBlocks(blocks);
       const byLine = new Map(blocks.map(block => [block.line, block.element]));
       const next: Record<string, HTMLElement> = {};
