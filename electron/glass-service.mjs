@@ -830,7 +830,11 @@ export class GlassService {
   }
 
   enqueueWrite(file, line) {
-    const run = this.tail.then(() => this.writeLine(file, line));
+    return this.withWrites(() => this.writeLine(file, line));
+  }
+
+  withWrites(work) {
+    const run = this.tail.then(work);
     this.tail = run.catch(() => {});
     return run;
   }
@@ -2761,10 +2765,14 @@ export class GlassService {
     }
   }
 
-  enqueueMutation(input, work) {
-    const run = this.mutationTail.then(() => this.history.record(input, work));
+  withMutations(work) {
+    const run = this.mutationTail.then(work);
     this.mutationTail = run.catch(() => {});
     return run;
+  }
+
+  enqueueMutation(input, work) {
+    return this.withMutations(() => this.history.record(input, work));
   }
 
   importBundle(bundle) {
@@ -2789,9 +2797,7 @@ export class GlassService {
         const { note } = await this.validateNote(input.note);
         return input.action === "history" ? this.history.state(note) : this.history.apply(note, input.action, { force: input.force === true });
       };
-      const run = this.mutationTail.then(job);
-      this.mutationTail = run.catch(() => {});
-      return run;
+      return this.withMutations(job);
     }
     return recordsHistory(input) ? this.enqueueMutation(input, () => this.dispatchRequest(input)) : this.dispatchRequest(input);
   }

@@ -273,7 +273,7 @@ async function syncEngine() {
   if (!glassRuntime.root) throw new Error("Open a note folder before syncing.");
   const runtime = glassRuntime, [{ GitSync }, tokens] = await Promise.all([import("./git-sync.mjs"), tokenStore()]);
   if (runtime !== glassRuntime) throw new Error("Open a note folder before syncing.");
-  glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, tokenStore: tokens });
+  glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, store, tokenStore: tokens });
   return glassRuntime.syncEngine;
 }
 function announceGlass(request, result, folder) {
