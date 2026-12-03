@@ -4,7 +4,7 @@ import { t } from "../i18n";
 const visibleControl = (control: HTMLElement) => (!control.closest("details:not([open])") || control.matches("summary")) && [...control.getClientRects()].some(rect => rect.width > 0 && rect.height > 0) && getComputedStyle(control).visibility === "visible";
 export function Dialog({ title, close, children }: { title: string; close(): void; children: ReactNode }) {
   const root = useRef<HTMLElement>(null), closing = useRef(close);
-  closing.current = close;
+  useLayoutEffect(() => { closing.current = close; }, [close]);
   useLayoutEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     // Fields first: the heading's close button precedes them in the DOM.

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { arrowColors, arrowHeads, arrowStyles, type ArrowColor, type ArrowEnd, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { arrowDistanceOpacity, arrowPath, edgePoint, headPath, type ArrowMark, type ArrowRoute, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
 import { t } from "../i18n";
@@ -86,8 +86,10 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
   arrow: ArrowMark; route: ArrowRoute; view: Props["view"];
   onUpdate: Props["onUpdate"]; onDelete: Props["onDelete"]; onSelect: Props["onSelect"];
 }) {
-  const [label, setLabel] = useState(arrow.label);
-  useEffect(() => setLabel(arrow.label), [arrow.label]);
+  const [draft, setDraft] = useState({ source: arrow.label, label: arrow.label });
+  if (draft.source !== arrow.label) setDraft({ source: arrow.label, label: arrow.label });
+  const { label } = draft;
+  const setLabel = (label: string) => setDraft({ source: arrow.label, label });
   // Enter and Escape settle the edit themselves; the blur they cause must not save again.
   const settled = useRef(false);
   const commit = () => { if (!settled.current && label !== arrow.label) onUpdate(arrow.id, { label }); };
@@ -130,7 +132,9 @@ export default function ArrowOverlay(props: Props) {
   const preview = useRef<SVGPathElement>(null), previewHead = useRef<SVGPathElement>(null), snap = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined), last = useRef<Point | undefined>(undefined), frame = useRef<number | undefined>(undefined);
   const live = useRef({ hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color });
-  live.current = { hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color };
+  useLayoutEffect(() => {
+    live.current = { hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color };
+  }, [hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color]);
   const arrow = arrows.find(item => item.id === selected), route = routes.find(item => item.id === selected);
 
   const showSnap = useCallback((hit: Hit | undefined) => {

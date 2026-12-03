@@ -64,7 +64,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     return () => { live = false; };
   }, [note, magnet]);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async function save() {
     if (!latest.current) return;
     if (saving.current) await saving.current;
     if (!latest.current) return;

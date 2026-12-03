@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { CompareDirection } from "../../shared/glass-visual.mjs";
 import { t } from "../i18n";
 import "./compare-slider.css";
@@ -32,7 +32,7 @@ export default function CompareSlider({ left, right, leftAlt = "", rightAlt = ""
   const drag = useRef<{ pointer: number } | undefined>(undefined);
   const shown = Math.round(Math.min(100, Math.max(0, value)));
   const latest = useRef(shown);
-  latest.current = shown;
+  useLayoutEffect(() => { latest.current = shown; }, [shown]);
   const vertical = direction === "vertical";
   const move = (clientX: number, clientY: number) => {
     const box = frame.current?.getBoundingClientRect();

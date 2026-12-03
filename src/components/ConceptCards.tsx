@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { conceptMatcher, type ConceptMatcher } from "../../shared/concepts.mjs";
 import { speechText } from "../editor/markdown";
 import { host } from "../host";
@@ -10,7 +10,8 @@ interface Card { term: string; definitions: (Source & { element: string; definit
 
 export function ConceptCards({ vault, note, open, error }: { vault: string; note: string; open(source: Source): Promise<void>; error(message: string): void }) {
   const [card, setCard] = useState<Card | null>(null);
-  const callbacks = useRef({ open, error }); callbacks.current = { open, error };
+  const callbacks = useRef({ open, error });
+  useLayoutEffect(() => { callbacks.current = { open, error }; }, [open, error]);
   const popup = useRef<HTMLElement>(null);
   const dismiss = useRef<(restore?: boolean) => void>(() => {});
   const keyboard = useRef(false);
