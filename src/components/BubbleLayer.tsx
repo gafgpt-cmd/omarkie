@@ -16,6 +16,7 @@ import { transcribeCapture, VoiceRecorder, voiceInfo } from "../voice/voice-clie
 import { t } from "../i18n";
 import { renderPayload } from "./payload-controls";
 import type { LiveTutor } from "./tutor-live";
+import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
 import type { TutorReply } from "./tutor-verbs";
 import "./bubble.css";
 
@@ -402,7 +403,10 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
                 : <button type="submit" className="primary-button" data-bubble-comment disabled={!question.trim()}>{t("Save comment")}</button>}
             </div>
             {blocked.length > 0 && <p className="bubble-blocked" role="note">{t("Send is blocked until each identifier is removed or confirmed.")}</p>}
-            {!live && <p className="bubble-offline">{t("No agent connected: this bubble stays a local comment.")}</p>}
+            {live ? <div className="bubble-offline">
+              <TutorConnection live={live} />
+              {asking && live.status && live.status !== "done" && <TutorReceiptStatus status={live.status} />}
+            </div> : <p className="bubble-offline">{t("The local agent is unavailable. This bubble stays a local comment.")}</p>}
             {error && <p role="alert" className="form-error">{error}</p>}
           </form>
           {xray && <section className="bubble-xray" aria-label={t("X-ray preview")}>

@@ -7,13 +7,13 @@ description: Answer Omarkie Learning mode Tutor asks, add paragraph scraps, or p
 
 Read Omarkie Tutor asks and write study scraps or proposals. Only Omarkie can Accept a proposal.
 
-- Use `omarkie-axi poll --vault <vault> --wait` to receive a Tutor ask.
-- Use `omarkie-axi reply <id> --vault <vault> --text <answer>` to reply in Omarkie.
+- In Tutor or a Glass comment, **Copy connection instructions** gives you the vault and argv to listen before Send. You can also listen after Send.
+- Use `omarkie-axi poll --vault <vault> --owner <name> --wait` to receive one ask. `reply <id> --vault <vault> --text <answer>` replies once.
 - Use `omarkie-axi doc view <note.md> --vault <vault> --blocks` to get paragraph hashes.
 - Use `omarkie-axi scrap add --vault <vault> --doc <note.md> --block <hash> --text <note>` to add a scrap.
 - Use `omarkie-axi propose --vault <vault> --doc <note.md> --block <hash> --after-file <file>` to draft an edit.
 - Use `omarkie-axi element list --vault <vault> --note <note.md>` and `element show <id>` to read the page element a person is pointing at.
-- Use `omarkie-axi glass bubble list --vault <vault> --note <note.md> --pending` to find comment bubbles that wait for an agent, then `glass bubble reply --element <id> --text <answer>`.
+- Use `omarkie-axi glass bubble list --vault <vault> --note <note.md> --pending` for separately saved comments. Do not use `glass bubble reply` for a live ask received by `poll`; reply to its ask ID.
 - Use `omarkie-axi glass add --note <note.md> --kind sticker --sticker star --near <quote>` to stamp a sticker, or `--image <png>` for a custom one.
 - Use `omarkie-axi glass add --note <note.md> --kind arrow --from element:<id> --to magnet:<id> --label <text>` to link a drug to its mechanism; `glass list` inspects, and `glass undo`/`glass redo` walk this session's changes.
 - Use `omarkie-axi glass move --note <note.md> --magnet <id> --x <px> --y <px> --snap [--grid 8|16|24|0]` to land a magnet on the grid, the page column or the magnets beside it.
@@ -40,4 +40,6 @@ Read Omarkie Tutor asks and write study scraps or proposals. Only Omarkie can Ac
 - Bubble answers are cue-style: one idea per line, a small table or arrows when they help, no walls of text.
 - For a prose rewrite requested in the curtain, reply with only one paragraph: no links, images, HTML, or code fences.
 - Write separate scraps or proposals before replying. Never write the base Markdown yourself.
-- After replying, run poll again when asked to stay attached. Use --takeover only to replace an existing poll.
+- To stay attached, re-run the same poll with `--reply-to <id> --agent-reply <answer>`. Pass the whole answer as one argument.
+- On `app: running` with no asks, poll again without reply flags. No answer needed.
+- Stop on `app: closed`, `LISTENER_ACTIVE`, or `LISTENER_REPLACED`. Never take over without an explicit request.

@@ -517,7 +517,6 @@
   "No .canvas boards in this folder yet.": "Encara no hi ha taulers .canvas en aquesta carpeta.",
   "No Markdown notes found to import.": "No s'han trobat notes Markdown per importar.",
   "No Spaced Repetition cards in this note. Write Question::Answer, a ? line between question and answer, or ==cloze==.": "No hi ha targetes de Repetició espaiada en aquesta nota. Escriu Pregunta::Resposta, una línia ? entre pregunta i resposta, o ==cloze==.",
-  "No agent connected: this bubble stays a local comment.": "Sense agent connectat: aquesta bombolla queda com a comentari local.",
   "No agent picked up the question. Start your agent with omarkie-axi fold poll --wait.": "Cap agent no ha recollit la pregunta. Inicia el teu agent amb omarkie-axi fold poll --wait.",
   "No agent replied. The cached answer stays.": "Cap agent no ha respost. Es conserva la resposta desada.",
   "No cached Estudio facts for this note.": "No hi ha punts clau d’Estudi desats per a aquesta nota.",

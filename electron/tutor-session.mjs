@@ -54,11 +54,12 @@ export function tutorSessions(store, cite) {
       bindings.set(window, { lease, vault, document, current });
       const bound = broker.bind(window.id, document);
       if (bound.error) { await detach(window, lease); throw new Error(bound.error); }
-      if (request.action === "attach") return {};
       if (!vault.close) {
         try { vault.close = listenBridge(root, broker); await vault.close; }
         catch (error) { vault.close = undefined; throw error; }
       }
+      if (!current() || window.isDestroyed()) throw new Error("Open a saved Markdown note in this vault.");
+      if (request.action === "attach") return { vault: root };
       let sources;
       if (cited.has(request.verb) && request.origin !== "bubble") {
         const headings = Array.isArray(request.target?.headings) ? request.target.headings.slice(0, 6) : [];
@@ -68,7 +69,7 @@ export function tutorSessions(store, cite) {
       }
       const result = broker.submit(window.id, request, sources);
       if (result.error) throw new Error(result.error);
-      return result;
+      return { ...result, vault: root };
     });
   }
   return { request, detach: window => serialize(() => detach(window)) };

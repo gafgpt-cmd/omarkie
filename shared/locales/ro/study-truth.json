@@ -1,5 +1,10 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "Încă nu este conectat niciun agent local. Întrebarea ta așteaptă aici până o preia unul.",
+  "Opening the local agent connection…": "Se deschide conexiunea cu agentul local…",
+  "Copy connection instructions": "Copiază instrucțiunile de conectare",
+  "Paste the instructions into your existing agent.": "Lipește instrucțiunile în agentul pe care îl folosești.",
+  "Could not copy connection instructions.": "Instrucțiunile de conectare nu au putut fi copiate.",
+  "The local agent is unavailable. This bubble stays a local comment.": "Agentul local nu este disponibil. Această bulă rămâne un comentariu local.",
   "Send: {{action}}": "Trimite: {{action}}",
   "Before the first heading": "Înainte de primul titlu"
 }

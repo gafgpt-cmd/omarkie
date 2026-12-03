@@ -9,6 +9,7 @@ type Pending = { id?: string; draft: TutorDraft; question: string; surface: "cur
 export interface LiveTutor {
   send(draft: TutorDraft, question: string, surface?: "curtain" | "bubble", quiet?: boolean): Promise<TutorReply | undefined>;
   owner: string | null;
+  connectionVault: string | null | undefined;
   status?: TutorReceipt;
   reply?: TutorReply;
   problem: string;
@@ -19,13 +20,14 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
   const lease = useRef<string>(undefined), pending = useRef<Pending>(undefined);
   const [status, setStatus] = useState<TutorReceipt>(), [owner, setOwner] = useState<string | null>(null);
   const [reply, setReply] = useState<TutorReply>(), [problem, setProblem] = useState("");
+  const [connectionVault, setConnectionVault] = useState<string | null>();
   const onRefresh = useEffectEvent(refresh), onReply = useEffectEvent(receive);
   useEffect(() => {
     const bridge = host.tutorBridge;
     if (!supported || !bridge) return;
     const active = crypto.randomUUID();
     lease.current = active;
-    const settle = (value: TutorReply | undefined) => { const ask = pending.current; pending.current = undefined; ask?.settle(value); };
+    setConnectionVault(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
     const remove = host.onTutor!(event => {
       if (event.lease !== active) return;
       if (event.type === "refresh") { onRefresh(); return; }
@@ -34,7 +36,12 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       if (!ask || ask.id && event.id !== ask.id) return;
       ask.id = event.id;
       if (event.type === "receipt") { setStatus(event.status); return; }
-      setStatus(event.type === "reply" ? "done" : undefined);
+      const settle = (value: TutorReply | undefined) => {
+        if (pending.current !== ask) return;
+        pending.current = undefined;
+        setStatus(value ? "done" : undefined);
+        ask.settle(value);
+      };
       if (event.type === "expired") { setProblem(t("Tutor request expired.")); settle(undefined); return; }
       void (async () => {
         try {
@@ -49,7 +56,11 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
         }
       })();
     });
-    void bridge(id, { action: "attach", lease: active }).catch(error => { if (lease.current === active) setProblem(t(error.message)); });
+    void bridge(id, { action: "attach", lease: active }).then(response => {
+      if (lease.current === active) setConnectionVault(response?.vault ?? null);
+    }).catch(error => {
+      if (lease.current === active) { setConnectionVault(null); setProblem(t(error.message)); }
+    });
     return () => {
       lease.current = undefined;
       pending.current?.settle(undefined);
@@ -72,10 +83,11 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       const response = await bridge(id, { action: "submit", lease: active, target: draft.anchor, question, verb: draft.verb,
         ...(draft.context ? { context: draft.context } : {}), ...(surface === "bubble" ? { origin: "bubble" as const } : {}) });
       ask.id = response?.id;
+      if (lease.current === active && response?.vault) setConnectionVault(response.vault);
     } catch (error) {
       if (lease.current === active) { ask.settle(undefined); pending.current = undefined; setStatus(undefined); setProblem(t((error as Error).message)); }
     }
     return promise;
   }
-  return supported ? { send, owner, status, reply, problem } : undefined;
+  return supported ? { send, owner, connectionVault, status, reply, problem } : undefined;
 }

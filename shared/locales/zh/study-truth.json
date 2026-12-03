@@ -1,5 +1,10 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "尚未连接本地代理。你的问题会在这里等待，直到有代理接手。",
+  "Opening the local agent connection…": "正在打开本地代理连接…",
+  "Copy connection instructions": "复制连接说明",
+  "Paste the instructions into your existing agent.": "将说明粘贴到你正在使用的代理中。",
+  "Could not copy connection instructions.": "无法复制连接说明。",
+  "The local agent is unavailable. This bubble stays a local comment.": "本地代理不可用。此气泡仅保留为本地评论。",
   "Send: {{action}}": "发送：{{action}}",
   "Before the first heading": "第一个标题之前"
 }

@@ -14,8 +14,9 @@ import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-live-test-")));
-const home = path.join(temp, "home"), vault = path.join(temp, "vault"), other = path.join(temp, "other"), doc = "map.md";
+const home = path.join(temp, "home"), vault = path.join(temp, "vault's space"), other = path.join(temp, "other"), doc = "map.md";
 const file = path.join(vault, doc), after = path.join(temp, "rewrite.txt"), qa = process.env.OMARKIE_QA_DIR;
+const otherFile = path.join(other, "island.md"), otherText = "A beach separates the island from the sea.", otherSource = `# Island\n\n${otherText}\n`;
 const paragraph = "Closely spaced contour lines indicate a steep slope.";
 const neighbor = "A saddle is a low point between two summits.";
 const source = `# Reading a **contour map**\r\n\r\n${paragraph}\r\n\r\n${neighbor}\r\n`;
@@ -29,7 +30,7 @@ const terrain = "terrain.md", slope = "Steepness shows where contour lines bunch
 for (const folder of [home, vault, other]) await mkdir(folder);
 await writeFile(file, source);
 await writeFile(path.join(vault, terrain), `# Terrain\n\n## Slope\n\n${slope}\n`);
-await writeFile(path.join(other, doc), source);
+await writeFile(otherFile, otherSource);
 const fixtures = { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
   content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\r\n" }] };
 await writeFile(path.join(home, "session.json"), JSON.stringify(fixtures));
@@ -45,7 +46,7 @@ async function run(args, folder = vault) {
 async function success(...args) { const result = await run(args); assert.equal(result.status, 0, JSON.stringify(result.output)); return result.output; }
 async function guarded(socket) {
   return new Promise((resolve, reject) => {
-    const client = createConnection(socket, () => client.write('{"op":"home","token":"wrong"}\n'));
+    const client = createConnection(socket, () => client.write(JSON.stringify({ op: "home", token: "0".repeat(64) }) + "\n"));
     let output = "";
     client.setEncoding("utf8").on("data", data => { output += data; }).on("end", () => resolve(JSON.parse(output))).on("error", reject);
     client.setTimeout(2000, () => client.destroy(new Error("Tutor authentication did not respond")));
@@ -82,9 +83,16 @@ try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1440, 900]);
   await expect(rich.getByText(paragraph, { exact: true })).toBeVisible();
+  assert.deepEqual(await success("poll"), { app: "closed", asks: [] });
   assert.equal(await socketPresent(), false);
   await toggle.click();
   await expect(page.getByRole("button", { name: `Fold or unfold: ${offlineNote}` })).toBeVisible();
+  await expect.poll(bridgeReady).toBe(true);
+  assert.deepEqual(await success("poll"), { app: "running", asks: [] });
+  assert.equal((await lstat(place.discovery)).mode & 0o777, 0o600);
+  assert.equal((await lstat(place.socket)).mode & 0o777, 0o600);
+  assert.deepEqual(await guarded(place.socket), { error: "Unauthorized Tutor bridge request." });
+  assert.deepEqual((await run(["poll"], other)).output, { app: "closed", asks: [] });
   await rich.getByText(paragraph, { exact: true }).selectText();
   await page.keyboard.press("Alt+Enter");
   await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
@@ -92,6 +100,30 @@ try {
   // Q9: plain words while no agent listens, no ring around the panel, and no two buttons share a name.
   await expect(panel).toContainText("No local agent is connected yet.");
   await expect(panel).not.toContainText("omarkie-axi");
+  const copy = button(panel, "Copy connection instructions");
+  await copy.click();
+  await expect(panel).toContainText("Paste the instructions into your existing agent.");
+  const instructions = await app.evaluate(({ clipboard }) => clipboard.readText());
+  const [bin, ...argv] = JSON.parse(instructions.split("\n")[1]);
+  assert.equal(bin, "omarkie-axi");
+  assert.deepEqual(argv, ["poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
+  assert.match(instructions, /--reply-to.*--agent-reply/);
+  assert.ok(!instructions.includes(paragraph), "copy does not include note content");
+  // Shorten the next authenticated socket's idle timeout, not the CLI or broker response.
+  await app.evaluate(() => {
+    const socket = process.getBuiltinModule("node:net").Socket.prototype;
+    const setTimeout = socket.setTimeout;
+    socket.setTimeout = function (ms, ...args) {
+      if (ms !== 90_000 || this.connecting) return setTimeout.call(this, ms, ...args);
+      socket.setTimeout = setTimeout;
+      return setTimeout.call(this, 2_500, ...args);
+    };
+  });
+  const idle = run(argv);
+  await expect(panel.getByText("Connected: Local agent", { exact: true })).toBeVisible();
+  await snapshot("cold-connected");
+  assert.deepEqual(await idle, { status: 0, output: { app: "running", asks: [] } });
+  await expect(panel).toContainText("No local agent is connected yet.");
   assert.equal(await panel.evaluate(node => { node.focus(); return getComputedStyle(node).outlineStyle; }), "none");
   await button(panel, "Quiz me").click();
   await expect(panel.getByRole("button", { name: "Quiz me", exact: true })).toHaveCount(1);
@@ -99,18 +131,12 @@ try {
   await button(panel, "Answer").click();
   await expect(panel.getByText(offlineEdit, { exact: true })).toBeVisible();
   await expect(panel.getByText("Clarify spacing", { exact: true })).toBeVisible();
-  assert.equal(await socketPresent(), false);
   await snapshot("offline-scrap-and-proposal");
 
   const question = "Why does the spacing show steepness?";
   await newQuestion.fill(question);
   await button(panel, "Send question").click();
   await expect(panel.getByRole("status")).toHaveText("Queued for a local agent");
-  await expect.poll(bridgeReady).toBe(true);
-  assert.equal((await lstat(place.discovery)).mode & 0o777, 0o600);
-  assert.equal((await lstat(place.socket)).mode & 0o777, 0o600);
-  assert.deepEqual(await guarded(place.socket), { error: "Unauthorized Tutor bridge request." });
-  assert.deepEqual((await run(["poll"], other)).output, { app: "closed", asks: [] });
   const started = await success();
   assert.equal(started.asks[0].block, blocks[0].hash);
   const [id] = started.asks.map(item => item.id);
@@ -145,8 +171,8 @@ try {
   await success("propose", "--doc", doc, "--block", blocks[1].hash, "--after-file", after);
   await expect(page.getByRole("button", { name: `Fold or unfold: ${liveNote}` })).toBeVisible();
   await expect(panel.getByText(liveEdit, { exact: true })).toBeVisible();
-  const listener = run(["poll", "--wait", "--owner", "First listener"]);
-  await expect(panel.getByText("Connected: First listener")).toBeVisible();
+  const listener = run(argv);
+  await expect(panel.getByText("Connected: Local agent", { exact: true })).toBeVisible();
   const busy = await run(["poll", "--owner", "Second listener"]);
   assert.equal(busy.status, 1);
   assert.match(busy.output.error, /LISTENER_ACTIVE/);
@@ -158,7 +184,7 @@ try {
   const followup = await takeover;
   assert.equal(followup.output.ask.question, "Which clue shows steepness?");
   assert.equal(followup.output.ask.sources[0].doc, terrain);
-  await success("reply", followup.output.ask.id, "--text", `${answer} [S1]`);
+  const secondWait = run(["poll", "--wait", "--owner", "Second listener", "--reply-to", followup.output.ask.id, "--agent-reply", `${answer} [S1]`]);
   const reply = panel.getByRole("region", { name: "Tutor answer" });
   await expect(reply).toContainText("shorter horizontal distance");
   await expect(reply).not.toContainText("[S1]");
@@ -170,19 +196,62 @@ try {
   const pinnedRows = (await readFile(path.join(vault, ".omarkie", "store.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line).entry);
   assert.equal(pinnedRows.findLast(item => item?.sheet === "tutor-answers").body, `${answer} (${terrain}:5 · Terrain › Slope)`);
   assert.ok(pinnedRows.every(item => !item?.sources), "pinned scraps keep no citation data");
-  await button(reply, `Source S1: ${terrain}:5`).click();
+  await expect(panel.getByText("Connected: Second listener", { exact: true })).toBeVisible();
+  await newQuestion.fill("What should I check on the map next?");
+  await button(panel, "Send question").click();
+  const last = (await secondWait).output.ask;
+  assert.notEqual(last.id, followup.output.ask.id);
+  assert.equal(last.question, "What should I check on the map next?");
+  const terrainSource = last.sources.find(source => source.doc === terrain && source.line === 5);
+  assert.ok(terrainSource, "the second ask still includes the exact vault citation");
+  const lastAnswer = `Check the contour interval.\n\nThen compare adjacent lines. [${terrainSource.id}]`;
+  const readyAgain = run(["poll", "--wait", "--owner", "Second listener", "--reply-to", last.id, "--agent-reply", lastAnswer]);
+  await expect(reply).toContainText("Then compare adjacent lines.");
+  await expect(panel.getByRole("status")).toHaveText("Agent replied");
+  await expect(panel.getByText("Connected: Second listener", { exact: true })).toBeVisible();
+  await button(reply, `Source ${terrainSource.id}: ${terrain}:5`).click();
   await expect(rich.getByText(slope, { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => getSelection().toString())).toBe(slope);
   await snapshot("citation-opened");
+  assert.deepEqual((await readyAgain).output, { app: "closed", asks: [] }, "switching notes detaches the last lease");
+  await expect(panel).toHaveCount(0);
+  await expect.poll(() => success("poll")).toEqual({ app: "running", asks: [] });
+  const oldVaultWait = run(["poll", "--wait", "--owner", "Old vault agent"]);
+  await expect.poll(async () => (await run(["poll"])).output.error).toMatch(/LISTENER_ACTIVE/);
+  await app.evaluate(({ dialog, Menu, BrowserWindow }, { other, otherFile }) => {
+    dialog.showOpenDialog = async (_window, options) => ({
+      canceled: false, filePaths: [options.properties.includes("openDirectory") ? other : otherFile],
+    });
+    const window = BrowserWindow.getAllWindows()[0];
+    Menu.getApplicationMenu().getMenuItemById("folder").click({}, window, window.webContents);
+  }, { other, otherFile });
+  assert.deepEqual((await oldVaultWait).output, { app: "closed", asks: [] });
+  assert.deepEqual(await success("poll"), { app: "closed", asks: [] });
+  await app.evaluate(({ Menu, BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    Menu.getApplicationMenu().getMenuItemById("open").click({}, window, window.webContents);
+  });
+  await rich.getByText(otherText, { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
+  await expect(panel).toContainText("No local agent is connected yet.");
+  await expect(panel).not.toContainText("Old vault agent");
+  await expect(panel).not.toContainText("Then compare adjacent lines.");
+  await copy.click();
+  assert.equal(JSON.parse((await app.evaluate(({ clipboard }) => clipboard.readText())).split("\n")[1])[3], other);
+  assert.deepEqual((await run(["poll"], other)).output, { app: "running", asks: [] });
   await toggle.click();
   await expect(panel).toHaveCount(0);
-  await expect.poll(socketPresent).toBe(false);
-  assert.equal(await lstat(place.discovery).then(() => true, () => false), false);
-  assert.deepEqual(await success("poll"), { app: "closed", asks: [] });
+  const otherPlace = endpoint(other);
+  await expect.poll(() => lstat(otherPlace.discovery).then(() => true, () => false)).toBe(false);
+  assert.equal(await lstat(otherPlace.socket).then(() => true, () => false), false);
+  assert.deepEqual((await run(["poll"], other)).output, { app: "closed", asks: [] });
   assert.deepEqual(await readFile(file), Buffer.from(source));
+  assert.deepEqual(await readFile(otherFile), Buffer.from(otherSource));
+  assert.equal(await readFile(path.join(vault, terrain), "utf8"), `# Terrain\n\n## Slope\n\n${slope}\n`);
   assert.deepEqual(network, []);
   assert.deepEqual(errors, []);
-  console.log("Tutor AXI: offline journal, local authenticated asks, takeover, receipts, vault isolation, cited vault sections, no Markdown writes or HTTP requests.");
+  console.log("Tutor AXI: cold attach, idle renew, offline queue, authenticated takeover, consecutive replies, exact citations, note and vault isolation; no Markdown changes or HTTP requests.");
 } finally {
   await app.close();
   if (qa) await writeFile(path.join(qa, "learning-axi-transcript.txt"), transcript.join("\n"));

@@ -190,7 +190,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ### Tutor
 
 - Open **Tutor** from the title bar, or select text and choose **Ask Tutor**.
-- On Electron for Unix, **Local agent** is the default. Send the question, then run `omarkie-axi poll --wait` in the vault (or pass `--vault <dir>`). Only the paragraph, question, local anchor, and cited vault sections go through the socket. No HTTP listener.
+- On Electron for Unix, **Local agent** is the default. In Tutor or a Glass comment, **Copy connection instructions** gives an existing agent the exact vault and how to listen before you send. Nothing is launched or installed.
+- You can still send first. The question waits until an agent claims it. Only the ask context and, for Tutor, cited vault sections go through the local socket. No HTTP listener.
 - Vault citations (Local agent): before an answer, Omarkie searches the open vault with its own lexical index (no embeddings, nothing stored, no network) and hands the agent the top sections as S1-S5. Each `[S1]` in the answer is a button: it opens that note and selects the exact block. An answer that cites none says **No vault section supports this answer.** Quiz, verdicts, edits and Payload answers carry no citations.
 - Switch to **Payload** to use its existing opt-in, approved origin and privacy notice. No automatic fallback.
 - One question at a time. **Stick on paragraph** saves the answer on the Tutor answers sheet. Each `[S1]` becomes its plain place, `(note.md:12 · Heading)`; no citation data is kept.
@@ -204,10 +205,10 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 - Arch: `omarkie-axi` on PATH. Other Linux builds: `omarkie-axi` beside the installed binary. From source: `npm run --silent omarkie-axi -- --help`.
 - App closed: `doc view <note.md> --blocks` gives paragraph hashes. Use `scrap add`, `propose`, `scraps list`, or `proposals` against the same vault journal. No base Markdown writes.
-- App running: `poll --wait`, `ask view <id> --full`, `status <id> working`, `reply <id> --text <answer>`. `poll --takeover` replaces the active listener.
-- The socket starts on the first local ask and closes when leaving the document or turning off Learning mode. Open asks are session-only; saved scraps and proposals persist.
+- App running: `poll --wait`, `ask view <id> --full`, `status <id> working`, `reply <id> --text <answer>`. To reply and listen again, use `poll --wait --reply-to <id> --agent-reply <answer>` with the same vault and owner. An idle `app: running` with no asks means renew the wait, not that the app closed.
+- The socket opens when a saved note in the vault enters Learning mode, even with Tutor closed. Leaving the last attached Learning view closes it. Open asks are session-only; saved scraps and proposals persist.
 - `omarkie-axi setup hooks --vault <dir>` opts that project into Claude Code, Codex, and OpenCode 2 notices. Optional: `--agent <name>`. Put `omarkie-axi` on PATH and review the Codex hook with `/hooks`.
-- Hooks announce pending ask count, not note text. Read the `omarkie-tutor` skill with `omarkie-axi skill`.
+- Hooks announce pending ask count, not note text. They do not connect an agent. Read the `omarkie-tutor` skill with `omarkie-axi skill`.
 - Glass overlay state is per vault: `omarkie-axi glass [--on | --off] [--vault <dir>]` reads or sets `.omarkie/glass/vault.json` (the overlay toggle, beside the per-note magnet journals), and an open window follows the file live. `G` or the Display menu toggles the same state.
 - With Glass on, hover for the element type or click to select. In the document, Tab and Shift+Tab walk elements; Enter focuses the actions, and Escape returns to the document.
 - `omarkie-axi element list --note <note.md>` lists elements and their IDs. `omarkie-axi element show <id> --note <note.md>` shows one element's Markdown and heading path.
