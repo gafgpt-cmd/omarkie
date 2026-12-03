@@ -840,7 +840,7 @@ export async function main(argv = process.argv.slice(2)) {
         try {
           scale = scaleFromLine(json("line", opts.line), Number(opts.length), opts.unit,
             Number(opts.precision ?? 1), json("frame", opts.frame));
-        } catch (cause) { throw new Error(cause.message || "Calibration needs a positive length, a known unit, and two different points."); }
+        } catch (cause) { throw new Error(cause.message || "Calibration needs a positive length, a known unit, and two different points.", { cause }); }
         const saved = await call({ action: "set", note: opts.note, magnet: opts.image, fields: { scale } });
         emit({ document: opts.note, image: opts.image, scale: saved.magnet?.fields?.scale ?? scale });
         return;

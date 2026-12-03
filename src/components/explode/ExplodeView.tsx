@@ -1,3 +1,4 @@
+import { RenderedHtml } from "../RenderedHtml";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -94,7 +95,7 @@ const PartCard = memo(function PartCard({ data }: NodeProps<PartNode>) {
     data-focused={data.focused || undefined} data-has-excerpt={data.hasExcerpt || undefined} data-tether-active={data.tetherActive || undefined}>
     {polish?.ask && <button type="button" className="explode-ai-square" data-explode-ai={data.part.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
       onClick={event => { event.stopPropagation(); polish.ask?.(data.part.source, data.part.line); }}><Sparkles size={12} aria-hidden="true" /></button>}
-    <div className="explode-part-body" dangerouslySetInnerHTML={{ __html: data.html }} /><LinkPills links={data.links} />{handles}
+    <RenderedHtml className="explode-part-body" html={data.html} /><LinkPills links={data.links} />{handles}
   </article>;
 });
 const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode>) {

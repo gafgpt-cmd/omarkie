@@ -1,3 +1,4 @@
+import { RenderedHtml } from "../RenderedHtml";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { OPENING, topicCardAt, topicCards, type FoldTopic as Topic, type TopicItem, type TopicSection } from "../../../shared/fold-topic.mjs";
 import type { RawMeta } from "../../../shared/fold-units.mjs";
@@ -94,9 +95,9 @@ function Item({ item, html }: { item: TopicItem; html(markdown: string): string 
   if (item.kind === "raw") return <div className="fold-topic-raw" data-raw={item.raw.class}>
     <span aria-hidden="true">{RAW_GLYPH[item.raw.class]}</span> {rawLabel(item.raw)}
   </div>;
-  if (!model && item.time === null) return <div className="fold-topic-line" dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />;
+  if (!model && item.time === null) return <RenderedHtml className="fold-topic-line" html={markAdded(html(item.markdown))} />;
   return <div className="fold-topic-line" data-anchor={item.time === null ? undefined : item.unitId} data-time={item.time ?? undefined}>
-    {item.time !== null && <Time time={item.time} />}<div dangerouslySetInnerHTML={{ __html: markAdded(html(item.markdown)) }} />
+    {item.time !== null && <Time time={item.time} />}<RenderedHtml html={markAdded(html(item.markdown))} />
     <ModelText model={model} stop="topic" />
   </div>;
 }
@@ -105,7 +106,7 @@ function Heading({ section, html, id, className }: { section: TopicSection; html
   const model = useContext(TopicModelLines)?.get(section.id);
   return section.heading === null
     ? <div className={className} id={id}>{t("Opening")}</div>
-    : <><div className={className} id={id} dangerouslySetInnerHTML={{ __html: markAdded(inline(html(section.heading))) }} /><ModelText model={model} stop="topic" /></>;
+    : <><RenderedHtml className={className} id={id} html={markAdded(inline(html(section.heading)))} /><ModelText model={model} stop="topic" /></>;
 }
 
 // ◌ a section the reader never opened (Tu pliegue, fold-design §9.2): local reading only, never the model.
@@ -134,7 +135,7 @@ function Cards({ topic, html, current, unread, onKeyDown }: {
         <div className="fold-card" role="button" tabIndex={section.id === active ? 0 : -1} data-anchor={section.anchor ?? undefined} data-time={section.time ?? undefined}
           data-current={section.id === current || undefined} data-unread={fresh || undefined} aria-labelledby={`${id}-title`}
           aria-describedby={[fresh && `${id}-unread`, section.items.length && `${id}-body`].filter(Boolean).join(" ") || undefined} onFocus={() => setActive(section.id)}>
-          {eyebrow !== null && <div className="fold-card-eyebrow" dangerouslySetInnerHTML={{ __html: markAdded(inline(html(eyebrow))) }} />}
+          {eyebrow !== null && <RenderedHtml className="fold-card-eyebrow" html={markAdded(inline(html(eyebrow)))} />}
           {fresh && <Unread id={`${id}-unread`} />}
           <Heading section={section} html={html} id={`${id}-title`} className="fold-card-title" />
           {section.items.length > 0 && <div className="fold-card-body" id={`${id}-body`}>
@@ -247,7 +248,7 @@ function TopicMap({ topic, title, html, current, unread, onKeyDown }: {
         data-current={(node.section && node.section.id === current) || undefined} data-unread={(node.section && unread.has(node.section.id)) || undefined}
         onFocus={() => setActive(index)}>
         {node.kind === "root"
-          ? topic.title ? <div dangerouslySetInnerHTML={{ __html: inline(html(topic.title.markdown)) }} /> : title
+          ? topic.title ? <RenderedHtml html={inline(html(topic.title.markdown))} /> : title
           : node.section ? <>{unread.has(node.section.id) && <Unread />}<Heading section={node.section} html={html} className="fold-map-heading" /></>
           : <Item item={node.item!} html={html} />}
       </div>)}
@@ -363,7 +364,7 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
     <div className="rich-document fold-topic-page" data-view={view}>
       <header className="fold-topic-head">
         <h2 className="fold-topic-title">
-          {topic.title ? <span dangerouslySetInnerHTML={{ __html: inline(html(topic.title.markdown)) }} /> : title}
+          {topic.title ? <RenderedHtml as="span" html={inline(html(topic.title.markdown))} /> : title}
         </h2>
         {out.length > 0 && <button type="button" className="fold-out" data-marks={out.join(" ")} aria-label={t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })}
           title={`${t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })} · Enter`} onClick={showOut}>{t("Out of fold · {{n}}", { n: out.length })}</button>}

@@ -3,10 +3,11 @@
     "semgrep.partial-parsing": 1
   },
   "package-lock.json": {
-    "npm.audit.transitive": 29,
+    "npm.audit.transitive": 28,
     "npm.advisory.1115805": 1,
     "npm.advisory.1244542": 1,
     "npm.advisory.1244623": 1,
+    "npm.advisory.1251034": 1,
     "npm.advisory.1109563": 1,
     "npm.advisory.1109564": 1,
     "npm.advisory.1138810": 1,
@@ -14,46 +15,13 @@
     "npm.advisory.1139427": 1,
     "npm.advisory.1139455": 1,
     "npm.advisory.1153188": 1,
-    "npm.advisory.1153189": 1,
-    "npm.advisory.1119502": 1,
-    "npm.advisory.1158506": 1,
-    "npm.advisory.1158507": 1,
-    "npm.advisory.1243687": 1,
-    "npm.advisory.1251034": 1
+    "npm.advisory.1153189": 1
   },
   "shared/fold-units.mjs": {
     "semgrep.partial-parsing": 1
   },
   "shared/parser-context.mjs": {
     "semgrep.partial-parsing": 1
-  },
-  "src/App.tsx": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 1,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 1
-  },
-  "src/components/CanvasView.tsx": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 1,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 1
-  },
-  "src/components/fold/morph.ts": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 3,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 3
-  },
-  "src/components/GlassLiveCard.tsx": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 1,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 1
-  },
-  "src/editor/glass-print.ts": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 1,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 1
-  },
-  "src/editor/RichEditor.ts": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 1,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 1
-  },
-  "src/editor/tableHandles.ts": {
-    "javascript.browser.security.insecure-document-method.insecure-document-method": 2,
-    "javascript.browser.security.insecure-innerhtml.insecure-innerhtml": 2
   },
   "src/plugins/ports/srs-cards.ts": {
     "semgrep.partial-parsing": 1
@@ -82,9 +50,6 @@
   },
   "tests/fold-slides.test.mjs": {
     "semgrep.partial-parsing": 1
-  },
-  "tests/glass-ui-regressions-desktop.mjs": {
-    "javascript.browser.security.eval-detected.eval-detected": 8
   },
   "tests/image-destinations.test.mjs": {
     "javascript.browser.security.insecure-document-method.insecure-document-method": 3,

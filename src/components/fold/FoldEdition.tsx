@@ -1,3 +1,4 @@
+import { RenderedHtml } from "../RenderedHtml";
 import { memo, startTransition, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Edition, EditionChange, EditionFact, EditionSide } from "../../../shared/fold-edition.mjs";
 import { projectAt, squash } from "../../../shared/fold-project.mjs";
@@ -69,7 +70,7 @@ const Card = memo(function Card({ change, index, section, html, stale, open, pha
       {change.facts.map((fact, at) => <Fact key={at} fact={fact} />)}
     </ul>}
     {html === undefined ? <div className="fold-edition-body" data-pending="" aria-busy="true" />
-      : html && <div ref={body} key={phase} className="rich-document fold-edition-body" data-stale={stale || undefined} dangerouslySetInnerHTML={{ __html: html }} />}
+      : html && <RenderedHtml ref={body} key={phase} className="rich-document fold-edition-body" data-stale={stale || undefined} html={html} />}
   </article>;
 });
 

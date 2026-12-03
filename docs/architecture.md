@@ -63,6 +63,7 @@ macOS local media grants:
 
 The bridge only accepts the main frame of the local app origin. Sanitised HTML drops scripts, event handlers and forged editor attributes. When remote media is off, the renderer filters remote resources.
 
+- `htmlFragment` and `RenderedHtml` parse markup without sanitising it. Pass sanitised or safely generated markup when mounting fragments. Use text nodes for plain text and keep raw HTML detached until sanitisation.
 - Electron blocks HTTP(S) and WebSocket requests from the app window, including loopback, except for the Vite origin in development. This filter does not cover host-side requests.
 - macOS uses a WebKit content rule list for offline views and project PDF rendering. It blocks HTTP(S), WS(S) and FTP(S), not local schemes. CSP and HTML sanitisation still apply; `data:` and `blob:` media support does not grant navigation permission.
 

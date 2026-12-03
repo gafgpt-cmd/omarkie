@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { resolveAnchor } from "../glass/anchor-map";
@@ -138,11 +138,12 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     window.dispatchEvent(new CustomEvent("omarkie:element-action", { detail: { id: element.id, kind: element.kind, line: element.line, headings: [...element.headings], action } }));
   }
 
+  const drawRef = useRef<() => void>(() => {});
   function schedule() {
-    if (!frame.current) frame.current = requestAnimationFrame(() => { frame.current = 0; draw(); });
+    if (!frame.current) frame.current = requestAnimationFrame(() => { frame.current = 0; drawRef.current(); });
   }
 
-  const draw = useEffectEvent(() => {
+  function draw() {
     const elements = model();
     const target = pending.current;
     pending.current = undefined;
@@ -169,7 +170,8 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
       } else clear();
     }
     layout();
-  });
+  }
+  useLayoutEffect(() => { drawRef.current = draw; });
 
   useEffect(() => {
     const surface = layer.current;

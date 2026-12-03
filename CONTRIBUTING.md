@@ -56,7 +56,7 @@ Steps: build/unit in `verify:steps` (package.json); each standalone suite is one
 [CI](.github/workflows/ci.yml) runs the Linux checks on pull requests and pushes to `main`.
 Pull requests that touch a catalogue or a `t()` call site also run `npm run test:locales` first: the translation contract alone, about a minute.
 CI caches Electron's release zip by OS, CPU and locked version, never `node_modules`. The [browser setup pilot](.github/workflows/browser-setup-pilot.yml) measures that cache, a browser cache and the official Playwright image whenever the setup changes.
-Pull requests also run the two macOS suites below, with Pandoc installed. They do not build or test the installer.
+The two macOS suites below run only on manual CI dispatch, with Pandoc installed. They do not build or test the installer.
 Platform package checks run in the [release workflow](#publish-a-release).
 
 Linux CI-equivalent invocation:

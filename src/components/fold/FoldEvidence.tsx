@@ -1,3 +1,4 @@
+import { RenderedHtml } from "../RenderedHtml";
 import { useLayoutEffect, useRef } from "react";
 import { renderMath } from "../../editor/math";
 import { t } from "../../i18n";
@@ -11,7 +12,7 @@ export function FoldEvidence({ html, line, redFlag, open, ask }: { html: string;
   const body = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { void renderMath(body.current!).catch(() => {}); }, [html]);
   return <div className="fold-peek-card" role="group" aria-label={t("Evidence")}>
-    <div ref={body} className="fold-peek-quote" dangerouslySetInnerHTML={{ __html: html }} />
+    <RenderedHtml ref={body} className="fold-peek-quote" html={html} />
     <p className="fold-peek-meta">
       <span>{t("Source · line {{line}}", { line })}</span>
       {redFlag && <span className="fold-peek-role">{t("Red flag")}</span>}
@@ -43,7 +44,7 @@ export function FoldLens({ frame, root, html, marks, x, y }: {
   return <>
     <div className="fold-lens" inert data-fold-lens style={{ clipPath: `circle(${LENS_RADIUS}px at ${cx}px ${cy}px)` }}>
       <article className="rich-document fold-document fold-lens-page" style={{ top: rect.top - box.top, left: rect.left - box.left, width: rect.width }}>
-        <div ref={body} className="fold-unit" dangerouslySetInnerHTML={{ __html: html }} />
+        <RenderedHtml ref={body} className="fold-unit" html={html} />
       </article>
     </div>
     <div className="fold-lens-ring" aria-hidden="true"

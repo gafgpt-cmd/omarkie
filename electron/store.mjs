@@ -92,6 +92,7 @@ export class DocumentStore {
   fileTokens = new Map();
   folder = null;
   queues = new Map();
+  writeTail = Promise.resolve();
   persistQueue = Promise.resolve();
   scanQueue = Promise.resolve();
   constructor(dataDir) {
@@ -150,13 +151,18 @@ export class DocumentStore {
     if (!record) throw new Error(t("文件已关闭，请重新打开。"));
     return record;
   }
+  withWrites(work) {
+    const operation = this.writeTail.then(work);
+    this.writeTail = operation.catch(() => {});
+    return operation;
+  }
   async save(id, text, destination, force = false, options = {}) {
     if (typeof text !== "string" || Buffer.byteLength(text) > 20 * 1024 * 1024)
       throw new Error(t("文件内容无效或超过 20 MB。"));
     const prior = this.queues.get(id) ?? Promise.resolve();
     const operation = prior
       .catch(() => {})
-      .then(async () => {
+      .then(() => this.withWrites(async () => {
         const record = this.require(id);
         const expectedHash = options.expectedHash === undefined ? record.diskHash : options.expectedHash;
         const file = destination ? path.resolve(destination) : record.path;
@@ -209,7 +215,7 @@ export class DocumentStore {
         delete updated.conflict; delete updated.missing;
         this.records.set(id, updated);
         return { ...updated };
-      });
+      }));
     this.queues.set(id, operation);
     try {
       return await operation;
@@ -338,7 +344,7 @@ export class DocumentStore {
   // as a conflict copy, or goes to the Trash when it already was one.
   async resolve(id, request, trash, move) {
     const prior = this.queues.get(id) ?? Promise.resolve();
-    const operation = prior.catch(() => {}).then(() => this.resolveNow(id, request ?? {}, trash, move));
+    const operation = prior.catch(() => {}).then(() => this.withWrites(() => this.resolveNow(id, request ?? {}, trash, move)));
     this.queues.set(id, operation);
     try { return await operation; }
     finally { if (this.queues.get(id) === operation) this.queues.delete(id); }

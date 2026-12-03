@@ -46,7 +46,7 @@ try {
   await page.evaluate(()=>{window.imeEvents=[]; for(const type of ['compositionstart','compositionend','beforeinput','input']) document.addEventListener(type,event=>window.imeEvents.push({type,data:event.data,inputType:event.inputType,source:!!event.target.closest('.source-surface')}),true);});
   const mod=process.platform==='darwin'?'Meta':'Control';
   const saved=(text,trigger)=>savedFile(app,file,text,trigger);
-  const point=async label=>root.evaluate((root,label)=>{const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while(node=walk.nextNode()){if(!node.parentElement.closest('.md-meta,.md-view,.md-ui')&&node.data.includes(label)){root.focus();getSelection().collapse(node,node.data.indexOf(label)+label.length);document.dispatchEvent(new Event('selectionchange'));return;}}throw Error('Missing '+label);},label);
+  const point=async label=>root.evaluate((root,label)=>{const walk=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let node;while((node=walk.nextNode())!==null){if(!node.parentElement.closest('.md-meta,.md-view,.md-ui')&&node.data.includes(label)){root.focus();getSelection().collapse(node,node.data.indexOf(label)+label.length);document.dispatchEvent(new Event('selectionchange'));return;}}throw Error('Missing '+label);},label);
   const mark=async text=>cdp.send('Input.imeSetComposition',{text,selectionStart:text.length,selectionEnd:text.length});
   for (const label of ['输入区：','列表：','单元格：']) {
     console.log('IME: checking '+label);

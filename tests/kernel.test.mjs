@@ -382,7 +382,7 @@ test("table structural commands retain escaped pipe content in its original cell
   const f = fixture(source);
   point(f.editor, source.indexOf("C"));
   f.editor.tableAction("column");
-  assert.match(f.model.text, /\| `A\\\|B` \| C \|  \|/);
+  assert.match(f.model.text, /\| `A\\\|B` \| C \| {2}\|/);
   assert.equal(f.root.querySelectorAll("tbody td").length, 3);
   f.editor.undo();
   assert.equal(f.model.text, source);
@@ -942,12 +942,35 @@ test("spaces typed after Ctrl+End in a newline-terminated file stay with the typ
 
 test("lazy syntax highlighting preserves fence text, escaping and lossless Markdown", async () => {
   const { loadHighlighting } = await import("../src/editor/markdown.ts");
-  await loadHighlighting();
-  const source = '```js\nconst answer = "<script>";\n```\n';
+  const codeText = '\n    const answer = "<script>";\n';
+  const source = `\`\`\`js\n${codeText}\`\`\`\n`;
+  const previous = globalThis.IntersectionObserver;
+  let visible;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { visible = callback; }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  const assertHighlighted = f => {
+    assert.equal(f.root.querySelector(".hljs-keyword")?.textContent, "const");
+    assert.equal(f.root.querySelector(".fence-body code")?.textContent, codeText);
+    assert.equal(f.root.querySelector("script"), null);
+    assert.equal(f.model.toMarkdown(), source);
+  };
   const f = fixture(source);
-  assert.equal(f.root.querySelector(".hljs-keyword")?.textContent, "const");
-  assert.equal(f.root.querySelector(".fence-body code")?.textContent, 'const answer = "<script>";\n');
-  assert.equal(f.root.querySelector("script"), null);
-  assert.equal(f.model.toMarkdown(), source);
-  f.close();
+  try {
+    const code = f.root.querySelector(".fence-body code");
+    assert.equal(code.textContent, codeText);
+    assert.equal(code.querySelector(".hljs-keyword"), null);
+    visible([{ isIntersecting: true, target: code }]);
+    await loadHighlighting();
+    assert.equal(code.dataset.highlightReady, "true");
+    assertHighlighted(f);
+    const ready = fixture(source);
+    try { assertHighlighted(ready); } finally { ready.close(); }
+  } finally {
+    f.close();
+    globalThis.IntersectionObserver = previous;
+  }
 });

@@ -19,7 +19,7 @@ export function FileTree({ files, folder, activePath, open, context, move, sort,
     for (const file of sortFiles(files, sort, descending, foldersFirst)) { const parent = file.relative === file.name ? "" : file.path.slice(0, -file.name.length - 1); groups.set(parent, [...(groups.get(parent) || []), file]); }
     return groups;
   }, [files, sort, descending, foldersFirst]);
-  const toggle = (path: string, expanded: boolean) => setClosed(previous => { const next = new Set(previous); expanded ? next.add(path) : next.delete(path); return next; });
+  const toggle = (path: string, expanded: boolean) => setClosed(previous => { const next = new Set(previous); if (expanded) next.add(path); else next.delete(path); return next; });
   function node(file: FileEntry, depth: number) {
     const directory = file.isDirectory === "true", expanded = !closed.has(file.path);
     return <div role="treeitem" aria-expanded={directory ? expanded : undefined} aria-selected={file.path === activePath} key={file.path}>
@@ -27,7 +27,7 @@ export function FileTree({ files, folder, activePath, open, context, move, sort,
         const buttons = [...root.current!.querySelectorAll<HTMLButtonElement>("button.tree-entry")], index = buttons.indexOf(event.currentTarget);
         if (event.key === "ContextMenu" || event.key === "F10" && event.shiftKey) { context(event, file); return; }
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) { event.preventDefault(); buttons[event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))]?.focus(); }
-        if (event.key === "ArrowRight" && directory) { event.preventDefault(); expanded ? buttons[index + 1]?.focus() : toggle(file.path, false); }
+        if (event.key === "ArrowRight" && directory) { event.preventDefault(); if (expanded) buttons[index + 1]?.focus(); else toggle(file.path, false); }
         if (event.key === "ArrowLeft") { event.preventDefault(); if (directory && expanded) toggle(file.path, true); else { const parent = event.currentTarget.dataset.parent; buttons.find(button => button.dataset.path === parent)?.focus(); } }
       }}>{directory ? <><ChevronRight size={12} className={expanded ? "tree-chevron-open" : ""} /><Folder size={16} /></> : <><span style={{ width: 12 }} />{conflictCopy(file.name) ? <Files size={16} className="tree-conflict-copy" aria-label={t("Another version")} /> : <FileText size={16} />}</>}<span>{file.name}</span></button>
       {directory && expanded && <div role="group">{children.get(file.path)?.map(child => node(child, depth + 1))}</div>}
