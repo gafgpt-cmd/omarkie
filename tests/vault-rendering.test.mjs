@@ -39,7 +39,7 @@ test("wiki image aliases/dimensions and raw-space references share export image 
 });
 test("section embeds render read-only with source links, rebased assets and visible cycle/missing states", async () => {
   const { configureEmbeds, updateEmbedDrafts, updateEmbedFiles, renderEmbeds, openEmbed, freezeEmbeds, vaultNotes } = await import("../src/editor/embeds.ts");
-  const home = "# Intro\n\n![[Topic#Señales]]\n\n![[Nope]]\n\n![[Topic#Missing]]\n\n![[Nope.base#Overview]]\n";
+  const home = "# Intro\n\n![[Topic#Señales]]\n\n![[Nope]]\n\n![[Topic#Missing]]\n\n![[Nope.base#Overview]]\n\nBefore ![[Topic#Señales]] after.\n";
   const notes = { "home.md": home, "b/Topic.md": "# Señales\n\nVisible text ![[img/chart.png]]\n\n![[home#Intro]]\n\n# Other\n\nhidden\n" };
   let reads = 0, opened = null;
   configureEmbeds({ read: async list => { reads += 1; return list.map(relative => ({ relative, content: notes[relative] })); }, note: () => ({ relative: "home.md", content: home }), open: (...args) => { opened = args; } });
@@ -49,7 +49,7 @@ test("section embeds render read-only with source links, rebased assets and visi
   const holder = document.createElement("article"); holder.innerHTML = renderMarkdown(home, "fixture");
   await renderEmbeds(holder, "fixture");
   const frames = [...holder.querySelectorAll(":scope .note-embed")].filter(frame => !frame.parentElement.closest(".note-embed"));
-  assert.deepEqual(frames.map(frame => frame.dataset.embedState), ["ok", "missing", "missing-heading", "missing"]);
+  assert.deepEqual(frames.map(frame => frame.dataset.embedState), ["ok", "missing", "missing-heading", "missing", "ok"]);
   const [section] = frames;
   assert.match(section.querySelector(".note-embed-body").textContent, /Visible text/);
   assert.doesNotMatch(section.textContent, /hidden/);
@@ -78,13 +78,8 @@ test("section embeds render read-only with source links, rebased assets and visi
   assert.equal(frozen.querySelector(".note-embed > .note-embed-body > h1")?.textContent, "Señales");
   assert.equal(frozen.querySelector("a[data-embed-open]").getAttribute("href"), "b/Topic.md");
   assert.equal(frozen.querySelector("p .note-embed"), null);
-
-  const inline = document.createElement("article");
-  inline.innerHTML = renderMarkdown("Before ![[Topic#Señales]] after.", "fixture");
-  await renderEmbeds(inline, "fixture");
-  freezeEmbeds(inline, "fixture");
-  const exported = new DOMParser().parseFromString(`<body>${inline.innerHTML}</body>`, "text/html").body;
-  assert.equal(exported.firstElementChild.tagName, "DIV");
-  assert.match(exported.firstElementChild.textContent, /^Before .*Edited draft.* after\.$/s);
-  assert.equal(exported.querySelector(".note-embed > .note-embed-body > h1")?.textContent, "Señales");
+  const inline = frozen.querySelector(":scope > .note-embed-paragraph");
+  assert.equal(inline.tagName, "DIV");
+  assert.match(inline.textContent, /^Before .*Edited draft.* after\.$/s);
+  assert.equal(inline.querySelector(".note-embed > .note-embed-body > h1")?.textContent, "Señales");
 });
