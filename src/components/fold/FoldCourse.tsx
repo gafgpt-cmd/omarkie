@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { courseNotes, type CourseCard, type CourseNote } from "../../../shared/fold-course.mjs";
 import { speechText } from "../../editor/markdown";
 import { host } from "../../host";
@@ -36,14 +36,18 @@ export default function FoldCourse({ vault, initialFolder, files, documents, inv
   const notes = useMemo(() => courseNotes(files, folder), [files, folder]);
   const names = useMemo(() => new Map(notes.map(file => [relativeOf(file), file])), [notes]);
   const drafts = useRef(documents);
-  drafts.current = documents;
+  useLayoutEffect(() => { drafts.current = documents; }, [documents]);
   const [result, setResult] = useState<{ notes: FileEntry[]; revision: number; folds: Map<string, CourseNote> }>();
   const [progress, setProgress] = useState(0), [recall, setRecall] = useState<(RecallResult & { names: typeof names; revision: number })>();
   const [page, setPage] = useState(0), [weakPage, setWeakPage] = useState(0), [openError, setOpenError] = useState(false);
   const opening = useRef(false);
+  const [request, setRequest] = useState({ notes, revision, vault });
+  if (request.notes !== notes || request.revision !== revision || request.vault !== vault) {
+    setRequest({ notes, revision, vault });
+    setPage(0); setWeakPage(0); setProgress(0); setOpenError(false);
+  }
 
   useEffect(() => {
-    setPage(0); setWeakPage(0); setProgress(0); setOpenError(false);
     if (!notes.length) return;
     let live = true, cursor = 0, worker: Worker;
     const folds = new Map<string, CourseNote>();

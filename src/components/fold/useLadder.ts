@@ -49,9 +49,13 @@ export function useLadder(note: string | undefined, vault: string | null, source
   const [progress, setProgress] = useState<Run | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [active, setActive] = useState({ request, supported });
+  if (active.request !== request || active.supported !== supported) {
+    setActive({ request, supported });
+    setProgress(null); setPending(false); setError(null);
+  }
   const lastPreferences = useRef(preferences);
   useEffect(() => {
-    setProgress(null); setPending(false); setError(null);
     if (!supported || !request.note) return;
     const note = request.note;
     let revision = 0;

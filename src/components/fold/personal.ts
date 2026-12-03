@@ -16,6 +16,7 @@ import type { FoldMarksState } from "./fold-marks";
 // A view must rest this long before the sections it shows count as opened.
 export const READ_DWELL = 1000;
 const SRS_ACTIONS: Record<string, true> = { "srs-card": true, "srs-answer": true, "srs-review": true, "srs-rescue": true };
+const emptyCards: readonly RecallCard[] = [];
 
 export interface Personal {
   spots: readonly WeakSpot[];
@@ -44,18 +45,18 @@ export function markRead(memory: string, keys: readonly string[]) {
 export function usePersonal({ note, memory, content, units, topic, feed }: {
   note: string; memory: string; content: string; units: readonly DocumentUnit[]; topic: FoldTopic; feed: FoldMarksState;
 }): Personal {
-  const [cards, setCards] = useState<readonly RecallCard[]>([]);
+  const [loadedCards, setCards] = useState<{ note: string; cards: readonly RecallCard[] }>();
+  const cards = loadedCards?.note === note ? loadedCards.cards : emptyCards;
   const [misses, setMisses] = useState<readonly ExamMiss[]>(() => readMisses(localStorage.getItem(MISS_STORE + memory)));
   const [read, setRead] = useState<ReadonlySet<string>>(() => readKeys(localStorage.getItem(READ_STORE + memory)));
   useEffect(() => {
     const api = window.desktop?.glass;
-    setCards([]);
     if (!note || !api) return;
     let live = true, serial = 0;
     const load = () => {
       const at = ++serial;
       api({ action: "srs-note", note }).then((reply: { ok?: boolean; value?: { cards?: RecallCard[] } } | null) => {
-        if (live && at === serial && reply?.ok) setCards(reply.value?.cards ?? []);
+        if (live && at === serial && reply?.ok) setCards({ note, cards: reply.value?.cards ?? emptyCards });
       }, () => { /* Glass is off: ⚡ falls back to exam misses */ });
     };
     load();
