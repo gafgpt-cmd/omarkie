@@ -224,6 +224,8 @@ try {
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 150, { steps: 6 });
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 300, { steps: 6 });
   await page.mouse.up();
+  // Glass writes queue one at a time; a reload before the tray reports saved drops the drag.
+  await expect(trayOf(page).locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
 
   // Screenshots: light/dark at 1440 and 720.
   for (const width of [1440, 720]) {
@@ -233,6 +235,8 @@ try {
       await page.reload();
       await ready(page);
       await expect(glassOf(page)).toBeVisible();
+      // The layer mounts before its marks load from the journal.
+      await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
       await capture(page, `smart-${theme === "light" ? "light" : "dark"}-${width}`);
     }
   }

@@ -829,6 +829,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [glassCall, scope]);
 
   // One write at a time, in the order the hand made them: a fresh note must exist before its text lands.
+  const pendingWrites = useRef(0);
   const send = useCallback((request: Record<string, unknown>) => {
     const path = latest.current.note;
     if (!path || !scope) return Promise.resolve(undefined);
@@ -837,16 +838,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const group = request.historyGroup ?? historyGroup.current;
     if (group) mutation.historyGroup = group;
     const chipAtSend = chipGroup.current;
+    pendingWrites.current += 1;
+    setSaved("saving");
     return queueGlassWrite(scope, async () => {
-      setSaved("saving");
       try {
         const value = await glassCall(mutation, chipAtSend);
         if (owner.current === scope && latest.current.note === path && (request.action === "undo" || request.action === "redo")) acceptHistory(value);
         if (Array.isArray(value.trash)) setTrash(value.trash);
-        setSaved("saved");
+        pendingWrites.current = Math.max(0, pendingWrites.current - 1);
+        if (pendingWrites.current === 0) setSaved("saved");
         if (["add", "delete", "restore", "voice-memo"].includes(String(request.action))) recount();
         return value;
       } catch (error) {
+        pendingWrites.current = Math.max(0, pendingWrites.current - 1);
         setSaved("error");
         setNotice(message(error));
         return undefined;

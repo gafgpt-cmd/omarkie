@@ -172,8 +172,8 @@ jobs:
           retention-days: 7
 
   bench-core:
-    # 8-way sharded Stryker mutation audit: runs on main, nightly, manual dispatch, or PR label `full-bench` (self-test runs on every PR in bench-static).
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-bench')
+    # 8-way sharded Stryker mutation audit: manual workflow_dispatch only (no push, schedule, or PR-label runs on paid/foreign runners; self-test runs in bench-static).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 120
     strategy:
