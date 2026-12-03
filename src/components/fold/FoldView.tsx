@@ -5,7 +5,7 @@ import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
 import { unitKeys } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
-import { keeps, keptPayload, markGroup, markPins, readChoice, redFlags, setKeep, stripGroups, type StripChoice } from "../../../shared/fold-strip.mjs";
+import { keeps, keptPayload, markGroup, markPins, readChoice, redFlags, setKeep, stripGroups } from "../../../shared/fold-strip.mjs";
 import { worthFolding } from "../../../shared/fold-text.mjs";
 import { foldTopic } from "../../../shared/fold-topic.mjs";
 import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin } from "../../../shared/fold-units.mjs";
@@ -118,8 +118,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
 }) {
   const feed = useSyncExternalStore(marks.subscribe, marks.get);
   const units = useMemo(() => extractUnits(content), [content]), flags = useMemo(() => redFlags(units), [units]);
-  const [choice, setChoiceState] = useState(() => readChoice(localStorage.getItem(STRIP_STORE + memory)));
-  const setChoice = (next: StripChoice) => { setChoiceState(next); localStorage.setItem(STRIP_STORE + memory, JSON.stringify(next)); };
+  const [choice, setChoice] = useState(() => readChoice(localStorage.getItem(STRIP_STORE + memory)));
+  useEffect(() => { if (choice.seen) localStorage.setItem(STRIP_STORE + memory, JSON.stringify(choice)); }, [choice, memory]);
   const groups = useMemo(() => stripGroups(feed.marks, flags), [feed.marks, flags]);
   // Kept groups pin their marks' sentences, red flags their own: they reach Takeaway in the author's words.
   const ownPins = useMemo(() => markPins(feed.marks, choice), [feed.marks, choice]);
@@ -170,6 +170,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
   const showStrip = !short && (groups.length > 0 || feed.uncarded > 0 || signals);
+  // Open once per note when there's something to show, then remember the choice.
+  if (showStrip && !choice.seen) {
+    setStripOpen(true);
+    setChoice({ ...choice, seen: true });
+  }
   const [peek, setPeekState] = useState<Peek | null>(null), peekRef = useRef<Peek | null>(null);
   const [lens, setLens] = useState<Lens | null>(null);
   const [cut, setCut] = useState(false), [cutValue, setCutValue] = useState(50), cutRef = useRef(cutValue);
@@ -222,6 +227,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, []);
   useLayoutEffect(() => {
     const root = article.current!, first = strip.parentNode !== root;
+    const pane = section.current;
     if (first) root.prepend(strip);
     const view = new FoldEngine(scroller.current!, root, ladder, id, rendered.current);
     rendered.current = view.rendered;
@@ -240,11 +246,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     // A caret left behind in the hidden editor is still the page selection, and the browser re-walks that whole
     // hidden page for it on every frame.
     const caret = getSelection();
-    if (caret?.anchorNode && !section.current?.contains(caret.anchorNode)) caret.removeAllRanges();
+    if (caret?.anchorNode && !pane?.contains(caret.anchorNode)) caret.removeAllRanges();
     void renderMath(root).catch(() => {});
     return () => {
       // A rebuild (new pins) reopens at the same line, same height, same focus.
-      const focused = section.current?.contains(document.activeElement) ? view.unitOf(document.activeElement) : undefined;
+      const focused = pane?.contains(document.activeElement) ? view.unitOf(document.activeElement) : undefined;
       const kept = focused && showing(focused) ? focused : view.unitAtLine(view.topLine());
       latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: view.topLine() };
       glass.dispose();
@@ -280,13 +286,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const view = engine.current, glass = rails.current;
     if (view && glass && glass.setHints(hints)) view.reflow(() => glass.paint());
   }, [hints]);
-  // The strip opens by itself once per note, the first time there is something to say; after that it stays a line.
-  useEffect(() => {
-    if (!showStrip || choice.seen) return;
-    setStripOpen(true);
-    setChoice({ ...choice, seen: true });
-  });
-  useEffect(() => {
+  const applyMarks = useEffectEvent(() => {
     const view = engine.current, glass = rails.current;
     if (!view || !glass || glass.marks === shown) return;
     glass.setMarks(shown);
@@ -294,7 +294,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     // A growth step repaints in place: measuring every piece twice for a glide costs most of the 50 ms budget.
     if (moment) glass.paint();
     else view.reflow(() => glass.paint());
-  }, [shown]);
+  });
+  useEffect(() => { applyMarks(); }, [shown]);
   const editing = !!edition, wasEditing = useRef(false);
   const playing = moment?.playing;
   useEffect(() => {
@@ -306,7 +307,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     }), PLAY_MS);
     return () => clearInterval(timer);
   }, [playing]);
-  useEffect(() => {
+  const landOnStop = useEffectEvent(() => {
     // Edition mode has its own page: the fold page waits, then lands straight on the stop picked there.
     if (editing || estudioShown) { wasEditing.current = true; squeezeLatest.current.clear(false); return; }
     const view = engine.current, target = landing.current, mark = focusAfter.current;
@@ -346,7 +347,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     };
     landed.addEventListener("animationend", clearLanding, { once: true });
     return clearLanding;
-  }, [index, editing, estudioShown]);
+  });
+  useEffect(() => landOnStop(), [index, editing, estudioShown]);
   // ◌ read tracking: units on screen for READ_DWELL at Key or wider mark their sections opened. Topic, Estudio and the
   // edition view cover the page, so nothing counts while they show.
   const sectionKeys = useMemo(() => unitKeys(ladder.units), [ladder]);
@@ -429,6 +431,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     section.current?.querySelector<HTMLElement>(".fold-edition")?.focus({ preventScroll: true });
   }, [editionKey]);
   const editionTicks = useMemo(() => folded && feed.marks.length ? STOPS.map((_, at) => projectEdition(folded, feed.marks, at).at.ticks) : undefined, [folded, feed.marks]);
+  const syncWheelTabLine = useEffectEvent((view: FoldEngine, active: Element | null) => syncTabLine(view, active));
   useEffect(() => {
     const element = section.current!;
     let pending = 0, target: FoldUnitView | null = null, timer = 0;
@@ -450,7 +453,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         pending = 0;
         const active = document.activeElement;
         view.switchTo(next, unit);
-        syncTabLine(view, active);
+        syncWheelTabLine(view, active);
         if (!showing(unit)) squeezeLatest.current.clear(false);
         return;
       }
@@ -463,7 +466,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         timer = 0;
         const active = document.activeElement, settled = snapStop(view.value, merged);
         view.release(settled);
-        syncTabLine(view, active);
+        syncWheelTabLine(view, active);
         setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]);
       }, 160);
     };

@@ -10,7 +10,7 @@ import { BookOpen, ExternalLink, FileText, Group, Link2, Loader2, Redo2, Save, S
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
   locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateNode,
-  type CanvasEdge, type CanvasHistory, type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
+  type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { host } from "../host";
@@ -209,7 +209,7 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
 const LinkCard = memo(function LinkCard({ id, data, selected }: NodeProps<Card>) {
   const node = data.node as CanvasNode & { url: string };
   let label = node.url;
-  try { label = new URL(node.url).host || node.url; } catch {}
+  if (URL.canParse(node.url)) label = new URL(node.url).host || node.url;
   return <div className="canvas-card canvas-link" style={{ "--card": tint(node.color) } as React.CSSProperties}>
     <Resizer id={id} selected={selected} />
     <div className="canvas-card-kind"><Link2 size={13} aria-hidden="true" /><span className="canvas-file-name">{label}</span>
@@ -279,8 +279,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const explicitFocus = focusId && canvasNodes(opening.history.canvas).some(node => node.id === focusId) ? focusId : undefined;
   const focusTarget = explicitFocus ?? opening.id;
   const [history, setHistory] = useState(opening.history);
-  const historyRef = useRef(history); historyRef.current = history;
-  const metaRef = useRef(meta); metaRef.current = meta;
+  const historyRef = useRef(history), metaRef = useRef(meta);
+  const [lastSaved, setLastSaved] = useState(parsed.canvas);
   const saved = useRef<JsonCanvas>(parsed.canvas);
   const selection = useRef<string[]>(explicitFocus ? [explicitFocus] : []);
   const [selected, setSelected] = useState<string[]>(() => explicitFocus ? [explicitFocus] : []);
@@ -297,7 +297,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const drag = useRef<{ start: Map<string, { x: number; y: number }>; followers: Map<string, string[]> } | null>(null);
   const resizing = useRef(false);
   const saving = useRef(false), queued = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const conflictRef = useRef(false); conflictRef.current = conflict;
+  const conflictRef = useRef(false);
+  useLayoutEffect(() => { conflictRef.current = conflict; }, [conflict]);
   const closed = useRef(false);
   const dirty = () => historyRef.current.canvas !== saved.current;
   const canvas = history.canvas;
@@ -340,7 +341,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   }), [canvas]);
   useEffect(() => { loadNotes(noteFiles); }, [noteFiles, loadNotes]);
 
-  const save = useCallback(async () => {
+  const save = useCallback(async function saveBoard() {
     clearTimeout(timer.current); timer.current = undefined;
     if (readOnly || conflictRef.current) return;
     if (saving.current) { queued.current = true; return; }
@@ -352,7 +353,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const result = await host.canvas!({ action: "save", file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
       saved.current = target;
       metaRef.current = { ...metaRef.current, hash: result.hash };
-      if (!closed.current) { setMeta(metaRef.current); setError(""); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
+      if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
     } catch (failure) {
       if (closed.current) return;
       if ((failure as { code?: string }).code === "EXTERNAL_CHANGE") setConflict(true);
@@ -360,7 +361,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       setStatus("error");
     } finally {
       saving.current = false;
-      if (queued.current) { queued.current = false; void save(); }
+      if (queued.current) { queued.current = false; void saveBoard(); }
     }
   }, [readOnly]);
 
@@ -392,26 +393,32 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const placed = useRef<CanvasNode[] | undefined>(undefined);
   useEffect(() => {
     if (!clips?.length || placed.current === clips) return;
-    placed.current = clips;
-    if (readOnly) { setNotice(t("This board is read-only; the clip was not added.")); return; }
-    const box = document.querySelector(".canvas-flow")?.getBoundingClientRect();
-    const center = box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
-    commit(current => {
-      const taken = canvasIds(current);
-      let next = current, offset = 0;
-      for (const clip of clips) {
-        const id = newCanvasId(taken); taken.add(id);
-        next = addNode(next, { ...clip, id, x: snapToGrid(center.x - clip.width / 2 + offset), y: snapToGrid(center.y - clip.height / 2 + offset) });
-        offset += canvasLimits.grid * 2;
-      }
-      return next;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      placed.current = clips;
+      if (readOnly) { setNotice(t("This board is read-only; the clip was not added.")); return; }
+      const box = document.querySelector(".canvas-flow")?.getBoundingClientRect();
+      const center = box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
+      commit(current => {
+        const taken = canvasIds(current);
+        let next = current, offset = 0;
+        for (const clip of clips) {
+          const id = newCanvasId(taken); taken.add(id);
+          next = addNode(next, { ...clip, id, x: snapToGrid(center.x - clip.width / 2 + offset), y: snapToGrid(center.y - clip.height / 2 + offset) });
+          offset += canvasLimits.grid * 2;
+        }
+        return next;
+      });
+      setNotice(t("Clip added to the board."));
     });
-    setNotice(t("Clip added to the board."));
+    return () => { active = false; };
   }, [clips, commit, flow, readOnly]);
 
   const reload = useCallback((board: CanvasBoard) => {
     const next = parseCanvas(board.text);
     saved.current = next.canvas;
+    setLastSaved(next.canvas);
     const fresh = canvasHistory(next.canvas);
     historyRef.current = fresh;
     setHistory(fresh);
@@ -459,6 +466,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const text = serializeCanvas(historyRef.current.canvas);
       const result = await host.canvas!({ action: "save", file: copy.file, text, base: copy.hash });
       saved.current = historyRef.current.canvas;
+      setLastSaved(saved.current);
       metaRef.current = { file: copy.file, name: copy.name, hash: result.hash };
       setMeta(metaRef.current);
       localStorage.setItem(lastBoardKey(vault), copy.file);
@@ -656,7 +664,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
         <div className="board-status" role="status" aria-live="polite">
           {status === "saving" && <Loader2 size={14} className="board-spin" />}
           {status === "saved" && <Save size={14} />}
-          <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status === "saved" ? t("Saved") : dirty() ? t("Unsaved changes") : t("Saved")}</span>
+          <span>{readOnly ? t("Read-only") : status === "saving" ? t("Saving…") : status === "error" ? t("Not saved") : status !== "saved" && canvas !== lastSaved ? t("Unsaved changes") : t("Saved")}</span>
         </div>
         <button type="button" className="board-close" aria-label={t("Close board")} onClick={dismiss} autoFocus={!!study}><X size={18} /></button>
       </header>
@@ -755,14 +763,16 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   const [error, setError] = useState("");
   const wanted = request.file ?? (request.last ? localStorage.getItem(lastBoardKey(vault)) ?? undefined : undefined);
   const [file, setFile] = useState(wanted);
+  const [opening, setOpening] = useState({ at: request.at, wanted, requested: request.file, vault });
+  if (opening.at !== request.at || opening.wanted !== wanted || opening.requested !== request.file || opening.vault !== vault) {
+    setOpening({ at: request.at, wanted, requested: request.file, vault });
+    setFile(wanted);
+    if (!wanted || request.file || opening.vault !== vault) setOpened(null);
+  }
   useEffect(() => {
     document.documentElement.classList.add("board-open");
     return () => { document.documentElement.classList.remove("board-open"); };
   }, []);
-  useEffect(() => {
-    setFile(wanted);
-    if (!wanted || request.file) setOpened(null);
-  }, [request.at, wanted, request.file]);
   useEffect(() => {
     if (!file || opened?.board.file === file) return;
     let live = true;
