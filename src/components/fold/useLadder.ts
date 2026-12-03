@@ -8,7 +8,7 @@ const slot = "ladder";
 const offlineCodes = new Set(["FOLD_OFFLINE", "FOLD_ROUTE_DOWN", "FOLD_NO_AGENT"]);
 
 type Run = {
-  id: string; running: boolean; total?: number; done: number; calls?: number; ms?: number;
+  id: string; running: boolean; total?: number; done: number;
   settled: ReadonlySet<number>;
   failedUnits: ReadonlySet<string>; warnings: number; error?: NonNullable<FoldProgress["error"]>;
 };
@@ -37,7 +37,7 @@ function applyEvent(last: Run | null, event: FoldProgress): Run {
   const settled = finished ? new Set([...run.settled, chunk.index]) : run.settled;
   return { ...run, running: event.phase === "chunk", total: event.total ?? run.total, done: settled.size, settled,
     failedUnits: failed ? new Set([...run.failedUnits, ...chunk.unitIds]) : run.failedUnits,
-    calls: event.calls ?? run.calls, ms: event.ms ?? run.ms, warnings: run.warnings + (finished ? event.warnings ?? 0 : 0),
+    warnings: run.warnings + (finished ? event.warnings ?? 0 : 0),
     error: offlineCodes.has(run.error?.code ?? "") ? run.error : event.error ?? run.error };
 }
 

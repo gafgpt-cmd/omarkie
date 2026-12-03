@@ -409,7 +409,6 @@
   "Update model fold": "Actualizar plegado del modelo",
   "Write model fold": "Plegar con el modelo",
   "Some lines were restored from source": "Se restauraron algunas líneas de la fuente",
-  "{{calls}} calls · {{seconds}} s": "{{calls}} llamadas · {{seconds}} s",
   "LanguageTool check URL": "URL de revisión de LanguageTool",
   "LanguageTool checks notes up to 20,000 characters.": "LanguageTool revisa notas de hasta 20 000 caracteres.",
   "LanguageTool could not check this note. Check the endpoint and try again.": "LanguageTool no ha podido revisar la nota. Comprueba la URL del servidor y vuelve a intentarlo.",

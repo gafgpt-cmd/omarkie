@@ -409,7 +409,6 @@
   "Update model fold": "Actualizează plierea modelului",
   "Write model fold": "Pliază cu modelul",
   "Some lines were restored from source": "Unele rânduri au fost restabilite din sursă",
-  "{{calls}} calls · {{seconds}} s": "{{calls}} apeluri · {{seconds}} s",
   "LanguageTool check URL": "Adresa de verificare LanguageTool",
   "LanguageTool checks notes up to 20,000 characters.": "LanguageTool verifică note de până la 20.000 de caractere.",
   "LanguageTool could not check this note. Check the endpoint and try again.": "LanguageTool nu a putut verifica nota. Verifică adresa serverului și încearcă din nou.",
