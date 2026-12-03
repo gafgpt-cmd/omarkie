@@ -373,7 +373,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }, [source, sheet]);
   const back: EvidenceControls["reveal"] = (line, y, fact, run) => reveal(line, y, { scrollTop: pane.current?.scrollTop ?? 0, fact, run });
   const check = study.verification;
-  const checks = useMemo(() => check?.cells && new Map(check.cells.map(cell => [cell.id, cell])), [check?.cells]);
+  const cells = check?.cells;
+  const checks = useMemo(() => cells && new Map(cells.map(cell => [cell.id, cell])), [cells]);
   const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
   const claims = useMemo(() => sheet ? sheetNumberClaims(sheet) : new Map(), [sheet]);
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
