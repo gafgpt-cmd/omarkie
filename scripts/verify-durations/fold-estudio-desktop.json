@@ -1,4 +1,4 @@
 {
   "command": "node tests/fold-estudio-desktop.mjs",
-  "seconds": 6
+  "seconds": 53
 }

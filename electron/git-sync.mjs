@@ -3,7 +3,7 @@
 // isomorphic-git talks HTTP only; tokens come from the OS keychain and never enter files or results.
 
 import nodeFs from "node:fs";
-import { lstat, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readlink, rename, unlink, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import git from "isomorphic-git";
@@ -104,11 +104,12 @@ function safeRemote(value) {
 }
 
 export class GitSync {
-  constructor({ root, appData, service = null, tokenStore, http = httpAdapter, fs = null, now = () => new Date() }) {
+  constructor({ root, appData, service = null, store = null, tokenStore, http = httpAdapter, fs = null, now = () => new Date() }) {
     if (!root || !appData || !tokenStore) throw new Error("Git sync needs a vault, app data and a token store.");
     this.root = root;
     this.appData = appData;
     this.service = service;
+    this.store = store;
     this.tokens = tokenStore;
     this.http = http;
     this.fs = fs;
@@ -307,9 +308,49 @@ export class GitSync {
     await git.writeRef({ fs: this.fs ?? nodeFs, dir: this.root, ref: `refs/remotes/origin/${branch}`, value: oid, force: true });
   }
 
+  #withWrites(work) {
+    const save = () => this.store ? this.store.withWrites(work) : work();
+    return this.service ? this.service.withMutations(() => this.service.withWrites(save)) : save();
+  }
+
+  async #assertUnchanged(paths, tree) {
+    const conflicts = [];
+    for (const filepath of paths) {
+      const expected = tree.get(filepath);
+      const file = path.join(this.root, ...filepath.split("/"));
+      let item;
+      try { item = await lstat(file); }
+      catch (error) { if (!["ENOENT", "ENOTDIR"].includes(error.code)) throw error; }
+      let unchanged = !item && !expected;
+      if (item && expected) {
+        const mode = item.isSymbolicLink() ? 0o120000 : item.isFile() ? (item.mode & 0o111 ? 0o100755 : 0o100644) : 0;
+        if (mode === expected.mode) {
+          const bytes = item.isSymbolicLink() ? Buffer.from(await readlink(file)) : await readFile(file);
+          unchanged = bytes.equals(await this.#readBlob(expected.oid));
+        }
+      }
+      if (!unchanged) conflicts.push({ path: filepath, reason: "changed locally during sync" });
+    }
+    if (conflicts.length) {
+      const error = syncError("SYNC_CONFLICT", "Files changed during sync. Local edits were kept; sync again to merge them.");
+      error.conflicts = conflicts;
+      throw error;
+    }
+  }
+
+  // A fast-forward writes only the paths the remote changed. Forcing the whole tree would discard a note saved
+  // since the local commit, and would swap this machine's locks for the ones another machine committed.
   async #fastForward(branch, oid) {
+    return this.#withWrites(() => this.#applyFastForward(branch, oid));
+  }
+
+  async #applyFastForward(branch, oid) {
+    const from = await this.#tree(await this.#head()), to = await this.#tree(oid);
+    const paths = [...new Set([...from.keys(), ...to.keys()])];
+    const filepaths = paths.filter(filepath => !machineLocal.test(filepath) && (from.get(filepath)?.oid !== to.get(filepath)?.oid || from.get(filepath)?.mode !== to.get(filepath)?.mode));
+    await this.#assertUnchanged(filepaths, from);
     await this.#writeRemoteRefs(branch, oid);
-    await git.checkout({ fs: this.fs ?? nodeFs, dir: this.root, ref: branch, force: true });
+    await git.checkout({ fs: this.fs ?? nodeFs, dir: this.root, ref: branch, force: true, filepaths });
   }
 
   async #tree(oid) {
@@ -347,6 +388,8 @@ export class GitSync {
     const deletes = new Set();
     const conflicts = [];
     const journals = [];
+    // Paths where this machine's side stands: the remote commit alone does not describe the result.
+    let kept = 0;
     const paths = new Set([...base.keys(), ...local.keys(), ...remote.keys()]);
     for (const filepath of paths) {
       if (machineLocal.test(filepath)) continue;
@@ -357,17 +400,18 @@ export class GitSync {
       if (same(l, r)) continue;
       if (!l) {
         if (!b) { writes.set(filepath, await this.#readBlob(r.oid)); continue; }
-        if (same(b, r)) { continue; }
+        if (same(b, r)) { kept += 1; continue; }
         conflicts.push({ path: filepath, reason: "deleted locally, changed remotely" });
         continue;
       }
       if (!r) {
-        if (!b || same(b, l)) { deletes.add(filepath); continue; }
+        if (!b) { kept += 1; continue; }
+        if (same(b, l)) { deletes.add(filepath); continue; }
         conflicts.push({ path: filepath, reason: "changed locally, deleted remotely" });
         continue;
       }
       if (same(b, l)) { writes.set(filepath, await this.#readBlob(r.oid)); continue; }
-      if (same(b, r)) continue;
+      if (same(b, r)) { kept += 1; continue; }
       if (filepath === settingsPath) {
         let localText = null;
         try { localText = await readFile(path.join(this.root, ...filepath.split("/")), "utf8"); } catch { localText = null; }
@@ -388,7 +432,8 @@ export class GitSync {
       }
       conflicts.push({ path: filepath, reason: "changed on both sides" });
     }
-    if (conflicts.length) return { conflicts, writes: new Map(), deletes: new Set(), journals: [], merged: false };
+    if (conflicts.length) return { conflicts, writes: new Map(), deletes: new Set(), journals: [], kept: 0, merged: false };
+    await this.#assertUnchanged([...deletes, ...writes.keys()], local);
     for (const filepath of deletes) {
       await unlink(path.join(this.root, ...filepath.split("/"))).catch(error => { if (error.code !== "ENOENT") throw error; });
       await git.remove({ fs: this.fs ?? nodeFs, dir: this.root, filepath });
@@ -399,16 +444,20 @@ export class GitSync {
       await writeFile(target, content);
       await git.add({ fs: this.fs ?? nodeFs, dir: this.root, filepath });
     }
-    return { conflicts: [], writes, deletes, journals, merged: true };
+    return { conflicts: [], writes, deletes, journals, kept, merged: true };
   }
 
   async #mergeCommit(branch, localOid, remoteOid) {
+    return this.#withWrites(() => this.#applyMerge(branch, localOid, remoteOid));
+  }
+
+  async #applyMerge(branch, localOid, remoteOid) {
     const merged = await this.#merge(localOid, remoteOid);
     if (merged.conflicts.length) {
       return { state: "conflict", conflicts: merged.conflicts, pulled: 0, journals: [], pushed: false };
     }
-    if (!merged.writes.size && !merged.deletes.size) {
-      await this.#fastForward(branch, remoteOid);
+    if (!merged.writes.size && !merged.deletes.size && !merged.kept) {
+      await this.#applyFastForward(branch, remoteOid);
       return { state: "ok", conflicts: [], pulled: 0, journals: [], pushed: false };
     }
     const author = await this.#author();
@@ -500,7 +549,8 @@ export class GitSync {
     const key = this.id;
     if (running.has(key)) throw syncError("SYNC_BUSY", "A sync is already running for this vault.");
     const job = this.#run().catch(async error => {
-      await this.#recordFailure(error);
+      const last = await this.#recordFailure(error);
+      if (error.code === "SYNC_CONFLICT") return { ...last, journals: [], last };
       throw error;
     }).finally(() => running.delete(key));
     running.set(key, job);
@@ -515,7 +565,7 @@ export class GitSync {
     if (!info.configured) throw syncError("SYNC_REMOTE_UNSUPPORTED", "The repository remote is not HTTPS. Set an HTTPS remote in Sync settings.");
     if (!info.branch) throw syncError("SYNC_NO_BRANCH", "Check out a branch before syncing.");
     let branch = info.branch;
-    await this.#commitLocal();
+    await this.#withWrites(() => this.#commitLocal());
     const local = await this.#head();
     let result;
     let needsPush = false;
@@ -577,15 +627,17 @@ export class GitSync {
 
   async #recordFailure(error) {
     if (!await this.#repo()) return;
-    await this.#saveState({
-      state: "error",
+    const last = {
+      state: error?.code === "SYNC_CONFLICT" ? "conflict" : "error",
       at: this.now().toISOString(),
       message: error?.message ?? "Sync failed.",
-      conflicts: [],
+      conflicts: error?.conflicts ?? [],
       pulled: 0,
       journals: 0,
       pushed: false,
-    }).catch(() => {});
+    };
+    await this.#saveState(last).catch(() => {});
+    return last;
   }
 }
 

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
-  asCard, cardsPerNote, fallbackQuestion, freshImports, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
+  asCard, cardsPerNote, fallbackQuestion, freshImports, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
   type CardDraft, type ReviewSession,
 } from "../flashcards";
 import type { SrsGrade } from "../glass/srs-model";
@@ -33,8 +33,8 @@ export default function Flashcards({ id, content, panel, close }: {
   close(): void;
 }) {
   const [store] = useState<ReadingStore | undefined>(() => window.desktop?.readingStore ? host.readingStore : undefined);
-  const [entries, setEntries] = useState<ReadingEntry[] | null>(null);
-  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
+  const [entries, setEntries] = useState<ReadingEntry[] | null>(() => store ? null : []);
+  const [loading, setLoading] = useState(!!store), [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
@@ -54,13 +54,18 @@ export default function Flashcards({ id, content, panel, close }: {
     ? (session.queue[0]?.note ?? "")
     : session.queue[0] ? [session.queue[0].document, ...(session.queue[0].anchor?.headings ?? [])].join(" › ") : "";
 
-  useEffect(() => {
-    let current = true;
+  const [prevPanel, setPrevPanel] = useState(panel);
+  if (prevPanel !== panel) {
+    setPrevPanel(panel);
     setSession(null);
     setQuick(false);
     setDrafts(null);
     setError("");
-    if (!store) { setEntries([]); setLoading(false); return; }
+  }
+
+  useEffect(() => {
+    let current = true;
+    if (!store) return;
     void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
@@ -87,7 +92,16 @@ export default function Flashcards({ id, content, panel, close }: {
     return () => { current = false; };
   }, [id, panel, store]);
 
-  useEffect(() => { region.current?.focus(); }, []);
+  // The panel takes focus on open and gives it back to its opener on close.
+  useLayoutEffect(() => {
+    const element = region.current, opener = document.activeElement;
+    element?.focus();
+    return () => {
+      const now = document.activeElement;
+      if (now && now !== document.body && !element?.contains(now)) return;
+      if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => { if (!busy) action.current?.focus(); }, [busy, card?.id, session?.revealed]);
   useEffect(() => { shown.current = performance.now(); }, [card?.id, session?.rated]);
@@ -184,7 +198,18 @@ export default function Flashcards({ id, content, panel, close }: {
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
   const title = session ? t("考考我") : t("学习卡片");
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
-    onKeyDown={event => { if (event.key === "Escape" && !locked.current) { event.stopPropagation(); close(); } }}>
+    onKeyDown={event => {
+      if (event.key === "Escape" && !locked.current) {
+        event.stopPropagation();
+        close();
+      } else if (card && session?.revealed && !locked.current && /^[1-4]$/.test(event.key)
+        && !event.defaultPrevented && !event.repeat && !event.nativeEvent.isComposing
+        && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        void run(() => rate(grades[Number(event.key) - 1]));
+      }
+    }}>
     <header><h2>{title}</h2><button type="button" disabled={busy} aria-label={t("关闭{{title}}", { title })} onClick={close}><X size={16} /></button></header>
     <div className="flashcards" aria-busy={loading || busy}>
       {loading && <p role="status">{t("正在读取卡片…")}</p>}
@@ -195,11 +220,11 @@ export default function Flashcards({ id, content, panel, close }: {
         {card ? <>
           <article className="recall-card" aria-live="polite">
             <small>{cardSource}</small>
-            <p>{card.front}</p>
-            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{card.back}</p></div>}
+            <p>{plainHighlights(card.front)}</p>
+            {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{plainHighlights(card.back)}</p></div>}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
-            {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy}
+            {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy} aria-keyshortcuts={String(index + 1)}
               onClick={() => void run(() => rate(grade))}>{index + 1} · {labels[grade]}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
@@ -233,8 +258,8 @@ export default function Flashcards({ id, content, panel, close }: {
       </form> : !loading && entries && <>
         <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}</p>
         {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
-          items={cards.map(item => ({ id: item.id, question: item.front, answer: item.back }))} />
-          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{item.front}</summary><p>{item.back}</p></details></li>)}</ul>)}
+          items={cards.map(item => ({ id: item.id, question: plainHighlights(item.front), answer: plainHighlights(item.back) }))} />
+          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{plainHighlights(item.front)}</summary><p>{plainHighlights(item.back)}</p></details></li>)}</ul>)}
         {manualCards >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         {mimicOpen && <form className="mimic-exam-form" onSubmit={event => { event.preventDefault(); buildMimicExam(); }}>
           <label>{t("Paste past exam questions")}

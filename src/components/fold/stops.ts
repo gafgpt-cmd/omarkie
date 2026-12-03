@@ -5,7 +5,13 @@ export const STOPS = ["full", "brief", "key", "takeaway", "topic"] as const;
 export type Stop = typeof STOPS[number];
 export type FoldStop = Stop | "estudio";
 // Where Fold view opens: a source line, optionally at a viewport y with that line focused (the return from the editor).
-export interface FoldStart { line: number; y?: number; focus?: boolean; estudioCase?: EstudioCaseResume }
+export interface FoldStart {
+  line: number;
+  y?: number;
+  focus?: boolean;
+  estudioCase?: EstudioCaseResume;
+  audio?: { src: string; time: number };
+}
 
 // The nearest stop for a value between stops, never a `merged` stop (one that shows the same as the stop before it).
 export function snapStop(value: number, merged: number) {

@@ -69,24 +69,38 @@ export function labelBox(pin, dx, dy) {
 // G18 labels and reading order: shared by the export builder and the export dialog,
 // so the cheatsheet order on screen is the order written to disk.
 import { stickerName } from "./glass-art.mjs";
+import { cardTitle } from "./glass-cards.mjs";
+import { sheetTitle } from "./glass-clips.mjs";
+
+const identity = text => text;
 
 export const kindOf = magnet => magnet?.fields?.kind ?? magnet?.kind ?? "";
 
-const label = (kind, fields) => {
-  if (kind === "sticky") return String(fields.text ?? "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || "Sticky note";
-  if (kind === "comment") return "Comment";
+const itemName = value => typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, 80).toWellFormed() : "";
+
+const label = (kind, fields, translate) => {
+  const t = translate ?? identity;
+  if (kind === "sticky") return String(fields.text ?? "").split(/\r?\n/).find(line => line.trim())?.trim().slice(0, 60) || t("Sticky note");
+  if (kind === "comment") return t("Comment");
   if (kind === "card") {
-    const title = String(fields.title ?? "").trim();
-    if (title) return title.slice(0, 60);
-    return fields.card === "menu" ? "Menu card" : fields.card === "ai" ? "AI card" : "Card";
+    const title = itemName(fields.title) || itemName(fields.question) || itemName(fields.choices?.[0]?.label)
+      || itemName(fields.flow?.question) || itemName(fields.formula);
+    if (title) return title;
+    if (fields.card === "static" && itemName(fields.link)) return itemName(cardTitle(fields));
+    return t(fields.card === "prompt" ? "Review prompt" : fields.card === "menu" ? "Menu card" : fields.card === "ai" ? "AI card" : "Card");
   }
-  if (kind === "image") return String(fields.name ?? "").trim() || "Picture";
-  if (kind === "ink") return "Ink";
-  if (kind === "sticker") return stickerName(fields.sticker);
-  if (kind === "arrow") return "Arrow";
-  return kind ? `${kind} magnet` : "Magnet";
+  if (kind === "image") return String(fields.name ?? "").trim() || t("Picture");
+  if (kind === "ink") return t("Ink");
+  if (kind === "sticker") return t(stickerName(fields.sticker));
+  if (kind === "arrow") return t("Arrow");
+  if (kind === "label") return itemName(fields.text) || itemName(fields.label) || t("Label");
+  if (kind === "voice") return t("Voice memo");
+  if (kind === "clip") return itemName(fields.title) || (itemName(fields.text) ? itemName(sheetTitle({ text: fields.text })) : t("Clipped page"));
+  if (kind === "extra-page") return itemName(fields.title) || t("Extra page");
+  if (kind === "cutout") return itemName(fields.name) || t("Cutout");
+  return itemName(fields.title) || itemName(fields.label) || (translate || !kind ? t("Magnet") : `${kind} magnet`);
 };
-export const magnetLabel = (kind, fields = {}) => label(kind, fields);
+export const magnetLabel = (kind, fields = {}, translate) => label(kind, fields, translate);
 
 export function sourceQuote(fields = {}) {
   const landmarks = Array.isArray(fields.anchor?.landmarks) ? fields.anchor.landmarks : [];
@@ -119,19 +133,19 @@ export function readingOrder(magnets) {
   }).map(item => item.magnet);
 }
 
-function arrowEndLabel(end, magnets) {
+function arrowEndLabel(end, magnets, translate) {
   if (end?.kind === "magnet") {
     const magnet = magnets.find(item => item.id === end.magnet);
-    if (!magnet) return `magnet ${end.magnet}`;
-    return magnetLabel(kindOf(magnet), magnet.fields);
+    if (!magnet) return translate ? translate("Magnet {{id}}", { id: end.magnet }) : `magnet ${end.magnet}`;
+    return magnetLabel(kindOf(magnet), magnet.fields, translate);
   }
-  if (end?.kind === "element") return sourceQuote({ anchor: end.anchor }).quote || "page element";
-  return "page element";
+  if (end?.kind === "element") return sourceQuote({ anchor: end.anchor }).quote || (translate ? translate("Page element") : "page element");
+  return translate ? translate("Page element") : "page element";
 }
 
-export function arrowConnections(magnets) {
+export function arrowConnections(magnets, translate) {
   return magnets.filter(magnet => kindOf(magnet) === "arrow").map(magnet => ({
-    magnet, from: arrowEndLabel(magnet.fields.from, magnets), to: arrowEndLabel(magnet.fields.to, magnets),
+    magnet, from: arrowEndLabel(magnet.fields.from, magnets, translate), to: arrowEndLabel(magnet.fields.to, magnets, translate),
     label: String(magnet.fields.label ?? "").trim(),
   }));
 }

@@ -29,7 +29,7 @@ export interface NumberToken {
 export interface PayloadTokens {
   negation: { raw: string; kind: "negation" | "exception" | "contraindication" }[];
   restriction: { raw: string; kind: "exclusivity" | "universality" }[];
-  condition: { raw: string; kind: "conditional" | "negative_conditional" }[];
+  condition: { raw: string; kind: "conditional" | "negative_conditional" | "temporal_before" | "temporal_after"; question?: boolean }[];
   uncertainty: { raw: string; tier: "low" | "mid" | "high" | "certainty" }[];
   number: NumberToken[];
   scope: { raw: string; canonical: string; kind: "population" | "party" | "jurisdiction" | "version" }[];

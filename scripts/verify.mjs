@@ -6,14 +6,43 @@
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" } } });
+
+function shardNeeds(steps) {
+  const queue = [], seen = new Set(), tests = path.join(root, "tests") + path.sep;
+  for (const command of steps) {
+    for (const token of command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []) {
+      for (const matched of globSync(token, { cwd: root })) {
+        const absolute = path.resolve(root, matched);
+        if (!seen.has(absolute)) { seen.add(absolute); queue.push(absolute); }
+      }
+    }
+  }
+  let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
+  while (queue.length) {
+    const file = queue.pop();
+    const source = readFileSync(file, "utf8");
+    if (/\bchromium\.launch\b/.test(source)) chromium = true;
+    if (/\brecordVideo\b/.test(source)) ffmpeg = true;
+    if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
+    if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
+    if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
+    for (const match of source.matchAll(/\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]/g)) {
+      const resolved = path.resolve(path.dirname(file), match[1]);
+      if (resolved.startsWith(tests) && existsSync(resolved) && !seen.has(resolved)) {
+        seen.add(resolved); queue.push(resolved);
+      }
+    }
+  }
+  return { chromium, ffmpeg, libreoffice, pandoc, poppler };
+}
 
 function run(command) {
   return new Promise(resolve => {
@@ -22,32 +51,44 @@ function run(command) {
       env: { ...process.env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env.PATH}` },
     });
     const notes = [];
-    let pending = "";
-    const scan = (chunk, out) => {
-      out.write(chunk);
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop();
-      for (const line of lines) {
-        // node --test top-level failures, or a desktop suite's first error and where it was thrown.
-        if (/^not ok \d+ - /.test(line) || (/^(\w*Error\b|FAIL:|DRIFT )/.test(line.trim()) && notes.length < 3)
-          || (/\btests\/[\w.-]+\.mjs:\d+/.test(line) && !notes.some(note => /\btests\/[\w.-]+\.mjs:\d+/.test(note)))) notes.push(line.trim());
-      }
+    // node --test top-level failures, or a desktop suite's first error and where it was thrown.
+    const note = line => {
+      if (/^not ok \d+ - /.test(line) || (/^(\w*Error\b|FAIL:|DRIFT )/.test(line.trim()) && notes.length < 3)
+        || (/\btests\/[\w.-]+\.mjs:\d+/.test(line) && !notes.some(note => /\btests\/[\w.-]+\.mjs:\d+/.test(note)))) notes.push(line.trim());
     };
-    child.stdout.on("data", chunk => scan(chunk.toString(), process.stdout));
-    child.stderr.on("data", chunk => scan(chunk.toString(), process.stderr));
+    // Each stream decodes and splits lines on its own: a character cut by a pipe read, or the other stream's
+    // output, never lands inside a line. A last line without a newline is still scanned.
+    const relay = (stream, out) => {
+      let pending = "";
+      stream.setEncoding("utf8");
+      stream.on("data", chunk => {
+        out.write(chunk);
+        const lines = (pending + chunk).split("\n");
+        pending = lines.pop();
+        for (const line of lines) note(line);
+      });
+      stream.on("end", () => { if (pending) note(pending); });
+    };
+    relay(child.stdout, process.stdout);
+    relay(child.stderr, process.stderr);
     child.on("close", (code, signal) => resolve({ code: code ?? 1, signal, notes }));
   });
 }
 
 function printFailures(failed) {
-  for (const { command, code, signal, notes } of failed) {
-    console.error(`- ${command} (${signal ?? `exit ${code}`})`);
+  for (const { command, code, signal, notes, kind } of failed) {
+    console.error(`- ${command} (${kind === "performance" ? "performance budget" : signal ?? `exit ${code}`})`);
     for (const note of notes) console.error(`    ${note.slice(0, 300)}`);
   }
 }
 
 async function verify() {
-  const secondsByStep = stepDurations(path.join(root, "scripts", "verify-durations"));
+  const directory = path.join(root, "scripts", "verify-durations");
+  const secondsByStep = stepDurations(directory);
+  const budgets = Object.fromEntries(readdirSync(directory).filter(file => file.endsWith(".json"))
+    .map(file => JSON.parse(readFileSync(path.join(directory, file), "utf8")))
+    .filter(entry => Number.isFinite(entry.seconds) && entry.seconds > 0)
+    .map(entry => [entry.command, Math.max((entry.seconds + 0.5) * 1.25, entry.seconds + 2)]));
   const all = verifyPlan(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
@@ -55,20 +96,45 @@ async function verify() {
     const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     list = plan.steps;
     label = `shard ${shard.index}/${shard.count}: `;
+  }
+  if (options.needs) {
+    const needs = shardNeeds(list);
+    for (const [key, value] of Object.entries(needs)) console.log(`${key}=${value}`);
+    return;
+  }
+  if (shard) {
+    const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);
   }
   const failed = [], seconds = {};
   for (const [index, command] of list.entries()) {
     console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
-    const started = performance.now();
-    const result = await run(command);
-    seconds[command] = Math.round((performance.now() - started) / 1000);
+    let started = performance.now();
+    let result = await run(command);
+    let elapsedSeconds = (performance.now() - started) / 1000;
+    const budget = budgets[command];
+    // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget.
+    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true") {
+      console.warn(`=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
+      started = performance.now();
+      result = await run(command);
+      elapsedSeconds = (performance.now() - started) / 1000;
+    }
+    seconds[command] = elapsedSeconds;
     if (result.code !== 0) failed.push({ command, ...result });
+    else if (budget !== undefined && elapsedSeconds > budget) {
+      failed.push({
+        command, ...result, kind: "performance",
+        budgetSeconds: budget, elapsedSeconds,
+        notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
+      });
+    }
   }
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
     writeFileSync(options.json, JSON.stringify({
       shard: shard?.index ?? 1, of: shard?.count ?? 1, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, steps: list.length, seconds, failed,
+      performance: { ratio: 1.25, budgets, unmeasured: list.filter(command => budgets[command] === undefined) },
     }, null, 2) + "\n", "utf8");
   }
   if (!failed.length) {

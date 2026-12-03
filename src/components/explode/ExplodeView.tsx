@@ -212,7 +212,8 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   onPullExcerpt?(quote: string, line?: number): void; onOpenBoard?(layout: ExplodeLayout, focusId?: string): void; onAskPiece?(text: string, line: number): void; onClose(line?: number): void;
 }) {
   const flow = useReactFlow<ExplodeNode>();
-  const shell = useRef<HTMLDivElement>(null), html = useRef(new Map<string, string>());
+  const shell = useRef<HTMLDivElement>(null);
+  const [html] = useState(() => new Map<string, string>());
   const [sizes, setSizes] = useState<ReadonlyMap<string, Size>>(() => new Map());
   const [side, setSide] = useState<SideMode>(readSide);
   const dial = useRef<HTMLButtonElement>(null);
@@ -228,7 +229,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
   });
   const [peeking, setPeeking] = useState<PeekState | null>(null);
   const didPeek = useRef(false);
-  const focus = history.stack[history.index] ?? { level: "note" };
+  const focus = useMemo<Focus>(() => history.stack[history.index] ?? { level: "note" }, [history]);
   const setFocus = useCallback((next: Focus | ((old: Focus) => Focus)) => {
     setHistory(current => {
       const old = current.stack[current.index] ?? { level: "note" };
@@ -237,8 +238,9 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     });
   }, []);
   const measured = layout.parts.every(part => sizes.has(part.id)) && layout.artefacts.every(artefact => sizes.has(artefact.id));
-  const [rest, setRest] = useState<Viewport>();
-  const nodes = useMemo(() => nodesOf(layout, focus, peeking, links, documentId, html.current, sizes), [layout, focus, peeking, links, documentId, sizes]);
+  const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
+  const rest = useMemo(() => view ? frameFocus(layout, cameraFocus, view).viewport : undefined, [layout, cameraFocus, view]);
+  const nodes = useMemo(() => nodesOf(layout, focus, peeking, links, documentId, html, sizes), [layout, focus, peeking, links, documentId, html, sizes]);
   const edges = useMemo(() => edgesOf(layout, links, rest, view, focus, peeking), [layout, links, rest, view, focus, peeking]);
   const liveTethers = useMemo(() => edges.filter(edge => edge.className?.includes("explode-tether-live")).length, [edges]);
   const flyTo = useCallback((id: string) => setFocus({ level: "element", id }), [setFocus]);
@@ -287,21 +289,24 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
 
   useEffect(() => {
     const { history: nextHistory, peeking: nextPeeking } = reconcileExplode(layout, history, peeking);
-    if (nextPeeking !== peeking) setPeeking(nextPeeking);
-    if (nextHistory !== history) setHistory(current => reconcileExplode(layout, current, null).history);
+    if (nextPeeking === peeking && nextHistory === history) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (nextPeeking !== peeking) setPeeking(nextPeeking);
+      if (nextHistory !== history) setHistory(current => reconcileExplode(layout, current, null).history);
+    });
+    return () => { cancelled = true; };
   }, [layout, history, peeking]);
 
   // Every change of focus, peek, size or layout lands the camera on its one resting frame.
-  const cameraFocus: Focus = useMemo(() => peeking ? { level: "element", id: peeking.to } : focus, [peeking, focus]);
   const first = useRef(true);
   useEffect(() => {
-    if (!view) return;
-    const { viewport } = frameFocus(layout, cameraFocus, view);
-    setRest(viewport);
+    if (!rest) return;
     const instant = first.current || !measured || reduced();
     if (measured) first.current = false;
-    void flow.setViewport(viewport, instant ? undefined : { duration: flight });
-  }, [flow, layout, cameraFocus, view, measured]);
+    void flow.setViewport(rest, instant ? undefined : { duration: flight });
+  }, [flow, rest, measured]);
 
   const onNodesChange = useCallback((changeset: NodeChangeset<ExplodeNode>) => {
     const next: [string, Size][] = [];
@@ -309,7 +314,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     if (next.length) setSizes(old => next.every(([id, size]) => Math.abs((old.get(id)?.h ?? -9) - size.h) < 1) ? old : new Map([...old, ...next]));
   }, []);
 
-  const move = useCallback((make: (focus: Focus) => Focus) => setFocus(old => make(old)), []);
+  const move = useCallback((make: (focus: Focus) => Focus) => setFocus(old => make(old)), [setFocus]);
   const lineOf = (target: Focus) => target.id ? layout.parts.find(part => part.id === target.id)?.line ?? layout.artefacts.find(item => item.id === target.id)?.line
     : layout.sections[target.section ?? -1]?.line;
   const close = () => onClose(lineOf(focus));

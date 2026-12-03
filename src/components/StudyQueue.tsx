@@ -44,7 +44,7 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
   return <>
     <button type="button" className="study-due" data-srs-open data-srs-count={count} data-srs-total={total} data-due-ready={count > 0 || undefined}
       title={t("Spaced repetition: due cards in this vault")} onClick={() => setOpen(true)}>
-      {t("Review")} <strong>{count}</strong> {t("due")}{total ? <small> / {total}</small> : null}
+      {t("Review")} <strong>{count}</strong> {t("due", { count })}{total ? <small> / {total}</small> : null}
     </button>
     {open && <SrsPanel openSource={openSource} close={() => { setOpen(false); void refresh(); }} />}
   </>;

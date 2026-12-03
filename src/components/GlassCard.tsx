@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, BookMarked, Calculator, Check, ChevronDown, CircleHelp, ExternalLink, FoldVertical, GitBranch, ListChecks, Sparkles, Trash2 } from "lucide-react";
 import { findIdentifiers } from "../../shared/bubble-context.mjs";
-import { foldLineIsEvidence, type CardKind } from "../../shared/glass-cards.mjs";
+import { cardTitle, foldLineIsEvidence, type CardKind } from "../../shared/glass-cards.mjs";
 import { anchorOf, nearestBlock } from "../glass/glass-model";
 import { captureAnchor, type GlassBlock } from "../glass/anchor-map";
 import { newCardId, cardBlock, type GlassCard } from "../glass/card-model";
-import { assertCalcDefinition, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
+import { assertCalcDefinition, CalcError, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
 import { flowOutline, parseFlowOutline } from "../../shared/flow-model.mjs";
 import srsLimits from "../../shared/srs-card-limits.json";
 import { CalcCardBody, FlowCardBody, type CalcValues } from "./GlassLiveCard";
@@ -45,22 +45,34 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
 }) {
   // Inputs stay in the session, not the journal; folding the card must not wipe what was typed.
   const [calcValues, setCalcValues] = useState<CalcValues>({});
+  // A card made without a title is named the way a reload names it (an AI card by its question).
+  const title = cardTitle(card);
+  // Opening a card clears the page element selection, as a comment bubble does, so its pill never covers the card.
+  const toggle = () => {
+    if (card.folded) window.dispatchEvent(new CustomEvent("omarkie:element-dismiss"));
+    onToggle();
+  };
   return <div className="glass-card" data-card={card.id} data-card-kind={card.card} data-card-layer="ai-cards" data-glass-layer="cards"
-    data-folded={card.folded || undefined} style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
-    tabIndex={0} aria-label={t("{{kind}} card: {{title}}", { kind: kindLabel(card.card), title: card.title })}
+    data-folded={card.folded || undefined} data-compact={place.width === 24 || undefined} style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
+    tabIndex={0} role="group" aria-label={t("{{kind}} card: {{title}}", { kind: kindLabel(card.card), title })}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement, typing = !!target.closest("input, textarea, select, [contenteditable='true']");
-      if (event.key === "Escape" && !card.folded) { event.preventDefault(); event.stopPropagation(); onToggle(); return; }
-      if (!typing && (event.key === "f" || event.key === "F")) { event.preventDefault(); onToggle(); return; }
+      // Folding removes the body; focus inside it goes back to the pill that opened it.
+      if (event.key === "Escape" && !card.folded) {
+        event.preventDefault(); event.stopPropagation();
+        if (target !== event.currentTarget) event.currentTarget.querySelector<HTMLElement>("[data-card-pill]")?.focus();
+        onToggle(); return;
+      }
+      if (!typing && (event.key === "f" || event.key === "F")) { event.preventDefault(); toggle(); return; }
       if (event.target !== event.currentTarget) return;
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); }
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
       else if (!typing && (event.key === "Delete" || event.key === "Backspace")) { event.preventDefault(); onDelete(); }
     }}>
     <button type="button" className="glass-card-pill" data-card-pill aria-expanded={!card.folded}
-      title={card.title} onClick={onToggle}>
+      title={`${title} · ${kindLabel(card.card)}`} aria-label={`${title} · ${kindLabel(card.card)}`} onClick={toggle}>
       <KindIcon kind={card.card} />
-      <span className="glass-card-title">{card.title}</span>
+      <span className="glass-card-title">{title}</span>
       <small className="glass-card-kind">{kindLabel(card.card)}</small>
       {card.marked && <span className="glass-card-marked" data-card-marked aria-label={t("Marked for exam")}>★</span>}
       {card.proposed && <small className="glass-card-proposal-badge" data-card-proposal-badge>{t("Proposal")}</small>}
@@ -94,19 +106,21 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
     const element = panel.current;
     if (!element) return;
     const fit = () => {
-      element.style.top = "";
-      element.style.maxHeight = "";
-      const rect = element.getBoundingClientRect();
-      const limit = window.innerHeight - 72;
-      if (rect.bottom <= limit) return;
-      const shift = Math.max(8 - rect.top, Math.min(0, limit - rect.bottom));
-      element.style.top = `${shift}px`;
-      element.style.maxHeight = `${Math.max(180, limit - rect.top - shift)}px`;
+      const tray = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect();
+      const limit = Math.min(window.innerHeight - 12, tray ? tray.top - 8 : window.innerHeight - 72);
+      element.style.maxHeight = `${Math.max(48, limit - 8)}px`;
+      const origin = element.parentElement!.getBoundingClientRect().top;
+      const height = element.offsetHeight;
+      element.style.top = `${Math.max(8, Math.min(origin, limit - height)) - origin}px`;
     };
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(element);
-    return () => observer.disconnect();
+    const tray = document.querySelector<HTMLElement>("[data-glass-tray]");
+    if (tray) observer.observe(tray);
+    window.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, true);
+    return () => { observer.disconnect(); window.removeEventListener("resize", fit); window.removeEventListener("scroll", fit, true); };
   }, [card.id, card.card]);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -159,9 +173,12 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
   }
 
   const answer = card.answer.trim();
+  const title = cardTitle(card);
+  const heading = card.card === "fold" && title === cardTitle({ card: "fold", question: card.question })
+    ? kindLabel(card.card) : title;
   return <section className="glass-card-panel" data-card-panel ref={panel}>
     <header className="glass-card-head">
-      <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{card.card === "ai" ? t("AI cue") : card.card === "fold" ? t("Fold line") : card.title}</span>
+      <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{heading}</span>
       <div className="glass-card-actions">
         <button type="button" data-card-mark aria-label={t("Mark for exam")} title={card.marked ? t("Marked for exam") : t("Mark for exam")}
           aria-pressed={card.marked} onClick={() => onMark(!card.marked)}>★</button>
@@ -169,7 +186,7 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
           <ExternalLink size={13} aria-hidden="true" /><span>{t("Open as page")}</span>
         </button>
         {card.card !== "calc" && card.card !== "flow" && card.card !== "fold"
-          && <button type="button" data-card-merge={card.id} aria-label="Merge down into the page" title="Merge down into the page" onClick={onMerge}>
+          && <button type="button" data-card-merge={card.id} aria-label={t("Merge down into the page")} title={t("Merge down into the page")} onClick={onMerge}>
             <ArrowDownToLine size={13} aria-hidden="true" />
           </button>}
         <button type="button" data-card-delete aria-label={t("Move card to trash")} title={t("Move to trash")} onClick={onDelete}>
@@ -261,9 +278,10 @@ function parseCalcInputLines(source: string): CalcInput[] {
   });
 }
 
-// Creation stays explicit: one dialog for the kinds, anchored to the paragraph under the first visible block.
-export function NewCardDialog({ blocks, point, promptBlock, close, create }: {
-  blocks: GlassBlock[]; point: { x: number; y: number }; promptBlock?: GlassBlock;
+// Creation stays explicit: one dialog for the kinds, anchored to the paragraph the reader last clicked,
+// else the one under the first visible block.
+export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
+  blocks: GlassBlock[]; point: { x: number; y: number }; pickedBlock?: GlassBlock;
   close(): void; create(card: GlassCard): void | Promise<boolean>;
 }) {
   const [kind, setKind] = useState<CardKind>("static");
@@ -275,7 +293,7 @@ export function NewCardDialog({ blocks, point, promptBlock, close, create }: {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
-  const anchorBlock = (kind === "prompt" ? promptBlock : undefined) ?? nearestBlock(blocks, point) ?? blocks[0];
+  const anchorBlock = pickedBlock ?? nearestBlock(blocks, point) ?? blocks[0];
   const choices = choiceText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
     const at = line.indexOf("|");
     return at < 0 ? { label: line, body: "" } : { label: line.slice(0, at).trim(), body: line.slice(at + 1).trim() };
@@ -314,7 +332,7 @@ export function NewCardDialog({ blocks, point, promptBlock, close, create }: {
       }
       close();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError(failure instanceof CalcError ? t(failure.key, failure.values) : t(failure instanceof Error ? failure.message : String(failure)));
     } finally {
       pending.current = false;
       setSaving(false);
@@ -354,14 +372,14 @@ export function NewCardDialog({ blocks, point, promptBlock, close, create }: {
         <label>{t("Inputs, one line each: key | label | unit | min | max")}<textarea value={inputsText} rows={4}
           placeholder={"weight | Weight | kg | 0 | 200\ndose | Dose | mg/kg | 0 | 10"}
           onChange={event => setInputsText(event.target.value)} data-card-new-inputs required /></label>
-        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder="Local protocol §4.2 (2026)"
+        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder={t("Local protocol §4.2 (2026)")}
           onChange={event => setCitation(event.target.value)} data-card-new-citation required /></label>
       </>}
       {kind === "flow" && <>
         <label>{t("Flow steps")}<textarea value={flowText} rows={7}
           placeholder={"Question: Is the patient stable?\n- Yes\n  Result: Follow the protocol\n- No\n  Question: Allergic to the drug?\n  - Yes\n    Result: Use the alternative\n  - No\n    Result: Give the loading dose"}
           onChange={event => setFlowText(event.target.value)} data-card-new-flow required /></label>
-        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder="Local guideline (2026)"
+        <label>{t("Citation (protocol, section or source). Required.")}<input value={citation} maxLength={2000} placeholder={t("Local guideline (2026)")}
           onChange={event => setCitation(event.target.value)} data-card-new-citation required /></label>
       </>}
       {error && <p className="glass-card-error" role="alert" data-card-new-error>{error}</p>}

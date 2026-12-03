@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
   useReactFlow,
@@ -41,6 +41,7 @@ const sides: [CanvasSide, Position][] = [["top", Position.Top], ["right", Positi
 const noteFile = /\.(md|markdown|mdown)$/i;
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest("input,textarea,select,[contenteditable='true']");
 const viewportKey = (vault: string, file: string) => `omarkie-canvas-viewport:${vault}:${file}`;
+const fitPadding = { top: 36, right: 24, bottom: 24, left: 24 };
 export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
 const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].every(Number.isFinite);
 
@@ -141,11 +142,12 @@ const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).cl
 
 function Markdown({ text, study }: { text: string; study?: boolean }) {
   const html = useMemo(() => cardHtml(text), [text]);
-  return <div className={`canvas-markdown${study ? " nowheel canvas-study-body" : ""}`} tabIndex={study ? 0 : undefined}
+  return <div className={`canvas-markdown nowheel${study ? " canvas-study-body" : ""}`} tabIndex={0}
     aria-label={study ? t("Estudio") : undefined} role={study ? "region" : undefined}
-    onKeyDown={study ? event => {
-      if (/^(Arrow|Page|Home$|End$)/.test(event.key)) event.stopPropagation();
-    } : undefined} onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
+    onKeyDown={event => {
+      const body = event.currentTarget;
+      if (/^(Arrow|Page|Home$|End$)/.test(event.key) && (study || body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) event.stopPropagation();
+    }} onClick={inert} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>) {
@@ -248,8 +250,28 @@ function studyOpening(parsed: ParsedBoard, study?: StudySnapshot) {
   } catch (error) { return { history, error: errorText(error) }; }
 }
 
+const tabbable = 'input:not([disabled]),textarea:not([disabled]),select:not([disabled]),button:not([disabled]),summary,a[href],[tabindex]';
+// The picker and the board are modal: Tab and Shift+Tab wrap inside them, as in Dialog.tsx.
+function useTabTrap(root: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const keyboard = (event: KeyboardEvent) => {
+      const element = root.current;
+      if (event.key !== "Tab" || !element) return;
+      const controls = [...element.querySelectorAll<HTMLElement>(tabbable)].filter(control => control.tabIndex >= 0 && control.getClientRects().length > 0 && getComputedStyle(control).visibility === "visible");
+      const first = controls[0] ?? element, last = controls.at(-1) ?? element, outside = !element.contains(document.activeElement);
+      if (event.shiftKey && (outside || document.activeElement === first)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && (outside || document.activeElement === last)) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", keyboard, true);
+    return () => document.removeEventListener("keydown", keyboard, true);
+  }, [root]);
+}
+
 function Board({ board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number): void; askTutor?(text: string): void }) {
-  const flow = useReactFlow();
+  const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
+  useTabTrap(backdrop);
+  // Focus starts on the board, so Escape closes it and Tab walks its controls.
+  useLayoutEffect(() => { if (!shell.current?.contains(document.activeElement)) shell.current?.focus({ preventScroll: true }); }, []);
   const [meta, setMeta] = useState({ file: initial.file, name: initial.name, hash: initial.hash });
   const [issues, setIssues] = useState<CanvasIssue[]>(parsed.issues);
   const readOnly = !parsed.editable || issues.some(issue => issue.kind !== "dangling-edge");
@@ -627,8 +649,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     "handle.ariaLabel": t("Connection point"),
   }), []);
 
-  return <div className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown}>
-    <section className="board-shell canvas-shell" data-focus-card={focusTarget}>
+  return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown}>
+    <section ref={shell} className="board-shell canvas-shell" tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
         <div><strong>{meta.name.replace(/\.canvas$/i, "")}</strong><span className="board-hint">{meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
@@ -658,12 +680,12 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
             nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
             defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || !savedViewport}
-            fitViewOptions={{ padding: 0.15, ...(focusTarget ? { nodes: [{ id: focusTarget }], maxZoom: 1, duration: 240 } : {}) }}
+            fitViewOptions={{ padding: fitPadding, maxZoom: 1, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
             onlyRenderVisibleElements={hasStudy}
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
             <Background gap={canvasLimits.grid} />
-            <Controls showInteractive={false} />
+            <Controls showInteractive={false} fitViewOptions={{ padding: fitPadding, maxZoom: 1 }} />
             <MiniMap pannable zoomable />
             <Panel position="top-left" className="canvas-toolbar" aria-label={t("Board tools")}>
               {!readOnly && <>
@@ -696,7 +718,8 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
   const [files, setFiles] = useState<{ file: string; name: string }[] | null>(null);
   const [name, setName] = useState(study ? t("Memory palace") : "");
   const [error, setError] = useState(problem);
-  const [busy, setBusy] = useState(false), pending = useRef(false);
+  const [busy, setBusy] = useState(false), pending = useRef(false), picker = useRef<HTMLElement>(null);
+  useTabTrap(picker);
   useEffect(() => {
     void host.canvas!({ action: "list" }).then(result => setFiles(result.files)).catch(failure => setError(errorText(failure)));
   }, [vault]);
@@ -709,10 +732,10 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
     } catch (failure) { setError(errorText(failure)); }
     finally { pending.current = false; setBusy(false); }
   }
-  const title = study ? t("Memory palace") : t("Canvas boards");
+  const title = study ? t("Memory palace") : t("Canvas board");
   const dismiss = () => { if (!pending.current) close(); };
   return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
-    <section className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>
+    <section ref={picker} className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>
       <header><h2>{title}</h2><button type="button" aria-label={t("Close")} onClick={dismiss} autoFocus={!!study} disabled={busy}>×</button></header>
       {study && <p className="board-hint">{t("Choose a board or create one for this study sheet.")}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
@@ -721,7 +744,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
       {!!files?.length && <ul>{files.map(file => <li key={file.file}><button type="button" disabled={busy} onClick={() => void choose({ action: "read", file: file.file })}>{file.name.replace(/\.canvas$/i, "")}<span>{file.file}</span></button></li>)}</ul>}
       <form onSubmit={event => { event.preventDefault(); void choose({ action: "create", name: name.trim() || t(study ? "Memory palace" : "Untitled board") }); }}>
         <input value={name} onChange={event => setName(event.target.value)} placeholder={t("Untitled board")} aria-label={t("New board name")} autoFocus={!study} disabled={busy} />
-        <button type="submit" className="board-picker-new" disabled={busy}>{t("New board")}</button>
+        <div className="dialog-actions"><button type="submit" className="primary-button" disabled={busy}>{t("New board")}</button></div>
       </form>
     </section>
   </div>;

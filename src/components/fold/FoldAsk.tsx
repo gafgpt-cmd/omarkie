@@ -108,23 +108,23 @@ export function FoldAsk({ answer, shown, note, saved, open }: { answer: FoldLine
       <span className="fold-ask-title"><Sparkles size={14} aria-hidden="true" /><strong>{t("Tutor")}</strong> {t("Why this line?")}</span>
       <span className="fold-ask-label" data-by="local">{t("Local · fold rules, no model")}</span>
     </header>
-    <h4>{t("Why it is here")}</h4>
+    <p className="fold-ask-heading">{t("Why it is here")}</p>
     <p>{reasonText(answer)}</p>
     {answer.kept.map(span => <blockquote key={span.start} className="fold-ask-quote" data-kept=""><q>{span.quote}</q> <Line line={span.line} /></blockquote>)}
-    <h4>{t("What was dropped")}</h4>
+    <p className="fold-ask-heading">{t("What was dropped")}</p>
     {answer.dropped.length ? <ul className="fold-ask-list">
       {answer.dropped.map(span => <li key={span.start}><q>{span.quote}</q> <Line line={span.line} /></li>)}
     </ul> : <p className="fold-ask-muted">{t("Nothing was dropped from this line.")}</p>}
     {answer.droppedMore > 0 && <p className="fold-ask-muted">{t("And {{number}} more passages.", { number: answer.droppedMore })}</p>}
     {answer.absorbed.length > 0 && <>
-      <h4>{t("Lines this one stands for")}</h4>
+      <p className="fold-ask-heading">{t("Lines this one stands for")}</p>
       <ul className="fold-ask-list">
         {answer.absorbed.map(entry => <li key={entry.elementId}>{entry.quote && <q>{entry.quote}</q>}{entry.more && <span className="fold-ask-muted" aria-hidden="true"> …</span>} <Line line={entry.line} /></li>)}
       </ul>
       {answer.absorbedMore > 0 && <p className="fold-ask-muted">{t("And {{number}} more lines.", { number: answer.absorbedMore })}</p>}
     </>}
     {answer.lostText && <>
-      <h4>{t("Meaning dropped at {{level}}", { level: stopLabel(answer.stop) })}</h4>
+      <p className="fold-ask-heading">{t("Meaning dropped at {{level}}", { level: stopLabel(answer.stop) })}</p>
       {lost === null ? <p className="fold-ask-muted fold-ask-wait" role="status">{t("Checking negations, conditions and numbers…")}</p>
         : lost === "failed" ? <p className="fold-ask-muted">{t("The meaning check could not run.")}</p>
         : !lost.length ? <p className="fold-ask-muted">{t("Nothing the checker tracks was dropped.")}</p>

@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Trash2 } from "lucide-react";
 import { glassAsset } from "../glass/glass-assets";
@@ -37,8 +38,8 @@ export default function GlassCompareCard({ compare, place, note, images, onChang
     <div className="glass-compare-head">
       <strong>{left?.name ?? "Missing"} / {right?.name ?? "Missing"}</strong>
       <div className="glass-compare-actions">
-        <button type="button" data-compare-swap aria-label="Swap sides" title="Swap sides" onClick={onSwap}><ArrowLeftRight size={12} /></button>
-        <button type="button" data-compare-delete aria-label="Delete compare" title="Delete compare" onClick={onDelete}><Trash2 size={12} /></button>
+        <button type="button" data-compare-swap aria-label={t("Swap sides")} title={t("Swap sides")} onClick={onSwap}><ArrowLeftRight size={12} /></button>
+        <button type="button" data-compare-delete aria-label={t("Delete compare")} title={t("Delete compare")} onClick={onDelete}><Trash2 size={12} /></button>
       </div>
     </div>
     <CompareSlider left={leftUrl} right={rightUrl} leftAlt={left?.name ?? "Before image"} rightAlt={right?.name ?? "After image"}

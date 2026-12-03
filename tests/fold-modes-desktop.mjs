@@ -235,6 +235,8 @@ try {
   await expect.poll(() => page.evaluate(() => CSS.highlights.has("fold-hit"))).toBe(false);
 
   // Corte blocks Shift+click range picks; Cómo creció disables Marks/Hits and /.
+  await stop(page, "3", "key");
+  await settle(page);
   await page.keyboard.press("c");
   await expect(page.locator(".fold-view")).toHaveAttribute("data-cut", "true");
   await unit(page, 1).click({ modifiers: ["Shift"] });
@@ -242,11 +244,12 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.locator(".fold-view")).not.toHaveAttribute("data-cut", "true");
   await page.keyboard.press("t");
+  await expect(page.locator(".fold-growth-back")).toBeVisible();
   await expect(marks).toBeDisabled();
   await expect(hits).toBeDisabled();
   await page.keyboard.press("/");
   await expect(hits).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("Escape");
+  await page.locator(".fold-growth").press("Escape");
   await expect(hits).toBeEnabled();
 
   // At Key stop, searching a word Key drops on unmarked passages then expanding to Full refreshes CSS highlights.

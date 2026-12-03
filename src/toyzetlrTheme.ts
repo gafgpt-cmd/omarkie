@@ -13,6 +13,6 @@ const extra = (accent: string, tint: string) => (scope: string) =>
   + `${scope} .rich-document mark{background:color-mix(in srgb,${accent} 22%,transparent);color:inherit;border-radius:2px}`
   + `${scope} .rich-document input[type=checkbox]{accent-color:${accent}}${scope} .rich-document hr{height:1px;background:var(--border);border:0}`
   + `${scope} .file-row.selected{box-shadow:inset 2px 0 ${accent}}`;
-const light: Look = { ...shared, id: "toyzetlr", name: "Toyzetlr", description: t("学术写作：Literata · 绿色点缀"), dark: false, paper: "#fbfaf6", sidebar: "#f2f0e9", ink: "#26292b", muted: "#6b706d", border: "#e3e0d6", accent: "#18885f", code: "#f1efe8", quote: "#d8d4c8", selection: "#cdeedd", heading: "#1c3a31", extra: extra("#18885f", "#eef6f1") };
+const light: Look = { ...shared, id: "toyzetlr", name: "Toyzetlr", description: t("学术写作：Literata · 绿色点缀"), dark: false, paper: "#fbfaf6", sidebar: "#f2f0e9", ink: "#26292b", muted: "#696e6b", border: "#e3e0d6", accent: "#137950", code: "#f1efe8", quote: "#d8d4c8", selection: "#cdeedd", heading: "#1c3a31", extra: extra("#137950", "#eef6f1") };
 const night: Look = { ...shared, id: "toyzetlr-night", name: "Toyzetlr Night", description: t("学术写作 · 夜间"), dark: true, paper: "#1c2023", sidebar: "#16191c", ink: "#d7dcd8", muted: "#8e9792", border: "#2e3438", accent: "#45cf9a", code: "#252a2e", quote: "#34403b", selection: "#2c5244", heading: "#e9f0eb", extra: extra("#45cf9a", "#22302b") };
 export const toyzetlrThemes = [readingTheme(light), readingTheme(night)];

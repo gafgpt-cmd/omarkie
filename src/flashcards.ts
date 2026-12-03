@@ -17,6 +17,8 @@ export const deckRatings: Record<ReviewGrade, RecallRating> = { again: 0, hard: 
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ");
 const anchorKey = (anchor: ReadingTarget) => JSON.stringify([anchor.headings, normalize(anchor.quote)]);
+/** Card text as shown: `==highlight==` marks read as plain text. The stored card keeps them. */
+export const plainHighlights = (text: string) => text.replace(/==(?!\s)([^=\n]+?)(?<!\s)==/g, "$1");
 
 export function sourceDraft(target: ReadingTarget, placeholder: string, fallback: string): Pick<CardDraft, "front" | "back" | "anchor"> {
   const back = target.quote.trim();

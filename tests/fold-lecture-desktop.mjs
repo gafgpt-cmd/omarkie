@@ -150,6 +150,29 @@ async function capture(page, name) {
 }
 const lecturePlayer = (page, t) => fold(page, t).getByRole("button", { name: t("Play lecture") })
   .or(fold(page, t).getByRole("button", { name: t("Pause lecture") }));
+async function stableLectureStops(page, t) {
+  const slider = page.getByRole("slider", { name: t("Fold level"), exact: true });
+  const visibleStops = slider.locator(".fold-stop:not([data-merged])");
+  const centres = () => visibleStops.evaluateAll(stops => stops.map(stop => {
+    const box = stop.getBoundingClientRect();
+    return box.left + box.width / 2;
+  }));
+  await slider.press("Home");
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
+  await settle(page);
+  const full = await centres();
+  const levels = await visibleStops.evaluateAll(stops => stops.map(s => s.dataset.stop)
+    .filter(s => s && s !== "full" && s !== "estudio"));
+  for (const level of levels) {
+    await slider.press("ArrowRight");
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", level);
+    await settle(page);
+    await expect(lecturePlayer(page, t)).toBeVisible();
+    const shift = Math.max(...(await centres()).map((x, index) => Math.abs(x - full[index])));
+    assert.ok(shift <= 1, `lecture ${level}: Fold stops shifted ${shift.toFixed(2)} px from Full`);
+    console.log(`F06 lecture/${level}: stop centers shifted ${shift.toFixed(2)} px from Full`);
+  }
+}
 // The demo lecture as Topic cards, and at Key paused on its second paragraph with the follow-along mark.
 async function shots(app, page, t, language) {
   for (const width of [1440, 720]) {
@@ -162,6 +185,15 @@ async function shots(app, page, t, language) {
         topic.scrollTop = 0;
         topic.querySelector("[data-anchor][tabindex='0']")?.focus({ preventScroll: true });
       });
+      if (width === 720) {
+        const { pane, barTop, barBottom, status } = await page.evaluate(() => ({
+          pane: document.querySelector(".fold-topic").getBoundingClientRect().bottom,
+          barTop: document.querySelector(".fold-bar").getBoundingClientRect().top,
+          barBottom: document.querySelector(".fold-bar").getBoundingClientRect().bottom,
+          status: document.querySelector(".statusbar").getBoundingClientRect().top,
+        }));
+        assert.ok(pane <= barTop + 1 && barBottom <= status + 1, `compact Topic crosses the controls: pane ${pane}, bar ${barTop}–${barBottom}, status ${status}`);
+      }
       await capture(page, `lecture-cards-${language}-${name}-${width}`);
       await stop(page, "3", "key");
       await nextSeek(page);
@@ -259,6 +291,23 @@ try {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Tab");
   await expect(fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true })).toBeFocused();
+  // The Marks and Hits fold modes sit between Listen and the actions menu; a disabled one is skipped.
+  const modes = page.locator(".fold-bar .fold-mode:not(:disabled)"), enabledModes = await modes.count();
+  for (let mode = 0; mode < enabledModes; mode++) {
+    await page.keyboard.press("Tab");
+    await expect(modes.nth(mode)).toBeFocused();
+  }
+  const actions = page.locator(".fold-actions-toggle");
+  await page.keyboard.press("Tab");
+  await expect(actions).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(actions).toHaveAttribute("aria-expanded", "true");
+  await expect(lecturePlayer(page, t)).toBeVisible();
+  await expect.poll(async () => (await audioState(page)).paused).toBe(false);
+  await page.keyboard.press("Shift+Tab");
+  await expect(actions).toHaveAttribute("aria-expanded", "false");
+  for (let step = 0; step <= enabledModes; step++) await page.keyboard.press("Shift+Tab");
+  await expect(lecturePlayer(page, t)).toBeFocused();
 
   // Keyboard path to a card: Topic from the page, Home, arrow to the next card, Enter plays from that card's second.
   await page.locator(".fold-document").focus();
@@ -287,6 +336,7 @@ try {
   await quickOpen(page, t, DEMO);
   await openFold(page, t);
   await expect(lecturePlayer(page, t)).toBeVisible();
+  await stableLectureStops(page, t);
   await shots(app, page, t, "en");
   assert.deepEqual(errors, []);
   const outside = requests.filter(url => /^(?:https?|wss?):/i.test(url));
@@ -302,6 +352,7 @@ try {
   await stop(page, "5", "topic");
   await expect(page.locator(".fold-topic-hint")).toContainText("Las líneas con hora reproducen la clase desde ese segundo");
   await expect(lecturePlayer(page, t)).toHaveAttribute("aria-label", /^Reproducir clase, 00:00$/);
+  await stableLectureStops(page, t);
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^(?:https?|wss?):/i.test(url)), []);

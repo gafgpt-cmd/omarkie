@@ -10,10 +10,10 @@ import { decode } from "@toon-format/toon";
 import electron from "electron";
 
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
-const env = { ...process.env, ELECTRON_RUN_AS_NODE: "1", OMARKIE_LANGUAGE: "en" };
+const environment = cwd => ({ ...process.env, ELECTRON_RUN_AS_NODE: "1", OMARKIE_LANGUAGE: "en", OMARKIE_DATA_DIR: path.join(cwd, "app-data") });
 async function run(cwd, ...args) {
   try {
-    const { stdout, stderr } = await promisify(execFile)(electron, [entry, ...args], { cwd, env, timeout: 5000 });
+    const { stdout, stderr } = await promisify(execFile)(electron, [entry, ...args], { cwd, env: environment(cwd), timeout: 5000 });
     assert.equal(stderr, "");
     return decode(stdout);
   } catch (error) {
@@ -44,8 +44,10 @@ test("closed vault writes exact-anchor scraps and proposals without writing Mark
   const proposals = await run(root, "proposals");
   assert.deepEqual(proposals.proposals.map(item => [item.id, item.doc, item.line, item.reason]), [[made.proposal.id, doc, 11, "Clarify the relationship"]]);
   assert.equal((await run(root, "glass")).glass, "off");
-  const glassFile = path.join(root, ".omarkie", "glass", "vault.json");
-  assert.deepEqual(await run(root, "glass", "--on"), { vault: root, glass: "on", state: glassFile });
+  const { state: glassFile, glass, vault } = await run(root, "glass", "--on");
+  assert.deepEqual({ vault, glass }, { vault: root, glass: "on" });
+  assert.equal(path.relative(root, glassFile).split(path.sep)[0], "app-data");
+  await assert.rejects(readFile(path.join(root, ".omarkie", "glass", "vault.json")), { code: "ENOENT" });
   assert.deepEqual(JSON.parse(await readFile(glassFile, "utf8")), { version: 1, visible: true, neverOnline: false, shared: false });
   assert.equal((await run(root, "glass")).glass, "on");
   assert.deepEqual(await run(root, "glass", "--off", "--vault", root), { vault: root, glass: "off", state: glassFile });
@@ -85,7 +87,7 @@ test("skill drift check and opt-in project hooks preserve existing config on rep
   const settings = JSON.parse(before[0][0]);
   assert.deepEqual(settings.hooks.SessionStart[0], existing.hooks.SessionStart[0]);
   assert.equal(settings.hooks.SessionStart[1].hooks[0].command, "omarkie-axi context --agent claude");
-  const { stdout } = await promisify(execFile)(electron, [entry, "context", "--agent", "claude"], { cwd: root, env, timeout: 5000 });
+  const { stdout } = await promisify(execFile)(electron, [entry, "context", "--agent", "claude"], { cwd: root, env: environment(root), timeout: 5000 });
   assert.equal(stdout, "");
 });
 

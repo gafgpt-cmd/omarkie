@@ -201,12 +201,12 @@ try {
   await stop(page, "3", "key");
   assert.ok((await motion.done).glides > 0, "riders glide to their new place");
   await stop(page, "5", "topic");
-  await expect(unit(page, PITFALLS)).toHaveClass(/fold-off/);
-  // The page sits aria-hidden under Topic, so the chip is found by its label, not its role.
-  const out = unit(page, DEFINITION).locator(`button[aria-label="${t("{{n}} marks out of fold at this line: show them", { n: 4 })}"]`);
-  await expect(out).toContainText(t("Out of fold · {{n}}", { n: 4 }));
-  // Slider ticks: marks shown at each stop beside its % of words; every mark is somewhere at every stop.
-  assert.deepEqual(await ticks(page), ["6/6", "6/6", "6/6", "6/6", "2/6"]);
+  // Topic parks the covered page at its stop; its cards draw no marks, so the head counts all six out of fold once.
+  await expect(unit(page, PITFALLS)).not.toHaveClass(/fold-off/);
+  const out = view.locator(".fold-topic").getByRole("button", { name: t("{{n}} marks out of fold at this line: show them", { n: 6 }), exact: true });
+  await expect(out).toHaveText(t("Out of fold · {{n}}", { n: 6 }));
+  // Slider ticks: marks shown at each stop beside its % of words; Topic cards draw none, matching its head chip.
+  assert.deepEqual(await ticks(page), ["6/6", "6/6", "6/6", "6/6", "0/6"]);
   await stop(page, "4", "takeaway");
   await expect.poll(() => tinted(page, PITFALLS)).toEqual({ text: NEGATION, hidden: false });
 
@@ -230,7 +230,7 @@ try {
   await stop(page, "1", "full");
   await highlightWords(page, t, TREATMENT, REASSESS, "blue");
   // A pinned highlight keeps its sentence at every stop that shows its line.
-  await expect.poll(() => ticks(page)).toEqual(["7/7", "7/7", "7/7", "7/7", "2/7"]);
+  await expect.poll(() => ticks(page)).toEqual(["7/7", "7/7", "7/7", "7/7", "0/7"]);
   await page.locator(".fold-document").focus();
   await page.keyboard.press("Escape");
   await expect(view).toHaveCount(0);
@@ -277,8 +277,8 @@ try {
   await stop(page, "3", "key");
   await expect(unit(page, ASSESSMENT).getByRole("button", { name: "tus palabras · 1", exact: true })).toBeVisible();
   await stop(page, "5", "topic");
-  await expect(unit(page, DEFINITION).locator(".fold-out")).toContainText("fuera del pliegue · 4");
-  await expect(page.locator(".fold-track")).toHaveAttribute("aria-valuetext", /2\/6 marcas$/);
+  await expect(page.locator(".fold-topic .fold-out")).toHaveText("fuera del pliegue · 6");
+  await expect(page.locator(".fold-track")).toHaveAttribute("aria-valuetext", /0\/6 marcas$/);
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await app.close(); }

@@ -11,7 +11,9 @@ import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+const sourceModeLabel = createTranslator("en")("源码模式");
 
 // G7: the pencil. Pen, highlighter and eraser over a real page, split per element box,
 // pressure and palm rejection, undo per stroke, persistence, and a 2,000-stroke budget.
@@ -112,7 +114,7 @@ async function glassMenu(page, on) {
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
-  await flip(page, "Source Code Mode", async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
+  await flip(page, sourceModeLabel, async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
@@ -298,36 +300,37 @@ try {
   assert.ok(itemStored.parts.some(part => part.box.text === items[1]));
   assert.ok(await inside(page, itemStrokeId, ".rich-document ul, .rich-document ol", 12), "the list stroke stays inside its list");
 
-  // Eraser bite: part of one stroke goes, the rest stays, one undo restores the whole stroke.
-  const biteLine = Array.from({ length: 30 }, (_, index) => [paragraphRect.x + 30 + index * 8, tableCellA.y + 120 + (index % 2)]);
+  // A simplified two-vertex line: midpoint bite and whole erasure must not depend on nearby stored samples.
+  const biteLine = [[paragraphRect.x + 30, tableCellA.y + 120], [paragraphRect.x + 262, tableCellA.y + 120]];
   await stroke(page, biteLine, { pointerId: 33 });
   const biteId = await page.evaluate(() => [...document.querySelectorAll(".glass-ink path")].at(-1)?.dataset.ink);
   assert.ok(biteId);
   const bitePartsBefore = (await strokeOf(biteId)).parts.length;
   assert.equal(bitePartsBefore, 1);
+  assert.equal((await strokeOf(biteId)).parts[0].points.length, 2, "the eraser consumer paints a line with only distant stored endpoints");
   await pick(page, "Eraser");
   await expect(palette.locator('[data-ink-eraser="bite"]')).toHaveAttribute("aria-pressed", "true");
   await stroke(page, [[paragraphRect.x + 145, tableCellA.y + 112], [paragraphRect.x + 145, tableCellA.y + 128]], { pointerId: 34 });
   await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", biteId)).parts?.length).toBe(2);
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(2);
-  await tray.locator("[data-ink-undo]").click();
+  await tray.locator("[data-glass-undo]").click();
   await expect.poll(async () => fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", biteId)).parts.length).toBe(1);
 
   // Whole-stroke eraser, undo and redo per stroke.
   await palette.locator('[data-ink-eraser="stroke"]').click();
   await expect(palette.locator('[data-ink-eraser="stroke"]')).toHaveAttribute("aria-pressed", "true");
-  await stroke(page, [[paragraphRect.x + 30, tableCellA.y + 120], [paragraphRect.x + 40, tableCellA.y + 120]], { pointerId: 35 });
+  await stroke(page, [[paragraphRect.x + 145, tableCellA.y + 112], [paragraphRect.x + 145, tableCellA.y + 128]], { pointerId: 35 });
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(0);
   assert.equal((await axi("glass", "show", "--note", doc, "--magnet", biteId)).deleted, true);
-  await tray.locator("[data-ink-undo]").click();
+  await tray.locator("[data-glass-undo]").click();
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(1);
-  await tray.locator("[data-ink-redo]").click();
+  await tray.locator("[data-glass-redo]").click();
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(0);
-  await tray.locator("[data-ink-undo]").click();
+  await tray.locator("[data-glass-undo]").click();
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(1);
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(1);
-  await expect(tray.locator("[data-ink-undo]")).toBeEnabled();
-  await expect(tray.locator("[data-ink-redo]")).toBeEnabled();
+  await expect(tray.locator("[data-glass-undo]")).toBeEnabled();
+  await expect(tray.locator("[data-glass-redo]")).toBeEnabled();
 
   // Page edits above: every part keeps its place inside its own cell and its own item.
   const anchors = () => page.evaluate(() => {

@@ -66,6 +66,20 @@ export function snapped(value: number) {
   return Math.round(value / stickyDefaults.grid) * stickyDefaults.grid;
 }
 
+// Drawn, never stored: a mark saved past today's surface width slides back inside it, so the page
+// never scrolls sideways; a mark wider than the surface keeps its start edge at 0.
+export function insideSurface(x: number, width: number, surface: number) {
+  return Math.min(x, Math.max(0, surface - width));
+}
+
+// Parser token names ("paragraph_open", "fence") in words a reader knows.
+const kindWords: Record<string, string> = { fence: "code block", code_block: "code block", bullet_list: "list", ordered_list: "list",
+  list_item: "list item", blockquote: "quote", hr: "divider", html_block: "HTML block", math_block: "formula" };
+export function blockKindWord(kind: string | null | undefined) {
+  const base = String(kind ?? "").replace(/_(?:open|close)$/u, "");
+  return Object.hasOwn(kindWords, base) ? kindWords[base] : base.replaceAll("_", " ") || "source";
+}
+
 export function anchorOf(block: GlassBlock): GlassAnchor {
   return { landmarks: [{ kind: "block", block: block.block, headings: block.headings, line: block.line }] };
 }

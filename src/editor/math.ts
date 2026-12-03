@@ -39,6 +39,10 @@ export async function renderMath(container: HTMLElement) {
           target.innerHTML = DOMPurify.sanitize(result.outerHTML, {
             USE_PROFILES: { svg: true, svgFilters: true, html: true },
           });
+          for (const svg of target.querySelectorAll("svg")) {
+            svg.setAttribute("role", "img");
+            svg.setAttribute("aria-label", tex);
+          }
           target.classList.remove("math-error");
         } catch {
           if (signature(target) !== current) continue;

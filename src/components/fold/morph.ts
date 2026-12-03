@@ -6,19 +6,25 @@ import { STOPS } from "./stops";
 
 export const GLIDE_MS = 180;
 const FADE_MS = 120;
-// Two screens either side are near: they lay out fully, so motion there is never clipped.
-const NEAR_SCREENS = 2;
-// Layout spent per frame on units arriving in the near band from off screen.
-const ARRIVE_MS = 6;
+// One screen either side is near: it lays out fully, so motion there is never clipped. Farther units that resize late are re-held (`settle`).
+const NEAR_SCREENS = 1;
+// Bound each off-screen batch before layout; reading geometry per arrival forces a reflow for every unit.
+const ARRIVE_WORDS = WORD_MORPH_LIMIT;
 // A window that never renders (hidden) runs no frames: deferred work then waits this long at most.
 const FRAME_FALLBACK_MS = 50;
+// After a stop change the browser still lays out skipped units it scrolled near; the reading line is held this long.
+const SETTLE_MS = 500;
+// One catch-up task flips off-screen words for at most this long.
+const CATCH_UP_MS = 8;
+// The browser lays out content-visibility:auto units near the viewport, not only on it: words within two screens stay current.
+const RENDER_SCREENS = 2;
 // Elements that are one token: their text is not the author's running prose, or not text at all.
 const ATOM = "img,video,iframe,code,.mathjax-node";
 const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,blockquote,tr,dt,dd,figure,pre,aside,details";
 const ALL = (1 << STOPS.length) - 1;
 const SQUEEZED = "fold-squeezed";
 
-export interface WordUnit { kind: "words"; unit: DocumentUnit; root: HTMLElement; present: number; stop: number; tokens: HTMLElement[]; bits: Uint8Array; blocks: HTMLElement[]; blockBits: Uint8Array }
+export interface WordUnit { kind: "words"; unit: DocumentUnit; root: HTMLElement; present: number; stop: number; shown: number; tokens: HTMLElement[]; bits: Uint8Array; blocks: HTMLElement[]; blockBits: Uint8Array }
 interface RawUnit { kind: "raw"; unit: DocumentUnit; root: HTMLElement; present: number; stop: number; variants: HTMLElement[] }
 export type FoldUnitView = WordUnit | RawUnit;
 interface Move { element: HTMLElement; dx: number; dy: number }
@@ -139,7 +145,7 @@ export function buildUnits(container: HTMLElement, ladder: FoldDocumentLadder, d
         for (const token of block.querySelectorAll<HTMLElement>(".fold-w")) mask |= bits[index.get(token) ?? -1] ?? 0;
         return mask || ALL;
       });
-      units.push({ kind: "words", unit, root, present: tokens.length ? present : present || ALL, stop: 0, tokens, bits: Uint8Array.from(bits), blocks, blockBits: Uint8Array.from(blockBits) });
+      units.push({ kind: "words", unit, root, present: tokens.length ? present : present || ALL, stop: 0, shown: 0, tokens, bits: Uint8Array.from(bits), blocks, blockBits: Uint8Array.from(blockBits) });
     }
     container.append(root);
   }
@@ -150,18 +156,27 @@ const shows = (mask: number, stop: number) => (mask >> stop & 1) === 1;
 // On the page: its stop keeps it and no range collapse or squeeze mode folds it away.
 export const showing = (unit: FoldUnitView) => !unit.root.classList.contains("fold-off") && !unit.root.classList.contains(SQUEEZED);
 
-export function applyStop(unit: FoldUnitView, stop: number) {
+// `later`: only the unit itself switches; its words follow in showWords (a unit the browser skips lays out at its remembered size).
+export function applyStop(unit: FoldUnitView, stop: number, later = false) {
   const from = unit.stop;
-  if (from === stop) return;
-  unit.stop = stop;
-  unit.root.classList.toggle("fold-off", !shows(unit.present, stop));
-  if (unit.kind === "raw") {
-    if (unit.variants[from] !== unit.variants[stop]) { unit.variants[from].hidden = true; unit.variants[stop].hidden = false; }
-    return;
+  if (from !== stop) {
+    unit.stop = stop;
+    unit.root.classList.toggle("fold-off", !shows(unit.present, stop));
+    if (unit.kind === "raw" && unit.variants[from] !== unit.variants[stop]) { unit.variants[from].hidden = true; unit.variants[stop].hidden = false; }
   }
-  const { tokens, bits, blocks, blockBits } = unit;
-  for (let i = 0; i < tokens.length; i++) if (shows(bits[i], from) !== shows(bits[i], stop)) tokens[i].classList.toggle("fold-off", !shows(bits[i], stop));
-  for (let i = 0; i < blocks.length; i++) if (shows(blockBits[i], from) !== shows(blockBits[i], stop)) blocks[i].classList.toggle("fold-off", !shows(blockBits[i], stop));
+  if (!later) showWords(unit);
+}
+
+// Words still behind their unit's stop.
+const lagging = (unit: FoldUnitView): unit is WordUnit => unit.kind === "words" && unit.shown !== unit.stop && shows(unit.present, unit.stop);
+
+// A hidden unit's words wait for it to show: a whole-page jump then flips only the words a reader can see.
+function showWords(unit: FoldUnitView) {
+  if (!lagging(unit)) return;
+  const { tokens, bits, blocks, blockBits, shown, stop } = unit;
+  unit.shown = stop;
+  for (let i = 0; i < tokens.length; i++) if (shows(bits[i], shown) !== shows(bits[i], stop)) tokens[i].classList.toggle("fold-off", !shows(bits[i], stop));
+  for (let i = 0; i < blocks.length; i++) if (shows(blockBits[i], shown) !== shows(blockBits[i], stop)) blocks[i].classList.toggle("fold-off", !shows(blockBits[i], stop));
 }
 
 // Same units on the same source lines with the same pins and lines at every stop: the built page still fits.
@@ -203,6 +218,20 @@ export class FoldEngine {
   // Off-screen units the band reached, by distance from the viewport, waiting for their layout frame.
   private arriving = new Map<FoldUnitView, number>();
   private arrivals: (() => void) | null = null;
+  // Far units whose words still show an earlier stop.
+  private behind = new Set<FoldUnitView>();
+  private catchUp: ReturnType<typeof setTimeout> | null = null;
+  private steadyAnchor?: FoldUnitView;
+  private steadyTop?: number;
+  private resetSteady = () => { this.steadyAnchor = undefined; this.steadyTop = undefined; };
+  private settleUntil = 0;
+  // Runs after layout, before paint: a far unit resizing late moves the page, never the line under the eye.
+  private settle = new ResizeObserver(() => {
+    const anchor = this.steadyAnchor;
+    if (!anchor || this.steadyTop === undefined || performance.now() > this.settleUntil || !anchor.root.isConnected) return;
+    const moved = anchor.root.getBoundingClientRect().top - this.steadyTop;
+    if (Math.abs(moved) > 0.5) this.scroller.scrollTop += moved;
+  });
   private sources = new Map<FoldUnitView, string>();
   private cutX = 0;
   private cuts = new Map<FoldUnitView, CutGeometry>();
@@ -211,7 +240,7 @@ export class FoldEngine {
     this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     this.units.forEach((unit, at) => { this.byRoot.set(unit.root, unit); this.unitIndex.set(unit, at); });
-    this.observer = new IntersectionObserver(entries => {
+    this.observer = new IntersectionObserver(entries => this.steady(() => {
       for (const entry of entries) {
         const unit = this.byRoot.get(entry.target);
         if (!unit) continue;
@@ -226,28 +255,48 @@ export class FoldEngine {
       this.nearScrollHeight = scroller.scrollHeight;
       this.nearClean = true;
       if (this.arriving.size && !this.arrivals) this.arrivals = nextFrame(this.layArrivals);
-    }, { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
+    }), { root: scroller, rootMargin: `${NEAR_SCREENS * 100}% 0px` });
     for (const unit of this.units) this.observer.observe(unit.root);
+    for (const event of ["wheel", "pointerdown", "keydown"]) scroller.addEventListener(event, this.resetSteady, { passive: true });
+    this.settle.observe(container);
   }
 
   private arrive(unit: FoldUnitView) {
+    showWords(unit);
     unit.root.classList.add("fold-near");
     this.nearUnits.add(unit);
     if (this.cutting) this.cutUnit(unit);
   }
 
-  // Nearest first; each unit's layout is forced here so the frame's share stays measured.
+  // Nearest first. Reconcile the anchor once after changing the whole batch.
   private layArrivals = () => {
     this.arrivals = null;
-    const start = performance.now();
-    for (const [unit] of [...this.arriving].sort((a, b) => a[1] - b[1])) {
-      if (performance.now() - start > ARRIVE_MS) break;
-      this.arriving.delete(unit);
-      this.arrive(unit);
-      void unit.root.offsetHeight;
-    }
+    let remaining = ARRIVE_WORDS;
+    this.steady(() => {
+      for (const [unit] of [...this.arriving].sort((a, b) => a[1] - b[1])) {
+        if (remaining <= 0) break;
+        this.arriving.delete(unit);
+        this.arrive(unit);
+        remaining -= unit.kind === "words" ? Math.max(1, unit.tokens.length) : ARRIVE_WORDS;
+      }
+    });
     if (this.arriving.size) this.arrivals = nextFrame(this.layArrivals);
   };
+
+  // Keep the committed y, not a sum of batch deltas: native anchoring can settle between observer callbacks.
+  private steady(change: () => void) {
+    const held = this.steadyAnchor, box = held?.root.getBoundingClientRect(), frame = this.scroller.getBoundingClientRect();
+    // An arriving heading can become the first visible unit without replacing the line being read.
+    const anchor = held && box && box.height > 0 && box.bottom > frame.top && box.top < frame.bottom
+      ? held : this.anchor(this.near(), unit => this.stopOf(unit), unit => this.stopOf(unit));
+    if (anchor !== this.steadyAnchor || performance.now() > this.settleUntil) {
+      this.steadyAnchor = anchor;
+      this.steadyTop = anchor?.root.getBoundingClientRect().top;
+    }
+    change();
+    if (anchor && this.steadyTop !== undefined)
+      this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - this.steadyTop;
+  }
 
   private effectiveStop(unit: FoldUnitView, stop: number) {
     return this.revealed.has(unit) && !shows(unit.present, stop) ? 0 : stop;
@@ -273,13 +322,38 @@ export class FoldEngine {
   // The visible change; its measure is what the 50 ms commit budget holds. Riders follow the words they ride.
   private commit(units = this.units) {
     this.riders?.capture();
-    const start = performance.now();
-    for (const unit of units) applyStop(unit, this.stopOf(unit));
+    const start = performance.now(), page = units === this.units;
+    for (const unit of units) {
+      // The whole page: words in units far off screen follow in short tasks, so one key never flips every word of a long note.
+      const later = page && !this.nearUnits.has(unit) && !this.arriving.has(unit);
+      applyStop(unit, this.stopOf(unit), later);
+      if (later && lagging(unit)) this.behind.add(unit);
+    }
     this.nearClean = false;
     void this.scroller.scrollHeight;
+    if (this.behind.size) {
+      // Read every place first, then write: units the browser may lay out show their words in this frame.
+      const box = this.scroller.getBoundingClientRect(), screen = box.height * RENDER_SCREENS;
+      const close = [...this.behind].filter(unit => { const rect = unit.root.getBoundingClientRect(); return rect.bottom >= box.top - screen && rect.top <= box.bottom + screen; });
+      for (const unit of close) { showWords(unit); this.behind.delete(unit); }
+      this.catchUp ??= setTimeout(this.catchingUp);
+    }
+    const origins = this.riders?.paint();
     performance.measure("omarkie:fold-commit", { start, end: performance.now() });
-    return this.riders?.paint();
+    return origins;
   }
+
+  // Off-screen words, a few milliseconds per task. The browser skips those units' layout, so the page does not move.
+  private catchingUp = () => {
+    const until = performance.now() + CATCH_UP_MS;
+    for (const unit of this.behind) {
+      showWords(unit);
+      this.behind.delete(unit);
+      if (performance.now() > until) break;
+    }
+    this.catchUp = this.behind.size ? setTimeout(this.catchingUp) : null;
+    if (!this.catchUp) this.riders?.paint();
+  };
 
   private near() {
     const box = this.scroller.getBoundingClientRect(), height = box.height;
@@ -303,17 +377,34 @@ export class FoldEngine {
     return this.units.filter(inBand);
   }
 
-  // The first unit at the viewport top that both layouts show; its top stays put across a commit.
-  private anchor(units: FoldUnitView[], from: (unit: FoldUnitView) => number, to: (unit: FoldUnitView) => number) {
-    const top = this.scroller.getBoundingClientRect().top;
-    return units.find(unit => shows(unit.present, from(unit)) && shows(unit.present, to(unit)) && unit.root.getBoundingClientRect().bottom > top);
+  // The unit under the reading line that both layouts show; its top stays put across a commit. The first one starting on
+  // screen, so what the reader sees holds still: one crossing the viewport top can shrink out of view and drag the page.
+  // Only when no such unit starts on screen (one fills it) does the crossing one hold; a single unit changing (`only`) holds
+  // itself, as everything above it stays.
+  private anchor(units: FoldUnitView[], from: (unit: FoldUnitView) => number, to: (unit: FoldUnitView) => number, only?: FoldUnitView) {
+    const { top, bottom } = this.scroller.getBoundingClientRect();
+    let crossing: FoldUnitView | undefined;
+    for (const unit of units) {
+      if (!shows(unit.present, from(unit)) || !shows(unit.present, to(unit))) continue;
+      const rect = unit.root.getBoundingClientRect();
+      if (rect.bottom <= top) continue;
+      if (unit === only || rect.top >= top - 0.5) return rect.top < bottom ? unit : crossing ?? unit;
+      crossing ??= unit;
+    }
+    return crossing;
   }
 
-  private pieces(units: FoldUnitView[]) {
+  private pieces(units: FoldUnitView[], scrubbing = false) {
     const elements: HTMLElement[] = [];
+    let wordsLeft = this.wordMorph ? WORD_MORPH_LIMIT : 0;
+    if (!scrubbing && wordsLeft && units.reduce((count, unit) => count + (unit.kind === "words" ? unit.tokens.length : 1), 0) > wordsLeft) wordsLeft = 0;
     for (const unit of units) {
+      // During scrub, one dense block must not turn off interpolation for all the smaller blocks on screen.
+      // Charge the same tokens at both endpoints, including in units currently hidden.
+      const count = unit.kind === "words" ? unit.tokens.length : 0, useWords = count > 0 && count <= wordsLeft;
+      if (useWords) wordsLeft -= count;
       if (!showing(unit)) continue;
-      if (unit.kind === "words" && this.wordMorph) {
+      if (unit.kind === "words" && useWords) {
         for (const token of unit.tokens) { if (!token.classList.contains("fold-off")) elements.push(token); }
         if (this.peek && unit.root.contains(this.peek)) elements.push(this.peek);
         elements.push(...unit.root.querySelectorAll<HTMLElement>(".fold-rider"));
@@ -327,11 +418,12 @@ export class FoldEngine {
   }
 
   // A new element fades in, or glides out of its origin (a chip leaving the words it stands for).
-  private glide(before: Map<HTMLElement, Point>, after: HTMLElement[], origins?: Map<HTMLElement, Point>) {
+  private glide(before: Map<HTMLElement, Point>, after: HTMLElement[], origins?: Map<HTMLElement, Point>, held?: HTMLElement) {
     if (reducedMotion()) { this.container.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: FADE_MS }); return; }
     // Read every landing spot before the first animate: each animation dirties style, so interleaving forces a layout per element.
-    const landed = after.map(element => before.has(element) || origins?.has(element) ? element.getBoundingClientRect() : null);
+    const landed = after.map(element => element !== held && (before.has(element) || origins?.has(element)) ? element.getBoundingClientRect() : null);
     after.forEach((element, at) => {
+      if (element === held) return;
       const was = before.get(element) ?? origins?.get(element), rect = landed[at];
       if (!was || !rect) { element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: GLIDE_MS, easing: "ease-out" }); return; }
       const dx = was[0] - rect.left, dy = was[1] - rect.top;
@@ -349,8 +441,7 @@ export class FoldEngine {
     this.commit();
   }
 
-  // Change the whole page (or one unit with an override) and glide what survives from where it was; `glide` false
-  // still keeps the reading anchor, for a page nobody sees (Topic covers it).
+  // Change the whole page or one unit with an override; glide survivors around the held reading line.
   switchTo(stop: number, only?: FoldUnitView, glide = true) {
     this.endSegment();
     if (this.cutting) { if (!only) this.recut(stop); return; }
@@ -358,12 +449,21 @@ export class FoldEngine {
     else if (stop === this.stop && !this.overrides.size) return;
     const near = only ? [only] : this.near(), before = glide ? this.measure(this.pieces(near)) : null;
     const next = (unit: FoldUnitView) => only ? (unit === only ? stop : this.stopOf(unit)) : this.effectiveStop(unit, stop);
-    const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next), anchorTop = anchor?.root.getBoundingClientRect().top;
+    const anchor = this.anchor(only ? this.near() : near, unit => this.stopOf(unit), next, only), anchorTop = anchor?.root.getBoundingClientRect().top;
     let origins;
     if (only) { this.overrides.set(only, stop); origins = this.commit([only]); }
     else { this.overrides.clear(); this.stop = stop; this.value = stop; origins = this.commit(); }
-    if (anchor && anchorTop !== undefined && anchor !== only) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
-    if (before) this.glide(before, this.pieces(near), origins);
+    if (anchor !== only) this.hold(anchor, anchorTop);
+    if (!before) return;
+    // Animation setup gets its own pre-paint task, as reflow does, rather than extending the stop commit.
+    const cancel = nextFrame(() => this.land()), held = anchor !== only ? anchor?.root : undefined;
+    this.landing = () => {
+      cancel();
+      if (held && this.steadyAnchor === anchor && this.steadyTop !== undefined) {
+        this.scroller.scrollTop += held.getBoundingClientRect().top - this.steadyTop;
+      }
+      this.glide(before, this.pieces(near), origins, held);
+    };
   }
 
   // A continuous slider value: survivors sit part way between the two stops, dropped words fade.
@@ -401,13 +501,13 @@ export class FoldEngine {
     const target = nearestStop(stop, STOPS.length);
     this.land();
     if (!this.segment || this.cutting) { this.switchTo(target); this.value = target; return target; }
-    const near = this.near(), before = this.measure(this.pieces(near));
+    const near = this.near(), before = this.measure(this.pieces(near, true));
     const anchor = this.anchor(near, unit => this.stopOf(unit), unit => this.effectiveStop(unit, target)), anchorTop = anchor?.root.getBoundingClientRect().top;
     this.endSegment();
     this.stop = target; this.value = target;
     const origins = this.commit();
-    if (anchor && anchorTop !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - anchorTop;
-    this.glide(before, this.pieces(near), origins);
+    this.hold(anchor, anchorTop);
+    this.glide(before, this.pieces(near, true), origins);
     return target;
   }
 
@@ -415,17 +515,34 @@ export class FoldEngine {
     const anchor = this.anchor(this.near(), unit => this.stopOf(unit), unit => this.effectiveStop(unit, stop)), top = anchor?.root.getBoundingClientRect().top;
     this.overrides.clear(); this.stop = stop;
     this.commit();
-    if (anchor && top !== undefined) this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
+    this.hold(anchor, top);
+  }
+
+  // Put the anchor back at its top after a commit. Units the new scroll brings near lay out now, not a frame later, when
+  // their placeholder height turning real would move the anchor under the reader's eyes; then the anchor is set again.
+  private hold(anchor: FoldUnitView | undefined, top: number | undefined) {
+    this.steadyAnchor = anchor; this.steadyTop = top; this.settleUntil = performance.now() + SETTLE_MS;
+    if (!anchor || top === undefined) return;
+    this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
+    for (const unit of this.near()) { showWords(unit); unit.root.classList.add("fold-near"); }
+    const moved = anchor.root.getBoundingClientRect().top - top;
+    const target = Math.max(0, Math.min(this.scroller.scrollTop + moved, this.scroller.scrollHeight - this.scroller.clientHeight));
+    this.scroller.scrollTop = target;
+  }
+  // Keep a line where it is now while units around it finish laying out (a card that just opened under it).
+  keep(unit: FoldUnitView) {
+    this.steadyAnchor = unit; this.steadyTop = unit.root.getBoundingClientRect().top; this.settleUntil = performance.now() + SETTLE_MS;
   }
 
   // Land on a stop with one unit's top at a viewport y: a Topic card opens its section where the card was.
   reveal(stop: number, elementId: string, top: number) {
+    this.resetSteady();
     this.jump(stop);
     const from = this.units.findIndex(unit => unit.unit.elementId === elementId);
     const target = from < 0 ? undefined : this.units.slice(from).find(showing);
     if (!target) return null;
     // As scrollToLine: units above at placeholder height would resize after the scroll and move the target.
-    for (const unit of this.units) { unit.root.classList.add("fold-near"); if (unit === target) break; }
+    for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - top;
     this.container.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" });
     return target.root;
@@ -433,7 +550,7 @@ export class FoldEngine {
 
   private prepare(from: number, to: number): Segment {
     const near = this.near(), anchor = this.anchor(near, unit => this.effectiveStop(unit, from), unit => this.effectiveStop(unit, to));
-    const pieces = this.pieces(near), before = this.measure(pieces), anchorTop = anchor?.root.getBoundingClientRect().top ?? 0;
+    const pieces = this.pieces(near, true), before = this.measure(pieces), anchorTop = anchor?.root.getBoundingClientRect().top ?? 0;
     for (const unit of near) applyStop(unit, this.effectiveStop(unit, to));
     const offset = anchor ? anchor.root.getBoundingClientRect().top - anchorTop : 0;
     const moves: Move[] = [], fades: HTMLElement[] = [];
@@ -471,9 +588,10 @@ export class FoldEngine {
   // Put that line's unit `offset` px below the viewport top. Units never painted sit at their placeholder
   // height (content-visibility), so everything above the target lays out once first; the observer trims it after.
   scrollToLine(line: number, offset = 0) {
+    this.resetSteady();
     const target = this.unitAtLine(line);
     if (!target) return target;
-    for (const unit of this.units) { unit.root.classList.add("fold-near"); if (unit === target) break; }
+    for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
     this.nearClean = false;
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset;
     return target;
@@ -483,6 +601,7 @@ export class FoldEngine {
   // The glide reads the new layout in the next frame, before it paints: the change commits in a short task of its own.
   reflow(change: () => void) {
     this.endSegment();
+    this.resetSteady();
     const near = this.near(), before = this.measure(this.pieces(near));
     change();
     this.nearClean = false;
@@ -592,7 +711,10 @@ export class FoldEngine {
     for (let i = 0; i < blocks.length; i++) blocks[i].style.setProperty("--cut-local", `${x - lefts[i]}px`);
   }
 
-  dispose() { this.endSegment(); this.observer.disconnect(); this.arrivals?.(); }
+  dispose() {
+    this.endSegment(); this.observer.disconnect(); this.settle.disconnect(); this.arrivals?.(); if (this.catchUp !== null) clearTimeout(this.catchUp);
+    for (const event of ["wheel", "pointerdown", "keydown"]) this.scroller.removeEventListener(event, this.resetSteady);
+  }
 }
 
 // Mark what `stop` drops from a unit laid out at Full. Table rows go one by one; any other changed raw block goes whole.

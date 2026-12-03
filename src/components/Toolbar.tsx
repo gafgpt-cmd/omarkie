@@ -18,7 +18,7 @@ import {
   Smartphone,
   NotebookTabs,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { commandGroups, commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { version } from "../../package.json";
@@ -39,6 +39,7 @@ interface Props {
   payload?: { open: boolean; show(): void };
   cockpit?: { open: boolean; show(): void };
   sync?: { open: boolean; show(): void; companion?: boolean };
+  children: ReactNode;
 }
 export function Toolbar(props: Props) {
   const [open, setOpen] = useState(false),
@@ -49,7 +50,9 @@ export function Toolbar(props: Props) {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const keyboard = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      if (root.current?.contains(document.activeElement)) root.current.querySelector<HTMLButtonElement>(":scope > button")?.focus();
+      setOpen(false);
     };
     document.addEventListener("mousedown", dismiss);
     document.addEventListener("keydown", keyboard);
@@ -89,7 +92,8 @@ export function Toolbar(props: Props) {
           </button>
         </div>}
       </header>
-      <div className="quick-actions" aria-label={t("编辑操作")}>
+      {props.children}
+      <nav className="quick-actions" aria-label={t("编辑操作")}>
         <button
           className="icon-button sidebar-toggle"
           title={t("切换侧栏")}
@@ -202,7 +206,7 @@ export function Toolbar(props: Props) {
             </div>
           )}
         </div>
-      </div>
+      </nav>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayou
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
+import { foldAutoRouteKey, foldRoute } from "../shared/fold-route.mjs";
 import { studyMemory, studySections } from "../shared/study-sections.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
 import { useDocuments } from "./useDocuments";
@@ -45,7 +46,8 @@ const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
 const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
-import { STOPS, type FoldStart, type FoldStop, type Stop } from "./components/fold/stops";
+import { STOPS, type FoldStart, type FoldStop } from "./components/fold/stops";
+import { useLadder } from "./components/fold/useLadder";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
 import { estudioSource } from "./components/fold/estudio-study";
@@ -157,7 +159,9 @@ export default function App() {
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [cleanId, setCleanId] = useState<string | null>(null);
-  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>("key"), foldStart = useRef<FoldStart>({ line: 1 });
+  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
+  const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
+  const [foldTooShort, setFoldTooShort] = useState(false);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
@@ -166,8 +170,8 @@ export default function App() {
   const recallTutor = useRef<LiveTutor["send"] | null>(null);
   // An omarkie://open link (a dragged fold line opened from another app): waits for its note to appear in the folder list.
   // With a stop, the note opens in Fold view at that stop, focused on the line.
-  const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: Stop } | null>(null);
-  const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: Stop } | null>(null);
+  const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: FoldStop } | null>(null);
+  const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: FoldStop } | null>(null);
   useEffect(() => {
     if (!noteLink || !session.files.length) return;
     setNoteLink(null);
@@ -250,7 +254,7 @@ export default function App() {
       () => localStorage.getItem("omarkie-theme") || "light",
     );
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
-    [about, setAbout] = useState(false);
+    [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
   const editor = () => editors.current.get(session.activeId);
   const printDocument = useRef<HTMLElement>(null);
@@ -381,6 +385,7 @@ export default function App() {
     if (!active || editor()?.composing()) return;
     setFoldReturn(null);
     if (foldVisible) { setFoldId(null); return; }
+    if (nextFoldDefault) { setFoldStop(nextFoldDefault); setNextFoldDefault(null); }
     foldStart.current = { line: editorTopLine() };
     if (cleanVisible) setCleanId(null);
     if (!learningEnabled) toggleReading();
@@ -403,16 +408,24 @@ export default function App() {
       const top = handle?.topOfLine(reveal ? reveal.line : line), scroller = document.querySelector<HTMLElement>(foldScroller);
       if (scroller && top !== null && top !== undefined) scroller.scrollTop = reveal ? top - (reveal.y - scroller.getBoundingClientRect().top) : top;
       if (reveal) {
+        if (reveal.audio && scroller) {
+          for (const audio of scroller.querySelectorAll<HTMLAudioElement>("audio[src]")) {
+            if (audio.getAttribute("src") !== reveal.audio.src) continue;
+            audio.currentTime = reveal.audio.time;
+            break;
+          }
+        }
         const node = handle?.readingContext()?.nodes.findLast(item => item.line <= reveal.line);
         const block = node && scroller?.querySelector<HTMLElement>(`[data-cid="${CSS.escape(node.id)}"]`);
         if (block) {
           block.classList.remove("fold-reveal-flash");
           void block.offsetWidth;
           block.classList.add("fold-reveal-flash");
+          block.tabIndex = -1;
+          block.focus({ preventScroll: true });
           window.setTimeout(() => block.classList.remove("fold-reveal-flash"), 1200);
         }
         setFoldReturn(reveal);
-        scroller?.querySelector<HTMLElement>(".rich-document")?.focus({ preventScroll: true });
         return;
       }
       if (!focused) return;
@@ -423,7 +436,7 @@ export default function App() {
   // Reopen the fold at the same stop, the revealed line back at its y and focused.
   function returnToFold() {
     if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
-    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase };
+    foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase, audio: foldReturn.audio };
     setFoldReturn(null);
     if (cleanVisible) setCleanId(null);
     setFoldId(foldReturn.id);
@@ -526,6 +539,8 @@ export default function App() {
   const payloadEnabled = preferences.payloadEnabled && payloadSupported;
   const learningSaved = readingVisible && !!active.path && !!session.folder &&
     active.path.replaceAll("\\", "/").startsWith(session.folder.replaceAll("\\", "/").replace(/\/?$/, "/"));
+  const ladderModel = useLadder(learningSaved ? vaultRelative(session.folder, active.path) : undefined,
+    session.folder, active?.diskHash ?? null, !!active && active.content === active.savedContent && !active.conflict, preferences);
   const tutorKey = learningSaved && payloadSupported && activeEditorReady ? `${active.id}:${active.path}:${session.folder}` : null;
   const tutorOpen = !!tutorKey && tutor === tutorKey;
   // Payload and the Tutor curtain share the side slot; the editor being ready is not a Tutor.
@@ -544,7 +559,8 @@ export default function App() {
   function closeTutor() { setTutor(null); editor()?.focus(); }
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
-    setCanvasRequest({ last, clips, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
+    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
   async function openCanvasNote(file: string, line: number) {
     setCanvasRequest(null);
@@ -561,9 +577,12 @@ export default function App() {
   useEffect(() => {
     if (payload && !activePayload) setPayload(null);
   }, [payload, activePayload]);
+  // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
+  function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
   function openPayload(mode: "summary" | "question", selection?: string) {
     if (!active || !payloadAvailable) return;
     if (learningEnabled && halfTile) setDrawer(false);
+    if (!(readingVisible && halfTile) && drawerTile()) setSidebar(false);
     const target = editor(), selected = selection ?? target?.selectionText(true);
     const source = selected || target?.markdown() || active.content;
     setPayload(previous => ({ id: active.id, sequence: (previous?.sequence ?? 0) + 1, mode, source, selection: !!selected }));
@@ -782,22 +801,30 @@ export default function App() {
     if (learningEnabled) {
       closeFlashcards();
       setTutor(null);
-      requestAnimationFrame(() => editor()?.focus());
+      const previousFocus = document.activeElement;
+      requestAnimationFrame(() => {
+        if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
+      });
     } else setFocus(false);
   }
   function openSidebar() {
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
-    } else setSidebar(true);
+    } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   function toggleSidebar() {
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
-    } else setSidebar(value => !value);
+    } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
   }
   function closeDialog() { setDialog(null); queueMicrotask(() => editor()?.focus()); }
-  function changePreferences(next: typeof preferences) { setPreferences(next); }
+  function closeAbout() { setAbout(false); if (aboutOpener.current?.isConnected) aboutOpener.current.focus(); }
+  function changePreferences(next: typeof preferences) {
+    if (next.foldDefaultStop !== preferences.foldDefaultStop) setNextFoldDefault(next.foldDefaultStop);
+    const ladderKey = (value: typeof preferences) => foldAutoRouteKey(foldRoute({ slot: "ladder", preferences: value }));
+    setPreferences(ladderKey(next) === ladderKey(preferences) ? next : { ...next, foldAutoRefold: {} });
+  }
   async function exportDocument(kind: string, options?: ConversionOptions, glassScope?: "page" | "flat" | "handout", image?: ImageChoice) {
     if (exportingRef.current || !active || !printDocument.current) return;
     if (editor()?.composing()) { session.setMessage(t("请先完成当前输入法组合输入，再导出。")); return; }
@@ -853,7 +880,7 @@ export default function App() {
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
     if (action === "notice") { if (message) session.setMessage(message); }
     else if (action === "omarchy-theme") void refreshOmarchy();
-    else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: STOPS.find(item => item === stop) }); }
+    else if (action === "open-note") { if (boardNote) setNoteLink({ note: boardNote, line: line || 1, stop: stop === "estudio" ? stop : STOPS.find(item => item === stop) }); }
     else if (action === "opened") {
       if (opened) void session.add(opened).then(record => { if (record && (anchor || line)) { const heading = anchor ? extractHeadings(record.content).find(heading => heading.id === anchor || heading.text === anchor) : undefined; jumpTo(record.id, line || heading?.line || 1); } });
     } else if (["new", "newWindow", "newTab"].includes(action)) void session.create();
@@ -951,7 +978,7 @@ export default function App() {
     else if (action === "clear-format") editor()?.clearFormat();
     else if (action === "code") editor()?.codeBlock();
     else if (action === "autosave") session.setAutosave((value) => !value);
-    else if (action === "about") setAbout(true);
+    else if (action === "about") { aboutOpener.current = document.activeElement as HTMLElement | null; setAbout(true); }
     else if (["pdf", "html", "docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs"].includes(action)) void exportDocument(action);
     else if (action === "import") void importDocument();
     else if (["copy-all-images", "move-all-images", "upload-all-images"].includes(action) && active) {
@@ -1005,6 +1032,7 @@ export default function App() {
           "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action) ||
         (action === "undo" && !!document.querySelector(".explode-view"))
       )) return;
+      if ((action === "undo" || action === "redo") && event.target instanceof Element && event.target.closest(".glass-layer, [data-glass-tray]")) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
       if (action) {
         event.preventDefault();
@@ -1058,7 +1086,7 @@ export default function App() {
         sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
-      />
+      >
       {glassOffer && (
         <div className="glass-banner" role="status">
           <span>{t("{{count}} notes here already have glass on this computer.", { count: glassOffer.count })}</span>
@@ -1090,6 +1118,7 @@ export default function App() {
         theme={theme}
         toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
       />
+      </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (
@@ -1214,9 +1243,11 @@ export default function App() {
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
+              reportTooShort={setFoldTooShort}
+              ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
-              reveal={(line, y, estudioCase) => { foldReveal.current = { id: active.id, line, y, estudioCase }; setFoldId(null); }} marks={foldMarks}
+              reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; setFoldId(null); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
@@ -1229,7 +1260,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
@@ -1252,7 +1283,7 @@ export default function App() {
                 return true;
               }}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} content={active.content} panel={flashcardPanel} close={() => { closeFlashcards(); editor()?.focus(); }}
+                id={active.id} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             <article
@@ -1324,13 +1355,16 @@ export default function App() {
         close={() => {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
-          if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }));
-          else editor()?.focus();
+          requestAnimationFrame(() => {
+            if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+            if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
+          });
         }} openNote={(file, line) => void openCanvasNote(file, line)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
-      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog} />}
+      <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
+        foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } }))} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} close={closeDialog} />}
@@ -1340,21 +1374,22 @@ export default function App() {
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}
-      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={closeDialog}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
+      {dialog === "statistics" && statistics && <Dialog title={t("字数统计")} close={() => setDialog(null)}><dl className="document-statistics"><dt>{t("范围")}</dt><dd>{statistics.selected ? t("选中文字") : t("全文")}</dd><dt>{t("单词")}</dt><dd>{statistics.words}</dd><dt>{t("字符（不含空白）")}</dt><dd>{statistics.compactCharacters}</dd><dt>{t("字符（含空白）")}</dt><dd>{statistics.characters}</dd><dt>{t("行数")}</dt><dd>{statistics.lines}</dd><dt>{t("预计阅读")}</dt><dd>{t("{{count}} 分钟", { count: statistics.minutes })}</dd></dl><label>{t("底部显示")}<select aria-label={t("底部显示")} value={countUnit} onChange={e => setCountUnit(e.target.value as typeof countUnit)}><option value="characters">{t("字符数")}</option><option value="words">{t("单词数")}</option></select></label><p className="dialog-note">{t("单词不计格式符号，中文按每字一词；字符包含源码符号。阅读速度按每分钟 {{count}} 词估算。", { count: preferences.readingSpeed })}</p></Dialog>}
       {about && (
-        <div className="dialog-backdrop" onClick={() => setAbout(false)}>
+        <div className="dialog-backdrop" onClick={closeAbout}>
           <section
             className="about-dialog"
             role="dialog"
             aria-modal="true"
             aria-label={t("关于 Omarkie")}
             onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); closeAbout(); } }}
           >
             <button
               className="icon-button close-about"
               aria-label={t("关闭关于")}
               autoFocus
-              onClick={() => setAbout(false)}
+              onClick={closeAbout}
             >
               <X size={18} />
             </button>
@@ -1366,7 +1401,7 @@ export default function App() {
               <br />
               {t("MIT 开源 · 独立实现")}
             </p>
-            <button className="folder-button" onClick={() => setAbout(false)}>
+            <button className="folder-button" onClick={closeAbout}>
               {t("回到写作")}
             </button>
           </section>

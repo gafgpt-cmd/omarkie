@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import type { GlassLabel } from "../glass/label-model";
 
@@ -54,12 +55,12 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
       <line x1={0} y1={0} x2={label.dx} y2={label.dy} />
     </svg>
     <button type="button" className="glass-label-pin" data-label-pin={label.id}
-      aria-label={textShown ? `Label pin: ${label.text || "empty"}` : "Reveal hidden label"}
+      aria-label={textShown ? t("Label pin: {{label}}", { label: label.text || t("empty") }) : t("Reveal hidden label")}
       onClick={event => { event.stopPropagation(); if (!textShown) onReveal(); }}>
       {textShown ? "" : "?"}
     </button>
     {textShown && (editing
-      ? <input ref={input} className="glass-label-input" data-label-input={label.id} aria-label="Label text" value={draft}
+      ? <input ref={input} className="glass-label-input" data-label-input={label.id} aria-label={t("Label text")} value={draft}
           maxLength={240} onChange={event => setDraft(event.target.value)} onBlur={commit}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); commit(); }
@@ -67,24 +68,25 @@ export default function GlassLabelView({ label, box, hidden, revealed, exam, edi
           }} />
       : <span className="glass-label-text" data-label-text={label.id}
           style={{ left: `${label.dx}px`, top: `${label.dy}px`, transform: label.dx < 0 ? "translateX(-100%)" : undefined }}
-          role="button" tabIndex={0} title="Drag to move; double-click to edit"
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onDoubleClick={event => { event.stopPropagation(); onEdit(true); }}
+          title={t("Drag to move; double-click to edit")}
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onDoubleClick={event => { event.stopPropagation(); onEdit(true); }}>
+        {/* The name is the button; its tools sit beside it, never inside another control. */}
+        <span className="glass-label-name" role="button" tabIndex={0} title={label.text || t("Label")}
           onKeyDown={event => {
             if (event.key === "Enter") { event.preventDefault(); onEdit(true); }
             else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); onDelete(); }
             else if (event.key === "m" || event.key === "M") { event.preventDefault(); onMark(!label.marked); }
-          }}>
-        <span className="glass-label-name">{label.text || "Label"}</span>
+          }}>{label.text || t("Label")}</span>
         <span className="glass-label-tools">
-          <button type="button" aria-label="Mark label for exam" title={label.marked ? "Marked for exam" : "Mark for exam"}
+          <button type="button" aria-label={t("Mark label for exam")} title={t(label.marked ? "Marked for exam" : "Mark for exam")}
             data-label-mark={label.id} aria-pressed={label.marked} onClick={event => { event.stopPropagation(); onMark(!label.marked); }}>★</button>
           {hidden && revealed && <>
-            <button type="button" data-label-right={label.id} aria-label="I named it right" title="Right"
+            <button type="button" data-label-right={label.id} aria-label={t("I named it right")} title={t("Right")}
               onClick={event => { event.stopPropagation(); onGrade("good"); }}>✓</button>
-            <button type="button" data-label-wrong={label.id} aria-label="I missed it" title="Wrong"
+            <button type="button" data-label-wrong={label.id} aria-label={t("I missed it")} title={t("Wrong")}
               onClick={event => { event.stopPropagation(); onGrade("again"); }}>✗</button>
           </>}
-          <button type="button" data-label-delete={label.id} aria-label="Delete label" title="Delete label"
+          <button type="button" data-label-delete={label.id} aria-label={t("Delete label")} title={t("Delete label")}
             onClick={event => { event.stopPropagation(); onDelete(); }}>⌫</button>
         </span>
       </span>)}

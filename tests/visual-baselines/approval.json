@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "status": "pending-captain-eye-approval",
+  "approved": {},
+  "views": {
+    "shell": ["rich", "menu-app", "menu-file", "menu-edit", "menu-paragraph", "menu-table", "menu-format", "menu-display", "menu-help", "outline", "files", "file-tree", "file-context", "sidebar-switcher", "more-actions", "rich-find", "source", "source-find", "preferences", "about", "statistics", "global-search", "encoding", "table-insert", "footnote-insert", "plugins", "document-tools", "tools-references", "tools-backlinks", "tools-okf", "tools-writing", "tools-checks", "vault-graph", "clean-preview", "learning", "learning-selection"],
+    "glass": ["surface", "sticky-edit", "sticky-folded", "sticky-unfolded", "sticky-merge-preview", "sticky-xray", "trash", "restored", "pen", "highlighter", "eraser", "sticker", "arrow", "grid", "extra-page", "cutout", "trace", "measure", "voice", "memo", "lecture", "compare-dialog", "new-card-section", "new-card-ai", "new-card-menu", "new-card-calc", "new-card-flow", "new-card-prompt", "card-open", "card-folded", "clip-open", "clip-folded", "ask-bubble", "exam", "time-scrub", "layers", "layer-hidden", "layer-locked", "layer-opacity"],
+    "fold": ["full", "deck-trigger", "deck-trigger-focusout", "deck-inside", "deck-popup-focusout", "brief", "key", "takeaway", "topic-cards", "topic-map", "topic-return", "evidence", "why-line", "keeps-open", "keeps-changed", "growth-first", "growth-next", "send-menu", "sent", "undo-send", "corte", "memory-question", "memory-missed", "memory-proposal", "memory-proposal-cancel", "teach-back", "teach-back-report", "patient-draft", "patient-original", "patient-preview", "patient-reviewed", "source-jump", "back-to-fold", "edition-picker", "edition-diff"],
+    "estudio": ["empty", "connection-error", "writing", "cancelled", "schema-error", "ready", "evidence", "wide", "cell-question", "cell-answer", "cell-graded", "case-question", "case-feedback", "accepted-cards", "srs-question", "srs-answer", "cached-return", "stale", "payload-check-warning", "updated", "verification-running", "sources-collapsed", "sources-expanded", "verification-collapsed", "verification-expanded"],
+    "study": ["cockpit", "srs-question", "srs-answer", "leech-rescue", "study-cards-empty", "study-cards-generated", "study-cards-saved", "test-me", "test-me-answer", "board-picker", "board-empty", "board-text"],
+    "live-cards": ["calculator-dialog", "calculator", "calculator-range", "calculator-unit-error", "flow-dialog", "flow-question", "flow-branch", "flow-result", "flow-back", "flow-outline", "flow-diagram"],
+    "media": ["image-selected", "sheets", "sheet-added", "trace-drawn", "sheet-hidden", "sheet-opacity", "label-edit", "label-visible", "label-hidden", "label-revealed", "scale-dialog", "scaled-image", "line-measure", "angle-measure", "compare-dialog", "compare-card", "compare-moved", "compare-swapped", "extra-page", "extra-page-ink", "cutout", "clip-edited", "clip-saved"],
+    "timeline": ["created", "cue-seek", "pinned", "keyboard-seek"],
+    "documents": ["section-embed", "base-embedded-table", "base-embedded-cards", "base-dialog-table", "base-dialog-cards", "smart-preferences", "smart-reading", "export-image", "export-image-2x", "export-image-light"],
+    "sketch": ["picker", "surface", "rectangle-tool", "stroke-picker", "text-tool", "font-picker", "menu", "help"],
+    "recording": ["memo-ready", "dictation-recording", "dictation-cancelled", "memo-recording", "memo-cancelled", "memo-played", "lecture-recording", "lecture-marked", "lecture-saved", "lecture-cancelled"],
+    "recall-date": ["question", "date-missed"],
+    "fold-short": ["disabled"],
+    "partial": ["writing", "partial-sheet", "complete"],
+    "policy": ["local-route", "blocked-consent", "blocked-stop", "never-online-setting", "never-online-stop"],
+    "swap": ["find", "candidate", "comparison-moved", "covered", "restored", "replace-preview", "preview-cancelled", "replaced", "replacement-restored", "replacement-redone", "never-online"],
+    "estudio-balance": ["ready", "wide"]
+  },
+  "functionalViews": {
+    "recording-save": ["dictation-recording", "dictation-saved", "memo-recording", "memo-saved", "persisted"]
+  }
+}

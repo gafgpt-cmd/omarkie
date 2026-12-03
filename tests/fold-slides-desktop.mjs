@@ -21,17 +21,23 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
     await learning(page, t);
     await openFold(page, t);
     const view = fold(page, t), level = slider(page, t);
+    const actions = view.locator(".fold-actions-toggle");
     const action = t("Export {{level}} as Marp slides", { level: t("Key") });
     const key = view.getByRole("button", { name: action, exact: true });
     const notice = view.getByRole("status").filter({ hasText: t("Marp slides exported.") });
     await level.press("2");
+    await actions.press("Enter");
     await expect(key).toHaveCount(0);
     await level.press("3");
-    await expect(key).toBeEnabled();
     await level.focus();
-    for (let tab = 0; tab < 8; tab++) {
+    for (let tab = 0; tab < 3 && !await actions.evaluate(button => button === document.activeElement); tab++) {
       await page.keyboard.press("Tab");
-      if (await key.evaluate(button => button === document.activeElement)) break;
+    }
+    await expect(actions).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(key).toBeEnabled();
+    for (let tab = 0; tab < 8 && !await key.evaluate(button => button === document.activeElement); tab++) {
+      await page.keyboard.press("Tab");
     }
     await expect(key).toBeFocused();
     await page.context().setOffline(true);
@@ -42,11 +48,15 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
     });
     await page.keyboard.press("Enter");
     await expect.poll(() => app.evaluate(() => globalThis.slidesDialogs.length)).toBe(canceled + 1);
+    await expect(actions).toBeFocused();
+    await actions.press("Enter");
     await expect(key).toBeEnabled();
     await expect(notice).toHaveCount(0);
+    await actions.press("Escape");
 
     for (const [shade, preset] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
       await theme(page, t, preset);
+      await actions.press("Enter");
       await key.focus();
       await capture?.(page, `om140-${language}-${shade}-key-ready`, { reset: false, baseline: false });
       const out = path.resolve(folder, "..", `${shade}.marp.md`);
@@ -65,12 +75,13 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
       }
       const options = await app.evaluate(() => globalThis.slidesDialogs.at(-1));
       assert.equal(options.title, action);
-      assert.equal(options.defaultPath, `${title} (key).marp.md`);
+      assert.equal(options.defaultPath, `${title} (${language === "es" ? "Clave" : "Key"}).marp.md`, "UiFoldStudy:T14 the default filename uses the localized stop label");
       const deck = await readFile(out, "utf8");
       assert.match(deck, /^---\nmarp: true\n/);
       assert.ok(deck.includes(`---\n\n## ${heading}\n\n${lead}`));
       assert.equal(await readFile(path.join(folder, note), "utf8"), source);
       await capture?.(page, `om140-${language}-${shade}-key-saved`, { reset: false, baseline: false });
+      await actions.press("Enter");
       await key.press("Enter");
       await expect(view.getByRole("alert")).toContainText(t("That export file already exists; choose a new name."));
       assert.equal(await readFile(out, "utf8"), deck);

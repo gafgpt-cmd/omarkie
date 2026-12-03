@@ -11,7 +11,13 @@ import type { BackgroundAsset } from "../background";
 import type { SmartStyle } from "../editor/smartPunctuation";
 import { t, language, languages, languageChoice, languageKey } from "../i18n";
 import { grammarDefault, grammarEndpoint } from "../../shared/grammar.mjs";
-export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, background, chooseBackground, clearBackground, plugins, close }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void }) {
+const dictionaryNames = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
+function dictionaryName(code: string) {
+  try { return dictionaryNames.of(code) ?? code; }
+  catch { return code; }
+}
+
+export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, background, chooseBackground, clearBackground, plugins, close, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; foldNote?: { key: string; name: string } }) {
   const [conversion, setConversion] = useState<{ pandoc: string; word: boolean; libreOffice?: string }>({ pandoc: "", word: false }), [error, setError] = useState("");
   useEffect(() => { void host.conversionSettings().then(setConversion).catch(e => setError(e.message)); }, []);
   const [spellLanguages, setSpellLanguages] = useState<string[]>([]);
@@ -28,13 +34,13 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
     <ThemePicker value={theme} change={changeTheme} custom={themes} install={async () => { try { await installTheme(); } catch (error) { setError((error as Error).message); } }} />
     <FontSettings value={value} change={change} changeTheme={changeTheme} />
     <BackgroundSettings asset={background} value={value} change={change} choose={chooseBackground} clear={clearBackground} />
-    <fieldset><legend>{t("插件")}</legend><p className="dialog-note">{t("无图阅读、只读模式、段落聚焦与常显语法标记等社区插件。")}</p><button onClick={plugins}>{t("管理插件…")}</button></fieldset>
+    <fieldset><legend>{t("插件")}</legend><p className="dialog-note">{t("无图阅读、只读模式、段落聚焦与常显语法标记等社区插件。")}</p><button className="plugin-install" onClick={plugins}>{t("管理插件…")}</button></fieldset>
     <fieldset data-board-setting><legend>{t("Board add-on")}</legend>
       <label className="checkbox-option"><input type="checkbox" checked={value.boardEnabled === true} onChange={e => change({ ...value, boardEnabled: e.target.checked })} />{t("Enable boards (Excalidraw)")}</label>
       <p className="dialog-note">{t("Off by default. The drawing engine loads only when you open a board, and boards stay offline in .omarkie/assets.")}</p>
     </fieldset>
     {window.desktop?.payloadRequest && <PayloadSettings value={value} change={change} />}
-    {window.desktop?.foldRun && <FoldSettings value={value} change={change} />}
+    {window.desktop?.foldRun && <FoldSettings value={value} change={change} note={foldNote} />}
     <fieldset><legend>{t("编辑器")}</legend><div className="form-grid">
       <label>{t("正文字号")}<input type="number" min={12} max={28} value={value.fontSize} onChange={e => { const n = Number(e.target.value); if (n >= 12 && n <= 28) change({ ...value, fontSize: n }); }} /></label>
       <label>{t("Line height")}<input aria-label={t("Line height")} type="number" min={1} max={2.5} step={0.1} value={value.lineHeight} onChange={e => { const n = Number(e.target.value); if (n >= 1 && n <= 2.5) change({ ...value, lineHeight: n }); }} /></label>
@@ -45,7 +51,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
       <label>{t("缩进宽度")}<select aria-label={t("缩进宽度")} value={value.tabSize} onChange={e => change({ ...value, tabSize: Number(e.target.value) })}><option value={2}>{t("2 个空格")}</option><option value={4}>{t("4 个空格")}</option></select></label>
     </div></fieldset>
     <fieldset><legend>{t("输入与 Markdown 扩展")}</legend>{options.map(([key, label]) => <label className="checkbox-option" key={key}><input name={key} type="checkbox" checked={value[key]} onChange={e => change({ ...value, [key]: e.target.checked })} />{label}</label>)}<label className="workspace-field">{t("Smart punctuation")}<select aria-label={t("Smart punctuation")} aria-describedby="smart-punctuation-note" value={value.smartPunctuation} onChange={e => change({ ...value, smartPunctuation: e.target.value as SmartStyle })}><option value="off">{t("已关闭")}</option><option value="en">English “ ” ‘ ’</option><option value="es">Español « » ‘ ’</option><option value="ca">Català « » ‘ ’</option></select></label><p className="dialog-note" id="smart-punctuation-note">{t("Quotes, dashes and ellipses in reading mode and exports. The note keeps its straight punctuation.")}</p></fieldset>
-    <fieldset><legend>{t("拼写检查语言")}</legend><select multiple aria-label={t("拼写检查语言")} disabled={!value.spellcheck} value={value.spellcheckLanguages} onChange={e => change({ ...value, spellcheckLanguages: Array.from(e.target.selectedOptions, option => option.value) })}>{[...new Set(["en-US", "es-ES", "ca", "ro-RO", ...spellLanguages])].sort().map(code => <option key={code} value={code}>{code}</option>)}</select><p className="dialog-note">{t("内置词典可离线使用，无需联网下载。macOS 使用系统拼写检查语言。")}</p></fieldset>
+    <fieldset><legend>{t("拼写检查语言")}</legend><select multiple aria-label={t("拼写检查语言")} disabled={!value.spellcheck} value={value.spellcheckLanguages} onChange={e => change({ ...value, spellcheckLanguages: Array.from(e.target.selectedOptions, option => option.value) })}>{[...new Set(["en-US", "es-ES", "ca", "ro-RO", ...spellLanguages])].sort().map(code => <option key={code} value={code}>{dictionaryName(code)}</option>)}</select><p className="dialog-note">{t("内置词典可离线使用，无需联网下载。macOS 使用系统拼写检查语言。")}</p></fieldset>
     <fieldset><legend>{t("图片")}</legend>
       <label className="workspace-field">{t("Standalone image scale limit")}<select value={value.standaloneImageScale} onChange={e => { const scale = standaloneImageScales[e.currentTarget.selectedIndex]; if (scale !== undefined) change({ ...value, standaloneImageScale: scale }); }}>
         {standaloneImageScales.map(scale => <option key={scale} value={scale}>{scale === 1 ? t("Off (natural size)") : `${scale.toLocaleString(language)}×`}</option>)}
@@ -64,7 +70,7 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
       </>}
     </fieldset>}
     <fieldset><legend>{t("PDF 导出")}</legend><div className="form-grid"><label>{t("纸张")}<select aria-label={t("PDF 纸张")} value={value.pdfPaper} onChange={e => change({ ...value, pdfPaper: e.target.value as "a4" | "letter" })}><option value="a4">A4</option><option value="letter">US Letter</option></select></label><label>{t("页边距（点）")}<input aria-label={t("PDF 页边距")} type="number" min={18} max={100} value={value.pdfMargin} onChange={e => { const n = Number(e.target.value); if (n >= 18 && n <= 100) change({ ...value, pdfMargin: n }); }} /></label></div><label className="workspace-field">{t("页眉")}<input aria-label={t("PDF 页眉")} value={value.pdfHeader} onChange={e => change({ ...value, pdfHeader: e.target.value })} /></label><label className="workspace-field">{t("页脚")}<input aria-label={t("PDF 页脚")} value={value.pdfFooter} onChange={e => change({ ...value, pdfFooter: e.target.value })} /></label><p className="dialog-note">{t("可使用 {{title}}、{{pageNo}}、{{totalPages}} 和 {{date}}。", { title: "${title}", pageNo: "${pageNo}", totalPages: "${totalPages}", date: "${date}" })}</p></fieldset>
-    <fieldset><legend>{t("导入导出")}</legend><p className="dialog-note">{conversion.word ? t("macOS 提供基础 Word / RTF 转换；安装 Pandoc 可保留更多结构及媒体。") : t("DOCX、ODT、EPUB 等格式使用 Pandoc。旧 DOC / RTF 导入还需要 LibreOffice。")}</p><p className="dialog-note workspace-path">{conversion.pandoc || t("尚未配置 Pandoc")}</p>{!conversion.word && <p className="dialog-note workspace-path">{conversion.libreOffice || t("未检测到 LibreOffice（仅旧 DOC / RTF 导入需要）")}</p>}<button onClick={() => void host.conversionSettings(true).then(setConversion).catch(e => setError(e.message))}>{t("选择 Pandoc…")}</button></fieldset>
+    <fieldset><legend>{t("导入导出")}</legend><p className="dialog-note">{conversion.word ? t("macOS 提供基础 Word / RTF 转换；安装 Pandoc 可保留更多结构及媒体。") : t("DOCX、ODT、EPUB 等格式使用 Pandoc。旧 DOC / RTF 导入还需要 LibreOffice。")}</p><p className="dialog-note workspace-path">{conversion.pandoc || t("尚未配置 Pandoc")}</p>{!conversion.word && <p className="dialog-note workspace-path">{conversion.libreOffice || t("未检测到 LibreOffice（仅旧 DOC / RTF 导入需要）")}</p>}<button className="plugin-install" onClick={() => void host.conversionSettings(true).then(setConversion).catch(e => setError(e.message))}>{t("选择 Pandoc…")}</button></fieldset>
     {error && <p role="alert" className="form-error">{error}</p>}
     <p className="dialog-note">{t("设置即时生效并保存在本机。关闭扩展不会修改文档源码。")}</p>
     <div className="dialog-actions"><button className="primary-button" onClick={close}>{t("完成")}</button></div>

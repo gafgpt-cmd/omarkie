@@ -11,7 +11,9 @@ import { _electron as launch, expect } from "playwright/test";
 import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
+import { createTranslator } from "../shared/i18n.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-sticky-"));
 const vault = path.join(home, "vault"), doc = "practice.md", file = path.join(vault, doc);
@@ -99,7 +101,7 @@ async function glassMenu(page, on) {
 }
 async function sourceMode(page, on) {
   if (process.platform !== "linux") return;
-  await flip(page, "Source Code Mode", async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
+  await flip(page, sourceModeLabel, async () => (await page.locator(".document-editor:not([hidden]) .cm-content").isVisible().catch(() => false)) === on);
 }
 async function resize(app, page, width) {
   await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);

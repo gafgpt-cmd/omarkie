@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { access, lstat, mkdir, readFile, realpath } from "node:fs/promises";
 import { constants, watch } from "node:fs";
 import path from "node:path";
@@ -7,7 +8,7 @@ export const glassDirectory = root => path.join(root, ".omarkie", "glass");
 export const glassFile = root => path.join(glassDirectory(root), "vault.json");
 
 const missing = error => { if (error.code !== "ENOENT") throw error; return null; };
-const directory = file => lstat(file).then(stat => stat.isDirectory(), () => false);
+const directory = file => lstat(file).then(stat => stat.isDirectory(), error => !!missing(error));
 const ownership = ["EACCES", "EPERM", "EROFS"];
 const off = () => ({ version: 1, visible: false, neverOnline: false, shared: false });
 const vaultIdOf = value => typeof value === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(value) ? value : null;
@@ -18,7 +19,7 @@ async function readState(file) {
   try {
     const value = JSON.parse(await readFile(file, "utf8"));
     return value?.version === 1 ? value : null;
-  } catch { return null; }
+  } catch (error) { if (error instanceof SyntaxError) return null; throw error; }
 }
 
 // The switches belong to the glass store. A read-only vault keeps that store in app data, so the
@@ -31,7 +32,8 @@ async function storeLocation(root, appData) {
   if (id) return { mode: "inside", vaultId: id };
   if (!appData) return { mode: "inside", vaultId: null };
   let registry = null;
-  try { registry = JSON.parse(await readFile(path.join(appData, "glass-vaults", "roots.json"), "utf8")); } catch { registry = null; }
+  try { registry = JSON.parse(await readFile(path.join(appData, "glass-vaults", "roots.json"), "utf8")); }
+  catch (error) { if (!(error instanceof SyntaxError)) missing(error); }
   const canonical = await realpath(root).catch(() => root);
   const vaultId = vaultIdOf((registry?.[canonical] ?? registry?.[root])?.vaultId);
   if (!vaultId) return { mode: "inside", vaultId: null };
@@ -50,6 +52,22 @@ async function stateFiles(root, appData) {
   return writable ? [inside, outside] : [outside, inside];
 }
 
+// A switch reserves only app-data preferences; it does not choose where the first real edit lives.
+async function reserveStore(root, appData) {
+  if (!(await directory(root))) return null;
+  const file = path.join(appData, "glass-vaults", "roots.json");
+  const canonical = await realpath(root).catch(() => root);
+  let registry = null;
+  try { registry = JSON.parse(await readFile(file, "utf8")); }
+  catch (error) { if (!(error instanceof SyntaxError)) missing(error); }
+  if (!registry || typeof registry !== "object" || Array.isArray(registry)) registry = {};
+  const vaultId = vaultIdOf(registry[canonical]?.vaultId) ?? randomUUID();
+  registry[canonical] = { vaultId, mode: "outside", updatedAt: new Date().toISOString() };
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  await atomicWrite(file, `${JSON.stringify(registry, null, 2)}\n`);
+  return path.join(appData, "glass-vaults", vaultId, "glass", "vault.json");
+}
+
 // One vault file: the overlay switch, the "never online" switch and the shared layer for this vault.
 export async function readGlassSettings(root, { appData } = {}) {
   for (const file of await stateFiles(root, appData)) {
@@ -58,6 +76,11 @@ export async function readGlassSettings(root, { appData } = {}) {
   }
   return off();
 }
+export async function glassStateFile(root, { appData } = {}) {
+  for (const file of await stateFiles(root, appData)) if (await readState(file)) return file;
+  return glassFile(root);
+}
+
 
 // Writes and the watcher's read take turns: a read that started before a write finished must not
 // broadcast after the write's reply, or the window flips back to the state it just left.
@@ -82,8 +105,14 @@ async function saveGlassSettings(root, patch, { appData } = {}) {
   };
   // A read-only vault refuses the vault copy; the app data store is the writable one there.
   let refusal = null;
-  for (const file of await stateFiles(root, appData)) {
+  const files = await stateFiles(root, appData);
+  const hasStore = !!vaultIdOf((await readState(path.join(root, ".omarkie", "settings.json")))?.vaultId) || !!await readState(glassFile(root));
+  const places = files.filter(file => hasStore || file !== glassFile(root)).map(file => () => file);
+  if (appData) places.push(() => reserveStore(root, appData));
+  for (const place of places) {
     try {
+      const file = await place();
+      if (!file) continue;
       await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       await atomicWrite(file, `${JSON.stringify(next)}\n`);
       return next;
@@ -115,39 +144,52 @@ export async function writeShared(root, shared, options) {
   return (await writeGlassSettings(root, { shared }, options)).shared;
 }
 
-// Agents change the vault file directly, so the running app follows it instead of caching.
-export function watchGlass(root, notify) {
-  let watcher, timer, closed = false;
-  const glass = glassDirectory(root);
-  const report = () => inTurn(async () => {
-    const settings = await readGlassSettings(root);
-    notify(settings.visible, settings);
-  });
+// Preferences can precede vault storage. Follow both their app-data home and the vault without
+// creating either; install replacement watchers before closing the parent watchers.
+export function watchGlass(root, notify, options) {
+  let watchers = [], targets = [], timer, closed = false;
+  const glass = glassDirectory(root), appData = options?.appData;
   async function arm() {
-    for (const target of [glass, path.join(root, ".omarkie"), root]) {
-      if (closed || !(await directory(target))) continue;
-      try { watcher = watch(target, { persistent: false }, () => {
-        clearTimeout(timer);
-        timer = setTimeout(async () => {
-          if (closed) return;
-          await report();
-          if (watcher && target !== glass && await directory(glass)) {
-            watcher.close();
-            watcher = undefined;
-            await arm();
-            // A write between closing the parent watcher and arming the glass one has no event.
-            if (!closed) await report();
-          }
-        }, 80);
-      }); } catch { watcher = undefined; return; }
-      return;
+    const groups = [[glass, path.join(root, ".omarkie"), root]];
+    if (appData) {
+      groups.push([path.join(appData, "glass-vaults"), appData]);
+      const outside = (await stateFiles(root, appData)).find(file => file !== glassFile(root));
+      if (outside) groups.push([path.dirname(outside), path.dirname(path.dirname(outside))]);
     }
+    const next = [];
+    for (const group of groups) for (const target of group) {
+      if (closed) return;
+      if (await directory(target)) { if (!next.includes(target)) next.push(target); break; }
+    }
+    if (closed || next.length === targets.length && next.every((target, index) => target === targets[index])) return;
+    const replacements = [];
+    try {
+      for (const target of next) replacements.push(watch(target, { persistent: false }, changed));
+    } catch (error) {
+      for (const watcher of replacements) watcher.close();
+      throw error;
+    }
+    for (const watcher of watchers) watcher.close();
+    watchers = replacements;
+    targets = next;
   }
-  const ready = arm();
+  function changed() {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (closed) return;
+      void inTurn(async () => {
+        await arm();
+        if (closed) return;
+        const settings = await readGlassSettings(root, options);
+        notify(settings.visible, settings);
+      });
+    }, 80);
+  }
+  const ready = inTurn(arm);
   return async () => {
     closed = true;
     clearTimeout(timer);
-    watcher?.close();
     await ready;
+    for (const watcher of watchers) watcher.close();
   };
 }

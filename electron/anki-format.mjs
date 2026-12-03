@@ -77,7 +77,8 @@ export function ankiText(html, media = () => null) {
   const text = String(html ?? "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, "")
-    .replace(/<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi, (_, double, single, plain) => {
+    // The lookahead changes no match (every tag ends in ">"); it stops unclosed "<img src=" runs from backtracking for hours.
+    .replace(/<img\b(?=[^>]*>)[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi, (_, double, single, plain) => {
       const found = file(double ?? single ?? plain);
       return found ? `\n![](${found})\n` : "";
     })

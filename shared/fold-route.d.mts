@@ -45,3 +45,5 @@ export declare function foldSlotsFrom(value: unknown): FoldSlots;
 export declare function foldPayloadConnection(preferences: FoldRoutePreferences | null | undefined): Omit<FoldPayloadConnection, "neverOnline"> | null;
 export declare function foldEgress(setting: FoldSlotSetting, preferences: FoldRoutePreferences | null | undefined): FoldEgress;
 export declare function foldRoute(options: { slot: Slot; preferences: FoldRoutePreferences | null | undefined; neverOnline?: boolean }): FoldRouteDecision;
+export declare function foldRouteKey(route: FoldRouteDecision): string | null;
+export declare function foldAutoRouteKey(route: FoldRouteDecision): string | null;

@@ -31,7 +31,7 @@ try {
   page.on("request", request => requests.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
   const toggle = page.getByRole("button", { name: "Learning mode", exact: true });
-  const sheets = page.getByRole("complementary", { name: "Layers", exact: true });
+  const sheets = page.getByRole("region", { name: "Layers", exact: true });
   const sheetChips = page.getByRole("group", { name: "Layers", exact: true });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const tray = page.getByRole("complementary", { name: "Loose scraps", exact: true });
@@ -131,6 +131,7 @@ try {
   await expect(tab(one)).toBeVisible();
   await resize(720);
   await expect(sheets).toBeHidden();
+  await sheetChips.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(sheetChips.getByRole("button", { name: "Notes", pressed: true, exact: true })).toBeVisible();
   const [chips, pageBox] = await Promise.all([sheetChips.boundingBox(), rich.boundingBox()]);
   assert.ok(chips.y + chips.height <= pageBox.y && chips.width > 600);

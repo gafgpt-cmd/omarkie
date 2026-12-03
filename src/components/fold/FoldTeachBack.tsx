@@ -1,12 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
 import type { FoldDocumentLadder } from "../../../shared/fold-units.mjs";
+import { speechText } from "../../editor/markdown";
 import { t } from "../../i18n";
 import { teachBackSections, type TeachBackGrade } from "./recall";
 import { stopLabel } from "./stops";
 import { useFoldDictation } from "./useFoldDictation";
 
 const answerLimit = 4000;
+// Display only: the grader gets the Markdown source.
+const plain = (text: string) => speechText(text) || text;
 
 export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; title: string }) {
   const sections = useMemo(() => teachBackSections(ladder, title), [ladder, title]);
@@ -49,7 +52,7 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       <span>{t("Topic")}</span>
       <select dir="auto" value={topic} disabled={voice.phase !== "idle" || checking}
         onChange={event => { setTopic(Number(event.target.value)); setError(""); setResult(undefined); }}>
-        {sections.map(({ title }, i) => <option key={i} value={i}>{title}</option>)}
+        {sections.map(({ title }, i) => <option key={i} value={i}>{plain(title)}</option>)}
       </select>
     </label>
     <p className="exam-cue">{t("Explain this topic in short sentences, as if teaching a beginner.")}</p>
@@ -63,7 +66,7 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       </label>
       {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
       {!result && <div className="exam-actions">
-        {voice.ready && <button type="button" disabled={checking || voice.phase === "starting" || voice.phase === "transcribing"}
+        {voice.ready && <button type="button" disabled={checking} aria-disabled={voice.phase === "starting" || voice.phase === "transcribing" || undefined}
           onClick={() => void voice.toggle()}>
           {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
@@ -77,12 +80,12 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
     {checking && <p role="status">{t("Checking against {{level}}…", { level: stopLabel("key") })}</p>}
     {error && <p className="srs-error" role="alert">{error}</p>}
     {result && <section className="fold-teach-report" aria-labelledby="fold-teach-report">
-      <h3 id="fold-teach-report" tabIndex={-1} ref={report}>{t("Tutor")} · {stopLabel("key")}</h3>
+      <h3 id="fold-teach-report" tabIndex={-1} ref={report}>{t("Local check")} · {stopLabel("key")}</h3>
       <p>{t("Local word and detail check. Compare with the reference; paraphrases may not match.")}</p>
       <ul>
         {result.facts.map(({ phrase, grade, missing }, i) => <li key={i} data-grade={grade}>
           <strong>{grade === "pass" ? t("Matched") : grade === "miss" ? t("Not matched") : t("Review wording or details")}</strong>
-          <q dir="auto">{phrase}</q>
+          <q dir="auto">{plain(phrase)}</q>
           {grade === "partial" && missing.length > 0 && <small>{t("Missing: {{tokens}}", { tokens: missing.join(" · ") })}</small>}
         </li>)}
       </ul>

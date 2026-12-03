@@ -85,7 +85,6 @@ function parseBlocks(markdown) {
 function makeMcqQuestions(tables) {
   const out = [];
   for (const table of tables) {
-    const entityCol = table.headers[0] || "Item";
     for (let col = 1; col < table.headers.length; col++) {
       const colName = table.headers[col];
       if (!colName) continue;

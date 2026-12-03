@@ -199,7 +199,7 @@ export function jsonSchemaProblems(schema, value, path, problems = []) {
     if (schema.items) value.forEach((item, index) => jsonSchemaProblems(schema.items, item, `${path}[${index}]`, problems));
   }
   if (isObject(value)) {
-    for (const key of schema.required ?? []) if (!(key in value)) problems.push(`${path}.${key}: required`);
+    for (const key of schema.required ?? []) if (!Object.hasOwn(value, key)) problems.push(`${path}.${key}: required`);
     for (const [key, item] of Object.entries(value)) {
       if (schema.properties && Object.hasOwn(schema.properties, key)) jsonSchemaProblems(schema.properties[key], item, `${path}.${key}`, problems);
       else if (schema.additionalProperties === false) problems.push(`${path}.${key}: unknown field`);

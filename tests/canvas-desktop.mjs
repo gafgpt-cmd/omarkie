@@ -14,7 +14,7 @@ const note = `# Mòdul 3 · Bloqueig interescalènic\n\n## Indicaciones\n\n${pas
 const board = {
   nodes: [
     { id: "group1", type: "group", x: -40, y: -60, width: 760, height: 400, label: "Plan" },
-    { id: "text1", type: "text", x: 0, y: 0, width: 260, height: 140, text: "**Repaso** antes del examen" },
+    { id: "text1", type: "text", x: 0, y: 0, width: 260, height: 140, text: "**Repaso** antes del examen\n\n" + Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1} remains readable in a small card.`).join("\n\n") },
     { id: "file1", type: "file", x: 320, y: 0, width: 360, height: 280, file: "Cursos/Mòdul 3.md", subpath: "#Evidència" },
     { id: "link1", type: "link", x: 0, y: 420, width: 300, height: 120, url: "https://example.invalid/guia" },
   ],
@@ -71,8 +71,19 @@ async function run(language, steps) {
         return popup;
       },
       async pickMapa() {
-        const picker = page.getByRole("dialog", { name: L("Canvas boards"), exact: true });
+        const picker = page.getByRole("dialog", { name: language === "es" ? "Tablero Canvas" : "Canvas board", exact: true });
+        const name = picker.getByRole("textbox", { name: L("New board name"), exact: true });
+        await expect(name).toBeFocused();
+        assert.deepEqual(await name.evaluate(input => {
+          const style = getComputedStyle(input);
+          return [style.outlineStyle, style.outlineWidth, style.fontFamily === getComputedStyle(document.documentElement).fontFamily];
+        }), ["solid", "2px", true], "D17/D18/GS14: Canvas name uses the theme focus ring and font");
         await expect(picker).toBeVisible();
+        const primary = picker.getByRole("button", { name: L("New board"), exact: true });
+        assert.deepEqual(await primary.evaluate(button => {
+          const style = getComputedStyle(button);
+          return [style.borderRadius, style.paddingInlineStart, style.fontFamily === getComputedStyle(document.documentElement).fontFamily];
+        }), ["4px", "18px", true], "D18: New board uses shared primary action spacing and theme font");
         await picker.getByRole("button", { name: /^Mapa/ }).click();
         await expect(ui.dialog).toBeVisible();
       },
@@ -89,11 +100,27 @@ async function run(language, steps) {
 
 await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
   // Open the board from the Learning rail: no board used yet, so the picker asks.
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await pickMapa();
+  await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
+  assert.deepEqual(await page.evaluate(async () => (await window.axe.run({ runOnly: ["landmark-no-duplicate-banner"] })).violations.flatMap(issue => issue.nodes.map(node => node.target))), []);
   await expect(node("file1")).toContainText("El bloqueig redueix el dolor postoperatori durant 24 hores.");
   await expect(node("link1")).toContainText("https://example.invalid/guia");
   await expect(node("text1").locator("strong")).toHaveText("Repaso");
+  async function labelClearsHeader() {
+    await expect.poll(() => dialog.locator(".canvas-group-label").evaluate(label => {
+      const box = label.getBoundingClientRect();
+      return label.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+    }), { message: "D22: the Canvas group title is visible and not covered by the header" }).toBe(true);
+  }
+  await labelClearsHeader();
+  await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
+  await labelClearsHeader();
+  const scroll = node("text1").locator(".canvas-markdown");
+  await scroll.focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  assert.equal((await disk()).nodes.find(item => item.id === "text1").y, board.nodes.find(item => item.id === "text1").y, "scrolling text does not move its card");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -172,7 +199,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p")?.textContent ?? "")).toContain("La cirugía de hombro");
 
   // Reopen: the board is restored; a note edit updates the live card, never the snapshot.
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(node(clip.id)).toContainText(passage);
   const frozen = (await disk()).nodes.find(item => item.id === clip.id);
@@ -188,7 +215,7 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
 
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await theme("dark");
-  await page.getByRole("button", { name: L("Papercut board"), exact: true }).click();
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   await capture("board-dark");
@@ -217,7 +244,9 @@ await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selec
 });
 
 await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMapa, display }) => {
-  await display("Canvas boards…");
+  await expect(page.getByRole("button", { name: "Tablero Canvas", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: L("显示"), exact: true }).click();
+  await page.getByRole("menuitem", { name: "Tablero Canvas…", exact: true }).click();
   await pickMapa();
   await capture("board-light");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
@@ -227,7 +256,7 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await capture("selection-light");
   await page.keyboard.press("Escape");
   await theme("dark");
-  await display("Canvas boards…");
+  await display("Canvas board…");
   await pickMapa();
   await capture("board-dark");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();

@@ -13,9 +13,9 @@ import { fold, launch, learning, openFold, slider } from "./fold-desktop.mjs";
 const exact = name => ({ name, exact: true });
 const notes = {
   en: { pump: "Pump", gate: "Gate", body: "Inspect the pump casing before starting the motor. Record the reading on the maintenance sheet. If the impeller rattles, shut down the pump. Check the bolts and the intake for debris before restarting the motor. The maintenance team keeps the replacement parts beside the service bench in the equipment room. Pass the log to the next operator and explain any changes you made during the shift.",
-    key: "Wait 5 min before opening the gate.", hidden: "The spare hinge is in the cupboard.", rest: "Never cross the marked line.\n\nInspect the seal." },
+    key: "Wait **5 min** before opening the gate.", hidden: "The ==spare hinge== is in the cupboard.", plainHidden: "The spare hinge is in the cupboard.", rest: "Never cross the marked line.\n\nInspect the seal." },
   es: { pump: "Bomba", gate: "Compuerta", body: "Inspecciona la carcasa de la bomba antes de arrancar el motor. Anota la lectura en la hoja de mantenimiento. Si el rodete vibra, para la bomba. Revisa los pernos y retira los residuos de la toma antes de volver a arrancar el motor. El equipo guarda los repuestos junto al banco del taller. Entrega el registro al siguiente operario y explícale los cambios que hayas hecho durante el turno.",
-    key: "Espera 5 min antes de abrir la compuerta.", hidden: "La bisagra de repuesto está en el armario.", rest: "Nunca cruces la línea marcada.\n\nInspecciona el sello." },
+    key: "Espera **5 min** antes de abrir la compuerta.", hidden: "La ==bisagra de repuesto== está en el armario.", plainHidden: "La bisagra de repuesto está en el armario.", rest: "Nunca cruces la línea marcada.\n\nInspecciona el sello." },
 };
 
 async function memoryFold(language) {
@@ -28,6 +28,11 @@ async function memoryFold(language) {
     await openFold(page, t);
     await slider(page, t).press("5");
     const memory = fold(page, t).getByRole("button", exact(t("Memory fold")));
+    const actions = fold(page, t).locator(".fold-actions-toggle");
+    if (await actions.count()) {
+      await actions.press("Enter");
+      await expect(memory).toBeVisible();
+    }
     await memory.press("Enter");
     const dialog = page.locator("dialog.fold-recall");
     const toggle = dialog.getByRole("button", exact(t("Quick review")));
@@ -50,7 +55,9 @@ async function memoryFold(language) {
     const items = list.locator("[data-quick-review-item]");
     const count = await items.count();
     assert.ok(count >= 2, `quick review lists every round, got ${count}`);
-    await expect(list).toContainText(note.hidden);
+    await expect(list).toContainText(note.plainHidden);
+    await expect(list).not.toContainText("==");
+    await expect(list).not.toContainText("**");
     for (let at = 0; at < count; at++) {
       await expect(items.nth(at).locator(".quick-review-question")).not.toBeEmpty();
       await expect(items.nth(at).locator(".quick-review-answer")).not.toBeEmpty();
@@ -76,7 +83,7 @@ async function memoryFold(language) {
     await expect(dialog.locator("[data-grade]")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
-    await expect(memory).toBeFocused();
+    await expect((await actions.count()) ? actions : memory).toBeFocused();
     assert.equal(await readFile(path.join(folder, "Lock.md"), "utf8"), source);
     assert.deepEqual(errors, []);
   } finally { await app.close(); }

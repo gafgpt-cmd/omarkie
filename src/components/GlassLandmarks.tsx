@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { captureAnchor, liveBlocks, normalizeText, resolveAnchor, type GlassAnchor, type GlassResolution } from "../glass/anchor-map";
@@ -98,6 +99,7 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
     live.current.clear();
     schedule();
   }, [magnets]);
+  useEffect(() => { schedule(); }, [nodes]);
   useEffect(() => {
     if (!enabled) return;
     const handle = editor();
@@ -165,28 +167,30 @@ export default function GlassLandmarks({ editor, root, nodes, groups, note, save
   }
   const overlays = new Map(groups.map(group => [group.line, group]));
   for (const [line, badges] of grouped) {
+    // A tentative match must not push an already placed badge away from its text.
+    badges.sort((a, b) => Number(a.state === "check") - Number(b.state === "check"));
     const group = overlays.get(line);
     overlays.set(line, { line, tabs: group?.tabs, marks: group?.marks ?? [], tucks: <>
       <div className="glass-magnet-row">{badges.map(item =>
         <span className="glass-magnet" key={item.id} data-glass-object={item.id} data-glass-status="resolved"
           data-glass-confidence={item.state} data-glass-tier={item.tier} title={`${item.label} (${item.confidence.toFixed(2)})`}>
-          <span>{item.label}</span>{item.state === "check" && <small>check me</small>}
+          <span>{item.label}</span>{item.state === "check" && <small>{t("check me")}</small>}
         </span>)}</div>
       {group?.tucks}
     </> });
   }
   return <>
     {overlays.size > 0 && <LearningOverlays root={root} nodes={nodes} groups={[...overlays.values()]} />}
-    {tray.length > 0 && <aside className="glass-landmark-tray" data-glass-tray aria-label="Check placement">
-      <header><h2>Check placement</h2><span>{tray.length}</span></header>
+    {tray.length > 0 && <aside className="glass-landmark-tray" aria-label={t("Check placement")}>
+      <header><h2>{t("Check placement")}</h2><span>{tray.length}</span></header>
       <ul>{tray.map(item => <li key={item.id} data-glass-tray-item={item.id}>
         <p title={item.context}>{item.context || item.label}</p>
         <button type="button" onClick={() => setPlacing(placing === item.id ? undefined : item.id)}>
-          {placing === item.id ? "Click a paragraph" : "Place"}
+          {t(placing === item.id ? "Click a paragraph" : "Place")}
         </button>
       </li>)}</ul>
-      {placing && <p role="status">Click the paragraph this magnet belongs to.</p>}
-      {writeError && <p role="alert">{writeError}</p>}
+      {placing && <p role="status">{t("Click the paragraph this magnet belongs to.")}</p>}
+      {writeError && <p role="alert">{t(writeError)}</p>}
     </aside>}
   </>;
 }

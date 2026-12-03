@@ -24,5 +24,8 @@
   "Study storage refused the change.": "El almacenamiento de estudio rechazó el cambio.",
   "{{value}} min": "{{value}} min",
   "{{value}} h": "{{value}} h",
-  "{{value}} d": "{{value}} d"
+  "{{value}} d": "{{value}} d",
+  "due_one": "vence",
+  "due_many": "vencen",
+  "due_other": "vencen"
 }

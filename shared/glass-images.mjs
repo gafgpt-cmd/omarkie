@@ -27,7 +27,7 @@ export function validSource(value) {
 }
 
 const types = [
-  ["png", "89504e470d0a1a0a"], ["jpeg", "ffd8ff"], ["gif", "47494638"], ["webp", "52494646"],
+  ["png", "89504e470d0a1a0a"], ["jpeg", "ffd8ff"], ["gif", "47494638"],
   ["avif", "00000018667479706176"], ["heic", "00000018667479706865"], ["tiff", "49492a00"], ["tiff", "4d4d002a"],
 ];
 const extensions = { png: "png", jpeg: "jpg", gif: "gif", webp: "webp", avif: "avif", heic: "heic", tiff: "tif" };
@@ -36,23 +36,23 @@ const mimes = { png: "image/png", jpeg: "image/jpeg", gif: "image/gif", webp: "i
 const previewable = new Set(["png", "jpeg", "gif", "webp", "avif"]);
 
 // Runs in the browser as well as in Electron, so no Buffer here.
-function hex(bytes) {
-  if (typeof bytes === "string") return bytes.toLowerCase();
+function hex(bytes, limit) {
+  if (typeof bytes === "string") return bytes.slice(0, limit * 2).toLowerCase();
   if (!bytes) return "";
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const view = (bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).subarray(0, limit);
   let text = "";
   for (const byte of view) text += byte.toString(16).padStart(2, "0");
   return text;
 }
 
 export function imageTypeOf(bytes) {
-  const head = hex(bytes).slice(0, 32);
+  const head = hex(bytes, 16);
   if (!head) return null;
   const found = types.find(([, prefix]) => head.startsWith(prefix));
   if (found) return found[0];
   // ISO-BMFF brands sit at offset 8 ("ftyp"), so match the brand, not the size bytes.
-  if (head.slice(8, 12) === "66747970") {
-    const brand = head.slice(12, 16);
+  if (head.slice(8, 16) === "66747970") {
+    const brand = head.slice(16, 24);
     if (["61766966", "61766973"].includes(brand)) return "avif";
     if (["68656963", "68656978", "68657663", "6d696631", "6d736631"].includes(brand)) return "heic";
   }
@@ -85,7 +85,7 @@ export function displayNeeded({ width = 0, height = 0, bytes = 0, type } = {}) {
 export function displaySize({ width, height } = {}) {
   const longest = Math.max(Number(width) || 0, Number(height) || 0) || 1;
   const scale = Math.min(1, imageDefaults.displayMax / longest);
-  return { width: Math.max(1, Math.round(longest * scale)), height: Math.max(1, Math.round((Number(height) || 1) * scale)) };
+  return { width: Math.max(1, Math.round((Number(width) || 1) * scale)), height: Math.max(1, Math.round((Number(height) || 1) * scale)) };
 }
 
 function stem(name) {

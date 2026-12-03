@@ -4,6 +4,9 @@ import { host } from "./host";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
+// File operations name native paths: Windows separates them with "\", and only POSIX starts an absolute path with "/".
+const separator = (path: string) => path.startsWith("/") ? "/" : "\\";
+const inside = (base: string, path: string) => path === base || path.startsWith(base + separator(base));
 export function useDocuments(canPrepare: () => boolean = () => true) {
   const prepareEditor = useRef(canPrepare); prepareEditor.current = canPrepare;
   const [documents, setDocuments] = useState<DocumentRecord[]>([]),
@@ -318,7 +321,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       try {
         await Promise.allSettled([...inFlight.current.values()]);
         for (const record of current.current.documents) {
-          if (!change.removedPath || !record.path || !(record.path === change.removedPath || record.path.startsWith(change.removedPath + "/")) || record.content === record.savedContent) continue;
+          if (!change.removedPath || !record.path || !inside(change.removedPath, record.path) || record.content === record.savedContent) continue;
           const answer = await host.confirmClose(record.name);
           if (answer === "cancel") return false;
           if (answer === "save") {
@@ -335,9 +338,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       }
     }
     if (phase === "commit") {
-      const records = current.current.documents.filter(record => !change.removedPath || !record.path || !(record.path === change.removedPath || record.path.startsWith(change.removedPath + "/"))).map(record => {
-        if (change.fromPath && change.toPath && record.path && (record.path === change.fromPath || record.path.startsWith(change.fromPath + "/"))) {
-          const path = change.toPath + record.path.slice(change.fromPath.length); return { ...record, path, name: path.split("/").at(-1)! };
+      const records = current.current.documents.filter(record => !change.removedPath || !record.path || !inside(change.removedPath, record.path)).map(record => {
+        if (change.fromPath && change.toPath && record.path && inside(change.fromPath, record.path)) {
+          const path = change.toPath + record.path.slice(change.fromPath.length); return { ...record, path, name: path.slice(path.lastIndexOf(separator(path)) + 1) };
         }
         return record;
       });

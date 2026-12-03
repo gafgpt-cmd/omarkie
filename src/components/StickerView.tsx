@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import StickerArt from "./StickerArt";
 import { stickerName, type StickerMark } from "../glass/sticker-model";
 import type { GlassPlacement } from "../glass/anchor-map";
+import { t } from "../i18n";
 
 // G8: a sticker is paper on the Notes & stickers layer — pick up, turn, stretch, peel off.
 export default function StickerView({ sticker, place, selected, onSelect, onRotate, onNudge, onDelete }: {
@@ -11,7 +12,7 @@ export default function StickerView({ sticker, place, selected, onSelect, onRota
   const paper = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<number | undefined>(undefined), [turning, setTurning] = useState(false);
   const turn = useRef<{ center: { x: number; y: number }; angle: number; rotate: number } | undefined>(undefined);
-  const name = stickerName(sticker);
+  const name = t(stickerName(sticker));
   if (place.status === "orphan") return null;
   const angleAt = (x: number, y: number) => {
     const center = turn.current?.center;
@@ -35,7 +36,7 @@ export default function StickerView({ sticker, place, selected, onSelect, onRota
       <StickerArt id={sticker.sticker} image={sticker.image} label={name} />
     </div>
     {selected && <>
-      <button type="button" className="glass-sticker-rotate" data-sticker-rotate aria-label="Rotate sticker" title="Turn the sticker"
+      <button type="button" className="glass-sticker-rotate" data-sticker-rotate aria-label={t("Rotate sticker")} title={t("Turn the sticker")}
         onPointerDown={event => {
           event.preventDefault();
           event.stopPropagation();
@@ -55,17 +56,19 @@ export default function StickerView({ sticker, place, selected, onSelect, onRota
         }}
         onPointerUp={event => {
           const start = turn.current;
+          // Read the release angle while the turn still knows its centre.
+          const angle = angleAt(event.clientX, event.clientY);
           turn.current = undefined;
           setTurning(false);
           if (!start) return;
-          const rotate = Math.round(start.rotate + angleAt(event.clientX, event.clientY) - start.angle);
+          const rotate = Math.round(start.rotate + angle - start.angle);
           const settled = ((rotate + 180) % 360 + 360) % 360 - 180;
           setDraft(undefined);
           onRotate(settled);
         }}
         onPointerCancel={() => { turn.current = undefined; setTurning(false); setDraft(undefined); }}>↻</button>
       <span className="glass-sticker-grip" data-grip="sticker" aria-hidden="true" />
-      <button type="button" className="glass-sticker-delete" data-sticker-delete aria-label="Delete sticker" title="Move sticker to trash"
+      <button type="button" className="glass-sticker-delete" data-sticker-delete aria-label={t("Delete sticker")} title={t("Move sticker to trash")}
         onClick={onDelete}>×</button>
     </>}
   </div>;

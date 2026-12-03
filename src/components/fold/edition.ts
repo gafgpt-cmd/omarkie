@@ -54,7 +54,7 @@ export function diffHtml(next: string, old: string, documentId: string) {
   });
   // A run of new words reads as one insertion: fold the spaces between them in.
   for (const ins of [...after.querySelectorAll("ins")]) {
-    if (!ins.isConnected) continue;
+    if (!ins.parentNode) continue;
     let space = ins.nextSibling;
     while (space?.nodeType === Node.TEXT_NODE && !/\S/.test(space.nodeValue ?? "") && space.nextSibling instanceof Element && space.nextSibling.localName === "ins") {
       const following = space.nextSibling;

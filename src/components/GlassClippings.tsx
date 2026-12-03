@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, FoldVertical, Paperclip, PenLine, Save, Trash2, Undo2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
@@ -51,7 +52,7 @@ function SheetInk({ strokes, color, size, active, onChange, label }: {
     if (!points.length) return;
     onChange([...strokes, { color, size, points }].slice(-600));
   }
-  return <div ref={surface} className="glass-sheet-ink" data-sheet-ink={active ? "on" : "off"} aria-label={label}
+  return <div ref={surface} className="glass-sheet-ink" data-sheet-ink={active ? "on" : "off"} role="img" aria-label={label}
     onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
     <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
       {strokes.map((stroke, index) => <polyline key={index} data-sheet-stroke={index} fill="none" stroke={stroke.color}
@@ -96,7 +97,7 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
     <SheetInk strokes={strokes} color={color} size={size} active={ink} onChange={onStrokes} label={textLabel} />
     {note && <span className="glass-sheet-note-path" data-sheet-saved={note}>{note}</span>}
     <button type="button" className="glass-sheet-ink-toggle" data-sheet-ink-toggle={id} aria-pressed={ink}
-      aria-label={ink ? "Stop drawing" : "Draw on this page"} title={ink ? "Stop drawing" : "Draw on this page"}
+      aria-label={t(ink ? "Stop drawing" : "Draw on this page")} title={t(ink ? "Stop drawing" : "Draw on this page")}
       onClick={() => onInk(!ink)}><PenLine size={13} /></button>
   </>;
 }
@@ -110,7 +111,7 @@ export function ClipView({ clip, place, selected, savedNote, note, inkColor, ink
 }) {
   const [saving, setSaving] = useState(false);
   const [painting, setPainting] = useState(false);
-  const title = clip.title.trim() || clip.text.split(/\r?\n/).find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 70) || "Clipped page";
+  const title = clip.title.trim() || clip.text.split(/\r?\n/).find(line => line.trim())?.replace(/^#+\s*/, "").slice(0, 70) || t("Clipped page");
   if (clip.folded) return <div className="glass-clip" data-magnet={clip.id} data-clip data-folded data-glass-layer="notes" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px` }} tabIndex={0} onPointerDown={onSelect}
     onDoubleClick={() => onFold(false)} onKeyDown={event => {
@@ -118,9 +119,9 @@ export function ClipView({ clip, place, selected, savedNote, note, inkColor, ink
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onFold(false); }
       else if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); onDelete(); }
     }}>
-    <button type="button" className="glass-clip-pill" data-clip-pill aria-expanded="false" title="Unfold this clipped page"
+    <button type="button" className="glass-clip-pill" data-clip-pill aria-expanded="false" title={t("Unfold this clipped page")}
       onClick={() => onFold(false)}>
-      <Paperclip size={14} aria-hidden="true" /><span>{title}</span><small>Clip</small>
+      <Paperclip size={14} aria-hidden="true" /><span>{title}</span><small>{t("Clip")}</small>
     </button>
   </div>;
   const save = async () => {
@@ -130,7 +131,7 @@ export function ClipView({ clip, place, selected, savedNote, note, inkColor, ink
   };
   return <div className="glass-sheet glass-clip" data-magnet={clip.id} data-clip data-glass-layer="notes" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
-    tabIndex={0} aria-label={`Clipped page: ${title}`} onPointerDown={onSelect} onKeyDown={event => {
+    tabIndex={0} role="group" aria-label={t("Clipped page: {{title}}", { title })} onPointerDown={onSelect} onKeyDown={event => {
       const target = event.target as HTMLElement;
       if (target.closest("textarea, input, button")) return;
       if (event.key === "Escape" || event.key === "f" || event.key === "F") { event.preventDefault(); onFold(true); }
@@ -140,16 +141,16 @@ export function ClipView({ clip, place, selected, savedNote, note, inkColor, ink
       <Paperclip size={14} aria-hidden="true" />
       <span className="glass-sheet-heading glass-clip-title" data-clip-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-clip-jump title="Go to the paragraph this clip holds" aria-label="Jump to source" onClick={onJump}><Undo2 size={13} /></button>}
-        <button type="button" data-clip-save title="Save this mini-page as one new note" aria-label="Save as note"
+        {onJump && <button type="button" data-clip-jump title={t("Go to the paragraph this clip holds")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        <button type="button" data-clip-save title={t("Save this mini-page as one new note")} aria-label={t("Save as note")}
           disabled={saving} onClick={() => void save()}><Save size={13} /></button>
-        <button type="button" data-clip-fold title="Fold the clip back into the margin" aria-label="Fold clip" onClick={() => onFold(true)}><FoldVertical size={13} /></button>
-        <button type="button" data-clip-delete title="Move this clip to the glass trash" aria-label="Delete clip" onClick={onDelete}><Trash2 size={13} /></button>
+        <button type="button" data-clip-fold title={t("Fold the clip back into the margin")} aria-label={t("Fold clip")} onClick={() => onFold(true)}><FoldVertical size={13} /></button>
+        <button type="button" data-clip-delete title={t("Move this clip to the glass trash")} aria-label={t("Delete clip")} onClick={onDelete}><Trash2 size={13} /></button>
       </div>
     </header>
     <div className="glass-sheet-body">
       <SheetBody id={clip.id} note={savedNote ?? undefined} text={clip.text} strokes={clip.strokes} color={inkColor} size={inkSize}
-        ink={painting} textLabel="Clipped page Markdown" placeholder="Write the extra page here; the note stays untouched."
+        ink={painting} textLabel={t("Clipped page Markdown")} placeholder={t("Write the extra page here; the note stays untouched.")}
         onText={onText} onStrokes={onStrokes} onInk={setPainting} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
@@ -162,7 +163,7 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
   onText(text: string): void; onStrokes(strokes: SheetStroke[]): void; onDelete(): void; onJump?(): void;
 }) {
   const [painting, setPainting] = useState(false);
-  const title = page.title.trim() || "Extra page";
+  const title = page.title.trim() || t("Extra page");
   return <div className="glass-sheet glass-extra-page" data-magnet={page.id} data-extra-page data-paper={page.paper} data-glass-layer="notes" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
     tabIndex={0} aria-label={title} onPointerDown={onSelect} onKeyDown={event => {
@@ -174,13 +175,13 @@ export function ExtraPageView({ page, place, selected, inkColor, inkSize, onSele
       <FileText size={14} aria-hidden="true" />
       <span className="glass-sheet-heading" data-extra-title>{title}</span>
       <div className="glass-sheet-actions">
-        {onJump && <button type="button" data-extra-jump title="Go to the paragraph this sheet sits beside" aria-label="Jump to source" onClick={onJump}><Undo2 size={13} /></button>}
-        <button type="button" data-extra-delete title="Move this sheet to the glass trash" aria-label="Delete extra page" onClick={onDelete}><Trash2 size={13} /></button>
+        {onJump && <button type="button" data-extra-jump title={t("Go to the paragraph this sheet sits beside")} aria-label={t("Jump to source")} onClick={onJump}><Undo2 size={13} /></button>}
+        <button type="button" data-extra-delete title={t("Move this sheet to the glass trash")} aria-label={t("Delete extra page")} onClick={onDelete}><Trash2 size={13} /></button>
       </div>
     </header>
     <div className="glass-sheet-body">
       <SheetBody id={page.id} text={page.text} strokes={page.strokes} color={inkColor} size={inkSize} ink={painting}
-        textLabel={`${title} Markdown`} placeholder="A blank sheet between paragraphs: write or draw here."
+        textLabel={`${title} Markdown`} placeholder={t("A blank sheet between paragraphs: write or draw here.")}
         onText={onText} onStrokes={onStrokes} onInk={setPainting} />
     </div>
     <span className="glass-sheet-grip" data-grip="right" aria-hidden="true" />
@@ -214,7 +215,7 @@ export function CutoutView({ cutout, place, selected, note, sourceImage, onSelec
     : undefined;
   return <div className="glass-cutout" data-magnet={cutout.id} data-cutout data-glass-layer="media" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
-    tabIndex={0} aria-label={`Cutout: ${cutout.name}`} title={`Jump to ${cutout.source.kind ?? "source"} on line ${cutout.source.line}`}
+    tabIndex={0} aria-label={t("Cutout: {{name}}", { name: cutout.name })} title={t("Jump to source on line {{line}}", { line: cutout.source.line })}
     onPointerDown={event => { onSelect(); down.current = { x: event.clientX, y: event.clientY }; }}
     onClick={event => {
       const start = down.current;
@@ -231,12 +232,12 @@ export function CutoutView({ cutout, place, selected, note, sourceImage, onSelec
       ? <span className="glass-cutout-frame" style={cutout.lasso ? { clipPath: clipPathOf(cutout.lasso) } : undefined}>
           <img className="glass-cutout-image" src={source} alt="" draggable={false} style={crop} />
         </span>
-      : <span className="glass-cutout-missing" role="status">{missing ? "Picture missing" : "Loading cutout…"}</span>}
+      : <span className="glass-cutout-missing" role="status">{t(missing ? "Picture missing" : "Loading cutout…")}</span>}
     <span className="glass-cutout-badge" aria-hidden="true"><Paperclip size={11} />{cutout.name}</span>
     <div className="glass-cutout-actions">
-      <button type="button" data-cutout-jump title="Jump to source" aria-label="Jump to source"
+      <button type="button" data-cutout-jump title={t("Jump to source")} aria-label={t("Jump to source")}
         onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onJump(); }}><FileText size={12} /></button>
-      <button type="button" data-cutout-delete title="Move cutout to the glass trash" aria-label="Delete cutout"
+      <button type="button" data-cutout-delete title={t("Move cutout to the glass trash")} aria-label={t("Delete cutout")}
         onPointerDown={event => event.stopPropagation()} onClick={event => { event.stopPropagation(); onDelete(); }}><Trash2 size={12} /></button>
     </div>
     <span className="glass-cutout-grip" data-grip="bottom-right" aria-hidden="true" />

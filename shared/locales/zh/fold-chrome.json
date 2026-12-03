@@ -1,0 +1,11 @@
+{
+  "local": "本地",
+  "Local check": "本地检查",
+  "Sources": "来源",
+  "Verification details": "核验详情",
+  "AI · {{status}} {{checked}}/{{total}}": "AI · {{status}} {{checked}}/{{total}}",
+  "Growth": "演变",
+  "Edition": "版本",
+  "Recall": "回忆",
+  "Handout": "讲义"
+}

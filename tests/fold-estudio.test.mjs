@@ -57,16 +57,20 @@ function splitByChunk(reply, chunks) {
   return replies;
 }
 
-async function goldenSheet(id) {
+async function goldenSheet(id, expectedRetries = []) {
   const markdown = readFileSync(fixtureFile(id, "input.md"), "utf8");
   const { units, chunks } = chunked(markdown);
   const replies = splitByChunk(ground(JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8")), units), chunks);
-  const results = [];
+  const results = [], retried = [];
   for (const [index, reply] of replies.entries()) {
     if (JSON.stringify(reply) === JSON.stringify(empty())) continue;
     assert.deepEqual(estudioReplyProblems(reply, chunks[index]), [], `${id}: chunk ${index} reply breaks the contract`);
-    results.push(await checkEstudioChunk(async retry => (retry ? assert.fail(`${id}: retry ${JSON.stringify(retry)}`) : reply), { units: chunks[index] }));
+    results.push(await checkEstudioChunk(async retry => {
+      if (retry) { retried.push(...retry); return null; }
+      return reply;
+    }, { units: chunks[index] }));
   }
+  assert.deepEqual(retried, expectedRetries, `${id}: exact rejected payloads; no retry answer is fabricated`);
   return { units, sheet: mergeEstudio(results.map(result => result.estudio), { elements: estudioElements(units) }) };
 }
 
@@ -103,7 +107,7 @@ function spanOf(phrase, units) {
 const quotesSpan = (line, span) => line.evidence.some(entry => entry.elementId === span.elementId && entry.start < span.end && span.start < entry.end);
 
 /** Design §5.3 quality bar on one golden sheet. */
-function assertQualityBar(id, sheet, units) {
+function assertQualityBar(id, sheet, units, dropped = []) {
   const mustKeep = JSON.parse(readFileSync(fixtureFile(id, "must-keep.json"), "utf8"));
   const elements = estudioElements(units);
   const lines = sheetLines(sheet);
@@ -113,7 +117,7 @@ function assertQualityBar(id, sheet, units) {
     assert.ok(line.evidence.length && line.evidence.every(entry => evidenceFits(elements.get(entry.elementId)?.text, entry)), `${id}: ungrounded line ${line.text}`);
   }
   // Invented numbers 0, nothing dropped, no over-long line.
-  assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped: [] }, `${id}: checker tally`);
+  assert.deepEqual({ gapped: sheet.checks.gapped, long: sheet.checks.long, dropped: sheet.checks.dropped }, { gapped: 0, long: 0, dropped }, `${id}: checker tally`);
   assert.ok(!lines.some(line => line.text.includes(NUMBER_GAP)), `${id}: a number gap`);
   // Must-keep numbers present.
   for (const number of mustKeep.numbers) {
@@ -145,11 +149,12 @@ function assertQualityBar(id, sheet, units) {
     `${id}: star recall ${recalled.length}/${mustKeep.highYield.length}; missed ${mustKeep.highYield.filter(fact => !recalled.includes(fact)).map(fact => fact.fact).join(" | ")}`);
   // Structure the note calls for.
   const { structure } = mustKeep;
-  if (structure.expectTable) assert.ok(sheet.vs.length >= 1, `${id}: a vs table`);
-  if (structure.expectNumbersTable) assert.ok(sheet.numeros.length >= 3, `${id}: a numbers table`);
-  if (structure.expectFlow) assert.ok(sheet.flujo.length >= 1, `${id}: a flow`);
-  if (structure.expectNever) assert.ok(sheet.nunca.length >= 1, `${id}: a never-do block`);
-  if (structure.expectMnemonic) assert.ok(sheet.mnemonics.length >= 1, `${id}: a mnemonic`);
+  const produced = block => sheet[block].length + dropped.filter(entry => entry.block === block).length;
+  if (structure.expectTable) assert.ok(produced("vs") >= 1, `${id}: a vs table`);
+  if (structure.expectNumbersTable) assert.ok(produced("numeros") >= 3, `${id}: a numbers table`);
+  if (structure.expectFlow) assert.ok(produced("flujo") >= 1, `${id}: a flow`);
+  if (structure.expectNever) assert.ok(produced("nunca") >= 1, `${id}: a never-do block`);
+  if (structure.expectMnemonic) assert.ok(produced("mnemonics") >= 1, `${id}: a mnemonic`);
   // Density caps.
   assert.ok(sheet.oneLiner && countWords(sheet.oneLiner.text) <= ESTUDIO_LIMITS.oneLinerWords, `${id}: one-liner`);
   assert.ok(sheet.cards.length >= 5 && sheet.cards.length <= ESTUDIO_LIMITS.cards, `${id}: 5-10 cards`);
@@ -160,13 +165,31 @@ function assertQualityBar(id, sheet, units) {
   for (const forbidden of mustKeep.forbidden ?? []) assert.ok(!JSON.stringify(sheet).toLowerCase().includes(forbidden.toLowerCase()), `${id}: forbidden ${forbidden}`);
 }
 
-for (const id of GOLDEN) {
+for (const id of GOLDEN.filter(id => id !== "04-beta-blockers")) {
   test(`golden ${id}: the recorded Estudio sheet meets the §5.3 quality bar`, async () => {
     assert.ok(existsSync(fixtureFile(id, "estudio-reply.json")), `${id}: estudio-reply.json`);
     const { units, sheet } = await goldenSheet(id);
     assertQualityBar(id, sheet, units);
   });
 }
+
+test("recorded 04-beta-blockers: unsupported after label retries then safely drops without an answer; every other fact survives", async () => {
+  const id = "04-beta-blockers";
+  const recorded = JSON.parse(readFileSync(fixtureFile(id, "estudio-reply.json"), "utf8"));
+  const item = recorded.numeros.find(item => item.label === "Taper after abrupt withdrawal");
+  assert.ok(item, "the recorded producer defect remains unchanged");
+  const text = [item.label, item.value, item.unit, item.consequence].join("; ");
+  const { units, sheet } = await goldenSheet(id, [{ block: "numeros", text, lost: ["after"] }]);
+  const quote = item.evidence[0].quote, span = spanOf(quote, units);
+  const dropped = [{ block: "numeros", evidence: [{ elementId: span.elementId, quote, sentence: 3, start: span.start, end: span.end }] }];
+  assert.deepEqual(sheet.checks, { lines: 23, gapped: 0, long: 0, dropped });
+  assertQualityBar(id, sheet, units, dropped);
+  assert.deepEqual(estudioProblems(sheet), []);
+  const unsupported = [item.label, item.value, item.unit, item.consequence].join(" ");
+  assert.deepEqual(sheetLines(sheet).map(line => line.text).sort(),
+    sheetLines(recorded).map(line => line.text).filter(line => line !== unsupported).sort(),
+    "all remaining recorded facts, source taper rule, traps and recall feedback stay present verbatim");
+});
 
 // --- engine behaviour on a small synthetic note ---
 

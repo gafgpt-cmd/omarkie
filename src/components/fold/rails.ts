@@ -54,7 +54,7 @@ export function markKind(mark: FoldMark) {
   }
 }
 
-// Author token indexes a quote covers, compared letters and digits only.
+// Author token indexes a quote covers, compared letters and digits only; a token with neither (a lone %) rides with the words around it.
 function tokenRun(unit: WordUnit, quote: string, occurrence = 0) {
   const needle = squash(quote);
   if (!needle) return;
@@ -67,7 +67,7 @@ function tokenRun(unit: WordUnit, quote: string, occurrence = 0) {
   const end = at + needle.length, run: number[] = [];
   for (let k = 0; k < ids.length; k++) {
     const from = starts[k], to = k + 1 < ids.length ? starts[k + 1] : joined.length;
-    if (to > from && from < end && to > at) run.push(ids[k]);
+    if (from < end && (to > from ? to > at : from > at)) run.push(ids[k]);
   }
   return run.length ? run : undefined;
 }
@@ -170,8 +170,10 @@ export class FoldRails implements Riders {
   // Marks that show at each stop, for the slider ticks.
   ticks() {
     const units = this.engine.units;
-    return projectMarks(this.lines.map((line, index) => ({ ...line, present: STOPS.map((_, stop) => shows(units[index].present, stop)) })),
+    const ticks = projectMarks(this.lines.map((line, index) => ({ ...line, present: STOPS.map((_, stop) => shows(units[index].present, stop)) })),
       this.marks, (mark, index, stop) => this.visible(mark, index, stop)).map(at => at.ticks);
+    ticks[STOPS.indexOf("topic")].shown = 0;
+    return ticks;
   }
 
   // The most folded stop under `below` where every one of these marks shows again.
@@ -270,7 +272,7 @@ export class FoldRails implements Riders {
       element.type = "button";
       Object.assign(element.dataset, { action, unit: String(index) });
       element.setAttribute("aria-label", label);
-      element.title = label;
+      element.title = `${label} · Enter`;
       return element;
     };
     const present = shows(unit.present, stop) && !this.engine.cutting, level = STOPS[stop];
@@ -294,7 +296,7 @@ export class FoldRails implements Riders {
     }
     const out = present ? projection.out.get(index) : undefined;
     if (out) {
-      const chip = button(rail("start"), "out", "fold-out", out, "out", t("{{n}} marks out of fold at this line: show them", { n: out.length }));
+      const chip = button(rail("start"), "out", "fold-out", out, "out", t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length }));
       chip.replaceChildren(span("fold-out-label", t("Out of fold · {{n}}", { n: out.length })), span("fold-out-count", String(out.length)));
       // Brief to Takeaway keep pinned marks; offer it for marks whose group the reader lets fold.
       const keep = stop >= 1 && stop <= 3 ? out.filter(mark => this.hints.keepable(mark) && this.engine.units[this.unitOf(mark)]?.kind === "words") : [];

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,7 +18,7 @@ import { writeGlassSettings } from "../electron/glass-state.mjs";
 import { requestFoldPayload, setPayloadKey } from "../electron/payload.mjs";
 import { endpoint, listenBridge } from "../electron/tutor-transport.mjs";
 import { checkFormat } from "../shared/fold-check.mjs";
-import { foldRoute, foldSlotsFrom } from "../shared/fold-route.mjs";
+import { foldAutoRouteKey, foldRoute, foldSlotsFrom } from "../shared/fold-route.mjs";
 import { firstSentence } from "../shared/fold-text.mjs";
 import { foldLineAnswer } from "../shared/fold-ask.mjs";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
@@ -227,12 +228,22 @@ test("FoldHost refuses an off-computer route in a never-online vault: no job, no
 });
 
 test("FoldHost runs an allowed agent route end to end in the note's language", async () => {
-  const { appData, glass } = await glassVault(false);
+  const { vault, appData, glass } = await glassVault(false);
   const events = [];
   const host = new FoldHost({ glass: () => glass, appData, language: () => "en", send: event => events.push(event),
     preferences: () => ({ foldSlots: slots({ route: "agent", agent: "codex", agentModel: "gpt-5.5", allow: "agent:codex" }) }) });
   try {
-    const started = await host.run({ note: "note.md" });
+    const note = "note.md", source = await readFile(path.join(vault, note));
+    const bytes = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), source]);
+    await writeFile(path.join(vault, note), bytes);
+    const snapshot = await host.get({ note, vault });
+    assert.equal(snapshot.sourceHash, createHash("sha256").update(bytes).digest("hex"));
+    const routeKey = JSON.stringify([snapshot.route.route, snapshot.route.egress.destination, snapshot.route.model]);
+    const request = { note, vault, sourceHash: snapshot.sourceHash, routeKey };
+    await assert.rejects(host.run({ ...request, routeKey: "outdated" }), { code: "FOLD_ROUTE_CHANGED" });
+    await assert.rejects(host.run({ ...request, sourceHash: "0".repeat(64) }), { code: "FOLD_SOURCE_CHANGED" });
+    assert.deepEqual([glass.initialized, events.length, host.bridge.jobs.size], [false, 0, 0]);
+    const started = await host.run(request);
     assert.deepEqual([started.outLang, started.route.egress, started.route.ready, "connection" in started.route], ["es", { kind: "remote", destination: "agent:codex" }, true, false]);
     await until(() => host.bridge.jobs.size === 1);
     assert.equal((await ask(host.bridge, { action: "poll", agent: "opencode" })).job, null, "an opencode session never takes a codex job");
@@ -243,6 +254,53 @@ test("FoldHost runs an allowed agent route end to end in the note's language", a
     const view = await host.get({ note: "note.md" });
     assert.ok(view.fold.written.every(entry => entry.key.by === "model"));
     assert.equal(view.route.code, null);
+  } finally { await host.close(); await glass.close(); }
+});
+
+test("automatic Fold refresh needs consent for the saved revision's exact note and route", async () => {
+  const { appData, glass, vault } = await glassVault(false);
+  const note = "note.md", file = path.join(vault, note), key = JSON.stringify([vault, note]);
+  const original = `# Trial notes\n\n${Array.from({ length: 15 }, (_, index) => `Trial ${index} included the baseline measurements. It ended last Friday.`).join("\n\n")}\n`;
+  const changed = original.replace("Trial 0 included", "Trial 0 excluded");
+  const hash = text => createHash("sha256").update(text).digest("hex");
+  const calls = [], events = [];
+  const preferences = { ...payloadPrefs(LOOPBACK), foldSlots: slots({ route: "payload" }), foldAutoRefold: {} };
+  const routeKey = foldAutoRouteKey(foldRoute({ slot: "ladder", preferences }));
+  const host = new FoldHost({ glass: () => glass, appData, language: () => "en", send: event => events.push(event), preferences: () => preferences,
+    payload: ({ request }) => { calls.push(request.chunk.units); return faithful(request.chunk.units); } });
+  const refresh = (diskHash = hash(changed)) => host.refreshAfterSave({ vault, note, diskHash, routeKey });
+  try {
+    preferences.foldAutoRefold[key] = routeKey;
+    await writeFile(file, original);
+    await refresh(hash(original));
+    assert.equal(calls.length, 0, "a save cannot start a model fold that never existed");
+    const initial = await host.run({ note });
+    await until(() => events.some(event => event.runId === initial.runId && event.phase === "done"));
+    assert.equal(calls.length, 2);
+    await refresh(hash(original));
+    assert.equal(calls.length, 2, "unchanged chunks do not call the model");
+
+    await writeFile(file, changed);
+    await host.get({ note });
+    assert.equal(calls.length, 2, "opening the stale fold does not call the model");
+    assert.equal(await refresh(hash(original)), undefined, "a superseded revision does not start a run");
+    delete preferences.foldAutoRefold[key];
+    preferences.foldAutoRefold[JSON.stringify([vault, "other.md"])] = routeKey;
+    assert.equal(await refresh(), undefined, "consent for another note does not authorize this save");
+    preferences.foldAutoRefold[key] = routeKey;
+    preferences.payloadBaseUrl = LOOPBACK.replace("/v1", "/different/v1");
+    assert.equal(await refresh(), undefined, "same origin with a different inference path needs fresh consent");
+    preferences.payloadBaseUrl = LOOPBACK;
+    await writeGlassSettings(vault, { neverOnline: true }, { appData });
+    assert.equal(await refresh(), undefined, "never-online blocks automatic even on loopback");
+    assert.equal(calls.length, 2);
+
+    await writeGlassSettings(vault, { neverOnline: false }, { appData });
+    const refreshed = await refresh();
+    await until(() => events.some(event => event.runId === refreshed.runId && event.phase === "done"));
+    assert.equal(calls.length, 3, "only the changed chunk was sent");
+    assert.ok(calls[2].some(unit => unit.text.includes("Trial 0 excluded")));
+    assert.ok(calls[2].every(unit => !unit.text.includes("Trial 14")));
   } finally { await host.close(); await glass.close(); }
 });
 

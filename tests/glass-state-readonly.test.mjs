@@ -1,7 +1,7 @@
 // Glass switches live with the glass store. A read-only vault keeps that store in app data, so the
 // toggles must be saved there instead of throwing on `<vault>/.omarkie` and reverting in the UI.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -10,7 +10,7 @@ import { readGlass, readGlassSettings, readShared, writeGlass, writeShared } fro
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 
 async function vault() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-state-"));
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-state-")));
   const folder = path.join(root, "vault"), appData = path.join(root, "app-data");
   await mkdir(folder, { recursive: true });
   await mkdir(appData, { recursive: true });
@@ -18,7 +18,7 @@ async function vault() {
   return { folder, appData };
 }
 
-test("a read-only vault keeps its glass switches in app data", async () => {
+test("a read-only vault keeps its glass switches in app data", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const { folder, appData } = await vault();
   // The app resolves a read-only vault to the app data store before any toggle is pressed.
   await lockDirectory(folder, 0o500);
@@ -50,11 +50,13 @@ test("a read-only vault keeps its glass switches in app data", async () => {
   }
 });
 
-test("a writable vault keeps its switches inside the vault, as before", async () => {
+test("a writable fresh vault keeps its switches in app data until its first Glass edit", async () => {
   const { folder, appData } = await vault();
   await writeShared(folder, true, { appData });
   assert.equal(await readShared(folder, { appData }), true);
-  const saved = JSON.parse(await readFile(path.join(folder, ".omarkie", "glass", "vault.json"), "utf8"));
+  await assert.rejects(readFile(path.join(folder, ".omarkie", "glass", "vault.json")), error => error.code === "ENOENT");
+  const registry = JSON.parse(await readFile(path.join(appData, "glass-vaults", "roots.json"), "utf8"));
+  const saved = JSON.parse(await readFile(path.join(appData, "glass-vaults", registry[folder].vaultId, "glass", "vault.json"), "utf8"));
   assert.equal(saved.shared, true);
 });
 

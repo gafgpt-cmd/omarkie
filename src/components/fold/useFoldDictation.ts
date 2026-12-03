@@ -72,7 +72,7 @@ export function useFoldDictation(input: RefObject<HTMLTextAreaElement | null>, a
       if (run.current === recording) {
         run.current = null;
         setPhase("idle");
-        setError(ephemeral ? t("Could not start the microphone. Check its permission or type your explanation.") : (error as Error).message);
+        setError(t("Could not start the microphone. Check its permission or type your explanation."));
       }
     }
   }

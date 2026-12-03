@@ -141,14 +141,19 @@ try {
   const paragraphRect = await rectOf(page, ".rich-document p[data-cid]");
   assert.ok(paragraphRect);
 
-  // Underline -> highlight, with the one-click undo chip.
+  // Underline -> highlight; the chip uses the same grouped undo/redo stack as the pencil case.
   const underline = Array.from({ length: 16 }, (_, index) => [paragraphRect.x + 24 + index * 20, paragraphRect.y + paragraphRect.height * 0.72]);
   await stroke(page, underline, 11);
   await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(1);
   const highlightChip = page.locator('[data-glass-gesture="highlight"]');
   await expect(highlightChip).toBeVisible();
   await highlightChip.locator("[data-gesture-undo]").click();
-  await expect(page.locator('.glass-ink path[data-ink-tool="pen"]')).toHaveCount(1);
+  await expect(page.locator('.glass-ink path[data-ink-tool="pen"]')).toHaveCount(0);
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(0);
+  await trayOf(page).locator("[data-glass-redo]").click();
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(1);
+  await trayOf(page).locator("[data-glass-undo]").click();
+  await expect(page.locator('.glass-ink path[data-ink-tool="highlighter"]')).toHaveCount(0);
   await expect(page.locator('[data-glass-chip], [data-glass-gesture="highlight"]')).toHaveCount(0);
   // Again, left applied for the screenshot.
   await stroke(page, underline, 12);
@@ -219,6 +224,8 @@ try {
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 150, { steps: 6 });
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 300, { steps: 6 });
   await page.mouse.up();
+  // Glass writes queue one at a time; a reload before the tray reports saved drops the drag.
+  await expect(trayOf(page).locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
 
   // Screenshots: light/dark at 1440 and 720.
   for (const width of [1440, 720]) {
@@ -228,6 +235,8 @@ try {
       await page.reload();
       await ready(page);
       await expect(glassOf(page)).toBeVisible();
+      // The layer mounts before its marks load from the journal.
+      await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
       await capture(page, `smart-${theme === "light" ? "light" : "dark"}-${width}`);
     }
   }

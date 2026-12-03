@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import groups from "../shared/commands.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { bundledPlugins } from "../src/plugins/catalog.ts";
+import { readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
@@ -241,7 +242,9 @@ await runMenuAudit(async () => {
     await expect.poll(glassChecked).toBe(!before);
     pass(`Glass overlay: ${route}`, "Display checkbox and native menu agree on the per-vault toggle");
   }
-  assert.equal(JSON.parse(await readFile(path.join(workspace, ".omarkie", "glass", "vault.json"), "utf8")).visible, false);
+  // A switch on a vault with no Glass store yet lives in app data, not in the vault.
+  const appData = await application.evaluate(({ app }) => app.getPath("userData"));
+  assert.equal((await readGlassSettings(workspace, { appData })).visible, false);
   for (const [action, name] of [["new-file", "menu-created.md"], ["new-folder", "menu-created-folder"]]) {
     await command(action);
     await page.getByRole("dialog").getByLabel(t("文件名称"), { exact: true }).fill(name);
@@ -280,24 +283,26 @@ await runMenuAudit(async () => {
   await expect.poll(() => application.evaluate(() => globalThis.revealedAuditFile)).toBe(path.join(workspace, "context.md"));
   pass("Context: Show in Folder", "Native shell receives actual file path", "Shell boundary verified; file manager UI unavailable in hidden run");
   await command("file-tree");
+  // The sort controls sit in a "Sort" group beside the File actions menu: a role=menu may only own menu items.
+  const sortGroup = async () => { await context(); return page.getByRole("group", { name: t("排序"), exact: true }); };
   for (const value of ["natural", "name", "modified", "created"]) {
-    const popup = await context(); await popup.getByLabel(t("文件排序"), { exact: true }).selectOption(value);
+    const popup = await sortGroup(); await popup.getByLabel(t("文件排序"), { exact: true }).selectOption(value);
     await expect(popup.getByLabel(t("文件排序"), { exact: true })).toHaveValue(value);
     const ordered = await page.getByRole("tree").locator("button.tree-entry").allTextContents();
     assert.equal(ordered.indexOf("2.md") < ordered.indexOf("10.md"), value !== "name");
     await page.keyboard.press("Escape");
     pass(`Context: Sort ${value}`, "Actual file order follows selected sorting rule");
   }
-  await (await context()).getByLabel(t("文件排序"), { exact: true }).selectOption("natural"); await page.keyboard.press("Escape");
+  await (await sortGroup()).getByLabel(t("文件排序"), { exact: true }).selectOption("natural"); await page.keyboard.press("Escape");
   for (const label of ["降序", "文件夹优先"]) {
-    const popup = await context(), field = popup.getByLabel(t(label), { exact: true });
+    const popup = await sortGroup(), field = popup.getByLabel(t(label), { exact: true });
     const before = await field.isChecked(); await field.setChecked(!before, { force: true });
     await expect(field).toHaveAttribute("type", "checkbox");
     assert.equal(await field.isChecked(), !before); await page.keyboard.press("Escape");
     if (label === "降序") {
       const ordered = await page.getByRole("tree").locator("button.tree-entry").allTextContents();
       assert.ok(ordered.indexOf("10.md") < ordered.indexOf("2.md"));
-      await (await context()).getByLabel(t(label), { exact: true }).uncheck({ force: true }); await page.keyboard.press("Escape");
+      await (await sortGroup()).getByLabel(t(label), { exact: true }).uncheck({ force: true }); await page.keyboard.press("Escape");
     } else await expect(page.getByRole("tree").locator(":scope > [role=treeitem]").first()).not.toHaveAttribute("aria-expanded");
     pass(`Context: ${t(label)}`, "Actual file or folder order changes");
   }
@@ -502,7 +507,7 @@ await runMenuAudit(async () => {
     if (action === 'document-tools') await expect(dialog.getByRole('button', { name: 'OKF', exact: true })).toHaveAttribute('aria-pressed', 'true');
     if (action === 'properties') await expect(dialog.getByLabel(t('JSON 值'), { exact: true })).toBeVisible();
     if (action === 'backlinks') await expect(dialog.getByRole('button', { name: /^Linked\.md:/ })).toBeVisible();
-    if (action === 'graph') await expect(dialog.getByRole('img', { name: t('知识库图谱'), exact: true })).toBeVisible();
+    if (action === 'graph') await expect(dialog.getByRole('group', { name: t('知识库图谱'), exact: true })).toBeVisible();
     await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();
     pass(`${action}: ${route}`, 'Actual document workflow surface opens without source edits');
   }
@@ -518,7 +523,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
-    const picker = page.getByRole('dialog', { name: t('Canvas boards'), exact: true });
+    const picker = page.getByRole('dialog', { name: t('Canvas board'), exact: true });
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');

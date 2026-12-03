@@ -26,7 +26,7 @@ async function session(folder) {
 await session(home);
 await session(second);
 const entry = path.resolve("electron/omarkie-axi.mjs");
-const cliEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1", OMARKIE_LANGUAGE: "en" };
+const cliEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1", OMARKIE_LANGUAGE: "en", OMARKIE_DATA_DIR: home };
 async function axi(...args) {
   try {
     const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: vault, env: cliEnv, timeout: 20_000 });

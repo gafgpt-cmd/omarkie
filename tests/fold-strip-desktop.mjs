@@ -73,6 +73,8 @@ async function states(app, page, t, language) {
     for (const scheme of ["light", "dark"]) {
       await theme(page, t, `omarchy-${scheme}`);
       await expect(fold(page, t)).toBeVisible();
+      // The drag grip follows the hovered line; park the pointer so the shot shows the strip, not where the last click was.
+      await page.mouse.move(0, 0);
       await page.locator(".fold-document").focus();
       await stop(page, "3", "key");
       if ((await adjust(page, t).getAttribute("aria-expanded")) !== "true") await adjust(page, t).click();

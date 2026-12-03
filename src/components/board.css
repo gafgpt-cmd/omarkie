@@ -7,8 +7,8 @@
 .board-hint{font-size:12px;color:var(--muted)}
 .board-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
 .board-close{border:0;background:none;color:var(--muted);cursor:pointer;padding:4px;border-radius:4px}
-.board-close:hover{background:var(--hover,#0001);color:var(--ink)}
-.board-warning{margin:0;padding:8px 16px;background:color-mix(in srgb,#e07b2a 16%,var(--paper));color:var(--ink);font-size:13px;border-bottom:1px solid var(--border)}
+.board-close:hover{background:var(--selected);color:var(--ink)}
+.board-warning{margin:0;padding:8px 16px;background:color-mix(in srgb,var(--warning) 16%,var(--paper));color:var(--ink);font-size:13px;border-bottom:1px solid var(--border)}
 .board-canvas{position:relative;flex:1;min-height:0;background:var(--paper)}
 .board-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted);font-size:14px}
 .board-spin{animation:board-spin 1s linear infinite}
@@ -26,5 +26,82 @@ html.board-open{overflow:hidden}
 .board-picker ul{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 .board-picker li button{width:100%;text-align:left;font:inherit;padding:9px 10px;border:1px solid var(--border);border-radius:5px;background:var(--paper);color:var(--ink);cursor:pointer}
 .board-picker li button:hover{border-color:var(--accent)}
-.board-picker-new{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--accent);border-radius:5px;background:var(--accent);color:var(--paper);cursor:pointer}
 .board-loading-fixed{position:fixed;inset:0;z-index:65;background:var(--paper)}
+.board-shell .excalidraw {
+  --ui-font: var(--interface-font);
+  --default-bg-color: var(--paper);
+  --input-bg-color: var(--paper);
+  --input-border-color: var(--border);
+  --input-hover-bg-color: var(--selected);
+  --input-label-color: var(--muted);
+  --island-bg-color: var(--paper);
+  --popup-bg-color: var(--paper);
+  --popup-secondary-bg-color: var(--sidebar);
+  --popup-text-color: var(--ink);
+  --popup-text-inverted-color: var(--on-accent);
+  --overlay-bg-color: color-mix(in srgb, var(--paper) 88%, transparent);
+  --text-primary-color: var(--ink);
+  --icon-fill-color: var(--ink);
+  --icon-green-fill-color: var(--success);
+  --keybinding-color: var(--muted);
+  --link-color: var(--accent);
+  --select-highlight-color: var(--accent);
+  --focus-highlight-color: var(--accent);
+  --dialog-border-color: var(--border);
+  --default-border-color: var(--border);
+  --sidebar-border-color: var(--border);
+  --sidebar-bg-color: var(--sidebar);
+  --list-border-color: var(--border);
+  --button-gray-1: var(--code);
+  --button-gray-2: var(--border);
+  --button-gray-3: var(--muted);
+  --button-hover-bg: var(--selected);
+  --button-active-bg: var(--selected);
+  --button-active-border: var(--accent);
+  --button-special-active-bg-color: var(--selected);
+  --button-destructive-bg-color: var(--paper);
+  --button-destructive-color: var(--error);
+  --color-on-surface: var(--ink);
+  --color-surface-high: var(--selected);
+  --color-surface-mid: var(--code);
+  --color-surface-low: var(--sidebar);
+  --color-surface-lowest: var(--on-accent);
+  --color-surface-primary-container: var(--selected);
+  --color-on-primary-container: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-darker: var(--accent);
+  --color-primary-darkest: var(--accent);
+  --color-primary-light: var(--selected);
+  --color-primary-light-darker: var(--selected);
+  --color-primary-hover: var(--accent);
+  --color-brand-hover: var(--accent);
+  --color-brand-active: var(--accent);
+  --color-border-outline: var(--muted);
+  --color-border-outline-variant: var(--border);
+  --color-selection: var(--accent);
+  --color-icon-white: var(--on-accent);
+  --color-disabled: var(--muted);
+  --color-warning-background: var(--sidebar);
+  --color-warning-icon-background: var(--selected);
+  --color-warning-color: var(--ink);
+  --color-warning-icon-color: var(--warning);
+  --color-text-warning: var(--ink);
+  --color-danger-background: var(--sidebar);
+  --color-danger-icon-background: var(--selected);
+  --color-danger-color: var(--error);
+  --color-danger-icon-color: var(--error);
+  --color-danger-text: var(--error);
+  --color-success-text: var(--success);
+  --color-muted-darker: var(--muted);
+  --color-muted-darkest: var(--ink);
+  --color-logo-text: var(--ink);
+  --color-slider-track: var(--selected);
+  --color-slider-thumb: var(--ink);
+  --scrollbar-thumb: var(--border);
+  --scrollbar-thumb-hover: var(--muted);
+}
+.board-shell .excalidraw .color-picker__button__hotkey-label {
+  color: var(--popup-text-color) !important;
+  background-color: var(--popup-bg-color);
+  border-radius: 2px;
+}

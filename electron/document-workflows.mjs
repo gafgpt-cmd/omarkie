@@ -19,15 +19,20 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
   const deadline = Date.now() + 5000;
   for (const entry of inventory.files.filter(entry => entry.isDirectory !== "true" && note.test(entry.name))) {
     if (Date.now() > deadline) { truncated = true; break; }
-    const file = await owned(root, entry.relative), info = await lstat(file);
-    if (!info.isFile() || info.size > 8 * 1024 * 1024 || total + info.size > 64 * 1024 * 1024) { truncated = true; continue; }
-    const bytes = await readFile(file); total += bytes.length;
-    try { notes.push({ token: entry.token, relative: entry.relative.split(path.sep).join("/"), content: decodeText(bytes, store.hasBOM(bytes) ? undefined : encodings.get(file)).content, path: file }); }
-    catch { truncated = true; }
+    // One note that cannot be read (a name this workflow refuses, gone since the scan, no permission) leaves the inventory incomplete, not unusable.
+    try {
+      const file = await owned(root, entry.relative), info = await lstat(file);
+      if (!info.isFile() || info.size > 8 * 1024 * 1024 || total + info.size > 64 * 1024 * 1024) { truncated = true; continue; }
+      const bytes = await readFile(file); total += bytes.length;
+      notes.push({ token: entry.token, relative: entry.relative.split(path.sep).join("/"), content: decodeText(bytes, store.hasBOM(bytes) ? undefined : encodings.get(file)).content, path: file });
+    } catch { truncated = true; }
   }
   if (chaptersOnly) return { notes, assets, truncated, folder: root };
   async function walk(directory, depth) {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
+    let listing;
+    try { listing = await readdir(directory, { withFileTypes: true }); }
+    catch (error) { if (depth === 0) throw error; truncated = true; return; }
+    for (const entry of listing) {
       if (++entries > 50000 || Date.now() > deadline) { truncated = true; return; }
       if (entry.name.startsWith(".") && !(entry.name === ".assets" && entry.isDirectory()) || entry.name === "node_modules" || entry.isSymbolicLink()) continue;
       const file = path.join(directory, entry.name);

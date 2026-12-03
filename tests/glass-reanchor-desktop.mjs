@@ -92,12 +92,18 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(second))
     const before = listed.value.magnets.length;
     assert.equal(before, 3, "nothing is lost when the edition changes");
 
+    // Forced colours while both trays are up: placing the only check row closes the check tray.
+    await page.emulateMedia({ forcedColors: "active" });
+    for (const tray of [".glass-check", ".glass-orphans"])
+      assert.notEqual(await page.locator(tray).evaluate(element => getComputedStyle(element).borderStyle), "none", tray);
+    await page.emulateMedia({ forcedColors: "none" });
+
     const checkId = await row.getAttribute("data-glass-check");
     await row.locator("[data-glass-place]").click();
     await expect(page.locator(`[data-glass-check="${checkId}"]`)).toHaveCount(0);
     const keptId = await page.locator("[data-glass-orphan]").first().getAttribute("data-glass-orphan");
     await page.locator(`[data-glass-orphan="${keptId}"] [data-glass-keep]`).click();
-    await expect(page.locator(`[data-glass-orphan="${keptId}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-glass-orphan="${keptId}"] [data-glass-keep]`)).toHaveAttribute("aria-pressed", "true");
     await expect.poll(() => page.evaluate(async () => {
       const response = await window.desktop.glass({ note: "edition.md", action: "list" });
       return (response.value?.magnets ?? []).map(magnet => magnet.id).sort();
@@ -110,10 +116,6 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(second))
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
       await page.screenshot({ path: path.join(evidence, "glass-g19-reanchor-720.png") });
     }
-    await page.emulateMedia({ forcedColors: "active" });
-    const forced = await page.locator(".glass-check").evaluate(element => getComputedStyle(element).borderStyle);
-    assert.notEqual(forced, "none");
-    await page.emulateMedia({ forcedColors: "none" });
     assert.equal(await readFile(file, "utf8"), second, "re-anchoring never rewrites the page");
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(errors, []);

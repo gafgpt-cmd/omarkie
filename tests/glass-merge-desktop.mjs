@@ -147,7 +147,7 @@ try {
   assert.deepEqual(await bytes(), original, "Cancel leaves the page byte-identical");
   await expect(sticky).toBeVisible();
 
-  // Accept writes the callout, the magnet leaves the glass, and the toast can undo byte-exactly.
+  // Accept writes the callout, the magnet leaves the glass, and shared Undo restores the exact bytes.
   await page.locator('[data-glass-merge="m-sticky"]').click();
   await page.locator("[data-glass-merge-dialog] .glass-merge-accept").click();
   await expect.poll(text).toContain("> [!note]\r\n> Review tomorrow.");
@@ -156,7 +156,7 @@ try {
   assert.notDeepEqual(merged, original);
   await expect(page.locator("[data-glass-merge-done]")).toBeVisible();
   await shot(page, "light-1440-merged");
-  await page.locator("[data-glass-merge-done] [data-glass-merge-undo]").click();
+  await page.locator("[data-glass-undo]").click();
   await expect.poll(bytes).toEqual(original);
   await expect(sticky).toBeVisible();
 
@@ -174,7 +174,7 @@ try {
   await expect.poll(text).toContain("> [!note]\r\n> Review tomorrow.");
   await expect.poll(text).toContain("Inserted while you looked away.");
   await expect(dialog).toHaveCount(0);
-  await page.locator("[data-glass-merge-done] [data-glass-merge-undo]").click();
+  await page.locator("[data-glass-undo]").click();
   await expect.poll(bytes).toEqual(changed);
 
   // Lift and merge a picture: vault link style and attachment folder come from .obsidian/app.json.

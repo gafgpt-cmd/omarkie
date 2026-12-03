@@ -1,0 +1,4 @@
+{
+  "command": "node scripts/mutation.mjs --self-test && node scripts/coverage.mjs --self-test && node tests/coverage-hooks.mjs --self-test",
+  "seconds": 1
+}

@@ -31,7 +31,8 @@ export async function detectFolderSync(root, { ancestors = [], exists: has = exi
     const name = folder.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
     for (const provider of providers) {
       for (const marker of provider.markers) {
-        if (markerMatch(name, marker) || await has(path.join(folder, marker))) {
+        // A visible name identifies the ancestor itself; a sibling `~/Dropbox` says nothing about this vault.
+        if (markerMatch(name, marker) || marker.startsWith(".") && await has(path.join(folder, marker))) {
           return { app: provider.app, source: provider.source, folder };
         }
       }

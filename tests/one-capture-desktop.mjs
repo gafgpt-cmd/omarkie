@@ -36,7 +36,7 @@ try {
   page.on("pageerror", error => errors.push(error.message));
 
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  const rail = page.getByRole("complementary", { name: "Layers", exact: true })
+  const rail = page.getByRole("region", { name: "Layers", exact: true })
     .or(page.getByRole("group", { name: "Layers", exact: true }));
   const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
   const study = page.getByRole("complementary", { name: "Test me", exact: true });
@@ -68,6 +68,8 @@ try {
   assert.ok(marks[0].front, "capture mark carries its question front");
 
   // 3) Study cards shows the same object (flippable Q front / source back).
+  const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+  if (await compact.isVisible()) await compact.click();
   await rail.getByRole("button", { name: "Study cards", exact: true }).click();
   await expect(cards).toContainText("Cards in this note: 0 / 10");
   const captureItem = cards.locator('li[data-one-capture="true"]');

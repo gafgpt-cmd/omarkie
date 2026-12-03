@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 
-import { MarkdownDocument, richTextLimit, sourceOffset, type DocumentNode } from "./model.ts";
+import { MarkdownDocument, richTextLimit, separateBreaks, sourceOffset, type DocumentNode } from "./model.ts";
 import { RichEditor } from "./RichEditor.ts";
 import { host } from "../host";
 import type { DocumentRecord } from "../types";
@@ -360,8 +360,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             codeMirror!.highlightSpecialChars(),
             codeMirror!.EditorView.lineWrapping,
             codeMirror!.highlightActiveLine(),
-            codeMirror!.markdown({ base: codeMirror!.markdownLanguage }),
-            codeMirror!.syntaxHighlighting(codeMirror!.defaultHighlightStyle),
+            codeMirror!.sourceLanguage,
+            codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle),
             codeMirror!.bracketMatching(),
             sourceBehavior.current!.of(sourceOptions()),
             codeMirror!.search({ top: true }),
@@ -407,7 +407,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
                   let raw = 0, logical = 0;
                   update.changes.iterChanges((from, to, _from, _to, inserted) => {
                     const first = sourceOffset(source, from - logical, raw), last = sourceOffset(source, to - from, first);
-                    parts.push(source.slice(raw, first), inserted.toString().replace(/\n/g, doc.lineEnding));
+                    parts.push(source.slice(raw, first), separateBreaks(source, first, last, inserted.toString().replace(/\n/g, doc.lineEnding)));
                     raw = last; logical = to;
                   });
                   parts.push(source.slice(raw));
@@ -494,6 +494,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           ],
         }),
       });
+      source.current.scrollDOM.tabIndex = 0;
       source.current.contentDOM.spellcheck = viewOptions.current.preferences?.spellcheck ?? false;
     }
     function setMode(value: boolean, focusOwner?: Element | null) {
@@ -563,7 +564,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           return doc.onChange((from, to, insert, length) => {
             const changes = codeMirror?.ChangeSet.of({ from, to, insert }, length);
             if (changes) listener(offset => changes.mapPos(offset, 1));
-            else listener(offset => offset <= from ? offset : offset >= to ? offset + insert.length - (to - from) : from + insert.length);
+            else listener(offset => offset >= to ? offset + insert.length - (to - from) : offset <= from ? offset : from + insert.length);
           });
         },
         replaceRange: (from, to, text, expected, allowReading) => {
@@ -585,6 +586,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             codeMirror!.openSearchPanel(source.current!);
             return;
           }
+          // Native caret movement can precede selectionchange; capture it before the field takes focus.
+          if (model.current && rich.current) model.current.selection = rich.current.bookmark();
           if (searchField.current) { searchField.current.focus(); searchField.current.select(); }
           else setSearchOpen(true);
         },
@@ -851,15 +854,6 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
               </button>
               <span role="status">{searchStatus}</span>
               {([["caseSensitive", t("区分大小写")], ["wholeWord", t("全词匹配")], ["regex", t("正则表达式")]] as const).map(([key, label]) => <button key={key} aria-label={label} aria-pressed={searchOptions[key]} className={searchOptions[key] ? "search-option-active" : ""} onClick={() => { setSearchOptions(previous => ({ ...previous, [key]: !previous[key] })); setSearchStatus(""); }}>{key === "caseSensitive" ? "Aa" : key === "wholeWord" ? "W" : ".*"}</button>)}
-              <button
-                onClick={() => {
-                  setSearchOpen(false);
-                  rich.current?.restore();
-                }}
-                aria-label={t("关闭查找")}
-              >
-                ×
-              </button>
             </div>
             <div>
               <input
@@ -870,6 +864,15 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
               />
               <button disabled={readOnly} onClick={() => replaceMatch()}>{t("替换")}</button>
               <button disabled={readOnly} onClick={() => replaceMatch(true)}>{t("全部替换")}</button>
+              <button
+                onClick={() => {
+                  setSearchOpen(false);
+                  rich.current?.restore();
+                }}
+                aria-label={t("关闭查找")}
+              >
+                ×
+              </button>
             </div>
           </div>
         )}
@@ -885,6 +888,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         }} onContextMenu={event => { if ((event.target as HTMLElement).closest("img")) { event.preventDefault(); (event.target as HTMLElement).dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); } }}>
           <div className="rich-document" ref={root} />
         </div>
+        {!visibleMode && <h1 className="source-heading">{record.name}</h1>}
         <div
           className={`source-surface ${preferences?.sourceLineNumbers ? "source-line-numbers" : ""}`}
           hidden={visibleMode}

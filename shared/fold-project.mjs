@@ -8,7 +8,7 @@ const STOP_COUNT = 5;
 export function squash(text) {
   return String(text ?? "").normalize("NFC").toLowerCase()
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/<[^>]+>/g, "")
+    .replace(/<(?:\/?[a-z]|[!?])[^>]*>/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 

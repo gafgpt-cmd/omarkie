@@ -27,7 +27,7 @@ async function readJson(file) {
 
 // Electron keeps user data under the app name set in main.mjs, so an outside store lives beside
 // the app's own files rather than a guessed lowercase folder. OMARKIE_DATA_DIR wins when set.
-function dataDir() {
+export function dataDir() {
   if (process.env.OMARKIE_DATA_DIR) return process.env.OMARKIE_DATA_DIR;
   if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "Omarkie");
   if (process.platform === "win32") return path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "Omarkie");
@@ -124,10 +124,15 @@ async function writeAtomic(file, bytes) {
   catch (error) { await unlink(temporary).catch(() => {}); throw error; }
 }
 
+// A picture named with a literal `%` (`growth-100%.png`) is not a percent escape: keep the link as written.
+function decodeLink(link) {
+  try { return decodeURIComponent(link); } catch { return link; }
+}
+
 // Page pictures travel with the bundle in vault-relative folders, so an import can put them back.
 function pageLinks(source) {
   const matches = [...String(source).matchAll(/!\[[^\]]*\]\((?:<([^>]+)>|([^)\s]+))\)/g)];
-  return matches.map(match => decodeURIComponent(match[1] ?? match[2] ?? ""))
+  return matches.map(match => decodeLink(match[1] ?? match[2] ?? ""))
     .filter(link => link && !/^[a-z][a-z0-9+.-]*:/i.test(link) && !link.startsWith("/"));
 }
 
@@ -292,7 +297,7 @@ function foldLinks(text, move, slides = false) {
   return parts.join("") + text.slice(at);
 }
 
-async function foldMarkdown(root, note, source, stop, appData, slides = false) {
+async function foldMarkdown(root, note, source, stop, appData, slides = false, t) {
   let decoded;
   try { decoded = new TextDecoder("utf-8", { fatal: true }).decode(source); }
   catch { throw new Error("This note is not UTF-8; export leaves it untouched."); }
@@ -312,7 +317,7 @@ async function foldMarkdown(root, note, source, stop, appData, slides = false) {
   if (!fold?.estudio?.checks.lines) {
     throw foldError("FOLD_NO_ESTUDIO", "No cached Estudio facts for this note.", "Write the study sheet in Omarkie first.");
   }
-  return { by: "model", markdown: estudioMarkdown(title, fold, stale > 0, { slides }) };
+  return { by: "model", markdown: estudioMarkdown(title, fold, stale > 0, { slides, t }) };
 }
 
 export async function showFoldNote({ root, note, stop, appData }) {
@@ -322,7 +327,7 @@ export async function showFoldNote({ root, note, stop, appData }) {
   return { note: resolved.note, stop, ...await foldMarkdown(root, resolved.note, await readFile(resolved.file), stop, appData) };
 }
 
-async function exportFoldNote(root, resolved, source, stop, out, appData, mode) {
+async function exportFoldNote(root, resolved, source, stop, out, appData, mode, t) {
   if (!isLevelId(stop)) throw new Error("Unknown fold stop.");
   const requested = path.resolve(markdown.test(out) ? out : `${out}.md`);
   const parent = await realpath(path.dirname(requested));
@@ -335,13 +340,13 @@ async function exportFoldNote(root, resolved, source, stop, out, appData, mode) 
     }
   }
   const slides = mode === "slides";
-  const view = await foldMarkdown(root, resolved.note, source, stop, appData, slides);
+  const view = await foldMarkdown(root, resolved.note, source, stop, appData, slides, t);
   const from = path.dirname(resolved.file), to = path.dirname(destination);
   const move = view.by === "author" && from !== to && path.parse(from).root === path.parse(to).root ? { from, to } : null;
   let text = move || (slides && view.by === "author") ? foldLinks(view.markdown, move, slides) : view.markdown;
   if (slides) {
     const { marpSlides } = await import("../shared/fold-slides.mjs");
-    text = marpSlides(text, path.basename(resolved.note).replace(markdown, ""), view.by);
+    text = marpSlides(text, path.basename(resolved.note).replace(markdown, ""), view.by, t);
   }
   try { await writeFile(destination, text, slides ? { flag: "wx", mode: 0o600 } : { flag: "wx" }); }
   catch (error) {
@@ -351,7 +356,8 @@ async function exportFoldNote(root, resolved, source, stop, out, appData, mode) 
   return { mode, stop, note: resolved.note, out: destination, files: [destination], checksum: checksum(source) };
 }
 
-export async function exportGlassNote({ root, note, mode = "flat", stop, out, target = "github", order = [], now = new Date(), appData }) {
+// t: the app's UI translator for Estudio headings; omarkie-axi passes none and keeps the English ones.
+export async function exportGlassNote({ root, note, mode = "flat", stop, out, target = "github", order = [], now = new Date(), appData, t }) {
   if (mode !== "fold" && mode !== "slides" && !glassExportModes.includes(mode)) throw new Error("Unknown Glass export mode.");
   if (mode === "slides" && stop !== "key" && stop !== "estudio") throw new Error("Slides require the Key or Estudio level.");
   if (!glassExportTargets.includes(target)) throw new Error("Unknown Glass export target.");
@@ -360,7 +366,7 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
   const source = await readFile(resolved.file);
   if (mode === "fold" || mode === "slides") {
     if (!out) throw new Error("Name the file to export to.");
-    return exportFoldNote(root, resolved, source, stop, out, appData, mode);
+    return exportFoldNote(root, resolved, source, stop, out, appData, mode, t);
   }
   const before = checksum(source);
   const bom = source[0] === 0xef && source[1] === 0xbb && source[2] === 0xbf;
@@ -526,8 +532,7 @@ function freshNoteId(known, taken) {
   }
 }
 
-// Re-import a bundle folder into a vault without touching any existing note or journal line.
-export async function importGlassBundle({ root, bundle, appData }) {
+export async function importGlassBundle({ root, bundle, appData, captureJournal }) {
   root = await realpath(root);
   bundle = await realpath(bundle);
   const manifest = await readJson(path.join(bundle, "omarkie-bundle.json"));
@@ -632,6 +637,7 @@ export async function importGlassBundle({ root, bundle, appData }) {
       const current = (await readFile(targetJournal, "utf8").catch(() => "")).split("\n").filter(line => line.trim());
       const have = new Set(current);
       const merged = [...current, ...incoming.filter(line => !have.has(line))];
+      captureJournal?.(targetJournal, `${current.join("\n")}${current.length ? "\n" : ""}`, `${merged.join("\n")}\n`);
       await mkdir(path.dirname(targetJournal), { recursive: true });
       await writeAtomic(targetJournal, `${merged.join("\n")}\n`);
     }
@@ -644,6 +650,11 @@ export async function importGlassBundle({ root, bundle, appData }) {
       if (record?.op !== "note") continue;
       record.path = noteName;
       if (noteId) record.id = noteId;
+      // The row keeps the clock of the record it was exported from, and device plus clock is the op id
+      // of a record this vault may already hold (the note before its move, or under its own id). Two
+      // payloads under one op id are both quarantined, which drops the note; this row gets its own id.
+      delete record.opId;
+      record.opId = `import-${checksum(JSON.stringify(record)).slice(0, 24)}`;
       const row = JSON.stringify(record);
       if (!seen.has(row)) { rows.push(row); seen.add(row); }
     }

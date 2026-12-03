@@ -17,7 +17,8 @@ test("font catalog covers the classic reading fonts and Omarchy defaults", () =>
 
 test("theme defaults only style the interface through the theme's --chrome-font", () => {
   const css = fontCss(defaultFonts, "Iosevka");
-  assert.match(css, /^:root:not\(#_\) :is\(\.toolbar,\.menu-bar,.*\)\{font-family:var\(--chrome-font,"Open Sans"/);
+  assert.match(css, /^:root:not\(#_\)\{--interface-font:var\(--chrome-font,"Open Sans"/);
+  assert.match(css, /font-family:var\(--interface-font\)!important/);
   assert.doesNotMatch(css, /--document-font|Iosevka/);
   assert.match(fontCss({ ...defaultFonts, interfaceFont: "inter" }, null), /:root:not\(#_\)\{--chrome-font:Inter,/);
 });
@@ -34,7 +35,7 @@ test("chosen fonts override text, headings and code, and follow the live Omarchy
 test("Toypora keeps the classic reading set and toggles light/night", () => {
   const [light, night] = toyporaThemes;
   assert.equal(light.name, "Toypora");
-  assert.match(light.css, /--paper:#ffffff;.*--ink:#333333;.*--accent:#4183c4/);
+  assert.match(light.css, /--paper:#ffffff;.*--ink:#333333;.*--accent:[^;]*#3675ad/);
   assert.match(light.css, /--document-font:"Open Sans"/);
   assert.equal(night.dark, true);
   assert.equal(toggledTheme("toypora"), "toypora-night");
@@ -62,7 +63,8 @@ test("cross themes: Omarchy colours with classic fonts, classic colours with the
   assert.doesNotMatch(omarchy.css, /Iosevka|border-radius:0/);
   const classic = omarchyFontsTheme("Iosevka");
   assert.equal(classic.id, "toypora-omarchy");
-  assert.match(classic.css, /--paper:#ffffff;.*--accent:#4183c4/);
+  assert.equal(classic.paper, "#ffffff");
+  assert.match(classic.css, /--paper:#ffffff;.*--accent:[^;]*#3675ad/);
   assert.match(classic.css, /--document-font:"Liberation Sans"/);
   assert.match(classic.css, /--chrome-font:"Iosevka","JetBrainsMono Nerd Font"/);
   assert.equal(toggledTheme("omarchy-toypora", true), "omarchy-light");

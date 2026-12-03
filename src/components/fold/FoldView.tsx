@@ -25,11 +25,12 @@ import { compareEditions } from "./edition";
 import { FoldAsk } from "./FoldAsk";
 import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
-import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldTarget } from "./drag";
+import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldPayload, type FoldTarget } from "./drag";
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
 import { FoldEvidence, FoldLens } from "./FoldEvidence";
 import { FoldGrowth, type GrowthScrub, type GrowthView } from "./FoldGrowth";
+import { FoldLadder, ModelText, projectLadder, TopicModelLines } from "./FoldLadder";
 import { FoldPatient } from "./FoldPatient";
 import { FoldRecall } from "./FoldRecall";
 import type { FoldGrowth as GrowthData, FoldMark, FoldMarks } from "./fold-marks";
@@ -44,6 +45,7 @@ import { FoldRails, markKind, quoteOf, visibleRun, type RailHints } from "./rail
 import { FoldSendMenu, FoldSentNote, type FoldNotice } from "./FoldSend";
 import { STOPS, snapStop, stepStop, stopLabel, type FoldStart, type FoldStop } from "./stops";
 import { useEstudio } from "./useEstudio";
+import type { LadderState } from "./useLadder";
 import "./fold.css";
 import "./fold-tiles.css";
 
@@ -71,12 +73,12 @@ interface Lens { unit: FoldUnitView; x: number; y: number }
 interface Pick { unit: WordUnit; quote: string; x: number; y: number }
 interface Deck { marks: readonly FoldMark[]; label: string; chip: HTMLElement; x: number; y: number }
 interface Grip { unit: FoldUnitView; top: number; left: number }
-interface Menu { unit: FoldUnitView; x: number; y: number; targets: FoldTarget[] }
+interface Menu { from: HTMLElement; payload: FoldPayload; x: number; y: number; targets: FoldTarget[] }
 type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, searchQuery }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -90,11 +92,12 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   saved: boolean;
   stop: FoldStop;
   setStop(stop: FoldStop): void;
+  reportTooShort(tooShort: boolean): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
   // Open the source in the editor with this line at viewport y.
-  reveal(line: number, y: number, estudioCase?: FoldStart["estudioCase"]): void;
+  reveal(line: number, y: number, estudioCase?: FoldStart["estudioCase"], audio?: FoldStart["audio"]): void;
   // Study marks and Glass magnets, projected here, never copied; writes go through the publisher.
   marks: FoldMarks;
   // Vault-relative path ("" while unsaved): the way back a dragged line carries, with the title.
@@ -109,6 +112,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   editions?: EditionSources;
   recallJudge?: LiveTutor["send"];
   openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
+  ladderModel: LadderState;
   // The editor's current search: what the Hits mode keeps first.
   searchQuery?(): string;
 }) {
@@ -128,12 +132,16 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
+  const modelState = ladderModel.offline ? null : ladderModel.state;
+  const failedUnits = ladderModel.run?.failedUnits;
+  const modelLines = useMemo(() => projectLadder(modelState, units, failedUnits), [modelState, units, failedUnits]);
   // Tu pliegue: ⚡ weak spots, doubts and unread sections, ranked here at render from local stores only.
   const personal = usePersonal({ note, memory, content, units: ladder.units, topic, feed });
   const signals = personal.spots.length + personal.doubts.length > 0;
   const [edition, setEdition] = useState<EditionMode | null>(null), [choosing, setChoosing] = useState(false);
   const folded = edition?.status.state === "ready" ? edition.status.edition : null;
   const short = useMemo(() => !worthFolding(content, ladder.stops.topic.text), [content, ladder]);
+  useLayoutEffect(() => { reportTooShort(short && !edition); }, [short, edition, reportTooShort]);
   // The edition view folds only what changed, so even a short note has stops there.
   const estudio = useEstudio(note, savedContent, preferences, saved, vault), sheet = estudio.state?.fold?.estudio ?? null;
   const estudioShown = stop === "estudio" && !edition && !short, localLast = STOPS.length - 1;
@@ -141,7 +149,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   useLayoutEffect(() => { if (estudioShown) caseResume.current = undefined; }, [estudioShown]);
   const estudioAvailable = !edition && !short && (estudioShown || signals || !!(sheet || estudio.state?.route.ready || estudio.busy));
   const studyRoute = estudio.state?.route;
-  const estudioReason = !estudio.supported ? t("Save the note to write a study sheet")
+  const estudioReason = short && !edition ? t("Too short to fold") : !estudio.supported ? t("Save the note to write a study sheet")
     : (studyRoute?.code !== "FOLD_ROUTE_LOCAL" && studyRoute?.message) || t("Estudio needs a model");
   const personalEvidence = useMemo(() => [...personal.spots, ...personal.doubts].flatMap(entry => entry.evidence), [personal.spots, personal.doubts]);
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
@@ -151,13 +159,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const merged = !folded && ladder.stops.brief.shown === ladder.stops.full.shown ? STOPS.indexOf("brief") : -1;
   useEffect(() => { if (stop === "brief" && merged >= 0 && !short) setStop("full"); }, [stop, merged, short, setStop]);
   const section = useRef<HTMLElement>(null), scroller = useRef<HTMLDivElement>(null), article = useRef<HTMLElement>(null), engine = useRef<FoldEngine | null>(null);
+  const tabLine = useRef<HTMLElement | null>(null);
   const rails = useRef<FoldRails | null>(null), [, setPainted] = useState(0), [ticks, setTicks] = useState<{ shown: number; total: number }[]>();
   const [hint, setHint] = useState(true), [stripOpen, setStripOpen] = useState(false);
   // Glass tiles ride Fold as panes on every unit; the setting is the Glass toggle, read once per open.
   const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
-  const recallButton = useRef<HTMLButtonElement>(null);
-  const [patient, setPatient] = useState(false), patientButton = useRef<HTMLButtonElement>(null);
+  const actionsButton = useRef<HTMLButtonElement>(null), [patient, setPatient] = useState(false);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
@@ -189,6 +197,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const dragged = useRef<FoldUnitView | null>(null);
   const player = useRef<HTMLAudioElement>(null);
   const lecture = topic.audio;
+  const lectureSrc = lecture && embedURL(lecture.target, id);
+  const resumeLecture = useRef(start.audio);
   const [speaking, setSpeaking] = useState(false);
   const stopKeySpeech = useRef<() => void>(undefined);
   const canListen = !!window.desktop?.readAloud && index === READ_STOP && !short && !edition && !choosing && !recall;
@@ -223,6 +233,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     view.jump(latest.current.index);
     const { line, y, focus } = latest.current.start;
     const unit = view.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
+    setTabLine((unit ?? view.units.find(item => !item.root.classList.contains("fold-off")))?.root);
     // Opening on the first line opens at the top, the strip above it in view.
     if (first && unit === view.units.find(showing)) scroller.current!.scrollTop = 0;
     if (!strip.contains(document.activeElement)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
@@ -239,6 +250,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       glass.dispose();
       view.dispose();
       engine.current = null; rails.current = null;
+      tabLine.current = null;
       while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
       setPeek(null); setLens(null); setCut(false); setPicking(null); setDeck(null); setGrip(null); setMenu(null);
     };
@@ -301,30 +313,39 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     landing.current = null; focusAfter.current = null;
     if (!view) return;
     setDeck(null); setPicking(null); setGrip(null); squeezeLatest.current.clear(false);
+    // Topic has its own projection. Keep the covered reading page at its current stop and scroll position.
+    if (!target && topicShown) return;
+    const active = document.activeElement;
     if (wasEditing.current) {
       wasEditing.current = false;
       view.jump(index);
+      syncTabLine(view, active);
       if (!target && !mark) { dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
     }
-    if (!target && topicShown) {
-      // Topic covers the page: fold it underneath once Topic has painted, in a task of its own.
-      let timer = 0;
-      const frame = requestAnimationFrame(() => { timer = window.setTimeout(() => { view.switchTo(index, undefined, false); dropHiddenPeek(view); }); });
-      return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
-    }
     if (!target) {
-      view.switchTo(index); dropHiddenPeek(view);
+      view.switchTo(index);
+      syncTabLine(view, active);
+      dropHiddenPeek(view);
       // Out of fold: the jump lands on the first mark it brought back.
       const glass = rails.current, unit = mark && glass ? view.units[glass.unitOf(mark)] : undefined;
-      if (unit && showing(unit)) { unit.root.focus({ preventScroll: true }); unit.root.scrollIntoView({ block: "nearest" }); }
+      if (unit && showing(unit)) { view.scrollToLine(unit.unit.line); unit.root.focus({ preventScroll: true }); unit.root.scrollIntoView({ block: "center" }); }
       return;
     }
     const landed = view.reveal(index, target.unit, target.top);
+    syncTabLine(view, active);
     dropHiddenPeek(view);
     if (!landed) return;
     landed.focus({ preventScroll: true });
     landed.classList.add("fold-landed");
-    landed.addEventListener("animationend", () => landed.classList.remove("fold-landed"), { once: true });
+    // Covering the page pauses CSS animation clocks; release its landing highlight first.
+    const highlight = landed.getAnimations().find(animation => "animationName" in animation && animation.animationName === "fold-landed");
+    const clearLanding = () => {
+      landed.removeEventListener("animationend", clearLanding);
+      landed.classList.remove("fold-landed");
+      highlight?.cancel();
+    };
+    landed.addEventListener("animationend", clearLanding, { once: true });
+    return clearLanding;
   }, [index, editing, estudioShown]);
   // ◌ read tracking: units on screen for READ_DWELL at Key or wider mark their sections opened. Topic, Estudio and the
   // edition view cover the page, so nothing counts while they show.
@@ -427,17 +448,22 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         const dir = pending > 0 ? 1 : -1;
         const next = Math.max(0, Math.min(STOPS.length - 1, stepStop(view.stopOf(unit), dir, merged)));
         pending = 0;
+        const active = document.activeElement;
         view.switchTo(next, unit);
+        syncTabLine(view, active);
         if (!showing(unit)) squeezeLatest.current.clear(false);
         return;
       }
       target = null;
       setScrubbing(true);
-      view.scrub(Math.max(0, Math.min(STOPS.length - 1, view.value + event.deltaY / (WHEEL_STEP * 2))));
+      const from = !timer && event.target instanceof Element && event.target.closest(".fold-topic") ? STOPS.length - 1 : view.value;
+      view.scrub(Math.max(0, Math.min(STOPS.length - 1, from + event.deltaY / (WHEEL_STEP * 2))));
       clearTimeout(timer);
       timer = window.setTimeout(() => {
-        const settled = snapStop(view.value, merged);
+        timer = 0;
+        const active = document.activeElement, settled = snapStop(view.value, merged);
         view.release(settled);
+        syncTabLine(view, active);
         setScrubbing(false); setHint(false); squeezeLatest.current.clear(STOPS[settled] === "topic"); setStop(STOPS[settled]);
       }, 160);
     };
@@ -562,7 +588,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const element = scroller.current!;
     const at = (unit: FoldUnitView): Grip => {
       const box = element.getBoundingClientRect(), rect = unit.root.getBoundingClientRect();
-      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(0, Math.round(rect.left - box.left + element.scrollLeft - 28)) };
+      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(rect.left - box.left + element.scrollLeft - 28)) };
     };
     const place = (target: EventTarget | null) => {
       const unit = target instanceof Element ? engine.current?.unitOf(target) : undefined;
@@ -587,9 +613,31 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, [menu]);
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    const timer = setTimeout(() => dismissNotice(notice), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
+  // What the floating bar covers of the fold bottom (0 when it sits in flow): focused lines, the Corte divider, Estudio and edition stop above it.
+  useLayoutEffect(() => {
+    const root = section.current!, bar = root.querySelector<HTMLElement>(".fold-bar")!;
+    const column = root.querySelector<HTMLElement>(editing ? ".fold-edition-head" : topicShown ? ".fold-topic-page" : estudioShown ? ".fold-estudio-page" : ".fold-document");
+    const measure = () => {
+      const frame = root.getBoundingClientRect(), barBox = bar.getBoundingClientRect();
+      const floating = getComputedStyle(bar).position === "absolute";
+      if (column) {
+        const box = column.getBoundingClientRect(), style = getComputedStyle(column), halfBar = barBox.width / 2, gutter = floating ? 12 : 8;
+        const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
+        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(frame.width - halfBar - gutter, center))}px`);
+      }
+      const inset = Math.max(0, frame.bottom - barBox.top);
+      root.style.setProperty("--fold-bar-inset", `${inset}px`);
+      root.style.setProperty("--fold-bar-clear", `${floating && inset ? Math.round(inset) + 8 : 0}px`);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(root); observer.observe(bar);
+    if (column) observer.observe(column);
+    measure();
+    return () => observer.disconnect();
+  }, [topicShown, estudioShown, editing]);
   // Corte geometry follows the page width.
   useEffect(() => {
     if (!cut) return;
@@ -607,12 +655,18 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const ask = useMemo(() => {
     const view = engine.current;
     if (peek?.mode !== "ask" || !view) return null;
-    const at = view.units.indexOf(peek.unit), stop = STOPS[view.stopOf(peek.unit)];
-    return { answer: foldLineAnswer(ladder, at, stop), shown: ladder.byUnit[at].stops[stop] ?? "" };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // An engine built from an older ladder is rebuilt after this render; its lines are not this ladder's.
+    const at = view.units.indexOf(peek.unit), entry = ladder.byUnit[at];
+    if (entry?.unit !== peek.unit.unit) return null;
+    // The engine takes a new stop after this render, and that clears the line's own override.
+    const stop = STOPS[view.stop === index ? view.stopOf(peek.unit) : index];
+    return { answer: foldLineAnswer(ladder, at, stop), shown: entry.stops[stop] ?? "" };
   }, [peek, index, ladder]);
   function pick(next: number) {
-    if (short && !edition) return;
+    if (short && !edition) {
+      if (next === STOPS.length) setNotice({ message: estudioReason });
+      return;
+    }
     setHint(false);
     if (next === STOPS.length) {
       if (estudioAvailable) {
@@ -622,11 +676,17 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         if (peekRef.current) closePeek(false);
         setLens(null); setPicking(null); setDeck(null); setTray(false); setGrip(null); setMenu(null);
         setStop("estudio");
-      }
+      } else setNotice({ message: estudioReason });
       return;
     }
+    if (notice?.message === estudioReason && !notice.undo && !notice.show) setNotice(null);
+    if (cut && (next === 0 || next === localLast)) toggleCut();
     squeezed.clear(STOPS[next] === "topic");
-    if (next === index && !edition && !estudioShown) engine.current?.switchTo(next);
+    if (next === index && !edition && !estudioShown && !topicShown && engine.current) {
+      const active = document.activeElement;
+      engine.current.switchTo(next);
+      syncTabLine(engine.current, active);
+    }
     // Edition reprojection runs outside the key handler.
     if (edition) startTransition(() => setStop(STOPS[next]));
     else setStop(STOPS[next]);
@@ -639,6 +699,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (time === null || !element) return;
     element.currentTime = time;
     void element.play().catch(() => {});
+  }
+  function sourceTime(line: number) {
+    const source = units[unitAtLine(units, line)];
+    return source && lecture?.times.find(entry => entry.unitId === source.elementId)?.time;
+  }
+  function seekSource(line: number) {
+    const time = sourceTime(line);
+    if (time !== undefined && player.current) player.current.currentTime = time;
   }
   function chooseView(next: TopicView) {
     saveTopicView(next);
@@ -667,6 +735,20 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const old = await editions!.read(source.key).catch(() => null);
     setEdition(current => current?.source.key !== source.key ? current : old === null ? { ...current, status: { state: "error" } } : { ...current, old });
   }
+  function setTabLine(next?: HTMLElement) {
+    const previous = tabLine.current;
+    if (previous === next) return;
+    if (previous) previous.tabIndex = -1;
+    if (next) next.tabIndex = 0;
+    tabLine.current = next ?? null;
+  }
+  function syncTabLine(view: FoldEngine, active: Element | null) {
+    const previous = tabLine.current;
+    if (previous && !previous.classList.contains("fold-off")) return;
+    const next = view.units.find(unit => !unit.root.classList.contains("fold-off"))?.root;
+    setTabLine(next);
+    if (previous && previous.contains(active)) next?.focus({ preventScroll: true });
+  }
   function moveFocus(delta: number) {
     const view = engine.current;
     if (!view) return;
@@ -684,7 +766,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (open?.unit === unit && open.mode !== mode) {
       // The button that swapped the card goes with it; focus returns to the line so Esc and `?` still reach the view.
       const inside = open.host.contains(document.activeElement);
-      view.reflow(() => flushSync(() => setPeek({ ...open, mode })));
+      view.reflow(() => { flushSync(() => setPeek({ ...open, mode })); showPeek(unit, open.host); });
       if (inside) unit.root.focus({ preventScroll: true });
       return;
     }
@@ -693,7 +775,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const host = document.createElement("div");
     host.className = "fold-peek";
     const y = unit.root.getBoundingClientRect().top;
-    view.reflow(() => { unit.root.append(host); view.peek = host; flushSync(() => setPeek({ unit, host, y, mode })); });
+    view.reflow(() => { unit.root.append(host); view.peek = host; flushSync(() => setPeek({ unit, host, y, mode })); showPeek(unit, host); });
+  }
+  // A card that opens under the floating bar or below the screen comes into view; its line never leaves the top for it.
+  function showPeek(unit: FoldUnitView, host: HTMLElement) {
+    const frame = scroller.current!, box = frame.getBoundingClientRect();
+    const over = host.getBoundingClientRect().bottom - box.bottom + (parseFloat(getComputedStyle(frame).scrollPaddingBottom) || 0);
+    if (over > 0) frame.scrollTop += Math.max(0, Math.min(over, unit.root.getBoundingClientRect().top - box.top));
+    engine.current?.keep(unit);
   }
   // A pen circle opens the answer; circling the same line again keeps it open.
   function openAsk(unit: FoldUnitView) {
@@ -714,7 +803,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }
   function toggleCut() {
     const view = engine.current;
-    if (!view || short) return;
+    if (!view || short || !view.cutting && (index === 0 || topicShown || estudioShown || edition)) return;
     const next = !view.cutting, inside = !!section.current?.querySelector(".glass-compare")?.contains(document.activeElement);
     if (next) { setGrowth(null); squeezed.clear(false); view.cutAt(cutValue / 100); }
     view.setCut(next);
@@ -809,7 +898,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   function jumpTo(mark: FoldMark) {
     const view = engine.current, glass = rails.current, unit = view && glass ? view.units[glass.unitOf(mark)] : undefined;
     setDeck(null); setTray(false);
-    if (!unit || !showing(unit)) return;
+    if (!view || !unit || !showing(unit)) return;
+    view.scrollToLine(unit.unit.line);
     unit.root.focus({ preventScroll: true });
     unit.root.scrollIntoView({ block: "center" });
   }
@@ -843,28 +933,36 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return foldPayload({ note, title, stop: at, by: "author", line: unit.unit.line, endLine: unit.unit.endLine, headings: unit.unit.headings,
       text: entry.stops[at] || entry.stops.full, quote: entry.stops.full });
   }
-  async function send(unit: FoldUnitView, target: FoldTarget) {
+  async function send(from: HTMLElement, target: FoldTarget, payload: FoldPayload) {
     const api = out();
     if (!api) return;
     try {
-      const sent = await api.send(payloadOf(unit), target);
+      const sent = await api.send(payload, target);
       const undo = sent.undo && (async () => { try { await sent.undo!(); } catch (error) { setNotice({ message: failure(error), error: true }); } });
-      const show = sent.line === undefined ? undefined : () => reveal(sent.line!, unit.root.isConnected ? unit.root.getBoundingClientRect().top : 0);
-      setNotice({ message: sent.message, undo, show });
+      const show = sent.line === undefined ? undefined : () => reveal(sent.line!, from.isConnected ? from.getBoundingClientRect().top : 0);
+      setNotice({ message: sent.message, undo, show, from });
     } catch (error) { setNotice({ message: failure(error), error: true }); }
   }
-  function openMenu(unit: FoldUnitView) {
-    const rect = unit.root.getBoundingClientRect(), box = section.current!.getBoundingClientRect();
-    setMenu({ unit, x: Math.round(Math.max(8, Math.min(rect.left - box.left, box.width - 268))), y: Math.round(rect.bottom - box.top + 4), targets: out()?.targets() ?? [] });
+  function openMenu(from: HTMLElement, payload: FoldPayload) {
+    const rect = from.getBoundingClientRect(), box = section.current!.getBoundingClientRect();
+    setMenu({ from, payload, x: Math.round(Math.max(8, Math.min(rect.left - box.left, box.width - 268))), y: Math.round(rect.bottom - box.top + 4), targets: out()?.targets() ?? [] });
   }
   function closeMenu() {
     const open = menu;
     setMenu(null);
-    if (open?.unit.root.isConnected) open.unit.root.focus({ preventScroll: true });
+    if (open?.from.isConnected) open.from.focus({ preventScroll: true });
   }
-  function copyLine(unit: FoldUnitView) {
+  function dismissNotice(notice: FoldNotice) {
+    const root = section.current, from = notice.from;
+    const focused = root?.querySelector(".fold-sent")?.contains(document.activeElement);
+    setNotice(null);
+    if (!focused) return;
+    const target = from?.isConnected && !from.closest(".fold-off, [inert], [hidden]") ? from
+      : root?.querySelector<HTMLElement>(".fold-estudio-pane") ?? article.current;
+    target?.focus({ preventScroll: true });
+  }
+  function copyLine(payload: FoldPayload) {
     // execCommand fires copy at the selection, or at the body when there is none; the document sees it either way.
-    const payload = payloadOf(unit);
     const write = (event: ClipboardEvent) => { if (event.clipboardData) { writeFoldTransfer(event.clipboardData, payload); event.preventDefault(); } };
     document.addEventListener("copy", write, true);
     const copied = document.execCommand("copy");
@@ -872,8 +970,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     closeMenu();
     setNotice(copied ? { message: t("Linked excerpt copied") } : { message: t("Could not copy the line."), error: true });
   }
-  function dragStart(event: ReactDragEvent, unit: FoldUnitView) {
-    const payload = payloadOf(unit);
+  function dragStart(event: ReactDragEvent, unit: FoldUnitView, payload: FoldPayload = payloadOf(unit)) {
     writeFoldTransfer(event.dataTransfer, payload);
     event.dataTransfer.effectAllowed = "copy";
     const ghost = document.createElement("div");
@@ -911,8 +1008,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const target = zoneTarget(event), source = dragged.current;
     if (!target || !source) return;
     event.preventDefault(); event.stopPropagation();
+    const payload = readFoldTransfer(event.dataTransfer);
     dragEnd();
-    void send(source, target);
+    if (payload) void send(source.root, target, payload);
   });
   useEffect(() => {
     const over = (event: DragEvent) => zoneOver(event), drop = (event: DragEvent) => zoneDrop(event);
@@ -922,19 +1020,27 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   }, []);
   const level = stopLabel(STOPS[index]);
   const orphans = rails.current?.projection?.orphans ?? [], checks = shown.filter(mark => mark.check), trayCount = orphans.length + checks.length;
+  // Topic shows no margin chips: the marks it folds away are counted once in its header, in line order.
+  const topicOut = topicShown ? [...rails.current?.marks ?? shown].sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity)) : [];
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
   const listenLabel = speaking ? t("停止朗读") : t("Listen to Key");
   return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined} data-tiles={tiles ? "on" : undefined}
+    onBlurCapture={event => {
+      if (deck && event.relatedTarget !== deck.chip && !event.currentTarget.querySelector(".fold-deck-pop")?.contains(event.relatedTarget))
+        setDeck(null);
+    }}
     style={cut ? { "--cut-at": `${cutValue}%` } as React.CSSProperties : undefined}
+    onDragEnd={dragEnd}
     onDragOver={event => { if (!pageTarget(event)) return; event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }}
     onDrop={event => {
-      const source = pageTarget(event), page = source && readFoldTransfer(event.dataTransfer) && out()?.targets().find(target => target.kind === "page");
+      const source = pageTarget(event), payload = readFoldTransfer(event.dataTransfer);
+      const page = source && payload && out()?.targets().find(target => target.kind === "page");
       if (!source) return;
       event.preventDefault(); event.stopPropagation();
       dragEnd();
       // With tiles on, a line dropped on another unit's tile pins its card to that tile.
       const tile = tiles ? engine.current?.unitOf(event.target as Element) : undefined;
-      if (page) void send(source, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page);
+      if (page && payload) void send(source.root, tile ? { ...page, at: { line: tile.unit.line, endLine: tile.unit.endLine } } : page, payload);
       else setNotice({ message: t("Open a saved note in Learning mode to keep this line."), error: true });
     }}
     onCopy={event => {
@@ -943,6 +1049,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       if (!payload) return;
       writeFoldTransfer(event.clipboardData, payload);
       event.preventDefault();
+    }}
+    onPointerDown={event => {
+      // A press on bare page, bar padding or Topic background leaves focus on the body, where the view's keys do not reach.
+      if ((event.target as Element).closest('[role="dialog"]')) return;
+      window.setTimeout(() => {
+        if (document.activeElement !== document.body) return;
+        (section.current?.querySelector<HTMLElement>('.fold-topic :is(.fold-card, .fold-map-node)[tabindex="0"]') ?? article.current)?.focus({ preventScroll: true });
+      });
     }}
     onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || (event.target as Element).closest(".fold-send")) return;
@@ -975,49 +1089,77 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if ((key === "+" || key === "=") && unit && target === unit.root && !cut && !growth) squeezed.spread(unit);
     else if ((key === "m" || key === "M") && !edition && !estudioShown && !growth && !onButton && (squeezed.marked || squeezed.mode === "marks")) squeezed.toggle("marks");
     else if (key === "/" && !edition && !estudioShown && !growth) squeezed.toggle("hits");
-    else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit);
+    else if ((key === "d" || key === "D" || key === "ContextMenu" || (key === "F10" && event.shiftKey)) && unit && target === unit.root) openMenu(unit.root, payloadOf(unit));
     else if ((key === "ArrowDown" || key === "ArrowUp") && !edition && !estudioShown && !target.closest('[role="slider"],.fold-topic,input')) moveFocus(key === "ArrowDown" ? 1 : -1);
     else handled = false;
     if (handled) { event.preventDefault(); event.stopPropagation(); }
   }}>
-    {topicShown && <FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
-      reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread} />}
+    {topicShown && <TopicModelLines.Provider value={modelLines}><FoldTopic topic={topic} title={title} documentId={id} view={view} setView={chooseView}
+      reading={() => engine.current?.topLine() ?? latest.current.start.line} open={openAt} unread={personal.unread}
+      out={topicOut.map(mark => mark.id)} showOut={() => {
+        const glass = rails.current; if (!glass) return;
+        const located = topicOut.filter(mark => glass.unitOf(mark) >= 0);
+        if (located.length) { focusAfter.current = located[0]; pick(glass.reach(located, index)); }
+        if (located.length < topicOut.length) setTray(true);
+      }} /></TopicModelLines.Provider>}
     {estudioShown && <FoldEstudio title={title} study={estudio} projection={estudioProjection} saved={content === savedContent}
-      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={reveal} personal={personal} openPalace={openPalace}
-      resumeCase={caseResume.current}
+      note={note} vault={vault} canWrite={canWrite} reason={estudioReason} reveal={(line, y, resume) => {
+        const time = sourceTime(line);
+        reveal(line, y, resume, lectureSrc && time !== undefined ? { src: lectureSrc, time } : undefined);
+      }} personal={personal} openPalace={openPalace}
+      seekSource={seekSource} dragSource={(event, source, text, quote) => {
+        const unit = engine.current?.units[source.unit];
+        if (!unit) { event.preventDefault(); return; }
+        dragStart(event, unit, foldPayload({ note, title, stop: "estudio", by: "model", line: source.line,
+          endLine: unit.unit.endLine, headings: [...source.headings], text, quote }));
+      }}
+      sendSource={(button, source, text, quote) => {
+        const unit = engine.current?.units[source.unit];
+        if (unit) openMenu(button, foldPayload({ note, title, stop: "estudio", by: "model", line: source.line,
+          endLine: unit.unit.endLine, headings: [...source.headings], text, quote }));
+      }}
+      resumeCase={caseResume.current} source={start.focus && !start.estudioCase ? start : undefined}
       openFull={mark => { focusAfter.current = mark ?? null; pick(0); if (!mark) setTray(true); }} />}
     <div ref={scroller} className="fold-scroller" hidden={editing} inert={estudioShown || topicShown || undefined}
       onPointerUp={() => requestAnimationFrame(selectFromPage)} onClick={event => {
         const chip = (event.target as Element).closest<HTMLElement>("button[data-action]");
         if (chip && article.current?.contains(chip)) railAction(chip); else setDeck(null);
       }}>
-      <article ref={article} className="rich-document fold-document" tabIndex={0} aria-label={t("Fold view")} data-marks={shown.length ? "" : undefined} />
+      <article ref={article} className="rich-document fold-document" tabIndex={-1} aria-label={t("Fold view")} data-marks={shown.length ? "" : undefined}
+        onFocusCapture={event => {
+          const unit = engine.current?.unitOf(event.target);
+          if (unit?.root === event.target) setTabLine(unit.root);
+        }} />
+      {!edition && !cut && !moment && (stop === "key" || stop === "takeaway") && modelLines.size > 0 && engine.current?.units.flatMap(unit => {
+        const model = modelLines.get(unit.unit.elementId);
+        return model && unit.root.isConnected ? [createPortal(<ModelText model={model} stop={stop} />, unit.root, unit.unit.elementId)] : [];
+      })}
       {grip && grip.unit.root.isConnected && showing(grip.unit) && <button type="button" className="fold-grip" draggable tabIndex={-1} style={{ top: grip.top, left: grip.left }}
         aria-label={t("Drag this line out · D")} title={t("Drag this line out · D")}
-        onDragStart={event => dragStart(event, grip.unit)} onDragEnd={dragEnd} onClick={() => openMenu(grip.unit)}><GripVertical size={14} aria-hidden="true" /></button>}
+        onDragStart={event => dragStart(event, grip.unit)} onClick={() => openMenu(grip.unit.root, payloadOf(grip.unit))}><GripVertical size={14} aria-hidden="true" /></button>}
       {showStrip && createPortal(<PreFoldStrip groups={groups} choice={choice} setChoice={setChoice} open={stripOpen} setOpen={setStripOpen}
         uncarded={feed.uncarded} makeCards={feed.makeCards}
         personal={{ weak: personal.spots.length, doubts: personal.doubts.length, study: () => pick(STOPS.length) }} />, strip)}
     </div>
     {edition && <FoldEdition status={edition.status} name={edition.source.name} documentId={id} stop={STOPS[index]} marks={feed.marks} reveal={reveal} leave={leaveEdition} />}
-    {choosing && editions && <EditionPicker sources={editions} current={name} pick={source => void chooseEdition(source)} close={closePicker} />}
+    {choosing && editions && <EditionPicker sources={editions} current={name} vault={vault} pick={source => void chooseEdition(source)} close={closePicker} />}
     {peek && engine.current && createPortal(peek.mode === "ask" && ask
       ? <FoldAsk key={`${ask.answer.elementId}:${ask.answer.stop}`} answer={ask.answer} shown={ask.shown} note={askNote} saved={saved}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} />
-      : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line}
+      : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line} redFlag={flags.some(flag => flag.line === peek.unit.unit.line)}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} ask={() => togglePeek(peek.unit, "ask")} />, peek.host)}
     <svg className="fold-pen-trail" aria-hidden="true"><polyline ref={ink} /></svg>
     {lens && engine.current && section.current && showing(lens.unit) && <FoldLens frame={section.current} root={lens.unit.root} html={engine.current.source(lens.unit)} marks={lensMarks} x={lens.x} y={lens.y} />}
-    {cut && <CompareSlider overlay value={cutValue} direction="horizontal" before={t("Full")} after={level}
+    {cut && index > 0 && !topicShown && !estudioShown && <CompareSlider overlay value={cutValue} direction="horizontal" before={t("Full")} after={level}
       label={t("Divider between Full and {{level}}", { level })} valueText={value => t("{{percent}}% shows Full", { percent: value })}
       onChange={moveCut} onCommit={moveCut} />}
-    {menu && <FoldSendMenu x={menu.x} y={menu.y} targets={menu.targets} close={closeMenu} copy={() => copyLine(menu.unit)}
-      pick={target => { const unit = menu.unit; closeMenu(); void send(unit, target); }} />}
-    {notice && <FoldSentNote notice={notice} dismiss={() => setNotice(null)} />}
+    {menu && <FoldSendMenu x={menu.x} y={menu.y} targets={menu.targets} close={closeMenu} copy={() => copyLine(menu.payload)}
+      pick={target => { closeMenu(); void send(menu.from, target, menu.payload); }} />}
+    {notice && <FoldSentNote notice={notice} dismiss={() => dismissNotice(notice)} />}
     {picking && <div className="fold-pick" role="group" aria-label={t("选区操作")} style={{ left: picking.x, top: picking.y }}>
       <div role="group" aria-label={t("高亮")}>{COLOURS.map(colour => {
         const label = t("Highlight: {{colour}}", { colour: t(colour) });
-        return <button key={colour} type="button" className="fold-swatch" data-colour={colour} aria-label={label} title={label} onClick={() => void highlight(colour)} />;
+        return <button key={colour} type="button" className="fold-swatch" data-colour={colour} aria-label={label} title={`${label} · Enter`} onClick={() => void highlight(colour)} />;
       })}</div>
     </div>}
     {deck && <div className="fold-pop fold-deck-pop" role="dialog" aria-label={deck.label}
@@ -1038,22 +1180,21 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
-      edition={editing} toggleEdition={editions ? toggleEdition : undefined} modes={squeezed.buttons(editing || estudioShown || !!growth)} player={(lecture || canListen) && <>
-        {lecture && <FoldAudio audio={player} />}
-        {canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}
-          aria-label={listenLabel} title={listenLabel} onClick={listenToKey}>
-          {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-        </button>}
-      </>}
+      edition={editing} toggleEdition={editions ? toggleEdition : undefined}
+      actionsButton={actionsButton} modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
+      listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}
+        aria-label={listenLabel} title={`${listenLabel} · Enter`} onClick={listenToKey}>
+        {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+      </button>}
       exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, run: () => void exportStop("fold") } : undefined}
       exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
         ? { disabled: exportDisabled || short, run: () => void exportStop("slides") } : undefined}
-      recall={!edition && !choosing && !short && <button ref={recallButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
-        aria-label={t("Memory fold")} title={t("Memory fold")} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
-        <Brain size={15} aria-hidden="true" /><span>{t("Memory fold")}</span></button>}
-      patient={!edition && !choosing && <button ref={patientButton} type="button" className="fold-stop fold-recall-toggle" aria-haspopup="dialog"
+      recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
+        aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
+        <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
+      patient={!edition && !choosing && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
         aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
-        <FileText size={15} aria-hidden="true" /><span>{t("Patient handout")}</span></button>}
+        <FileText size={15} aria-hidden="true" /><span>{t("Handout")}</span></button>}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         const settled = snapStop(value, merged);
@@ -1063,14 +1204,20 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         window.setTimeout(() => setScrubbing(false));
       }}>
       {growth ? <FoldGrowth growth={moment ?? growth as Exclude<GrowthView, GrowthScrub>} counts={growthCounts(shown)} seek={seekGrowth} play={playGrowth} close={closeGrowth} />
-        : (!edition && !estudioShown && !topicShown && squeezed.row) || undefined}
+        : (!edition && !estudioShown && !topicShown && squeezed.row)
+        || (!edition && !short && !estudioShown && ladderModel.state?.route.route !== "local" && ladderModel.supported &&
+        (ladderModel.state || ladderModel.error) ? <FoldLadder ladder={ladderModel} /> : undefined)}
     </FoldBar>
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
-      close={() => { setRecall(null); requestAnimationFrame(() => recallButton.current?.focus({ preventScroll: true })); }} />}
+      close={() => { setRecall(null); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
     {patient && <FoldPatient content={content} units={units}
-      close={() => { setPatient(false); requestAnimationFrame(() => patientButton.current?.focus({ preventScroll: true })); }} />}
-    {lecture && <audio ref={player} preload="metadata" src={embedURL(lecture.target, id)} onPlay={event => {
+      close={() => { setPatient(false); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
+    {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
+      const position = resumeLecture.current;
+      resumeLecture.current = undefined;
+      if (position?.src === lectureSrc) event.currentTarget.currentTime = position.time;
+    }} onPlay={event => {
       if (!event.currentTarget.paused) stopKeySpeech.current?.();
     }} />}
   </section>;

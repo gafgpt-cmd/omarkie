@@ -13,6 +13,8 @@ Sync moves the vault's `.omarkie` journals between computers through a git repos
 
 One job runs per vault. It refuses when another window holds the writer lock, when the vault root is not the repository root, or when git ignores `.omarkie`.
 
+Saving during fetch stays available. Before applying remote changes, sync waits for queued note and Glass writes. If a path it would replace or delete changed locally during sync, it keeps the local edit and reports a conflict. Sync again to merge it.
+
 A repository with no commits yet is fetched shallow (`depth: 1`). The remote must be HTTP(S) with no user name or password in the URL.
 
 ## Remote and branch

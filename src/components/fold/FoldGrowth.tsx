@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { language, t } from "../../i18n";
 import { Bolt } from "./Bolt";
 
@@ -18,7 +18,7 @@ export function FoldGrowth({ growth, counts, seek, play, close }: {
 }) {
   const range = useRef<HTMLInputElement>(null), back = useRef<HTMLButtonElement>(null);
   const ready = typeof growth === "object", steppable = ready && growth.points.length > 1;
-  useEffect(() => { (steppable ? range.current : back.current)?.focus({ preventScroll: true }); }, [ready, steppable, growth === "loading"]);
+  useLayoutEffect(() => { (steppable ? range.current : back.current)?.focus({ preventScroll: true }); }, [ready, steppable, growth === "loading"]);
   const backButton = <button ref={back} type="button" className="fold-growth-back" onClick={close}>{t("Back to now")}</button>;
   if (!ready) return <div className="fold-growth" role="group" aria-label={t("How it grew")}>
     <p className="fold-growth-note" role="status">{growth === "loading" ? t("Reading the history…") : growth === "error" ? t("The history could not be read") : t("No history to replay yet")}</p>

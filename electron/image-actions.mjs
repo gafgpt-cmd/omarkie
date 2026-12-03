@@ -7,9 +7,12 @@ import { t } from "./i18n.mjs";
 
 const maximum = 20 * 1024 * 1024;
 const imageTypes = { "image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "image/avif": ".avif", "image/svg+xml": ".svg" };
+// A stray "%" or a Latin-1 escape is not valid UTF-8 percent-encoding: such a name is kept as written.
+const decoded = value => { try { return decodeURIComponent(value); } catch { return value; } };
 export function imageName(source) {
-  try { return path.basename(decodeURIComponent(new URL(source).pathname)) || "image.png"; }
-  catch { return path.basename(decodeURIComponent(source)) || "image.png"; }
+  let pathname = source;
+  try { pathname = new URL(source).pathname; } catch { /* not a URL: keep the path as given */ }
+  return path.basename(decoded(pathname)) || "image.png";
 }
 export async function downloadImage(source, options) {
   const response = await fetch(source, { signal: AbortSignal.timeout(20000), ...options });

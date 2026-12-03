@@ -1,0 +1,11 @@
+{
+  "local": "local",
+  "Local check": "Comprobación local",
+  "Sources": "Fuentes",
+  "Verification details": "Detalles de verificación",
+  "AI · {{status}} {{checked}}/{{total}}": "IA · {{status}} {{checked}}/{{total}}",
+  "Growth": "Evolución",
+  "Edition": "Edición",
+  "Recall": "Recordar",
+  "Handout": "Ficha"
+}

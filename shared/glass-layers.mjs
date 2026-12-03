@@ -21,6 +21,8 @@ const kindLayers = {
   arrow: "notes",
   image: "media",
   voice: "media",
+  timeline: "media",
+  timestamp: "media",
   clip: "notes",
   "extra-page": "notes",
   cutout: "media",

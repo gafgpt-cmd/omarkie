@@ -2,6 +2,7 @@
 // so what you hover is exactly what an agent can list, show, and later swap.
 // A box is text only; the UI adds the on-screen rect from the matching DOM node.
 import { captureAnchor, contextWidth, normalizeText, textHash } from "./anchor-core.mjs";
+import { inlineDestination } from "./link-destination.mjs";
 import { createMarkdown } from "./markdown.mjs";
 import { sourceLines } from "./source-lines.mjs";
 import { headingText } from "./wiki-syntax.mjs";
@@ -10,7 +11,7 @@ export const elementKinds = [
   "paragraph", "heading", "list", "list-item", "table", "table-cell", "image", "embed", "formula", "code", "callout", "quote", "html", "divider",
 ];
 
-const mediaPattern = /!\[[^\]\n]*\]\([^) \n]*(?:[ \n][^)\n]*)?\)|!\[\[[^\]\n]+\]\]/gu;
+const mediaPattern = /(!\[[^\]\n]*\])(?=\()|!\[\[[^\]\n]+\]\]/gu;
 const idLength = 8;
 let parser;
 
@@ -50,12 +51,19 @@ function mediaKind(token) {
   return undefined;
 }
 
-function inlineSource(source, inline) {
+function inlineSource(md, source, inline) {
   // The inline token spans the block source minus a trailing newline; ranges are scanned in it.
   const children = inline?.children ?? [];
   const media = children.filter(token => mediaKind(token));
   if (!media.length) return [];
-  const found = [...source.matchAll(mediaPattern)].map(match => ({ markdown: match[0], start: match.index, end: match.index + match[0].length }));
+  const found = [];
+  for (const match of source.matchAll(mediaPattern)) {
+    const start = match.index, label = start + match[0].length;
+    if (found.length && start < found.at(-1).end) continue;
+    // The parser's own destination reader ends an image where the parser did, so a path or title with parentheses stays whole.
+    const end = match[1] ? inlineDestination(md, source, label)?.end : label;
+    if (end) found.push({ markdown: source.slice(start, end), start, end });
+  }
   if (found.length !== media.length) return [];
   return found.map((match, index) => ({ kind: mediaKind(media[index]), ...match }));
 }
@@ -70,6 +78,17 @@ function isMediaOnly(children) {
   return media;
 }
 
+// A row inside a quote or a list item starts after their markers; a marker is never a cell.
+function rowStart(line, lineIndex, containers) {
+  let at = 0;
+  for (const container of containers) {
+    const marker = container.type === "blockquote_open" ? /^[ \t]*>[ \t]?/
+      : container.map?.[0] === lineIndex ? /^[ \t]*(?:[-+*]|\d{1,9}[.)])[ \t]+/ : /^[ \t]*/;
+    at += marker.exec(line.slice(at))?.[0].length ?? 0;
+  }
+  return at;
+}
+
 export function markdownElements(markdown, options = {}) {
   if (typeof markdown !== "string" || !markdown) return [];
   const md = options.parser ?? (parser ??= createMarkdown());
@@ -77,7 +96,7 @@ export function markdownElements(markdown, options = {}) {
   const end = map => (map && offsets[map[1]] !== undefined ? offsets[map[1]] : markdown.length);
   const span = map => ({ from: offsets[map[0]], to: end(map), line: map[0] + 1, endLine: map[1] });
   const drafts = [];
-  const headings = [];
+  const headings = [], containers = [];
   const tokens = md.parse(markdown, {});
   const push = draft => {
     const source = markdown.slice(draft.from, draft.to).trimEnd();
@@ -86,6 +105,8 @@ export function markdownElements(markdown, options = {}) {
   };
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
+    if (token.type === "blockquote_open" || token.type === "list_item_open") containers.push(token);
+    else if (token.type === "blockquote_close" || token.type === "list_item_close") containers.pop();
     if (token.level !== 0 && !["list_item_open", "tr_open", "bullet_list_open", "ordered_list_open"].includes(token.type)) continue;
     const map = token.map;
     switch (token.type) {
@@ -97,7 +118,7 @@ export function markdownElements(markdown, options = {}) {
       }
       case "paragraph_open": {
         const inline = tokens[index + 1], block = markdown.slice(offsets[map[0]], end(map));
-        const media = inlineSource(block, inline);
+        const media = inlineSource(md, block, inline);
         if (media.length && media.length === isMediaOnly(inline?.children ?? [])) {
           for (const item of media) push({ kind: item.kind, from: offsets[map[0]] + item.start, to: offsets[map[0]] + item.end, line: map[0] + 1, endLine: map[1] });
           break;
@@ -116,9 +137,14 @@ export function markdownElements(markdown, options = {}) {
       case "table_open": push({ kind: "table", ...span(map) }); break;
       case "tr_open": {
         if (!map) break;
-        const row = tableCells(lines[map[0]] ?? "");
+        const line = lines[map[0]] ?? "", start = offsets[map[0]] + rowStart(line, map[0], containers);
+        // The page shows as many cells as the header has: a longer row loses its extras, a shorter one gains empty cells at its end.
+        let shown = 0;
+        for (let next = index + 1; tokens[next] && tokens[next].type !== "tr_close"; next++) if (["th_open", "td_open"].includes(tokens[next].type)) shown++;
+        const row = tableCells(line.slice(start - offsets[map[0]])).slice(0, shown), rowEnd = offsets[map[0]] + line.trimEnd().length - start;
+        while (row.length < shown) row.push({ start: rowEnd, end: rowEnd });
         row.forEach((cell, column) => push({ kind: "table-cell", row: map[0] + 1, column: column + 1,
-          from: offsets[map[0]] + cell.start, to: offsets[map[0]] + cell.end, line: map[0] + 1, endLine: map[0] + 1 }));
+          from: start + cell.start, to: start + cell.end, line: map[0] + 1, endLine: map[0] + 1 }));
         break;
       }
       case "html_block": push({ kind: "html", ...span(map) }); break;

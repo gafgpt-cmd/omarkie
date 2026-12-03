@@ -41,7 +41,7 @@ try {
   const actualImage = label => rich().getByRole("img", { name: label, exact: true });
   const image = label => actualImage(label).locator("..");
   const button = (root, name) => root.getByRole("button", { name, exact: true });
-  const sheets = () => page.getByRole("complementary", { name: "Layers", exact: true })
+  const sheets = () => page.getByRole("region", { name: "Layers", exact: true })
     .or(page.getByRole("group", { name: "Layers", exact: true }));
   const sidecar = path.join(vault, ".omarkie"), blobs = path.join(sidecar, "scraps");
   const entries = async () => (await readFile(path.join(sidecar, "store.jsonl"), "utf8")).trim().split("\n").map(JSON.parse).map(row => row.entry);
@@ -152,9 +152,12 @@ try {
   const plugins = JSON.parse(await readFile(path.join(tmp, "plugin-preferences.json"), "utf8"));
   assert.equal(plugins.learning_mode.enabled, true);
   app = await launch(); page = await app.firstWindow(); observe();
+  await resize(1440);
   await expect(button(page, "Learning mode")).toHaveAttribute("aria-pressed", "true");
   await expect(paragraph(second).getByRole("img", { name: local, exact: true })).toBeVisible();
   await expect(image(local)).toHaveAttribute("data-side", "right");
+  const compact = sheets().getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+  if (await compact.isVisible()) await compact.click();
   await button(sheets(), "Images").click();
   await expect(actualImage(local)).toHaveCount(0);
   await button(sheets(), "Images").click();

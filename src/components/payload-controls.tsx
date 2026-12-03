@@ -6,6 +6,7 @@ import type { Preferences } from "../preferences";
 
 const preview = new MarkdownIt({ html: false, breaks: true }).use(mark).disable(["image", "link", "autolink", "reference"]);
 export const renderPayload = (text: string) => preview.render(text);
+export const renderPayloadInline = (text: string) => preview.renderInline(text);
 export const validPayloadSource = (source: string) => source.length <= payloadInputBytes && !!source.trim() && new TextEncoder().encode(source).length <= payloadInputBytes;
 
 export function payloadConnection(preferences: Preferences) {

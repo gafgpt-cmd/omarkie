@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import * as verifySteps from "../scripts/verify-steps.mjs";
+
+const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
+
+// Runs the real verify runner over a throwaway project whose only step is the given script.
+function verifyStep(t, source, seconds, extraEnv = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
+  for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  writeFileSync(path.join(root, "step.mjs"), source);
+  const command = `"${process.execPath}" step.mjs`;
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
+  if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
+  const result = path.join(root, "result.json");
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", ...extraEnv };
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
+  return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
+}
+
+const later = "ms => new Promise(resolve => setTimeout(resolve, ms))";
+
+test("a multibyte character that reaches the pipe in two pieces is relayed and noted intact", t => {
+  // "开" is three bytes (E5 BC 80); the first one is written alone, the other two follow later.
+  const { run, result } = verifyStep(t, `
+    const later = ${later};
+    const bytes = Buffer.from("FAIL: 开\\n");
+    const cut = bytes.indexOf(0xe5) + 1;
+    process.stdout.write(bytes.subarray(0, cut));
+    await later(300);
+    process.stdout.write(bytes.subarray(cut));
+    process.exitCode = 1;
+  `);
+  assert.equal(run.status, 1);
+  assert.ok(run.stdout.includes("FAIL: 开\n"), `the step's line is relayed byte for byte, saw ${JSON.stringify(run.stdout)}`);
+  assert.ok(!run.stdout.includes("\uFFFD"), "no replacement character is invented");
+  assert.deepEqual(result.failed[0].notes, ["FAIL: 开"]);
+});
+
+test("an error line on stderr is noted even while stdout holds an unfinished line", t => {
+  const { run, result } = verifyStep(t, `
+    const later = ${later};
+    process.stdout.write("progress 50%");
+    await later(300);
+    process.stderr.write("Error: boom\\n");
+    await later(300);
+    process.stdout.write(" done\\n");
+    process.exitCode = 1;
+  `);
+  assert.equal(run.status, 1);
+  assert.deepEqual(result.failed[0].notes, ["Error: boom"]);
+  assert.ok(run.stdout.includes("progress 50% done\n"));
+});
+
+test("a step whose last line has no newline still gets its first error noted", t => {
+  const { run, result } = verifyStep(t, `
+    process.stderr.write("FAIL: no trailing newline");
+    process.exitCode = 1;
+  `);
+  assert.equal(run.status, 1);
+  assert.deepEqual(result.failed[0].notes, ["FAIL: no trailing newline"]);
+});
+
+test("a successful step over its recorded duration plus rounding slack fails the performance budget", t => {
+  const { run, result } = verifyStep(t, `await (${later})(2300); process.stdout.write('completed');`, 0.000001);
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /completed/);
+  assert.equal(result.failed[0].kind, "performance");
+  assert.equal(result.failed[0].code, 0);
+  assert.equal(result.failed[0].budgetSeconds, 0.000001 + 2);
+  assert.ok(result.failed[0].elapsedSeconds > result.failed[0].budgetSeconds);
+  assert.equal(result.seconds[result.failed[0].command], result.failed[0].elapsedSeconds);
+  assert.match(run.stderr, /VERIFY FAIL/);
+});
+
+test("a step recorded as a whole second passes when it runs at its real sub-second-longer speed", t => {
+  const { run, result } = verifyStep(t, `await (${later})(1400); process.stdout.write('completed');`, 1);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+});
+
+test("a one-second step keeps two seconds of absolute slack against runner noise", t => {
+  const { run, result } = verifyStep(t, `await (${later})(2500); process.stdout.write('completed');`, 1);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+});
+
+test("CI retries a PERF-only spike once and passes when the retry is within budget", t => {
+  const { run, result } = verifyStep(t, `
+    import { existsSync, writeFileSync } from "node:fs";
+    const marker = "attempt.flag";
+    if (!existsSync(marker)) {
+      writeFileSync(marker, "1");
+      await (${later})(2200);
+    }
+    process.stdout.write("completed");
+  `, 0.000001, { CI: "true" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+  assert.match(run.stderr, /verify PERF retry/);
+});
+
+test("CI never retries functional failures even when CI is true", t => {
+  const { run, root, result } = verifyStep(t, `
+    import { appendFileSync } from "node:fs";
+    appendFileSync("runs.log", "x");
+    process.stderr.write("FAIL: real failure\\n");
+    process.exitCode = 1;
+  `, 0.000001, { CI: "true" });
+  assert.equal(run.status, 1);
+  assert.equal(result.failed.length, 1);
+  assert.equal(readFileSync(path.join(root, "runs.log"), "utf8"), "x", "the failing step ran exactly once");
+  assert.doesNotMatch(run.stderr, /verify PERF retry/);
+});
+
+test("--needs reports every tool a shard's suites reach, on whichever shard they land", () => {
+  const repoRoot = fileURLToPath(new URL("..", import.meta.url));
+  const count = 18;
+  const shards = Array.from({ length: count }, (_, i) => {
+    const out = spawnSync(process.execPath, [path.join(scripts, "verify.mjs"), "--shard", `${i + 1}/${count}`, "--needs"], { cwd: repoRoot, encoding: "utf8" });
+    assert.equal(out.status, 0, out.stderr);
+    return Object.fromEntries(out.stdout.trim().split("\n").map(line => line.split("=")));
+  });
+  const { stepDurations, verifyPlan, shardPlan } = verifySteps;
+  const seconds = stepDurations(path.join(scripts, "verify-durations"));
+  const plan = shardPlan(verifyPlan(JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts, seconds), count, seconds);
+  const shardOf = suite => plan.findIndex(({ steps }) => steps.some(command =>
+    (command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []).some(token => path.matchesGlob(suite, token))));
+  // Suites that reach a converter or browser at run time: Word export through the UI, convertExport, release converter checks, pdftotext on exported PDFs, Playwright Chromium, Playwright recordVideo (ffmpeg).
+  const required = {
+    "tests/reading-desktop.mjs": ["pandoc"],
+    "tests/source-lines.test.mjs": ["pandoc"],
+    "tests/menu-file-desktop.mjs": ["pandoc"],
+    "tests/packaged-citations-desktop.mjs": ["pandoc"],
+    "tests/document-workflows.test.mjs": ["pandoc"],
+    "tests/document-workflows-desktop.mjs": ["pandoc", "poppler"],
+    "tests/compatibility-desktop.mjs": ["pandoc", "libreoffice"],
+    "tests/interchange.test.mjs": ["pandoc", "libreoffice"],
+    "tests/smart-punctuation-desktop.mjs": ["poppler"],
+    "tests/bibliography-desktop.mjs": ["poppler"],
+    "tests/companion-browser.mjs": ["chromium"],
+    "tests/browser-startup.mjs": ["chromium"],
+    "tests/fold-proof-core-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-core2-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-study-desktop.mjs": ["ffmpeg"],
+    "tests/fold-proof-study2-desktop.mjs": ["ffmpeg"],
+    "tests/glass-proof-desktop.mjs": ["ffmpeg"],
+    "tests/glass-rules-desktop.mjs": ["ffmpeg"],
+    "tests/glass-ui-regressions-desktop.mjs": ["ffmpeg"],
+  };
+  for (const [suite, tools] of Object.entries(required)) {
+    const index = shardOf(suite);
+    assert.ok(index >= 0, `${suite} runs in some shard`);
+    for (const tool of tools) assert.equal(shards[index][tool], "true", `shard ${index + 1} runs ${suite}, so it needs ${tool}`);
+  }
+  assert.ok(shards.some(needs => needs.libreoffice === "false" && needs.chromium === "false" && needs.pandoc === "false"), "a shard with no converter suite installs none");
+});

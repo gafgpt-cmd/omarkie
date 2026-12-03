@@ -124,10 +124,11 @@ export function cardBlock(card: GlassCard) {
   return landmark && landmark.kind === "block" ? landmark : undefined;
 }
 
-// Pills sit in the right margin of the paragraph; a narrow window clamps them to the visible desk.
+// When the margin cannot hold a title, the pill becomes a button in the reserved page gutter.
 export function pillPlacement(rect: { right: number; top: number }, frame: { width: number; left: number; top: number }) {
   const right = rect.right - frame.left;
   const spare = frame.width - right - cardGap - 8;
+  if (spare < cardMinWidth) return { x: Math.max(0, frame.width - 32), y: rect.top - frame.top, width: 24 };
   const width = Math.max(cardMinWidth, Math.min(cardMaxWidth, Math.round(Math.max(spare, cardMinWidth))));
   return { x: Math.max(cardGap, Math.min(right + cardGap, frame.width - width - 8)), y: rect.top - frame.top, width };
 }

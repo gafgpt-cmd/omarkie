@@ -73,18 +73,21 @@ export function GlassExport({ note, close, pdf }: {
     {mode === "cheatsheet" && <section className="glass-export-order">
       <h3>{t("顺序（拖动调整）")}</h3>
       {!ordered.length && <p>{t("没有磁贴可导出。")}</p>}
-      <ol>{ordered.map((magnet, index) => <li key={magnet.id} draggable
-        onDragStart={() => setDrag(index)} onDragEnd={() => setDrag(null)}
-        onDragOver={event => event.preventDefault()}
-        onDrop={event => { event.preventDefault(); if (drag !== null) reorder(drag, index); setDrag(null); }}
-        className={drag === index ? "is-dragging" : undefined}>
-        <span className="glass-export-grip" aria-hidden="true">⠿</span>
-        <input type="checkbox" checked={included.has(magnet.id)} aria-label={magnetLabel(kindOf(magnet), magnet.fields)}
-          onChange={event => setIncluded(current => { const next = new Set(current); if (event.target.checked) next.add(magnet.id); else next.delete(magnet.id); return next; })} />
-        <span>{magnetLabel(kindOf(magnet), magnet.fields)}</span>
-        <button type="button" disabled={index === 0} aria-label={t("上移")} onClick={() => reorder(index, index - 1)}>↑</button>
-        <button type="button" disabled={index === ordered.length - 1} aria-label={t("下移")} onClick={() => reorder(index, index + 1)}>↓</button>
-      </li>)}</ol>
+      <ol>{ordered.map((magnet, index) => {
+        const title = magnetLabel(kindOf(magnet), magnet.fields, t);
+        return <li key={magnet.id} draggable
+          onDragStart={() => setDrag(index)} onDragEnd={() => setDrag(null)}
+          onDragOver={event => event.preventDefault()}
+          onDrop={event => { event.preventDefault(); if (drag !== null) reorder(drag, index); setDrag(null); }}
+          className={drag === index ? "is-dragging" : undefined}>
+          <span className="glass-export-grip" aria-hidden="true">⠿</span>
+          <input type="checkbox" checked={included.has(magnet.id)} aria-label={title}
+            onChange={event => setIncluded(current => { const next = new Set(current); if (event.target.checked) next.add(magnet.id); else next.delete(magnet.id); return next; })} />
+          <span title={title}>{title}</span>
+          <button type="button" disabled={index === 0} aria-label={t("上移")} onClick={() => reorder(index, index - 1)}>↑</button>
+          <button type="button" disabled={index === ordered.length - 1} aria-label={t("下移")} onClick={() => reorder(index, index + 1)}>↓</button>
+        </li>;
+      })}</ol>
     </section>}
     <p className="glass-export-note">{t("导出只会新建文件，原笔记与知识库不变。")}</p>
     {message && <p role="alert">{message}</p>}

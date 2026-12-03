@@ -108,7 +108,7 @@ test("Estudio batch acceptance cannot spill into a newly opened vault", async ()
     for (const service of [first, second]) {
       await service.request({ action: "add", note: "map.md", text: "Initialize the vault" });
     }
-    const draft = { action: "srs-card", expectedVault: original.folder, note: "map.md",
+    const draft = { action: "srs-card", expectedVault: await realpath(original.folder), note: "map.md",
       front: "What do close contour lines mean?", back: "A steep slope." };
     await first.request({ ...draft, magnet: "estudio-first" });
     await assert.rejects(second.request({ ...draft, magnet: "estudio-second" }), /Linked note is not in this folder/);
@@ -141,11 +141,13 @@ test("a killed append leaves a half line that the next open ignores and repairs"
   try {
     const list = await reopened.request({ action: "list", note: "map.md" });
     assert.deepEqual(list.magnets.map(item => item.fields.text), ["before crash"]);
-    assert.equal(list.incompleteTail, 0);
-    assert.ok((await readFile(journal, "utf8")).endsWith("\n"));
+    assert.equal(list.incompleteTail, 1, "passive readers report, but never truncate, the incomplete tail");
+    assert.ok(!(await readFile(journal, "utf8")).endsWith("\n"));
     const next = await reopened.request({ action: "add", note: "map.md", text: "after crash" });
     assert.ok(next.saved);
     const after = await reopened.request({ action: "list", note: "map.md" });
+    assert.equal(after.incompleteTail, 0, "the first genuine append repairs the torn tail");
+    assert.ok((await readFile(journal, "utf8")).endsWith("\n"));
     assert.deepEqual(after.magnets.map(item => item.fields.text).sort(), ["after crash", "before crash"]);
   } finally { await reopened.close(); }
 });
@@ -311,7 +313,7 @@ test("names are NFC, Windows-safe and at most 120 bytes", async () => {
   } finally { await service.close(); }
 });
 
-test("a read-only vault switches to outside mode and stays byte-for-byte", async () => {
+test("a read-only vault switches to outside mode and stays byte-for-byte", { skip: process.getuid?.() === 0 && "root ignores read-only file modes" }, async () => {
   const environment = await vault({ "notes/Protected.md": "# Protected\n\nRead only.\n" });
   const before = await checksums(environment.folder);
   await lockDirectory(environment.folder, 0o555);

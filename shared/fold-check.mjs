@@ -151,19 +151,25 @@ const CONDITION_POSITIVE = [
 ];
 const CONDITION_NEG_RE = wordRegex(CONDITION_NEGATIVE);
 const CONDITION_POS_RE = wordRegex(CONDITION_POSITIVE);
+const TEMPORAL_BEFORE_RE = wordRegex(["before", "prior to", "antes", "antes de", "antes del", "previo a", "previo al", "previa a", "previa al", "previos a", "previos al", "previas a", "previas al"]);
+const TEMPORAL_AFTER_RE = wordRegex(["after", "después", "despues", "después de", "después del", "despues de", "despues del", "posterior a", "posterior al", "posteriores a", "posteriores al", "luego de", "luego del", "tras"]);
 
-// "When do you add a thiazide?" asks; it sets no condition. A question word opens its clause and the clause ends in "?".
+// Questions ask for a condition rather than asserting one. Existing condition leads must open their clause.
 const CLAUSE_OPEN_RE = /(?:^|[.;:!?¿(\n])\s*$/u;
-const isQuestionLead = (text, m) =>
-  CLAUSE_OPEN_RE.test(text.slice(0, m.index)) && text.slice(m.end).match(/[.;!?\n]/u)?.[0] === "?";
+const isQuestionClause = (text, m) => text.slice(m.end).match(/[.;!?\n]/u)?.[0] === "?";
+const isQuestionLead = (text, m) => CLAUSE_OPEN_RE.test(text.slice(0, m.index)) && isQuestionClause(text, m);
 
 function extractConditionWithSpans(text) {
   const negMatches = collectMatches(text, CONDITION_NEG_RE);
   const posMatches = collectMatches(text, CONDITION_POS_RE).filter(pos =>
     !negMatches.some(neg => pos.index >= neg.index && pos.end <= neg.end),
   );
-  const token = kind => m => ({ raw: m.raw, kind, index: m.index, end: m.end, ...(isQuestionLead(text, m) ? { question: true } : {}) });
-  const out = [...negMatches.map(token("negative_conditional")), ...posMatches.map(token("conditional"))];
+  const token = (kind, question = isQuestionLead) => m => ({ raw: m.raw, kind, index: m.index, end: m.end, ...(question(text, m) ? { question: true } : {}) });
+  const out = [
+    ...negMatches.map(token("negative_conditional")), ...posMatches.map(token("conditional")),
+    ...collectMatches(text, TEMPORAL_BEFORE_RE).map(token("temporal_before", isQuestionClause)),
+    ...collectMatches(text, TEMPORAL_AFTER_RE).map(token("temporal_after", isQuestionClause)),
+  ];
   out.sort((a, b) => a.index - b.index);
   return out;
 }
@@ -1048,7 +1054,9 @@ export function checkFormat(text) {
     reasons.push({ code, raw: match });
   };
 
-  for (let pass = 0; pass < 10; pass += 1) {
+  // Ten strip passes and one to confirm; every changing pass shortens the text.
+  let settled = false;
+  for (let pass = 0; pass < 11; pass += 1) {
     const prev = sanitized;
 
     sanitized = sanitized.replace(MD_IMAGE_RE, (m, alt) => (mark("markdown_link", m), alt));
@@ -1064,10 +1072,11 @@ export function checkFormat(text) {
     if (sanitized !== prev) continue;
 
     sanitized = sanitized.replace(UNCLOSED_DANGEROUS_TAG_RE, m => (mark("html", m), " "));
-    if (sanitized === prev) break;
+    if (sanitized === prev) { settled = true; break; }
   }
 
-  sanitized = normalizeSpace(sanitized);
+  // Markup nested past the pass budget is still markup: none of the line is safe to show.
+  sanitized = settled ? normalizeSpace(sanitized) : "";
 
   if (!reasons.length) {
     return { ok: true, status: "pass", findings: [], sanitized: source };
@@ -1208,6 +1217,29 @@ function compareCondition(lineTokens, evTokens, lineNeg, evNegation, action) {
       extra,
       action,
     });
+  }
+  // Temporal direction is payload too: a supported duration does not license "after" instead of "before".
+  // Count each relation separately, so one preserved qualifier cannot cover a second omitted clause.
+  for (const kind of ["temporal_before", "temporal_after"]) {
+    const expected = evTokens.filter(token => token.kind === kind);
+    const actual = lineTokens.filter(token => token.kind === kind);
+    if (actual.length < expected.length) {
+      const missing = [...new Set(expected.map(token => token.raw))];
+      findings.push({
+        class: "condition", code: "dropped_temporal_condition",
+        message: `Temporal condition dropped or reversed; missing: ${missing.join(", ")}`,
+        missing, action,
+      });
+    }
+    const asserted = actual.filter(token => !token.question);
+    if (asserted.length > expected.length) {
+      const extra = [...new Set(asserted.map(token => token.raw))];
+      findings.push({
+        class: "condition", code: "invented_temporal_condition",
+        message: `Temporal condition added without evidence: ${extra.join(", ")}`,
+        extra, action,
+      });
+    }
   }
   return findings;
 }

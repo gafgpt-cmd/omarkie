@@ -1,8 +1,8 @@
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { estudioMarkdown } from "../../../shared/fold-export.mjs";
 import { estudioEvidence, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
-import type { SheetVerificationCell } from "../../../shared/fold-verify.mjs";
-import { weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
+import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/fold-verify.mjs";
+import { isWeak, weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
@@ -11,7 +11,8 @@ import ExamPanel from "../ExamPanel";
 import type { StudySnapshot } from "../study-canvas";
 import LeechRescue from "../LeechRescue";
 import { Bolt } from "./Bolt";
-import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume } from "./estudio-case";
+import { estudioCase, type EstudioCaseGraph, type EstudioCaseResume, type EstudioCaseRun } from "./estudio-case";
+import { useEstudioDensity } from "./estudio-density";
 import { estudioCard, estudioCases, estudioExam, type EstudioAnchor } from "./estudio-study";
 import type { FoldMark } from "./fold-marks";
 import type { Personal } from "./personal";
@@ -95,70 +96,67 @@ interface EvidenceControls {
   projection: Projection;
   opened: string | null;
   setOpened(id: string | null): void;
-  reveal(line: number, y: number, resume?: EstudioCaseResume): void;
-  // Element ids under a ⚡ weak spot.
-  weak: ReadonlySet<string>;
+  // To the editor from cell `fact`, or from the case `run` plays.
+  reveal(line: number, y: number, fact?: string, run?: EstudioCaseRun): void;
+  // Quotes per element id under a ⚡ weak spot (`isWeak`).
+  weak: ReadonlyMap<string, readonly string[]>;
   checks: ReadonlyMap<string, SheetVerificationCell> | undefined;
+  seekSource(line: number): void;
+  dragSource(event: DragEvent<HTMLButtonElement>, source: Source, text: string, quote: string): void;
+  sendSource(button: HTMLButtonElement, source: Source, text: string, quote: string): void;
 }
 const Controls = createContext<EvidenceControls | null>(null);
 
-function EvidenceList({ evidence, show, shortcut = false, children }: {
-  evidence: readonly PersonalQuote[]; show(line: number, button: HTMLButtonElement): void; shortcut?: boolean; children?: ReactNode;
+function EvidenceList({ evidence, show, shortcut }: {
+  evidence: readonly PersonalQuote[]; show(line: number, button: HTMLButtonElement): void; shortcut?: PersonalQuote;
 }) {
   const { projection } = useContext(Controls)!;
+  const entries = shortcut && shortcut !== evidence[0] ? [shortcut, ...evidence.filter(entry => entry !== shortcut)] : evidence;
   return <div className="fold-estudio-evidence" role="group" aria-label={t("Evidence")}>
-    {evidence.map((entry, index) => {
+    {entries.map((entry, index) => {
       const source = projection.sources.get(entry);
       return <div key={index}><q>{entry.quote}</q>
-        {source ? <button type="button" title={t("Open in editor")} onClick={event => show(source.line, event.currentTarget)}>
-          {t("Source · line {{line}}", { line: source.line })}{shortcut && <> <span aria-hidden="true">⇧↵</span></>}
+        {source ? <button type="button" title={`${t("Open in editor")} · Enter${shortcut && index === 0 ? " · ⇧↵" : ""}`} onClick={event => show(source.line, event.currentTarget)}>
+          {t("Source · line {{line}}", { line: source.line })}{shortcut && index === 0 && <> <span aria-hidden="true">⇧↵</span></>}
         </button> : <small>{t("Source changed")}</small>}
       </div>;
     })}
-    {children}
   </div>;
 }
 
-function CheckBadge({ cell }: { cell: SheetVerificationCell }) {
-  return <span className="fold-estudio-check" data-supported={cell.supported}>
-    <span aria-hidden="true">{cell.supported ? "✓ " : "⚠ "}</span>{t(cell.supported ? "AI reports support" : "Unverified")}
-  </span>;
-}
-
-function CheckSources({ cell }: { cell: SheetVerificationCell }) {
-  if (!cell.sources.length) return null;
-  return <div className="fold-estudio-checked-sources">
-    <small>{t("Published sources reported by AI")}</small>
-    {cell.sources.map(({ pmid, doi, title, quote, retrieved }) => <div key={pmid ?? doi}>
+function PublishedSources({ cells }: { cells: readonly SheetVerificationCell[] }) {
+  const sources = useMemo(() => [...new Map(cells.flatMap(cell => cell.sources.map(source => [JSON.stringify(source), source] as const))).values()], [cells]);
+  if (!sources.length) return null;
+  return <details className="fold-estudio-sources">
+    <summary>{t("Sources")} · {sources.length}</summary>
+    <p>{t("Published sources reported by AI")}</p>
+    <ol>{sources.map(({ pmid, doi, title, quote, retrieved }, index) => <li key={index}>
       <strong>{title}</strong>
-      <small>{[pmid && `PMID ${pmid}`, doi && `DOI ${doi}`, retrieved].filter(Boolean).join(" · ")}</small>
+      <p>{pmid && <a href={`https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(pmid)}/`} target="_blank" rel="noreferrer">PMID {pmid}</a>}
+        {pmid && doi && " · "}{doi && <a href={`https://doi.org/${encodeURI(doi)}`} target="_blank" rel="noreferrer">DOI {doi}</a>}
+        {retrieved && <> · <time dateTime={retrieved}>{retrieved}</time></>}</p>
       <q>{quote}</q>
-    </div>)}
-  </div>;
-}
-
-function HeaderCheck({ id }: { id: string }) {
-  const cell = useContext(Controls)?.checks?.get(id);
-  if (!cell) return null;
-  if (!cell.sources.length) return <CheckBadge cell={cell} />;
-  return <details className="fold-estudio-heading-check">
-    <summary><CheckBadge cell={cell} /></summary>
-    <CheckSources cell={cell} />
+    </li>)}</ol>
   </details>;
 }
 
-function Fact({ id, evidence, stars = 0, label, quote, jump, children }: {
-  id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; jump?(line: number, y: number): void; children: ReactNode;
+function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
+  id: string; evidence: readonly PersonalQuote[]; stars?: number; label?: string; quote?: string; run?: EstudioCaseRun; children: ReactNode;
 }) {
-  const { opened, setOpened, projection, reveal, weak, checks } = useContext(Controls)!;
-  const check = checks?.get(id);
-  const forgot = evidence.some(entry => weak.has(entry.elementId));
+  const { opened, setOpened, projection, reveal, weak, checks, seekSource, dragSource, sendSource } = useContext(Controls)!;
+  const supported = checks?.get(id)?.supported ? t("AI reports support") : undefined;
+  const forgot = evidence.some(entry => isWeak(weak, entry));
   const open = opened === id;
   const first = (quote && evidence.find(entry => entry.quote === quote && projection.sources.has(entry))) || evidence.find(entry => projection.sources.has(entry));
   const trigger = useRef<HTMLButtonElement>(null);
   const marks = new Set(evidence.flatMap(entry => projection.marks.get(entry) ?? []));
   function show(line: number) {
-    if (trigger.current) (jump ?? reveal)(line, trigger.current.getBoundingClientRect().top);
+    if (trigger.current) reveal(line, trigger.current.getBoundingClientRect().top, id, run);
+  }
+  function excerpt(button: HTMLButtonElement) {
+    const copy = button.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".fold-estudio-stars,.fold-estudio-weak,.fold-estudio-marks,.fold-estudio-supported").forEach(node => node.remove());
+    return copy.textContent ?? "";
   }
   return <div className="fold-estudio-fact" onKeyDown={event => {
     if (event.key === "Escape" && open) { event.stopPropagation(); event.preventDefault(); setOpened(null); trigger.current?.focus(); }
@@ -166,25 +164,40 @@ function Fact({ id, evidence, stars = 0, label, quote, jump, children }: {
       event.stopPropagation(); event.preventDefault(); if (first) show(projection.sources.get(first)!.line);
     }
   }}>
-    <button ref={trigger} type="button" className="fold-estudio-trigger" aria-label={label} aria-expanded={open}
-      aria-description={label && check ? t(check.supported ? "AI reports support" : "Unverified") : undefined}
-      title={evidence.map(entry => entry.quote).join("\n")} onClick={() => setOpened(open ? null : id)}>
-      {children}{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+    <button ref={trigger} type="button" className="fold-estudio-trigger" data-fact={id}
+      data-source-line={first && projection.sources.get(first)?.line} aria-label={label} aria-expanded={open}
+      aria-keyshortcuts={first ? "D" : undefined}
+      draggable={!!first} onDragStart={event => {
+        const source = first && projection.sources.get(first);
+        if (!source) { event.preventDefault(); return; }
+        dragSource(event, source, excerpt(event.currentTarget), evidence.map(entry => entry.quote).join("\n"));
+      }} onKeyDown={event => {
+        if (!first || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+        if (!["d", "D", "ContextMenu"].includes(event.key) && !(event.key === "F10" && event.shiftKey)) return;
+        event.preventDefault(); event.stopPropagation();
+        sendSource(event.currentTarget, projection.sources.get(first)!, excerpt(event.currentTarget), evidence.map(entry => entry.quote).join("\n"));
+      }}
+      aria-description={supported}
+      title={`${evidence.map(entry => entry.quote).join("\n")} · Enter${first ? " · ⇧↵" : ""}`} onClick={() => {
+        setOpened(open ? null : id);
+        if (!open && first) seekSource(projection.sources.get(first)!.line);
+      }}>
+      <span className="fold-estudio-fact-text">{children}</span>{stars > 0 && <span className="fold-estudio-stars" aria-label={t(stars === 2 ? "Classic" : "High yield")}>{"★".repeat(stars)}</span>}
+      {supported && <span className="fold-estudio-supported" aria-hidden="true" title={supported}>✓</span>}
       {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
         className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
-      {check && <CheckBadge cell={check} />}
     </button>
-    {open && <EvidenceList evidence={evidence} show={show} shortcut>{check && <CheckSources cell={check} />}</EvidenceList>}
+    {open && <EvidenceList evidence={evidence} show={show} shortcut={first} />}
   </div>;
 }
 
-function Block({ heading, checkId, children }: { heading: ReactNode; checkId?: string; children: ReactNode }) {
-  return <section className="fold-estudio-block"><h3>{heading}</h3>{checkId && <HeaderCheck id={checkId} />}{children}</section>;
+function Block({ heading, children, className = "" }: { heading: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`fold-estudio-block ${className}`}><h3>{heading}</h3>{children}</section>;
 }
 
 function CasePlayer({ graph, run, update }: {
-  graph: EstudioCaseGraph; run: EstudioCaseResume; update(run: EstudioCaseResume | null): void;
+  graph: EstudioCaseGraph; run: EstudioCaseRun; update(run: EstudioCaseRun | null): void;
 }) {
   const { reveal } = useContext(Controls)!;
   const focus = useRef<HTMLHeadingElement>(null);
@@ -204,9 +217,9 @@ function CasePlayer({ graph, run, update }: {
       {choice.label && <p>{t("Your choice: {{choice}}", { choice: choice.label })}</p>}
       <p className="fold-estudio-case-outcome">{outcome.node.text}</p>
       <h5>{t("Source feedback")}</h5>
-      <EvidenceList evidence={outcome.node.evidence} show={(line, button) => reveal(line, button.getBoundingClientRect().top, run)} />
+      <EvidenceList evidence={outcome.node.evidence} show={(line, button) => reveal(line, button.getBoundingClientRect().top, undefined, run)} />
     </> : <>
-      <Fact id={`run-${run.flow}-${step.node.id}`} evidence={step.node.evidence} jump={(line, y) => reveal(line, y, run)}>{step.node.text}</Fact>
+      <Fact id={`run-${run.flow}-${step.node.id}`} evidence={step.node.evidence} run={run}>{step.node.text}</Fact>
       <div className="fold-estudio-case-choices" role="group" aria-label={t("Case choices")}>
         {step.branches.map(branch => <button key={branch.to} type="button" onClick={() => update({ ...run, choice: branch.to })}>
           {branch.label || t("Reveal next step")}
@@ -221,63 +234,110 @@ function CasePlayer({ graph, run, update }: {
   </section>;
 }
 
-function Flow({ flow, index, available, run, update }: {
-  flow: EstudioSheet["flujo"][number]; index: number; available: boolean; run: EstudioCaseResume | null;
-  update(run: EstudioCaseResume | null): void;
+function Flow({ flow, index, from = 0, to = flow.nodes.length, available, run, update }: {
+  flow: EstudioSheet["flujo"][number]; index: number; from?: number; to?: number;
+  available: boolean; run: EstudioCaseRun | null; update(run: EstudioCaseRun | null): void;
 }) {
   const { projection } = useContext(Controls)!;
-  const graph = useMemo(() => available ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
-    [available, flow, projection.sources]);
+  const graph = useMemo(() => available && from === 0 ? estudioCase(flow, entry => projection.sources.has(entry)) : null,
+    [available, flow, from, projection.sources]);
   const start = useRef<HTMLButtonElement>(null), wasPlaying = useRef(false);
+  const diagram = useRef<SVGSVGElement>(null), arrow = useId();
+  const { routes, outgoing } = useMemo(() => {
+    const positions = new Map(flow.nodes.map((node, at) => [node.id, at]));
+    const routes = flow.edges.map(edge => ({ from: positions.get(edge.from)!, to: positions.get(edge.to)!, label: edge.label }));
+    const outgoing = new Map<number, typeof routes>();
+    for (const route of routes) {
+      const list = outgoing.get(route.from);
+      if (list) list.push(route); else outgoing.set(route.from, [route]);
+    }
+    return { routes, outgoing };
+  }, [flow]);
+  const visibleRoutes = useMemo(() => routes.filter(edge => edge.from >= from && edge.from < to && edge.to >= from && edge.to < to), [routes, from, to]);
   const playing = !!graph && run?.flow === index && run.version === graph.version;
   useLayoutEffect(() => {
     if (wasPlaying.current && !playing && !run) start.current?.focus();
     wasPlaying.current = playing;
   }, [playing, run]);
+  useLayoutEffect(() => {
+    const svg = diagram.current;
+    if (!svg || !visibleRoutes.length) return;
+    const list = svg.previousElementSibling!;
+    const steps = [...list.querySelectorAll<HTMLElement>(".fold-estudio-step .fold-estudio-trigger")];
+    const links = svg.querySelectorAll<SVGPathElement>("path[data-edge]");
+    const draw = () => {
+      const bounds = svg.getBoundingClientRect();
+      const centres = steps.map(step => {
+        const { top, height } = step.getBoundingClientRect();
+        return top - bounds.top + height / 2;
+      });
+      visibleRoutes.forEach((edge, index) => {
+        const x = bounds.width * (0.4 + 0.11 * (index % 5));
+        const loop = edge.from === edge.to ? 4 : 0;
+        links[index].setAttribute("d", `M 0 ${centres[edge.from - from] - loop} H ${x} V ${centres[edge.to - from] + loop} H 1`);
+      });
+    };
+    draw();
+    const observer = new ResizeObserver(draw);
+    observer.observe(list);
+    for (const step of steps) observer.observe(step);
+    return () => observer.disconnect();
+  }, [visibleRoutes, from, playing]);
+  if (from > 0 && run?.flow === index) return null;
   const heading = `${t("Flow")} · ${flow.title}`;
-  if (playing) return <Block heading={heading} checkId={`flow-${index}-title`}><CasePlayer graph={graph} run={run} update={update} /></Block>;
+  if (playing) return <Block heading={heading}><CasePlayer graph={graph} run={run} update={update} /></Block>;
 
-  const nodes = new Map(flow.nodes.map((node, at) => [node.id, { ...node, at }]));
-  const outgoing = new Map<string, typeof flow.edges>();
-  for (const edge of flow.edges) {
-    const list = outgoing.get(edge.from);
-    if (list) list.push(edge); else outgoing.set(edge.from, [edge]);
-  }
-  return <Block heading={heading} checkId={`flow-${index}-title`}>
+  return <Block heading={heading}>
     {graph && <div className="fold-estudio-card-actions">
       <button ref={start} type="button" onClick={() => update({ flow: index, version: graph.version, at: graph.start })}>{t("Start case")}</button>
     </div>}
-    <ol className="fold-estudio-flow">
-      {flow.nodes.map((node, at) => <li key={node.id}>
-        <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node">{at + 1}</span>{node.text}</Fact>
-        {outgoing.get(node.id)?.map(edge => {
-          const to = nodes.get(edge.to)!;
-          return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${to.at}`} evidence={[...new Set([...node.evidence, ...to.evidence])]}
-            label={`${node.text} → ${to.text}${edge.label ? ` · ${edge.label}` : ""}`}>
-            <span className="fold-estudio-arrow"><svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true"><path d="M1 7h21m-6-5 6 5-6 5" /></svg>
-              {edge.label && <span>{edge.label}</span>}{to.at !== at + 1 && <span className="fold-estudio-node">{to.at + 1}</span>}</span>
-          </Fact>;
+    <div className="fold-estudio-diagram">
+      <ol className="fold-estudio-flow" start={from + 1}>
+        {flow.nodes.slice(from, to).map((node, offset) => {
+          const at = from + offset;
+          return <li key={node.id} data-estudio-row>
+            <div className="fold-estudio-step">
+              <Fact id={`flow-${index}-node-${node.id}`} evidence={node.evidence}><span className="fold-estudio-node" aria-hidden="true">{at + 1}</span>{node.text}</Fact>
+            </div>
+            {outgoing.get(at)?.map(edge => {
+              const target = flow.nodes[edge.to];
+              return <Fact key={edge.to} id={`flow-${index}-edge-${at}-${edge.to}`} evidence={[...new Set([...node.evidence, ...target.evidence])]}
+                label={`${node.text} → ${target.text}${edge.label ? ` · ${edge.label}` : ""}`}>
+                <span className="fold-estudio-arrow"><span className="fold-estudio-node" aria-hidden="true">→ {edge.to + 1}</span>{edge.label}</span>
+              </Fact>;
+            })}
+          </li>;
         })}
-      </li>)}
-    </ol>
+      </ol>
+      <svg ref={diagram} aria-hidden="true">
+        <defs><marker id={arrow} viewBox="0 0 5 6" markerWidth="5" markerHeight="6" refX="5" refY="3" orient="auto">
+          <path d="M0 0L5 3L0 6Z" fill="currentColor" />
+        </marker></defs>
+        {visibleRoutes.map(({ from, to }) => <path key={`${from}-${to}`} data-edge={`${from}-${to}`} markerEnd={`url(#${arrow})`} />)}
+      </svg>
+    </div>
   </Block>;
 }
 
 const blockTitle = { mechanism: "Mechanism", dx: "Diagnosis", tx: "Treatment", monitoring: "Monitoring", pitfall: "Pitfalls", prognosis: "Prognosis" } as const;
 
-export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, openPalace }: {
+export function FoldEstudio({ title, study, projection, saved, note, vault, canWrite, reason, openFull, reveal, personal, resumeCase, source, openPalace, seekSource, dragSource, sendSource }: {
   title: string; study: EstudioState; projection: Projection; saved: boolean; note: string; vault: string | null; canWrite: boolean;
-  openFull(mark?: FoldMark): void; reveal: EvidenceControls["reveal"]; resumeCase?: EstudioCaseResume;
+  openFull(mark?: FoldMark): void; reveal(line: number, y: number, resume: EstudioCaseResume): void; resumeCase?: EstudioCaseResume;
+  source?: { line: number };
   openPalace?(sheet: StudySnapshot, trigger: HTMLButtonElement): void;
   reason: string;
   // Tu pliegue: this reader's ⚡ weak spots and doubts, from local stores; the sheet never sees them.
   personal: Personal;
+  seekSource: EvidenceControls["seekSource"]; dragSource: EvidenceControls["dragSource"]; sendSource: EvidenceControls["sendSource"];
 }) {
   const [wide, setWide] = useState(false), [opened, setOpened] = useState<string | null>(null);
-  const [caseRun, setCaseRun] = useState(resumeCase ?? null);
+  const [caseRun, setCaseRun] = useState(resumeCase?.run ?? null);
   const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set());
-  const accepting = useRef(false);
+  const accepting = useRef(false), acceptedFrom = useRef<Element | null>(null);
   const [saving, setSaving] = useState(false), [cardError, setCardError] = useState("");
+  const [undoCards, setUndoCards] = useState<typeof pending>([]);
+  const undoButton = useRef<HTMLButtonElement>(null);
   const [exam, setExam] = useState<"cells" | "cases" | null>(null), [examIndex, setExamIndex] = useState(0), [markedOnly, setMarkedOnly] = useState(false);
   const [rescueId, setRescueId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(() => new Set());
@@ -288,9 +348,34 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   const pane = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { pane.current?.focus({ preventScroll: true }); }, []);
   const { state, busy, error } = study, record = state?.fold, sheet = record?.estudio;
+  const screens = useEstudioDensity(pane, sheet ?? undefined, wide);
+  const checked = sheet?.checks.lines ?? 0, total = checked + (sheet?.checks.dropped.length ?? 0);
+  // Back from the editor: the pane at the same y and the cell that jumped focused (a playing case focuses its own step).
+  const resume = useRef(resumeCase);
+  useLayoutEffect(() => {
+    const back = resume.current, root = pane.current;
+    if (!back || !root) return;
+    const trigger = back.fact === undefined ? undefined
+      : [...root.querySelectorAll<HTMLElement>(".fold-estudio-trigger")].find(element => element.dataset.fact === back.fact);
+    if (!trigger && !sheet) return;
+    resume.current = undefined;
+    root.scrollTop = back.scrollTop;
+    if (!back.run) (trigger ?? root).focus({ preventScroll: true });
+  });
+  const linked = useRef<typeof source>(undefined);
+  useLayoutEffect(() => {
+    if (!source || source === linked.current || !sheet || !pane.current) return;
+    linked.current = source;
+    const trigger = pane.current.querySelector<HTMLButtonElement>(`[data-source-line="${source.line}"]`);
+    if (!trigger) return;
+    trigger.scrollIntoView({ block: "nearest" });
+    trigger.focus({ preventScroll: true });
+  }, [source, sheet]);
+  const back: EvidenceControls["reveal"] = (line, y, fact, run) => reveal(line, y, { scrollTop: pane.current?.scrollTop ?? 0, fact, run });
   const check = study.verification;
   const checks = useMemo(() => check?.cells && new Map(check.cells.map(cell => [cell.id, cell])), [check?.cells]);
   const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
+  const claims = useMemo(() => sheet ? sheetNumberClaims(sheet) : new Map(), [sheet]);
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
   const stale = !!state?.stale || !saved;
   const ready = saved && state?.route.ready;
@@ -306,23 +391,26 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   // A quiz miss offers itself as a card, through the same Accept as the sheet's cards.
   const proposals = useMemo(() => new Map(personal.spots.flatMap(spot => {
     const draft = spot.kind === "exam" ? estudioCard({ q: spot.cue, a: spot.answer, evidence: spot.evidence }, entry => projection.sources.get(entry)) : null;
-    return draft && !personal.carded.has(draft.magnet) ? [[spot.id, draft] as const] : [];
-  })), [personal.spots, personal.carded, projection]);
+    return draft ? [[spot.id, draft] as const] : [];
+  })), [personal.spots, projection]);
 
   async function accept(cards: typeof pending) {
     if (!api || !canAccept || accepting.current) return;
+    acceptedFrom.current = document.activeElement?.closest(".fold-estudio-card, .fold-estudio-cards") ?? null;
     accepting.current = true; setSaving(true); setCardError("");
-    const added: string[] = [];
+    const added: string[] = [], reversible: typeof pending = [];
     try {
       for (const draft of cards) {
-        const result = await api({ action: "srs-card", note, expectedVault: vault, ...draft });
+        const result = await api({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
         if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
         added.push(draft.magnet);
+        if (result.value?.created || result.value?.resumed) reversible.push(draft);
       }
     } catch (failure) {
       setCardError(failure instanceof Error ? failure.message : t("Could not accept the card."));
     } finally {
       if (added.length) {
+        if (reversible.length) setUndoCards(reversible);
         setAccepted(current => {
           const next = new Set(current);
           for (const magnet of added) next.add(magnet);
@@ -334,29 +422,136 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     }
   }
 
+  async function undoAccept() {
+    if (!api || !canAccept || accepting.current) return;
+    accepting.current = true; setSaving(true); setCardError("");
+    const removed = new Set<string>();
+    try {
+      for (const draft of undoCards) {
+        const result = await api({ action: "srs-card", note, expectedVault: vault, magnet: draft.magnet, suspended: true });
+        if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
+        removed.add(draft.magnet);
+      }
+    } catch (failure) {
+      setCardError(failure instanceof Error ? failure.message : t("Could not accept the card."));
+    } finally {
+      if (removed.size) {
+        setAccepted(current => new Set([...current].filter(magnet => !removed.has(magnet))));
+        setUndoCards(current => current.filter(draft => !removed.has(draft.magnet)));
+        window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+      }
+      accepting.current = false; setSaving(false);
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) (undoButton.current ?? pane.current)?.focus({ preventScroll: true });
+      });
+    }
+  }
+  // Accept turns into Accepted (or comes back enabled after a failure): focus stays there, not on the page body.
+  useLayoutEffect(() => {
+    const card = acceptedFrom.current;
+    if (saving) return;
+    acceptedFrom.current = null;
+    if (!document.activeElement || document.activeElement === document.body) {
+      if (card?.isConnected) {
+        const target = card.matches(".fold-estudio-card") ? card.lastElementChild : card.querySelector("h3");
+        (target as HTMLElement | null)?.focus();
+      } else undoButton.current?.focus();
+    }
+  }, [saving]);
+
   function startExam(mode: "cells" | "cases") {
     setExamIndex(0); setMarkedOnly(false); setRevealed(new Set()); setGrades(new Map()); setExam(mode);
   }
+  const blocks: Array<(start?: number, end?: number) => ReactNode> = [];
+  function rows<T>(items: readonly T[], render: (items: Array<{ item: T; at: number }>, first: boolean) => ReactNode) {
+    if (items.length) blocks.push((start = 0, end = items.length) => render(items.slice(start, end).map((item, index) => ({ item, at: start + index })), start === 0));
+  }
+  if (sheet) {
+    rows(sheet.caso, entries => <Block heading={t("Typical case")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
+      <Fact id={`case-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
+    </li>)}</ul></Block>);
+    sheet.flujo.forEach((flow, index) => blocks.push((from, to) => <Flow flow={flow} index={index} from={from} to={to} available={!stale && !busy} run={caseRun}
+      update={run => { setOpened(null); setCaseRun(run); }} />));
+    rows(sheet.nunca, entries => <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`never-${at}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong>{item.why && <> · {item.why}</>}</Fact>
+      </li>)}</ul></Block></div>);
+    sheet.bloques.forEach((block, index) => rows(block.bullets, entries => <Block heading={t(blockTitle[block.kind])}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
+      </li>)}</ul></Block>));
+    sheet.vs.forEach((table, index) => rows(table.rows, entries => <Block heading={t("{{title}} (vs)", { title: table.title })}>
+      <div className="fold-estudio-table"><table aria-label={table.title}>
+        <thead><tr><th scope="col">{t("Name")}</th>
+          {table.columns.map((column, at) => <th key={at} scope="col">{column}</th>)}</tr></thead>
+        <tbody>{entries.map(({ item: row, at }) => <tr key={at} data-estudio-row>
+          <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
+          {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
+        </tr>)}</tbody>
+      </table></div>
+    </Block>));
+    rows(sheet.numeros, entries => <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
+      <thead><tr><th scope="col">{t("Label")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
+      <tbody>{entries.map(({ item, at }) => {
+        const value = [item.value, item.unit].filter(Boolean).join(" ");
+        return <tr key={at} data-estudio-row><th scope="row"><Fact id={`number-${at}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
+          <td className="fold-estudio-value"><Fact id={`number-${at}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
+          <td><Fact id={`number-${at}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
+      })}</tbody>
+    </table></div></Block>);
+    sheet.mnemonics.forEach((item, index) => rows(item.items, entries => <Block heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`}><ul>
+      {entries.map(({ item: part, at }) => <li key={at} data-estudio-row>
+        <Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact>
+      </li>)}</ul></Block>));
+    rows(sheet.buzzwords, entries => <Block heading={t("Buzzwords")}><ul>{entries.map(({ item, at }) => <li key={at} data-estudio-row>
+      <Fact id={`buzz-${at}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
+    </li>)}</ul></Block>);
+    rows([...sheet.gaps, ...sheet.checks.dropped], entries => <Block heading={t("Source gaps")}><ul>
+      {entries.map(({ item, at }) => <li key={at} data-estudio-row>
+        {at < sheet.gaps.length ? <Fact id={`gap-${at}`} evidence={item.evidence}>{sheet.gaps[at].text}</Fact>
+          : <Fact id={`dropped-${at - sheet.gaps.length}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact>}
+      </li>)}</ul></Block>);
+    rows(sheet.cards, (entries, first) => <section className="fold-estudio-block fold-estudio-cards">
+      <h3 tabIndex={-1}>{t("Study cards")} ({sheet.cards.length})</h3>
+      {first && <div className="fold-estudio-card-actions">
+        {pending.length > 0 && <button type="button" disabled={!canAccept || saving} onClick={() => void accept(pending)}>
+          {t("Accept all {{count}}", { count: pending.length })}</button>}
+      </div>}
+      <ul>{entries.map(({ item: card, at }) => {
+        const draft = drafts[at], added = draft && (accepted.has(draft.magnet) || personal.carded.has(draft.magnet));
+        return <li key={at} className="fold-estudio-card" data-estudio-row>
+          <Fact id={`card-${at}`} evidence={card.evidence}><strong>{card.q}</strong> → {card.a}</Fact>
+          {added ? <small tabIndex={-1}>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving || !draft}
+            aria-label={t("Accept card: {{question}}", { question: card.q })}
+            onClick={() => { if (draft) void accept([draft]); }}>{t("Accept")}</button>}
+        </li>;
+      })}</ul>
+    </section>);
+  }
+  const pages = screens ?? [blocks.map((_, block) => ({ block, start: undefined, end: undefined }))];
   return <div ref={pane} className="fold-estudio-pane" tabIndex={-1} role="region" aria-label={t("Estudio")} data-wide={wide || undefined}>
     <article className="fold-estudio-page">
-      <Controls.Provider value={{ projection, opened, setOpened, reveal, weak, checks }}>
+      <Controls.Provider value={{ projection, opened, setOpened, reveal: back, weak, checks, seekSource, dragSource, sendSource }}>
+        {record && <div className="fold-estudio-badge">{sheet && total
+          ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓", checked, total })
+          : t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}</div>}
         <header className="fold-estudio-head">
           <h2>{title}</h2>
           <div className="fold-estudio-tools">
-            {record && <span className="fold-estudio-badge">{t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}
-              {sheet && <> · {sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓"} {sheet.checks.lines}</>}</span>}
             {sheet?.checks.lines ? <button ref={verifyButton} type="button" disabled={stale || busy || !state?.sheetRevision || !!state.verificationUnavailable}
               aria-disabled={check?.busy || undefined} onClick={() => void study.verify()}>{t("Verify this sheet")}</button> : null}
             {items.length > 0 && <button ref={examButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cells")}>{t("Quiz cells")}</button>}
             {cases.length > 0 && <button ref={casesButton} type="button" aria-haspopup="dialog" onClick={() => startExam("cases")}>{t("Practice cases")}</button>}
-            {openPalace && note && <button type="button" aria-haspopup="dialog" disabled={busy || stale || !sheet?.checks.lines}
-              onClick={event => {
-                if (!record || !sheet) return;
-                const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
-                  { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
-                openPalace({ file: note, text }, event.currentTarget);
-              }}>{t("Add to memory palace")}</button>}
-            <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
+            <div className="fold-estudio-layout-tools">
+              {openPalace && note && <button type="button" aria-haspopup="dialog" aria-label={t("Add to memory palace")} title={`${t("Add to memory palace")} · Enter`} disabled={busy || stale || !sheet?.checks.lines}
+                onClick={event => {
+                  if (!record || !sheet) return;
+                  const text = estudioMarkdown(title, { estudio: sheet, meta: record.meta }, false,
+                    { canvasLabel: key => key === "Never" ? t("Never", { context: "estudio" }) : t(key) });
+                  openPalace({ file: note, text }, event.currentTarget);
+                }}>{t("Memory palace")}</button>}
+              <button type="button" aria-pressed={wide} onClick={() => setWide(!wide)}>{t("Wide")}</button>
+            </div>
           </div>
           {sheet?.oneLiner && <div className="fold-estudio-lead"><Fact id="lead" evidence={sheet.oneLiner.evidence} stars={sheet.oneLiner.stars}>{sheet.oneLiner.text}</Fact></div>}
         </header>
@@ -368,8 +563,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           {!saved ? <small>{t("Save the note to write a study sheet")}</small> : state && !state.route.ready && <small>{reason}</small>}
           {error && <span role="alert">{error}</span>}
           {!busy && !error && !sheet?.checks.lines && <small>{t("No study facts yet")}</small>}
-          {sheet?.checks.lines && state?.verificationUnavailable && <small>{state.verificationUnavailable}</small>}
-          {sheet?.checks.lines && !state?.verificationUnavailable && state?.route.egress.destination && <small>
+          {!!sheet?.checks.lines && state?.verificationUnavailable && <small>{state.verificationUnavailable}</small>}
+          {!!sheet?.checks.lines && !state?.verificationUnavailable && state?.route.egress.destination && <small>
             {t("Sends numeric cells and their context to {{destination}}.", { destination: state.route.egress.destination })}
           </small>}
           {check?.busy && <>
@@ -377,15 +572,15 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             <button type="button" onClick={() => { study.cancelVerification(); verifyButton.current?.focus(); }}>{t("Cancel check")}</button>
           </>}
           {check?.error && <span role="alert">{check.error}</span>}
-          {!check?.busy && check?.cells && <span role="status">{check.cells.length
-            ? t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported, unverified: check.cells.length - supported })
-            : t("No numeric claims to check")}</span>}
           {projection.missing.length > 0 && <button type="button" onClick={() => openFull(projection.missing.find(mark => mark.line !== null))}>
             {t("Out of fold · {{n}}", { n: projection.missing.length })}</button>}
+          {accepted.size > 0 && <small role="status">{t("Added to FSRS review · {{count}}", { count: accepted.size })}</small>}
+          {undoCards.length > 0 && <button ref={undoButton} type="button" disabled={!canAccept || saving} onClick={() => void undoAccept()}>{t("Undo")}</button>}
+          {cardError && <small role="alert">{cardError}</small>}
         </div>
         {personal.spots.length > 0 && <Block heading={<><Bolt />{t("Weak spots")}</>}><ul className="fold-estudio-weak-list">
           {personal.spots.map(spot => {
-            const draft = proposals.get(spot.id), added = draft && accepted.has(draft.magnet);
+            const draft = proposals.get(spot.id), added = draft && (accepted.has(draft.magnet) || personal.carded.has(draft.magnet));
             return <li key={spot.id} className="fold-estudio-card">
               <Fact id={spot.id} evidence={spot.evidence}><strong>{spot.cue}</strong> → {spot.answer}</Fact>
               {/* Why it is ⚡, said plainly: review lapses or quiz misses, counted on this machine. */}
@@ -393,7 +588,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
                 : t("Missed {{count}} times in the quiz", { count: spot.misses })}</small>
               {personal.leeches.has(spot.id) && <button type="button" disabled={!canAccept || saving}
                 onClick={() => setRescueId(spot.id.slice("card:".length))}>{t("Rescue card")}</button>}
-              {draft && (added ? <small>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving}
+              {draft && (added ? <small tabIndex={-1}>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving}
                 aria-label={t("Accept card: {{question}}", { question: spot.cue })} onClick={() => void accept([draft])}>{t("Accept")}</button>)}
             </li>;
           })}
@@ -406,69 +601,19 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
             {doubt.text && <p className="fold-estudio-duda-own"><span>{t("Your words")}:</span> {doubt.text}</p>}
           </li>)}
         </ul></Block>}
-        {sheet && <>
-          <div className="fold-estudio-grid">
-            <div className="fold-estudio-column">
-              {sheet.caso.length > 0 && <Block heading={t("Typical case")}><ul>{sheet.caso.map((item, index) => <li key={index}>
-                <Fact id={`case-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.entity}:</strong> {item.text}</Fact>
-              </li>)}</ul></Block>}
-              {sheet.flujo.map((flow, index) => <Flow key={index} flow={flow} index={index} available={!stale && !busy} run={caseRun}
-                update={run => { setOpened(null); setCaseRun(run); }} />)}
-              {sheet.nunca.length > 0 && <div className="fold-estudio-warning"><Block heading={`⚠ ${t("Never", { context: "estudio" })}`}><ul>{sheet.nunca.map((item, index) => <li key={index}>
-                <Fact id={`never-${index}`} evidence={item.evidence} stars={item.stars}><strong>{item.text}</strong> · {item.why}</Fact>
-              </li>)}</ul></Block></div>}
-              {sheet.bloques.map((block, index) => <Block key={index} heading={t(blockTitle[block.kind])}><ul>{block.bullets.map((item, at) => <li key={at}>
-                <Fact id={`block-${index}-${at}`} evidence={item.evidence} stars={item.stars}>{item.text}</Fact>
-              </li>)}</ul></Block>)}
-            </div>
-            <div className="fold-estudio-column">
-              {sheet.vs.map((table, index) => <Block key={index} heading={t("{{title}} (vs)", { title: table.title })}><div className="fold-estudio-table"><table aria-label={table.title}>
-                <thead><tr><th scope="col">{table.title}<HeaderCheck id={`vs-${index}-title`} /></th>
-                  {table.columns.map((column, at) => <th key={at} scope="col">{column}<HeaderCheck id={`vs-${index}-column-${at}`} /></th>)}</tr></thead>
-                <tbody>{table.rows.map((row, at) => <tr key={at}>
-                  <th scope="row"><Fact id={`vs-${index}-${at}-label`} evidence={row.cells.flatMap(cell => cell.evidence)} quote={row.label} stars={row.stars}>{row.label}</Fact></th>
-                  {row.cells.map((cell, col) => <td key={col}><Fact id={`vs-${index}-${at}-${col}`} evidence={cell.evidence} quote={cell.text}>{cell.text}</Fact></td>)}
-                </tr>)}</tbody>
-              </table></div></Block>)}
-              {sheet.numeros.length > 0 && <Block heading={t("Numbers")}><div className="fold-estudio-table"><table aria-label={t("Numbers")}>
-                <thead><tr><th scope="col">{t("Numbers")}</th><th scope="col">{t("Value")}</th><th scope="col">{t("Consequence")}</th></tr></thead>
-                <tbody>{sheet.numeros.map((item, index) => {
-                  const value = [item.value, item.unit].filter(Boolean).join(" ");
-                  return <tr key={index}><th scope="row"><Fact id={`number-${index}-label`} evidence={item.evidence} stars={item.stars}>{item.label}</Fact></th>
-                    <td><Fact id={`number-${index}-value`} evidence={item.evidence}>{item.decisive ? <mark>{value}</mark> : value}</Fact></td>
-                    <td><Fact id={`number-${index}-effect`} evidence={item.evidence}>{item.consequence}</Fact></td></tr>;
-                })}</tbody>
-              </table></div></Block>}
-              {sheet.mnemonics.map((item, index) => <Block key={index} heading={`${t("Mnemonic")} · ${item.label}: ${item.word}`} checkId={`mnemonic-${index}-title`}><ul>
-                {item.items.map((part, at) => <li key={at}><Fact id={`mnemonic-${index}-${at}`} evidence={part.evidence}><strong>{part.letter}</strong> → {part.text}</Fact></li>)}
-              </ul></Block>)}
-            </div>
-          </div>
-          {sheet.buzzwords.length > 0 && <Block heading={t("Buzzwords")}><ul>{sheet.buzzwords.map((item, index) => <li key={index}>
-            <Fact id={`buzz-${index}`} evidence={item.evidence}><strong>{item.term}</strong> → {item.concept}</Fact>
-          </li>)}</ul></Block>}
-          {(sheet.gaps.length > 0 || sheet.checks.dropped.length > 0) && <Block heading={t("Source gaps")}><ul>
-            {sheet.gaps.map((item, index) => <li key={`gap-${index}`}><Fact id={`gap-${index}`} evidence={item.evidence}>{item.text}</Fact></li>)}
-            {sheet.checks.dropped.map((item, index) => <li key={`dropped-${index}`}><Fact id={`dropped-${index}`} evidence={item.evidence}>{t("Not shown by checks")}</Fact></li>)}
-          </ul></Block>}
-          {sheet.cards.length > 0 && <Block heading={`${t("Study cards")} (${sheet.cards.length})`}>
-            <div className="fold-estudio-card-actions">
-              <button type="button" disabled={!canAccept || saving || !pending.length} onClick={() => void accept(pending)}>
-                {t("Accept all {{count}}", { count: pending.length })}</button>
-              {accepted.size > 0 && <small role="status">{t("Added to FSRS review · {{count}}", { count: accepted.size })}</small>}
-              {cardError && <small role="alert">{cardError}</small>}
-            </div>
-            <ul>{sheet.cards.map((card, index) => {
-              const draft = drafts[index], added = draft && accepted.has(draft.magnet);
-              return <li key={index} className="fold-estudio-card">
-                <Fact id={`card-${index}`} evidence={card.evidence}><strong>{card.q}</strong> → {card.a}</Fact>
-                {added ? <small>{t("Accepted")}</small> : <button type="button" disabled={!canAccept || saving || !draft}
-                  aria-label={t("Accept card: {{question}}", { question: card.q })}
-                  onClick={() => { if (draft) void accept([draft]); }}>{t("Accept")}</button>}
-              </li>;
-            })}</ul>
-          </Block>}
-        </>}
+        {sheet && pages.map((parts, index) => <div key={index} className="fold-estudio-grid" data-estudio-screen={screens && index + 1}>
+          {parts.map(({ block, start, end }) => <Fragment key={`${block}:${start ?? 0}`}>{blocks[block](start, end)}</Fragment>)}
+        </div>)}
+        {check?.cells && <details className="fold-estudio-verify">
+          <summary>{t("Verification details")} · {check.cells.length
+            ? t("AI source check: {{supported}} supported · {{unverified}} unverified", { supported, unverified: check.cells.length - supported })
+            : t("No numeric claims to check")}</summary>
+          <ul>{check.cells.map(cell => <li key={cell.id}>
+            <span>{claims.get(cell.id)?.text ?? cell.id}</span>{" · "}
+            <strong data-supported={cell.supported}>{t(cell.supported ? "AI reports support" : "Unverified")}</strong>
+          </li>)}</ul>
+        </details>}
+        {check?.cells && <PublishedSources cells={check.cells} />}
       </Controls.Provider>
     </article>
     {rescueId && <LeechRescue id={rescueId} close={() => setRescueId(null)} />}

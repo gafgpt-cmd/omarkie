@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 
@@ -80,7 +81,7 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
 
   return <section className="glass-timeline" data-glass-timeline={mark.id} data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${mark.w}px` }}
-    tabIndex={0} aria-label={`Timeline, ${mark.title}`}
+    tabIndex={0} aria-label={t("Timeline, {{title}}", { title: mark.title })}
     onPointerDown={onSelect}
     onFocus={onSelect}
     onKeyDown={event => {
@@ -101,13 +102,13 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
       <span className="glass-timeline-kind" aria-hidden="true" data-media={mark.media} />
       <strong>{mark.title}</strong>
       <span className="glass-timeline-clock" data-glass-player-clock>{formatTime(time)} / {formatTime(total)}</span>
-      <button type="button" className="glass-timeline-close" aria-label="Delete timeline" title="Delete timeline" onClick={onDelete}>×</button>
+      <button type="button" className="glass-timeline-close" aria-label={t("Delete timeline")} title={t("Delete timeline")} onClick={onDelete}>×</button>
     </header>
     {mark.media === "audio" && <audio ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls data-glass-player={mark.id} />}
     {mark.media === "video" && <video ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls
       className="glass-timeline-video" data-glass-player={mark.id} />}
-    {error && <p className="glass-timeline-error" role="alert">{error}</p>}
-    <div className="glass-timeline-track" role="group" aria-label="Timestamp magnets" dir="ltr"
+    {error && <p className="glass-timeline-error" role="alert">{t(error)}</p>}
+    <div className="glass-timeline-track" role="group" aria-label={t("Timestamp magnets")} dir="ltr"
       onPointerDown={event => {
         if (event.target !== event.currentTarget) return;
         const rect = event.currentTarget.getBoundingClientRect();
@@ -126,11 +127,11 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
       </button>)}
     </div>
     <div className="glass-timeline-actions">
-      <button type="button" data-glass-pin-here aria-label={`Pin the current time, ${formatTime(time)}`}
-        onClick={() => onPin(time, cues[active]?.text.slice(0, 500) || `Pinned at ${formatTime(time)}`)}>Pin here</button>
-      <span className="glass-timeline-hint">Space play · ←/→ 5 s</span>
+      <button type="button" data-glass-pin-here aria-label={t("Pin the current time, {{time}}", { time: formatTime(time) })}
+        onClick={() => onPin(time, cues[active]?.text.slice(0, 500) || t("Pinned at {{time}}", { time: formatTime(time) }))}>{t("Pin here")}</button>
+      <span className="glass-timeline-hint">{t("Space play · ←/→ 5 s")}</span>
     </div>
-    {cues.length > 0 && <ol className="glass-timeline-transcript" ref={cueList} aria-label="Transcript">
+    {cues.length > 0 && <ol className="glass-timeline-transcript" ref={cueList} aria-label={t("Transcript")}>
       {cues.map((cue, index) => <li key={index}>
         <button type="button" data-glass-cue={index} data-active={index === active || undefined}
           aria-current={index === active ? "true" : undefined}

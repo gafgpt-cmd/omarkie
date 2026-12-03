@@ -21,10 +21,11 @@ delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
 try {
   const page = await app.firstWindow(), requests = [], errors = [];
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   page.on("request", request => requests.push(request.url()));
   page.on("pageerror", error => errors.push(error.message));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  const rail = page.getByRole("complementary", { name: "Layers", exact: true })
+  const rail = page.getByRole("region", { name: "Layers", exact: true })
     .or(page.getByRole("group", { name: "Layers", exact: true }));
   const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
   const study = page.getByRole("complementary", { name: "Test me", exact: true });
@@ -36,6 +37,8 @@ try {
     await expect(rail).toBeVisible();
   }
   async function openCards() {
+    const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+    if (await compact.isVisible()) await compact.click();
     await rail.getByRole("button", { name: "Study cards", exact: true }).click();
     await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
   }
@@ -100,11 +103,18 @@ try {
   assert.equal(await page.evaluate(() => getSelection().toString()), "");
   const veil = () => page.evaluate(() => getComputedStyle(document.querySelector(".writing-area > .document-editor:not([hidden])")).filter);
   await expect.poll(veil).toMatch(/blur/);
+  await page.keyboard.press("4");
+  await expect(reveal).toBeFocused();
+  await expect(study).toContainText("Rated: 0 ·");
+  const firstGrade = study.getByRole("button", { name: "1 · Again", exact: true });
   await page.keyboard.press("Enter");
   await expect(study).toContainText(saved[0].back);
   await expect.poll(veil).toBe("none");
-  // One queue: Test me grades the deck in FSRS, the queue Repaso and the cockpit count.
-  await study.getByRole("button", { name: "1 · Again", exact: true }).click();
+  // One queue: Test me grades the deck in FSRS, the queue Repaso and the cockpit count. Keys 1-4 grade; 0 and 5 do nothing.
+  await expect(firstGrade).toBeFocused();
+  for (const key of ["0", "5"]) await page.keyboard.press(key);
+  await expect(study).toContainText("Rated: 0 ·");
+  await page.keyboard.press("1");
   await expect(study).toContainText(/Rated: 1 · Remaining: 5 · Next: \d+ min/);
   for (let n = 0; n < saved.length - 1; n++) {
     await reveal.click();

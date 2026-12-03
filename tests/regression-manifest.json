@@ -1,0 +1,4632 @@
+{
+  "version": 1,
+  "fixes": {
+    "dd6c58d": {
+      "commit": "dd6c58de81c82faef1327e5afcadb1c1c2efc883",
+      "parent": "c0fc1562c934650bed3770e4e9f0127765ce9ce2"
+    },
+    "764f73d": {
+      "commit": "764f73d53045c447bd607729d6274170a57f73c1",
+      "parent": "dd6c58de81c82faef1327e5afcadb1c1c2efc883"
+    },
+    "4f04940": {
+      "commit": "4f04940741f15448502d0644166a18bdcedd96b9",
+      "parent": "764f73d53045c447bd607729d6274170a57f73c1"
+    },
+    "32e0b18": {
+      "commit": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
+      "parent": "4f04940741f15448502d0644166a18bdcedd96b9"
+    },
+    "d0ae21f": {
+      "commit": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
+      "parent": "32e0b18696d7a13b07886abf21ce645d4c1248d5"
+    },
+    "562f30c": {
+      "commit": "562f30c78057ed090aac5a5dc094d29e12105d8c",
+      "parent": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2"
+    },
+    "current-ui": {
+      "commit": null,
+      "parent": "562f30c78057ed090aac5a5dc094d29e12105d8c"
+    }
+  },
+  "cases": [
+    {
+      "id": "chaos-drives-loop-cleanup-1",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/chaos-drives-loop-cleanup.test.mjs",
+      "name": "a stick whose mount is refused gives its loop device back",
+      "build": "locales"
+    },
+    {
+      "id": "chaos-journal-lines-1",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/chaos-journal-lines.test.mjs",
+      "name": "journalLines returns the stored lines of one note's journal, not pending reads",
+      "build": "locales"
+    },
+    {
+      "id": "chaos-runner-timeout-1",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/chaos-runner-timeout.test.mjs",
+      "name": "a row that never settles and holds nothing open fails the run instead of ending it silently",
+      "build": "locales"
+    },
+    {
+      "id": "chaos-runner-timeout-2",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/chaos-runner-timeout.test.mjs",
+      "name": "a row that outlives its budget with work still running does not keep the runner alive",
+      "build": "locales"
+    },
+    {
+      "id": "desktop-isolated-environment-1",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/desktop-isolated-environment.test.mjs",
+      "name": "an isolated desktop launch keeps every XDG base directory inside its own data directory",
+      "build": "locales"
+    },
+    {
+      "id": "verify-step-output-1",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/verify-step-output.test.mjs",
+      "name": "a multibyte character that reaches the pipe in two pieces is relayed and noted intact",
+      "build": "locales"
+    },
+    {
+      "id": "verify-step-output-2",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/verify-step-output.test.mjs",
+      "name": "an error line on stderr is noted even while stdout holds an unfinished line",
+      "build": "locales"
+    },
+    {
+      "id": "verify-step-output-3",
+      "fix": "dd6c58d",
+      "runner": "node",
+      "file": "tests/verify-step-output.test.mjs",
+      "name": "a step whose last line has no newline still gets its first error noted",
+      "build": "locales"
+    },
+    {
+      "id": "bubble-image-names-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/bubble-image-names.test.mjs",
+      "name": "a picture is named by its whole file name when the path holds parentheses or spaces",
+      "build": "locales"
+    },
+    {
+      "id": "bubble-image-names-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/bubble-image-names.test.mjs",
+      "name": "an embed is named by its file, never by its size or alias",
+      "build": "locales"
+    },
+    {
+      "id": "calc-input-key-mcg-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/calc-input-key-mcg.test.mjs",
+      "name": "an input whose key spells mcg is still the card's own input",
+      "build": "locales"
+    },
+    {
+      "id": "calc-input-key-mcg-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/calc-input-key-mcg.test.mjs",
+      "name": "a key that is exactly mcg, or only contains it, evaluates like any other name",
+      "build": "locales"
+    },
+    {
+      "id": "canvas-subpath-nesting-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/canvas-subpath-nesting.test.mjs",
+      "name": "#Parent#Child only resolves a child that sits inside the parent's section",
+      "build": "locales"
+    },
+    {
+      "id": "canvas-subpath-nesting-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/canvas-subpath-nesting.test.mjs",
+      "name": "a child with a common name is taken from its own parent",
+      "build": "locales"
+    },
+    {
+      "id": "element-image-destination-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-image-destination.test.mjs",
+      "name": "an image element covers its whole source when the path or title holds a parenthesis",
+      "build": "locales"
+    },
+    {
+      "id": "element-image-destination-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-image-destination.test.mjs",
+      "name": "swapping such an image leaves nothing of the old one behind",
+      "build": "locales"
+    },
+    {
+      "id": "element-image-destination-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-image-destination.test.mjs",
+      "name": "images inside a sentence keep exact ranges, parentheses or not",
+      "build": "locales"
+    },
+    {
+      "id": "element-table-in-container-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-table-in-container.test.mjs",
+      "name": "a table inside a quote, a callout or a list has exactly the cells the page shows",
+      "build": "locales"
+    },
+    {
+      "id": "element-table-ragged-rows-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-table-ragged-rows.test.mjs",
+      "name": "a row shorter than the header still lines up with the page, and so does every row after it",
+      "build": "locales"
+    },
+    {
+      "id": "element-table-ragged-rows-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-table-ragged-rows.test.mjs",
+      "name": "a row longer than the header keeps only the cells the page shows",
+      "build": "locales"
+    },
+    {
+      "id": "element-table-ragged-rows-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-table-ragged-rows.test.mjs",
+      "name": "rewriting the cell under the pointer changes that cell, whatever rows came before",
+      "build": "locales"
+    },
+    {
+      "id": "element-table-ragged-rows-4",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/element-table-ragged-rows.test.mjs",
+      "name": "filling the padded cell of a short row gives that row its second cell",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "a property left empty takes a value and the frontmatter stays a YAML map",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "line endings, trailing spaces and a comment after the empty property survive",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "an empty value in a flow map or behind a tag is filled the same way",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-4",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "a note whose type was left empty is made ready, not broken",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "adding a property reuses a flow map's trailing comma without changing comments or nested values",
+      "build": "locales"
+    },
+    {
+      "id": "frontmatter-empty-property-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/frontmatter-empty-property.test.mjs",
+      "name": "property insertion uses the frontmatter's EOL, not a different EOL in the body",
+      "build": "locales"
+    },
+    {
+      "id": "glass-arrow-label-escape-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-arrow-label-escape.test.mjs",
+      "name": "Escape in the arrow label discards the edit instead of saving it",
+      "build": "locales"
+    },
+    {
+      "id": "glass-boards-reopen-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-boards-reopen.test.mjs",
+      "name": "a board made earlier is offered again when its note is reopened",
+      "build": "locales"
+    },
+    {
+      "id": "glass-bring-one-note-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-bring-one-note.test.mjs",
+      "name": "bring with a note brings that note's glass and leaves the other offer standing",
+      "build": "locales"
+    },
+    {
+      "id": "glass-bubble-thread-keeps-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-bubble-thread-keeps.test.mjs",
+      "name": "a full comment thread stays on the page when one more comment is added",
+      "build": "locales"
+    },
+    {
+      "id": "glass-bubble-thread-keeps-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-bubble-thread-keeps.test.mjs",
+      "name": "a star given while the agent is answering is kept when the answer arrives",
+      "build": "locales"
+    },
+    {
+      "id": "glass-card-mark-persists-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-card-mark-persists.test.mjs",
+      "name": "starring a cue card for the exam survives reopening the note",
+      "build": "locales"
+    },
+    {
+      "id": "glass-check-tray-live-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-check-tray-live.test.mjs",
+      "name": "rewording the paragraph under a sticky note asks where the note belongs without reopening",
+      "build": "locales"
+    },
+    {
+      "id": "glass-conflict-copy-title-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-conflict-copy-title.test.mjs",
+      "name": "two notes whose titles share a ` ~word ` keep their own journals",
+      "build": "locales"
+    },
+    {
+      "id": "glass-conflict-copy-title-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-conflict-copy-title.test.mjs",
+      "name": "a real conflict copy of such a note is absorbed into that note only",
+      "build": "locales"
+    },
+    {
+      "id": "glass-delete-leaves-page-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-delete-leaves-page.test.mjs",
+      "name": "a deleted voice memo, clipped page or extra sheet leaves the page at once",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-callout-text-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-callout-text.test.mjs",
+      "name": "a thread reads exactly as it was typed: brackets, pipes, angle brackets and backticks",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-callout-text-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-callout-text.test.mjs",
+      "name": "every paragraph of a long answer stays inside its callout",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-callout-text-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-callout-text.test.mjs",
+      "name": "a card question and its choices read as typed",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-callout-text-4",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-callout-text.test.mjs",
+      "name": "text that opens like a numbered list stays text, with no stray backslash",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-callout-text-5",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-callout-text.test.mjs",
+      "name": "a section card links to the note it names, whichever way the link was written",
+      "build": "locales"
+    },
+    {
+      "id": "glass-export-percent-link-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-export-percent-link.test.mjs",
+      "name": "a bundle carries a picture whose name holds a literal percent sign",
+      "build": "locales",
+      "failure": {"name":"URIError","stackIncludes":"electron/glass-export.mjs"}
+    },
+    {
+      "id": "glass-image-display-size-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-display-size.test.mjs",
+      "name": "a tall picture's light copy keeps its proportions",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-display-size-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-display-size.test.mjs",
+      "name": "the light copy never enlarges and never bends the picture, whichever way it is turned",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-long-screenshot-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-long-screenshot.test.mjs",
+      "name": "a long screenshot is added as an image magnet",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-type-sniff-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-type-sniff.test.mjs",
+      "name": "an HEIC or AVIF file is recognised whatever the length of its ftyp box",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-type-sniff-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-type-sniff.test.mjs",
+      "name": "the same answer comes from a Uint8Array, an ArrayBuffer and a hex string",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-type-sniff-4",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-type-sniff.test.mjs",
+      "name": "only a RIFF file whose form type is WEBP is a WebP picture",
+      "build": "locales"
+    },
+    {
+      "id": "glass-image-type-sniff-5",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-image-type-sniff.test.mjs",
+      "name": "sniffing reads the header, never the whole picture",
+      "build": "locales"
+    },
+    {
+      "id": "glass-import-keeps-note-record-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-import-keeps-note-record.test.mjs",
+      "name": "a bundle of a renamed note imports back without dropping the note",
+      "build": "locales"
+    },
+    {
+      "id": "glass-import-keeps-note-record-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-import-keeps-note-record.test.mjs",
+      "name": "a bundle imported beside an edited note leaves the original note's glass in place",
+      "build": "locales"
+    },
+    {
+      "id": "glass-index-damaged-file-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-index-damaged-file.test.mjs",
+      "name": "an index file holding bytes that are not a database is rebuilt on the next open",
+      "build": "locales"
+    },
+    {
+      "id": "glass-index-damaged-file-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-index-damaged-file.test.mjs",
+      "name": "an index file holding a database cut off after its first page is rebuilt on the next open",
+      "build": "locales"
+    },
+    {
+      "id": "glass-index-shared-magnet-id-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-index-shared-magnet-id.test.mjs",
+      "name": "the same magnet id on two notes indexes both magnets",
+      "build": "locales"
+    },
+    {
+      "id": "glass-index-worker-lifecycle-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-index-worker-lifecycle.test.mjs",
+      "name": "an index that cannot open stops its worker",
+      "build": "locales"
+    },
+    {
+      "id": "glass-index-worker-lifecycle-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-index-worker-lifecycle.test.mjs",
+      "name": "a request after the worker died is refused and close still returns",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-duplicate-box-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-ink-duplicate-box.test.mjs",
+      "name": "ink drawn on a table cell stays on that cell when another cell holds the same text",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-duplicate-box-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-ink-duplicate-box.test.mjs",
+      "name": "ink drawn on a list item stays on that item when an earlier item holds the same text",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-duplicate-box-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-ink-duplicate-box.test.mjs",
+      "name": "ink still follows its cell or item by text after the rows above it change",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-eraser-and-abandon-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-ink-eraser-and-abandon.test.mjs",
+      "name": "rubbing out a whole stroke with the bite eraser removes it for good",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-eraser-and-abandon-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-ink-eraser-and-abandon.test.mjs",
+      "name": "a stroke abandoned by leaving the pen tool does not bleed into the next stroke",
+      "build": "locales"
+    },
+    {
+      "id": "glass-journal-names-stay-in-store-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-journal-names-stay-in-store.test.mjs",
+      "name": "an asset name that climbs out of the store is not read",
+      "build": "locales"
+    },
+    {
+      "id": "glass-journal-names-stay-in-store-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-journal-names-stay-in-store.test.mjs",
+      "name": "a display copy and a board scene are never written outside the vault",
+      "build": "locales"
+    },
+    {
+      "id": "glass-journal-names-stay-in-store-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-journal-names-stay-in-store.test.mjs",
+      "name": "a swap candidate's vault path cannot leave the vault through an inner ..",
+      "build": "locales"
+    },
+    {
+      "id": "glass-moves-partial-folder-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-moves-partial-folder.test.mjs",
+      "name": "two notes moved out of a folder never drag the notes that stayed",
+      "build": "locales"
+    },
+    {
+      "id": "glass-moves-partial-folder-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-moves-partial-folder.test.mjs",
+      "name": "a note that stayed in a subfolder also keeps its path",
+      "build": "locales"
+    },
+    {
+      "id": "glass-moves-partial-folder-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-moves-partial-folder.test.mjs",
+      "name": "a folder that kept a note under another letter case is still not swapped on a case-insensitive drive",
+      "build": "locales"
+    },
+    {
+      "id": "glass-note-path-normalization-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-note-path-normalization.test.mjs",
+      "name": "glass stored under the composed path is found when the disk name is decomposed",
+      "build": "locales"
+    },
+    {
+      "id": "glass-note-path-normalization-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-note-path-normalization.test.mjs",
+      "name": "a scan does not report the decomposed note as lost",
+      "build": "locales"
+    },
+    {
+      "id": "glass-place-here-persists-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-place-here-persists.test.mjs",
+      "name": "Place here keeps a sticky note, a sticker and a voice memo on the paragraph the reader chose",
+      "build": "locales"
+    },
+    {
+      "id": "glass-place-here-persists-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-place-here-persists.test.mjs",
+      "name": "virtualized paragraphs keep their memo, card, clip and extra sheet out of the orphan tray",
+      "build": "locales"
+    },
+    {
+      "id": "glass-place-here-persists-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-place-here-persists.test.mjs",
+      "name": "an extra sheet asks for placement when its paragraph is rewritten",
+      "build": "locales"
+    },
+    {
+      "id": "glass-place-here-persists-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-place-here-persists.test.mjs",
+      "name": "Keep remembers an unchanged candidate across reopen, keeps the old anchor and asks again after another rewrite",
+      "build": "locales"
+    },
+    {
+      "id": "glass-state-watch-outside-store-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-state-watch-outside-store.test.mjs",
+      "name": "a note saved in a vault with an outside store does not broadcast the overlay off",
+      "build": "locales"
+    },
+    {
+      "id": "glass-sticker-rotate-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-sticker-rotate.test.mjs",
+      "name": "releasing the rotate handle stores the angle the sticker was dragged to",
+      "build": "locales"
+    },
+    {
+      "id": "glass-sticker-rotate-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-sticker-rotate.test.mjs",
+      "name": "pressing and releasing the rotate handle without dragging leaves the sticker as it was",
+      "build": "locales"
+    },
+    {
+      "id": "glass-swap-mic-release-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-swap-mic-release.test.mjs",
+      "name": "closing the swap panel while it records releases the microphone and sends nothing",
+      "build": "locales"
+    },
+    {
+      "id": "glass-swap-mic-release-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-swap-mic-release.test.mjs",
+      "name": "a microphone granted after the swap panel closed is released at once",
+      "build": "locales"
+    },
+    {
+      "id": "glass-swap-mic-release-3",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-swap-mic-release.test.mjs",
+      "name": "stopping the recording by hand still sends it for transcription",
+      "build": "locales"
+    },
+    {
+      "id": "glass-sync-partial-folder-move-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-sync-partial-folder-move.test.mjs",
+      "name": "a watcher batch that moves two of five notes leaves the other three in place",
+      "build": "locales"
+    },
+    {
+      "id": "glass-sync-partial-folder-move-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-sync-partial-folder-move.test.mjs",
+      "name": "a scan after two of five notes moved while the app was closed leaves the other three in place",
+      "build": "locales"
+    },
+    {
+      "id": "glass-sync-unreadable-note-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-sync-unreadable-note.test.mjs",
+      "name": "a note that cannot be read is skipped and the other notes are indexed",
+      "build": "locales"
+    },
+    {
+      "id": "glass-timeline-clock-tenths-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-timeline-clock-tenths.test.mjs",
+      "name": "the timeline clock prints the tenth it was given",
+      "build": "locales"
+    },
+    {
+      "id": "glass-timeline-clock-tenths-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-timeline-clock-tenths.test.mjs",
+      "name": "a typed cue time reads back unchanged for every tenth of the first hour",
+      "build": "locales"
+    },
+    {
+      "id": "glass-voice-play-once-1",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-voice-play-once.test.mjs",
+      "name": "pressing Play twice while the recording loads plays it once and Pause stops it",
+      "build": "locales"
+    },
+    {
+      "id": "glass-voice-play-once-2",
+      "fix": "764f73d",
+      "runner": "node",
+      "file": "tests/glass-voice-play-once.test.mjs",
+      "name": "a memo removed while its recording loads never starts playing",
+      "build": "locales"
+    },
+    {
+      "id": "fold-check-format-nesting-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-check-format-nesting.test.mjs",
+      "name": "markup nested to any depth never survives sanitizing",
+      "build": "locales"
+    },
+    {
+      "id": "fold-check-format-nesting-3",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-check-format-nesting.test.mjs",
+      "name": "a model line whose markup cannot be stripped falls back to the author's words",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-insert-run-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-insert-run.test.mjs",
+      "name": "Nueva edición marks a run of new words as one insertion",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-insert-run-2",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-insert-run.test.mjs",
+      "name": "Nueva edición keeps separate runs of new words as separate insertions",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-insert-run-3",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-insert-run.test.mjs",
+      "name": "Nueva edición shows a changed number as the old one struck beside the new one",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-insert-run-4",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-insert-run.test.mjs",
+      "name": "Nueva edición does not join new words across paragraphs",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-never-clause-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-never-clause.test.mjs",
+      "name": "a new never-do written with a typographic apostrophe names its own clause",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-never-clause-2",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-never-clause.test.mjs",
+      "name": "a never-do that repeats an earlier trigger word names the clause that changed",
+      "build": "locales"
+    },
+    {
+      "id": "fold-edition-never-clause-3",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-edition-never-clause.test.mjs",
+      "name": "an edition shows the new never-do of an edited line, not the clause before it",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-dropped-bullet-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-estudio-dropped-bullet.test.mjs",
+      "name": "a bullet the checker drops for markup leaves a storable sheet with the other bullets",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-dropped-bullet-2",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-estudio-dropped-bullet.test.mjs",
+      "name": "a bullet that loses its negation twice is dropped by name and the sheet stays storable",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-never-separator-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-estudio-never-separator.test.mjs",
+      "name": "A Never line joins its reason with a separator only when it has a reason",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-never-without-reason-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-export-never-without-reason.test.mjs",
+      "name": "a Never item without a reason exports without a dangling separator; a reason still follows its dot",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-never-without-reason-2",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-export-never-without-reason.test.mjs",
+      "name": "a Never item without a reason and without stars ends at its source",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-never-without-reason-3",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-export-never-without-reason.test.mjs",
+      "name": "the verification cell of a Never item without a reason is its text alone",
+      "build": "locales"
+    },
+    {
+      "id": "fold-project-comparison-signs-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-project-comparison-signs.test.mjs",
+      "name": "comparison signs around numbers are text, not an HTML tag",
+      "build": "locales"
+    },
+    {
+      "id": "fold-project-comparison-signs-3",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-project-comparison-signs.test.mjs",
+      "name": "an exam miss stored under the old comparison key is still the same miss",
+      "build": "locales"
+    },
+    {
+      "id": "fold-recall-gradable-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "every recall question passes when its hidden lines are typed back word for word",
+      "build": "locales"
+    },
+    {
+      "id": "fold-recall-gradable-2",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "a line hidden beside a filler-only sentence is still asked, with the whole hidden text",
+      "build": "locales"
+    },
+    {
+      "id": "fold-verify-retrieval-date-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-verify-retrieval-date.test.mjs",
+      "name": "a source retrieved today counts in every time zone, a date that has begun nowhere does not",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-ask-rebuild-1",
+      "fix": "4f04940",
+      "runner": "node",
+      "file": "tests/fold-view-ask-rebuild.test.mjs",
+      "name": "Fold stays open when the note shrinks under an open Why-this-line answer",
+      "build": "locales",
+      "failure": {"name":"TypeError","stackIncludes":"src/components/fold/FoldView.tsx"}
+    },
+    {
+      "id": "asset-url-malformed-escape-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/asset-url-malformed-escape.test.mjs",
+      "name": "an asset image URL whose percent escapes cannot be decoded still renders",
+      "build": "locales"
+    },
+    {
+      "id": "clear-format-nested-marks-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/clear-format-nested-marks.test.mjs",
+      "name": "clearing a bold run inside strikethrough keeps the strikethrough on the text before it",
+      "build": "locales"
+    },
+    {
+      "id": "clear-format-nested-marks-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/clear-format-nested-marks.test.mjs",
+      "name": "clearing the text of a bold-italic word removes both marks",
+      "build": "locales"
+    },
+    {
+      "id": "clear-format-nested-marks-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/clear-format-nested-marks.test.mjs",
+      "name": "clearing part of a nested mark keeps the styles on both sides and selects the cleared text",
+      "build": "locales"
+    },
+    {
+      "id": "code-block-inline-selection-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/code-block-inline-selection.test.mjs",
+      "name": "Code Block on a selection inside a line fences only the selection",
+      "build": "locales"
+    },
+    {
+      "id": "code-block-inline-selection-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/code-block-inline-selection.test.mjs",
+      "name": "Code Block at the end of a heading starts the fence on its own line",
+      "build": "locales"
+    },
+    {
+      "id": "composition-commit-tree-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/composition-commit-tree.test.mjs",
+      "name": "committing an IME composition leaves the block tree of the committed text",
+      "build": "locales"
+    },
+    {
+      "id": "composition-commit-tree-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/composition-commit-tree.test.mjs",
+      "name": "mixed line endings: the committed composition keeps a tree that matches its text",
+      "build": "locales"
+    },
+    {
+      "id": "composition-commit-tree-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/composition-commit-tree.test.mjs",
+      "name": "change listeners see each composition edit once, so a tracked offset stays on its character",
+      "build": "locales"
+    },
+    {
+      "id": "enter-inline-code-line-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/enter-inline-code-line.test.mjs",
+      "name": "Enter after a paragraph that starts with triple-backtick inline code does not open a code block",
+      "build": "locales"
+    },
+    {
+      "id": "export-title-literal-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/export-title-literal.test.mjs",
+      "name": "a document name with dollar sequences is exported as the literal page title",
+      "build": "locales"
+    },
+    {
+      "id": "first-line-caret-commands-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/first-line-caret-commands.test.mjs",
+      "name": "block commands on a blank first line leave the second line alone",
+      "build": "locales"
+    },
+    {
+      "id": "first-line-caret-commands-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/first-line-caret-commands.test.mjs",
+      "name": "the caret at the very start reports line 1, column 1 whatever the first character is",
+      "build": "locales"
+    },
+    {
+      "id": "first-line-caret-commands-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/first-line-caret-commands.test.mjs",
+      "name": "Enter on a blank first line does not continue the list that starts on line 2",
+      "build": "locales"
+    },
+    {
+      "id": "first-line-caret-commands-4",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/first-line-caret-commands.test.mjs",
+      "name": "Tab on a blank first line does not indent the list item on line 2",
+      "build": "locales"
+    },
+    {
+      "id": "first-line-caret-commands-5",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/first-line-caret-commands.test.mjs",
+      "name": "the rich heading command on a blank first line keeps the list item text",
+      "build": "locales"
+    },
+    {
+      "id": "footnote-indented-definition-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/footnote-indented-definition.test.mjs",
+      "name": "a footnote definition indented by 1 spaces opens in the rich editor and edits in place",
+      "build": "locales",
+      "failure": {
+        "name": "TypeError",
+        "stackIncludes": "src/editor/"
+      }
+    },
+    {
+      "id": "footnote-indented-definition-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/footnote-indented-definition.test.mjs",
+      "name": "a footnote definition indented by 2 spaces opens in the rich editor and edits in place",
+      "build": "locales",
+      "failure": {
+        "name": "TypeError",
+        "stackIncludes": "src/editor/"
+      }
+    },
+    {
+      "id": "footnote-indented-definition-4",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/footnote-indented-definition.test.mjs",
+      "name": "a footnote definition indented by 3 spaces opens in the rich editor and edits in place",
+      "build": "locales",
+      "failure": {
+        "name": "TypeError",
+        "stackIncludes": "src/editor/"
+      }
+    },
+    {
+      "id": "lone-cr-line-breaks-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/lone-cr-line-breaks.test.mjs",
+      "name": "Enter after a classic-Mac line break keeps both breaks in the saved file",
+      "build": "locales"
+    },
+    {
+      "id": "lone-cr-line-breaks-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/lone-cr-line-breaks.test.mjs",
+      "name": "deleting the text between a lone CR and an LF keeps two breaks",
+      "build": "locales"
+    },
+    {
+      "id": "lone-cr-line-breaks-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/lone-cr-line-breaks.test.mjs",
+      "name": "replacing a CR-terminated span in front of an LF keeps every break",
+      "build": "locales"
+    },
+    {
+      "id": "lone-cr-line-breaks-4",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/lone-cr-line-breaks.test.mjs",
+      "name": "every single-character edit of a mixed-ending document keeps source and text in step",
+      "build": "locales"
+    },
+    {
+      "id": "lone-cr-line-breaks-5",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/lone-cr-line-breaks.test.mjs",
+      "name": "source-mode edits use the same rule: the inserted text never fuses with a neighbouring lone CR",
+      "build": "locales"
+    },
+    {
+      "id": "reference-definition-literal-rendering-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/reference-definition-literal-rendering.test.mjs",
+      "name": "a definition-only line is shown as text, never parsed as HTML: \"[x]: http://a \\\"<img src=https://example.invalid/t.png>\\\"\"",
+      "build": "locales"
+    },
+    {
+      "id": "reference-definition-literal-rendering-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/reference-definition-literal-rendering.test.mjs",
+      "name": "a definition-only line is shown as text, never parsed as HTML: \"\\n[x]: y \\\"<img src=q onerror=alert(1)>\\\"\"",
+      "build": "locales"
+    },
+    {
+      "id": "reference-definition-literal-rendering-3",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/reference-definition-literal-rendering.test.mjs",
+      "name": "a definition-only line is shown as text, never parsed as HTML: \"[x]:\\n  y\\n  \\\"<style>*{display:none}</style>\\\"\"",
+      "build": "locales"
+    },
+    {
+      "id": "reference-definition-literal-rendering-4",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/reference-definition-literal-rendering.test.mjs",
+      "name": "a definition-only line is shown as text, never parsed as HTML: \"[x]: y \\\"a &amp; <b>b</b>\\\"\"",
+      "build": "locales"
+    },
+    {
+      "id": "table-backslash-pipe-cells-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/table-backslash-pipe-cells.test.mjs",
+      "name": "a table row is split into the cells markdown-it sees",
+      "build": "locales"
+    },
+    {
+      "id": "table-backslash-pipe-cells-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/table-backslash-pipe-cells.test.mjs",
+      "name": "table commands keep a cell that contains a backslash followed by an escaped pipe",
+      "build": "locales"
+    },
+    {
+      "id": "undo-change-listeners-1",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/undo-change-listeners.test.mjs",
+      "name": "an offset tracked through onChange follows its text across undo and redo",
+      "build": "locales"
+    },
+    {
+      "id": "undo-change-listeners-2",
+      "fix": "32e0b18",
+      "runner": "node",
+      "file": "tests/undo-change-listeners.test.mjs",
+      "name": "undo and redo of a line-ending-tracked edit report the logical change",
+      "build": "locales"
+    },
+    {
+      "id": "anki-unclosed-image-tags-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/anki-unclosed-image-tags.test.mjs",
+      "name": "a field of unclosed image tags converts instead of freezing the import",
+      "build": "locales"
+    },
+    {
+      "id": "axi-glass-shared-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/axi-glass-shared.test.mjs",
+      "name": "glass shared reads and sets the shared layer of a closed vault",
+      "build": "locales"
+    },
+    {
+      "id": "board-save-failure-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/board-save-failure.test.mjs",
+      "name": "a save that fails is not repeated until the board changes again",
+      "build": "locales"
+    },
+    {
+      "id": "board-save-failure-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/board-save-failure.test.mjs",
+      "name": "closing a board whose save failed tries once more",
+      "build": "locales"
+    },
+    {
+      "id": "board-save-failure-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/board-save-failure.test.mjs",
+      "name": "an edit made while a save is on its way is saved when that save lands",
+      "build": "locales"
+    },
+    {
+      "id": "commons-licence-version-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/commons-licence-version.test.mjs",
+      "name": "a CC0 picture from Commons is credited as CC0, with no invented version",
+      "build": "locales"
+    },
+    {
+      "id": "commons-thumbnail-request-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/commons-thumbnail-request.test.mjs",
+      "name": "a Commons search asks for a thumbnail and previews it, never the multi-megabyte original",
+      "build": "locales"
+    },
+    {
+      "id": "dataview-dst-dates-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "subtracting dates across the spring clock change counts whole calendar days",
+      "build": "locales"
+    },
+    {
+      "id": "dataview-dst-dates-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "subtracting dates across the autumn clock change counts whole calendar days",
+      "build": "locales"
+    },
+    {
+      "id": "dataview-dst-dates-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "adding a date difference back to the earlier date returns the later date",
+      "build": "locales"
+    },
+    {
+      "id": "dataview-dst-dates-6",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "the ordinal day token counts calendar days in summer time too",
+      "build": "locales"
+    },
+    {
+      "id": "file-operation-windows-paths-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "Windows: trashing a folder asks about an unsaved note inside it",
+      "build": "locales"
+    },
+    {
+      "id": "file-operation-windows-paths-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "Windows: a trashed folder closes the notes inside it and no others",
+      "build": "locales"
+    },
+    {
+      "id": "file-operation-windows-paths-5",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "Windows: a renamed folder carries its open notes along",
+      "build": "locales"
+    },
+    {
+      "id": "file-operation-windows-paths-7",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "Windows: a renamed note shows its new file name",
+      "build": "locales"
+    },
+    {
+      "id": "file-operation-windows-paths-9",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "POSIX: a backslash inside a file name is part of the name",
+      "build": "locales"
+    },
+    {
+      "id": "file-tree-windows-paths-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-tree-windows-paths.test.mjs",
+      "name": "Windows: the file tree nests each entry inside its folder",
+      "build": "locales"
+    },
+    {
+      "id": "file-tree-windows-paths-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/file-tree-windows-paths.test.mjs",
+      "name": "POSIX: a backslash in a file name does not move the file into a folder",
+      "build": "locales"
+    },
+    {
+      "id": "folder-name-windows-paths-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/folder-name-windows-paths.test.mjs",
+      "name": "Windows: the sidebar heading is the folder name",
+      "build": "locales"
+    },
+    {
+      "id": "folder-name-windows-paths-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/folder-name-windows-paths.test.mjs",
+      "name": "Windows: the Move dialog offers the open folder by name",
+      "build": "locales"
+    },
+    {
+      "id": "folder-sync-sibling-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/folder-sync-sibling.test.mjs",
+      "name": "a vault beside a sync app's folder is not labelled as synced by it",
+      "build": "locales"
+    },
+    {
+      "id": "git-sync-local-changes-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/git-sync-local-changes.test.mjs",
+      "name": "a note created on this machine survives a merge with remote changes and is pushed",
+      "build": "locales"
+    },
+    {
+      "id": "git-sync-local-changes-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/git-sync-local-changes.test.mjs",
+      "name": "the first sync of an existing vault against a non-empty remote keeps the local notes",
+      "build": "locales"
+    },
+    {
+      "id": "git-sync-local-changes-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/git-sync-local-changes.test.mjs",
+      "name": "an edit and a deletion made only on this machine survive when the remote brings nothing new",
+      "build": "locales"
+    },
+    {
+      "id": "git-sync-lock-fast-forward-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/git-sync-lock-fast-forward.test.mjs",
+      "name": "a fast-forward neither pulls another machine's writer lock nor removes this machine's own",
+      "build": "locales"
+    },
+    {
+      "id": "git-sync-save-during-fetch-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/git-sync-save-during-fetch.test.mjs",
+      "name": "a note saved while the fetch is on the wire survives the pull and reaches the other machine",
+      "build": "locales"
+    },
+    {
+      "id": "image-hook-scratch-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-hook-scratch.test.mjs",
+      "name": "a hook that leaves an empty picture leaves nothing in the temporary folder",
+      "build": "locales"
+    },
+    {
+      "id": "image-hook-scratch-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-hook-scratch.test.mjs",
+      "name": "a hook that fails after writing work files leaves nothing in the temporary folder",
+      "build": "locales"
+    },
+    {
+      "id": "image-hook-scratch-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-hook-scratch.test.mjs",
+      "name": "an accepted picture is cleaned up together with the hook's own work files",
+      "build": "locales"
+    },
+    {
+      "id": "image-hook-scratch-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-hook-scratch.test.mjs",
+      "name": "a speech hook that writes a transcript beside the recording leaves neither behind",
+      "build": "locales"
+    },
+    {
+      "id": "image-import-long-name-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-import-long-name.test.mjs",
+      "name": "an image whose long name has an astral letter at the length limit is imported and referenced",
+      "build": "locales"
+    },
+    {
+      "id": "image-name-percent-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-name-percent.test.mjs",
+      "name": "a picture name with a stray percent or a Latin-1 escape is kept as written",
+      "build": "locales"
+    },
+    {
+      "id": "image-name-percent-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/image-name-percent.test.mjs",
+      "name": "copying remote pictures to a folder saves the one whose address is not valid UTF-8 percent-encoding",
+      "build": "locales"
+    },
+    {
+      "id": "restored-conflict-clears-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/restored-conflict-clears.test.mjs",
+      "name": "saving a copy out of a restored conflict leaves a copy that saves normally",
+      "build": "locales"
+    },
+    {
+      "id": "restored-conflict-clears-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/restored-conflict-clears.test.mjs",
+      "name": "confirming the overwrite of a restored conflict ends the conflict",
+      "build": "locales"
+    },
+    {
+      "id": "restored-conflict-clears-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/restored-conflict-clears.test.mjs",
+      "name": "a restored conflict is over once the disk is back at the version the draft was based on",
+      "build": "locales"
+    },
+    {
+      "id": "restored-conflict-clears-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/restored-conflict-clears.test.mjs",
+      "name": "accepting the disk version of a restored conflict lets the next edit save",
+      "build": "locales"
+    },
+    {
+      "id": "review-rescue-cancel-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/review-rescue-cancel.test.mjs",
+      "name": "cancelling a rescue after answering a card stays on the card under review",
+      "build": "locales"
+    },
+    {
+      "id": "review-rescue-cancel-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/review-rescue-cancel.test.mjs",
+      "name": "cancelling a rescue on the last card does not end the session",
+      "build": "locales"
+    },
+    {
+      "id": "review-rescue-cancel-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/review-rescue-cancel.test.mjs",
+      "name": "a session keeps its place when the due cards cannot be read again",
+      "build": "locales"
+    },
+    {
+      "id": "review-rescue-cancel-5",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/review-rescue-cancel.test.mjs",
+      "name": "cancelling a rescue does not bring a skipped card back",
+      "build": "locales"
+    },
+    {
+      "id": "srs-cloze-large-number-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/srs-cloze-large-number.test.mjs",
+      "name": "numbered clozes make one card per number that is used",
+      "build": "locales"
+    },
+    {
+      "id": "srs-cloze-large-number-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/srs-cloze-large-number.test.mjs",
+      "name": "a cloze numbered with a very long digit run still finishes",
+      "build": "locales"
+    },
+    {
+      "id": "tutor-poll-wait-idle-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/tutor-poll-wait-idle.test.mjs",
+      "name": "a waiting poll with no ask ends as a running app with nothing to do",
+      "build": "locales"
+    },
+    {
+      "id": "tutor-poll-wait-idle-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/tutor-poll-wait-idle.test.mjs",
+      "name": "a request the broker never answers still frees its socket at the idle limit",
+      "build": "locales"
+    },
+    {
+      "id": "vault-attachment-moved-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-attachment-moved.test.mjs",
+      "name": "an attachment moved inside the vault is found at its new place, never at the old one",
+      "build": "locales"
+    },
+    {
+      "id": "vault-attachment-moved-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-attachment-moved.test.mjs",
+      "name": "a deleted attachment gives way to the other file of the same name",
+      "build": "locales"
+    },
+    {
+      "id": "vault-search-crlf-1",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-search-crlf.test.mjs",
+      "name": "regex vault search anchors at the end of a line in CRLF notes as in LF notes",
+      "build": "locales"
+    },
+    {
+      "id": "vault-snapshot-unreadable-2",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-snapshot-unreadable.test.mjs",
+      "name": "a note named with a colon leaves the other notes listed and the inventory marked incomplete",
+      "build": "locales"
+    },
+    {
+      "id": "vault-snapshot-unreadable-3",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-snapshot-unreadable.test.mjs",
+      "name": "a note without read permission leaves the other notes listed and the inventory marked incomplete",
+      "build": "locales"
+    },
+    {
+      "id": "vault-snapshot-unreadable-4",
+      "fix": "d0ae21f",
+      "runner": "node",
+      "file": "tests/vault-snapshot-unreadable.test.mjs",
+      "name": "a folder without read permission leaves the rest of the vault listed and the inventory marked incomplete",
+      "build": "locales"
+    },
+    {
+      "id": "glass-state-fresh-readonly-1",
+      "fix": "562f30c",
+      "runner": "node",
+      "file": "tests/glass-state-fresh-readonly.test.mjs",
+      "name": "Glass can be switched on in a read-only vault before any glass was written",
+      "build": "locales"
+    },
+    {
+      "id": "glass-state-fresh-readonly-2",
+      "fix": "562f30c",
+      "runner": "node",
+      "file": "tests/glass-state-fresh-readonly.test.mjs",
+      "name": "a switch that app data refuses too still names the refusal",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Topic accounts for every mark and opens the re-anchor tray for orphan marks",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "late virtual layouts preserve the committed reading line across fractional batches",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "a stop switch schedules survivor animations before the next paint instead of extending the commit task",
+      "build": "locales"
+    },
+    {
+      "id": "locale-leaks-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish Glass controls expose translated accessible names",
+      "build": "locales"
+    },
+    {
+      "id": "locale-leaks-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish catalogs never fall back to English UI labels",
+      "build": "locales"
+    },
+    {
+      "id": "glass-halo-quoted",
+      "fix": "764f73d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "element halo: cell of a table inside a quote",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^element halo: cell of a table inside a quote$"
+      },
+      "pass": "ok: element halo: cell of a table inside a quote",
+      "fail": "FAIL: element halo: cell of a table inside a quote",
+      "assertion": "hovering \"one\" in a quoted table targets the bytes of \"one\""
+    },
+    {
+      "id": "glass-halo-ragged",
+      "fix": "764f73d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "element halo: cell after a ragged table row",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^element halo: cell after a ragged table row$"
+      },
+      "pass": "ok: element halo: cell after a ragged table row",
+      "fail": "FAIL: element halo: cell after a ragged table row",
+      "assertion": "hovering \"2\" after a ragged row targets the bytes of \"2\""
+    },
+    {
+      "id": "glass-turn-stored",
+      "fix": "764f73d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "sticker rotate: the stored turn is the dragged one",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^sticker rotate: the stored turn is the dragged one$"
+      },
+      "pass": "ok: sticker rotate: the stored turn is the dragged one",
+      "fail": "FAIL: sticker rotate: the stored turn is the dragged one",
+      "assertion": "the stored turn follows the hand"
+    },
+    {
+      "id": "glass-portrait-shape",
+      "fix": "764f73d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "image light copy: a portrait photo keeps its shape",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^image light copy: a portrait photo keeps its shape$"
+      },
+      "pass": "ok: image light copy: a portrait photo keeps its shape",
+      "fail": "FAIL: image light copy: a portrait photo keeps its shape",
+      "assertion": "the light copy keeps the portrait shape"
+    },
+    {
+      "id": "glass-stored-board",
+      "fix": "764f73d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "open-board request: a stored board opens from another note",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^open-board request: a stored board opens from another note$"
+      },
+      "pass": "ok: open-board request: a stored board opens from another note",
+      "fail": "FAIL: open-board request: a stored board opens from another note",
+      "assertion": "the stored board opens instead of 'Board not found in this note.'"
+    },
+    {
+      "id": "desktop-cache-isolation",
+      "fix": "dd6c58d",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "cache isolation: the suite leaves the real user cache alone",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^cache isolation: the suite leaves the real user cache alone$"
+      },
+      "pass": "ok: cache isolation: the suite leaves the real user cache alone",
+      "fail": "FAIL: cache isolation: the suite leaves the real user cache alone",
+      "assertion": "the suite wrote its glass index into the real user cache"
+    },
+    {
+      "id": "glass-readonly-switch",
+      "fix": "562f30c",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "glass switch: a fresh read-only folder can turn Glass on",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^glass switch: a fresh read-only folder can turn Glass on$"
+      },
+      "pass": "ok: glass switch: a fresh read-only folder can turn Glass on",
+      "fail": "FAIL: glass switch: a fresh read-only folder can turn Glass on",
+      "assertion": "The Glass overlay switch would not settle"
+    },
+    {
+      "id": "glass-external-switch-watch",
+      "fix": "d0ae21f",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "glass switch: a store in app data keeps the overlay on",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^glass switch: a store in app data keeps the overlay on$"
+      },
+      "pass": "ok: glass switch: a store in app data keeps the overlay on",
+      "fail": "FAIL: glass switch: a store in app data keeps the overlay on",
+      "assertion": "the watcher reads the switch from app data"
+    },
+    {
+      "id": "editing-lone-cr-save",
+      "fix": "32e0b18",
+      "runner": "desktop",
+      "file": "tests/editing-regressions-desktop.mjs",
+      "name": "source mode: Enter right after a lone CR keeps two line breaks on disk",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^source mode: Enter right after a lone CR keeps two line breaks on disk$"
+      },
+      "pass": "PASS: source mode: Enter right after a lone CR keeps two line breaks on disk",
+      "fail": "FAIL: source mode: Enter right after a lone CR keeps two line breaks on disk",
+      "assertion": "bytes on disk"
+    },
+    {
+      "id": "editing-ime-commit",
+      "fix": "32e0b18",
+      "runner": "desktop",
+      "file": "tests/editing-regressions-desktop.mjs",
+      "name": "source mode IME commit over a selection, then rich mode renders the committed text",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^source mode IME commit over a selection, then rich mode renders the committed text$"
+      },
+      "pass": "PASS: source mode IME commit over a selection, then rich mode renders the committed text",
+      "fail": "FAIL: source mode IME commit over a selection, then rich mode renders the committed text",
+      "assertion": "toHaveText"
+    },
+    {
+      "id": "editing-selected-fence",
+      "fix": "32e0b18",
+      "runner": "desktop",
+      "file": "tests/editing-regressions-desktop.mjs",
+      "name": "rich mode: Code Block from the menu fences only the selected word",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^rich mode: Code Block from the menu fences only the selected word$"
+      },
+      "pass": "PASS: rich mode: Code Block from the menu fences only the selected word",
+      "fail": "FAIL: rich mode: Code Block from the menu fences only the selected word",
+      "assertion": "Second paragraph stays prose."
+    },
+    {
+      "id": "editing-conflict-copy",
+      "fix": "d0ae21f",
+      "runner": "desktop",
+      "file": "tests/editing-regressions-desktop.mjs",
+      "name": "restored conflict: saving a copy ends the conflict and the next edit autosaves",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^restored conflict: saving a copy ends the conflict and the next edit autosaves$"
+      },
+      "pass": "PASS: restored conflict: saving a copy ends the conflict and the next edit autosaves",
+      "fail": "FAIL: restored conflict: saving a copy ends the conflict and the next edit autosaves",
+      "assertion": "toHaveCount"
+    },
+    {
+      "id": "estudio-accept-undo-ui-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/estudio-accept-undo.test.mjs",
+      "name": "undoing an accepted Estudio card removes it from review without losing its schedule or source",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D1: a quiz miss bolts only the fact it missed, not every fact citing the same paragraph",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D1: a missed table cell bolts that cell (and its row label citing it), not its sibling rows",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D1: a miss quoting the fact in another Unicode form still bolts exactly that fact",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D1: weak matching ignores Unicode form and whitespace, and takes one quote holding the other",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D13: no study facts prints no stray 0 after the message",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-7",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "S4: Flow has SVG links between its numbered keyboard-reachable steps",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-8",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "D10: Enter on a card's Accept keeps focus on that card's Accepted, not the page body",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-9",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "Undo acceptance suspends only the cards this action added and permits accepting them again",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-10",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "accepting an existing review card never offers to undo someone else's history",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-11",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "a weak-spot review card still says Accepted after its saved card index is reloaded",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-regressions-ui-12",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio-regressions.test.mjs",
+      "name": "S3: Shift+Enter to the editor and back restores the pane's scroll and the focused cell",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-language-ui-13",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-export-language.test.mjs",
+      "name": "Estudio export headings use the UI language with the pane's own strings",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-language-ui-14",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-export-language.test.mjs",
+      "name": "the app's Estudio Markdown and Marp exports follow the translator it passes; omitted keeps English",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-15",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "recall shows plain text while grading and the saved card keep the Markdown source",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-16",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "teach-back quotes plain text and grades against the Markdown source",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-17",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "D10: recall keeps microphone focus when capture fails to start",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-18",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "D10: teach-back keeps microphone focus when capture fails to start",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-19",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "recall keeps keyboard focus after Make card, Cancel and Accept",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-20",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "patient Save keeps focus while saving and refuses before review",
+      "build": "locales"
+    },
+    {
+      "id": "fold-study-text-ui-21",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-study-text.test.mjs",
+      "name": "course weak spots show cards as plain text",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-ui-22",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Why this line? answers for the stop the reader just moved to, not the one before",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-ui-23",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "a highlight tints every author token inside its quote, punctuation-only ones included, and none outside",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-ui-24",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "the Fold settings ladder names Takeaway as the bar does",
+      "build": "locales"
+    },
+    {
+      "id": "fold-view-regressions-ui-25",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "one mark out of fold is announced in the singular",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-redo-and-lock-ui-26",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink-redo-and-lock.test.mjs",
+      "name": "redo of an undone stroke stores it again, so it survives a reload",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-redo-and-lock-ui-27",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink-redo-and-lock.test.mjs",
+      "name": "a pen on a locked ink layer draws nothing, says so, and keeps the page from selecting text",
+      "build": "locales"
+    },
+    {
+      "id": "glass-timeline-layer-count-ui-30",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-timeline-layer-count.test.mjs",
+      "name": "timelines and timestamps share the media rail and count with other media",
+      "build": "locales"
+    },
+    {
+      "id": "study-panels-regressions-ui-32",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions.test.mjs",
+      "name": "GS-25: the rail due count agrees with its number in every language",
+      "build": "locales"
+    },
+    {
+      "id": "fold-text-ui-35",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-text.test.mjs",
+      "name": "flow-map frontmatter stays metadata at local stops, including empty and multiline maps",
+      "build": "locales"
+    },
+    {
+      "id": "core-properties-ui-36",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/core-properties.test.mjs",
+      "name": "prototype-like schema keys require own fields and reject unknown JSON fields",
+      "build": "locales"
+    },
+    {
+      "id": "shell-ui-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D1 rich find Enter cycles matches without editing or moving focus",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D17 rich find has the accent focus ring",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D1 rich find stays open after Enter and closes on Escape",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D25 task checkboxes expose their item text",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D8 menu items are not covered by quick actions",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D14a menu keyboard navigation returns focus to each opener",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-7",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D7 About Escape returns focus to its opener",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-8",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D14b word count Escape returns focus to its opener",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-9",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D17 Insert Footnote has the accent focus ring",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-10",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D16 utility checkbox labels remain single-line",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-11",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D26 preference action buttons have matching borders",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-12",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D4 sidebar footer remains clear with Payload and Learning",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-13",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D9 file context menu keeps roving focus and valid roles",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-14",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D2 D5 D17 source find remains legible and focused",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-15",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D3 D23 selected file tree rows remain readable and bounded",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-16",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D11 D15 muted and selected UI text meets contrast",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-17",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D11 D25 rendered document tokens meet contrast",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-18",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D28 source tokens meet contrast without treating YAML as a heading",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-19",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D20 vault graph labels fit and nodes open by keyboard",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-20",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D21 rendered, source and Clean surfaces have landmarks and reachable scroll",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-21",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D10 tables avoid unnecessary word breaks",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-22",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D12 Learning hides table editing tools",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-23",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D6 narrow Learning selection actions remain on screen",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-24",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "D4 narrow drawer footer remains clear with Payload",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-25",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "S2 narrow Files drawer and Payload are mutually exclusive",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-26",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "ES D13 table tools fit above the text column",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-27",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "ES D27 Glass and background preview use Spanish",
+      "build": "renderer"
+    },
+    {
+      "id": "shell-ui-28",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/shell-regressions-desktop.mjs",
+      "name": "ES D27 read-only plugin caption uses Spanish",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS24 cockpit errors use the error colour",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS12 GS11 SRS sheet takes and restores focus",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS03 Enter grades the focused card and leaves unrelated buttons alone",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS11 leech rescue Escape restores Rescue card focus",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS07 SRS sheet fits at 200 percent zoom",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS11 flashcards restore focus to Study cards",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-7",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS27 flashcards render highlights as words and preserve source marks",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-8",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS12 GS11 exam takes and restores focus",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-9",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS21 GS11 board picker traps Tab and restores focus",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-10",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "S1 GS21 board traps Tab and closes to its opener",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-11",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "GS20 first board card fits at natural size",
+      "build": "renderer"
+    },
+    {
+      "id": "study-panels-ui-12",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/study-panels-regressions-desktop.mjs",
+      "name": "ES GS25 rail count uses the correct Spanish verb",
+      "build": "renderer"
+    },
+    {
+      "id": "glass-ui-zoom",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it$"
+      },
+      "pass": "ok   G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it",
+      "fail": "FAIL G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it",
+      "assertion": "expanded card stays above the tray"
+    },
+    {
+      "id": "glass-ui-muted-contrast",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^G13/GS-10 omarchy-dark muted text has at least 4\\.5:1 on its actual Glass surfaces$"
+      },
+      "pass": "ok   G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
+      "fail": "FAIL G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
+      "assertion": "muted Glass contrast"
+    },
+    {
+      "id": "glass-ui-offscreen-chips",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%$"
+      },
+      "pass": "ok   G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
+      "fail": "FAIL G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
+      "assertion": "offscreen discussion chip is hidden"
+    },
+    {
+      "id": "glass-ui-target-sizes",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable$"
+      },
+      "pass": "ok   G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
+      "fail": "FAIL G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
+      "assertion": "Glass target size"
+    },
+    {
+      "id": "glass-ui-narrow-gutter",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow$"
+      },
+      "pass": "ok   GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow",
+      "fail": "FAIL GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow",
+      "assertion": "overlaps source"
+    },
+    {
+      "id": "glass-ui-narrow-stickies",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "G19/GS-08 at 720 px nothing on the glass scrolls the note sideways",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^G19/GS-08 at 720 px nothing on the glass scrolls the note sideways$"
+      },
+      "pass": "ok   G19/GS-08 at 720 px nothing on the glass scrolls the note sideways",
+      "fail": "FAIL G19/GS-08 at 720 px nothing on the glass scrolls the note sideways",
+      "assertion": ["scrollWidth", "far sticky right"]
+    },
+    {
+      "id": "glass-ui-placement-collapse",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^GlassT07 at 720 px the placement tray collapses and expands without losing pending marks$"
+      },
+      "pass": "ok   GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
+      "fail": "FAIL GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
+      "assertion": ["placement tray exposes its collapse control", "collapse recovers reading space"]
+    },
+    {
+      "id": "glass-ui-spanish-titles",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^GS-26 Spanish calculator and flow titles are fully readable inside expanded cards$"
+      },
+      "pass": "ok   GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
+      "fail": "FAIL GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
+      "assertion": "Spanish title is not crowded out by its kind label"
+    },
+    {
+      "id": "glass-ui-orphan-restart",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-place-here-persists.test.mjs",
+      "name": "Keep preserves an orphan and its exam mark through a journal service restart",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui-gate-1",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F01 en/before#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-2",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F02 ward/brief#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-3",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F03 ward/topic#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-4",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F04 long/full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-5",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F04 long/full#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-6",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F05 ward/topic#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-7",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F05 ward/full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-8",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F08 en/full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-9",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F09 en-light#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-10",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F11 en/full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-11",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F14 ward/takeaway#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-12",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F15b ward/key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-13",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F18 en-light#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-14",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F20 ward/key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-15",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "G3 ward/key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-16",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "G1 ward/topic#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-17",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "G1 ward/topic#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-18",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R3 ward/full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-19",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R3 ward/topic#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-gate-20",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R4 ward/topic#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-1",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F10 long/key-topic-key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-2",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "F10 long/takeaway-topic-takeaway#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-3",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-brief#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-4",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-5",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-takeaway#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-6",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-key#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-7",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-brief#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-8",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.2/to-full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-9",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-brief#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-10",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-key#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-11",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-takeaway#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-12",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-key#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-13",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-brief#2",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-ui-reading-line-14",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "R9 chapter@0.4/to-full#1",
+      "build": "renderer"
+    },
+    {
+      "id": "fold-recall-one-word",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "a correct one-word key answer need not repeat the context visible in its recall cue",
+      "build": "locales"
+    },
+    {
+      "id": "fold-recall-protected-scope",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "concise key answers retain protected numbers, negation, restriction, conditions and population scope",
+      "build": "locales"
+    },
+    {
+      "id": "fold-export-numbers-column",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-export-language.test.mjs",
+      "name": "Estudio export's Numbers column matches the pane in every locale and export mode",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish Glass exam translates controls without changing questions or answers",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish swap localizes system metadata but preserves candidate titles and licence codes",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "generated magnet labels translate while authored text equal to a UI key stays verbatim",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish calculator flags and errors preserve input data without English prose",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish export and shared layers translate only generated labels",
+      "build": "locales"
+    },
+    {
+      "id": "locale-consumer-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Catalan stop descriptions use the bar's names",
+      "build": "locales"
+    },
+    {
+      "id": "glass-storage-writable",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "glass storage: switching on a fresh writable vault does not create .omarkie",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^glass storage: switching on a fresh writable vault does not create \\.omarkie$"
+      },
+      "pass": "ok: glass storage: switching on a fresh writable vault does not create .omarkie",
+      "fail": "FAIL: glass storage: switching on a fresh writable vault does not create .omarkie",
+      "assertion": ".omarkie absent after opening, switching, and reading Glass"
+    },
+    {
+      "id": "glass-storage-readonly",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-regressions-desktop.mjs",
+      "name": "glass storage: switching a fresh read-only vault does not initialize Glass",
+      "build": "renderer",
+      "env": {
+        "REGRESSION_ONLY": "^glass storage: switching a fresh read-only vault does not initialize Glass$"
+      },
+      "pass": "ok: glass storage: switching a fresh read-only vault does not initialize Glass",
+      "fail": "FAIL: glass storage: switching a fresh read-only vault does not initialize Glass",
+      "assertion": "switching on the read-only vault must not initialize Glass storage"
+    },
+    {
+      "id": "fold-temporal-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-check-temporal.test.mjs",
+      "name": "temporal qualifiers preserve before/after direction across English and Spanish",
+      "build": "locales"
+    },
+    {
+      "id": "fold-temporal-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-check-temporal.test.mjs",
+      "name": "an unsupported temporal qualifier retries rather than inventing the order of actions",
+      "build": "locales"
+    },
+    {
+      "id": "fold-temporal-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-check-temporal.test.mjs",
+      "name": "repeated temporal conditions cannot discharge a second missing relation",
+      "build": "locales"
+    },
+    {
+      "id": "fold-temporal-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-check-temporal.test.mjs",
+      "name": "the recorded beta-blocker Numbers item retries and drops its unsupported after label without rewriting source",
+      "build": "locales"
+    },
+    {
+      "id": "fold-temporal-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-check-temporal.test.mjs",
+      "name": "a temporal retry accepts only the producer's grounded correction",
+      "build": "locales"
+    },
+    {
+      "id": "fold-recall-numeric-feedback",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "omitted numeric dates stay intact in Recall and Teach Back feedback without changing the grade",
+      "build": "locales"
+    },
+    {
+      "id": "property-frontmatter-roundtrip",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/core-properties.test.mjs",
+      "name": "properties round-trip JSON values without touching BOM, EOL, comments, unknown fields or body",
+      "build": "locales"
+    },
+    {
+      "id": "property-frontmatter-flow",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/core-properties.test.mjs",
+      "name": "empty, block and flow frontmatter maps retain their body when a property is added or replaced",
+      "build": "locales"
+    },
+    {
+      "id": "property-topic-frontmatter",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/core-properties.test.mjs",
+      "name": "local Fold excludes valid flow-map frontmatter without leaking metadata into Topic",
+      "build": "locales"
+    },
+    {
+      "id": "fold-estudio-recorded-temporal",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-estudio.test.mjs",
+      "name": "recorded 04-beta-blockers: unsupported after label retries then safely drops without an answer; every other fact survives",
+      "build": "locales"
+    },
+    {
+      "id": "compare-set-four",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/element-swap.test.mjs",
+      "name": "the original comes first in the compare set and the row stops at four",
+      "build": "locales"
+    },
+    {
+      "id": "fold-personal-weak-quotes",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-personal.test.mjs",
+      "name": "weak spots: forgotten cards and missed cells, heaviest first, each quoting the author's own sentence",
+      "build": "locales"
+    },
+    {
+      "id": "locale-print-generated",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish print localizes generated headings and connections without rewriting source text",
+      "build": "locales"
+    },
+    {
+      "id": "locale-stock-stickers",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "Spanish stickers expose localized names and controls for every stock sticker",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-1",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "long paragraphs bound actual FLIP targets instead of creating per-word animations below the unit cutoff",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-2",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "read-only Tab remains native even when an emoji menu was open before the mode changed",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-3",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Recall Cancel restores Make card focus before paint and date feedback keeps one intact token",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-4",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Edition picker shows vault-relative paths without changing the selected source identity",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-5",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Estudio folds verification details and linked sources below every balanced-flow block",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-6",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "unavailable key6 explains why and a magnet deck closes when focus leaves its trigger or contents",
+      "build": "locales"
+    },
+    {
+      "id": "fold-ui016-unit-7",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/fold-view-regressions.test.mjs",
+      "name": "Teach-back reports its actual local checker instead of claiming a Tutor answered",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ui016-pencil-tab",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave$"
+      },
+      "pass": "ok   Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave",
+      "fail": "FAIL Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave",
+      "assertion": "pencil case exposes exactly one native Tab stop"
+    },
+    {
+      "id": "glass-ui016-ink-popover",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^Glass016 ink stays a popover above the pencil case with named round 24 px swatches$"
+      },
+      "pass": "ok   Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
+      "fail": "FAIL Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
+      "assertion": "ink swatch target"
+    },
+    {
+      "id": "glass-ui016-shared-history",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both$"
+      },
+      "pass": "ok   Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both",
+      "fail": "FAIL Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both",
+      "assertion": [
+        "one shared Glass undo control is present",
+        "shared Glass undo restores the older sticky colour after removing newer ink"
+      ]
+    },
+    {
+      "id": "glass-ui-human-cutout-title",
+      "fix": "current-ui",
+      "runner": "desktop",
+      "file": "tests/glass-ui-regressions-desktop.mjs",
+      "name": "GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
+      "build": "renderer",
+      "env": {
+        "GLASS_UI_ONLY": "^GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset$"
+      },
+      "pass": "ok   GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
+      "fail": "FAIL GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
+      "assertion": "a real page cutout renders its human default title"
+    },
+    {
+      "id": "glass-ink-boundary-remnants",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink.test.mjs",
+      "name": "eraser bites a stroke into runs and keeps only drawable remnants",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-segment-clipping",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink.test.mjs",
+      "name": "an eraser clips distant segment vertices at exact circle intersections and interpolates pressure",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-tangency-dots",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink.test.mjs",
+      "name": "eraser tangencies and misses are no-ops, including zero-length segments and single dots",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-returning-polyline",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink.test.mjs",
+      "name": "one eraser circle splits a returning polyline into every outside piece",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-gesture-history",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink-redo-and-lock.test.mjs",
+      "name": "one eraser gesture across two marks is one durable undo item",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-whole-midpoint",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink-redo-and-lock.test.mjs",
+      "name": "stroke eraser reaches the visible middle of a two-vertex stroke",
+      "build": "locales"
+    },
+    {
+      "id": "glass-ink-bite-midpoint",
+      "fix": "current-ui",
+      "runner": "node",
+      "file": "tests/glass-ink-redo-and-lock.test.mjs",
+      "name": "bite eraser reaches the visible middle of a two-vertex stroke",
+      "build": "locales"
+    },
+    {
+      "id": "ui-metric-theme-interface-font",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "theme-interface-font"
+    },
+    {
+      "id": "ui-metric-fold-theme-font",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-theme-font"
+    },
+    {
+      "id": "ui-metric-fold-bar-centred",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-bar-centred"
+    },
+    {
+      "id": "ui-metric-fold-grip-inset",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-grip-inset"
+    },
+    {
+      "id": "ui-metric-fold-topic-bar-boundary",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-topic-bar-boundary"
+    },
+    {
+      "id": "ui-metric-estudio-wide-columns",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "estudio-wide-columns"
+    },
+    {
+      "id": "ui-metric-fold-source-ink-33",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-source-ink-33"
+    },
+    {
+      "id": "ui-metric-patient-preview-top-stable",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "patient-preview-top-stable"
+    },
+    {
+      "id": "ui-metric-patient-reviewed-top-stable",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "patient-reviewed-top-stable"
+    },
+    {
+      "id": "ui-metric-recall-grade-glyph-size",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "recall-grade-glyph-size"
+    },
+    {
+      "id": "ui-metric-recall-missing-date-whole",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "recall-missing-date-whole"
+    },
+    {
+      "id": "ui-metric-fold-deck-focusout-trigger",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-deck-focusout-trigger"
+    },
+    {
+      "id": "ui-metric-fold-deck-focusout-popup",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-deck-focusout-popup"
+    }
+  ],
+  "controls": [
+    {
+      "id": "contract-01",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/chaos-runner-timeout.test.mjs",
+      "name": "rows that finish in time keep the plain exit codes",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-02",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/bubble-image-names.test.mjs",
+      "name": "plain pictures and titles are named as before",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-03",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/calc-input-key-mcg.test.mjs",
+      "name": "a formula naming something that is no input is still refused, by the name the author wrote",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-04",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/canvas-subpath-nesting.test.mjs",
+      "name": "a single heading and the whole note resolve as before",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-05",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/element-image-destination.test.mjs",
+      "name": "a plain image and a spaced file name are read as before",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-06",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/element-table-in-container.test.mjs",
+      "name": "a top-level table is read as before, with or without its outer pipes",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-07",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/element-table-ragged-rows.test.mjs",
+      "name": "even rows are read as before",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-08",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-arrow-label-escape.test.mjs",
+      "name": "Enter and leaving the field each save the arrow label once",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-09",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-image-display-size.test.mjs",
+      "name": "a wide or square picture still scales to the longest edge",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-10",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-image-type-sniff.test.mjs",
+      "name": "the major brand decides, not the box size",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-11",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-moves-partial-folder.test.mjs",
+      "name": "a whole folder rename stays one prefix swap when every tracked note is listed",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-12",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/fold-check-format-nesting.test.mjs",
+      "name": "shallow nesting still keeps the words around the markup",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-13",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/fold-project-comparison-signs.test.mjs",
+      "name": "real HTML tags and comments still drop out of the comparison",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-14",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/asset-url-malformed-escape.test.mjs",
+      "name": "a well-formed JPEG asset keeps its preview candidates",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-15",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/code-block-inline-selection.test.mjs",
+      "name": "Code Block on whole lines and on a paragraph caret keeps its existing output",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-16",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/enter-inline-code-line.test.mjs",
+      "name": "Enter after a real fence opening still closes the fence",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-17",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/footnote-indented-definition.test.mjs",
+      "name": "a footnote definition indented by 0 spaces opens in the rich editor and edits in place",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-18",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/anki-unclosed-image-tags.test.mjs",
+      "name": "pictures of a card still become Markdown links",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-19",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/board-save-failure.test.mjs",
+      "name": "a board edit is saved once after the pause",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-20",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/commons-licence-version.test.mjs",
+      "name": "only a number written after CC0 is its version",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-21",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/commons-licence-version.test.mjs",
+      "name": "a public-domain tag's years are not a licence version",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-22",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/commons-licence-version.test.mjs",
+      "name": "Creative Commons attribution licences keep the version in their name",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-23",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "the zone under test really changes its clocks",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-24",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/dataview-dst-dates.test.mjs",
+      "name": "a difference with no clock change in between is unchanged",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-25",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "POSIX: trashing a folder asks about an unsaved note inside it",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-26",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "POSIX: a trashed folder closes the notes inside it and no others",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-27",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "POSIX: a renamed folder carries its open notes along",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-28",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/file-operation-windows-paths.test.mjs",
+      "name": "POSIX: a renamed note shows its new file name",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-29",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/file-tree-windows-paths.test.mjs",
+      "name": "POSIX: the file tree nests each entry inside its folder",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-30",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/folder-name-windows-paths.test.mjs",
+      "name": "POSIX: the sidebar heading is the folder name",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-31",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/folder-name-windows-paths.test.mjs",
+      "name": "POSIX: the Move dialog offers the open folder by name",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-32",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/folder-sync-sibling.test.mjs",
+      "name": "a vault inside a sync app's folder, or under a hidden sync marker, is still labelled",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-33",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/image-import-long-name.test.mjs",
+      "name": "an astral letter that fits inside the length limit stays in the image name",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-34",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/image-name-percent.test.mjs",
+      "name": "a picture name is the last path segment, decoded when it is valid percent-encoding",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-35",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/review-rescue-cancel.test.mjs",
+      "name": "cancelling a rescue on the first card changes nothing",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-36",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/srs-cloze-large-number.test.mjs",
+      "name": "a gap in cloze numbers adds no card",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-37",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/vault-snapshot-unreadable.test.mjs",
+      "name": "a readable vault is a complete inventory",
+      "reason": "Companion unchanged-behavior check; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-38",
+      "fix": "current-ui",
+      "runner": "gates",
+      "build": "renderer",
+      "file": "tests/fold-view-regressions-desktop.mjs",
+      "name": "G1 ward/topic#3",
+      "reason": "Landing contract depends on the new chip; missing baseline affordance is proved by the header and keyboard cases, not an unexecuted landing."
+    },
+    {
+      "id": "contract-39",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/fold-recall-gradable.test.mjs",
+      "name": "exact one-word and one-line answers already grade by correctness, not length",
+      "reason": "Existing-behavior grading control; not claimed as fail-first proof."
+    },
+    {
+      "id": "contract-40",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/locale-leaks.test.mjs",
+      "name": "compiled catalogs agree with their source fragments",
+      "reason": "Generated-catalog consistency control; not claimed as pre-fix consumer failure."
+    },
+    {
+      "id": "contract-41",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-surface-and-words.test.mjs",
+      "name": "a mark saved past a narrow window is drawn inside it; the stored spot is not touched",
+      "reason": "New internal helper API, absent562; parent consumer proof belongs to the Glass UI, not a missing-export import."
+    },
+    {
+      "id": "contract-42",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/glass-surface-and-words.test.mjs",
+      "name": "cutout titles name the block in words, never the parser token",
+      "reason": "New internal helper API, absent562; parent consumer proof belongs to the Glass UI, not a missing-export import."
+    },
+    {
+      "id": "contract-43",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/study-panels-regressions.test.mjs",
+      "name": "GS-27: a flashcard shows highlighted words without their == marks",
+      "reason": "New internal helper API, absent562; the real flashcard consumer is proved by study-panels-ui-7."
+    },
+    {
+      "id": "contract-44",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/verify-step-output.test.mjs",
+      "name": "a successful step over its recorded duration plus rounding slack fails the performance budget",
+      "reason": "New measured-duration CLI contract, not claimed as a historical bug proof."
+    },
+    {
+      "id": "contract-45",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "make-ready preserves a plain Markdown body and is idempotent",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-46",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "property writes reject prototype-mutating keys without changing ordinary prototype-named fields",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-47",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "frontmatter offsets identify exactly its YAML and malformed metadata is rejected",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-48",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "Full preserves arbitrary author Markdown code units, including BOM and mixed line endings",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-49",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "sentence cuts preserve numbers, negations, qualifiers, abbreviations and inline Markdown",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-50",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "UTF-16 evidence anchors select the requested occurrence, not UTF-8 byte offsets",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-51",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "quote anchoring finds canonically equivalent Unicode without changing source text",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-52",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "parsed units retain exact source slices and ordered UTF-16 offsets across Markdown block types",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-53",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "pinned author sentences survive Takeaway with their exact clinical payload",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-54",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "Fold records survive JSON transport and reject broken stored provenance by path",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-55",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "reply JSON and fenced JSON round-trip, while fabricated or cross-unit provenance is refused",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-56",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "SHA-256 matches the platform oracle across byte and padding boundaries",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-57",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "monotonic repair follows an independent prefix-minimum oracle and leaves input untouched",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-58",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "fold-worthiness respects both exact word-count boundaries",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-59",
+      "fix": "current-ui",
+      "runner": "node",
+      "build": "locales",
+      "file": "tests/core-properties.test.mjs",
+      "name": "fenced code remains a raw block and never contributes words",
+      "reason": "New property coverage of an unchanged invariant; fixed-side flakes only."
+    },
+    {
+      "id": "contract-60",
+      "fix": "current-ui",
+      "runner": "gates",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "aggregate": "all",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
+        "--grep",
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-added-no-source-ink",
+      "reason": "Unchanged author/addition separation invariant; five fixed runs must measure actual added words, not claim a new pre-fix defect."
+    },
+    {
+      "id": "contract-61",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "glass",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-62",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "study",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-63",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "live-cards",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-64",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "media",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-65",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "timeline",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-66",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "documents",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-67",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "sketch",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-68",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "recording",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-69",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "fold-short",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-70",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "partial",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-71",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "policy",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-72",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "swap",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "contract-73",
+      "fix": "current-ui",
+      "runner": "playwright",
+      "file": "tests/visual-bench.spec.mjs",
+      "build": "renderer",
+      "env": {
+        "OMARKIE_VISUAL_PROOF_ONLY": "1",
+        "TZ": "UTC"
+      },
+      "requiresEnv": [
+        "OMARKIE_VISUAL_CONTAINER",
+        "OMARKIE_VISUAL_CANONICAL_IMAGE",
+        "SOURCE_DATE_EPOCH"
+      ],
+      "args": [
+        "node_modules/playwright/cli.js",
+        "test",
+        "--config",
+        "tests/bench.config.mjs",
+        "--project=en-light-1440-100",
+        "--grep",
+        "(?:^| )(glass|study|live-cards|media|timeline|documents|sketch|recording|fold-short|partial|policy|swap|recording-save)$"
+      ],
+      "support": [
+        "tests/bench.config.mjs",
+        "tests/bench-ui.mjs",
+        "tests/visual-baselines/approval.json",
+        "tests/theme-audit.mjs",
+        "tests/visual-runtime.json"
+      ],
+      "name": "recording-save",
+      "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    }
+  ]
+}

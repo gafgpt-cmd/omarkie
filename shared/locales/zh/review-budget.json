@@ -24,5 +24,6 @@
   "Study storage refused the change.": "学习存储拒绝了更改。",
   "{{value}} min": "{{value}} 分钟",
   "{{value}} h": "{{value}} 小时",
-  "{{value}} d": "{{value}} 天"
+  "{{value}} d": "{{value}} 天",
+  "due_other": "到期"
 }

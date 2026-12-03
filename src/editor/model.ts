@@ -51,11 +51,16 @@ export function sourceOffset(source: string, offset: number, start = 0) {
 function nonDefaultEndings(source: string, ending: string) {
   return ending === "\n" ? source.includes("\r") : ending === "\r\n" ? /\r(?!\n)|(?<!\r)\n/.test(source) : source.includes("\n");
 }
+// A lone CR directly before an LF would read back as one CRLF break; an extra CR keeps them two breaks.
+export function separateBreaks(source: string, first: number, last: number, inserted: string) {
+  if (inserted.endsWith("\r") && source[last] === "\n") inserted += "\r";
+  return source[first - 1] === "\r" && (inserted || source.slice(last, last + 1)).startsWith("\n") ? "\r" + inserted : inserted;
+}
 function sourceChange(source: string, from: number, to: number, insert: string, ending: string): TextChange {
   const first = sourceOffset(source, from), last = sourceOffset(source, to - from, first);
   const removed = source.slice(first, last), count = newlines(insert), endings = count ? removed.match(/\r\n?|\n/g) : null;
   let index = 0;
-  const inserted = count ? insert.replace(/\n/g, () => endings?.length === count ? endings[index++] : ending) : insert;
+  const inserted = separateBreaks(source, first, last, count ? insert.replace(/\n/g, () => endings?.length === count ? endings[index++] : ending) : insert);
   return { from: first, removed, inserted };
 }
 // Blocks keep their ids across parses: exact matches first, then same-kind blocks at the same position.
@@ -107,6 +112,7 @@ export class MarkdownDocument {
   private redoStack: Command[] = [];
   private group = false;
   private compositionSession: { entry: Snapshot; undo: Command[]; redo: Command[] } | null = null;
+  private replaying = false;
   beginComposition() {
     if (this.compositionSession) return;
     this.closeGroup();
@@ -119,7 +125,11 @@ export class MarkdownDocument {
     this.undoStack=session.undo; this.redoStack=session.redo;
     this.text=session.entry.text; this.selection=session.entry.selection; this.rawSource=session.entry.rawSource; this.compositionSession=null;
     this.closeGroup();
-    const changed=after.rawSource === null ? this.replace(0,this.text.length,after.text,"composition",after.selection) : this.replaceSource(after.rawSource,"composition",after.selection);
+    // The tree and the change listeners already followed each composition edit; the replay only records the one undo step.
+    this.replaying = true;
+    let changed;
+    try { changed = after.rawSource === null ? this.replace(0,this.text.length,after.text,"composition",after.selection) : this.replaceSource(after.rawSource,"composition",after.selection); }
+    finally { this.replaying = false; }
     this.closeGroup(); return changed;
   }
   get canUndo() {
@@ -266,7 +276,7 @@ export class MarkdownDocument {
     this.selection = selection;
     if (from === to && !insert && !raw) return false;
     const length = before.text.length;
-    for (const listener of [...this.changeListeners]) listener(from, to, insert, length);
+    if (!this.replaying) for (const listener of [...this.changeListeners]) listener(from, to, insert, length);
     const now = Date.now(),
       previous = this.undoStack.at(-1),
       end = previous ? previous.from + previous.inserted.length : -1;
@@ -307,7 +317,7 @@ export class MarkdownDocument {
       this.undoStack.shift();
     this.group = ["typing", "composition"].includes(kind);
     this.redoStack = [];
-    if ((from !== to || insert) && !this.patch(from, to, insert, before.text) && !this.patchWindow(from, to, insert, before.text)) this.parse();
+    if (!this.replaying && (from !== to || insert) && !this.patch(from, to, insert, before.text) && !this.patchWindow(from, to, insert, before.text)) this.parse();
     return true;
   }
   // Fast path for typing inside one top-level paragraph: re-parse only that paragraph and shift
@@ -454,6 +464,7 @@ export class MarkdownDocument {
     this.text = previous.slice(0, from) + insert + previous.slice(to);
     this.selection = { ...selection };
     this.closeGroup();
+    if (from !== to || insert) for (const listener of [...this.changeListeners]) listener(from, to, insert, previous.length);
     if ((from !== to || insert) && !this.patch(from, to, insert, previous) && !this.patchWindow(from, to, insert, previous)) this.parse();
   }
   // Index of the first block ending at or after the position; blocks are sorted and disjoint.
@@ -486,7 +497,7 @@ export class MarkdownDocument {
     return node.line + newlines(this.text.slice(node.from, position));
   }
   cursorAt(position: number) {
-    const lineStart = this.text.lastIndexOf("\n", position - 1) + 1;
+    const lineStart = position > 0 ? this.text.lastIndexOf("\n", position - 1) + 1 : 0;
     return { line: this.lineAt(position), column: position - lineStart + 1 };
   }
   // Offset of a 1-based line start.

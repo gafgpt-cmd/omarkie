@@ -1,8 +1,8 @@
 # OM-120 · Fold eval
 
-**Release bar not cleared.** Headless checks passed; desktop proof and the blind review are open.
+**Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Real-display cadence and blind review are open.
 
-- Baseline: OM-119 `0e83d50`; Linux, Node `v26.13.1`. No Electron, live model, or human trial.
+- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
 - **Pass / Fail** = observed on the stated scope. **Unmeasured** = no result for the full criterion. Desktop test names are rerun targets, not passing evidence.
 
@@ -18,37 +18,60 @@
 | Negation / condition polarity: 100% | **Pass · golden + checker, 01–08** | G: all listed negation and condition spans were quoted by a line with a matching payload class or token; EN/ES checker cases rejected dropped or invented polarity. Not a blind clause-by-clause audit. |
 | ★ recall: ≥0.8 per fixture | **Pass · lexical proxy, 01–08** | G: 8/8 sheets reached ≥0.8 using ≥50% fact-word overlap with starred items (table match is table-level). Exact recall scores were not emitted. |
 | Structure: ≥1 comparison table for ≥2 entities; Números for ≥3 numbers | **Pass · fixture flags, 01–08** | G: 7/7 flagged comparison sheets had a `vs` table; 8/8 flagged numbers sheets had ≥3 Números rows. |
-| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Unmeasured · desktop** | G: item and word caps passed on 8/8 sheets. F: 14/14 reference sheets passed the two-Markdown-line rule. Neither measures wrapping or chunk height. Use [Estudio desktop](../tests/fold-estudio-desktop.mjs) plus per-chunk measurements at 1440×900. |
+| Density: one screen per chunk at 1440 px; prose ≤2 lines | **Pass · desktop, 01–08** | `fold-density-desktop.mjs`, 1440×900 at 100%. All 16 EN/ES layouts fit every rendered chunk within 788 usable px; longest prose preview: two lines. Full text and evidence open inline with Enter. No missing facts, split numbers, broken Wide card spans or horizontal overflow. |
 | Rival First Aid: blind Claude score ≥4/5 vs hand-made sheet; human reviewer spot-checks 3 | **Unmeasured · blind review** | No scores. Use the trial below. |
+
+### S1 · Before → after
+
+Before: handoff baseline `6b5da1c54b`. The largest chunk initially counted source-matched row heights; after, it measures the whole rendered chunk with its heading and any footer. The source-request cap and required-fact checks did not change. Table cells are recorded separately by the runner, not gated as prose.
+
+| Fixture | Layout | Largest chunk / usable px | Sheet px | Chunks | Max prose lines |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 01-adhf-ward-guide | Column | 1471/796 → 737/788 | 2464 → 1519 | 2 → 3 | 3 → 1 |
+| 01-adhf-ward-guide | Wide | 813/796 → 664/788 | 1302 → 1186 | 2 → 2 | 2 → 2 |
+| 04-beta-blockers | Column | 797/796 → 684/788 | 1781 → 1145 | 3 → 2 | 3 → 2 |
+| 04-beta-blockers | Wide | 553/796 → 723/788 | 1061 → 932 | 3 → 2 | 3 → 2 |
+| 06-acid-base | Column | 704/796 → 704/788 | 1738 → 1130 | 3 → 2 | 4 → 2 |
+| 06-acid-base | Wide | 520/796 → 551/788 | 1020 → 874 | 3 → 2 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Column | 1316/796 → 652/788 | 2349 → 1519 | 1 → 3 | 4 → 2 |
+| 08-nephritic-vs-nephrotic | Wide | 748/796 → 672/788 | 1311 → 1233 | 1 → 2 | 3 → 2 |
+| 02-nota-evolucion-clinica | Column | 701/796 → 674/788 | 1914 → 1226 | 3 → 2 | 3 → 2 |
+| 02-nota-evolucion-clinica | Wide | 389/796 → 653/788 | 1105 → 991 | 3 → 2 | 3 → 2 |
+| 03-hipertermia-maligna | Column | 1369/796 → 739/788 | 2680 → 1583 | 3 → 3 | 3 → 2 |
+| 03-hipertermia-maligna | Wide | 767/796 → 711/788 | 1401 → 1198 | 3 → 2 | 3 → 2 |
+| 05-algoritmo-pcr-rcp | Column | 1712/796 → 740/788 | 2482 → 1538 | 1 → 3 | 4 → 2 |
+| 05-algoritmo-pcr-rcp | Wide | 939/796 → 543/788 | 1354 → 1302 | 1 → 3 | 3 → 2 |
+| 07-metformina-erc | Column | 1243/796 → 661/788 | 2057 → 1190 | 2 → 2 | 3 → 2 |
+| 07-metformina-erc | Wide | 606/796 → 619/788 | 1233 → 974 | 2 → 2 | 3 → 2 |
 
 ## §9.6 · Cross-cutting checks
 
 | Rule | Status | Observed evidence / remaining proof |
 | --- | --- | --- |
-| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Unmeasured · desktop** | M: word correspondence and 300-unit cutoff; P: compute/cache only. Run strict desktop budgets and capture actual cadence, commit and anchor/height changes. |
-| Never lies: author vs model obvious; ⚡ never hides ★; AI labelled | **Unmeasured · full rule** | N: data contract separates author and model lines; Ask takes only exact source quotes. Verify source ink and AI labels in the renderer, and ⚡/★ together after OM-121. |
-| Never loses: every mark visible somewhere at every stop; count + jump | **Pass · local projection; desktop unmeasured** | M: 7/7 test marks accounted for exactly once at each local stop, including the orphan tray. Verify visible counts, jumps and Estudio coverage in the app. |
-| Offline first: moments 1–3 fully usable without model | **Unmeasured · end to end** | M: morph, pins and recall grading are local. N: 5 CLI stops without a model. Verify all three app paths, including local voice and personal ranking, with network/model disabled. |
-| Reversible: all actions undoable; source Markdown unchanged | **Unmeasured · full rule** | N: CLI Fold/export left source bytes unchanged; drag preserves the evidence scrap. Desktop: undo each state change, reopen, compare source hashes. |
-| Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion | **Unmeasured · desktop** | No recordings collected. Screenshot checks in existing tests do not satisfy the video requirement. |
+| Feels physical: 60 fps scrub, commit ≤50 ms, no layout jump | **Pass · strict, Xvfb** | `fold-rules-desktop.mjs` strict, 10k words, 12 switches, five consecutive runs: CPU task 29-46 ms, app commit 22.8-40.4 ms, key to frame 25.6-48.4 ms, anchor 0.50 px max. One earlier run of eight on a loaded host read 64 ms CPU. Topic keeps the same lines and scroll offset. Pinned main `c0fc1562`: 91 ms CPU, 576.50 px shift. `fold-view-desktop.mjs` scrub: 0.1 ms input p95, 14 ms longest task, Xvfb frame p95 16.7 ms. Physical compositor cadence unmeasured. |
+| Never lies: author vs model obvious; ⚡ never hides ★; AI labelled | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 100% author ink through Topic; no fold-added text styled as author. At Estudio, AI label visible at top and end; 136 verbatim quotes within the named source blocks; no ★ lost after lapses. No model-written ladder to measure. |
+| Never loses: every mark visible somewhere at every stop; count + jump | **Pass · EN 01 and ES 03** | `fold-rules-desktop.mjs`: 6/6 marks accounted for at each stop, including Estudio. Topic jump restores every counted mark to the page. Estudio dot counts 5/6 and 4/6, zero missing dots; jump focuses a visible missing mark. |
+| Offline first: moments 1–3 fully usable without model | **Partial · desktop, typed** | `fold-rules-desktop.mjs`, ES 03: 0 renderer, proxy or off-host main-process network connects; local pin and ⚡ ranking pass; 8/8 exact typed answers pass and 8/8 wrong answers miss. Physical microphone and local speech engine unmeasured. |
+| Reversible: all actions undoable; source Markdown unchanged | **Pass · desktop, tested actions** | `fold-rules-desktop.mjs`, EN 01: stops, pin, Adjust, sheet/tray/page sends, recall and Estudio card acceptance each return to prior state. Both notes byte-identical after run, close and reopen. |
+| Proof: each moment recorded in light/dark, ES/EN; keyboard-only and reduced motion | **Partial · desktop** | `fold-proof-core-desktop.mjs` and `fold-proof-core2-desktop.mjs`: 12/12 variants each. `fold-proof-study2-desktop.mjs`: 8/8. Remaining moments below; Xvfb does not measure physical display or pointer hardware. |
 
 ### Moment-by-moment
 
-No full §9.6 passes. **Unmeasured** here means the full moment has not cleared the desktop bar, even where a unit path passed. Desktop command: `node tests/<file>` after building the app on the runner. The links identify existing checks; extend recording/coverage where needed.
+Desktop rerun: build the app, then `node tests/<file>`. Recorded desktop passes cover the named inputs, themes and variants, not an unmeasured hardware or model path.
 
 | Moment | Status | Headless result | Desktop target / gap |
 | --- | --- | --- | --- |
-| 1 · La Condensación | **Unmeasured** | M pass: author token identity across fixture 12; large-token fallback and scrub segment mapping. | [fold-view-desktop.mjs](../tests/fold-view-desktop.mjs): cadence, commit, reserved heights, reduced motion; add pinch and Ctrl+scroll proof. |
-| 2 · Tu pliegue | **Unmeasured** | M pass: highlight pins keep author words through Takeaway. No personalized-ranking result. | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs) for pins; full ⚡/★, Dudas and unread paths after OM-121 (out of scope). |
-| 3 · Pliegue de memoria | **Unmeasured** | M pass: Topic → Takeaway → Key, token grading and accepted draft due immediately. | [fold-estudio-desktop.mjs](../tests/fold-estudio-desktop.mjs): recall path; capture local voice, reveal stability and FSRS → ⚡ loop. |
-| Rayos X | **Unmeasured** | No headless lens measurement. | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): pen, keyboard and hold/release with stable layout. |
-| Corte | **Unmeasured** | M pass: changing stop keeps Full-side words and marks dropped words. | [fold-evidence-desktop.mjs](../tests/fold-evidence-desktop.mjs): divider drag, keyboard and tint. |
-| Glass se pliega | **Unmeasured** | M pass: decks, out-of-fold marks, stickies, ink and orphan projection. | [fold-glass-desktop.mjs](../tests/fold-glass-desktop.mjs): ink round trip, count/jump, undo and no note write. |
-| Pregunta al pliegue | **Unmeasured** | N pass: exact kept/dropped quotes; local answer work <50 ms at each tested stop on a 100 KB note, excluding renderer time. | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?`/pen, visible labels and renderer commit. |
-| Nueva edición | **Unmeasured** | N pass: ES/EN changed numbers, new never-dos, dropped recommendations and sections. | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard, source reveal and renderer work. |
-| Clase plegada | **Unmeasured** | M pass: Topic timestamps match transcript lines; timestamp magnets survive the journal. | [fold-lecture-desktop.mjs](../tests/fold-lecture-desktop.mjs): audio seeks, Estudio-cell return to source and timing. |
-| Arrastra el significado | **Unmeasured** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [fold-drag-desktop.mjs](../tests/fold-drag-desktop.mjs): actual drop, card/excerpt, return and undo. |
-| Cómo creció | **Unmeasured** | N pass: journal replay restores what stood at a moment; lapsed card becomes weak. | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): scrub, playback and visible mark history. |
+| 1 · La Condensación | **Pass · desktop gesture proof** | M pass: author token identity across fixture 12; large-token fallback and scrub segment mapping. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants. Trusted pointer drag interpolates word positions and opacity; Ctrl-wheel and pinch reach the expected paragraph and page stops. Physical trackpad unmeasured. |
+| 2 · Tu pliegue | **Pass · desktop pin proof** | M pass: highlight pins keep author words through Takeaway. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; paragraph and exact sentence highlights survive with ★, including punctuation, then Undo restores the unpinned text. Offline ⚡ ranking measured separately above. |
+| 3 · Pliegue de memoria | **Partial · desktop, typed** | M pass: Topic → Takeaway → Key, token grading and accepted draft due immediately. | [Recorded proof](../tests/fold-proof-core-desktop.mjs): 4/4 variants; typing, covered answers, partial and missed grading, stable row geometry, accepts a card and returns focus. Local voice and FSRS → ⚡ loop unmeasured in this proof. |
+| Rayos X | **Pass · desktop proof** | No headless lens measurement. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 EN/ES light/dark and reduced-motion variants; keyboard and trusted pen input, author text and highlight, no layout movement. |
+| Corte | **Pass · desktop proof** | M pass: changing stop keeps Full-side words and marks dropped words. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; keyboard and real pointer divider, correct tint, stable layout, Escape keeps the prior stop and focus. |
+| Glass se pliega | **Pass · desktop proof** | M pass: decks, out-of-fold marks, stickies, ink and orphan projection. | [Recorded proof](../tests/fold-proof-core2-desktop.mjs): 4/4 variants; ink and sticky reveal, clip deck, truthful counts, Topic jump via keys and click, Undo and unchanged note bytes. |
+| Pregunta al pliegue | **Pass · desktop proof** | N pass: exact kept/dropped quotes; local answer work <50 ms at each tested stop on a 100 KB note, excluding renderer time. | [fold-ask-desktop.mjs](../tests/fold-ask-desktop.mjs): `?` and pen open the local answer within 50 ms; exact quotes, AI label and cancel pass. EN/ES light/dark captures. |
+| Nueva edición | **Pass · desktop proof** | N pass: ES/EN changed numbers, new never-dos, dropped recommendations and sections. | [fold-edition-desktop.mjs](../tests/fold-edition-desktop.mjs): keyboard picker, old/new numbers, dropped lines, source reveal and worker budget pass. EN/ES light/dark captures. |
+| Clase plegada | **Partial desktop** | M pass: Topic timestamps match transcript lines; timestamp magnets survive the journal. | [Recorded keyboard proof](../tests/fold-proof-study2-desktop.mjs): 46/46 checks, EN/ES light/dark with reduced motion variants; Estudio, editor and return all land at 7.2 s. [Recording and player](../tests/fold-lecture-desktop.mjs): landings within 200 ms; 1440 px images pass; 720 px images differ in baseline crop height. Audible output on a physical device remains unmeasured. |
+| Arrastra el significado | **Partial · desktop** | N pass: four payload types, source link and exact evidence in the journaled scrap. | [Recorded proof](../tests/fold-proof-study2-desktop.mjs): 62/62 checks across four variants. Line grip and Estudio cell drops make an active card; its link returns to the cited line. `D` sends the Estudio fact to a sheet or loose tray; Undo returns focus to the cell. [Desktop drag](../tests/fold-drag-desktop.mjs): linked paste and return pass. Direct drop into another note unmeasured. |
+| Cómo creció | **Pass · desktop proof** | N pass: journal replay restores what stood at a moment; lapsed card becomes weak. | [fold-growth-desktop.mjs](../tests/fold-growth-desktop.mjs): EN/ES light/dark; scrub, replay, weak cards, Corte handoff and unchanged source. Longest renderer task 24.8 ms CPU. |
 
 ### Local timing · P
 

@@ -15,7 +15,7 @@ export function FoldAudio({ audio }: { audio: RefObject<HTMLAudioElement | null>
     return () => { for (const [name, listener] of events) element.removeEventListener(name, listener); };
   }, [audio]);
   const label = playing ? t("Pause lecture") : t("Play lecture");
-  return <button type="button" className="fold-stop fold-play" aria-label={`${label}, ${clockLabel(second * 1000)}`} title={label}
+  return <button type="button" className="fold-stop fold-play" aria-label={`${label}, ${clockLabel(second * 1000)}`} title={`${label} · Enter`}
     data-playing={playing || undefined} onClick={() => {
       const element = audio.current;
       if (!element) return;

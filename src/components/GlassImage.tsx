@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlignLeft, AlignRight, Bandage, BringToFront, Layers, Lock, LockOpen, RotateCw, SendToBack, Trash2 } from "lucide-react";
@@ -172,41 +173,41 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
   const rotation = `rotate(${image.rot}deg)`;
   return <div ref={frame} className="glass-image" data-magnet={image.id} data-wrap={image.wrap} data-glass-image data-glass-layer="media"
     data-locked={image.locked || undefined} data-tape={image.tape || undefined} data-selected={selected || undefined}
-    data-busy={busy || undefined} tabIndex={0} role="group" aria-label={`Image, ${image.name}`}
+    data-busy={busy || undefined} tabIndex={0} role="group" aria-label={t("Image, {{name}}", { name: image.name })}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px`, "--glass-image-rot": rotation } as React.CSSProperties}
     onKeyDown={key} onFocus={onSelect}>
     <span className="glass-image-body" data-glass-image-body onPointerDown={event => begin(event, "move")}
       onPointerMove={move} onPointerUp={end} onLostPointerCapture={end}>
       {behind ? null : source
         ? <img src={source} alt={image.name} draggable={false} loading="lazy" decoding="async" data-glass-image-source />
-        : <span className="glass-image-fallback" data-glass-image-fallback>{missing ? `${image.name} — not available` : image.name}</span>}
+        : <span className="glass-image-fallback" data-glass-image-fallback>{missing ? t("{{name}} — not available", { name: image.name }) : image.name}</span>}
     </span>
     {visual && <ImageVisuals imageId={image.id} width={place.width} height={place.height} selected={selected}
       {...visual} onPatch={onPatch} />}
     {image.tape && <span className="glass-image-tape" aria-hidden="true" data-glass-image-tape />}
-    {selected && <div className="glass-image-tools" role="group" aria-label="Image">
-      <button type="button" className="glass-image-tool" data-glass-sheets-toggle aria-label="Tracing sheets"
-        title={`Tracing sheets (${image.sheets.length})`} aria-pressed={visual?.sheetsOpen ?? false}
+    {selected && <div className="glass-image-tools" role="group" aria-label={t("Image")}>
+      <button type="button" className="glass-image-tool" data-glass-sheets-toggle aria-label={t("Tracing sheets")}
+        title={t("Tracing sheets ({{count}})", { count: image.sheets.length })} aria-pressed={visual?.sheetsOpen ?? false}
         onClick={() => visual?.onToggleSheets?.()}><Layers size={13} /><span className="glass-image-tool-count">{image.sheets.length || ""}</span></button>
       {imageWrapModes.map(mode => <button type="button" key={mode} className="glass-image-tool" data-glass-wrap={mode}
-        aria-label={wrapLabel(mode)} title={wrapLabel(mode)} aria-pressed={image.wrap === mode} onClick={() => wrap(mode)}>
+        aria-label={t(wrapLabel(mode))} title={t(wrapLabel(mode))} aria-pressed={image.wrap === mode} onClick={() => wrap(mode)}>
         {mode === "left" ? <AlignLeft size={13} /> : mode === "right" ? <AlignRight size={13} /> : mode === "behind" ? <SendToBack size={13} /> : <BringToFront size={13} />}</button>)}
-      <button type="button" className="glass-image-tool" data-glass-tape aria-label="Washi tape" title="Washi tape"
+      <button type="button" className="glass-image-tool" data-glass-tape aria-label={t("Washi tape")} title={t("Washi tape")}
         aria-pressed={image.tape} onClick={() => onPatch({ tape: !image.tape }, true)}><Bandage size={13} /></button>
-      <button type="button" className="glass-image-tool" data-glass-lock aria-label={image.locked ? "Unlock image" : "Lock image"}
-        title={image.locked ? "Unlock image" : "Lock image"} aria-pressed={image.locked} onClick={() => onPatch({ locked: !image.locked }, true)}>
+      <button type="button" className="glass-image-tool" data-glass-lock aria-label={t(image.locked ? "Unlock image" : "Lock image")}
+        title={t(image.locked ? "Unlock image" : "Lock image")} aria-pressed={image.locked} onClick={() => onPatch({ locked: !image.locked }, true)}>
         {image.locked ? <Lock size={13} /> : <LockOpen size={13} />}</button>
-      {onJump && image.source && <button type="button" className="glass-image-tool" data-glass-jump aria-label="Jump to source" title="Jump to source"
+      {onJump && image.source && <button type="button" className="glass-image-tool" data-glass-jump aria-label={t("Jump to source")} title={t("Jump to source")}
         onClick={onJump}>↩</button>}
-      {onMerge && <button type="button" className="glass-image-tool" data-glass-merge={image.id} aria-label="Merge down" title="Merge down into the page"
+      {onMerge && <button type="button" className="glass-image-tool" data-glass-merge={image.id} aria-label={t("Merge down")} title={t("Merge down into the page")}
         onClick={onMerge}>⇩</button>}
-      <button type="button" className="glass-image-tool" data-glass-trash-image aria-label="Move image to trash" title="Move image to trash"
+      <button type="button" className="glass-image-tool" data-glass-trash-image aria-label={t("Move image to trash")} title={t("Move image to trash")}
         onClick={onDelete}><Trash2 size={13} /></button>
     </div>}
     {selected && !image.locked && <>
-      <span className="glass-image-handle" data-glass-handle="se" role="button" tabIndex={-1} aria-label="Resize image"
+      <span className="glass-image-handle" data-glass-handle="se" role="button" tabIndex={-1} aria-label={t("Resize image")}
         onPointerDown={event => begin(event, "resize")} onPointerMove={move} onPointerUp={end} onLostPointerCapture={end} />
-      <span className="glass-image-handle" data-glass-handle="rotate" role="button" tabIndex={-1} aria-label="Rotate image"
+      <span className="glass-image-handle" data-glass-handle="rotate" role="button" tabIndex={-1} aria-label={t("Rotate image")}
         onPointerDown={event => begin(event, "rotate")} onPointerMove={move} onPointerUp={end} onLostPointerCapture={end}><RotateCw size={12} /></span>
     </>}
     {behind && paintHost && createPortal(<img ref={paint} className="glass-image-paint" data-glass-image-paint src={source} alt={image.name}

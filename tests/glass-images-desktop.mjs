@@ -98,9 +98,11 @@ async function reload(page, app, width, theme) {
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 15_000 });
   await expect(page.locator(".glass-image").first()).toBeVisible({ timeout: 30_000 });
-  await page.waitForFunction(() => [...document.querySelectorAll(".glass-image img, [data-glass-image-paint]")].every(img => img.complete), null, { timeout: 20_000 });
   await resize(app, page, width);
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => [...document.querySelectorAll(".glass-image img, [data-glass-image-paint]")].every(img => {
+    const { top, bottom, left, right } = img.getBoundingClientRect();
+    return bottom <= 0 || top >= innerHeight || right <= 0 || left >= innerWidth || (img.complete && img.naturalWidth > 0);
+  }), null, { timeout: 20_000 });
 }
 
 async function blockFor(page, text) {
@@ -279,6 +281,9 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
 
     // Resize; Shift keeps the picture's ratio.
     const moved = await storedFields();
+    const handles = await firstFrame.locator("[data-glass-handle]").evaluateAll(elements => elements.map(element => [element.offsetWidth, element.offsetHeight]));
+    assert.equal(handles.length, 2);
+    assert.ok(handles.every(([width, height]) => width >= 24 && height >= 24), `GS-15: resize and rotate targets: ${JSON.stringify(handles)}`);
     await pointerDrag(page, firstFrame.locator('[data-glass-handle="se"]'), 80, 20);
     await expect.poll(async () => (await storedFields()).w, { timeout: 15_000 }).toBeGreaterThan(moved.w + 60);
     const sized = await storedFields();

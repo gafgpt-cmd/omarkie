@@ -7,6 +7,10 @@ import path from "node:path";
 import sharp from "sharp";
 import { JSDOM } from "jsdom";
 import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { createTranslator } from "../shared/i18n.mjs";
+import { pandocPath } from "../electron/interchange.mjs";
+const t = createTranslator("en");
+if (process.env.OMARKIE_REQUIRE_CONVERTERS) assert.ok(await pandocPath(), "Pandoc must be installed for the real Word export check");
 
 const evidence = process.env.OMARKIE_QA_DIR || await mkdtemp(path.join(os.tmpdir(), "omarkie-reading-evidence-"));
 await mkdir(evidence, { recursive: true });
@@ -47,7 +51,7 @@ async function launch() {
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 async function manager() {
   await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Plugin Manager…", exact: true }).click();
+  await page.getByRole("menuitem", { name: t("插件管理…"), exact: true }).click();
   return page.getByRole("dialog", { name: "Plugin Manager", exact: true });
 }
 async function toggle(name, enabled) {

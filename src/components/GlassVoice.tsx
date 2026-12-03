@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Trash2 } from "lucide-react";
 import type { VoiceMemo } from "../glass/voice-model";
@@ -6,9 +7,9 @@ import { timestampLabel } from "../../shared/voice.mjs";
 // G21: the memo magnet is the audio plus its transcript; the audio bytes stay in the vault.
 async function audioUrl(note: string, magnet: string) {
   const reply = await window.desktop?.glass?.({ note, magnet, action: "asset", which: "audio" });
-  if (!reply?.ok) throw new Error(reply?.error ?? "The recording could not be opened.");
+  if (!reply?.ok) throw new Error(reply?.error ?? t("The recording could not be opened."));
   const { base64, mime } = reply.value ?? {};
-  if (typeof base64 !== "string" || !base64) throw new Error("The recording is missing.");
+  if (typeof base64 !== "string" || !base64) throw new Error(t("The recording is missing."));
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
@@ -23,22 +24,33 @@ export default function GlassVoice({ memo, place, note, selected, onSelect, onDe
 }) {
   const [playing, setPlaying] = useState(false), [position, setPosition] = useState(0), [error, setError] = useState("");
   const audio = useRef<HTMLAudioElement | undefined>(undefined), url = useRef("");
+  const opening = useRef(false), shown = useRef(false);
 
-  useEffect(() => () => {
-    audio.current?.pause();
-    if (url.current) URL.revokeObjectURL(url.current);
-    url.current = "";
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+      audio.current?.pause();
+      if (url.current) URL.revokeObjectURL(url.current);
+      url.current = "";
+    };
   }, []);
 
   async function toggle() {
+    // One load at a time: a second press while the recording loads would start a second, unstoppable player.
+    if (opening.current) return;
     setError("");
     try {
       if (!audio.current || !url.current) {
-        url.current = await audioUrl(note, memo.id);
+        opening.current = true;
+        let opened: string;
+        try { opened = await audioUrl(note, memo.id); } finally { opening.current = false; }
+        if (!shown.current) { URL.revokeObjectURL(opened); return; }
+        url.current = opened;
         const element = new Audio(url.current);
         element.addEventListener("timeupdate", () => setPosition(element.currentTime * 1000));
         element.addEventListener("ended", () => { setPlaying(false); setPosition(0); });
-        element.addEventListener("error", () => { setPlaying(false); setError("The recording could not be played."); });
+        element.addEventListener("error", () => { setPlaying(false); setError(t("The recording could not be played.")); });
         audio.current = element;
       }
       if (audio.current.paused) { await audio.current.play(); setPlaying(true); }
@@ -48,23 +60,23 @@ export default function GlassVoice({ memo, place, note, selected, onSelect, onDe
 
   const duration = memo.duration || memo.segments.at(-1)?.endMs || 0;
   return <div className="glass-voice" data-glass-magnet={memo.id} data-glass-layer="media" data-voice-memo={memo.id}
-    data-selected={selected || undefined} data-voice-playing={playing || undefined}
+    data-selected={selected || undefined} data-voice-playing={playing || undefined} role="group" aria-label={t("Voice memo")}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
     onPointerDown={event => { event.stopPropagation(); onSelect(); }}>
-    <button type="button" className="glass-voice-play" data-voice-play aria-label={playing ? "Pause voice memo" : "Play voice memo"}
-      title={playing ? "Pause" : "Play"} onClick={() => void toggle()}>
+    <button type="button" className="glass-voice-play" data-voice-play aria-label={t(playing ? "Pause voice memo" : "Play voice memo")}
+      title={t(playing ? "Pause" : "Play")} onClick={() => void toggle()}>
       {playing ? <Pause size={14} /> : <Play size={14} />}
     </button>
     <div className="glass-voice-body">
       <div className="glass-voice-meta">
-        <span>Voice memo</span>
+        <span>{t("Voice memo")}</span>
         <time data-voice-clock>{timestampLabel(playing ? position : duration)}</time>
         {memo.lang !== "auto" && <small data-voice-lang>{memo.lang}</small>}
       </div>
-      <p className="glass-voice-text" data-voice-text title={memo.text}>{memo.text || "No transcript"}</p>
+      <p className="glass-voice-text" data-voice-text title={memo.text}>{memo.text || t("No transcript")}</p>
       {error && <p className="glass-voice-error" role="alert">{error}</p>}
     </div>
-    <button type="button" className="glass-voice-delete" data-voice-delete aria-label="Delete voice memo" title="Delete"
+    <button type="button" className="glass-voice-delete" data-voice-delete aria-label={t("Delete voice memo")} title={t("Delete")}
       onClick={onDelete}><Trash2 size={13} /></button>
   </div>;
 }

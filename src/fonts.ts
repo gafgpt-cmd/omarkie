@@ -25,7 +25,7 @@ const catalog: Omit<FontChoice, "name">[] = [
 export const fontIds = ["theme", ...catalog.map(font => font.id)];
 export const defaultFonts: FontPreferences = { documentFont: "theme", headingFont: "theme", codeFont: "theme", interfaceFont: "theme" };
 // Everything outside the document; themes set --chrome-font, the default replaces the platform UI font.
-export const chromeSelector = ".toolbar,.menu-bar,.sidebar,.statusbar,.quick-actions,.more-menu,.sidebar-switcher-menu,.file-context-menu,.rich-search,.cm-search,.table-tools,.table-size-picker,.toast,.leave-focus,.empty-document,.dialog-backdrop>*";
+const chromeSelector = ".toolbar,.menu-bar,.sidebar,.statusbar,.quick-actions,.more-menu,.sidebar-switcher-menu,.file-context-menu,.rich-search,.cm-search,.table-tools,.table-size-picker,.toast,.leave-focus,.empty-document,.dialog-backdrop>*,.canvas-shell,.canvas-picker,.payload-panel,.tutor-curtain";
 export const defaultChromeFont = `"Open Sans","Helvetica Neue",Arial,${emoji},sans-serif`;
 export function fontChoices(omarchyFont: string | null): FontChoice[] {
   const names: Record<string, string> = {
@@ -40,7 +40,7 @@ export function fontChoices(omarchyFont: string | null): FontChoice[] {
 export function fontCss(fonts: FontPreferences, omarchyFont: string | null) {
   const choices = fontChoices(omarchyFont), stack = (id: string) => choices.find(font => font.id === id)?.stack;
   const scope = ":root:not(#_)", text = stack(fonts.documentFont), heading = stack(fonts.headingFont), code = stack(fonts.codeFont), chrome = stack(fonts.interfaceFont);
-  return `${scope} :is(${chromeSelector}){font-family:var(--chrome-font,${defaultChromeFont})!important}` + (chrome ? `${scope}{--chrome-font:${chrome}}` : "")
+  return `${scope}{--interface-font:var(--chrome-font,${defaultChromeFont})}${scope} :is(${chromeSelector}){font-family:var(--interface-font)!important}` + (chrome ? `${scope}{--chrome-font:${chrome}}` : "")
     + (text ? `${scope}{--document-font:${text}}${scope} :is(.rich-document,.print-document){font-family:${text}!important}` : "")
     + (heading ? `${scope} :is(.rich-document,.print-document,.cm-content) :is(h1,h2,h3,h4,h5,h6){font-family:${heading}!important}` : "")
     + (code ? `${scope} :is(.rich-document,.print-document) :is(code,pre,.md-fence,.md-fence *,.md-fence-opening),${scope} .source-mode .cm-scroller{font-family:${code}!important}` : "");

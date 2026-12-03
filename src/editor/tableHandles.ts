@@ -95,8 +95,8 @@ export class TableHandles {
     this.grips.column.hidden = !cell || !table;
     if (!cell || !table || !row) { this.closePicker(false); return; }
     const tableRect = table.getBoundingClientRect(), rowRect = row.getBoundingClientRect(), header = table.rows[0]?.cells[cell.cellIndex];
-    if (row.rowIndex >= 1) this.place(this.grips.row, rowRect, tableRect.left - rowRect.left - 16, rowRect.height / 2 - 9);
-    if (header) { const rect = header.getBoundingClientRect(); this.place(this.grips.column, rect, rect.width / 2 - 9, -6); }
+    if (row.rowIndex >= 1) this.place(this.grips.row, rowRect, tableRect.left - rowRect.left - 26, rowRect.height / 2 - 12);
+    if (header) { const rect = header.getBoundingClientRect(); this.place(this.grips.column, rect, rect.width / 2 - 12, -12); }
     if (!this.picker.hidden && table.dataset.cid !== this.size.cid) this.closePicker(false);
   }
   destroy() {
@@ -185,7 +185,7 @@ export class TableHandles {
   private closePicker(returnFocus: boolean) {
     if (this.picker.hidden) return;
     this.picker.hidden = true; this.picker.removeAttribute("role"); this.sizeButton.setAttribute("aria-expanded", "false");
-    if (returnFocus && this.cell?.isConnected) this.cell.closest<HTMLElement>("[contenteditable=true]")?.focus({ preventScroll: true });
+    if (returnFocus) this.sizeButton.focus({ preventScroll: true });
   }
   private pick(rows: number, columns: number) {
     rows = Math.max(2, Math.min(tableLimits.rows, rows)); columns = Math.max(1, Math.min(tableLimits.columns, columns));

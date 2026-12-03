@@ -222,10 +222,12 @@ class ClozeCrafter {
     const deletions = this.patterns.flatMap(pattern => pattern.deletions(text, type));
     // Classic: card n asks every deletion numbered n. Overlapping: letter n of each sequence (a ask, h hide, s show).
     // Simple: each deletion is its own card.
-    const total = type === "classic" ? Math.max(0, ...deletions.map(item => Number(item.seq)))
+    // Classic numbers may be sparse or huge: walk the numbers in use, never every integer up to the largest.
+    const numbers = type === "classic" ? [...new Set(deletions.map(item => Number(item.seq)))].filter(number => number >= 1).sort((a, b) => a - b) : null;
+    const total = numbers ? numbers.length
       : type === "overlapping" ? Math.max(0, ...deletions.map(item => item.seq.length)) : deletions.length;
     const action = (deletion: Deletion, index: number, card: number) =>
-      type === "classic" ? (Number(deletion.seq) === card + 1 ? "a" : "s")
+      numbers ? (Number(deletion.seq) === numbers[card] ? "a" : "s")
         : type === "overlapping" ? deletion.seq[card] ?? "s" : (index === card ? "a" : "s");
     const sides: CardSide[] = [];
     for (let card = 0; card < total; card++) {

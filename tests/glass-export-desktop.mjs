@@ -59,7 +59,9 @@ await mkdir(path.join(vault, ".omarkie", "share", "glass"), { recursive: true })
 const own = await readdir(path.join(vault, ".omarkie", "glass"));
 const journal = own.find(name => name.endsWith(".jsonl"));
 assert.ok(journal, "own journal exists for the shared fixture");
-await writeFile(path.join(vault, ".omarkie", "share", "glass", journal), await readFile(path.join(vault, ".omarkie", "glass", journal)));
+const sharedJournal = path.join(vault, ".omarkie", "share", "glass", journal);
+const sharedBytes = await readFile(path.join(vault, ".omarkie", "glass", journal));
+await writeFile(sharedJournal, sharedBytes);
 await writeFile(path.join(vault, ".omarkie", "share", "notes.jsonl"), await readFile(path.join(vault, ".omarkie", "notes.jsonl")));
 const before = await checksums(vault);
 
@@ -104,6 +106,16 @@ try {
   async function openNext(folder) {
     await app.evaluate(({ dialog }, folder) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] }); }, folder);
   }
+  async function sharedCardsClearSource(shared) {
+    await expect.poll(() => shared.evaluateAll(cards => {
+      const blocks = [...document.querySelectorAll(".document-editor:not([hidden]) .rich-document > [data-cid]")]
+        .map(block => block.getBoundingClientRect());
+      return cards.every(card => {
+        const box = card.getBoundingClientRect();
+        return blocks.every(block => box.left >= block.right || box.right <= block.left || box.top >= block.bottom || box.bottom <= block.top);
+      });
+    }), { message: "Shared Glass cards must not cover the source text" }).toBe(true);
+  }
 
   await page.reload();
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -119,12 +131,27 @@ try {
   assert.equal(await shared.locator("input,textarea,[contenteditable='true']").count(), 0, "shared glass is read-only");
   const sharedText = await shared.first().innerText();
   assert.match(sharedText, /Shared · read-only/);
+  await sharedCardsClearSource(shared);
+  const spacing = shared.filter({ hasText: "Spacing" });
+  await expect(spacing).toHaveCount(1);
+  const sharedToggle = page.locator(".shared-glass-layer summary");
+  await sharedToggle.click();
+  await expect(spacing).toBeHidden();
+  await sharedToggle.click();
+  await spacing.getByRole("button", { name: "Jump to source" }).click();
+  await expect(page.locator(".rich-document").getByText(second, { exact: true })).toBeInViewport();
 
-  await openExport();
+  const exportDialog = await openExport();
+  const cheatsheetMode = exportDialog.getByRole("radio", { name: "Cheatsheet" });
+  const topEdges = async () => [(await exportDialog.boundingBox()).y, (await cheatsheetMode.boundingBox()).y];
+  const initialEdges = await topEdges();
   await expect(page.locator(".glass-export-order")).toHaveCount(0, { message: "order list only appears for cheatsheets" });
   await chooseMode(page.locator(".utility-dialog"), "Cheatsheet");
+  assert.deepEqual(await topEdges(), initialEdges, "GT-04: choosing a mode doesn't move the dialog or its radios");
   const orderList = page.locator(".glass-export-order li");
   await expect(orderList).toHaveCount(4);
+  const arrowSizes = await orderList.locator("button").evaluateAll(buttons => buttons.map(button => [button.offsetWidth, button.offsetHeight]));
+  assert.ok(arrowSizes.length > 0 && arrowSizes.every(([width, height]) => width >= 24 && height >= 24), "GS-31: export move targets are at least 24 px");
   const titles = () => page.locator(".glass-export-order li > span:not(.glass-export-grip)").allInnerTexts();
   const [a, b] = await titles();
   await orderList.nth(1).getByRole("button", { name: "Move up" }).click();
@@ -136,6 +163,7 @@ try {
   await saveNext(cheatsheet);
   await page.locator(".utility-dialog").getByRole("button", { name: "Export", exact: true }).click();
   await expect(page.locator(".utility-dialog").getByRole("alert")).toContainText("Glass exported:");
+  assert.deepEqual(await topEdges(), initialEdges, "GT-04: export completion doesn't move the dialog or its radios");
   await expect.poll(async () => readFile(cheatsheet, "utf8").catch(() => "")).toContain("# practice — Cheatsheet");
   const sheet = await readFile(cheatsheet, "utf8");
   const orderInFile = [...sheet.matchAll(/^## \d+\. (.+)$/gm)].map(match => match[1].replace(/\[\^\d+\]$/, "").trim());
@@ -195,8 +223,7 @@ try {
   const afterImport = await axi("glass", "list", "--note", "practice.md", "--vault", vault);
   assert.equal(afterImport.magnets.length, 4, "bundle import restores every magnet");
 
-  const sharedChecksum = createHash("sha256").update(await readFile(path.join(vault, ".omarkie", "share", "glass", journal))).digest("hex");
-  assert.equal(createHash("sha256").update(await readFile(path.join(vault, ".omarkie", "share", "glass", journal))).digest("hex"), sharedChecksum, "shared layer never writes");
+  assert.deepEqual(await readFile(sharedJournal), sharedBytes, "showing, folding and jumping from shared glass never writes to it");
 
   // Flattened Markdown renders in the app preview with its relative images resolved.
   await openNext(path.join(out, "practice-flat.md"));
@@ -221,6 +248,7 @@ try {
     await learning(true);
     if ((await page.locator(".shared-glass-layer").count()) === 0) await display("Show shared glass", true);
     await expect(page.locator(".shared-glass-card").first()).toBeVisible();
+    await sharedCardsClearSource(shared);
     await shot(`shared-${theme}-${width}`);
     await openExport();
     await chooseMode(page.locator(".utility-dialog"), "Cheatsheet");
@@ -238,3 +266,5 @@ try {
 } finally {
   await app.close();
 }
+
+await import("./axi-glass-import-desktop.mjs");

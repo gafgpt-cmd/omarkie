@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "src/demo/main.tsx",
+    "src/editor/projectDiagramFrame.ts",
+    "electron/preload.cjs",
+    "scripts/*.mjs",
+    "tests/*.mjs"
+  ],
+  "project": [
+    "src/**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}",
+    "electron/**/*.{js,mjs,cjs,ts}",
+    "shared/**/*.{js,mjs,cjs,ts}",
+    "scripts/**/*.{js,mjs,cjs,ts}",
+    "tests/**/*.{js,mjs,cjs,ts}",
+    "*.{js,mjs,cjs,ts}"
+  ],
+  "ignore": ["tests/webkit.js"],
+  "ignoreDependencies": ["@codemirror/streamparser", "iconv-lite", "@stryker-mutator/tap-runner", "@types/markdown-it", "rolldown"],
+  "ignoreBinaries": ["dpkg-deb", "fc-match", "bsdtar", "makepkg", "vercmp", "unshare", "pkg-config", "gcc"],
+  "ignoreUnresolved": ["./electron/store.mjs"],
+  "rules": { "exports": "warn", "types": "warn" },
+  "eslint": { "config": ["scripts/eslint.config.mjs"] },
+  "playwright": { "config": ["tests/bench.config.mjs"] },
+  "includeEntryExports": true,
+  "treatConfigHintsAsErrors": true,
+  "treatTagHintsAsErrors": true
+}

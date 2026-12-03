@@ -193,7 +193,7 @@ try {
   await expect(panel.locator(".bubble-xray")).toBeVisible();
   await expect(page.locator("[data-bubble-send]")).toBeVisible();
   await shot(page, "voice-bubble-xray-light-1440");
-  await page.locator(".bubble-close").click();
+  await panel.getByRole("button", { name: "Close comment", exact: true }).click();
   await expect(panel).toHaveCount(0);
 
   // Lecture: one save, exactly one new note with a timestamped transcript, its sections and its audio beside it.
@@ -219,12 +219,15 @@ try {
 
   // Light and dark, wide and narrow.
   await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
+  await page.reload();
   await ready(page);
   await glass(page);
   await resize(app, page, 1440);
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
   await capture(page, "voice-light-1440");
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+  // The theme is read at startup, so reload to show it.
+  await page.reload();
   await ready(page);
   await glass(page);
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
@@ -233,6 +236,7 @@ try {
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
   await capture(page, "voice-dark-720");
   await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
+  await page.reload();
   await ready(page);
   await glass(page);
   await resize(app, page, 720);

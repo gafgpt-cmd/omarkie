@@ -113,6 +113,7 @@ async function waitDue(folder, env, count) {
     const label = page.locator("[data-label]");
     await expect(label).toHaveCount(1);
     await expect(label.locator(".glass-label-name")).toHaveText("Median nerve");
+    await expect(label.locator(".glass-label-name")).toHaveAttribute("title", "Median nerve");
     // The save is async: wait for the stored label to settle instead of reading the first write.
     let labelMagnet;
     await expect.poll(async () => {
@@ -147,6 +148,7 @@ async function waitDue(folder, env, count) {
     await expect(panel.locator("[data-srs-front]")).toContainText("Name the pinned structure");
     await page.keyboard.press("Space");
     await expect(panel.locator("[data-srs-back]")).toHaveText("Median nerve");
+    const gradeNames = await panel.locator(".srs-grades button").evaluateAll(buttons => buttons.map(button => button.innerText.trim().split("\n")[0]));
     await page.screenshot({ path: path.join(shots, "g14-review-light-1440.png") });
     await page.keyboard.press("3");
     await waitDue(vault, env, 0);
@@ -178,7 +180,9 @@ async function waitDue(folder, env, count) {
     assert.equal((await axiIn(vault, env, "srs", "due", "--vault", ".")).count, due);
     await page.keyboard.press("Space");
     await expect(exam.locator("[data-exam-answer]")).toHaveText("Median nerve");
+    assert.deepEqual(await exam.locator("[data-exam-grade]").allTextContents(), gradeNames, "GT-02: Exam and SRS show the same grade names");
     await page.keyboard.press("4");
+    await expect(exam.locator('[data-exam-grade="easy"]')).toHaveAttribute("aria-pressed", "true");
     await expect.poll(async () => (await axiIn(vault, env, "srs", "due", "--vault", ".")).count, { timeout: 10_000 }).toBe(0);
     await page.screenshot({ path: path.join(shots, "g14-exam-light-1440.png") });
     await page.keyboard.press("Escape");

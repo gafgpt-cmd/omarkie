@@ -285,14 +285,16 @@ export function locateSubpath(markdown, subpath) {
   }
   const path = subpath.split("#").slice(1).map(headingKey).filter(Boolean);
   if (!path.length) return { lines, start: 0, end: lines.length };
-  let from = 0, found;
+  // Each segment is looked for inside the section of the one before it: a child elsewhere is another heading.
+  let from = 0, until = lines.length, found;
   for (const segment of path) {
-    found = headings.find(heading => heading.line >= from && headingKey(heading.text) === segment);
+    found = headings.find(heading => heading.line >= from && heading.line < until && headingKey(heading.text) === segment);
     if (!found) return null;
+    const following = headings.find(heading => heading.line > found.line && heading.level <= found.level);
     from = found.line + 1;
+    until = Math.min(until, following ? following.line : lines.length);
   }
-  const following = headings.find(heading => heading.line > found.line && heading.level <= found.level);
-  return { lines, start: found.line, end: following ? following.line : lines.length };
+  return { lines, start: found.line, end: until };
 }
 
 // The section's Markdown for a file card, or null when the subpath no longer resolves.

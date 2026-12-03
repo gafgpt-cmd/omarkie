@@ -25,9 +25,9 @@ export function topicMarkdown(title, ladder) {
   return `${blocks.filter(Boolean).join("\n\n")}\n`;
 }
 
-export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel } = {}) {
-  const label = canvasLabel ?? (key => key);
-  const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? "Payload")} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
+export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t } = {}) {
+  const label = canvasLabel ?? t ?? (key => key);
+  const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? label("Payload"))} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
   const notes = new Map();
   const sources = entries => entries.map(({ elementId, start, end, quote }) => {
     const key = JSON.stringify([elementId, start, end, quote]);
@@ -59,7 +59,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       if (steps.length) blocks.push(`## ${label("Flow")} · ${inline(flow.title)}`, steps.map(step => `- ${step}`).join("\n"));
       continue;
     }
-    blocks.push(`## Flow · ${inline(flow.title)}`);
+    blocks.push(`## ${label("Flow")} · ${inline(flow.title)}`);
     if (slides) {
       const labels = new Map(flow.nodes.map(node => [node.id, inline(node.text)]));
       if (flow.edges.length) blocks.push(flow.edges.map(edge =>
@@ -75,13 +75,13 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
       code.push("```");
       blocks.push(code.join("\n"));
     }
-    list("Flow evidence", flow.nodes, node => fact(inline(node.text), node));
+    list(label("Flow evidence"), flow.nodes, node => fact(inline(node.text), node));
   }
-  list(`⚠ ${label("Never")}`, sheet.nunca, item => fact(`**${inline(item.text)}** · ${inline(item.why)}`, item));
+  list(`⚠ ${label("Never", { context: "estudio" })}`, sheet.nunca, item => fact([`**${inline(item.text)}**`, inline(item.why)].filter(Boolean).join(" · "), item));
   for (const block of sheet.bloques) list(label(blockNames[block.kind]), block.bullets, item => fact(inline(item.text), item));
   for (const comparison of sheet.vs) {
     const title = inline(comparison.title);
-    blocks.push(`## ${canvasLabel ? label("{{title}} (vs)").replace("{{title}}", () => title) : `${title} (vs)`}`);
+    blocks.push(`## ${label("{{title}} (vs)").replace("{{title}}", () => title)}`);
     table([inline(comparison.title), ...comparison.columns.map(inline)], comparison.rows.map(row => [
       `${inline(row.label)}${row.stars ? ` ${"★".repeat(row.stars)}` : ""}`,
       ...row.cells.map(cell => fact(inline(cell.text), cell)),
@@ -89,7 +89,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   }
   if (sheet.numeros.length) {
     blocks.push(`## ${label("Numbers")}`);
-    table([canvasLabel ? label("Numbers") : "Number", label("Value"), label("Consequence")], sheet.numeros.map(item => {
+    table([label("Numbers"), label("Value"), label("Consequence")], sheet.numeros.map(item => {
       const value = inline([item.value, item.unit].filter(Boolean).join(" "));
       return [fact(inline(item.label), item), item.decisive ? `**${value}**` : value, inline(item.consequence)];
     }));
@@ -99,7 +99,7 @@ export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides
   list(label("Source gaps"), [...sheet.gaps, ...sheet.checks.dropped], item => fact(inline(item.text ?? label("Not shown by checks")), item));
   list(label("Study cards"), sheet.cards, item => fact(`**${inline(item.q)}** → ${inline(item.a)}`, item));
   if (notes.size) {
-    if (slides) blocks.push("## Evidence");
+    if (slides) blocks.push(`## ${label("Evidence")}`);
     blocks.push([...notes.values()].map(({ id, quote }) =>
       slides ? `- **${id}:** ${inline(quote)}` : `[^${id}]: ${inline(quote)}`).join("\n"));
   }

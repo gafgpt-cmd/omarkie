@@ -26,8 +26,6 @@ function shapeOf(head, fileName) {
   };
 }
 
-const missing = error => { if (error.code !== "ENOENT" && error.code !== "ENOTDIR") throw error; return null; };
-
 // FAT and exFAT stamp whole seconds (2 s on FAT), so size plus an equal mtime is not proof of
 // unchanged content: a same-size edit inside the stamp window keeps the old signature.
 const coarseTypes = new Set(["vfat", "fat", "msdos", "umsdos", "exfat"]);
@@ -185,7 +183,9 @@ export class GlassSync {
 
   async readNote(entry, needShape = true) {
     const file = path.join(this.root, ...entry.path.split("/"));
-    const buffer = await readFile(file).catch(missing);
+    // A note that cannot be read (no permission, too large for one buffer) is skipped on its own;
+    // rethrowing here would stop the whole vault from being indexed and its moves from being followed.
+    const buffer = await readFile(file).catch(() => null);
     if (!buffer) return null;
     const hash = createHash("sha256").update(buffer).digest("hex");
     const utf16 = buffer[0] === 0xff && buffer[1] === 0xfe ? "utf-16le" : buffer[0] === 0xfe && buffer[1] === 0xff ? "utf-16be" : null;
@@ -287,7 +287,9 @@ export class GlassSync {
         }
         if (tracked.length) await this.rebuildNoteKeys();
       }
-      const present = this.caseInsensitive && tracked.length ? new Set([...seen].map(caseFold)) : seen;
+      // Paths are matched by their NFC key even on a case-sensitive drive: a name the disk hands back
+      // decomposed is still the tracked note, not a lost one.
+      const present = tracked.length ? new Set([...seen].map(caseFold)) : seen;
       const missingNotes = tracked.filter(note => !present.has(caseFold(note.path)));
       this.lost = [];
       if (missingNotes.length) {
@@ -304,7 +306,9 @@ export class GlassSync {
           caseOnly.push({ note, match });
           readingsByPath.delete(match.path);
         }
-        const plan = planMoves({ missing, added: added.filter(reading => readingsByPath.has(reading.path)), caseInsensitive: this.caseInsensitive });
+        // The plan sees every tracked path: a folder some notes stayed in is not a renamed folder.
+        const plan = planMoves({ missing, added: added.filter(reading => readingsByPath.has(reading.path)),
+          tracked: tracked.map(note => note.path), caseInsensitive: this.caseInsensitive });
         await this.applyCaseOnly(caseOnly, readingsByPath);
         await this.applyPlan(plan, readingsByPath);
         this.lost = plan.lost.map(item => ({ ...item, title: this.service.notesById.get(item.id)?.title ?? null }));
@@ -486,7 +490,8 @@ export class GlassSync {
     const added = [...this.unclaimed.values()].filter(reading => !this.noteFor(reading.path));
     if (!missingNotes.length && !added.length) return this.status();
 
-    const plan = planMoves({ missing: missingNotes, added, caseInsensitive: this.caseInsensitive });
+    const plan = planMoves({ missing: missingNotes, added, tracked: [...this.service.notesById.values()].map(note => note.path),
+      caseInsensitive: this.caseInsensitive });
     await this.applyPlan(plan, this.unclaimed);
     if (plan.folders.length || plan.moves.length) {
       for (const folder of plan.folders)
@@ -589,7 +594,7 @@ export class GlassSync {
     const offer = this.offer ?? (await this.updateOffer(), this.offer);
     if (!offer) return { brought: [], skipped: [], offer: null };
     const rows = (await this.requestIndex("snapshot")).filter(row => row.kind === "note" && row.hash);
-    const wanted = request?.note ? [request.note] : null;
+    const wanted = request?.note ? String(request.note) : null;
     const candidates = [];
     for (const row of rows) {
       const entry = this.finder.lookup(row.hash);

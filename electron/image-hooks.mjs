@@ -1,7 +1,7 @@
 // Local process hooks for G22: enhance, generate and speech-to-text.
 // Nothing is bundled and no paid API is used: a hook exists only when the person configured one.
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rmdir, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { constants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -46,6 +46,9 @@ function run(argv, { timeout = hookLimit } = {}) {
   });
 }
 
+// A hook may leave an empty output or its own work files behind: the whole scratch folder goes, not just the file we named.
+const discard = scratch => rm(scratch, { recursive: true, force: true }).catch(() => {});
+
 // The hook reads one file and writes one file; the caller keeps the only copy in the vault.
 export async function runImageHook(name, { input, prompt, appData, extension = "png" } = {}) {
   const argv = await commandFor(name, appData);
@@ -58,32 +61,28 @@ export async function runImageHook(name, { input, prompt, appData, extension = "
     await run([...argv, source, output]);
     const bytes = await readFile(output).catch(() => null);
     if (!bytes?.length) {
-      await rmdir(scratch).catch(() => {});
+      await discard(scratch);
       return { ok: false, code: "HOOK_FAILED", hint: "The hook wrote no picture." };
     }
     if (bytes.length > imageDefaults.maxBytes) {
-      await unlink(output).catch(() => {});
-      await rmdir(scratch).catch(() => {});
+      await discard(scratch);
       return { ok: false, code: "OUTPUT_TOO_LARGE", hint: "The hook's picture is too large." };
     }
     const type = imageTypeOf(bytes);
     if (!type) {
-      await unlink(output).catch(() => {});
-      await rmdir(scratch).catch(() => {});
+      await discard(scratch);
       return { ok: false, code: "HOOK_FAILED", hint: "The hook did not write a picture." };
     }
     return { ok: true, path: output, bytes, type, scratch };
   } catch (error) {
-    await unlink(output).catch(() => {});
-    await rmdir(scratch).catch(() => {});
+    await discard(scratch);
     return { ok: false, code: error?.code ?? "HOOK_FAILED", hint: error?.message ?? "The hook failed." };
   }
 }
 
 export async function cleanHookResult(result) {
   if (!result?.scratch) return;
-  await unlink(result.path).catch(() => {});
-  await rmdir(result.scratch).catch(() => {});
+  await discard(result.scratch);
 }
 
 // Batch WAV in, transcript out: the same budget G21 uses, so a clinical vault needs no network.
@@ -102,7 +101,6 @@ export async function transcribe(wav, { appData, extension = "wav" } = {}) {
   } catch (error) {
     return { ok: false, code: error?.code ?? "HOOK_FAILED", hint: error?.message ?? "Speech to text failed." };
   } finally {
-    await unlink(input).catch(() => {});
-    await rmdir(scratch).catch(() => {});
+    await discard(scratch);
   }
 }

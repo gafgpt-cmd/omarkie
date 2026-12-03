@@ -92,6 +92,7 @@ export class DocumentStore {
   fileTokens = new Map();
   folder = null;
   queues = new Map();
+  writeTail = Promise.resolve();
   persistQueue = Promise.resolve();
   scanQueue = Promise.resolve();
   constructor(dataDir) {
@@ -150,27 +151,31 @@ export class DocumentStore {
     if (!record) throw new Error(t("文件已关闭，请重新打开。"));
     return record;
   }
+  withWrites(work) {
+    const operation = this.writeTail.then(work);
+    this.writeTail = operation.catch(() => {});
+    return operation;
+  }
   async save(id, text, destination, force = false, options = {}) {
     if (typeof text !== "string" || Buffer.byteLength(text) > 20 * 1024 * 1024)
       throw new Error(t("文件内容无效或超过 20 MB。"));
     const prior = this.queues.get(id) ?? Promise.resolve();
     const operation = prior
       .catch(() => {})
-      .then(async () => {
+      .then(() => this.withWrites(async () => {
         const record = this.require(id);
         const expectedHash = options.expectedHash === undefined ? record.diskHash : options.expectedHash;
         const file = destination ? path.resolve(destination) : record.path;
         if (!file) throw new Error(t("请先为草稿选择保存位置。"));
-        if (record.path === file && record.conflict && !force) throw Object.assign(new Error(t("磁盘冲突尚未解决，请另存副本或确认覆盖。")), { code: "EXTERNAL_CHANGE" });
         if (record.path === file && !force) {
           let bytes;
           try {
             bytes = await readFile(file);
           } catch (e) {
-            if (e.code !== "ENOENT") throw e;
+            if (e.code !== "ENOENT" && !record.conflict) throw e;
           }
           if (!bytes || digest(bytes) !== expectedHash) {
-            const error = new Error(t("磁盘文件已被其他程序修改，草稿已保留。"));
+            const error = new Error(record.conflict ? t("磁盘冲突尚未解决，请另存副本或确认覆盖。") : t("磁盘文件已被其他程序修改，草稿已保留。"));
             error.code = "EXTERNAL_CHANGE";
             throw error;
           }
@@ -206,9 +211,11 @@ export class DocumentStore {
           savedContent: text,
           diskHash: digest(bytes),
         };
+        // The record now equals the disk: a conflict flagged at session restore is over.
+        delete updated.conflict; delete updated.missing;
         this.records.set(id, updated);
         return { ...updated };
-      });
+      }));
     this.queues.set(id, operation);
     try {
       return await operation;
@@ -337,7 +344,7 @@ export class DocumentStore {
   // as a conflict copy, or goes to the Trash when it already was one.
   async resolve(id, request, trash, move) {
     const prior = this.queues.get(id) ?? Promise.resolve();
-    const operation = prior.catch(() => {}).then(() => this.resolveNow(id, request ?? {}, trash, move));
+    const operation = prior.catch(() => {}).then(() => this.withWrites(() => this.resolveNow(id, request ?? {}, trash, move)));
     this.queues.set(id, operation);
     try { return await operation; }
     finally { if (this.queues.get(id) === operation) this.queues.delete(id); }
@@ -397,6 +404,7 @@ export class DocumentStore {
       bom, encoding,
       lineEnding: content.includes("\r\n") ? "\r\n" : "\n",
     };
+    delete updated.conflict; delete updated.missing;
     this.records.set(id, updated);
     return updated;
   }
@@ -544,7 +552,9 @@ export class DocumentStore {
       String(name || "image")
         .replace(/\.[^.]+$/, "")
         .replace(/[^\p{L}\p{N}_-]/gu, "-")
-        .slice(0, 60) || "image";
+        .slice(0, 60)
+        // The cut may land inside an astral letter; half of one cannot be encoded for the reference.
+        .replace(/[\uD800-\uDBFF]$/, "") || "image";
     const yaml = /^---\r?\n([\s\S]*?)\r?\n---/.exec(options.source || record.content), configured = /^typora-copy-images-to:\s*(.+)$/m.exec(yaml?.[1] || "")?.[1].trim().replace(/^["']|["']$/g, "");
     if (!record.path) await mkdir(this.dataDir, { recursive: true });
     const parent = record.path ? path.dirname(record.path) : path.join(await realpath(this.dataDir), "DraftAssets", digest(record.id)), assets = path.resolve(parent, (configured || options.imageFolder || ".assets").replaceAll("${filename}", record.name.replace(/\.[^.]+$/, "")));

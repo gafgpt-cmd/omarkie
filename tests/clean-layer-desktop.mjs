@@ -51,7 +51,12 @@ try {
 
   await page.getByRole("button", { name: "Learning mode", exact: true }).click();
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await page.getByRole("button", { name: "Clean converted text…", exact: true }).click();
+  // A wide window shows the Layers rail; a narrow one folds the same controls behind the Layers chip.
+  const compact = page.getByRole("group", { name: "Layers", exact: true }).getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+  const cleanLayer = page.getByRole("button", { name: "Clean converted text…", exact: true });
+  await expect(compact.or(cleanLayer)).toBeVisible();
+  if (await compact.isVisible()) await compact.click();
+  await cleanLayer.click();
   await expect(preview.getByRole("heading", { name: "Methods", exact: true })).toBeVisible();
   await bake.click();
   await expect(preview).toBeHidden();
