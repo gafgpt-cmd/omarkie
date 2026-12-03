@@ -13,12 +13,12 @@ test("bundled dictionaries are seeded into the profile, keeping files already th
   const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-spell-")), source = path.join(directory, "dictionaries"), profile = path.join(directory, "profile");
   await mkdir(path.join(profile, "Dictionaries"), { recursive: true });
   await mkdir(source);
-  await writeFile(path.join(source, "en-US-10-1.bdic"), "english");
+  await writeFile(path.join(source, "en-US-10-2.bdic"), "english");
   await writeFile(path.join(source, "es-ES-3-0.bdic"), "spanish");
   await writeFile(path.join(profile, "Dictionaries", "es-ES-3-0.bdic"), "spanisH");
-  assert.deepEqual(seedDictionaries(source, profile).sort(), ["en-US-10-1.bdic", "es-ES-3-0.bdic"]);
-  assert.deepEqual((await readdir(path.join(profile, "Dictionaries"))).sort(), ["en-US-10-1.bdic", "es-ES-3-0.bdic"]);
-  assert.equal(await readFile(path.join(profile, "Dictionaries", "en-US-10-1.bdic"), "utf8"), "english");
+  assert.deepEqual(seedDictionaries(source, profile).sort(), ["en-US-10-2.bdic", "es-ES-3-0.bdic"]);
+  assert.deepEqual((await readdir(path.join(profile, "Dictionaries"))).sort(), ["en-US-10-2.bdic", "es-ES-3-0.bdic"]);
+  assert.equal(await readFile(path.join(profile, "Dictionaries", "en-US-10-2.bdic"), "utf8"), "english");
   assert.equal(await readFile(path.join(profile, "Dictionaries", "es-ES-3-0.bdic"), "utf8"), "spanisH");
   assert.deepEqual(seedDictionaries(path.join(directory, "missing"), profile), []);
 });
