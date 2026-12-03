@@ -62,6 +62,7 @@ test("each mapping and the vault's own link style", () => {
   assert.deepEqual(mergeLines("card", { card: "static", link: "Other note#Heading" }).lines, ["![[Other note#Heading]]"]);
   assert.deepEqual(mergeLines("card", { card: "static", link: "#Heading" }).lines, ["![[#Heading]]"]);
   assert.equal(mergeKindLabel("card", { card: "static", link: "#Heading" }), "Card → section embed");
+  assert.equal(mergeKindLabel("card", { card: "fold" }), "Fold line → stays on the glass");
   assert.deepEqual(mergeLines("card", { card: "ai", title: "Why?", question: "Why kerma?", answer: "Energy per mass." }).lines,
     ["## Why?", "", "**Why kerma?**", "", "Energy per mass."]);
   assert.deepEqual(mergeLines("card", { card: "menu", title: "Dose quiz", choices: [{ label: "Unit?", body: "J/kg" }] }).lines,
@@ -72,6 +73,7 @@ test("each mapping and the vault's own link style", () => {
 test("diff touches only the lines around the anchor", () => {
   const text = "# Title\r\n\r\nFirst paragraph.\r\n\r\nLast paragraph.\r\n";
   const diff = mergeDiff(text, text.indexOf("\r\n\r\nLast"), ["> [!note]", "> Body"], "\r\n");
+  assert.throws(() => mergeDiff(text, text.length + 1, ["> Body"], "\r\n"), /position is outside the note/);
   assert.deepEqual(diff.removed, []);
   assert.deepEqual(diff.added, ["> [!note]", "> Body", ""]);
   assert.ok(diff.next.includes("First paragraph.\r\n\r\n> [!note]\r\n> Body\r\n\r\nLast paragraph.\r\n"));

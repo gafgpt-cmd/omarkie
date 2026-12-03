@@ -287,6 +287,24 @@ test("Spanish print localizes generated headings and connections without rewriti
   ]);
 });
 
+test("Glass print keeps stock sticker art and valid ink as SVG", async t => {
+  await browser(t);
+  const { paintGlassPrint } = await import("../src/editor/glass-print.ts");
+  const main = element("main");
+  main.innerHTML = "<p>Original page text.</p>";
+  const input = { note: "review.md", title: "Glass", magnets: [
+    { id: "star", fields: { kind: "sticker", sticker: "star" } },
+    { id: "trail", fields: { kind: "ink", tool: "pen", color: "#24292f", size: 4, parts: [{ points: [[0.1, 0.1, 0.5], [0.2, 0.2, 0.5]] }] } },
+  ] };
+  await paintGlassPrint(main, { ...input, scope: "page" });
+  assert.equal(main.innerHTML, "<p>Original page text.</p>");
+  await paintGlassPrint(main, { ...input, scope: "flat" });
+  assert.equal(main.firstElementChild.textContent, "Original page text.");
+  assert.equal(element('[data-kind="sticker"] svg').getAttribute("viewBox"), "0 0 32 32");
+  assert.ok(element('[data-kind="sticker"] svg path').getAttribute("d"));
+  assert.ok(element('[data-kind="ink"] svg path').getAttribute("d"));
+});
+
 test("Spanish stickers expose localized names and controls for every stock sticker", async t => {
   const render = await browser(t);
   const { default: Sticker } = await import("../src/components/StickerView.tsx");

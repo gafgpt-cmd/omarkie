@@ -46,6 +46,8 @@ test("sniffed types cover what phones and browsers hand over", () => {
   assert.equal(imageTypeOf(Buffer.from([0xff, 0xd8, 0xff, 0xe0])), "jpeg");
   assert.equal(imageTypeOf(Buffer.from("RIFF0000WEBPVP8 ", "ascii")), "webp");
   assert.equal(imageTypeOf(Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])), "heic");
+  assert.equal(imageTypeOf(Buffer.from("000000206674797061766966", "hex")), "avif");
+  assert.equal(imageTypeOf(new Uint8Array()), null);
   assert.equal(imageTypeOf(Buffer.from("not an image at all", "ascii")), null);
 });
 

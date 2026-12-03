@@ -16,7 +16,7 @@ const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*
     && !/^vaults?\.[cm]?[jt]sx?$/i.test(part))
   && !/(?:^|\/)(?:id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/i.test(name)
   && /\.(?:[cm]?[jt]sx?|json|css|html|md|txt|base|svg|png|jpe?g|gif|webp|woff2?|ttf|otf|webmanifest|wasm|csv|ya?ml|csl|xml|bib)$/.test(name)
-  && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
+  && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party|docs\/showcase)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
 
 export default async function* reporter(source) {
   for await (const event of source) yield JSON.stringify(event, (_key, value) => value instanceof Error

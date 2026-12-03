@@ -175,6 +175,8 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 |---|---|---|
 | `tests/WebKitTests.swift`, `tests/alignment-desktop.mjs`, `tests/background-desktop.mjs`, `tests/background.test.mjs`, `tests/commands.test.mjs`, `tests/compatibility-desktop.mjs`, `tests/conversion.test.mjs`, `tests/desktop.mjs`, `tests/electron-shell.mjs`, `tests/encoding-desktop.mjs`, `tests/encoding.test.mjs`, `tests/export-resources.test.mjs`, `tests/features-desktop.mjs`, `tests/image-actions.test.mjs`, `tests/ime-desktop.mjs`, `tests/install.test.mjs`, `tests/interchange.test.mjs`, `tests/kernel-desktop.mjs`, `tests/kernel.test.mjs`, `tests/launch-files.test.mjs`, `tests/linux-install.mjs`, `tests/parity-desktop.mjs`, `tests/plugin-package-desktop.mjs`, `tests/plugins.test.mjs`, `tests/store.test.mjs`, `tests/webkit.js`, `tests/windows-install.ps1`, `tests/workspace.test.mjs` | Update branding (`Omarkie`/`omarkie-asset://`), locale-aware assertions, fork command/plugin/media/export expectations, DEB/AppImage/Windows/WebKit harness updates | Keep upstream regression suites green against fork behavior |
 
+- `tests/kernel.test.mjs`: cover IME Enter and an unchanged table size in the resize picker.
+
 #### `third-party/` (1) & `web/` (1)
 
 | Upstream file | Our edit | Why |

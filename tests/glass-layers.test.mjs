@@ -69,4 +69,5 @@ test("saved fields decode to defaults and clamp opacity", () => {
   assert.deepEqual(layerState(saved, "notes"), { visible: false, locked: true, opacity: 100 });
   assert.deepEqual(layerState(saved, "media"), { ...glassLayerDefaults });
   assert.deepEqual(layerStates(saved).ink, { ...glassLayerDefaults });
+  assert.deepEqual(layerState({ notes: { opacity: { value: 42.6 } } }, "notes"), { visible: true, locked: false, opacity: 43 });
 });

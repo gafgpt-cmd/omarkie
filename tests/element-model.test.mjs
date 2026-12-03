@@ -74,6 +74,7 @@ test("table cells are elements with row, column and trimmed text", () => {
   assert.ok(cells.every(cell => cell.parent === kind("table")[0].id));
   assert.equal(kind("table").length, 1);
   assert.deepEqual(tableCells("| a | b |"), [{ markdown: "a", start: 2, end: 3 }, { markdown: "b", start: 6, end: 7 }]);
+  assert.deepEqual(tableCells("a\\|b | c"), [{ markdown: "a\\|b", start: 0, end: 4 }, { markdown: "c", start: 7, end: 8 }]);
 });
 
 test("images, formulas and code blocks are their own boxes", () => {

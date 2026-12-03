@@ -218,10 +218,10 @@ export async function launchBench(testInfo, flow) {
     OMARKIE_STT: JSON.stringify([process.execPath, path.join(home, "stt.mjs")]), TZ: "UTC",
     SOURCE_DATE_EPOCH: String(epoch) });
   for (const key of ["OMARKIE_DEV_URL", "ELECTRON_RUN_AS_NODE", "OMARKIE_ENHANCE", "OMARKIE_TEST_GLASS_HOLD"]) delete env[key];
-  env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(clockFile)}`.trim();
   const media = recording ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     `--use-file-for-fake-audio-capture=${path.join(home, "microphone.wav")}%noloop`] : [];
-  const app = await _electron.launch({ args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
+  // Playwright strips NODE_OPTIONS from the Electron process.
+  const app = await _electron.launch({ args: ["-r", clockFile, repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
     locale: variant.language, timezoneId: "UTC", artifactsDir: testInfo.outputPath("artifacts"),
     recordVideo: { dir: testInfo.outputPath("video"), size: { width: variant.width, height: variant.height } } });
   try {
