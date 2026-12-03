@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
@@ -256,7 +256,7 @@ export default function App() {
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
-  const editor = () => editors.current.get(session.activeId);
+  const editor = useCallback(() => editors.current.get(session.activeId), [session.activeId]);
   const printDocument = useRef<HTMLElement>(null);
   const commands = useRef<(command: Command) => void>(() => {});
   const active = session.active;

@@ -264,17 +264,6 @@
       "count": 8
     }
   },
-  "src/components/LearningMode.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 8
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 2
-    }
-  },
   "src/components/PluginsDialog.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
