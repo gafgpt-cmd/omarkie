@@ -20,7 +20,7 @@ export const dictionaryFiles = {
   "ca-ES-3-0.bdic": "e03b0f6b4f1926e43eef08d6984915fe2615afe81c0fedb5c6b30671c0580504",
   "ro-RO-3-0.bdic": "0db54e3f28291d0fd28f049a61a76ade5a98591b6ae16cb7113e2561b0760ec4",
 };
-// Electron 44 and earlier look for the previous English dictionary filename.
+// Electron 43 and 44 look for the previous English dictionary filename.
 const legacyArchive = {
   electron: "44.11.3",
   url: "https://github.com/electron/electron/releases/download/v44.11.3/hunspell_dictionaries.zip",

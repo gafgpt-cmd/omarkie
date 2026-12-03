@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 set -euo pipefail
 
-minimum_electron=35 # First series with Node's SQLite module enabled by default.
+minimum_electron=43
 app=/usr/lib/omarkie/app.asar
 axi=false
 if [[ ${0##*/} == omarkie-axi ]]; then axi=true; fi

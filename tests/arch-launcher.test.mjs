@@ -34,7 +34,7 @@ test("launcher uses the AUR runtime even with Obsidian's older Electron installe
   } finally { await box.done(); }
 });
 
-for (const runtime of ["electron44", "electron35", "electron"]) {
+for (const runtime of ["electron44", "electron43", "electron"]) {
   test(`launcher starts with only ${runtime} installed`, { skip: !linux }, async () => {
     const box = await sandbox({ installed: [runtime] });
     try {
@@ -72,10 +72,11 @@ test("launcher uses the numerically newest installed series with an executable",
 const hasPty = linux && spawnSync("/usr/bin/script", ["--version"]).status === 0;
 
 test("desktop launch reports a missing runtime on stderr and through a critical notification", { skip: !linux }, async () => {
-  for (const installed of [[], ["electron34"], ["electron45-bin"]]) {
+  for (const installed of [[], ["electron42"], ["electron45-bin"], ["electron"]]) {
     const box = await sandbox({ installed });
     try {
-      await box.stub("electron34");
+      await box.stub("electron42");
+      await box.stubElectron("42.0.0");
       await box.stub("notify-send");
       const result = box.run();
       assert.equal(result.status, 1, result.stderr);
@@ -88,9 +89,9 @@ test("desktop launch reports a missing runtime on stderr and through a critical 
 });
 
 test("terminal launch reports a missing runtime without a desktop notification", { skip: !hasPty }, async () => {
-  const box = await sandbox({ installed: ["electron34"] });
+  const box = await sandbox({ installed: ["electron42"] });
   try {
-    await box.stub("electron34");
+    await box.stub("electron42");
     await box.stub("notify-send");
     const result = spawnSync("/usr/bin/script", ["-qec", 'exec "$HOME/omarkie"', "/dev/null"], { encoding: "utf8", env: { PATH: box.root, HOME: box.root, TERM: "dumb" }, timeout: 5000 });
     assert.ifError(result.error);

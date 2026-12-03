@@ -90,7 +90,7 @@ Download the package for your platform from [Releases](https://github.com/gafgpt
 | openSUSE | `omarkie-0.2.3-1.x86_64.rpm` | `sudo zypper install ./omarkie-0.2.3-1.x86_64.rpm` |
 | Any x64 distribution | `Omarkie-0.2.3-linux-x64.AppImage` | `chmod +x` the file and run it |
 
-On Arch, the package depends on `electron`, which pulls in the newest Electron series in the official repositories. Omarkie runs on the newest installed runtime it can use, including versioned packages such as [`electron45-bin`](https://aur.archlinux.org/packages/electron45-bin). It falls back to an older installed series (35 or newer) without prompting for an upgrade. If no usable runtime is found, the launcher prints an error and shows a critical notification when launched from the desktop with `notify-send` available.
+On Arch, the package depends on `electron`, which pulls in the newest Electron series in the official repositories. Omarkie runs on the newest installed runtime it can use, including versioned packages such as [`electron45-bin`](https://aur.archlinux.org/packages/electron45-bin). It falls back to an older installed series (43 or newer) without prompting for an upgrade. If no usable runtime is found, the launcher prints an error and shows a critical notification when launched from the desktop with `notify-send` available.
 
 Other packages bundle their runtime. All packages add the launcher and Markdown file association. Uninstalling keeps your documents and recovery data. AppImage may need FUSE 2; without it, run `./Omarkie-0.2.3-linux-x64.AppImage --appimage-extract` and then `./squashfs-root/AppRun`. Do not disable Chromium's sandbox.
 
