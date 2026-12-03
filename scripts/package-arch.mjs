@@ -39,7 +39,7 @@ const file = path.join(work, name), listing = execFileSync("bsdtar", ["-tf", fil
 for (const entry of ["usr/bin/omarkie", "usr/bin/omarkie-axi", "usr/lib/omarkie/app.asar", "usr/lib/omarkie/app.asar.unpacked/node_modules/@parcel/watcher-linux-x64-glibc/watcher.node", "usr/share/applications/omarkie.desktop", "usr/share/licenses/omarkie/LICENSE"])
   if (!listing.split("\n").includes(entry)) throw new Error(`Arch package lacks ${entry}`);
 const info = execFileSync("bsdtar", ["-xOf", file, ".PKGINFO"], { encoding: "utf8" });
-if (/^depend = electron(?:[0-9]+)?(?:[<>=].*)?$/m.test(info)) throw new Error("Arch package must not require Electron");
+if (!info.split("\n").includes("depend = electron")) throw new Error("Arch package must depend on unversioned Electron");
 const sum = `${createHash("sha256").update(await readFile(file)).digest("hex")}  ${name}`;
 await writeFile(path.join(work, "SHA256SUMS-arch.txt"), sum + "\n");
 console.log(sum);
