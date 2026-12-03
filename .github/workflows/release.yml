@@ -44,21 +44,36 @@ jobs:
           useradd --create-home builder
           chown -R builder: "$GITHUB_WORKSPACE"
           su builder -c "cd '$GITHUB_WORKSPACE' && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci && node --test tests/arch-launcher.test.mjs tests/arch-electron.test.mjs && npm run package:arch"
-      - name: Verify installation and reuse of Obsidian's Electron
+      - name: Verify the Arch package pulls in the official Electron dependency
         run: |
           namcap release/arch/*.pkg.tar.zst
-          pacman -S --noconfirm --needed obsidian xorg-server-xvfb xorg-xauth xdotool
-          before=$(pacman -Qq | grep -Ex 'electron([0-9]+)?')
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool
           pacman -U --noconfirm release/arch/*.pkg.tar.zst
-          test "$before" = "$(pacman -Qq | grep -Ex 'electron([0-9]+)?')"
-          electron=$(LC_ALL=C pacman -Qi obsidian | grep '^Depends On ' | grep -Eo '\belectron[0-9]+\b')
-          test -x "/usr/bin/$electron"
-          probe=$(mktemp -d)
-          printf '#!/usr/bin/bash\nprintf "%%s\\n" "$@"\n' > "$probe/$electron"
-          chmod +x "$probe/$electron"
-          test "$(PATH="$probe:$PATH" omarkie)" = /usr/lib/omarkie/app.asar
+          pacman -Q electron
           grep -qx 'Exec=omarkie %F' /usr/share/applications/omarkie.desktop
-      - name: Start the installed package on Obsidian's Electron
+          su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
+      - name: Install locked Electron as a shared runtime for the smoke test
+        run: |
+          su builder -c "cd '$GITHUB_WORKSPACE' && node -e \"require('electron')\""
+          version=$(node -p "require('./node_modules/electron/package.json').version")
+          series=electron${version%%.*}
+          runtime=$(mktemp -d)
+          cat > "$runtime/PKGBUILD" <<EOF
+          pkgname=$series-bin
+          pkgver=$version
+          pkgrel=1
+          arch=('any')
+          depends=('alsa-lib' 'gtk3' 'nss')
+          provides=('$series=$version')
+          package() {
+            install -d "\$pkgdir/usr/bin"
+            ln -s "$GITHUB_WORKSPACE/node_modules/electron/dist/electron" "\$pkgdir/usr/bin/$series"
+          }
+          EOF
+          chown -R builder: "$runtime"
+          su builder -c "cd '$runtime' && makepkg --nodeps --noconfirm"
+          pacman -U --noconfirm "$runtime"/*.pkg.tar.*
+      - name: Start the installed package on shared Electron
         run: |
           su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
           su builder -c 'xvfb-run -a bash -se' <<'BASH'
