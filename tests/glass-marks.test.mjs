@@ -207,6 +207,9 @@ test("arrows reject a self link, an unanchored element end and unknown fields", 
     const end = { kind: "magnet", magnet: "m-one" };
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: end } }), /two different ends/);
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: { kind: "element", element: "p-1", anchor: { landmarks: [] } }, to: end } }), /from must be an element/);
+    for (const from of [[], { ...end, kind: "label" }, { ...end, label: "Inside the endpoint" }]) {
+      await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from, to: end } }), /from must be an element/);
+    }
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, style: "zigzag" } }), /style must be one of/);
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, colour: "red" } }), /Unknown arrow field/);
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, label: "x".repeat(241) } }), /label must be text/);

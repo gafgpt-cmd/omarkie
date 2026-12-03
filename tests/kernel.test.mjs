@@ -603,6 +603,10 @@ test("table size picker resizes by keyboard, warns about filled cells, keeps sam
     f.editor.command("table-size");
     const picker = document.querySelector(".table-size-picker"), grid = picker.querySelector(".table-size-grid");
     assert.equal(picker.hidden, false); assert.match(grid.getAttribute("aria-valuetext"), /^\D*3\D+2\D*$/);
+    grid.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true }));
+    assert.equal(picker.hidden, false); assert.equal(f.model.text, source);
+    key(grid, "Enter"); assert.equal(picker.hidden, true); assert.equal(f.model.text, source);
+    f.editor.command("table-size");
     key(grid, "Escape"); assert.equal(picker.hidden, true); assert.equal(f.model.text, source);
     f.editor.command("table-size"); key(grid, "ArrowDown"); key(grid, "Enter");
     assert.equal(f.model.text, source.replace(/\n$/, "\n|  |  |\n"));

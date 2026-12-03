@@ -10,6 +10,7 @@ test("a label target is an image magnet or a page image with an anchor", () => {
   assert.equal(validLabelTarget({ kind: "magnet", magnet: "" }), false);
   assert.equal(validLabelTarget({ kind: "element", element: "el-1" }), false);
   assert.equal(validLabelTarget({ kind: "sticky", magnet: "img-1" }), false);
+  assert.equal(validLabelTarget({ kind: "magnet", magnet: "img-1", extra: true }), false);
 });
 
 test("label fields keep the pin normalised and the leader inside limits", () => {
@@ -33,5 +34,6 @@ test("the pin point tracks the picture box; the text box follows the leader", ()
   const box = { x: 100, y: 200, width: 400, height: 300 };
   assert.deepEqual(labelPoint(box, 0.5, 0.5), { x: 300, y: 350 });
   assert.deepEqual(labelPoint(box, 0, 0), { x: 100, y: 200 });
+  assert.deepEqual(labelPoint(box, undefined, undefined), { x: 300, y: 350 });
   assert.deepEqual(labelBox({ x: 300, y: 350 }, 20, -16), { left: 320, top: 334, width: 80 });
 });
