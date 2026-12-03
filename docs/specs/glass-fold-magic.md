@@ -1,6 +1,6 @@
 # Glass × Fold: the magic layer
 
-Doc 2026-11-26: "study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix"
+User 2026-11-26: "study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix"
 
 Base: `glass-x-fold.md` (marks live on the source, project through evidence) + `fold-design.md` (oma-boo2, OM-101…120).
 This file adds the moments nobody has shipped: a summary that moves like matter, knows what *you* forget, and tests you on itself.

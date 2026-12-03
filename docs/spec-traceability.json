@@ -6,13 +6,13 @@
       "id": "fold-design",
       "path": "docs/specs/fold-design.md",
       "origin": "planning/fold/fold-design.md",
-      "sha256": "7631b3bcde2347b2ba0ee87617a376e22ca6e4b917c826348d53620c02111cb1"
+      "sha256": "a7f0c1d1e3b5acf00cc06f38e0f8f67c551af9765f4e796146fdebcfcbdbaf3d"
     },
     {
       "id": "glass-fold-magic",
       "path": "docs/specs/glass-fold-magic.md",
       "origin": "planning/fold/glass-fold-magic.md",
-      "sha256": "4082e658728eb7d1c7674b00627867ac586d78f1b934df9f6a8054319605f15c"
+      "sha256": "1adc4efa826f302236995ca0f9751897ccf62fa1970fa8ca8407ebdde06e99e5"
     },
     {
       "id": "ideas",
@@ -6575,7 +6575,7 @@
       ]
     },
     {
-      "id": "fold-design-77e6a48301f33956",
+      "id": "fold-design-d380efb3e6acf3af",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.3 Quality bar",
       "lines": [
@@ -6583,13 +6583,13 @@
         328
       ],
       "kind": "table-row",
-      "text": "| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; Doc spot-checks 3 | eval report |",
-      "sourceText": "| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; Doc spot-checks 3 | eval report |",
+      "text": "| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; the user spot-checks 3 | eval report |",
+      "sourceText": "| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; the user spot-checks 3 | eval report |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [],
       "gaps": [
-        "GAP-fold-design-77e6a48301f33956"
+        "GAP-fold-design-d380efb3e6acf3af"
       ]
     },
     {
@@ -6609,7 +6609,7 @@
       "gaps": []
     },
     {
-      "id": "fold-design-b83eaaff846a71ac",
+      "id": "fold-design-6d66ebb595279ea0",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 5. Estudio: First Aid high-yield level / 5.4 Golden eval set (synthetic, ES + EN)",
       "lines": [
@@ -6617,8 +6617,8 @@
         332
       ],
       "kind": "prose",
-      "text": "Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, Doc spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).",
-      "sourceText": "Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, Doc spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).",
+      "text": "Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, user spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).",
+      "sourceText": "Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, user spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -6648,7 +6648,7 @@
         }
       ],
       "gaps": [
-        "GAP-fold-design-b83eaaff846a71ac"
+        "GAP-fold-design-6d66ebb595279ea0"
       ]
     },
     {
@@ -8201,7 +8201,7 @@
       ]
     },
     {
-      "id": "fold-design-2604c7b2d2a3109c",
+      "id": "fold-design-f984497d27ce2e00",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 6. Slices",
       "lines": [
@@ -8209,13 +8209,13 @@
         393
       ],
       "kind": "table-row",
-      "text": "| OM-120 | eval report + Doc trial | claude | eval table vs §5.3; Doc spot-check 3 sheets |",
-      "sourceText": "| OM-120 | eval report + Doc trial | claude | eval table vs §5.3; Doc spot-check 3 sheets |",
+      "text": "| OM-120 | eval report + user trial | claude | eval table vs §5.3; the user spot-checks 3 sheets |",
+      "sourceText": "| OM-120 | eval report + user trial | claude | eval table vs §5.3; the user spot-checks 3 sheets |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [],
       "gaps": [
-        "GAP-fold-design-2604c7b2d2a3109c"
+        "GAP-fold-design-f984497d27ce2e00"
       ]
     },
     {
@@ -8619,7 +8619,7 @@
       ]
     },
     {
-      "id": "fold-design-9bd04d4c9e2e2104",
+      "id": "fold-design-043a92e51f21529f",
       "source": "fold-design",
       "section": "Omarkie Fold: design / 7. Risks",
       "lines": [
@@ -8627,13 +8627,13 @@
         408
       ],
       "kind": "table-row",
-      "text": "| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until Doc accepts; never labelled guideline |",
-      "sourceText": "| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until Doc accepts; never labelled guideline |",
+      "text": "| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until the user accepts; never labelled guideline |",
+      "sourceText": "| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until the user accepts; never labelled guideline |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [],
       "gaps": [
-        "GAP-fold-design-9bd04d4c9e2e2104"
+        "GAP-fold-design-043a92e51f21529f"
       ]
     },
     {
@@ -8737,7 +8737,7 @@
       "gaps": []
     },
     {
-      "id": "glass-fold-magic-18edd049567490f0",
+      "id": "glass-fold-magic-cccc5757f8250e56",
       "source": "glass-fold-magic",
       "section": "Glass × Fold: the magic layer",
       "lines": [
@@ -8745,8 +8745,8 @@
         3
       ],
       "kind": "prose",
-      "text": "Doc 2026-11-26: \"study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix\"",
-      "sourceText": "Doc 2026-11-26: \"study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix\"",
+      "text": "User 2026-11-26: \"study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix\"",
+      "sourceText": "User 2026-11-26: \"study the way current omarkie with glass interacts with the textfold coolthing. this will be a tool that never existed before so it should be really..wow. one of those tech magix\"",
       "classification": "context",
       "classificationReason": "Provenance, existing-code reuse inventory or promotional/navigation text; behavioral moments are traced below.",
       "tests": [],
@@ -27660,18 +27660,18 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-design-77e6a48301f33956",
-      "requirement": "fold-design-77e6a48301f33956",
+      "id": "GAP-fold-design-d380efb3e6acf3af",
+      "requirement": "fold-design-d380efb3e6acf3af",
       "kind": "human-review",
       "reason": "This source calls for an explicit captain choice, blind quality rating or human spot-check; no completed decision/rating is recorded by this trace.",
       "resolution": "Record the actual authorized decision or blinded per-sheet rubric scores and captain spot-check of fixtures 01, 03 and 08. Do not invent ratings or substitute unit checks.",
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-design-b83eaaff846a71ac",
-      "requirement": "fold-design-b83eaaff846a71ac",
+      "id": "GAP-fold-design-6d66ebb595279ea0",
+      "requirement": "fold-design-6d66ebb595279ea0",
       "kind": "assertion-trace",
-      "reason": "Fixture structure and grounded local recordings are covered. This does not establish recorded live-model Estudio quality or independent hand-made-sheet authorship/Doc approval; those source/provenance clauses remain release evidence gaps.",
+      "reason": "Fixture structure and grounded local recordings are covered. This does not establish recorded live-model Estudio quality, independent hand-made-sheet authorship, or user approval; those source/provenance clauses remain release evidence gaps.",
       "resolution": "Close the stated residual against the full quoted 5.4 Golden eval set (synthetic, ES + EN) contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
       "releaseBlocking": true
     },
@@ -27750,7 +27750,7 @@
       "id": "GAP-fold-design-a395744c9e8483c3",
       "requirement": "fold-design-a395744c9e8483c3",
       "kind": "assertion-trace",
-      "reason": "Fixture structure and grounded local recordings are covered. This does not establish recorded live-model Estudio quality or independent hand-made-sheet authorship/Doc approval; those source/provenance clauses remain release evidence gaps.",
+      "reason": "Fixture structure and grounded local recordings are covered. This does not establish recorded live-model Estudio quality, independent hand-made-sheet authorship, or user approval; those source/provenance clauses remain release evidence gaps.",
       "resolution": "Close the stated residual against the full quoted 6. Slices contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
       "releaseBlocking": true
     },
@@ -27827,8 +27827,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-design-2604c7b2d2a3109c",
-      "requirement": "fold-design-2604c7b2d2a3109c",
+      "id": "GAP-fold-design-f984497d27ce2e00",
+      "requirement": "fold-design-f984497d27ce2e00",
       "kind": "human-review",
       "reason": "This source calls for an explicit captain choice, blind quality rating or human spot-check; no completed decision/rating is recorded by this trace.",
       "resolution": "Record the actual authorized decision or blinded per-sheet rubric scores and captain spot-check of fixtures 01, 03 and 08. Do not invent ratings or substitute unit checks.",
@@ -27880,8 +27880,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-design-9bd04d4c9e2e2104",
-      "requirement": "fold-design-9bd04d4c9e2e2104",
+      "id": "GAP-fold-design-043a92e51f21529f",
+      "requirement": "fold-design-043a92e51f21529f",
       "kind": "assertion-trace",
       "reason": "No inspected named test/assertion establishes this exact behavior/operation combination. The complete quoted source row remains mandatory: this is missing coverage evidence, not an approved omission or a demonstrated app failure.",
       "resolution": "Inspect the production consumers of the quoted requirement, then link the named test case and exact assertions covering every clause. If the original requirement is intentionally superseded, record its authoritative decision instead of deleting the source text.",
@@ -29113,8 +29113,8 @@
       "id": "GAP-fold-eval-9da6b20e528a694c",
       "requirement": "fold-eval-9da6b20e528a694c",
       "kind": "human-review",
-      "reason": "Original blind Claude score ≥4/5 versus a hand-made sheet and Doc spot-checks of three outputs remain unmeasured. Lexical assertions, axe, screenshots and generic PNG approval establish neither. This task authorizes Codex only; no other provider/model scoring was run.",
-      "resolution": "Obtain authorization for, then record the originally specified independent blind ≥4/5 comparison against the hand-made sheet and Doc spot-checks of three real outputs, with missing/wrong-fact evidence. Do not substitute fabricated, lexical-proxy or generic image-approval scores.",
+      "reason": "Original blind Claude score ≥4/5 versus a hand-made sheet and spot-checks of three outputs by the user remain unmeasured. Lexical assertions, axe, screenshots and generic PNG approval establish neither. This task authorizes Codex only; no other provider/model scoring was run.",
+      "resolution": "Obtain authorization for, then record the originally specified independent blind ≥4/5 comparison against the hand-made sheet and spot-checks of three real outputs by the user, with missing/wrong-fact evidence. Do not substitute fabricated, lexical-proxy or generic image-approval scores.",
       "releaseBlocking": true
     },
     {
