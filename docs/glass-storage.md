@@ -42,7 +42,6 @@ The vault id in `settings.json` identifies the vault if its path changes. Outsid
 
 ## Failure behavior
 
-- The pencil case shows **Saving** as soon as a change is queued. It returns to **Saved** after queued writes succeed; wait for **Saved** before reloading.
 - Disk full or any append error: the operation stays in memory, status reports the error and pending count, and the same line is retried with backoff. No existing byte is truncated.
 - Every append checks the byte count returned by the write. A short write (a full disk can return fewer bytes with no exception) is a failure: the file is truncated back to the last complete line, the operation stays queued, and the status says the change was not saved. A torn line is never left behind.
 - A partial append is rolled back to the previous complete line before retry.
