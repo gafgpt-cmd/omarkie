@@ -35,8 +35,11 @@ export async function assertNativeBoardWidgets(page, capture) {
   }
   await shades.last().click();
   await namedDialogsAndAxe("red shades");
+  const container = board.locator(".excalidraw-container");
   await capture("board-light-shades");
   await page.keyboard.press("Escape");
+  await expect(board.locator(".color-picker-content")).toHaveCount(0);
+  await expect(container).toBeFocused();
 
   await canvas.click({ position: { x: 740, y: 180 }, timeout: 5_000 });
   await page.keyboard.press("t");
@@ -56,10 +59,14 @@ export async function assertNativeBoardWidgets(page, capture) {
   await capture("board-light-font-picker");
   await page.keyboard.press("Escape");
   await expect(font).toHaveAttribute("aria-expanded", "false");
+  // Wait for Radix FocusScope's deferred onCloseAutoFocus to finish before reopening,
+  // otherwise its stale onClose() callback fires after Space opens the next popup.
+  await expect(container).toBeFocused();
   await font.press("Space");
   await expect(font).toHaveAttribute("aria-expanded", "true");
   await namedDialogsAndAxe("font popup opened with Space");
   await page.keyboard.press("Escape");
   await expect(font).toHaveAttribute("aria-expanded", "false");
+  await expect(container).toBeFocused();
   await page.keyboard.press("Escape");
 }
