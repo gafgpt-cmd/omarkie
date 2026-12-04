@@ -217,7 +217,7 @@
   .fold-strip-cards { margin-inline-start: 0; }
 }
 /* Making a highlight in the fold; the marks list popovers; the re-anchor tray. */
-.fold-pick { position: absolute; z-index: 5; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
+.fold-pick { position: absolute; z-index: 25; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--paper); box-shadow: 0 6px 20px rgb(0 0 0 / 16%); }
 .fold-pick > div { display: flex; gap: 4px; }
 .fold-swatch { width: 22px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--fold-mark); cursor: pointer; }
 .fold-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -246,7 +246,7 @@
 .fold-pop-head { margin: 4px 6px 2px; color: var(--muted); font-size: 11.5px; }
 .fold-pop-open { margin: 6px 6px 2px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--sidebar); color: var(--ink); font: inherit; cursor: pointer; }
 .fold-pop-open:focus-visible, .fold-tray-chip:focus-visible, .fold-toast button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fold-tray { position: absolute; top: 10px; right: 16px; z-index: 4; display: grid; justify-items: end; gap: 6px; }
+.fold-tray { position: absolute; top: 10px; right: 16px; z-index: 25; display: grid; justify-items: end; gap: 6px; }
 .fold-tray .fold-pop { position: static; }
 .fold-tray-chip { padding: 3px 10px; border: 1px dashed var(--border); border-radius: 999px; background: var(--sidebar); color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .fold-tray-chip:hover, .fold-tray-chip[aria-expanded="true"] { color: var(--ink); }
@@ -361,20 +361,20 @@
   position: absolute;
   left: var(--fold-text-center, 50%);
   transform: translateX(-50%);
-  bottom: 32px; /* clear of the status bar (10 px + its 20 px line) */
+  bottom: calc(32px + var(--glass-tray-height, 0px)); /* clear of status bar and Glass tray */
   display: grid;
   justify-items: center;
   gap: 2px;
   width: max-content;
-  z-index: 2;
+  z-index: 28;
   max-width: calc(100% - 24px);
   margin-inline: 0;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--sidebar) 92%, transparent);
-  box-shadow: 0 6px 22px rgb(0 0 0 / 14%);
-  backdrop-filter: blur(8px);
+  padding: 5px 6px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, var(--border));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 14%), 0 1px 3px rgb(0 0 0 / 8%);
+  backdrop-filter: blur(12px);
 }
 .fold-bar-note { margin: 0; padding: 2px 10px 0; color: var(--muted); font-size: 12px; }
 .fold-bar-row { display: flex; align-items: stretch; max-width: 100%; }
@@ -384,16 +384,19 @@
   display: grid;
   justify-items: center;
   min-width: 0;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
   color: var(--muted);
   font-size: 12px;
+  font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
+.fold-stop:hover:not([data-current]):not([data-unavailable]) { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
 .fold-stop small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .fold-stop .fold-ticks { font-size: 10px; }
-.fold-stop[data-current] { background: var(--fold-accent); color: var(--paper); }
+.fold-stop[data-current] { background: var(--fold-accent); color: var(--paper); box-shadow: 0 2px 8px color-mix(in srgb, var(--fold-accent) 34%, transparent); }
 .fold-stop[data-merged] { display: none; }
 .fold-gap { width: 1px; margin: 4px 6px; border-inline-start: 1px dashed var(--border); }
 .fold-estudio[data-unavailable] { opacity: 0.55; cursor: default; }
@@ -402,7 +405,7 @@
 .fold-actions-toggle { display: grid; place-items: center; inline-size: 34px; padding: 0; border-radius: 999px; color: var(--ink); }
 .fold-actions-toggle[aria-expanded="true"] { background: var(--selected); }
 .fold-actions-toggle:focus-visible, .fold-play:focus-visible, .fold-actions-panel button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.fold-bar:has(.fold-actions-toggle[aria-expanded="true"]) { z-index: 5; }
+.fold-bar:has(.fold-actions-toggle[aria-expanded="true"]) { z-index: 32; }
 .fold-actions-panel {
   position: absolute;
   inset-inline-end: 0;

@@ -738,6 +738,17 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase();
     if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
     else if (mod && key === "y") { event.preventDefault(); redo(); }
+    else if (mod && key === "a") {
+      event.preventDefault();
+      const allIds = canvasNodes(canvas).map(n => n.id);
+      selection.current = allIds;
+      setSelected(allIds);
+      setNodes(current => current.map(n => ({ ...n, selected: true })));
+    }
+    else if ((event.key === "Delete" || event.key === "Backspace") && !readOnly && (selection.current.length || selectedEdges.length)) {
+      event.preventDefault();
+      remove(selection.current, selectedEdges);
+    }
     else if (mod && key === "g" && !readOnly) { event.preventDefault(); group(); }
     else if (mod && key === "l" && !readOnly) { event.preventDefault(); connect(); }
     else if (mod && key === "enter" && !readOnly) { event.preventDefault(); addText(); }
@@ -830,6 +841,13 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
               {askTutor && <button type="button" onClick={() => setPreview(clipText)} disabled={!clipText} title={t("Ask Tutor about the selected clips")}><Sparkles size={15} />{t("Ask Tutor")}</button>}
             </Panel>
           </ReactFlow>
+          {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
+            <div className="canvas-empty-card">
+              <strong>{t("Blank canvas board")}</strong>
+              <p>{t("Add a card, drag connection handles between ideas, or clip passages straight from Learning mode.")}</p>
+              <button type="button" onClick={addText}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
+            </div>
+          </div>}
         </div>
       </Cards.Provider>
       {labeling && <input className="canvas-editor canvas-edge-editor" style={{ left: labeling.x, top: labeling.y }} aria-label={t("Label text")} autoFocus

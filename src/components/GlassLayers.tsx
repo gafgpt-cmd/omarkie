@@ -1,6 +1,6 @@
-import { Eye, EyeOff, Lock, Unlock } from "lucide-react";
+import { Eye, EyeOff, Lock, Trash2, Unlock } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { glassLayerIds, glassLayerNames, layerCreated, type GlassLayerId } from "../../shared/glass-layers.mjs";
+import { glassLayerIds, glassLayerNames, glassLayerOf, layerCreated, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import { glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayerCounts, useGlassLayers } from "../glass/layers";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
@@ -24,6 +24,8 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
   const counts = useGlassLayerCounts(scope);
   const [drafts, setDrafts] = useState<Partial<Record<GlassLayerId, number>>>({});
   const [pulse, setPulse] = useState<string>();
+  const [confirmClear, setConfirmClear] = useState<GlassLayerId | null>(null);
+  const clearTimer = useRef<number | undefined>(undefined);
   const reloadLayers = useRef<() => Promise<void>>(undefined);
   const editable = !!note && !!saved && glassOn;
 
@@ -47,8 +49,37 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void load(), 120);
     });
-    return () => { current = false; reloadLayers.current = undefined; window.clearTimeout(timer); stop?.(); };
+    return () => { current = false; reloadLayers.current = undefined; window.clearTimeout(timer); window.clearTimeout(clearTimer.current); stop?.(); };
   }, [note, scope, vault]);
+
+  const clearLayer = async (layer: GlassLayerId) => {
+    if (!editable || !scope || layers[layer].locked) return;
+    if (confirmClear !== layer) {
+      setConfirmClear(layer);
+      window.clearTimeout(clearTimer.current);
+      clearTimer.current = window.setTimeout(() => setConfirmClear(cur => cur === layer ? null : cur), 4000);
+      return;
+    }
+    setConfirmClear(null);
+    window.clearTimeout(clearTimer.current);
+    const reload = reloadLayers.current;
+    setPulse(layer);
+    try {
+      const list = await window.desktop?.glass?.({ note, vault, action: "list" }).catch(() => undefined);
+      const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string } }[];
+      const targets = magnets.filter(m => typeof m.id === "string" && glassLayerOf((m.fields?.kind ?? m.kind) ?? "") === layer);
+      let lastHistory: unknown;
+      for (const target of targets) {
+        const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.({ note, vault, action: "delete", magnet: target.id })).catch(() => undefined);
+        if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
+      }
+      if (reloadLayers.current !== reload) return;
+      await reload?.();
+      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true } }));
+    } finally {
+      if (reloadLayers.current === reload) setPulse(undefined);
+    }
+  };
 
   const change = async (layer: GlassLayerId, patch: { visible?: boolean; locked?: boolean; opacity?: number }) => {
     if (!editable || !scope) return;
@@ -112,6 +143,11 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
         : <ul className="glass-layer-list">{shown.map(id => <li key={id} className="glass-layer-row" data-glass-layer-row={id} data-pulse={pulse === id || undefined}
             aria-label={t("{{layer}} layer, {{count}} marks", { layer: t(glassLayerNames[id]), count: total(id) })}>
             {controls(id)}<span className="glass-layer-name">{t(glassLayerNames[id])}</span><small aria-hidden="true">{total(id) || ""}</small>
+            {editable && !layers[id].locked && (counts[id] ?? 0) > 0 && <button type="button" className="glass-layer-clear" data-glass-layer-clear={id}
+              data-confirm={confirmClear === id || undefined}
+              aria-label={confirmClear === id ? t("Confirm clear {{layer}} layer", { layer: t(glassLayerNames[id]) }) : t("Clear {{layer}} layer", { layer: t(glassLayerNames[id]) })}
+              title={confirmClear === id ? t("Click again to move all marks on this layer to Trash") : t("Clear layer (moves to Trash)")}
+              onClick={() => void clearLayer(id)}><Trash2 size={13} aria-hidden="true" /></button>}
           </li>)}</ul>}
   </section>;
 }

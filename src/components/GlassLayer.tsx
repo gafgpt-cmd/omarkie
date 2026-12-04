@@ -1051,7 +1051,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const onHistory = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (detail?.note === latest.current.note && detail.vault === vault) {
-        historyConflict.current = undefined; acceptHistory(detail.history);
+        historyConflict.current = undefined;
+        if (detail.history) acceptHistory(detail.history);
+        if (detail.reload) void load();
       }
     };
     window.addEventListener("omarkie:glass-history", onHistory);

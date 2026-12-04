@@ -43,10 +43,11 @@
 }
 .study-layer-view { border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; text-align: start; font: inherit; }
 .study-layer-view[aria-pressed="true"] { background: var(--selected); }
-.study-sheet-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.study-sheet-list .study-sheet-row { margin-bottom: 0; gap: 2px; min-width: 0; }
-.study-sheet-list .study-sheet { padding: 4px 5px; gap: 4px; font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.study-sheet-list .study-sheet-pencil { padding: 3px; flex-shrink: 0; }
+.study-sheet-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.study-sheet-list .study-sheet-row { margin-bottom: 0; gap: 1px; min-width: 0; }
+.study-sheet-list .study-sheet { padding: 3px 4px; gap: 3px; font-size: 11px; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-sheet-list .study-sheet-pencil { padding: 2px; flex-shrink: 0; opacity: 0.65; }
+.study-sheet-list .study-sheet-row:hover .study-sheet-pencil, .study-sheet-list .study-sheet-pencil:focus-visible, .study-sheet-list .study-sheet-pencil[aria-pressed="true"] { opacity: 1; }
 .study-sheet-row { display: flex; align-items: center; gap: 4px; margin-bottom: 5px; }
 /* G12: five shared layers in the left rail, made on first use. */
 .glass-layers { margin: 2px 0 8px; }
@@ -67,9 +68,11 @@
 .glass-layer-row[data-pulse], .glass-layer-chips > li[data-pulse] { border-color: var(--accent); }
 .glass-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .glass-layer-row small, .glass-layer-chips small { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1ch; text-align: end; }
-.glass-layer-eye, .glass-layer-lock { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }
+.glass-layer-eye, .glass-layer-lock, .glass-layer-clear { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }
 .glass-layer-eye[aria-pressed="false"] { color: var(--error, #bf566f); }
 .glass-layer-lock[aria-pressed="true"] { color: var(--warning, #c88730); }
+.glass-layer-clear:hover, .glass-layer-clear:focus-visible { color: var(--error, #bf566f); }
+.glass-layer-clear[data-confirm="true"] { color: var(--paper); background: var(--error, #bf566f); }
 .glass-layer-opacity { display: flex; align-items: center; width: 58px; }
 .glass-layer-opacity input { width: 100%; accent-color: var(--accent); }
 .glass-layers-empty { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 6px 4px; }
@@ -151,7 +154,7 @@
 ::highlight(study-blue) { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 ::highlight(study-rose) { background: color-mix(in srgb, var(--error, #bf566f) 40%, transparent); }
 ::highlight(study-green) { background: color-mix(in srgb, var(--success, #458249) 40%, transparent); }
-.layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - 44px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
+.layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - var(--glass-tray-height, 0px) - 36px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
 .layers-key { margin-inline-start: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--sidebar); color: var(--muted); font: 11px/1.3 var(--interface-font); }
@@ -230,11 +233,12 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 @media print { .layers-rail, .layers-right, .layers-selection, .study-chips, .study-overlay, .study-floats { display: none !important; } }
 
 /* Rail rows: names get the full first line, opacity its own track below. Chips wrap instead of clipping. */
-.glass-layer-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 2px 5px; }
+.glass-layer-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 2px 4px; }
 .glass-layer-row .glass-layer-eye { grid-area: 1 / 1; }
 .glass-layer-row .glass-layer-lock { grid-area: 1 / 2; }
 .glass-layer-row .glass-layer-name { grid-area: 1 / 3; }
 .glass-layer-row small { grid-area: 1 / 4; }
+.glass-layer-row .glass-layer-clear { grid-area: 1 / 5; }
 .glass-layer-row .glass-layer-opacity { grid-area: 2 / 1 / 3 / -1; width: auto; }
 .glass-layer-chips { flex-wrap: wrap; overflow-x: visible; }
 

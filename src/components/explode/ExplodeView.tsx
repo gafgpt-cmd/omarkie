@@ -1,6 +1,6 @@
 import { RenderedHtml } from "../RenderedHtml";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
+import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Sparkles, X } from "lucide-react";
 import { renderMarkdown } from "../../editor/markdown";
@@ -13,8 +13,8 @@ import {
 import "./explode.css";
 
 interface LinkPill { id: string; to: string; label?: string }
-type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean; links: LinkPill[] }, "part">;
-type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boolean; peeking: boolean; links: LinkPill[] }, "artefact">;
+type PartNode = Node<{ part: PlacedPart; html: string; focused: boolean; hasExcerpt: boolean; tetherActive: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "part">;
+type ArtefactNode = Node<{ artefact: PlacedArtefact; ask: string; focused: boolean; peeking: boolean; links: LinkPill[]; leftHandle: boolean; rightHandle: boolean }, "artefact">;
 type SectionNode = Node<{ section: Section; focused: boolean }, "section">;
 type ExplodeNode = PartNode | ArtefactNode | SectionNode;
 
@@ -41,7 +41,7 @@ const readOverrides = (): Record<string, Side> => {
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 // One wheel gesture (a trackpad fling fires many events) moves one stop.
 const wheelGap = 240;
-const flight = 180;
+const flight = 240;
 const holdMs = 220;
 
 const kindLabel: Readonly<Record<ArtefactKind, string>> = {
@@ -51,7 +51,12 @@ const layerLabel: Readonly<Record<ExplodeLayer, string>> = {
   cards: "Cards", notes: "Notes", highlights: "Highlights", ink: "Ink", clips: "Clips",
 };
 const sideLabel: Readonly<Record<SideMode, string>> = { kind: "Dock: by kind", right: "Dock: all right", left: "Dock: all left" };
-const handles = (["left", "right"] as const).map(side => <Handle key={side} id={side} type="source" position={side === "left" ? Position.Left : Position.Right} isConnectable={false} className="explode-handle" />);
+function SideHandles({ left, right }: { left: boolean; right: boolean }) {
+  return <>
+    {left && <Handle id="left" type="source" position={Position.Left} isConnectable={false} className="explode-handle" />}
+    {right && <Handle id="right" type="source" position={Position.Right} isConnectable={false} className="explode-handle" />}
+  </>;
+}
 
 // Faintly tint excerpted quotes inside a rendered source block without touching raw HTML structure.
 function tintExcerptHtml(html: string, quotes: readonly string[]): string {
@@ -95,7 +100,7 @@ const PartCard = memo(function PartCard({ data }: NodeProps<PartNode>) {
     data-focused={data.focused || undefined} data-has-excerpt={data.hasExcerpt || undefined} data-tether-active={data.tetherActive || undefined}>
     {polish?.ask && <button type="button" className="explode-ai-square" data-explode-ai={data.part.id} aria-label={t("Ask AI about this piece")} title={t("Ask AI about this piece")}
       onClick={event => { event.stopPropagation(); polish.ask?.(data.part.source, data.part.line); }}><Sparkles size={12} aria-hidden="true" /></button>}
-    <RenderedHtml className="explode-part-body" html={data.html} /><LinkPills links={data.links} />{handles}
+    <RenderedHtml className="explode-part-body" html={data.html} /><LinkPills links={data.links} /><SideHandles left={data.leftHandle} right={data.rightHandle} />
   </article>;
 });
 const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode>) {
@@ -132,7 +137,7 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
     </div>
     {artefact.text ? <p>{artefact.text}</p> : <span className="explode-swatch" aria-hidden="true" />}
     <LinkPills links={data.links} />
-    {handles}
+    <SideHandles left={data.leftHandle} right={data.rightHandle} />
   </aside>;
 });
 const SectionFrame = memo(function SectionFrame({ data }: NodeProps<SectionNode>) {
@@ -153,10 +158,26 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
   const pills = new Map<string, LinkPill[]>();
   const pushPill = (nodeId: string, pill: LinkPill) => pills.set(nodeId, [...pills.get(nodeId) ?? [], pill]);
   const placed = new Set([...layout.parts, ...layout.artefacts].map(item => item.id));
+  const byId = new Map<string, PlacedPart | PlacedArtefact>([...layout.parts, ...layout.artefacts].map(item => [item.id, item]));
+  const usedHandles = new Map<string, Set<Side>>();
+  const markHandle = (nodeId: string, side: Side) => {
+    const set = usedHandles.get(nodeId) ?? new Set<Side>();
+    set.add(side);
+    usedHandles.set(nodeId, set);
+  };
+  for (const artefact of layout.artefacts) {
+    markHandle(artefact.part, artefact.side);
+    markHandle(artefact.id, artefact.side === "right" ? "left" : "right");
+  }
   for (const link of links) {
     if (!placed.has(link.from) || !placed.has(link.to)) continue;
     pushPill(link.from, { id: link.id, to: link.to, label: link.label });
     pushPill(link.to, { id: link.id, to: link.from, label: link.label });
+    const from = byId.get(link.from), to = byId.get(link.to);
+    if (from && to) {
+      markHandle(link.from, to.x >= from.x ? "right" : "left");
+      markHandle(link.to, to.x >= from.x ? "left" : "right");
+    }
   }
   for (const section of layout.sections) nodes.push({ id: `s:${section.index}`, type: "section", position: { x: section.x - pad, y: section.y - pad },
     style: { width: section.w + pad * 2, height: section.h + pad * 2 }, measured: { width: section.w + pad * 2, height: section.h + pad * 2 }, zIndex: -1, focusable: false, selectable: false,
@@ -171,12 +192,16 @@ function nodesOf(layout: ExplodeLayout, focus: Focus, peeking: { from: string; t
       tinted = html.get(key) ?? tintExcerptHtml(rendered, partQuotes);
       html.set(key, tinted);
     }
+    const sides = usedHandles.get(part.id);
     nodes.push({ id: part.id, type: "part", position: { x: part.x, y: part.y }, style: { width: part.w }, ...measured(part.id), focusable: false,
-      data: { part, html: tinted, focused: (peeking ? peeking.to === part.id : focus.level === "element" && focus.id === part.id), hasExcerpt: partQuotes.length > 0, tetherActive: activePart === part.id, links: pills.get(part.id) ?? [] } });
+      data: { part, html: tinted, focused: (peeking ? peeking.to === part.id : focus.level === "element" && focus.id === part.id), hasExcerpt: partQuotes.length > 0, tetherActive: activePart === part.id, links: pills.get(part.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
   }
   const sourceOf = new Map(layout.parts.map(part => [part.id, part.source.trim()]));
-  for (const artefact of layout.artefacts) nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
-    data: { artefact, ask: artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [] } });
+  for (const artefact of layout.artefacts) {
+    const sides = usedHandles.get(artefact.id);
+    nodes.push({ id: artefact.id, type: "artefact", position: { x: artefact.x, y: artefact.y }, style: { width: artefact.w }, ...measured(artefact.id), focusable: false,
+      data: { artefact, ask: artefact.text || sourceOf.get(artefact.part) || "", focused: !peeking && focus.level === "element" && focus.id === artefact.id, peeking: peeking?.from === artefact.id, links: pills.get(artefact.id) ?? [], leftHandle: !!sides?.has("left"), rightHandle: !!sides?.has("right") } });
+  }
   return nodes;
 }
 
@@ -189,7 +214,7 @@ function edgesOf(layout: ExplodeLayout, links: readonly InkLinkInput[], viewport
     const isLive = isPeek || (focus.level === "element" && focus.id === artefact.id) || tetherLive(layout, artefact, viewport, view, partsById);
     const cls = isPeek ? "explode-leader explode-tether-live explode-tether-peek" : isLive ? "explode-leader explode-tether-live" : "explode-leader";
     return { id: `l:${artefact.id}`, source: artefact.part, sourceHandle: artefact.side, target: artefact.id, targetHandle: near,
-      type: "straight", focusable: false, selectable: false, className: cls };
+      type: "default", focusable: false, selectable: false, className: cls };
   });
   const byId = new Map<string, PlacedPart | PlacedArtefact>([...layout.parts, ...layout.artefacts].map(item => [item.id, item]));
   const inkEdges: Edge[] = [];
@@ -436,7 +461,9 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} nodesFocusable={false} edgesFocusable={false}
       panOnDrag={false} panOnScroll={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling
       minZoom={floor} maxZoom={explodeSizes.maxZoom}
-      defaultViewport={{ x: 0, y: 0, zoom: 1 }} proOptions={{ hideAttribution: true }} />
+      defaultViewport={{ x: 0, y: 0, zoom: 1 }} proOptions={{ hideAttribution: true }}>
+      <Background variant={BackgroundVariant.Dots} gap={24} size={1.25} />
+    </ReactFlow>
     {presentLayers.length > 0 && <div className="explode-layers" role="group" aria-label={t("Explode layers")}>
       {presentLayers.map(layer => {
         const on = !hiddenLayers.has(layer);

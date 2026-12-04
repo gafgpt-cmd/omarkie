@@ -42,6 +42,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
   const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
   const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
   const [editingCard, setEditingCard] = useState<{ id: string; front: string; back: string; capture: boolean } | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const activePanel = useRef(panel);
@@ -66,6 +67,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
     setQuick(false);
     setDrafts(null);
     setEditingCard(null);
+    setConfirmClearAll(false);
     setError("");
   }
 
@@ -239,6 +241,24 @@ export default function Flashcards({ id, note, content, panel, close }: {
     await store(id, { action: "put", item: { ...existing, deleted: true } });
     setEntries(items => items?.filter(item => item.id !== cardId) ?? null);
     if (editingCard?.id === cardId) setEditingCard(null);
+    setConfirmClearAll(false);
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  }
+
+  async function deleteAllCards() {
+    if (!store || !cards.length) return;
+    if (!confirmClearAll) {
+      setConfirmClearAll(true);
+      return;
+    }
+    const ids = new Set(cards.map(c => c.id));
+    for (const existing of entries ?? []) {
+      if (!ids.has(existing.id) || (existing.type !== "card" && existing.type !== "mark")) continue;
+      await store(id, { action: "put", item: { ...existing, deleted: true } });
+    }
+    setEntries(items => items?.filter(item => !ids.has(item.id)) ?? null);
+    setEditingCard(null);
+    setConfirmClearAll(false);
     window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
 
@@ -366,6 +386,9 @@ export default function Flashcards({ id, note, content, panel, close }: {
         </form>}
         <div className="dialog-actions">
           <button type="button" data-new-card disabled={busy || manualCards >= cardsPerNote} onClick={startNewCard}>{t("New card")}</button>
+          {cards.length > 1 && <button type="button" data-delete-all-cards data-confirm={confirmClearAll || undefined} disabled={busy}
+            onBlur={() => setConfirmClearAll(false)}
+            onClick={() => void run(deleteAllCards)}>{confirmClearAll ? t("Confirm delete all ({{total}})", { total: cards.length }) : t("Delete all")}</button>}
           <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
           <button type="button" disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
           <button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button>

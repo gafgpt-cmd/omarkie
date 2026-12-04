@@ -46,13 +46,24 @@ export function readingSelection(editor: EditorHandle, surface: HTMLElement, ima
     quote = text.slice(from, to).trim();
   }
   if (!rect || !quote) return;
-  const node = nodes[index + Number(!!nodes[index] && nodes[index].to < from)];
+  const anchorEl = rich && native?.anchorNode ? (native.anchorNode instanceof Element ? native.anchorNode : native.anchorNode.parentElement) : null;
+  const domId = anchorEl?.closest<HTMLElement>("[data-cid]")?.dataset.cid;
+  const domNode = domId ? nodes.find(candidate => candidate.id === domId) : undefined;
+  const cursorNode = nodes[index + Number(!!nodes[index] && nodes[index].to < from)];
+  const node = rich && domNode && (from === to || domNode !== cursorNode) ? domNode : cursorNode;
   const start = node ? 0 : text.lastIndexOf("\n", from - 1) + 1, end = node ? 0 : text.indexOf("\n", from);
   const line = node?.line ?? 1 + (text.slice(0, start).match(/\n/g)?.length ?? 0);
   const block = node?.source || text.slice(start, end < 0 ? undefined : end);
   if (!block.trim()) return;
   const blockStart = node?.from ?? start, blockEnd = node?.to ?? (end < 0 ? text.length : end);
   const offset = (position: number) => text.slice(blockStart, position).normalize("NFC").replace(/\s+/gu, " ").trimStart().length;
-  return { target: { block, line, headings: paths(context)(line), quote }, x: rect.left, y: rect.bottom,
-    range: to <= blockEnd && from >= blockStart ? { start: offset(from), end: offset(to) } : undefined };
+  let range = to > from && to <= blockEnd && from >= blockStart ? { start: offset(from), end: offset(to) } : undefined;
+  if (rich && (!range || range.start >= range.end)) {
+    const normBlock = block.normalize("NFC").replace(/\s+/gu, " ").trim();
+    const normQuote = quote.normalize("NFC").replace(/\s+/gu, " ").trim();
+    const at = normQuote ? normBlock.indexOf(normQuote) : -1;
+    range = at >= 0 ? { start: at, end: at + normQuote.length } : undefined;
+  }
+  if (range && range.start >= range.end) range = undefined;
+  return { target: { block, line, headings: paths(context)(line), quote }, x: rect.left, y: rect.bottom, range };
 }

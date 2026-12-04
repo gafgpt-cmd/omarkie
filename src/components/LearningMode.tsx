@@ -131,7 +131,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
   useLayoutEffect(() => {
     const element = popup.current;
-    if (element && selection) element.style.top = `${Math.max(4, Math.min(selection.y + 6, window.innerHeight - element.offsetHeight - 4))}px`;
+    if (!element || !selection) return;
+    const trayTop = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect().top;
+    const limit = trayTop && trayTop > 120 ? Math.min(window.innerHeight, trayTop - 6) : window.innerHeight;
+    element.style.top = `${Math.max(4, Math.min(selection.y + 6, limit - element.offsetHeight - 4))}px`;
   });
   const pending = useRef({ queue: Promise.resolve(true), count: 0 });
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
