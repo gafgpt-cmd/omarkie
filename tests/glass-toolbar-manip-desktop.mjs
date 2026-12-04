@@ -202,7 +202,7 @@ try {
   await page.keyboard.press("]");
   await expect.poll(async () => (await axi("glass", "show", "--note", doc, "--magnet", starId)).magnet?.fields?.rotate).toBe(15);
 
-  // 6. Pen 0px click does not spawn ink; a sub-8px arrow drag across two distinct ends does not spawn an arrow, a deliberate drag does.
+  // 6. Pen 0px tap still makes a dot; a sub-8px arrow drag across two distinct ends does not spawn an arrow, a deliberate drag does.
   await tray.locator('[data-glass-tool="ink"]').click();
   await page.mouse.click(p2.x + 60, p2.y + 8);
   await page.waitForTimeout(200);
@@ -222,7 +222,7 @@ try {
   await page.waitForTimeout(200);
   const arrows = async () => (await axi("glass", "list", "--note", doc)).magnets.filter(item => item.fields?.kind === "arrow").length;
   const allMagnets = (await axi("glass", "list", "--note", doc)).magnets;
-  assert.equal(allMagnets.filter(item => item.fields?.kind === "ink").length, 0, "0px pen tap creates no ink magnet");
+  assert.equal(allMagnets.filter(item => item.fields?.kind === "ink").length, 1, "0px pen tap makes one ink dot");
   assert.equal(await arrows(), 0, "7px arrow drag from paragraph onto sticker creates no arrow magnet");
   await page.mouse.move(p1.x + 40, p1.y + p1.height / 2);
   await page.mouse.down();
