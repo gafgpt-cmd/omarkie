@@ -114,3 +114,63 @@ test("cleans up bridge when note becomes invalid during cite on submit", { skip:
   assert.equal(await endpointExists(vault), false);
   await rm(endpoint(vault).directory, { recursive: true, force: true }).catch(() => {});
 });
+
+test("lists detected CLI agents, launches and stops managed agent, and stops it on detach", { skip: process.platform === "win32" }, async () => {
+  const { vault, execPath, store, win } = await fixture();
+  const lease = randomUUID();
+  let stopped = 0;
+  const launches = [];
+  const fakeAgents = [
+    { id: "claude", label: "Claude Code", command: "claude", path: "/usr/local/bin/claude" },
+    { id: "codex", label: "Codex", command: "codex", path: "/usr/local/bin/codex" },
+  ];
+  const sessions = tutorSessions(store, async () => [], {
+    execPath,
+    listen: async () => () => {},
+    detectAgents: async () => fakeAgents,
+    launchAgent: async ({ root, agentId }) => {
+      launches.push({ root, agentId });
+      const entry = fakeAgents.find(item => item.id === agentId);
+      let active = true;
+      return {
+        agent: { id: entry.id, label: entry.label, command: entry.command },
+        get active() { return active; },
+        async stop() { active = false; stopped++; },
+      };
+    },
+  });
+
+  await sessions.request(win, "doc-1", { action: "attach", lease });
+  const listed = await sessions.request(win, "doc-1", { action: "agents", lease });
+  assert.deepEqual(listed, {
+    agents: [
+      { id: "claude", label: "Claude Code", command: "claude" },
+      { id: "codex", label: "Codex", command: "codex" },
+    ],
+    managedAgent: null,
+  });
+
+  await assert.rejects(sessions.request(win, "doc-1", { action: "launch", lease, agent: "not-real" }), /Unsupported CLI agent/);
+
+  const launched = await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+  assert.deepEqual(launched, { agent: { id: "claude", label: "Claude Code", command: "claude" }, owner: "Claude Code" });
+  assert.deepEqual(launches, [{ root: vault, agentId: "claude" }]);
+
+  // Launching the same agent again is idempotent.
+  await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+  assert.equal(launches.length, 1);
+
+  // Switching to a different agent stops the first one cleanly.
+  const switched = await sessions.request(win, "doc-1", { action: "launch", lease, agent: "codex" });
+  assert.deepEqual(switched, { agent: { id: "codex", label: "Codex", command: "codex" }, owner: "Codex" });
+  assert.equal(stopped, 1);
+
+  assert.deepEqual(await sessions.request(win, "doc-1", { action: "stop", lease }), { stopped: true });
+  assert.equal(stopped, 2);
+  assert.deepEqual(await sessions.request(win, "doc-1", { action: "stop", lease }), { stopped: false });
+
+  // Launching again and detaching the window stops the managed agent automatically.
+  await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+  await sessions.detach(win);
+  assert.equal(stopped, 3);
+});

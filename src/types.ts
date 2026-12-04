@@ -111,9 +111,12 @@ interface BibliographyOperations {
   suggest: CitationMatch[];
   open: void;
 }
-export type TutorBridgeRequest = { lease: string } & ({ action: "attach" | "detach" } | {
-  action: "submit"; target: ReadingTarget; question: string; verb: TutorVerb;
-});
+export interface TutorAgentOption { id: string; label: string; command: string }
+export type TutorBridgeRequest = { lease: string } & (
+  { action: "attach" | "detach" | "agents" | "stop" } |
+  { action: "launch"; agent: string } |
+  { action: "submit"; target: ReadingTarget; question: string; verb: TutorVerb; context?: { before?: string; after?: string }; origin?: "bubble" }
+);
 export interface FoldRouteView { slot: "ladder" | "estudio"; route: SlotRoute; agent?: string; model?: string; egress: FoldEgress; ready: boolean; code: string | null; message: string | null }
 interface FoldChunkState { index: number; key: string | null; sectionIds: string[]; unitIds: string[]; state: string }
 export interface FoldState { noteId: string | null; sourceHash: string; fold: Fold | null; chunks: FoldChunkState[]; stale: number; running: boolean; route: FoldRouteView; sheetRevision?: string | null; verificationUnavailable?: string | null }
@@ -127,14 +130,24 @@ export type TutorReceipt = "queued" | "seen" | "working" | "done";
 export type TutorEvent = { lease: string } & (
   { type: "receipt"; id: string; owner: string | null; status: TutorReceipt } |
   { type: "reply"; id: string; owner: string | null; text: string; sources?: TutorSource[] } |
-  { type: "agent"; owner: string | null } | { type: "expired"; id: string } | { type: "refresh" }
+  { type: "error"; id: string; owner: string | null; error: string } |
+  { type: "agent"; owner: string | null; managedAgent?: TutorAgentOption | null } | { type: "expired"; id: string } | { type: "refresh" }
 );
 /** A vault block the app found for a Tutor ask; the answer cites it as [S1]. */
 export interface TutorSource { id: string; doc: string; line: number; headings: string[]; text: string }
 export interface StudySearchMatch { document: string; line: number | null; kind: string; text: string }
 export interface Host {
   readingStore?: ReadingStore;
-  tutorBridge?(id: string, request: TutorBridgeRequest): Promise<{ id?: string; vault?: string; cli?: string } | undefined>;
+  tutorBridge?(id: string, request: TutorBridgeRequest): Promise<{
+    id?: string;
+    vault?: string;
+    cli?: string;
+    agents?: TutorAgentOption[];
+    agent?: TutorAgentOption;
+    managedAgent?: TutorAgentOption | null;
+    owner?: string;
+    stopped?: boolean;
+  } | undefined>;
   onTutor?(callback: (event: TutorEvent) => void): () => void;
   learningSearch?(id: string, query: string): Promise<StudySearchMatch[]>;
   vaultSnapshot(chaptersOnly?: boolean): Promise<VaultSnapshot>;

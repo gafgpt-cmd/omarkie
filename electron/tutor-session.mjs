@@ -6,6 +6,7 @@ import readingCore from "../shared/reading-core.cjs";
 import tutorBridge from "../shared/tutor-bridge.cjs";
 import { digest } from "./store.mjs";
 import { readingScope } from "./reading-store.mjs";
+import { detectInstalledAgents, findAgent, launchManagedAgent, publicAgent } from "./tutor-agents.mjs";
 import { listenBridge } from "./tutor-transport.mjs";
 
 const { readingAnchor } = readingCore(digest);
@@ -24,13 +25,28 @@ async function tutorCliPath(execPath) {
   }
 }
 
-export function tutorSessions(store, cite, { listen = listenBridge, execPath = process.execPath } = {}) {
+export function tutorSessions(store, cite, {
+  listen = listenBridge,
+  execPath = process.execPath,
+  detectAgents = detectInstalledAgents,
+  launchAgent = launchManagedAgent,
+} = {}) {
   const vaults = new Map(), bindings = new Map();
   let tail = Promise.resolve();
   function serialize(run) {
     const operation = tail.then(run);
     tail = operation.catch(() => {});
     return operation;
+  }
+  function activeManagedAgent(vault) {
+    if (vault.managed?.active) return vault.managed.agent;
+    return vault.pendingManaged ?? null;
+  }
+  async function stopManaged(vault) {
+    const managed = vault.managed;
+    vault.managed = null;
+    vault.pendingManaged = null;
+    if (managed) await managed.stop().catch(() => {});
   }
   async function detach(window, lease) {
     const binding = bindings.get(window);
@@ -39,25 +55,104 @@ export function tutorSessions(store, cite, { listen = listenBridge, execPath = p
     const { root, broker } = binding.vault;
     if (broker.unbind(window.id)) return;
     vaults.delete(root);
+    await stopManaged(binding.vault);
     const close = await binding.vault.close;
     await close?.();
   }
   function createVault(root) {
+    const vault = { root, broker: null, close: undefined, managed: null, pendingManaged: null, attachWaiters: new Set() };
     const broker = tutorBridge(randomUUID, (id, event) => {
+      let outbound = event;
+      if (event.type === "agent") {
+        const managed = activeManagedAgent(vault);
+        const managedAgent = managed && event.owner === managed.label ? managed : null;
+        outbound = { ...event, managedAgent };
+        for (const waiter of [...vault.attachWaiters]) {
+          if (event.owner === waiter.owner) {
+            vault.attachWaiters.delete(waiter);
+            waiter.resolve();
+          }
+        }
+      }
       for (const [window, binding] of bindings) {
         if (window.id !== id || binding.vault.root !== root || window.isDestroyed() || !binding.current()) continue;
-        window.send("tutor:event", { ...event, lease: binding.lease });
+        window.send("tutor:event", { ...outbound, lease: binding.lease });
       }
     }, readingAnchor, () => Date.now() + ttl);
-    const vault = { root, broker, close: undefined };
+    vault.broker = broker;
     vaults.set(root, vault);
     return vault;
+  }
+  function waitForAttach(vault, owner) {
+    return new Promise(resolve => {
+      const waiter = { owner, resolve };
+      vault.attachWaiters.add(waiter);
+    });
+  }
+  function clearAttachWaiters(vault, owner) {
+    for (const waiter of [...vault.attachWaiters]) {
+      if (waiter.owner === owner) vault.attachWaiters.delete(waiter);
+    }
   }
   function request(window, id, request) {
     return serialize(async () => {
       const lease = request?.lease;
       if (!request || typeof lease !== "string" || !/^[a-f0-9-]{36}$/.test(lease)) throw new Error("Invalid Tutor session.");
       if (request.action === "detach") return detach(window, lease);
+      if (request.action === "agents") {
+        const binding = bindings.get(window);
+        if (binding && binding.lease !== lease) throw new Error("Invalid Tutor session.");
+        const detected = await detectAgents();
+        const managed = binding ? activeManagedAgent(binding.vault) : null;
+        return { agents: detected.map(publicAgent), managedAgent: managed };
+      }
+      if (request.action === "stop") {
+        const binding = bindings.get(window);
+        if (!binding || binding.lease !== lease) return { stopped: false };
+        if (!binding.vault.managed) return { stopped: false };
+        await stopManaged(binding.vault);
+        return { stopped: true };
+      }
+      if (request.action === "launch") {
+        const binding = bindings.get(window);
+        if (!binding || binding.lease !== lease || window.isDestroyed() || !binding.current()) {
+          throw new Error("Open a saved Markdown note in this vault.");
+        }
+        const targetAgent = findAgent(request.agent);
+        if (!targetAgent) throw new Error("Unsupported CLI agent.");
+        const { vault } = binding;
+        if (vault.managed?.active) {
+          if (vault.managed.agent.id === targetAgent.id) {
+            return { agent: vault.managed.agent, owner: vault.managed.agent.label };
+          }
+          await stopManaged(vault);
+        }
+        vault.pendingManaged = targetAgent;
+        let handle;
+        try {
+          handle = await launchAgent({
+            root: vault.root,
+            agentId: targetAgent.id,
+            waitForAttach: owner => waitForAttach(vault, owner),
+            onExit: () => {
+              if (handle && vault.managed === handle) vault.managed = null;
+              if (vault.pendingManaged?.id === targetAgent.id) vault.pendingManaged = null;
+            },
+          });
+          vault.managed = handle;
+          vault.pendingManaged = null;
+          if (window.isDestroyed() || !binding.current()) {
+            await detach(window, lease);
+            throw new Error("Open a saved Markdown note in this vault.");
+          }
+          return { agent: handle.agent, owner: handle.agent.label };
+        } catch (error) {
+          vault.pendingManaged = null;
+          throw error;
+        } finally {
+          clearAttachWaiters(vault, targetAgent.label);
+        }
+      }
       if (request.action !== "attach" && request.action !== "submit") throw new Error("Invalid Tutor action.");
       const { root, document, current } = await readingScope(store, id);
       const old = bindings.get(window);
@@ -87,5 +182,16 @@ export function tutorSessions(store, cite, { listen = listenBridge, execPath = p
       return { ...result, vault: root, cli };
     });
   }
-  return { request, detach: window => serialize(() => detach(window)) };
+  function closeAll() {
+    return serialize(async () => {
+      for (const window of [...bindings.keys()]) await detach(window);
+      for (const [root, vault] of [...vaults]) {
+        vaults.delete(root);
+        await stopManaged(vault);
+        const close = await vault.close;
+        await close?.();
+      }
+    });
+  }
+  return { request, detach: window => serialize(() => detach(window)), closeAll };
 }

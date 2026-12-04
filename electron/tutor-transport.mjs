@@ -69,7 +69,8 @@ function frame(socket, accept, invalid) {
   socket.on("data", receive);
 }
 
-export async function requestBridge(root, input, timeout, kind = "bridge") {
+export async function requestBridge(root, input, timeout, kind = "bridge", signal) {
+  if (signal?.aborted) throw Object.assign(new Error("Bridge request aborted."), { name: "AbortError" });
   const place = endpoint(root, kind), config = await configuration(root, place);
   if (!config) return null;
   if (!win) {
@@ -77,13 +78,22 @@ export async function requestBridge(root, input, timeout, kind = "bridge") {
     if (!stat) return null;
     if (!stat.isSocket() || !ownerOnly(stat, 0o600)) throw unavailable();
   }
+  if (signal?.aborted) throw Object.assign(new Error("Bridge request aborted."), { name: "AbortError" });
   return new Promise((resolve, reject) => {
     const socket = createConnection(place.socket);
-    let connected = false;
-    function finish(error, result) { socket.destroy(); error ? reject(error) : resolve(result); }
+    let connected = false, settled = false;
+    function onAbort() { finish(Object.assign(new Error("Bridge request aborted."), { name: "AbortError" }), null); }
+    function finish(error, result) {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", onAbort);
+      socket.destroy();
+      error ? reject(error) : resolve(result);
+    }
+    signal?.addEventListener("abort", onAbort, { once: true });
     socket.once("connect", () => { connected = true; socket.write(`${JSON.stringify({ ...input, token: config.token })}\n`); });
     socket.once("error", error => finish(!connected && ["ENOENT", "ECONNREFUSED"].includes(error.code) ? null : unavailable(), null));
-    socket.once("close", () => resolve(null));
+    socket.once("close", () => finish(null, null));
     socket.setTimeout(timeout, () => finish(new Error("Local Tutor bridge did not respond.")));
     // The broker's answer rides on the error, so a caller can read the code the broker named.
     frame(socket, response => finish(typeof response?.error === "string" ? Object.assign(new Error(response.error), { response }) : null, response), () => finish(unavailable()));
