@@ -4,6 +4,7 @@ import {
   asCard, cardsPerNote, fallbackQuestion, freshImports, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
   type CardDraft, type ReviewSession,
 } from "../flashcards";
+import { stickyFromMagnet, type GlassMagnet } from "../glass/glass-model";
 import type { SrsGrade } from "../glass/srs-model";
 import type { ReadingEntry, ReadingStore, ReadingTarget } from "../../shared/reading-store.ts";
 import { collectReadingItems } from "../../shared/reading-collector.ts";
@@ -28,8 +29,8 @@ export interface FlashcardPanel {
 type Draft = CardDraft & { selected: boolean };
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
-export default function Flashcards({ id, content, panel, close }: {
-  id: string; content: string; panel: FlashcardPanel;
+export default function Flashcards({ id, note, content, panel, close }: {
+  id: string; note?: string; content: string; panel: FlashcardPanel;
   close(): void;
 }) {
   const [store] = useState<ReadingStore | undefined>(() => window.desktop?.readingStore ? host.readingStore : undefined);
@@ -42,6 +43,8 @@ export default function Flashcards({ id, content, panel, close }: {
   const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
+  const activePanel = useRef(panel);
+  useLayoutEffect(() => { activePanel.current = panel; }, [panel]);
   const selected = drafts?.filter(draft => draft.selected) || [];
   // OM-151: active one-capture marks (highlight + card + FSRS review item, same object) join the cards list with no copy.
   const cards = (entries ?? []).flatMap(entry => {
@@ -124,13 +127,44 @@ export default function Flashcards({ id, content, panel, close }: {
     finally { locked.current = false; setBusy(false); }
   }
 
-  function generate() {
-    const candidates = collectReadingItems(content);
-    const notes = entries?.filter(entry => entry.type === "note") ?? [];
+  async function generate() {
+    const highlights = collectReadingItems(content).flatMap(item => item.kind === "highlight" ? [item.target] : []);
+    const notes = [];
+    for (const entry of entries ?? []) {
+      if (entry.type === "mark" && !entry.deleted) highlights.push(entry.anchor);
+      if (entry.type === "note") notes.push(entry);
+    }
     const inline = parseInlineCards(content).map(item => ({ front: item.front, back: item.back, anchor: item.anchor }));
     const { fresh: freshInline } = freshImports(cards, inline, manualCards);
-    const suggestions = suggestCards(cards, candidates.filter(item => item.kind === "highlight").map(item => item.target), notes, t("[…]"), fallbackQuestion, manualCards);
-    const merged = [...freshInline, ...suggestions].slice(0, Math.max(0, cardsPerNote - manualCards));
+    const suggestions = suggestCards(cards, highlights, notes, t("[…]"), fallbackQuestion, manualCards);
+    const limit = cardsPerNote - manualCards;
+    const merged = [...freshInline, ...suggestions].slice(0, limit);
+    if (note && window.desktop?.glass && merged.length < limit) {
+      const magnets: GlassMagnet[] = await glassCall({ note, action: "show" })
+        .then((value: { magnets?: GlassMagnet[] }) => value.magnets ?? [], () => []);
+      if (activePanel.current !== panel) return;
+      const answerKey = (text: string) => plainHighlights(text).trim().replace(/\s+/g, " ");
+      const seen = new Set(highlights.map(target => answerKey(target.quote)));
+      for (const card of cards) seen.add(answerKey(card.back));
+      for (const draft of merged) seen.add(answerKey(draft.back));
+      for (const magnet of magnets ?? []) {
+        if (merged.length >= limit) break;
+        if (magnet.deleted) continue;
+        const sticky = stickyFromMagnet(magnet);
+        const back = sticky?.text.trim();
+        if (!sticky || !back) continue;
+        const answer = answerKey(back);
+        if (seen.has(answer)) continue;
+        const block = sticky.anchor.landmarks.find(item => item.kind === "block");
+        const quote = sticky.anchor.landmarks.find(item => item.kind === "quote")?.value.exact;
+        const cue = plainHighlights((quote ?? block?.block ?? "").trim()).slice(0, 65536);
+        const anchor = block && block.line != null
+          ? { block: block.block, headings: block.headings, line: block.line, quote: (quote ?? block.block).slice(0, 65536) }
+          : undefined;
+        merged.push({ front: cue && !answerKey(cue).includes(answer) ? cue : t("Sticky note"), back, anchor });
+        seen.add(answer);
+      }
+    }
     const inlineCount = Math.min(freshInline.length, merged.length);
     setImportNote(inlineCount ? t("{{total}} inline cards found (Q:/A:, ::).", { total: inlineCount }) : "");
     setDrafts(merged.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));

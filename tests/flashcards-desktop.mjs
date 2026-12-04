@@ -11,7 +11,8 @@ import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/sr
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "facts.md"), sidecar = path.join(vault, ".omarkie");
 const source = "# Facts\r\n\r\n" + ["helium", "neon", "argon", "krypton", "xenon", "radon"]
-  .map((element, index) => `Noble gas ${index + 1}: ==${element}==.\r\n\r\n`).join("") + "Select this passage to make one more card.\r\n";
+  .map((element, index) => `Noble gas ${index + 1}: ==${element}==.\r\n\r\n`).join("")
+  + "Select this passage to make one more card.\r\n\r\nThe first canary was yellow.\r\n";
 await mkdir(vault);
 await writeFile(file, source);
 const record = { id: "fixture", path: file, name: "facts.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\r\n" };
@@ -139,6 +140,48 @@ try {
   await openCards();
   await cards.getByRole("button", { name: "Test me", exact: true }).click();
   await expect(study).toContainText("No new or due cards in this vault.");
+  await study.getByRole("button", { name: "Back to cards", exact: true }).click();
+  const readingBefore = await journal();
+  const block = "The first canary was yellow.";
+  const stickyAnswers = ["Canaries are finches.", "Not all canaries are yellow.", "This exceeds the note's card limit."];
+  await page.evaluate(async ({ block, stickyAnswers }) => {
+    const put = async (item, request) => {
+      const reply = await request;
+      if (!reply.ok) throw new Error(`${item}: ${reply.error}`);
+    };
+    for (const [quote, text, line, deleted] of [
+      ["canary", block, 17, false],
+      ["radon", "Noble gas 6: ==radon==.", 13, false],
+      ["yellow", block, 17, true],
+    ]) {
+      await put(quote, window.desktop.readingStore("fixture", { action: "put", item: {
+        id: `mark-${quote}`, type: "mark", sheet: "highlights", anchor: { quote, block: text, headings: ["Facts"], line },
+        start: text.indexOf(quote), end: text.indexOf(quote) + quote.length, colour: "amber", deleted,
+      } }));
+    }
+    for (const [index, text] of ["  ", ...stickyAnswers].entries()) {
+      await put(text, window.desktop.glass({ action: "add", note: "facts.md", magnet: `m-card-sticky-${index}`,
+        fields: { kind: "sticky", text, anchor: { landmarks: [{ kind: "block", block, headings: ["Facts"], line: 17 }] } },
+      }));
+    }
+  }, { block, stickyAnswers });
+  await closeCards.click();
+  await openCards();
+  const makeCards = cards.getByRole("button", { name: "Make cards from highlights and notes", exact: true });
+  const answerBoxes = cards.getByRole("textbox", { name: "Answer", exact: true });
+  const draftAnswers = () => answerBoxes.evaluateAll(boxes => boxes.map(box => box.value));
+  await makeCards.click();
+  await expect(answerBoxes).toHaveCount(4);
+  assert.deepEqual(await draftAnswers(), ["radon", "canary", ...stickyAnswers.slice(0, 2)]);
+  await expect(cards.getByRole("textbox", { name: "Question", exact: true }).nth(2)).toHaveValue(block);
+  assert.deepEqual((await journal()).filter(entry => entry.type !== "mark"), readingBefore);
+  for (const number of [1, 4]) await cards.getByRole("checkbox", { name: `Card ${number}`, exact: true }).uncheck();
+  await cards.getByRole("button", { name: "Save selected cards", exact: true }).click();
+  await expect(cards).toContainText("Cards in this note: 8 / 10");
+  await makeCards.click();
+  await expect(answerBoxes).toHaveCount(2);
+  assert.deepEqual(await draftAnswers(), ["radon", stickyAnswers[1]]);
+  assert.equal(await readFile(file, "utf8"), source);
   assert.deepEqual(errors, []);
-  console.log("PASS: lazy flashcards, selection and highlight drafts, one FSRS queue, durable grades, unchanged Markdown");
+  console.log("PASS: lazy flashcards, Study and Glass drafts, one FSRS queue, durable grades, unchanged Markdown");
 } finally { await app.close(); }

@@ -1284,7 +1284,7 @@ export default function App() {
                 return true;
               }}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
-                id={active.id} content={active.content} panel={flashcardPanel} close={closeFlashcards}
+                id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
             /></Suspense>}
             <article

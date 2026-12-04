@@ -225,7 +225,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ## Study cards
 
 - Open a folder and a saved note. Select **Learning mode → Study cards**.
-- **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
+- **Make cards from highlights and notes** drafts up to 10 per note from Markdown and study highlights, margin notes, and Glass sticky notes. Aim for 5–10; fewer distinct sources produce fewer cards. Nothing saves until you save.
   - Inline cards in plain Markdown merge first: multi-line `Q:` / `A:`, `front :: back`, and bidirectional `front ::: back` (skips frontmatter, fenced code, display math and table rows).
 - **Generate questions** builds deterministic offline drafts from the note: MCQs from Markdown tables (columns with ≥3 distinct values; distractors come only from sibling rows), clozes from `==highlights==`, `**bold**` or doses/measurements, and short-answer cards from `Term: definition` lines.
 - **Mimic exam** takes pasted past exam questions, matches their count (within the 10-card per-note limit), MCQ vs short/cloze ratio and keywords against the note, and drafts matching cards offline.
