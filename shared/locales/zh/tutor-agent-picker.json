@@ -1,0 +1,15 @@
+{
+  "Choose a local CLI agent": "选择本地命令行代理",
+  "Checking installed CLI agents…": "正在检查已安装的命令行代理…",
+  "Choose an installed CLI agent to listen for study questions:": "选择要监听学习问题的已安装命令行代理：",
+  "Start {{agent}} as the listening study agent": "将 {{agent}} 启动为监听学习代理",
+  "Starting {{agent}}…": "正在启动 {{agent}}…",
+  "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.": "未在 PATH 中找到受支持的命令行代理。请复制连接说明以手动连接代理。",
+  "Disconnect agent": "断开代理",
+  "Unsupported CLI agent.": "不支持的命令行代理。",
+  "That CLI agent is not installed on PATH.": "该命令行代理未安装在 PATH 中。",
+  "Another local agent is already connected.": "另一个本地代理已连接。",
+  "Could not attach the local agent to the Tutor bridge.": "无法将本地代理连接到导师桥接。",
+  "The local agent could not answer this question.": "本地代理无法回答此问题。",
+  "The local agent was disconnected.": "本地代理已断开连接。"
+}

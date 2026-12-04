@@ -1,0 +1,15 @@
+{
+  "Choose a local CLI agent": "Choose a local CLI agent",
+  "Checking installed CLI agents…": "Checking installed CLI agents…",
+  "Choose an installed CLI agent to listen for study questions:": "Choose an installed CLI agent to listen for study questions:",
+  "Start {{agent}} as the listening study agent": "Start {{agent}} as the listening study agent",
+  "Starting {{agent}}…": "Starting {{agent}}…",
+  "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.": "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.",
+  "Disconnect agent": "Disconnect agent",
+  "Unsupported CLI agent.": "Unsupported CLI agent.",
+  "That CLI agent is not installed on PATH.": "That CLI agent is not installed on PATH.",
+  "Another local agent is already connected.": "Another local agent is already connected.",
+  "Could not attach the local agent to the Tutor bridge.": "Could not attach the local agent to the Tutor bridge.",
+  "The local agent could not answer this question.": "The local agent could not answer this question.",
+  "The local agent was disconnected.": "The local agent was disconnected."
+}

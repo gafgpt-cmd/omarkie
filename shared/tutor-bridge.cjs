@@ -96,13 +96,21 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     const ask = typeof id === "string" ? asks.get(id) : undefined;
     if (!ask) return send(fail("Ask not found in this vault."));
     if (op === "view") return send({ ask: view(ask) });
-    if (ask.status === "queued" && (op === "status" || op === "reply")) return send(fail("Poll to claim the ask first."));
+    if (ask.status === "queued" && (op === "status" || op === "reply" || op === "fail")) return send(fail("Poll to claim the ask first."));
     if (op === "status") {
       const to = receipts.indexOf(message.status), from = receipts.indexOf(ask.status);
       if (to < 1) return send(fail("Use seen, working, or done."));
       if (message.status === "done" && ask.status !== "done") return send(fail("Use reply to mark the ask done."));
       if (from < to) { ask.status = message.status; receipt(ask); }
       return send({ status: ask.status });
+    }
+    if (op === "fail") {
+      if (ask.status === "done") return send(fail("This ask already has a reply."));
+      const reason = body(message.error, 1000) ? message.error.trim() : "The local agent could not answer this question.";
+      asks.delete(ask.id);
+      notify(ask.window, { type: "error", id: ask.id, owner: ask.owner, error: reason });
+      presence();
+      return send({ status: "failed" });
     }
     if (op !== "reply" || !body(message.text, 64_000)) return send(fail("Supply a non-empty reply under 64,000 characters."));
     const reply = message.text.trim();
@@ -117,5 +125,5 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     if (timedOut) finish(null);
     else { listener = undefined; presence(); }
   }
-  return { bind, unbind, submit, client, stopWait, clear, expire };
+  return { bind, unbind, submit, client, stopWait, clear, expire, presence };
 };

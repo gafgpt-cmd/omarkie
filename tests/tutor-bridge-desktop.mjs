@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstat, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,6 +17,7 @@ const temp = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-live-test
 const home = path.join(temp, "home"), vault = path.join(temp, "vault's space"), other = path.join(temp, "other"), doc = "map.md";
 const file = path.join(vault, doc), after = path.join(temp, "rewrite.txt"), qa = process.env.OMARKIE_QA_DIR;
 const otherFile = path.join(other, "island.md"), otherText = "A beach separates the island from the sea.", otherSource = `# Island\n\n${otherText}\n`;
+const bayFile = path.join(other, "bay.md"), bayText = "A bay is water partly enclosed by land.", baySource = `# Bay\n\n${bayText}\n`;
 const paragraph = "Closely spaced contour lines indicate a steep slope.";
 const neighbor = "A saddle is a low point between two summits.";
 const source = `# Reading a **contour map**\r\n\r\n${paragraph}\r\n\r\n${neighbor}\r\n`;
@@ -27,10 +28,18 @@ const liveEdit = "A saddle is the low point between two peaks.";
 const answer = "The same elevation change occurs across a **shorter horizontal distance**.";
 // Another vault note the Tutor should cite: found by the local lexical index, opened and selected on click.
 const terrain = "terrain.md", slope = "Steepness shows where contour lines bunch together: their spacing sets the gradient.";
-for (const folder of [home, vault, other]) await mkdir(folder);
+const fakeBin = path.join(temp, "fake-bin");
+for (const folder of [home, vault, other, fakeBin]) await mkdir(folder);
+const fakeClaude = path.join(fakeBin, "claude");
+const fakeCodex = path.join(fakeBin, "codex");
+await writeFile(fakeClaude, '#!/bin/sh\nprompt="$(cat)"\ncase "$prompt" in\n  *"Question:"*) printf \'Managed Claude reply: %s\\n\' "$(printf \'%s\\n\' "$prompt" | tail -n 1)" ;;\n  *) printf \'Missing prompt\\n\' >&2; exit 1 ;;\nesac\n', "utf8");
+await chmod(fakeClaude, 0o755);
+await writeFile(fakeCodex, "#!/bin/sh\ncat >/dev/null\nprintf 'Managed Codex reply.\\n'\n", "utf8");
+await chmod(fakeCodex, 0o755);
 await writeFile(file, source);
 await writeFile(path.join(vault, terrain), `# Terrain\n\n## Slope\n\n${slope}\n`);
 await writeFile(otherFile, otherSource);
+await writeFile(bayFile, baySource);
 const fixtures = { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
   content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\r\n" }] };
 await writeFile(path.join(home, "session.json"), JSON.stringify(fixtures));
@@ -65,7 +74,13 @@ await success("skill", "--check");
 await success("setup", "hooks");
 assert.ok((await success("setup", "hooks")).hooks.every(hook => hook.status === "unchanged"));
 
-const launchEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0" });
+const launchEnv = await isolatedEnvironment({
+  ...process.env,
+  OMARKIE_DATA_DIR: home,
+  OMARKIE_LANGUAGE: "en",
+  OMARKIE_TEST_HIDDEN: "0",
+  PATH: `${fakeBin}${path.delimiter}${process.env.PATH || ""}`,
+});
 delete launchEnv.OMARKIE_DEV_URL; delete launchEnv.ELECTRON_RUN_AS_NODE;
 const app = await playwright.launch({ args: [process.cwd(), ...headlessArguments], env: launchEnv });
 try {
@@ -100,6 +115,10 @@ try {
   // Q9: plain words while no agent listens, no ring around the panel, and no two buttons share a name.
   await expect(panel).toContainText("No local agent is connected yet.");
   await expect(panel).not.toContainText("omarkie-axi");
+  const picker = panel.getByRole("group", { name: "Choose a local CLI agent" });
+  await expect(picker).toContainText("Choose an installed CLI agent to listen for study questions:");
+  await expect(button(picker, "Claude Code")).toBeVisible();
+  await expect(button(picker, "Codex")).toBeVisible();
   const copy = button(panel, "Copy connection instructions");
   await copy.click();
   await expect(panel).toContainText("Paste the instructions into your existing agent.");
@@ -122,6 +141,7 @@ try {
   });
   const idle = run(argv);
   await expect(panel.getByText("Connected: Local agent", { exact: true })).toBeVisible();
+  await expect(picker).toHaveCount(0);
   await snapshot("cold-connected");
   await app.evaluate(() => {
     const idleSocket = globalThis.__omarkieIdleSocket;
@@ -131,6 +151,7 @@ try {
   });
   assert.deepEqual(await idle, { status: 0, output: { app: "running", asks: [] } });
   await expect(panel).toContainText("No local agent is connected yet.");
+  await expect(button(picker, "Claude Code")).toBeVisible();
   assert.equal(await panel.evaluate(node => { node.focus(); return getComputedStyle(node).outlineStyle; }), "none");
   await button(panel, "Quiz me").click();
   await expect(panel.getByRole("button", { name: "Quiz me", exact: true })).toHaveCount(1);
@@ -247,6 +268,34 @@ try {
   await copy.click();
   assert.equal(JSON.parse((await app.evaluate(({ clipboard }) => clipboard.readText())).split("\n")[1])[3], other);
   assert.deepEqual((await run(["poll"], other)).output, { app: "running", asks: [] });
+  // Launch an installed CLI agent directly from the picker, receive a live answer, then disconnect cleanly.
+  await expect(button(picker, "Claude Code")).toBeVisible();
+  await button(picker, "Claude Code").click();
+  await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await expect(button(panel, "Disconnect agent")).toBeVisible();
+  await newQuestion.fill("What lies between the island and sea?");
+  await button(panel, "Send question").click();
+  await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What lies between the island and sea?");
+  await expect(panel.getByRole("status")).toHaveText("Agent replied");
+  // Switching to another note in the same vault keeps the chosen agent listening without re-picking.
+  await app.evaluate(({ dialog, Menu, BrowserWindow }, bayFile) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [bayFile] });
+    const window = BrowserWindow.getAllWindows()[0];
+    Menu.getApplicationMenu().getMenuItemById("open").click({}, window, window.webContents);
+  }, bayFile);
+  await rich.getByText(bayText, { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
+  await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await newQuestion.fill("What encloses a bay?");
+  await button(panel, "Send question").click();
+  await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What encloses a bay?");
+  await expect(panel.getByRole("status")).toHaveText("Agent replied");
+  await button(panel, "Disconnect agent").click();
+  await expect(panel).toContainText("No local agent is connected yet.");
+  await expect(button(picker, "Claude Code")).toBeVisible();
   await toggle.click();
   await expect(panel).toHaveCount(0);
   const otherPlace = endpoint(other);
@@ -255,6 +304,7 @@ try {
   assert.deepEqual((await run(["poll"], other)).output, { app: "closed", asks: [] });
   assert.deepEqual(await readFile(file), Buffer.from(source));
   assert.deepEqual(await readFile(otherFile), Buffer.from(otherSource));
+  assert.deepEqual(await readFile(bayFile), Buffer.from(baySource));
   assert.equal(await readFile(path.join(vault, terrain), "utf8"), `# Terrain\n\n## Slope\n\n${slope}\n`);
   assert.deepEqual(network, []);
   assert.deepEqual(errors, []);

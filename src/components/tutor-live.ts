@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { TutorReceipt } from "../types";
+import type { TutorAgentOption, TutorReceipt } from "../types";
 import { host } from "../host";
 import { t } from "../i18n";
 import { tutorReply, type TutorDraft, type TutorReply } from "./tutor-verbs";
@@ -9,6 +9,11 @@ type Pending = { id?: string; draft: TutorDraft; question: string; surface: "cur
 export interface LiveTutor {
   send(draft: TutorDraft, question: string, surface?: "curtain" | "bubble", quiet?: boolean): Promise<TutorReply | undefined>;
   owner: string | null;
+  managedAgent: TutorAgentOption | null;
+  agents: TutorAgentOption[] | undefined;
+  launchingAgent: string | null;
+  launchAgent(agentId: string): Promise<boolean>;
+  stopAgent(): Promise<void>;
   connectionVault: string | null | undefined;
   connectionCli?: string;
   status?: TutorReceipt;
@@ -21,12 +26,24 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
   const lease = useRef<string>(undefined), pending = useRef<Pending>(undefined);
   const [stateKey, setStateKey] = useState("");
   const [status, setStatus] = useState<TutorReceipt>(), [owner, setOwner] = useState<string | null>(null);
+  const [managedAgent, setManagedAgent] = useState<TutorAgentOption | null>(null);
+  const [agents, setAgents] = useState<TutorAgentOption[] | undefined>();
+  const [launchingAgent, setLaunchingAgent] = useState<string | null>(null);
   const [reply, setReply] = useState<TutorReply>(), [problem, setProblem] = useState("");
   const [connectionVault, setConnectionVault] = useState<string | null>();
   const [connectionCli, setConnectionCli] = useState<string>();
   const nextStateKey = `${id}:${supported}`;
   if (stateKey !== nextStateKey) {
-    setStateKey(nextStateKey); setConnectionVault(undefined); setConnectionCli(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
+    setStateKey(nextStateKey);
+    setConnectionVault(undefined);
+    setConnectionCli(undefined);
+    setOwner(null);
+    setManagedAgent(null);
+    setAgents(undefined);
+    setLaunchingAgent(null);
+    setStatus(undefined);
+    setReply(undefined);
+    setProblem("");
   }
   const onRefresh = useEffectEvent(refresh), onReply = useEffectEvent(receive);
   useEffect(() => {
@@ -34,10 +51,26 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
     if (!supported || !bridge) return;
     const active = crypto.randomUUID();
     lease.current = active;
+    let agentsLoaded = false;
+    const loadAgents = () => {
+      agentsLoaded = true;
+      void bridge(id, { action: "agents", lease: active }).then(response => {
+        if (lease.current !== active) return;
+        setAgents(Array.isArray(response?.agents) ? response.agents : []);
+        if (response && "managedAgent" in response) setManagedAgent(response.managedAgent ?? null);
+      }).catch(() => {
+        if (lease.current === active) setAgents(current => current ?? []);
+      });
+    };
     const remove = host.onTutor!(event => {
       if (event.lease !== active) return;
       if (event.type === "refresh") { onRefresh(); return; }
-      if (event.type === "agent") { setOwner(event.owner); return; }
+      if (event.type === "agent") {
+        setOwner(event.owner);
+        setManagedAgent(event.managedAgent ?? null);
+        if (!event.owner && agentsLoaded) loadAgents();
+        return;
+      }
       const ask = pending.current;
       if (!ask || ask.id && event.id !== ask.id) return;
       ask.id = event.id;
@@ -49,6 +82,7 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
         ask.settle(value);
       };
       if (event.type === "expired") { setProblem(t("Tutor request expired.")); settle(undefined); return; }
+      if (event.type === "error") { setProblem(t(event.error)); settle(undefined); return; }
       void (async () => {
         try {
           const result = { ...tutorReply(ask.draft, ask.question, event.text), ...(event.sources ? { sources: event.sources } : {}) };
@@ -66,9 +100,10 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       if (lease.current === active) {
         setConnectionVault(response?.vault ?? null);
         setConnectionCli(response?.cli);
+        if (response?.vault) loadAgents();
       }
     }).catch(error => {
-      if (lease.current === active) { setConnectionVault(null); setConnectionCli(undefined); setProblem(t(error.message)); }
+      if (lease.current === active) { setConnectionVault(null); setConnectionCli(undefined); setAgents([]); setProblem(t(error.message)); }
     });
     return () => {
       lease.current = undefined;
@@ -78,6 +113,37 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       void bridge(id, { action: "detach", lease: active }).catch(() => {});
     };
   }, [id, supported]);
+
+  async function launchAgent(agentId: string): Promise<boolean> {
+    const bridge = host.tutorBridge, active = lease.current;
+    if (!active || !bridge) { setProblem(t("The Tutor bridge is not available.")); return false; }
+    setLaunchingAgent(agentId);
+    setProblem("");
+    try {
+      const response = await bridge(id, { action: "launch", lease: active, agent: agentId });
+      if (lease.current !== active) return false;
+      if (response?.owner) setOwner(response.owner);
+      if (response?.agent) setManagedAgent(response.agent);
+      return true;
+    } catch (error) {
+      if (lease.current === active) setProblem(t((error as Error).message));
+      return false;
+    } finally {
+      if (lease.current === active) setLaunchingAgent(null);
+    }
+  }
+
+  async function stopAgent(): Promise<void> {
+    const bridge = host.tutorBridge, active = lease.current;
+    if (!active || !bridge) return;
+    setProblem("");
+    try {
+      await bridge(id, { action: "stop", lease: active });
+      if (lease.current === active) setManagedAgent(null);
+    } catch (error) {
+      if (lease.current === active) setProblem(t((error as Error).message));
+    }
+  }
 
   async function send(draft: TutorDraft, question: string, surface: "curtain" | "bubble" = "curtain", quiet = false): Promise<TutorReply | undefined> {
     const bridge = host.tutorBridge, active = lease.current;
@@ -99,5 +165,5 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
     }
     return promise;
   }
-  return supported ? { send, owner, connectionVault, connectionCli, status, reply, problem } : undefined;
+  return supported ? { send, owner, managedAgent, agents, launchingAgent, launchAgent, stopAgent, connectionVault, connectionCli, status, reply, problem } : undefined;
 }

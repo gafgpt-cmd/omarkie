@@ -1,0 +1,15 @@
+{
+  "Choose a local CLI agent": "Alege un agent CLI local",
+  "Checking installed CLI agents…": "Se verifică agenții CLI instalați…",
+  "Choose an installed CLI agent to listen for study questions:": "Alege un agent CLI instalat care să asculte întrebările de studiu:",
+  "Start {{agent}} as the listening study agent": "Pornește {{agent}} ca agent de studiu care ascultă",
+  "Starting {{agent}}…": "Se pornește {{agent}}…",
+  "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.": "Nu s-a găsit niciun agent CLI compatibil în PATH. Copiază instrucțiunile pentru a conecta un agent manual.",
+  "Disconnect agent": "Deconectează agentul",
+  "Unsupported CLI agent.": "Agent CLI neacceptat.",
+  "That CLI agent is not installed on PATH.": "Acest agent CLI nu este instalat în PATH.",
+  "Another local agent is already connected.": "Un alt agent local este deja conectat.",
+  "Could not attach the local agent to the Tutor bridge.": "Nu s-a putut atașa agentul local la puntea Tutor.",
+  "The local agent could not answer this question.": "Agentul local nu a putut răspunde la această întrebare.",
+  "The local agent was disconnected.": "Agentul local a fost deconectat."
+}

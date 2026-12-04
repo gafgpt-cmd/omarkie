@@ -1,0 +1,15 @@
+{
+  "Choose a local CLI agent": "Tria un agent CLI local",
+  "Checking installed CLI agents…": "Comprovant agents CLI instal·lats…",
+  "Choose an installed CLI agent to listen for study questions:": "Tria un agent CLI instal·lat per escoltar preguntes d'estudi:",
+  "Start {{agent}} as the listening study agent": "Inicia {{agent}} com a agent d'estudi a l'escolta",
+  "Starting {{agent}}…": "Iniciant {{agent}}…",
+  "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.": "No s'ha trobat cap agent CLI compatible a PATH. Copia les instruccions per connectar un agent manualment.",
+  "Disconnect agent": "Desconnecta l'agent",
+  "Unsupported CLI agent.": "Agent CLI no compatible.",
+  "That CLI agent is not installed on PATH.": "Aquest agent CLI no està instal·lat a PATH.",
+  "Another local agent is already connected.": "Ja hi ha un altre agent local connectat.",
+  "Could not attach the local agent to the Tutor bridge.": "No s'ha pogut connectar l'agent local al pont de Tutor.",
+  "The local agent could not answer this question.": "L'agent local no ha pogut respondre aquesta pregunta.",
+  "The local agent was disconnected.": "L'agent local s'ha desconnectat."
+}
