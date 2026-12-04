@@ -44,12 +44,12 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
       try { range.setEnd(node, offset); } catch { return; }
       const at = range.toString().length, text = block.textContent ?? "", turn = ++revision;
       try {
-        const match = (await (catalog ??= host.glass!({ action: "concepts" }).then(value => conceptMatcher(value.terms))))(text, at);
+        const match = (await (catalog ??= host.glass!<{ terms: string[] }>({ action: "concepts" }).then(value => conceptMatcher(value.terms))))(text, at);
         if (!alive || turn !== revision) return;
         if (!match) { close(); return; }
         const claim = () => { if (focus && !opener.current && document.activeElement instanceof HTMLElement && !popup.current?.contains(document.activeElement)) opener.current = document.activeElement; };
         if (current === match) { if (focus) { claim(); popup.current?.focus(); } return; }
-        const value = await host.glass!({ action: "concepts", term: match });
+        const value = await host.glass!<Pick<Card, "definitions" | "backlinks">>({ action: "concepts", term: match });
         if (!alive || turn !== revision || !value.definitions.length) return;
         claim(); current = match; keyboard.current = focus;
         setCard({ term: match, ...value, x: Math.max(8, Math.min(x, innerWidth - 368)), y: Math.max(8, Math.min(y + 18, innerHeight - 320)) });

@@ -26,7 +26,7 @@ export function GlassExport({ note, close, pdf }: {
   useEffect(() => {
     if (!note || !host.glass) return;
     let live = true;
-    void host.glass({ action: "list", note }).then(value => {
+    void host.glass<{ magnets?: (Magnet & { deleted?: boolean })[] }>({ action: "list", note }).then(value => {
       if (!live) return;
       const list = (Array.isArray(value?.magnets) ? value.magnets : []).filter((magnet: Magnet & { deleted?: boolean }) => !magnet.deleted) as Magnet[];
       const ordered = readingOrder(list);

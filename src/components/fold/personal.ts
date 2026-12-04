@@ -55,7 +55,7 @@ export function usePersonal({ note, memory, content, units, topic, feed }: {
     let live = true, serial = 0;
     const load = () => {
       const at = ++serial;
-      api({ action: "srs-note", note }).then((reply: { ok?: boolean; value?: { cards?: RecallCard[] } } | null) => {
+      api<{ ok?: boolean; value?: { cards?: RecallCard[] } } | null>({ action: "srs-note", note }).then(reply => {
         if (live && at === serial && reply?.ok) setCards({ note, cards: reply.value?.cards ?? emptyCards });
       }, () => { /* Glass is off: ⚡ falls back to exam misses */ });
     };

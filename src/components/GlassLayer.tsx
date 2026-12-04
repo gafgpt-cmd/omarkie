@@ -1789,7 +1789,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       await new Promise(resolve => setTimeout(resolve, 120));
       let snapshot = "";
       try {
-        const reply = await window.desktop?.captureRegion({ x: Math.round(box.x), y: Math.round(box.y),
+        const reply = await window.desktop?.captureRegion<{ ok?: boolean; value?: { base64?: string }; error?: string }>({ x: Math.round(box.x), y: Math.round(box.y),
           width: Math.round(box.width), height: Math.round(box.height) });
         if (!reply?.ok || !reply.value?.base64) throw new Error(reply?.error ?? "The cutout could not be captured.");
         snapshot = reply.value.base64;
@@ -2468,7 +2468,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const png = inkApi.current?.pngOf(pick.stroke.id);
     if (!png) { setNotice("That stroke is not on screen to read."); return; }
     try {
-      const reply = await window.desktop?.glassOcr?.({ png });
+      const reply = await window.desktop?.glassOcr?.<{ ok?: boolean; value?: { text?: string }; error?: string } | null>({ png });
       const failed = reply && "ok" in reply && reply.ok === false;
       if (failed) throw new Error(reply.error || "The OCR hook failed.");
       const text = reply && "value" in reply ? reply.value?.text : undefined;
@@ -2492,7 +2492,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     let live = true;
     const check = async () => {
       try {
-        const reply = await window.desktop?.ocrAvailable?.();
+        const reply = await window.desktop?.ocrAvailable?.<{ value?: { available: boolean }; available?: boolean } | null>();
         if (!live || !reply) return;
         const value = "value" in reply ? reply.value : reply;
         setOcrReady(!!value?.available);

@@ -1,15 +1,16 @@
 import { displayFile, displayNeeded, displaySize, type ImageWrap } from "../../shared/glass-images.mjs";
 import type { GlassImage } from "./image-model";
+import type { DesktopReply } from "../types";
 
 // One read per magnet copy per session: the display copy is small, and a note with many
 // photos must not ask the back end again on every scroll.
 const sources = new Map<string, Promise<string | null>>();
 const generated = new Set<string>();
 
-async function glassCall(request: Record<string, unknown>) {
+async function glassCall<Value extends object>(request: Record<string, unknown>): Promise<Partial<Value>> {
   const api = window.desktop?.glass;
   if (!api) throw new Error("Glass storage is not available here.");
-  const reply = await api(request);
+  const reply = await api<DesktopReply<Value | null>>(request);
   if (!reply?.ok) throw new Error(reply?.error ?? "Glass storage refused the change.");
   return reply.value ?? {};
 }
@@ -21,7 +22,7 @@ export function glassAsset(note: string | undefined, magnet: string, which: "dis
   const run = (async () => {
     if (!note) return null;
     try {
-      const value = await glassCall({ note, magnet, action: "asset", which });
+      const value = await glassCall<{ base64: string; mime: string }>({ note, magnet, action: "asset", which });
       const url = typeof value.base64 === "string" && value.base64 ? `data:${value.mime ?? "image/png"};base64,${value.base64}` : null;
       if (!url) sources.delete(key);
       return url;

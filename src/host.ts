@@ -55,7 +55,7 @@ async function registerCompanionImages(record: DocumentRecord) {
   const folder = relative.split("/").slice(0, -1);
   for (const source of localImageSources(record.content)) {
     let decoded = source;
-    try { decoded = decodeURI(source); } catch {}
+    try { decoded = decodeURI(source); } catch { /* Malformed escapes: match the raw source path instead. */ }
     const parts = [...(decoded.startsWith("/") ? [] : folder), ...decoded.split(/[?#]/)[0].split("/")].reduce<string[]>((path, part) => part === ".." ? path.slice(0, -1) : part && part !== "." ? [...path, part] : path, []);
     const name = parts.at(-1), candidates = [...imageUrls.keys()].filter(path => path.split("/").pop() === name);
     const url = imageUrls.get(parts.join("/")) ?? (candidates.length === 1 ? imageUrls.get(candidates[0]) : undefined);
@@ -92,7 +92,9 @@ const browser: Host = {
     const raw = localStorage.getItem(key);
     try {
       session = JSON.parse(raw || "null");
-    } catch {}
+    } catch {
+      // A corrupt session stays unparsed; the check below backs it up.
+    }
     // Keep a damaged session for recovery and restore only well-formed drafts.
     if (raw && !Array.isArray(session?.documents)) { localStorage.setItem(key + "-backup", raw); session = null; }
     if (session) session.documents = session.documents.filter(record => record && typeof record.id === "string" && typeof record.name === "string" && typeof record.content === "string" && typeof record.savedContent === "string");
@@ -272,7 +274,7 @@ export const host: Host = window.desktop
         if (cached) return cached;
         const call = async (...args: unknown[]) => {
           if (name === "spellcheckLanguages" && !window.desktop![name]) return [];
-          const response = await window.desktop![name](...args);
+          const response = await window.desktop![name]!(...args);
           if (!response.ok) {
             const error = new Error(response.code === "LEARNING_ERROR" ? t(response.error) : response.error);
             Object.assign(error, { code: response.code, ...(response.route ? { route: response.route } : {}) });

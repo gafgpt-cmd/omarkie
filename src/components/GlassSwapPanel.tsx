@@ -212,7 +212,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
           for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
           try {
             const reply = await glassCall({ note, action: "swap-voice", audio: btoa(binary),
-              extension: blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "wav" });
+              extension: blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "wav" }) as { ok?: boolean; hint?: string; text?: string };
             if (!reply?.ok && reply?.hint) { setNotice(reply.hint); return; }
             if (reply?.text) { setComplaint(reply.text); await loadOptions(kind, reply.text, online); }
             else setNotice(t("No words came back from the recording."));
@@ -233,7 +233,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
       if (mode === "replace") {
         // Every Replace press reviews the candidate it was pressed for, never an older preview.
         const value = await glassCall({ note, action: "swap-apply", element: target, candidate: chosen, mode: "replace", approved: false,
-          ...(proposal ? { swapId: proposal } : {}) });
+          ...(proposal ? { swapId: proposal } : {}) }) as { swapId: string; expectedHash: string; diff?: DiffRow[]; footnote?: string };
         setPreview({ swapId: value.swapId, hash: value.expectedHash, rows: value.diff ?? [], footnote: value.footnote ?? "", candidate: chosen, element: target });
         return;
       }
@@ -252,7 +252,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     try {
       // The preview owns the candidate, the hash and the swap id: the write is what was reviewed.
       const value = await glassCall({ note, action: "swap-apply", element: reviewed.element, candidate: reviewed.candidate, mode: "replace", approved: true,
-        expectedHash: reviewed.hash, swapId: reviewed.swapId });
+        expectedHash: reviewed.hash, swapId: reviewed.swapId }) as { stale?: boolean; message?: string };
       if (value?.stale) { setNotice(value.message ?? t("The note changed; preview again.")); setPreview(undefined); return; }
       setPreview(undefined);
       setNotice(t("Replaced in the page."));

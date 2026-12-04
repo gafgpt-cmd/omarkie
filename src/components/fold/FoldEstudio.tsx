@@ -7,6 +7,7 @@ import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
+import type { DesktopReply } from "../../types";
 import ExamPanel from "../ExamPanel";
 import type { StudySnapshot } from "../study-canvas";
 import LeechRescue from "../LeechRescue";
@@ -402,7 +403,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     const added: string[] = [], reversible: typeof pending = [];
     try {
       for (const draft of cards) {
-        const result = await api({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
+        const result = await api<DesktopReply<{ created?: boolean; resumed?: boolean }>>({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
         if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
         added.push(draft.magnet);
         if (result.value?.created || result.value?.resumed) reversible.push(draft);

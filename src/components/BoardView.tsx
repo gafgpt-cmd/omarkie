@@ -52,7 +52,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
 
   useEffect(() => {
     let live = true;
-    void host.glass!({ action: "board", mode: "load", note, magnet }).then((reply: Reply) => {
+    void host.glass!<Reply>({ action: "board", mode: "load", note, magnet }).then(reply => {
       if (!live) return;
       if (reply.error) { setError(reply.error); setStatus("error"); return; }
       if (reply.corrupt) setWarning(t("This board file could not be read. A blank board is open and the damaged copy is kept beside it."));

@@ -2,7 +2,8 @@
 import { t } from "../../i18n.ts";
 import { imageRange, resizedImage } from "./imageSyntax.ts";
 import { button, listen, type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   process() {
     const api: ReadingAPI = utils.reading, handle = button(t("Resize image"), () => {});
     handle.className = "reading-image-resize md-ui"; handle.textContent = "↔"; handle.hidden = true;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
+import type { DesktopReply } from "../types";
 import { reviewPlan } from "../glass/review-plan";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
@@ -33,7 +34,7 @@ function CardPicture({ note, target }: { note: string; target: string }) {
   const source = picture?.note === note && picture.target === target ? picture.source : undefined;
   useEffect(() => {
     let live = true;
-    void window.desktop?.anki?.("picture", { note, target }).then((reply: { ok?: boolean; value?: string } | null) => {
+    void window.desktop?.anki?.<{ ok?: boolean; value?: string } | null>("picture", { note, target }).then(reply => {
       if (live && reply?.ok && reply.value) setPicture({ note, target, source: reply.value });
     }).catch(() => {});
     return () => { live = false; };
@@ -190,7 +191,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     locked.current = true;
     setBusy(true); setError(""); setAnkiNote("");
     try {
-      const reply = await window.desktop?.anki?.(action);
+      const reply = await window.desktop?.anki?.<DesktopReply<{ exported?: number; imported?: number; existing?: number; skipped?: number } | null>>(action);
       if (!reply?.ok) throw new Error(reply?.error || t("Study storage is not available here."));
       const value = reply.value;
       // No value: the file dialog was cancelled.

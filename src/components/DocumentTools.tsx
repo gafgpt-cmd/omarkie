@@ -6,7 +6,7 @@ import { host } from "../host";
 import type { BibliographyInfo, ConversionOptions, DocumentRecord, VaultSnapshot, FileEntry } from "../types";
 import type { Preferences } from "../preferences";
 import { makeReady, properties, setProperties, validateOKF } from "../../shared/frontmatter.mjs";
-import { referenceIndex, bundlePlan } from "../../shared/references.mjs";
+import { referenceIndex, bundlePlan, type ReferenceNote } from "../../shared/references.mjs";
 import { sourceLines } from "../../shared/source-lines.mjs";
 const VaultGraph = lazy(() => import("./VaultGraph"));
 export type ToolTab = "properties" | "references" | "backlinks" | "graph" | "okf" | "writing" | "checks";
@@ -65,14 +65,15 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
   const { highlight, subscript, superscript, emoji, inlineMath } = preferences;
   const index = useMemo(() => snapshot && referenceIndex(snapshot, { highlight, subscript, superscript, emoji, inlineMath }),
     [snapshot, highlight, subscript, superscript, emoji, inlineMath]);
-  const current = index?.notes.find((note: any) => record.path && record.path === (note.path || files.find(file => file.token === note.token)?.path));
+  const current = index?.notes.find(note => record.path && record.path === (note.path || files.find(file => file.token === note.token)?.path));
   let values: Record<string, unknown> = {}; let yamlError = "";
   try { values = properties(record.content); } catch (error) { yamlError = (error as Error).message; }
   const target = request?.startsWith("omarkie-wiki:") ? decoded(request.slice(13)) : request && !request.startsWith("omarkie-tag:") ? request : "";
   const resolution = index && current && target ? index.resolve(current, target, request?.startsWith("omarkie-wiki:")) : null;
   const openRequestedLink = useEffectEvent(() => {
     if (target && !current && !request?.startsWith("omarkie-wiki:")) return run(async () => { await host.openDocumentLink(record.id, target); close(); });
-    if (resolution?.state === "resolved" && resolution.candidates[0]?.token) return run(async () => { await open(resolution.candidates[0].token, resolution.line); close(); });
+    const token = resolution?.state === "resolved" ? resolution.candidates[0]?.token : undefined;
+    if (resolution && token) return run(async () => { await open(token, resolution.line); close(); });
   });
   useEffect(() => {
     if (!snapshot) return;
@@ -112,12 +113,12 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     {["references", "backlinks", "graph"].includes(tab) && <section>
       <button disabled={busy} onClick={() => void run(scan)}>{t("刷新知识库索引")}</button>
       {tab === "references" && <>
-        {resolution && <><p>{t("链接状态：{{state}}", { state: states[resolution.state] || resolution.state })}</p><ul>{resolution.candidates.filter((note: any) => note.token).map((note: any) => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token, resolution.line); close(); })}>{note.relative}</button></li>)}</ul></>}
+        {resolution && <><p>{t("链接状态：{{state}}", { state: states[resolution.state] || resolution.state })}</p><ul>{resolution.candidates.filter((note): note is ReferenceNote => !!note.token).map(note => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token, resolution.line); close(); })}>{note.relative}</button></li>)}</ul></>}
         <label>{t("标签搜索")}<input value={tag} onChange={event => setTag(event.target.value.replace(/^#/, ""))} /></label>
-        <div>{[...new Set<string>(index?.notes.flatMap((note: any) => note.tags) || [])].sort().map(value => <button key={value} onClick={() => setTag(value)}>#{value}</button>)}</div>
-        <ul>{(tag ? index?.tags(tag) || [] : target ? [] : index?.notes || []).map((note: any) => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token); close(); })}>{note.relative}</button></li>)}</ul>
+        <div>{[...new Set<string>(index?.notes.flatMap(note => note.tags) || [])].sort().map(value => <button key={value} onClick={() => setTag(value)}>#{value}</button>)}</div>
+        <ul>{(tag ? index?.tags(tag) || [] : target ? [] : index?.notes || []).map(note => <li key={note.token}><button onClick={() => void run(async () => { await open(note.token); close(); })}>{note.relative}</button></li>)}</ul>
       </>}
-      {tab === "backlinks" && <><h3>{t("反向链接")}</h3><ul>{(current ? index.backlinks(current) : []).map((edge: any, at: number) => <li key={at}><button onClick={() => void run(async () => { await open(edge.source.token, edge.ref.line); close(); })}>{edge.source.relative}:{edge.ref.line}</button><blockquote>{sourceLines(edge.source.content).lines[edge.ref.line - 1]}</blockquote></li>)}</ul></>}
+      {tab === "backlinks" && <><h3>{t("反向链接")}</h3><ul>{(current && index ? index.backlinks(current) : []).map((edge, at) => <li key={at}><button onClick={() => void run(async () => { await open(edge.source.token, edge.ref.line); close(); })}>{edge.source.relative}:{edge.ref.line}</button><blockquote>{sourceLines(edge.source.content).lines[edge.ref.line - 1]}</blockquote></li>)}</ul></>}
       {tab === "graph" && index && <Suspense fallback={null}><VaultGraph index={index} open={token => void run(async () => { await open(token); close(); })} /></Suspense>}
     </section>}
     {tab === "okf" && <section>
@@ -173,7 +174,7 @@ export function DocumentTools({ record, documents, files, folder, preferences, i
     {tab === "checks" && <section>
       <p>{t("仅生成报告。不会删除或修改任何文件。")}</p>
       <button disabled={busy} onClick={() => void run(async () => { await scan(); })}>{t("检查失效链接与未使用图片")}</button>
-      {index && <><h3>{t("失效或有歧义的链接")}</h3><ul>{index.broken.map((edge: any, at: number) => <li key={at}>{edge.source.relative}:{edge.ref.line} · {edge.ref.target} · {states[edge.state] || edge.state}</li>)}</ul><h3>{t("本次清点中未被引用的资源")}</h3><ul>{index.unused.map((asset: any) => <li key={asset.relative}>{asset.relative}</li>)}</ul></>}
+      {index && <><h3>{t("失效或有歧义的链接")}</h3><ul>{index.broken.map((edge, at) => <li key={at}>{edge.source.relative}:{edge.ref.line} · {edge.ref.target} · {states[edge.state] || edge.state}</li>)}</ul><h3>{t("本次清点中未被引用的资源")}</h3><ul>{index.unused.map(asset => <li key={asset.relative}>{asset.relative}</li>)}</ul></>}
       <button disabled={busy} onClick={() => void run(async () => { const { lint } = await import("markdownlint/sync"); const result = lint({ strings: { note: record.content }, config: { default: true } }); setReport(result.note.map(issue => `${issue.lineNumber}: ${issue.ruleNames[0]} ${issue.ruleDescription}${issue.errorDetail ? " · " + issue.errorDetail : ""}`).concat(t("校验完成。"))); })}>{t("检查当前 Markdown")}</button>
     </section>}
     {!!preview.length && <section><h3>{t("预览全部建议修改")}</h3><p>{t("修改会写入草稿，之后按常规方式保存。撤销在各已打开的笔记中生效。")}</p>{preview.map(item => <details key={item.relative} open><summary>{item.relative}</summary><h4>{t("修改前")}</h4><pre>{item.before}</pre><h4>{t("修改后")}</h4><pre>{item.after}</pre></details>)}<button disabled={busy || !!snapshot?.truncated} onClick={() => void run(async () => { for (const item of preview) await change(item); setPreview([]); setMessage(t("已应用修改到草稿")); })}>{t("应用预览中的修改")}</button><button disabled={busy} onClick={() => setPreview([])}>{t("取消预览")}</button></section>}

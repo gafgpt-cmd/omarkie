@@ -37,7 +37,7 @@ import { FileOperationDialog, RecentDialog, GlobalSearch } from "./components/Wo
 import type { FileOperation } from "./types";
 import type { CanvasRequest } from "./components/CanvasView";
 import type { CanvasNode } from "../shared/json-canvas.mjs";
-import type { Command, ConversionOptions, DocumentRecord, FileEntry } from "./types";
+import type { Command, ConversionOptions, DesktopReply, DocumentRecord, FileEntry } from "./types";
 import type { EditionSources } from "./components/fold/FoldEdition";
 import type { ToolTab } from "./components/DocumentTools";
 const DocumentTools = lazy(() => import("./components/DocumentTools").then(module => ({ default: module.DocumentTools })));
@@ -282,7 +282,7 @@ export default function App() {
   useEffect(() => {
     if (!glassSupported) return;
     let current = true;
-    void window.desktop!.glassState({ action: "read" }).then((response: { ok: boolean; value?: { visible?: boolean } }) => {
+    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
       if (current && response?.ok) settleGlass(response.value?.visible === true);
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes do not.
@@ -295,7 +295,7 @@ export default function App() {
     glassPending.current += 1;
     settleGlass(visible);
     if (visible) performance.mark("omarkie:glass-toggle");
-    void window.desktop!.glassState({ action: "write", visible }).then((response: { ok: boolean; error?: string; value?: { visible?: boolean } }) => {
+    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "write", visible }).then(response => {
       glassPending.current = Math.max(0, glassPending.current - 1);
       if (seq !== glassSeq.current) return;
       if (response?.ok) settleGlass(response.value?.visible === true);
@@ -490,7 +490,7 @@ export default function App() {
   async function locateStudySource(note: string, content: string, source: string) {
     const clip = readingClipId(source);
     if (!clip) return estudioSource(content, source);
-    const reply = await window.desktop?.glass?.({ action: "show", note, magnet: clip });
+    const reply = await window.desktop?.glass?.<DesktopReply<{ magnet?: { fields?: Record<string, unknown> } }>>({ action: "show", note, magnet: clip });
     const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
     if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
     const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
@@ -871,7 +871,7 @@ export default function App() {
       await Promise.all([renderDiagrams(printDocument.current), renderMath(printDocument.current), document.fonts.ready]);
       const glassNote = vaultRelative(session.folder, active.path);
       if (glassScope && glassNote && host.glass) {
-        const glass = await host.glass({ action: "list", note: glassNote });
+        const glass = await host.glass<{ magnets?: { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }[] }>({ action: "list", note: glassNote });
         const magnets = (Array.isArray(glass?.magnets) ? glass.magnets : []).filter((magnet: { deleted?: boolean }) => !magnet.deleted);
         if (magnets.length) await paintGlassPrint(printDocument.current, { note: glassNote, title: active.name, magnets, scope: glassScope });
       }

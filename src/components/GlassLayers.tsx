@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { glassLayerIds, glassLayerNames, layerCreated, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import { glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayerCounts, useGlassLayers } from "../glass/layers";
 import { t } from "../i18n";
+import type { DesktopReply } from "../types";
 
 interface Props {
   note?: string;
@@ -33,7 +34,7 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
       if (!current) return;
       const mine = ++seq;
       await queueGlassRead(scope, () => current && mine === seq, async fresh => {
-        const reply = await window.desktop?.glass?.({ note, vault, action: "layers" }).catch(() => undefined);
+        const reply = await window.desktop?.glass?.<DesktopReply<{ layers: Parameters<typeof publishGlassLayers>[1]; counts?: Record<string, number> }>>({ note, vault, action: "layers" }).catch(() => undefined);
         if (fresh() && reply?.ok) publishGlassLayers(scope, reply.value.layers, reply.value.counts);
       });
     };
@@ -53,7 +54,7 @@ export default function GlassLayers({ note, vault, glassOn, saved, compact, stud
     const reload = reloadLayers.current;
     patchGlassLayer(scope, layer, patch);
     setPulse(layer);
-    const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.({ note, vault, action: "layer", layer, ...patch })).catch(() => undefined);
+    const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "layer", layer, ...patch })).catch(() => undefined);
     if (reloadLayers.current !== reload) return;
     setPulse(undefined);
     if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));

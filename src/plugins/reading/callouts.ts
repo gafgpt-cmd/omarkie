@@ -1,7 +1,8 @@
 // Adapted from obgnail/typora_plugin callouts (MIT); see third-party/typora-plugins/READING-NOTICE.
 import { t } from "../../i18n.ts";
 import { blockKey, button, type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   process() {
     const api: ReadingAPI = utils.reading;
     const states = new Map<string, Map<string, boolean>>(), owned = new Map<HTMLElement, () => void>();

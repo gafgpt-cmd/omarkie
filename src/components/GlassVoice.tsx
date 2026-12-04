@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Trash2 } from "lucide-react";
 import type { VoiceMemo } from "../glass/voice-model";
 import { timestampLabel } from "../../shared/voice.mjs";
+import type { DesktopReply } from "../types";
 
 // G21: the memo magnet is the audio plus its transcript; the audio bytes stay in the vault.
 async function audioUrl(note: string, magnet: string) {
-  const reply = await window.desktop?.glass?.({ note, magnet, action: "asset", which: "audio" });
+  const reply = await window.desktop?.glass?.<DesktopReply<{ base64?: string; mime?: string } | null>>({ note, magnet, action: "asset", which: "audio" });
   if (!reply?.ok) throw new Error(reply?.error ?? t("The recording could not be opened."));
   const { base64, mime } = reply.value ?? {};
   if (typeof base64 !== "string" || !base64) throw new Error(t("The recording is missing."));

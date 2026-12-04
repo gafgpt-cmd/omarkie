@@ -492,8 +492,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => {
     if (!magnetNote) return;
     let current = true;
-    const load = () => window.desktop?.glass?.({ note: magnetNote, action: "list" })
-      .then((reply: { ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null) => { if (current && reply?.ok) setLoadedMagnets({ note: magnetNote, values: reply.value?.magnets ?? [] }); }).catch(() => {});
+    const load = () => window.desktop?.glass?.<{ ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null>({ note: magnetNote, action: "list" })
+      .then(reply => { if (current && reply?.ok) setLoadedMagnets({ note: magnetNote, values: reply.value?.magnets ?? [] }); }).catch(() => {});
     void load();
     const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => { if (!event?.note || event.note === magnetNote) void load(); });
     return () => { current = false; stop?.(); };
@@ -661,8 +661,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       if (Number.isFinite(at)) items.push({ mark: highlightMark(entry, lines), lives: [[at, null]] });
     }
     if (foldGlass && note) {
-      type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null;
-      const reply: Reply = await window.desktop?.glass?.({ note, action: "growth" }).catch(() => null);
+      type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null | undefined;
+      const reply: Reply = await window.desktop?.glass?.<Reply>({ note, action: "growth" }).catch(() => null);
       if (!reply?.ok) return null;
       const magnets = reply.value?.magnets ?? [], lives = new Map(magnets.map(magnet => [magnet.id, magnet.lives]));
       const lines = new Map<string, number>();
