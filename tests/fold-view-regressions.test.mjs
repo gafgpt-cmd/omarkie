@@ -381,7 +381,7 @@ test("Estudio folds verification details and linked sources below every balanced
     assert.deepEqual(descriptions, [[cells[0].id, t("AI reports support")]], "only the supported claim is annotated on the sheet");
     assert.equal(pane.querySelectorAll(".fold-estudio-supported").length, 1, "the sheet only marks the supported claim");
     assert.ok(pane.querySelector(".fold-estudio-grid").compareDocumentPosition(verify) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const sections = [...pane.querySelectorAll(".fold-estudio-grid > section")].map(section => section.querySelector("h3").textContent);
+    const sections = [...pane.querySelectorAll(".fold-estudio-grid > section")].map(section => section.querySelector("h2, h3").textContent);
     assert.ok(sections.includes(t("Buzzwords")) && sections.includes(`${t("Study cards")} (1)`), "all existing sections participate in the balanced flow");
     assert.ok(pane.querySelector(".fold-estudio-badge").textContent.includes("3/3"), "the badge names the checked count and its denominator");
     await act(async () => pane.querySelector('[data-fact="block-0-0"]').click());

@@ -149,7 +149,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
     if (side && card) latest.current.reveal(side.line, card.getBoundingClientRect().top);
   }, []);
   const head = <header className="fold-edition-head">
-    <p className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></p>
+    <h1 className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></h1>
     <button type="button" className="fold-edition-leave" onClick={leave}>{t("Back to fold · Esc")}</button>
   </header>;
   if (!edition) return <div className="fold-edition" tabIndex={-1} aria-busy={status.state === "loading" || undefined}>
@@ -190,7 +190,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
       {!edition.changes.length && <p className="fold-edition-state" role="status">{t("Same text: nothing changed")}</p>}
       {edition.changes.map((change, index) => {
         const headings = (change.new ?? change.old)!.headings, section = (headings.length > 1 ? headings.slice(1) : headings).join(" › ");
-        const label = section !== lastSection && section ? <h3 className="fold-edition-section">{section}</h3> : null;
+        const label = section !== lastSection && section ? <h2 className="fold-edition-section">{section}</h2> : null;
         lastSection = section;
         const fresh = cache.current.get(keyOf(index));
         if (fresh !== undefined) settled.current.set(index, fresh);

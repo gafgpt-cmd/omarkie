@@ -331,18 +331,36 @@ jobs:
       - name: Return the checkout and bench scratch to the runner
         if: always() && env.WORKSPACE_OWNER != ''
         run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+      - name: Stage bench reports for artifact upload
+        if: always()
+        run: |
+          dest="$RUNNER_TEMP/omarkie-bench-upload"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          src="$RUNNER_TEMP/omarkie-bench"
+          copy_rel() {
+            rel="${1#"$src/"}"
+            mkdir -p "$dest/$(dirname "$rel")"
+            cp -a "$1" "$dest/$rel"
+          }
+          for f in \
+            "$src"/coverage/run-*/run.json \
+            "$src"/coverage/run-*/report \
+            "$src"/*/regression-*/results.json \
+            "$src"/*/regression-*/snapshot.json \
+            "$src"/*/regression-*/*.log \
+            "$src"/*/regression-*/*.jsonl \
+            "$src"/*/regression-*/*-screenshots/report.json; do
+            [ -e "$f" ] && copy_rel "$f"
+          done
+          if [ -n "${WORKSPACE_OWNER:-}" ]; then
+            chown -R "$WORKSPACE_OWNER" "$dest"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bench-${{ matrix.gate }}${{ matrix.slug }}
-          path: |
-            ${{ runner.temp }}/omarkie-bench/coverage/run-*/run.json
-            ${{ runner.temp }}/omarkie-bench/coverage/run-*/report/
-            ${{ runner.temp }}/omarkie-bench/*/regression-*/results.json
-            ${{ runner.temp }}/omarkie-bench/*/regression-*/snapshot.json
-            ${{ runner.temp }}/omarkie-bench/*/regression-*/*.log
-            ${{ runner.temp }}/omarkie-bench/*/regression-*/*.jsonl
-            ${{ runner.temp }}/omarkie-bench/*/regression-*/*-screenshots/report.json
+          path: ${{ runner.temp }}/omarkie-bench-upload
           if-no-files-found: error
           retention-days: 7
 

@@ -47,8 +47,8 @@ export default function LeechRescue({ id, close }: { id: string; close(): void }
 
   return createPortal(<dialog ref={dialog} className="srs-panel leech-rescue" data-leech-rescue aria-label={t("Leech rescue")} tabIndex={-1}
     onCancel={event => { event.preventDefault(); if (!saving.current) close(); }} onKeyDown={event => event.stopPropagation()}>
-    <header className="srs-head"><strong>{t("Leech rescue")}</strong>
-      <button type="button" className="srs-close" aria-label={t("Close")} disabled={busy} onClick={close}>×</button></header>
+    <div className="srs-head"><strong>{t("Leech rescue")}</strong>
+      <button type="button" className="srs-close" aria-label={t("Close")} disabled={busy} onClick={close}>×</button></div>
     <p>{t("Study cards only. Markdown is unchanged.")}</p>
     {preview && <>
       <small>{t("Repeated lapses: {{n}}", { n: preview.card.lapses })}</small>

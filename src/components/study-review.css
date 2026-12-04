@@ -9,7 +9,7 @@
 .exam-panel { left: 50%; right: auto; bottom: calc(14px + var(--glass-tray-height, 38px) + 32px); transform: translateX(-50%); }
 /* The floating sheets stay inside the viewport above the tray and scroll (200% zoom, short windows). */
 .srs-panel[role="dialog"] { max-height: calc(100vh - var(--glass-tray-height, 38px) - 66px); overflow-y: auto; }
-aside.exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58px); overflow-y: auto; }
+:is(aside, div).exam-panel { max-height: calc(100vh - var(--glass-tray-height, 38px) - 58px); overflow-y: auto; }
 @media screen and (min-width: 821px) {
   body:has(.layers-right) > .srs-panel:not(.leech-rescue) { right: calc(clamp(252px, 23vw, 320px) + 20px); }
 }

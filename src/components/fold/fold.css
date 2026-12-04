@@ -164,10 +164,10 @@
 .fold-rail-cards .fold-rail-cards-weak svg, .fold-growth-counts svg { width: 10px; height: 10px; fill: currentColor; stroke: none; }
 .fold-growth-counts svg { margin-inline-end: 3px; vertical-align: -1px; }
 /* Tu pliegue ⚡: the same path as the card rider, coloured by its holder. */
-.fold-weak svg, .fold-estudio-weak svg, .fold-strip-weak svg, .fold-estudio-block h3 > svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
-.fold-strip-weak svg, .fold-estudio-block h3 > svg { margin-inline-end: 4px; }
-.fold-strip-weak svg, .fold-estudio-weak svg, .fold-estudio-block h3 > svg { vertical-align: -1px; }
-.fold-estudio-block h3 > svg { color: var(--error, #bf566f); }
+.fold-weak svg, .fold-estudio-weak svg, .fold-strip-weak svg, .fold-estudio-block :is(h2, h3) > svg { width: 11px; height: 11px; fill: currentColor; stroke: none; }
+.fold-strip-weak svg, .fold-estudio-block :is(h2, h3) > svg { margin-inline-end: 4px; }
+.fold-strip-weak svg, .fold-estudio-weak svg, .fold-estudio-block :is(h2, h3) > svg { vertical-align: -1px; }
+.fold-estudio-block :is(h2, h3) > svg { color: var(--error, #bf566f); }
 .fold-glyph svg { width: 28px; height: 10px; margin-block: 2px; overflow: visible; }
 .fold-ink { position: absolute; z-index: 1; pointer-events: none; }
 .fold-ink svg { display: block; overflow: visible; }
@@ -648,7 +648,7 @@
 }
 .fold-estudio-head, .fold-estudio-tools, .fold-estudio-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fold-estudio-head { justify-content: space-between; margin-bottom: 8px; }
-.fold-estudio-head h2 { margin: 0; font-size: 1.45em; }
+.fold-estudio-head :is(h1, h2) { margin: 0; font-size: 1.45em; }
 .fold-estudio-tools, .fold-estudio-state, .fold-estudio-evidence { color: var(--muted); font-size: 0.87em; }
 .fold-estudio-layout-tools { display: flex; gap: 4px; align-items: center; }
 .fold-estudio-layout-tools > button { white-space: nowrap; }
@@ -680,7 +680,7 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--sidebar) 44%, var(--paper));
 }
-.fold-estudio-block h3 { margin: 0 0 2px; font-size: 0.95em; }
+.fold-estudio-block :is(h2, h3) { margin: 0 0 2px; font-size: 0.95em; }
 .fold-estudio-block ul, .fold-estudio-block ol { margin: 0; padding: 0; list-style: none; }
 .fold-estudio-warning .fold-estudio-block { border-inline-start: 3px solid var(--warning, var(--accent)); }
 .fold-estudio-card-actions, .fold-estudio-card { display: flex; align-items: center; gap: 6px 10px; }
@@ -830,7 +830,7 @@
 .fold-course .fold-estudio-head label { flex: 1 1 15rem; min-width: 0; margin: 0; }
 .fold-course .fold-estudio-tools button { font: inherit; color: var(--ink); }
 .fold-course .fold-estudio-tools button[aria-disabled="true"] { opacity: 0.6; cursor: default; }
-.fold-course .fold-estudio-block h3 { padding-inline: 6px; }
+.fold-course .fold-estudio-block :is(h2, h3) { padding-inline: 6px; }
 .fold-course-meta { margin: 0 6px 8px; color: var(--muted); font-size: 0.87em; }
 .fold-course table { table-layout: fixed; }
 .fold-course thead th:first-child { width: 30%; }

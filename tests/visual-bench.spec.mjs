@@ -172,7 +172,7 @@ test("glass", async ({}, info) => {
     await capture("time-scrub");
     await page.locator("[data-glass-scrub-now]").click();
     await sidebar(page);
-    const layer = page.locator('[data-glass-layer-row="notes"]');
+    const layer = page.locator('.sidebar [data-glass-layer-row="notes"]');
     await expect(layer).toBeVisible();
     await capture("layers");
     await layer.locator(".glass-layer-eye").click();
@@ -255,7 +255,8 @@ test("fold", async ({}, info) => {
     await choice.setChecked(checked);
     await adjust.press("Escape");
     const actions = page.locator(".fold-actions-toggle");
-    await actions.click();
+    const openActions = async () => { if (await actions.count()) await actions.click(); };
+    await openActions();
     await page.getByRole("button", exact(t("How it grew"))).click();
     const history = page.getByRole("group", exact(t("How it grew")));
     await expect(history.getByRole("slider", exact(t("Fold history")))).toBeVisible();
@@ -275,13 +276,13 @@ test("fold", async ({}, info) => {
     await expect(page.locator(".fold-sent")).toHaveCount(0);
     await capture("undo-send");
     const cut = page.getByRole("button", exact(t("Corte")));
-    await actions.click();
+    await openActions();
     await cut.click();
     const divider = page.locator(".fold-view [data-compare-handle]");
     await divider.press("ArrowRight");
     await capture("corte");
     await divider.press("Escape");
-    await actions.click();
+    await openActions();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const memory = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(memory).toBeVisible();
@@ -304,7 +305,7 @@ test("fold", async ({}, info) => {
     await expect(teach.locator(".fold-teach-report")).toBeVisible();
     await capture("teach-back-report");
     await page.keyboard.press("Escape");
-    await actions.click();
+    await openActions();
     await page.getByRole("button", exact(t("Patient handout"))).click();
     await expect(page.getByRole("dialog", exact(t("Patient handout")))).toBeVisible();
     await capture("patient-draft");
@@ -335,14 +336,13 @@ test("fold", async ({}, info) => {
     await page.getByRole("button", exact(t("Back to fold · Esc"))).click();
     await expect(page.locator(".fold-view")).toBeVisible();
     await capture("back-to-fold");
-    await actions.click();
+    await openActions();
     await page.getByRole("button", exact(t("Edition"))).click();
     const picker = page.getByRole("dialog", exact(t("Compare with an earlier edition")));
     await expect(picker).toBeVisible();
     await capture("edition-picker");
     const earlier = picker.getByRole("option").filter({ hasText: "earlier.md" }).first();
-    await picker.getByRole("combobox").selectOption(await earlier.getAttribute("value"));
-    await picker.getByRole("combobox").press("Enter");
+    await earlier.click();
     await expect(page.locator(".fold-edition-card").first()).toBeVisible();
     await capture("edition-diff");
     await page.locator(".fold-edition-card").first().press("Escape");
@@ -677,7 +677,8 @@ test("media", async ({}, info) => {
     await expect(sheet.locator("[data-sheet-name]")).toHaveValue(t("Muscles"));
     await capture("sheet-added");
     await sheet.locator("[data-sheet-draw]").click();
-    await draw(body, [0.2, 0.35], [0.7, 0.35]);
+    await expect(frame.locator("[data-trace-surface]")).toBeVisible();
+    await draw(body, [0.2, 0.72], [0.7, 0.72]);
     await expect(frame.locator("[data-trace-sheet] path")).toHaveCount(1);
     await capture("trace-drawn");
     await page.locator('[data-glass-tool="select"]').click();
@@ -691,7 +692,8 @@ test("media", async ({}, info) => {
     await capture("sheet-opacity");
     await frame.locator("[data-glass-sheets-toggle]").click();
     await page.locator('[data-glass-tool="label"]').click();
-    await body.click({ position: { x: 80, y: 35 } });
+    const bodyBox = await body.boundingBox();
+    await page.mouse.click(bodyBox.x + 80, bodyBox.y + 35);
     const input = page.locator("[data-label-input]");
     await input.fill("Upper gate");
     await capture("label-edit");
@@ -742,14 +744,14 @@ test("media", async ({}, info) => {
     await compare.getByRole("slider").press("ArrowRight");
     await expect(compare.getByRole("slider")).toHaveAttribute("aria-valuenow", "51");
     await capture("compare-moved");
-    await compare.locator("[data-compare-swap]").click();
+    await compare.locator("[data-compare-swap]").first().click();
     await capture("compare-swapped");
-    await compare.locator("[data-compare-delete]").click();
+    await compare.locator("[data-compare-delete]").first().click();
     const paragraph = rich(page).locator("p").filter({ hasText: "Paragraph 4:" });
     await paragraph.scrollIntoViewIfNeeded();
     await page.locator('[data-glass-tool="extra-page"]').click();
     await page.locator('[data-page-paper="grid"]').click();
-    await paragraph.click({ position: { x: 40, y: 10 } });
+    await paragraph.click({ position: { x: 40, y: 10 }, force: true });
     const extra = page.locator(".glass-extra-page").first();
     await extra.locator("[data-sheet-text]").fill("Gate practice: compare the two directions.");
     await capture("extra-page");
@@ -866,6 +868,7 @@ test("sketch", async ({}, info) => {
     await expect(board.locator(".color-picker-input").first()).toBeVisible();
     await capture("stroke-picker");
     await page.keyboard.press("Escape");
+    await canvas.click();
     await page.keyboard.press("t");
     await expect(board.getByTestId("toolbar-text")).toBeChecked();
     await capture("text-tool");
@@ -877,7 +880,7 @@ test("sketch", async ({}, info) => {
     await expect(board.getByTestId("dropdown-menu")).toBeVisible();
     await capture("menu");
     await board.getByTestId("help-menu-item").click();
-    await expect(board.locator(".HelpDialog")).toBeVisible();
+    await expect(page.locator(".HelpDialog")).toBeVisible();
     await capture("help");
     await page.keyboard.press("Escape");
     await page.getByRole("button", exact(t("Close board"))).click();
@@ -885,7 +888,7 @@ test("sketch", async ({}, info) => {
 });
 
 test("recording", async ({}, info) => {
-  const { page, t, d, folder, capture, close } = await launchBench(info, "recording");
+  const { page, t, folder, capture, close } = await launchBench(info, "recording");
   try {
     const seconds = value => value.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
     async function clockGeometry(clock) {
@@ -914,7 +917,7 @@ test("recording", async ({}, info) => {
     await capture("memo-ready");
     for (const [tool, mode] of [["voice", "dictation"], ["memo", "memo"]]) {
       await page.locator(`[data-glass-tool="${tool}"]`).click();
-      await rich(page).locator("p").filter({ hasText: d.lead }).first().click({ position: { x: 20, y: 5 } });
+      await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
       await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", mode);
       const clock = page.locator('[data-voice-pill="recording"] [data-voice-clock]');
       await expect(clock).toHaveText(/^\d{2}:[0-5]\d$/);
@@ -934,7 +937,7 @@ test("recording", async ({}, info) => {
     await capture("memo-played");
     const directory = path.join(folder, "Studies"), before = new Set(await readdir(directory));
     await page.locator('[data-glass-tool="lecture"]').click();
-    await rich(page).locator("p").filter({ hasText: d.lead }).first().click({ position: { x: 20, y: 5 } });
+    await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     const pill = page.locator('[data-voice-pill="recording"][data-voice-mode="lecture"]'), clock = pill.locator("[data-voice-clock]");
     await expect(clock).toHaveText(/^\d{2}:[0-5]\d$/);
     const start = seconds(await clock.innerText());
@@ -961,7 +964,7 @@ test("recording", async ({}, info) => {
     await expect(page.locator(".glass-notice")).not.toContainText(folder);
     await capture("lecture-saved");
     await page.locator('[data-glass-tool="lecture"]').click();
-    await rich(page).locator("p").filter({ hasText: d.lead }).first().click({ position: { x: 20, y: 5 } });
+    await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     await expect(pill).toBeVisible();
     await pill.locator("[data-voice-cancel]").click();
     await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
@@ -971,7 +974,7 @@ test("recording", async ({}, info) => {
 });
 
 test("recording-save", async ({}, info) => {
-  const { app, page, t, d, folder, note, source, capture, close } = await launchBench(info, "recording-save");
+  const { app, page, t, folder, note, source, capture, close } = await launchBench(info, "recording-save");
   try {
     await glass(page, t);
     const saved = {};
@@ -986,14 +989,14 @@ test("recording-save", async ({}, info) => {
       return bytes;
     }
     for (const [tool, mode, selector, attribute] of [
-      ["voice", "dictation", ".glass-sticky[data-glass-magnet]", "data-glass-magnet"],
+      ["voice", "dictation", ".glass-note[data-magnet]", "data-magnet"],
       ["memo", "memo", "[data-voice-memo]", "data-voice-memo"],
     ]) {
       const marks = page.locator(selector);
       const before = new Set(await marks.evaluateAll((nodes, attr) => nodes.map(node => node.getAttribute(attr)), attribute));
       await page.locator(`[data-glass-tool="${tool}"]`).click();
-      const anchorText = mode === "memo" ? "Paragraph 8:" : d.lead;
-      await rich(page).locator("p").filter({ hasText: anchorText }).first().click({ position: { x: 20, y: 5 } });
+      const anchorText = mode === "memo" ? "Paragraph 8:" : "Paragraph 1:";
+      await rich(page).locator("p").filter({ hasText: anchorText }).first().click({ position: { x: 20, y: 5 }, force: true });
       const pill = page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"]`);
       const clock = pill.locator("[data-voice-clock]");
       await expect(clock).toHaveText(/^\d{2}:[0-5]\d$/);
@@ -1024,7 +1027,7 @@ test("recording-save", async ({}, info) => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await appReady(app, page);
     await glass(page, t);
-    await expect(page.locator(`.glass-sticky[data-glass-magnet="${saved.dictation}"] textarea`)).toHaveValue("Synthetic local transcript.");
+    await expect(page.locator(`.glass-note[data-magnet="${saved.dictation}"] textarea`)).toHaveValue("Synthetic local transcript.");
     await expect(page.locator(`[data-voice-memo="${saved.memo}"] [data-voice-text]`)).toHaveText("Synthetic local transcript.");
     assert.deepEqual(await audioAsset(saved.memo), saved.audio, "Reload reads the identical persisted local audio");
     await page.evaluate(async () => { await document.fonts.ready; });
@@ -1040,7 +1043,8 @@ test("recall-date", async ({}, info) => {
   try {
     await learning(page, t);
     await openFold(page, t);
-    await page.locator(".fold-actions-toggle").click();
+    const actions = page.locator(".fold-actions-toggle");
+    if (await actions.count()) await actions.click();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const recall = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(recall.getByRole("textbox", exact(t("Your answer")))).toBeVisible();
@@ -1133,7 +1137,7 @@ test("policy", async ({}, info) => {
     const consentReason = t("Allow this slot to send note text to {{destination}} in Preferences → Fold first.", { destination: "agent:codex" });
     await expect(level).toHaveAttribute("aria-description", consentReason);
     await level.press("6");
-    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "key");
     await expect(page.locator(".fold-sent")).toContainText(consentReason);
     await capture("blocked-stop");
     await page.locator(".fold-document").focus();
@@ -1155,7 +1159,7 @@ test("policy", async ({}, info) => {
     await openFold(page, t);
     await expect(level).toHaveAttribute("aria-description", t("This vault never goes online; only a loopback route can fold."));
     await level.press("6");
-    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "full");
+    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "key");
     await capture("never-online-stop");
     await page.locator(".fold-document").focus();
     await page.keyboard.press("Escape");

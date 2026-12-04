@@ -142,7 +142,7 @@
 .layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - 44px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
-.layers-key { margin-inline-start: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--sidebar); color: var(--muted); font: 11px/1.3 ui-monospace, SFMono-Regular, monospace; }
+.layers-key { margin-inline-start: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--sidebar); color: var(--muted); font: 11px/1.3 var(--interface-font); }
 .layers-highlights > button { padding: 4px 6px; }
 .layers-selection button[type="submit"] { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); }
 .layers-selection form div { display: flex; justify-content: end; gap: 4px; }

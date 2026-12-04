@@ -144,7 +144,7 @@ const facts = study => study.evaluate(root => [...root.querySelectorAll(".fold-e
   for (const extra of copy.querySelectorAll(".fold-estudio-stars, .fold-estudio-weak, .fold-estudio-marks")) extra.remove();
   const stars = trigger.querySelector(".fold-estudio-stars"), weak = trigger.querySelector(".fold-estudio-weak");
   return {
-    text: copy.textContent.replace(/\s+/g, " ").trim(), section: trigger.closest(".fold-estudio-block")?.querySelector("h3")?.textContent.replace(/\s+/g, " ").trim() ?? "lead",
+    text: copy.textContent.replace(/\s+/g, " ").trim(), section: trigger.closest(".fold-estudio-block")?.querySelector("h2, h3")?.textContent.replace(/\s+/g, " ").trim() ?? "lead",
     stars: (stars?.textContent ?? "").length, starName: stars?.getAttribute("aria-label") ?? "", starColour: stars ? getComputedStyle(stars).color : "",
     weak: !!weak, weakName: weak?.getAttribute("aria-label") ?? "", weakColour: weak ? getComputedStyle(weak).color : "", weakBox: weak ? weak.getBoundingClientRect().width * weak.getBoundingClientRect().height : 0,
     starBox: stars ? stars.getBoundingClientRect().width * stars.getBoundingClientRect().height : 0,

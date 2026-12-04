@@ -1009,7 +1009,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <div className="study-actions"><button type="button" onClick={() => setRemote(undefined)}>{t("取消")}</button>
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
-    {!peek && selection && createPortal(<div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
+    {!peek && selection && createPortal(<div className="layers-selection" role="region" aria-label={t("选区操作")} ref={popup}
       style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (popupHeight ? popupHeight + 4 : draft === undefined ? 185 : 148))) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
       {draft === undefined ? <>

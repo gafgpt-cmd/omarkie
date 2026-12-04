@@ -51,6 +51,9 @@ textarea {
   font: inherit;
   color: inherit;
 }
+select {
+  background: var(--paper);
+}
 ::placeholder {
   color: color-mix(in srgb, currentColor 85%, transparent);
   opacity: 1;
@@ -1128,7 +1131,8 @@ svg {
   list-style: none;
   position: relative;
 }
-.rich-document .task-list-item > input {
+.rich-document .task-list-item > input,
+.rich-document .task-list-item > label > input {
   margin-left: -22px;
   margin-right: 8px;
 }

@@ -105,7 +105,7 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
           {!!ticks?.[i]?.total && <small className="fold-ticks">{ticks[i].shown}/{ticks[i].total}</small>}
         </span>)}
         <span className="fold-gap" aria-hidden="true" />
-        <span data-stop="estudio" className="fold-stop fold-estudio" aria-hidden="true" data-current={isStudy || undefined} data-unavailable={!study.available || undefined}
+        <span data-stop="estudio" className="fold-stop fold-estudio" aria-hidden="true" aria-disabled={!study.available || undefined} data-current={isStudy || undefined} data-unavailable={!study.available || undefined}
           title={`${study.available ? labelOf("estudio") : study.reason} · 6`}>
           <span>{labelOf("estudio")}</span>{!study.available ? <small>{t("off")}</small> : study.total > 0 ? <small className="fold-ticks">{study.shown}/{study.total}</small> : <small>6</small>}
         </span>

@@ -35839,7 +35839,7 @@
         "expect(result).not.toHaveAttribute(\"data-voice-playing\", \"true\")",
         "expect(result.locator(\".glass-voice-error\")).toHaveCount(0)",
         "assert.equal(await readFile(path.join(folder, note), \"utf8\"), source, \"Dictation is an anchored sticky; neither recording overwrites source prose\")",
-        "expect(page.locator(`.glass-sticky[data-glass-magnet=\"${saved.dictation}\"] textarea`)).toHaveValue(\"Synthetic local transcript.\")",
+        "expect(page.locator(`.glass-note[data-magnet=\"${saved.dictation}\"] textarea`)).toHaveValue(\"Synthetic local transcript.\")",
         "expect(page.locator(`[data-voice-memo=\"${saved.memo}\"] [data-voice-text]`)).toHaveText(\"Synthetic local transcript.\")",
         "assert.deepEqual(await audioAsset(saved.memo), saved.audio, \"Reload reads the identical persisted local audio\")"
       ]
