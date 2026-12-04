@@ -1,0 +1,15 @@
+{
+  "Choose a local CLI agent": "Elegir un agente CLI local",
+  "Checking installed CLI agents…": "Comprobando agentes CLI instalados…",
+  "Choose an installed CLI agent to listen for study questions:": "Elige un agente CLI instalado para escuchar preguntas de estudio:",
+  "Start {{agent}} as the listening study agent": "Iniciar {{agent}} como agente de estudio a la escucha",
+  "Starting {{agent}}…": "Iniciando {{agent}}…",
+  "No supported CLI agent was found on PATH. Copy the instructions to connect an agent manually.": "No se encontró ningún agente CLI compatible en PATH. Copia las instrucciones para conectar un agente manualmente.",
+  "Disconnect agent": "Desconectar agente",
+  "Unsupported CLI agent.": "Agente CLI no compatible.",
+  "That CLI agent is not installed on PATH.": "Ese agente CLI no está instalado en PATH.",
+  "Another local agent is already connected.": "Ya hay otro agente local conectado.",
+  "Could not attach the local agent to the Tutor bridge.": "No se pudo conectar el agente local al puente de Tutor.",
+  "The local agent could not answer this question.": "El agente local no pudo responder a esta pregunta.",
+  "The local agent was disconnected.": "El agente local se desconectó."
+}

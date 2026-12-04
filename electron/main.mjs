@@ -699,7 +699,7 @@ const handlers = {
       setTimeout(() => { if (!sender.isDestroyed()) sender.send("tutor:event", reply); }, 0);
       return { id: "local-stub" };
     }
-    if (request?.action === "detach" && !tutorLoading) return;
+    if ((request?.action === "detach" || request?.action === "stop") && !tutorLoading) return;
     tutorLoading ??= import("./tutor-session.mjs").then(module => { tutorSessions = module.tutorSessions(store, tutorCitations); });
     await tutorLoading;
     return tutorSessions.request(sender, id, request);
@@ -1445,7 +1445,7 @@ app
     app.on("window-all-closed", () => {
       if (process.platform !== "darwin") app.quit();
     });
-    app.on("will-quit", () => { void closeGlassRuntime(); });
+    app.on("will-quit", () => { void closeGlassRuntime(); void tutorSessions?.closeAll?.().catch(() => {}); });
   })
   .catch((error) => {
     console.error(error);

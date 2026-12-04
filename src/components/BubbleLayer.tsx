@@ -407,7 +407,7 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
               <TutorConnection live={live} />
               {asking && live.status && live.status !== "done" && <TutorReceiptStatus status={live.status} />}
             </div> : <p className="bubble-offline">{t("The local agent is unavailable. This bubble stays a local comment.")}</p>}
-            {error && <p role="alert" className="form-error">{error}</p>}
+            {(error || live?.problem) && <p role="alert" className="form-error">{error || live?.problem}</p>}
           </form>
           {xray && <section className="bubble-xray" aria-label={t("X-ray preview")}>
             <h3>{t("What will be sent")}</h3>
