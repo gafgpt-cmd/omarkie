@@ -62,6 +62,23 @@ test("detectInstalledAgents finds executable CLIs on PATH and skips directories 
   assert.deepEqual(await detectInstalledAgents({ env: { PATH: "" }, platform: "linux" }), []);
 });
 
+test("detectInstalledAgents on win32 offers only .exe/.com executables, never .cmd/.bat shims", async () => {
+  const dir = await makeTempDir("omarkie-agents-win32-");
+  await writeFile(path.join(dir, "claude.cmd"), "@echo off\r\n");
+  await writeFile(path.join(dir, "codex.bat"), "@echo off\r\n");
+  await writeFile(path.join(dir, "agy"), "");
+  await writeFile(path.join(dir, "pi.exe"), "");
+  await writeFile(path.join(dir, "gemini.com"), "");
+
+  const found = await detectInstalledAgents({
+    env: { PATH: dir, PATHEXT: ".COM;.EXE;.BAT;.CMD" },
+    platform: "win32",
+  });
+  assert.deepEqual(found.map(item => item.id), ["pi", "gemini"]);
+  assert.equal(found.find(item => item.id === "pi").path, path.join(dir, "pi.exe"));
+  assert.equal(found.find(item => item.id === "gemini").path, path.join(dir, "gemini.com"));
+});
+
 test("buildAgentInvocation covers every catalog agent and rejects unsupported ids", () => {
   for (const agent of TUTOR_AGENT_CATALOG) {
     const invocation = buildAgentInvocation(agent.id, "Explain steep slopes.");

@@ -147,8 +147,11 @@ export function tutorSessions(store, cite, {
             },
           });
           vault.pendingManaged = null;
-          if (handle.active) vault.managed = handle;
-          else vault.broker?.presence();
+          if (!handle.active) {
+            vault.broker?.presence();
+            throw new Error("Could not attach the local agent to the Tutor bridge.");
+          }
+          vault.managed = handle;
           if (window.isDestroyed() || !binding.current()) {
             await detach(window, lease);
             throw new Error("Open a saved Markdown note in this vault.");

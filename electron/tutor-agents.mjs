@@ -71,18 +71,12 @@ function pathDirectories(env, platform) {
   return dirs;
 }
 
-function commandCandidates(command, env, platform) {
-  if (platform !== "win32") return [command];
-  if (path.extname(command)) return [command];
-  const exts = String(env.PATHEXT || ".COM;.EXE;.BAT;.CMD")
-    .split(";")
-    .map(ext => ext.trim())
-    .filter(Boolean);
-  return [command, ...exts.map(ext => `${command}${ext}`), ...exts.map(ext => `${command}${ext.toLowerCase()}`)];
+function commandCandidates(command, platform) {
+  return platform === "win32" ? [`${command}.exe`, `${command}.com`] : [command];
 }
 
-async function resolveOnPath(command, dirs, env, platform) {
-  const names = commandCandidates(command, env, platform);
+async function resolveOnPath(command, dirs, platform) {
+  const names = commandCandidates(command, platform);
   const mode = platform === "win32" ? constants.F_OK : constants.X_OK;
   for (const dir of dirs) {
     for (const name of names) {
@@ -100,7 +94,7 @@ export async function detectInstalledAgents({ env = process.env, platform = proc
   const dirs = pathDirectories(env, platform);
   if (!dirs.length) return [];
   const results = await Promise.all(catalog.map(async entry => {
-    const resolved = await resolveOnPath(entry.command, dirs, env, platform);
+    const resolved = await resolveOnPath(entry.command, dirs, platform);
     return resolved ? { ...publicAgent(entry), path: resolved } : null;
   }));
   return results.filter(Boolean);

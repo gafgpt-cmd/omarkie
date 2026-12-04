@@ -279,6 +279,38 @@ process.stdout.write("managed answer\\n");
   }
 });
 
+test("rejects launch when the managed agent exits before launch resolves and reports no managed owner", { skip: process.platform === "win32" }, async () => {
+  const { execPath, store } = await fixture();
+  const lease = randomUUID();
+  const events = [];
+  const win = { id: 1, send(_channel, event) { events.push(event); }, isDestroyed: () => false };
+  const sessions = tutorSessions(store, async () => [], {
+    execPath,
+    listen: async () => () => {},
+    launchAgent: async ({ onExit }) => {
+      onExit?.();
+      return {
+        agent: { id: "claude", label: "Claude Code", command: "claude" },
+        get active() { return false; },
+        async stop() {},
+      };
+    },
+  });
+
+  await sessions.request(win, "doc-1", { action: "attach", lease });
+  const beforeLaunch = events.length;
+  await assert.rejects(
+    sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" }),
+    /Could not attach the local agent to the Tutor bridge/,
+  );
+  const presence = events.slice(beforeLaunch).filter(e => e.type === "agent").at(-1);
+  assert.equal(presence.owner, null);
+  assert.equal(presence.managedAgent, null);
+  assert.deepEqual(await sessions.request(win, "doc-1", { action: "stop", lease }), { stopped: false });
+  assert.equal((await sessions.request(win, "doc-1", { action: "agents", lease })).managedAgent, null);
+  await sessions.closeAll();
+});
+
 test("emits disconnected presence when a managed agent exits unexpectedly between polls", { skip: process.platform === "win32" }, async () => {
   const { execPath, store } = await fixture();
   const lease = randomUUID();
