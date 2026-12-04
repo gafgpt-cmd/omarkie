@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -214,14 +214,16 @@ export async function launchBench(testInfo, flow) {
   const fixture = await syntheticVault(home, variant.language, flow);
   const clockFile = path.join(home, "clock.cjs");
   await writeFile(clockFile, 'require("node:test").mock.timers.enable({apis:["Date"],now:Number(process.env.SOURCE_DATE_EPOCH)*1000});\n', "utf8");
+  const electronLauncher = path.join(home, "electron");
+  await writeFile(electronLauncher, `#!/bin/sh\nNODE_OPTIONS="--require=${clockFile}" exec "${electronPath}" "$@"\n`, "utf8");
+  await chmod(electronLauncher, 0o700);
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: variant.language,
     OMARKIE_STT: JSON.stringify([process.execPath, path.join(home, "stt.mjs")]), TZ: "UTC",
     SOURCE_DATE_EPOCH: String(epoch) });
   for (const key of ["OMARKIE_DEV_URL", "ELECTRON_RUN_AS_NODE", "OMARKIE_ENHANCE", "OMARKIE_TEST_GLASS_HOLD"]) delete env[key];
   const media = recording ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     `--use-file-for-fake-audio-capture=${path.join(home, "microphone.wav")}%noloop`] : [];
-  // Playwright strips NODE_OPTIONS from the Electron process.
-  const app = await _electron.launch({ args: ["-r", clockFile, repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
+  const app = await _electron.launch({ executablePath: electronLauncher, args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
     locale: variant.language, timezoneId: "UTC", artifactsDir: testInfo.outputPath("artifacts"),
     recordVideo: { dir: testInfo.outputPath("video"), size: { width: variant.width, height: variant.height } } });
   try {
