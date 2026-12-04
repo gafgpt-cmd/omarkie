@@ -128,13 +128,13 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
   const resolve = useCallback(async () => {
     const api = window.desktop?.glass;
     if (!api || !note) return;
-    return api({ action: "card", mode: "resolve", note, magnet: card.id }).then(reply => {
+    return api({ action: "card", mode: "resolve", note, magnet: card.id }).then((reply: { ok?: boolean; value?: unknown; error?: string } | null) => {
       if (!reply?.ok) { if (mounted.current) setStaticState({ status: "error", message: reply?.error ?? "" }); return; }
       const value = reply.value as StaticState;
       if (!mounted.current) return;
       setStaticState(previous => previous.markdown === value.markdown && previous.status === value.status
         && previous.target === value.target && previous.section === value.section ? previous : value);
-    }).catch(failure => {
+    }).catch((failure: unknown) => {
       if (mounted.current) setStaticState({ status: "error", message: failure instanceof Error ? failure.message : String(failure) });
     });
   }, [card.id, note]);

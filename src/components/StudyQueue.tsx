@@ -13,7 +13,7 @@ export default function StudyQueue({ note, openSource }: { note?: string; openSo
     const api = window.desktop?.glass;
     if (!api) return;
     const at = ++serial.current;
-    await api({ action: "srs-due" }).then(reply => {
+    await api({ action: "srs-due" }).then((reply: { ok?: boolean; value?: unknown } | null) => {
       if (!reply?.ok || at !== serial.current) return;
       const value = reply.value as { count?: number; total?: number };
       setCount(value.count ?? 0);
