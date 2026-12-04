@@ -554,10 +554,12 @@ test("study", async ({}, info) => {
     await expect(cards).toBeVisible();
     await capture("study-cards-empty");
     await cards.getByRole("button", exact(t("从高亮和笔记生成卡片"))).click();
-    await expect(cards.getByRole("textbox", exact(t("答案")))).toHaveCount(2);
+    const draftAnswers = cards.getByRole("textbox", exact(t("答案")));
+    await expect(draftAnswers).toHaveCount(3);
+    await expect(draftAnswers.nth(2)).toHaveValue("Check the gate direction");
     await capture("study-cards-generated");
     await cards.getByRole("button", exact(t("保存选中卡片"))).click();
-    await expect(cards).toContainText(t("本笔记卡片：{{total}} / {{limit}}", { total: 2, limit: 10 }));
+    await expect(cards).toContainText(t("本笔记卡片：{{total}} / {{limit}}", { total: 3, limit: 10 }));
     await capture("study-cards-saved");
     await cards.getByRole("button", exact(t("考考我"))).click();
     const recall = page.getByRole("complementary", exact(t("考考我")));
