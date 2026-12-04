@@ -15,6 +15,7 @@
 @keyframes board-spin{to{transform:rotate(360deg)}}
 /* No library, embed, or collaboration chrome: a board is local and peerless. */
 .board-shell .sidebar-triggers,.board-shell .sidebar-trigger__label{display:none!important}
+.board-shell .excalidraw .App-menu_top .dropdown-menu-button[data-testid="main-menu-trigger"]{display:none}
 html.board-open{overflow:hidden}
 @media (max-width:720px){.board-backdrop{padding:0}.board-shell{width:100vw;height:100dvh;border-radius:0}.board-hint{display:none}}
 .board-picker-backdrop{position:fixed;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--ink) 24%,transparent);padding:24px}

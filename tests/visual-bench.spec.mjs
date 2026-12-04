@@ -876,10 +876,9 @@ test("sketch", async ({}, info) => {
     await expect(board.getByTestId("font-family-show-fonts")).toHaveAttribute("aria-expanded", "true");
     await capture("font-picker");
     await page.keyboard.press("Escape");
-    await board.getByTestId("main-menu-trigger").click();
-    await expect(board.getByTestId("dropdown-menu")).toBeVisible();
-    await capture("menu");
-    await board.getByTestId("help-menu-item").click();
+    await expect(board.locator('.App-menu_top .dropdown-menu-button[data-testid="main-menu-trigger"]')).toBeHidden();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("?");
     await expect(page.locator(".HelpDialog")).toBeVisible();
     await capture("help");
     await page.keyboard.press("Escape");
