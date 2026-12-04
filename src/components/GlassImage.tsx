@@ -41,7 +41,7 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
   const [busy, setBusy] = useState(false);
   const patchRef = useRef(onPatch);
   patchRef.current = onPatch;
-  const gesture = useRef<{ pointer: number; mode: "move" | "resize" | "rotate"; x: number; y: number; w: number; h: number; dx: number; dy: number } | undefined>(undefined);
+  const gesture = useRef<{ pointer: number; mode: "move" | "resize" | "rotate"; x: number; y: number; w: number; h: number; dx: number; dy: number; moved: boolean } | undefined>(undefined);
   const shift = useRef(false);
   const behind = image.wrap === "behind";
 
@@ -88,15 +88,25 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
     onSelect();
     const target = event.currentTarget as HTMLElement;
     target.setPointerCapture(event.pointerId);
-    gesture.current = { pointer: event.pointerId, mode, x: event.clientX, y: event.clientY, w: image.w, h: image.h, dx: 0, dy: 0 };
-    setBusy(true);
-    frame.current?.classList.add("is-lifting");
+    const immediate = mode === "rotate";
+    gesture.current = { pointer: event.pointerId, mode, x: event.clientX, y: event.clientY, w: image.w, h: image.h, dx: 0, dy: 0, moved: immediate };
+    if (immediate) {
+      setBusy(true);
+      frame.current?.classList.add("is-lifting");
+    }
   }
 
   function move(event: React.PointerEvent) {
     const current = gesture.current;
     if (!current || current.pointer !== event.pointerId || !frame.current) return;
     const dx = event.clientX - current.x, dy = event.clientY - current.y;
+    if (!current.moved) {
+      const threshold = current.mode === "resize" ? 3 : 5;
+      if (Math.hypot(dx, dy) < threshold) return;
+      current.moved = true;
+      setBusy(true);
+      frame.current.classList.add("is-lifting");
+    }
     if (current.mode === "move") {
       const placed = onSnap?.(dx, dy, event.altKey) ?? { dx, dy };
       current.dx = placed.dx; current.dy = placed.dy;
@@ -129,6 +139,7 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
     element.style.removeProperty("transform");
     if (paint.current) paint.current.style.removeProperty("transform");
     onSnapEnd?.();
+    if (!current.moved) return;
     if (current.mode === "move") {
       onDrop({ dx: current.dx, dy: current.dy, clientX: event.clientX, clientY: event.clientY });
       onSettle?.(element);

@@ -50,7 +50,7 @@ The vault id in `settings.json` identifies the vault if its path changes. Outsid
 
 ## Sticky notes
 
-- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`.
+- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`. After one sticky lands, the tool returns to Select.
 - Drag the top grip to move. Drag a right or bottom edge to resize.
 - Pick a colour, fold to a dot, or delete. Open the pencil-case trash to undo.
 - On a focused note: arrows nudge, `Enter` edits, `F` folds, `Delete` trashes, `Esc` exits editing.
