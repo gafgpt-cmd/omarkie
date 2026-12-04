@@ -1,5 +1,10 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "No local agent is connected yet. Your question waits here until one picks it up.",
+  "Opening the local agent connection…": "Opening the local agent connection…",
+  "Copy connection instructions": "Copy connection instructions",
+  "Paste the instructions into your existing agent.": "Paste the instructions into your existing agent.",
+  "Could not copy connection instructions.": "Could not copy connection instructions.",
+  "The local agent is unavailable. This bubble stays a local comment.": "The local agent is unavailable. This bubble stays a local comment.",
   "Send: {{action}}": "Send: {{action}}",
   "Before the first heading": "Before the first heading"
 }

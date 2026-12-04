@@ -1,5 +1,10 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "Encara no hi ha cap agent local connectat. La teva pregunta espera aquí fins que un la reculli.",
+  "Opening the local agent connection…": "S’està obrint la connexió amb l’agent local…",
+  "Copy connection instructions": "Copia les instruccions de connexió",
+  "Paste the instructions into your existing agent.": "Enganxa les instruccions al teu agent actual.",
+  "Could not copy connection instructions.": "No s’han pogut copiar les instruccions de connexió.",
+  "The local agent is unavailable. This bubble stays a local comment.": "L’agent local no està disponible. Aquesta bombolla queda com a comentari local.",
   "Send: {{action}}": "Envia: {{action}}",
   "Before the first heading": "Abans del primer títol"
 }

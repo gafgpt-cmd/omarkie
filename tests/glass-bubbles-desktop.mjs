@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -11,7 +11,7 @@ import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
-const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-bubble-"));
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-bubble-")));
 const vault = path.join(home, "vault"), doc = "review.md", file = path.join(vault, doc);
 const clean = "Kerma is the kinetic energy released per unit mass.";
 const privateText = "Patient: Juan Pérez, MRN 88213, born 12/03/1975.";
@@ -39,23 +39,9 @@ async function axi(...args) {
   const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20_000 });
   return decode(stdout);
 }
-function listening(owner) {
-  return new Promise((resolve, reject) => {
-    execFile(electron, [entry, "poll", "--wait", "--owner", owner], { cwd: vault, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 60_000 }, (error, stdout) => {
-      if (error) { reject(error); return; }
-      resolve(decode(stdout));
-    });
-  });
-}
-async function answer(question, text, owner) {
+async function answer(question, text, owner, listener) {
   await expect(page.getByRole("button", { name: "Waiting for the agent…", exact: true })).toBeVisible();
-  let claimed;
-  // The bridge socket is created by the first submit, so a poll can land just before it exists.
-  for (let attempt = 0; attempt < 40 && !claimed; attempt++) {
-    const state = await listening(owner);
-    if (state.ask) claimed = state.ask;
-    else await page.waitForTimeout(150);
-  }
+  const { ask: claimed } = await (listener ?? axi("poll", "--wait", "--owner", owner));
   assert.ok(claimed, "the agent claims the bubble question");
   assert.equal(claimed.origin, "bubble");
   assert.equal(claimed.question, question);
@@ -70,8 +56,9 @@ const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], e
 let page;
 try {
   page = await app.firstWindow();
-  const errors = [];
+  const errors = [], network = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const panel = page.locator(".glass-bubble");
   const question = page.locator(".bubble-question textarea");
@@ -132,6 +119,15 @@ try {
   // Element → bubble → question → X-ray → Send → threaded reply → pin.
   const cleanBox = await commentOn(target());
   await expect(panel.locator(".bubble-path")).toHaveText("Bubble review");
+  await expect(panel).toContainText("No local agent is connected yet.");
+  await panel.getByRole("button", { name: "Copy connection instructions", exact: true }).click();
+  await expect(panel).toContainText("Paste the instructions into your existing agent.");
+  const [bin, ...argv] = JSON.parse((await app.evaluate(({ clipboard }) => clipboard.readText())).split("\n")[1]);
+  assert.equal(bin, "omarkie-axi");
+  assert.deepEqual(argv, ["poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
+  const listener = axi(...argv);
+  await expect(panel).toContainText("Connected: Local agent");
+  assert.equal((await axi("home")).asks.length, 0);
   await page.waitForTimeout(100);
   const anchored = await panel.boundingBox();
   assert.ok(anchored && anchored.y >= cleanBox.y + cleanBox.height - 2, "the bubble sits below its element");
@@ -150,7 +146,7 @@ try {
   await xray.click();
   const answerText = "Kerma is energy per mass: **J/kg**, not newtons.";
   await send.click();
-  await answer("Why does mass matter for kerma?", answerText, "Bubble agent");
+  await answer("Why does mass matter for kerma?", answerText, undefined, listener);
   await expect(panel.locator('.bubble-thread li[data-bubble-role="agent"]')).toContainText("energy per mass");
   await shot("thread-light-1440");
   const pin = panel.getByRole("button", { name: "Pin as cue card", exact: true });
@@ -166,6 +162,13 @@ try {
   const savedBubble = listed.bubbles.find(bubble => bubble.question === "Why does mass matter for kerma?");
   assert.ok(savedBubble, "the CLI sees the bubble");
   assert.deepEqual(savedBubble.thread.map(entry => entry.role), ["you", "agent"]);
+  assert.equal(savedBubble.thread[1].text, answerText);
+  await closeBubble();
+  const bubbleChip = page.locator(`[data-bubble="${savedBubble.id}"]`);
+  await bubbleChip.focus();
+  await bubbleChip.press("Enter");
+  await expect(panel.locator('.bubble-thread li[data-bubble-role="agent"]')).toHaveCount(1);
+  await expect(panel.locator('.bubble-thread li[data-bubble-role="agent"]')).toContainText("energy per mass");
   await closeBubble();
 
   // Text range: the selection popup opens the same bubble and sends only the selected quote.
@@ -324,6 +327,7 @@ try {
     assert.deepEqual(started, []);
   } finally { await second.close(); }
   assert.deepEqual(errors, []);
+  assert.deepEqual(network, []);
   console.log("PASS: bubble anchors to its element, X-ray shows the payload, identifiers block Send until removed, replies thread, cards pin, CLI opens and answers bubbles, restart keeps the thread");
 } finally {
   await app.close().catch(() => {});

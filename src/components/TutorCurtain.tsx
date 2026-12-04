@@ -10,6 +10,7 @@ import type { TutorSource } from "../types";
 import { PayloadNotice, payloadConnection, renderPayload, renderPayloadInline, validPayloadSource } from "./payload-controls";
 import { renderTutorAnswer } from "./tutor-citations";
 import type { LiveTutor } from "./tutor-live";
+import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import "./payload.css";
 
@@ -99,7 +100,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       </div>}
       {localRoute ? <div id="payload-send-notice" className="payload-notice">
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
-        <p>{live?.owner ? t("Connected: {{agent}}", { agent: live.owner }) : t("No local agent is connected yet. Your question waits here until one picks it up.")}</p>
+        {live && <TutorConnection live={live} />}
       </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
       {sourcePreview ? <details className="tutor-source"><RenderedHtml as="summary" html={sourcePreview.quote} />
         <RenderedHtml html={sourcePreview.text} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
@@ -122,7 +123,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
         </div>
       </form>
       {payloadBusy && <p role="status">{t("Waiting for Payload…")}</p>}
-      {localRoute && live?.status && <p role="status">{t(({ queued: "Queued for a local agent", seen: "Agent received the question", working: "Agent is working", done: "Agent replied" } as const)[live.status])}</p>}
+      {localRoute && live?.status && <TutorReceiptStatus status={live.status} />}
       {proposals.length > 0 && <p>{t("Drafted on the Proposals sheet. The note is unchanged.")}</p>}
       {(error || writeError || localRoute && live?.problem) && <p role="alert" className="form-error">{error || writeError || live?.problem}</p>}
       {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>

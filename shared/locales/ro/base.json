@@ -517,7 +517,6 @@
   "No .canvas boards in this folder yet.": "Încă nu există planșe .canvas în acest dosar.",
   "No Markdown notes found to import.": "Nu s-au găsit note Markdown de importat.",
   "No Spaced Repetition cards in this note. Write Question::Answer, a ? line between question and answer, or ==cloze==.": "Nu există fișe Repetiție spațiată în această notă. Scrie Întrebare::Răspuns, o linie ? între întrebare și răspuns sau ==cloze==.",
-  "No agent connected: this bubble stays a local comment.": "Niciun agent conectat: această bulă rămâne un comentariu local.",
   "No agent picked up the question. Start your agent with omarkie-axi fold poll --wait.": "Niciun agent nu a preluat întrebarea. Pornește agentul cu omarkie-axi fold poll --wait.",
   "No agent replied. The cached answer stays.": "Niciun agent nu a răspuns. Răspunsul salvat se păstrează.",
   "No cached Estudio facts for this note.": "Nu există informații de studiu salvate pentru această notă.",

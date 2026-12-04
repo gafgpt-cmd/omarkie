@@ -1,5 +1,10 @@
 {
   "No local agent is connected yet. Your question waits here until one picks it up.": "Aún no hay ningún agente local conectado. Tu pregunta espera aquí hasta que uno la recoja.",
+  "Opening the local agent connection…": "Abriendo la conexión con el agente local…",
+  "Copy connection instructions": "Copiar instrucciones de conexión",
+  "Paste the instructions into your existing agent.": "Pega las instrucciones en tu agente actual.",
+  "Could not copy connection instructions.": "No se pudieron copiar las instrucciones de conexión.",
+  "The local agent is unavailable. This bubble stays a local comment.": "El agente local no está disponible. Esta burbuja queda como comentario local.",
   "Send: {{action}}": "Enviar: {{action}}",
   "Before the first heading": "Antes del primer título"
 }

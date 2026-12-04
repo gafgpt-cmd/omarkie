@@ -517,7 +517,6 @@
   "No .canvas boards in this folder yet.": "Aún no hay tableros .canvas en esta carpeta.",
   "No Markdown notes found to import.": "No se encontraron notas Markdown para importar.",
   "No Spaced Repetition cards in this note. Write Question::Answer, a ? line between question and answer, or ==cloze==.": "No hay tarjetas de Repetición espaciada en esta nota. Escribe Pregunta::Respuesta, una línea ? entre pregunta y respuesta, o ==cloze==.",
-  "No agent connected: this bubble stays a local comment.": "Sin agente conectado: esta burbuja queda como comentario local.",
   "No agent picked up the question. Start your agent with omarkie-axi fold poll --wait.": "Ningún agente recogió la pregunta. Inicia tu agente con omarkie-axi fold poll --wait.",
   "No agent replied. The cached answer stays.": "Ningún agente respondió. Se conserva la respuesta guardada.",
   "No cached Estudio facts for this note.": "No hay puntos clave de Estudio guardados para esta nota.",
