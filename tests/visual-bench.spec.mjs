@@ -323,7 +323,7 @@ test("fold", async ({}, info) => {
     expect.soft(previewDrift, "Patient dialog keeps its top edge on preview").toBeLessThanOrEqual(1);
     await capture("patient-preview");
     await patient.getByRole("checkbox", exact(t("I checked the wording, instructions, and private details."))).check();
-    await expect(patient.getByRole("button", exact(t("Save printable handout")))).toHaveAttribute("aria-disabled", "false");
+    await expect(patient.getByRole("button", exact(t("Save printable handout")))).toBeEnabled();
     const reviewedDrift = Math.abs((await patient.boundingBox()).y - beforePreview.y);
     emitRegression("patient-reviewed-top-stable", reviewedDrift <= 1, JSON.stringify({ actual: reviewedDrift, maximum: 1 }));
     expect.soft(reviewedDrift, "Patient dialog keeps its top edge on review").toBeLessThanOrEqual(1);
@@ -450,7 +450,7 @@ test("estudio", async ({}, info) => {
       server.reply(nextReply);
       await study.getByRole("button", exact(t("Update study sheet"))).click();
       await expect(study.getByRole("button", exact(t("Cancel")))).toHaveCount(0);
-      if (view === "payload-check-warning") await expect(study.getByText(t("Not shown by checks"), { exact: true })).toBeVisible();
+      if (view === "payload-check-warning") await expect(study.getByText(t("Not shown by checks"), { exact: true }).first()).toBeVisible();
       await capture(view);
     }
     assert.equal(server.calls.length, 6);
@@ -1043,6 +1043,8 @@ test("recall-date", async ({}, info) => {
   try {
     await learning(page, t);
     await openFold(page, t);
+    await page.locator(".fold-unit").first().hover();
+    await expect(page.locator(".fold-grip")).toBeVisible();
     const actions = page.locator(".fold-actions-toggle");
     if (await actions.count()) await actions.click();
     await page.getByRole("button", exact(t("Memory fold"))).click();

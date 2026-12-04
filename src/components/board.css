@@ -104,14 +104,14 @@ html.board-open{overflow:hidden}
   background-color: var(--popup-bg-color);
   border-radius: 2px;
 }
-.board-shell .excalidraw .HintViewer {
+.board-shell .excalidraw.excalidraw .HintViewer {
   color: var(--muted);
 }
 .board-shell .excalidraw .QuickSearch__input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-.board-shell .excalidraw .dropdown-menu-item__shortcut {
+.board-shell .excalidraw .dropdown-menu .dropdown-menu-item__shortcut {
   color: var(--muted);
   opacity: 1;
 }

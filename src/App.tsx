@@ -330,10 +330,17 @@ export default function App() {
   const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
+  const cleanIdRef = useRef(cleanId);
+  cleanIdRef.current = cleanId;
+  const foldIdRef = useRef(foldId);
+  foldIdRef.current = foldId;
   function closeClean() {
     setCleanId(null);
     const id = cleanId;
-    if (id) requestAnimationFrame(() => editors.current.get(id)?.focus());
+    if (id) requestAnimationFrame(() => {
+      if (activeIdRef.current !== id || cleanIdRef.current === id || foldIdRef.current === id) return;
+      editors.current.get(id)?.focus();
+    });
   }
   function openClean() {
     if (active && !editor()?.composing()) setCleanId(active.id);
@@ -409,7 +416,7 @@ export default function App() {
     const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
     foldReveal.current = null;
     requestAnimationFrame(() => {
-      if (activeIdRef.current !== id) return;
+      if (activeIdRef.current !== id || foldIdRef.current === id || cleanIdRef.current === id) return;
       const handle = editors.current.get(id);
       if (reveal?.range) {
         handle?.jump(reveal.line, reveal.range);

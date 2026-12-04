@@ -3086,9 +3086,11 @@
         "test",
         "--config",
         "tests/bench.config.mjs",
-        "--project=en-light-720-200",
+        "--project=en-omarchy-dark-1440-100",
+        "--project=en-light-1440-100",
+        "--project=en-light-720-100",
         "--grep",
-        "(?:^| )fold$"
+        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
       ],
       "support": [
         "tests/bench.config.mjs",

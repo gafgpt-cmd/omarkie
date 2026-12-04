@@ -31562,7 +31562,7 @@
         "assert.deepEqual(server.calls, [\"estudio\", \"estudio\", \"estudio\", \"estudio\"], \"Reopening the real cached sheet stays local\")",
         "expect(rich(page)).toHaveAttribute(\"contenteditable\", \"true\")",
         "expect(study.getByText(t(\"Some sections changed\"), { exact: true })).toBeVisible()",
-        "expect(study.getByText(t(\"Not shown by checks\"), { exact: true })).toBeVisible()",
+        "expect(study.getByText(t(\"Not shown by checks\"), { exact: true }).first()).toBeVisible()",
         "assert.equal(server.calls.length, 6)",
         "expect(verify).toBeEnabled()",
         "expect(study.getByText(t(\"Checking numbers against published sources…\"), { exact: true })).toBeVisible()",
