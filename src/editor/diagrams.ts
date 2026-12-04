@@ -21,7 +21,7 @@ function diagramTheme() {
 }
 // Re-colours rendered diagrams after a theme change.
 export async function refreshDiagrams() {
-  for (const container of document.querySelectorAll<HTMLElement>(".rich-document")) {
+  for (const container of document.querySelectorAll<HTMLElement>(".rich-document, .fold-document, .explode-view")) {
     const rendered = container.querySelectorAll<HTMLElement>(".mermaid-block[data-ready]");
     if (!rendered.length) continue;
     for (const element of rendered) { delete element.dataset.ready; element.textContent = element.dataset.mermaid ?? ""; }
@@ -31,7 +31,7 @@ export async function refreshDiagrams() {
 export async function renderDiagrams(container: HTMLElement) {
   const targets = [
     ...container.querySelectorAll<HTMLElement>(".mermaid-block"),
-  ].filter((element) => !element.dataset.ready);
+  ].filter((element) => !element.dataset.ready && !element.closest("[hidden], .fold-off"));
   if (!targets.length) return;
   loader ??= import("mermaid");
   const { default: mermaid } = await loader;

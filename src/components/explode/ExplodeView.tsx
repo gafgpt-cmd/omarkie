@@ -3,7 +3,9 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { Background, BackgroundVariant, ConnectionMode, Handle, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeChangeset, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Sparkles, X } from "lucide-react";
+import { renderDiagrams } from "../../editor/diagrams";
 import { renderMarkdown } from "../../editor/markdown";
+import { renderMath } from "../../editor/math";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import {
@@ -312,6 +314,12 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
     return () => observer.disconnect();
   }, []);
   useEffect(() => { shell.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const root = shell.current;
+    if (!root) return;
+    void renderMath(root).catch(() => {});
+    void renderDiagrams(root).catch(() => {});
+  }, [nodes]);
 
   useEffect(() => {
     const { history: nextHistory, peeking: nextPeeking } = reconcileExplode(layout, history, peeking);
