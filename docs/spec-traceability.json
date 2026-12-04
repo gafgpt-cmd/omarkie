@@ -233,7 +233,7 @@
     ],
     "rule": "Every reference key is derived from the canonical views inventory and these reviewed variants. Pending captures are never self-approved; approved hashes must match committed PNG bytes.",
     "journeysSource": "tests/visual-bench.spec.mjs",
-    "viewsSha256": "6ef88853223c71b135ff4ea6ff52fedf28c55cea7d90875eb2695edce81ee155"
+    "viewsSha256": "ab9abe6eae7314463912732b1efed4d1ff69e37cba0d5f60e1ae2a7207395c99"
   },
   "requirements": [
     {
