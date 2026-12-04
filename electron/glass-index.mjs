@@ -50,7 +50,7 @@ export class GlassIndex {
 
   async close() {
     if (this.closed) return;
-    try { await this.request("close"); } catch {}
+    try { await this.request("close"); } catch { /* The worker may already be gone; closing proceeds either way. */ }
     this.closed = true;
     await this.worker?.terminate().catch(() => {});
     this.fail(new Error("Glass index is closed."));

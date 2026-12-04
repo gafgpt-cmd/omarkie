@@ -40,5 +40,5 @@ triage:
   - file: scripts/dev.mjs
     lines: [21]
     rules: [typescript.react.security.react-insecure-request.react-insecure-request]
-    sha256: 755abde8a8c5b8ba6ccf2f4ec9ef6ee0da6c043129c15844736345758ed0d5ca
+    sha256: 2aa4b29e1283e33092862d560706ea64112658f264af28f5a843c679b8ada74a
     reason: Fixed loopback development-server health probe; no credentials or external cleartext traffic.

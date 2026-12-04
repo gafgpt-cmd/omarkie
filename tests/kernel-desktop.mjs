@@ -1,7 +1,7 @@
 import { _electron as electron, expect } from "playwright/test";
 import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";

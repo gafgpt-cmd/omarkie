@@ -266,7 +266,7 @@ export async function moveReadingEntries(folder, execute, trashPath) {
       checkPending(entries, from, true); checkPending(entries, to, true);
       const files = tracked(entries, from);
       let evidence;
-      try { evidence = await moveFingerprint(root, from, files, true); } catch {}
+      try { evidence = await moveFingerprint(root, from, files, true); } catch { /* Unreadable notes leave evidence unset and are rejected below. */ }
       if (!evidence) throw new Error(t("Cannot move a tracked note that is unreadable."));
       const collisions = [];
       for (const suffix of tracked(entries, to)) {

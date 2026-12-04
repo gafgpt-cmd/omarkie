@@ -207,7 +207,7 @@ async function restorePageImages(root, noteFile, bundle, source) {
 }
 
 async function resolveNote(root, note) {
-  if (typeof note !== "string" || !note.trim() || path.isAbsolute(note) || /[\u0000\\]/.test(note)) throw new Error("Use a vault-relative Markdown path.");
+  if (typeof note !== "string" || !note.trim() || path.isAbsolute(note) || /[\0\\]/.test(note)) throw new Error("Use a vault-relative Markdown path.");
   const file = path.join(root, ...note.split("/"));
   const metadata = await info(file);
   if (!metadata?.isFile() || metadata.isSymbolicLink() || !markdown.test(note)) throw new Error("Note not found in this vault.");
@@ -234,7 +234,7 @@ async function exportTarget(out, root, noteFile, appData) {
 }
 
 function bundleNotePath(root, note) {
-  if (typeof note !== "string" || !note.trim() || path.isAbsolute(note) || /[\u0000\\]/.test(note)) throw new Error("The bundle note path is not vault-relative.");
+  if (typeof note !== "string" || !note.trim() || path.isAbsolute(note) || /[\0\\]/.test(note)) throw new Error("The bundle note path is not vault-relative.");
   if (!markdown.test(note)) throw new Error("An Omarkie bundle restores a Markdown note.");
   const segments = note.split("/");
   if (segments.some(segment => !segment || segment === "." || segment === "..")) throw new Error("The bundle note path is outside this vault.");
@@ -412,7 +412,7 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
       if (glass.assets) {
         const targetDir = path.join(storeDir, "assets", path.basename(glass.journalName, ".jsonl"));
         let names = [];
-        try { names = await readdir(glass.assets); } catch {}
+        try { names = await readdir(glass.assets); } catch { /* No asset folder means nothing to copy. */ }
         for (const name of names) {
           const from = path.join(glass.assets, name);
           const metadata = await info(from);
@@ -467,7 +467,7 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
 // Copying must not overwrite a different local picture, and the journal lines must follow the new name.
 async function importAssets(from, to) {
   const mapping = new Map();
-  let names = [];
+  let names;
   try { names = await readdir(from); } catch { return mapping; }
   const known = new Map();
   for (const name of await readdir(to).catch(() => [])) {

@@ -57,7 +57,7 @@ function alignment({ box, others, column, threshold }) {
   return best;
 }
 
-function gluing({ box, lines, threshold, lineThreshold, column }) {
+function gluing({ box, lines, lineThreshold, column }) {
   const top = box.y;
   let best;
   for (const line of lines) {

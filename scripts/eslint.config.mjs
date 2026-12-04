@@ -45,4 +45,8 @@ export default defineConfig([
     files: ["electron/photo-previews.mjs"],
     languageOptions: { globals: globals.worker },
   },
+  {
+    files: ["native/**/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
 ]);

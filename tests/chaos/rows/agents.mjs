@@ -51,8 +51,7 @@ export const rows = [
         // A later retry with a reachable endpoint succeeds, so nothing latched.
         const { createServer } = await import("node:http");
         const server = createServer((request, response) => {
-          let body = "";
-          request.on("data", chunk => { body += chunk; });
+          request.on("data", () => {});
           request.on("end", () => {
             response.writeHead(200, { "Content-Type": "application/json" });
             response.end(JSON.stringify({ choices: [{ message: { content: "waiting is over" } }] }));

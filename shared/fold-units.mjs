@@ -134,7 +134,7 @@ function codeBodyLines(lines) {
 
 function imageAlt(kind, markdown) {
   if (kind === "embed") {
-    const match = /^!\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/.exec(markdown.trim());
+    const match = /^!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/.exec(markdown.trim());
     if (!match) return "";
     const alias = match[2]?.trim() ?? "";
     const isSize = /^\d+(?:\s*x\s*\d+)?$/i.test(alias);

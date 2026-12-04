@@ -2,7 +2,7 @@ import { extractNumbers, NUMBER_GAP } from "./fold-check.mjs";
 
 const digits = /\p{N}/u;
 const pmidPattern = /^[1-9][0-9]{0,8}$/;
-const doiPattern = /^10\.[0-9]{4,9}\/[a-z0-9._;()/:+\-]+$/i;
+const doiPattern = /^10\.[0-9]{4,9}\/[a-z0-9._;()/:+-]+$/i;
 
 const numbersOf = text => extractNumbers(text.normalize("NFC"), { includeSpelled: true });
 

@@ -25,7 +25,7 @@ async function killedTrial(delay) {
   await once(writer, "exit");
   const store = path.join(environment.folder, ".omarkie", "glass");
   const names = await readdir(store).catch(() => []);
-  const journal = names.find(name => / \~[a-z0-9]{6}\.jsonl$/.test(name));
+  const journal = names.find(name => / ~[a-z0-9]{6}\.jsonl$/.test(name));
   const text = journal ? await readFile(path.join(store, journal), "utf8") : "";
   const replayed = replayJournalText(text);
   const torn = parseJournalText(text).incomplete.length;

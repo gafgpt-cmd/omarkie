@@ -9,7 +9,7 @@ export function pluginPackage(entry, files) {
   const modules=Object.entries(files).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([name,source])=>{
     const body=name.toLowerCase().endsWith('.json') ? `module.exports=JSON.parse(${JSON.stringify(source)});` : name.toLowerCase().endsWith('.css') ? `module.exports=${JSON.stringify(source)};` : source;
     if (name.toLowerCase().endsWith('.json')) JSON.parse(source);
-    return `[${JSON.stringify(name)},function(module,exports,require){\n${body}\n}]`;
+    return `[${JSON.stringify(name)},function(module,exports,require,BasePlugin,BaseCustomPlugin,utils,File,$,document,window,setTimeout,setInterval,clearTimeout,clearInterval){{\n${body}\n}}]`;
   }).join(',\n');
   return readFileSync(new URL('./plugin-loader.js',import.meta.url),'utf8').replace(/\/\*__(MODULES|ENTRY)__\*\//g,(_match,key)=>key==='MODULES'?modules:JSON.stringify(entry));
 }

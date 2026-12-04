@@ -80,13 +80,6 @@ async function blockBox(page, text) {
     return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
   }, text);
 }
-async function scrollTo(page, text) {
-  await page.evaluate(text => {
-    const block = [...document.querySelectorAll(".rich-document > [data-cid]")].find(node => node.textContent?.trim() === text);
-    block?.scrollIntoView({ block: "center" });
-  }, text);
-  await page.waitForTimeout(250);
-}
 async function grade(png) {
   return sharp(png).resize({ width: 320, kernel: "mitchell" }).grayscale().raw().toBuffer({ resolveWithObject: true });
 }
@@ -255,7 +248,6 @@ try {
 
   // Lay the paper objects out in two lanes so each one is legible in the screenshots.
   const state = await axi("glass", "list", "--note", doc);
-  const clipId = state.magnets.find(magnet => magnet.fields?.kind === "clip" && magnet.fields.text.startsWith("# Slope"))?.id;
   const slopeClip = state.magnets.find(magnet => magnet.fields?.kind === "clip" && magnet.fields.text.startsWith("# Slope"))?.id;
   const agentClip = state.magnets.find(magnet => magnet.id === "m-agent-clip")?.id;
   const localPage = state.magnets.find(magnet => magnet.fields?.kind === "extra-page" && magnet.fields.paper === "grid")?.id;

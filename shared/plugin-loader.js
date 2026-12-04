@@ -1,5 +1,5 @@
 export default function(context) {
-  const {BasePlugin,BaseCustomPlugin,utils,File,$,document,window,setTimeout,setInterval,clearTimeout,clearInterval} = context;
+  const scope = [context.BasePlugin,context.BaseCustomPlugin,context.utils,context.File,context.$,context.document,context.window,context.setTimeout,context.setInterval,context.clearTimeout,context.clearInterval];
   const factories = new Map([/*__MODULES__*/]);
   const cache = new Map();
   function resolve(from, request) {
@@ -19,7 +19,7 @@ export default function(context) {
     if (cache.has(id)) return cache.get(id).exports;
     const module={exports:{}};
     cache.set(id,module);
-    try { factories.get(id)(module,module.exports,request=>{ const target=resolve(id,request); return target===null ? context.require(request) : load(target); }); }
+    try { factories.get(id)(module,module.exports,request=>{ const target=resolve(id,request); return target===null ? context.require(request) : load(target); },...scope); }
     catch(error) { cache.delete(id); throw error; }
     return module.exports;
   }

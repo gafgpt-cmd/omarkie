@@ -59,7 +59,9 @@ export async function readNotes(store, relatives, expectedFolder) {
       if (!info.isFile() || info.size > 8 * 1024 * 1024 || total + info.size > 16 * 1024 * 1024) continue;
       const bytes = await readFile(file); total += bytes.length;
       notes.push({ relative, content: decodeText(bytes, store.hasBOM(bytes) ? undefined : encodings.get(file)).content });
-    } catch {}
+    } catch {
+      // An unreadable or vanished note is skipped; the rest of the export proceeds.
+    }
   }
   return notes;
 }

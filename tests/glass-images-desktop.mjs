@@ -58,7 +58,7 @@ async function resize(app, page, width) {
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([width, 900]);
 }
 
-async function openGlass(page, app) {
+async function openGlass(page) {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 30_000 });
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -188,7 +188,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
 {
   const { app, page, env, errors } = await boot();
   try {
-    const rich = await openGlass(page, app);
+    const rich = await openGlass(page);
     const localPath = await page.evaluate(() => window.desktop.glass({ action: "add", image: { path: "unapproved.png" } }));
     assert.deepEqual({ ok: localPath.ok, error: localPath.error }, { ok: false, error: "Desktop image magnets require image bytes." });
     await resize(app, page, 1440);
@@ -296,7 +296,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     // Rotate by its handle.
     await pointerDrag(page, firstFrame.locator('[data-glass-handle="rotate"]'), 120, 60);
     await expect.poll(async () => (await storedFields()).rot, { timeout: 15_000 }).not.toBe(0);
-    const turned = await storedFields();
+    await storedFields();
 
     // Washi tape and lock: decorative glue, then the picture refuses to move.
     await selectImage(page, id);
@@ -343,7 +343,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
 {
   const { app, page, errors } = await boot();
   try {
-    await openGlass(page, app);
+    await openGlass(page);
     const frames = page.locator(".glass-image");
     await expect(frames).toHaveCount(2, { timeout: 30_000 });
     const frame = frames.first();

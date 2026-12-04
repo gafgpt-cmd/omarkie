@@ -377,7 +377,7 @@ function stripForWordCount(md) {
 
 function wordMetrics(md) {
   const plain = stripForWordCount(md);
-  if (!/[^\x00-\x7F]/.test(plain)) {
+  if (!/[^\0-\x7F]/.test(plain)) {
     const latin = (plain.match(ASCII_WORD) ?? []).length;
     return { cjk: 0, latin, total: latin };
   }

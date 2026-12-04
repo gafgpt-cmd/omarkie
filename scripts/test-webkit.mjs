@@ -188,6 +188,6 @@ try {
   }
 } finally {
   await new Promise(resolve => server.close(resolve));
-  if (process.env.OMARKIE_QA_DIR) { try { for (const name of await readdir(path.join(directory, "data"))) if ((name.startsWith("native-converted.") || name === "native-complex.pdf")) await cp(path.join(directory, "data", name), path.join(process.env.OMARKIE_QA_DIR, name), { recursive: true }); } catch {} await mkdir(process.env.OMARKIE_QA_DIR, { recursive: true }); try { await cp(path.join(directory, "data/native-test-long.pdf"), path.join(process.env.OMARKIE_QA_DIR, "native-pagination.pdf")); } catch {} }
+  if (process.env.OMARKIE_QA_DIR) { try { for (const name of await readdir(path.join(directory, "data"))) if ((name.startsWith("native-converted.") || name === "native-complex.pdf")) await cp(path.join(directory, "data", name), path.join(process.env.OMARKIE_QA_DIR, name), { recursive: true }); } catch { /* QA artifacts are optional. */ } await mkdir(process.env.OMARKIE_QA_DIR, { recursive: true }); try { await cp(path.join(directory, "data/native-test-long.pdf"), path.join(process.env.OMARKIE_QA_DIR, "native-pagination.pdf")); } catch { /* QA artifacts are optional. */ } }
   await rm(directory, { recursive: true, force: true });
 }

@@ -63,7 +63,7 @@ export function linkFor(settings, vaultPath) {
 }
 
 function safeTitle(value) {
-  return String(value ?? "").replace(/[\u0000-\u001f\u007f<>:"/\\|?*]/g, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "image";
+  return String(value ?? "").replace(/[^\P{Cc}\x80-\x9f]|[<>:"/\\|?*]/gu, "-").replace(/\s+/g, " ").trim().slice(0, 120) || "image";
 }
 
 function markdownPath(value) {

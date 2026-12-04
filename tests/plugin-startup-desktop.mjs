@@ -15,7 +15,7 @@ delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
 async function waitForSession(directory, file) {
   const target = await realpath(file), deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
-    try { if (JSON.parse(await readFile(path.join(directory, 'session.json'), 'utf8')).documents?.some(record => record.path === target)) return; } catch {}
+    try { if (JSON.parse(await readFile(path.join(directory, 'session.json'), 'utf8')).documents?.some(record => record.path === target)) return; } catch { /* session.json may be missing or mid-write; retry until the deadline. */ }
     await new Promise(resolve => setTimeout(resolve, 100));
   }
   assert.fail('opened document did not reach the durable session');

@@ -5,7 +5,7 @@ export function imageMarkdown(url: string, alt: string, width = "", height = "",
   const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
   const source = width || height
     ? `<img src="${escape(url)}" alt="${escape(alt)}"${width ? ` width="${escape(width)}"` : ""}${height ? ` height="${escape(height)}"` : ""} />`
-    : `![${alt.replace(/[\[\]\\]/g, c => "\\" + c)}](<${url.replaceAll(">", "%3E")}>)`;
+    : `![${alt.replace(/[[\]\\]/g, c => "\\" + c)}](<${url.replaceAll(">", "%3E")}>)`;
   return table ? source.replaceAll("|", "\\|") : source;
 }
 export function updateImageReferences(text: string, mapping: Record<string, string>) {

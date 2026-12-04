@@ -1,6 +1,6 @@
 // Timeline glass: media time is stored in source seconds and never rewritten.
 // Pins, transcript cues and the player all speak source time.
-import type { GlassAnchor, GlassPlacement } from "./anchor-map";
+import type { GlassAnchor } from "./anchor-map";
 import type { GlassMagnet } from "./glass-model";
 import { anchorFrom } from "./glass-state.ts";
 import { transcriptStamp } from "../../shared/voice.mjs";

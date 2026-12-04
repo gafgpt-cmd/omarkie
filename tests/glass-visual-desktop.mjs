@@ -76,10 +76,6 @@ async function openGlass(page) {
   return rich;
 }
 
-async function blockFor(page, text) {
-  return page.locator(".rich-document > [data-cid]", { hasText: text }).first();
-}
-
 async function addImage(page, bytes, name) {
   await page.locator("[data-glass-file]").setInputFiles({ name, mimeType: "image/png", buffer: bytes });
 }

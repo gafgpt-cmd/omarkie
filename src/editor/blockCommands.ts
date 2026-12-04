@@ -106,9 +106,9 @@ export function applyBlockCommand(model: MarkdownDocument, action: string, args:
   }
   if (action === "reference-link") {
     const from = Math.min(model.selection.anchor, model.selection.head), to = Math.max(model.selection.anchor, model.selection.head);
-    let id = (args.reference || "link").replace(/[\[\]\s]/g, "-"); if (!id) id = "link";
+    let id = (args.reference || "link").replace(/[[\]\s]/g, "-"); if (!id) id = "link";
     const base = id; let number = 2; while (new RegExp(`^\\[${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]:`, "im").test(model.text)) id = base + "-" + number++;
-    const label = (args.label || model.text.slice(from, to) || "链接").replace(/[\[\]]/g, character => "\\" + character), link = `[${label}][${id}]`;
+    const label = (args.label || model.text.slice(from, to) || "链接").replace(/[[\]]/g, character => "\\" + character), link = `[${label}][${id}]`;
     const body = model.text.slice(0, from) + link + model.text.slice(to), prefix = body.endsWith("\n\n") ? "" : body.endsWith("\n") ? "\n" : "\n\n";
     return model.replace(0, model.text.length, body + prefix + `[${id}]: ${args.value || "https://"}\n`, "reference-link", { anchor: from + 1, head: from + label.length + 1 });
   }

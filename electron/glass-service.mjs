@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { createReadStream } from "node:fs";
-import { copyFile, lstat, mkdir, mkdtemp, open, readdir, readFile, realpath, rename, rmdir, stat, truncate, unlink, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, mkdtemp, open, readdir, readFile, realpath, rename, rmdir, stat, truncate, unlink } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import os from "node:os";
@@ -33,7 +33,7 @@ import {
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
-  decodeNote, encodeNote, inkSvg, insertBlock, mergeAnchorOf, mergeDiff, mergeKindLabel, mergeLines,
+  decodeNote, encodeNote, inkSvg, mergeAnchorOf, mergeDiff, mergeKindLabel, mergeLines,
   linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
@@ -525,7 +525,7 @@ export class GlassService {
   }
 
   async validateNote(note) {
-    if (typeof note !== "string" || !note.trim() || note.length > 4096 || /[\u0000\\]/.test(note) || path.isAbsolute(note))
+    if (typeof note !== "string" || !note.trim() || note.length > 4096 || /[\0\\]/.test(note) || path.isAbsolute(note))
       throw new Error("Use a vault-relative Markdown path.");
     const parts = note.split("/");
     if (parts.some(part => !part || part === "." || part === ".." || part.startsWith(".")) || !markdown.test(note))
@@ -1052,7 +1052,7 @@ export class GlassService {
     if (Object.keys(values).length > 100) throw new Error("A magnet holds at most 100 fields.");
     const promptRecords = values.card === "prompt" ? [] : null;
     for (const [field, value] of Object.entries(values)) {
-      if (!field || field.length > 200 || /[\u0000-\u001f]/.test(field)) throw new Error("Invalid magnet field.");
+      if (!field || field.length > 200 || /[^\P{Cc}\x7f-\x9f]/u.test(field)) throw new Error("Invalid magnet field.");
       if (value === undefined) throw new Error("Magnet values must be JSON values.");
       const record = { op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName };
       if (promptRecords) promptRecords.push(record);
@@ -1604,7 +1604,7 @@ export class GlassService {
 
   // Where the vault says attachments go and how its links look; read only, never written.
   async mergeSettingsFor(file, name) {
-    let root = this.root;
+    let root;
     try { root = await vaultRoot(path.dirname(file), this.root); } catch { root = this.root; }
     let notePath = relative(root, file);
     if (!notePath || notePath.startsWith("..") || path.isAbsolute(notePath)) { root = this.root; notePath = name; }
@@ -1767,7 +1767,7 @@ export class GlassService {
   }
 
   async mergeHistory(request) {
-    const { note: name, file } = await this.validateNote(request.note);
+    const { note: name } = await this.validateNote(request.note);
     if (!this.initialized) return { note: name, merges: [] };
     const note = this.notesByPath.get(name);
     if (!note) return { note: name, merges: [] };
@@ -1921,7 +1921,7 @@ export class GlassService {
   }
 
   // The original is a candidate too: the compare widget needs both sides.
-  async swapCurrent(element, file, name) {
+  async swapCurrent(element, file) {
     if (element.kind === "image" || element.kind === "embed") {
       const reference = imageReferenceOf(element.markdown);
       const source = reference ? await this.resolveImageReference(reference, file) : null;
@@ -2003,7 +2003,7 @@ export class GlassService {
   }
 
   async swapOptions(request) {
-    const { name, file, note, text, elements } = await this.swapContext(request);
+    const { name, file, note, elements } = await this.swapContext(request);
     const element = this.swapElementOf(elements, request.element);
     const actions = swapActionsFor(element);
     if (!actions.length) throw Object.assign(new Error("This element cannot be swapped."), { code: "UNSUPPORTED_KIND" });
@@ -2016,7 +2016,7 @@ export class GlassService {
     const kind = swapActionList.includes(request.kind) && usable.includes(request.kind) ? request.kind : usable[0] ?? actions[0];
     const warnings = [];
     const found = [];
-    const current = await this.swapCurrent(element, file, name);
+    const current = await this.swapCurrent(element, file);
     if (kind === "find") found.push(...await this.swapVaultCandidates(complaint || element.text, file, name, current?.absolute));
     if (kind === "enhance" || kind === "generate") {
       const { candidate, warning } = await this.swapHookCandidate(kind, element, file, complaint, hooks);
@@ -2359,7 +2359,7 @@ export class GlassService {
   }
 
   async swapState(request) {
-    const { name, file, note, journal } = await this.swapContext(request);
+    const { file, note, journal } = await this.swapContext(request);
     const records = await this.swapRecords(journal);
     const root = await vaultRoot(path.dirname(file), this.root);
     const settings = await readGlassSettings(root, { appData: this.appData });
@@ -2443,8 +2443,8 @@ export class GlassService {
   }
 
   async readNoteText(name) {
-    let note, file;
-    try { ({ note, file } = await this.validateNote(name)); } catch { return null; }
+    let file;
+    try { ({ file } = await this.validateNote(name)); } catch { return null; }
     const metadata = await info(file);
     if (!metadata?.isFile() || metadata.isSymbolicLink() || metadata.size > 4 * 1024 * 1024) return null;
     return await readFile(file, "utf8");

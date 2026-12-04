@@ -332,7 +332,7 @@ final class Interchange {
       if ext == "json" { _ = try JSONSerialization.jsonObject(with: Data(source.utf8), options: [.fragmentsAllowed]); body = "module.exports=JSON.parse(" + (try json(source)) + ");" }
       else if ext == "css" { body = "module.exports=" + (try json(source)) + ";" }
       else { body = source }
-      modules.append("[" + (try json(name)) + ",function(module,exports,require){\n" + body + "\n}]")
+      modules.append("[" + (try json(name)) + ",function(module,exports,require,BasePlugin,BaseCustomPlugin,utils,File,$,document,window,setTimeout,setInterval,clearTimeout,clearInterval){{\n" + body + "\n}}]")
     }
     guard let loader = Bundle.main.resourceURL?.appendingPathComponent("plugin-loader.js") else { throw NativeFailure("插件加载器资源缺失。") }
     let template = try String(contentsOf: loader, encoding: .utf8), module = NSMutableString(string: template)

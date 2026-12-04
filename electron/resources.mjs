@@ -22,7 +22,9 @@ export async function imageSizes(store, id, sources) {
           // EXIF orientations 5-8 are displayed rotated by a quarter turn.
           if (width > 0 && height > 0) sizes[source] = (orientation || 1) >= 5 ? [height, width] : [width, height];
         } finally { await handle.close(); }
-      } catch {}
+      } catch {
+        // Unreadable or unsupported images get no size; the renderer falls back to layout.
+      }
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));

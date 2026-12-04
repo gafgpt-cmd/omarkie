@@ -23,7 +23,7 @@ export function grammarMatches(payload, text) {
     const previous = text.slice(offset, end);
     const fixes = Array.isArray(replacements) ? replacements.slice(0, 8).flatMap(item => {
       const value = item?.value;
-      return typeof value === "string" && value.length <= 500 && !/[\r\n\u0000]/.test(value) && value !== previous ? [value] : [];
+      return typeof value === "string" && value.length <= 500 && !/[\r\n\0]/.test(value) && value !== previous ? [value] : [];
     }) : [];
     return [{ from: offset, to: end, message: message.slice(0, 500), fixes: [...new Set(fixes)] }];
   });

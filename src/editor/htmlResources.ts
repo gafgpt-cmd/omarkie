@@ -1,7 +1,7 @@
 import { htmlFragment } from "./htmlFragment.ts";
 import createDOMPurify, { type Config, type DOMPurify } from "dompurify";
 export const bundledImageUrls = new Map<string, string>();
-export const normalizedURL = (value: string) => value.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+|[\x00-\x20]+$/g, "");
+export const normalizedURL = (value: string) => value.replace(/[\t\n\r]/g, "").replace(/^[\0-\x20]+|[\0-\x20]+$/g, "");
 export const remoteURL = (value: string) => /^(?:https?:|[/\\]{2})/i.test(normalizedURL(value));
 // One purifier per config, configured once: parsing the config on every call cost ~1 ms per block
 // on a cold renderer, and the rich editor sanitizes every block of the first document.
@@ -29,7 +29,7 @@ export function sanitizeDocumentMedia(html: string, config: Config) {
 }
 // Keep the normal safe link protocols plus this app's document-scoped media
 // scheme. File URLs are rewritten before sanitization, never enabled globally.
-const allowedURI = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|omarkie-asset):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+const allowedURI = /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|omarkie-asset):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 const htmlConfig = (block: boolean): Config => ({ ALLOW_DATA_ATTR: false, FORBID_ATTR: ["contenteditable"], ALLOWED_URI_REGEXP: allowedURI, ADD_TAGS: ["video", "audio", "source", ...(block ? ["iframe"] : [])], ADD_ATTR: ["controls", ...(block ? ["allowfullscreen", "sandbox"] : [])] });
 const blockHtml = htmlConfig(true), inlineHtml = htmlConfig(false);
 export function safeDocumentHtml(html: string, documentId?: string, block = true) {

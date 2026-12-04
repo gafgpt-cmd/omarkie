@@ -451,8 +451,8 @@ try {
   const journalPath = path.join(journalDir, journalName);
   const lastLine = (await readFile(journalPath, "utf8")).trim().split("\n").at(-1);
   const { hlc, device } = JSON.parse(lastLine);
-  let [timeHex, counter] = hlc.split("-");
-  let clock = parseInt(timeHex, 16), count = Number(counter);
+  let [timeHex] = hlc.split("-");
+  let clock = parseInt(timeHex, 16);
   const anchor = stored.parts[0].anchor;
   const bulk = [];
   for (let index = 0; index < 2000; index++) {
@@ -460,7 +460,7 @@ try {
     const fields = { kind: "ink", layer: "ink", tool: "pen", color: "#24292f", size: 4,
       parts: [{ box: { kind: "block" }, anchor, points: [[x, y, 0.5], [x + 0.01, y + 0.005, 0.5]] }] };
     for (const [field, value] of Object.entries(fields)) {
-      bulk.push(JSON.stringify({ op: "set", magnetId: `m-inkbulk-${index}`, field, value, hlc: `${(++clock).toString(16)}-${(count = 0)}`, device }));
+      bulk.push(JSON.stringify({ op: "set", magnetId: `m-inkbulk-${index}`, field, value, hlc: `${(++clock).toString(16)}-0`, device }));
     }
   }
   await appendFile(journalPath, `${bulk.join("\n")}\n`);

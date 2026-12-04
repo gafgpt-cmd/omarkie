@@ -98,7 +98,7 @@ async function run(language, steps) {
   }
 }
 
-await run("en", async ({ app, page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
+await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
   // Open the board from the Learning rail: no board used yet, so the picker asks.
   await page.getByRole("button", { name: "Canvas board", exact: true }).click();
   await pickMapa();

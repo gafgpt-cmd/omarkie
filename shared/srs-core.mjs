@@ -13,7 +13,6 @@ export const srsDefaults = {
   retention: 0.9, maximumInterval: 36_500, minimumInterval: 1, maxCards: 200_000, maxReviews: 2_000_000,
 };
 const ratings = { again: Rating.Again, hard: Rating.Hard, good: Rating.Good, easy: Rating.Easy };
-const states = ["new", "learning", "review", "relearning"];
 const stateNames = { 0: "new", 1: "learning", 2: "review", 3: "relearning" };
 
 export function normalizeGrade(value) {

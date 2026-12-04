@@ -94,7 +94,7 @@ export function createEmbedSource({ read }) {
       for (let at = 0; at < missing.length; at += embedLimits.read) {
         const batch = missing.slice(at, at + embedLimits.read), stamps = new Map(batch.map(relative => [relative, files.get(relative)?.modified]));
         let loaded = [];
-        try { loaded = await read(batch) ?? []; } catch {}
+        try { loaded = await read(batch) ?? []; } catch { /* A failed read leaves this batch uncached; embeds render as missing. */ }
         for (const note of loaded) if (stamps.has(note?.relative) && typeof note.content === "string" && files.get(note.relative)?.modified === stamps.get(note.relative)) cache.set(note.relative, { modified: stamps.get(note.relative), content: note.content });
       }
       return relatives.flatMap(relative => drafts.has(relative) ? [{ relative, content: drafts.get(relative) }] : fresh(relative) ? [{ relative, content: cache.get(relative).content }] : []);

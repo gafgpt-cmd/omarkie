@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 import { DocumentStore, encodeText, digest } from "../electron/store.mjs";
 import { Workspace } from "../electron/workspace.mjs";
 import { vaultSnapshot, exportBundle } from "../electron/document-workflows.mjs";
-import { references, referenceIndex, bundlePlan } from "../shared/references.mjs";
+import { referenceIndex, bundlePlan } from "../shared/references.mjs";
 const dom = new JSDOM("<!doctype html><body></body>", { url: "https://editor.test/" });
 for (const name of ["window", "document", "DOMParser", "HTMLElement", "Node"]) globalThis[name] = dom.window[name];
 const { renderMarkdown, extractHeadings, setMarkdownOptions } = await import("../src/editor/markdown.ts");

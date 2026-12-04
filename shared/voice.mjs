@@ -34,7 +34,7 @@ export function validVoiceMode(value) {
 
 export function cleanTranscript(text) {
   if (typeof text !== "string") return "";
-  return text.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim().slice(0, voiceDefaults.textLimit);
+  return text.replace(/\0/g, "").replace(/\r\n?/g, "\n").trim().slice(0, voiceDefaults.textLimit);
 }
 
 // --- WAV: 16 kHz, mono, PCM signed 16-bit little-endian. One sample format, no guessing. ---

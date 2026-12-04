@@ -177,7 +177,7 @@ export const rows = [
       const left = path.join(repo, ".omarkie", "glass", path.basename(journal));
       await writeFile(left, `${await readFile(left, "utf8")}${opLine("m-git", "text", "left", `${time}-2`, "device-l")}\n`);
       git(repo, "commit", "-q", "-am", "left");
-      let merged = "";
+      let merged;
       try { merged = git(repo, "merge", "right"); } catch (error) { merged = String(error.stdout ?? ""); }
       const mergedText = await readFile(left, "utf8");
       assert.doesNotMatch(mergedText, /^(?:<<<<<<<|=======|>>>>>>>)/m, "union merge leaves no markers");

@@ -1,3 +1,4 @@
+/* global BasePlugin */
 const helper = require('./helper.cjs');
 const shared = require('./shared');
 const css = require('../style.css');

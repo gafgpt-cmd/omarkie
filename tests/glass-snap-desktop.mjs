@@ -321,7 +321,7 @@ try {
   await dragTo(page, noteB, (await noteB.boundingBox()).x + 3, (await noteB.boundingBox()).y);
   await drop(page);
   await saved(page);
-  const wide = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));
+  fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-b"));
   assert.ok(onGrid(await frameX(noteB), 16), `grid 16 puts the note on a paper line (${await frameX(noteB)})`);
   await gridPalette.locator('[data-grid-size="8"]').click();
   await page.keyboard.press("Escape");

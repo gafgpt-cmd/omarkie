@@ -74,7 +74,7 @@ async function save(root, request) {
 
 async function create(root, request) {
   const folder = typeof request.folder === "string" && request.folder ? request.folder.replace(/\\/g, "/").replace(/\/+$/, "") : "";
-  const stem = String(request.name ?? "").replace(/\.canvas$/i, "").replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, " ").replace(/^[.\s]+/, "").trim().slice(0, 120) || "Untitled board";
+  const stem = String(request.name ?? "").replace(/\.canvas$/i, "").replace(/(?:[^\P{Cc}\x80-\x9f]|[/\\:*?"<>|])+/gu, " ").replace(/^[.\s]+/, "").trim().slice(0, 120) || "Untitled board";
   const text = serializeCanvas(emptyCanvas());
   for (let index = 1; index <= 200; index++) {
     const relative = `${folder ? folder + "/" : ""}${stem}${index > 1 ? ` ${index}` : ""}.canvas`;

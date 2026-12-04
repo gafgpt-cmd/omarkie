@@ -180,7 +180,7 @@ try {
   await page.waitForTimeout(1500);
   await expect.poll(async () => JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8")).elements.length, { timeout: 20_000 }).toBeGreaterThan(0);
   await expect(page.locator(".board-status")).not.toContainText("Saving", { timeout: 10_000 });
-  const scene = JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8"));
+  JSON.parse(await readFile(path.join(boardDir, boardFile), "utf8"));
   await resize(1440);
   const noteBeforeWidgets = await readFile(record.path);
   await assertNativeBoardWidgets(page, capture);

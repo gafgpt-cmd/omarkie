@@ -35,7 +35,7 @@ export function references(source, options = {}) {
     if (attributes) to += attributes.source.length;
     result.push({ target, image, wiki, alias, destinationRange, referenceStyle, title, dimensionAlias: !!size, attributes, width, height, from, to, line: lineNumber(from), source: text.slice(from, to) });
   };
-  const matches = [...text.matchAll(/(!?)\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/g), ...htmlTags.filter(tag => /^<(?:a|img|video|audio|source)\b/i.test(tag.source)).map(tag => Object.assign([tag.source], { index: tag.from, attributes: tag.attributes }))].sort((a, b) => a.index - b.index);
+  const matches = [...text.matchAll(/(!?)\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/g), ...htmlTags.filter(tag => /^<(?:a|img|video|audio|source)\b/i.test(tag.source)).map(tag => Object.assign([tag.source], { index: tag.from, attributes: tag.attributes }))].sort((a, b) => a.index - b.index);
   for (const match of matches) {
     const wiki = match[2] !== undefined, html = !wiki, anchor = html && /^<a\b/i.test(match[0]);
     if (blocked(match.index, html)) continue;
@@ -69,7 +69,7 @@ export function references(source, options = {}) {
 }
 export function referenceIndex(snapshot, options = {}) {
   const notes = snapshot.notes.map(note => {
-    let metadata = {}; try { metadata = properties(note.content); } catch {}
+    let metadata = {}; try { metadata = properties(note.content); } catch { /* Malformed frontmatter is treated as no metadata. */ }
     const parsed = references(note.content, options);
     const tags = new Set([...parsed.tags.map(item => item.tag), ...(Array.isArray(metadata.tags) ? metadata.tags.filter(tag => typeof tag === "string") : [])]);
     return { ...note, ...parsed, tags: [...tags], aliases: [metadata.aliases, metadata.alias].flat().filter(alias => typeof alias === "string") };
@@ -142,7 +142,7 @@ export function bundlePlan(snapshot, date = new Date().toISOString().slice(0, 10
       let label = ref.dimensionAlias ? target.relative.split("/").at(-1) : ref.alias || ref.target;
       // A note embed leaves the bundle as a link to that note: no portable reader inlines a section.
       const picture = ref.image && target.content === undefined;
-      label = !picture ? label.replace(/[!-/:-@[-`{-~]/g, "\\$&") : label.replace(/[\[\]\\]/g, "\\$&");
+      label = !picture ? label.replace(/[!-/:-@[-`{-~]/g, "\\$&") : label.replace(/[[\]\\]/g, "\\$&");
       if (ref.table && picture) label = label.replaceAll("|", "\\|");
       const dimensions = ref.attributes ? ref.attributes.source.slice(0, -1) + (ref.width && !ref.attributes.width ? ` width=${ref.width}` : "") + (ref.height && !ref.attributes.height ? ` height=${ref.height}` : "") + "}" : ref.image && (ref.width || ref.height) ? `{${[ref.width && `width=${ref.width}`, ref.height && `height=${ref.height}`].filter(Boolean).join(" ")}}` : "";
       const media = ref.image ? /\.(?:mp3|wav|m4a|ogg)$/i.test(target.relative) ? "audio" : /\.(?:mp4|webm)$/i.test(target.relative) ? "video" : "" : "";
@@ -154,5 +154,5 @@ export function bundlePlan(snapshot, date = new Date().toISOString().slice(0, 10
     return { token: note.token, relative: portable(note.relative), content };
   });
   const assets = index.assets.filter(asset => index.referencedPaths.has(asset.relative)).map(asset => ({ source: asset.relative, relative: "assets/" + asset.relative.replaceAll("\\", "/") }));
-  return { notes, assets, index: `---\nokf_version: "0.2"\n---\n\n# Knowledge bundle\n\n${notes.map(note => `* [${note.relative.replace(/[\[\]\\]/g, "\\$&")}](${encode(note.relative)})`).join("\n")}\n`, log: `# Directory Update Log\n\n## ${date}\n* **Creation**: Copied ${notes.length} concepts and ${assets.length} referenced assets.\n` };
+  return { notes, assets, index: `---\nokf_version: "0.2"\n---\n\n# Knowledge bundle\n\n${notes.map(note => `* [${note.relative.replace(/[[\]\\]/g, "\\$&")}](${encode(note.relative)})`).join("\n")}\n`, log: `# Directory Update Log\n\n## ${date}\n* **Creation**: Copied ${notes.length} concepts and ${assets.length} referenced assets.\n` };
 }

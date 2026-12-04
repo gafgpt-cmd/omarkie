@@ -21,7 +21,7 @@ export function markdownBlocks(md, source, environment = {}) {
   return blocks;
 }
 export function plainProposal(md, text) {
-  if (!text?.trim() || text.length > 24_000 || /[\r\n\x00-\x08\x0b-\x1f[<]/.test(text)) return false;
+  if (!text?.trim() || text.length > 24_000 || /[^\P{Cc}\t\x7f-\x9f]|[<[]/u.test(text)) return false;
   const tokens = md.parse(text, {});
   return tokens.length === 3 && tokens[0].type === "paragraph_open" && !tokens[1].children?.some(token => token.type === "link_open");
 }

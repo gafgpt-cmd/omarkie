@@ -151,7 +151,7 @@ export async function evaluateCalc(card, values = {}) {
   try { result = node.evaluate(scope); }
   catch { return { ok: false, error: { key: "The formula cannot run with these inputs.", values: {} } }; }
   if (!math.isUnit(result)) {
-    let shown = "";
+    let shown;
     try { shown = math.format(result); } catch { shown = String(result); }
     return { ok: false, error: { key: "The formula must produce {{unit}}; it produced {{value}}, which has no unit.", values: { unit: card.unit, value: shown } } };
   }
