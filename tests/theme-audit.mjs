@@ -6,8 +6,8 @@ const themeAuditExceptions = [
   { selector: ".glass-note", checks: ["paint"], reason: "Persisted physical sticky-paper colours identify the user's annotation; text contrast and interface font are still audited." },
   { selector: "canvas, img, svg, .glass-sticker, .glass-note-colour, .fold-swatch, .study-swatch, .color-picker__button, .glass-arrow-swatch", checks: ["paint", "font", "contrast"], reason: "Authored artwork, mathematical glyphs and colour swatches are content, not interface panels." },
   { selector: ":disabled, [aria-disabled=true]", checks: ["contrast"], reason: "Inactive controls are exempt from WCAG text contrast, not from theme paint or fonts." },
-  { selector: ".focus-mode .rich-document > [data-cid]:not(.is-active), .focus-mode .source-surface .cm-line:not(.cm-activeLine), [data-glass-layer][style*='opacity']", checks: ["contrast"], reason: "Focus mode and user-dimmed Glass layers deliberately reduce contrast on dimmed surfaces." },
-  { selector: "code, pre, .md-object-source, .math-error, .diagram-error, .md-toc-source, .version-lines, .glass-swap-diff, .board-shell .excalidraw .dropdown-menu-item__text, .utility-dialog:has(.workflow-tabs) textarea", checks: ["font"], reason: "Source syntax, font specimens and serialized export/diff text retain their code, specimen or mathematical typeface." },
+  { selector: ".focus-mode .rich-document > [data-cid]:not(.is-active), .focus-mode .source-surface .cm-line:not(.cm-activeLine)", checks: ["contrast"], reason: "Focus mode deliberately dims only inactive source paragraphs; the active paragraph is still audited." },
+  { selector: "code, pre, .md-object-source, .math-error, .diagram-error, .md-toc-source, .version-lines, .glass-swap-diff, .board-shell .excalidraw .ScrollableList__wrapper.fonts .dropdown-menu-item__text, .utility-dialog:has(.workflow-tabs) textarea", checks: ["font"], reason: "Source syntax, font specimens and serialized export/diff text retain their code, specimen or mathematical typeface." },
 ];
 
 export async function auditThemeSurface(page, { language, theme, surface, onCheck }) {

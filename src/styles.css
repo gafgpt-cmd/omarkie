@@ -927,7 +927,8 @@ svg {
   .print-document .task-list-item {
     list-style: none;
   }
-  .print-document .task-list-item > input {
+  .print-document .task-list-item > input,
+  .print-document .task-list-item > label > input {
     margin-left: -20px;
     margin-right: 6px;
   }
