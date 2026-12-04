@@ -791,9 +791,9 @@ async function offlineFirst(language, fx) {
     // The three watches are live: a request made on purpose now is seen by each (else zero above means nothing).
     await page.evaluate(() => fetch("https://rules-canary.invalid/page").catch(() => {}));
     web.push(...await page.evaluate(() => window.rulesBlocked));
-    await app.evaluate(async ({ net }) => { await net.fetch("https://rules-canary.invalid/main").catch(() => {}); await fetch("https://192.0.2.1:81/node", { signal: AbortSignal.timeout(300) }).catch(() => {}); });
+    await app.evaluate(async ({ net }) => { await net.fetch("https://rules-canary-main.invalid/main").catch(() => {}); await fetch("https://192.0.2.1:81/node", { signal: AbortSignal.timeout(300) }).catch(() => {}); });
     assert.ok(web.some(url => url.includes("rules-canary.invalid")), "the page watch sees a request");
-    assert.ok(trapped.includes("CONNECT rules-canary.invalid:443"), "the proxy sees a request");
+    assert.ok(trapped.includes("CONNECT rules-canary-main.invalid:443"), "the proxy sees a request");
     assert.ok((await app.evaluate(() => globalThis.rulesSockets)).some(address => address.startsWith("192.0.2.1:")), "the socket watch sees a connect");
     assert.deepEqual(errors, [], `${fx.id}: no page error`);
   } finally {
