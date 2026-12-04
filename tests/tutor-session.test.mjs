@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { tutorSessions } from "../electron/tutor-session.mjs";
-import { endpoint, endpointExists, listenBridge } from "../electron/tutor-transport.mjs";
+import { launchManagedAgent } from "../electron/tutor-agents.mjs";
+import { endpoint, endpointExists, listenBridge, requestBridge } from "../electron/tutor-transport.mjs";
 
 const roots = [];
 after(async () => {
@@ -173,4 +174,138 @@ test("lists detected CLI agents, launches and stops managed agent, and stops it 
   await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
   await sessions.detach(win);
   assert.equal(stopped, 3);
+});
+
+test("preserves managed agent presence across replies and failures and clears it on stop or exit", { skip: process.platform === "win32" }, async () => {
+  const { vault, binDir, execPath, store } = await fixture();
+  const lease = randomUUID();
+  const events = [];
+  const waiters = new Set();
+  const win = {
+    id: 1,
+    send(_channel, event) {
+      events.push(event);
+      for (const waiter of [...waiters]) {
+        if (waiter.match(event)) {
+          waiters.delete(waiter);
+          waiter.resolve(event);
+        }
+      }
+    },
+    isDestroyed: () => false,
+  };
+  const waitForEvent = (match, fromIndex = 0, timeoutMs = 5_000) => {
+    const existing = events.slice(fromIndex).find(match);
+    if (existing) return Promise.resolve(existing);
+    return new Promise((resolve, reject) => {
+      const waiter = {
+        match,
+        resolve: event => { clearTimeout(timer); resolve(event); },
+      };
+      const timer = setTimeout(() => { waiters.delete(waiter); reject(new Error("Timed out waiting for event")); }, timeoutMs);
+      waiters.add(waiter);
+    });
+  };
+
+  const claudeBin = path.join(binDir, "claude");
+  await writeFile(claudeBin, `#!/usr/bin/env node
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const prompt = Buffer.concat(chunks).toString("utf8");
+if (prompt.includes("TRIGGER_FAIL")) {
+  process.stderr.write("simulated failure\\n");
+  process.exit(1);
+}
+process.stdout.write("managed answer\\n");
+`);
+  await chmod(claudeBin, 0o755);
+
+  const fakeEnv = { ...process.env, PATH: `${binDir}${path.delimiter}${process.env.PATH || ""}` };
+  const sessions = tutorSessions(store, async () => [], {
+    execPath,
+    listen: listenBridge,
+    launchAgent: options => launchManagedAgent({ ...options, env: fakeEnv }),
+  });
+
+  try {
+    await sessions.request(win, "doc-1", { action: "attach", lease });
+    await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+    const afterLaunch = events.length;
+
+    const first = await sessions.request(win, "doc-1", {
+      action: "submit",
+      lease,
+      verb: "answer",
+      question: "Why?",
+      target: { block: "Contour lines show slope.", quote: "Contour lines show slope.", headings: ["Note"], line: 3 },
+    });
+    const reply = await waitForEvent(e => e.type === "reply" && e.id === first.id);
+    assert.equal(reply.text, "managed answer");
+
+    const second = await sessions.request(win, "doc-1", {
+      action: "submit",
+      lease,
+      verb: "answer",
+      question: "TRIGGER_FAIL",
+      target: { block: "Contour lines show slope.", quote: "Contour lines show slope.", headings: ["Note"], line: 3 },
+    });
+    await waitForEvent(e => e.type === "error" && e.id === second.id);
+
+    const presenceDuringLive = events.slice(afterLaunch).filter(e => e.type === "agent");
+    assert.ok(presenceDuringLive.length > 0);
+    assert.equal(presenceDuringLive.some(e => e.owner === null || e.managedAgent === null), false);
+
+    const beforeStop = events.length;
+    await sessions.request(win, "doc-1", { action: "stop", lease });
+    const disconnected = await waitForEvent(e => e.type === "agent" && e.owner === null && e.managedAgent === null, beforeStop);
+    assert.equal(disconnected.owner, null);
+
+    // External takeover replaces the managed agent and preserves the external owner after onExit.
+    await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+    const beforeTakeover = events.length;
+    const extAbort = new AbortController();
+    const extPoll = requestBridge(vault, { op: "poll", owner: "External agent", wait: true, takeover: true }, 10_000, "bridge", extAbort.signal);
+    extPoll.catch(() => {});
+    const takeover = await waitForEvent(e => e.type === "agent" && e.owner === "External agent", beforeTakeover);
+    assert.equal(takeover.managedAgent, null);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const latestAgentEvent = events.filter(e => e.type === "agent").at(-1);
+    assert.equal(latestAgentEvent.owner, "External agent");
+    assert.equal(latestAgentEvent.managedAgent, null);
+    extAbort.abort();
+  } finally {
+    await sessions.closeAll();
+    await rm(endpoint(vault).directory, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test("emits disconnected presence when a managed agent exits unexpectedly between polls", { skip: process.platform === "win32" }, async () => {
+  const { execPath, store } = await fixture();
+  const lease = randomUUID();
+  const events = [];
+  const win = { id: 1, send(_channel, event) { events.push(event); }, isDestroyed: () => false };
+  let triggerExit;
+  const sessions = tutorSessions(store, async () => [], {
+    execPath,
+    listen: async () => () => {},
+    launchAgent: async ({ onExit }) => {
+      let active = true;
+      triggerExit = () => { active = false; onExit?.(); };
+      return {
+        agent: { id: "claude", label: "Claude Code", command: "claude" },
+        get active() { return active; },
+        async stop() { active = false; },
+      };
+    },
+  });
+
+  await sessions.request(win, "doc-1", { action: "attach", lease });
+  await sessions.request(win, "doc-1", { action: "launch", lease, agent: "claude" });
+  const beforeExit = events.length;
+  triggerExit();
+  const afterExit = events.slice(beforeExit).filter(e => e.type === "agent");
+  assert.equal(afterExit.length, 1);
+  assert.equal(afterExit[0].owner, null);
+  assert.equal(afterExit[0].managedAgent, null);
+  await sessions.closeAll();
 });

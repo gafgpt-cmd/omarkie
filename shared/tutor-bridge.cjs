@@ -125,5 +125,5 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
     if (timedOut) finish(null);
     else { listener = undefined; presence(); }
   }
-  return { bind, unbind, submit, client, stopWait, clear, expire };
+  return { bind, unbind, submit, client, stopWait, clear, expire, presence };
 };

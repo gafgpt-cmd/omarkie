@@ -46,7 +46,10 @@ export function tutorSessions(store, cite, {
     const managed = vault.managed;
     vault.managed = null;
     vault.pendingManaged = null;
-    if (managed) await managed.stop().catch(() => {});
+    if (managed) {
+      await managed.stop().catch(() => {});
+      vault.broker?.presence();
+    }
   }
   async function detach(window, lease) {
     const binding = bindings.get(window);
@@ -64,9 +67,11 @@ export function tutorSessions(store, cite, {
     const broker = tutorBridge(randomUUID, (id, event) => {
       let outbound = event;
       if (event.type === "agent") {
+        const liveManaged = vault.managed?.active ? vault.managed.agent : null;
+        const owner = event.owner ?? liveManaged?.label ?? null;
         const managed = activeManagedAgent(vault);
-        const managedAgent = managed && event.owner === managed.label ? managed : null;
-        outbound = { ...event, managedAgent };
+        const managedAgent = managed && owner === managed.label ? managed : null;
+        outbound = { ...event, owner, managedAgent };
         for (const waiter of [...vault.attachWaiters]) {
           if (event.owner === waiter.owner) {
             vault.attachWaiters.delete(waiter);
@@ -135,12 +140,15 @@ export function tutorSessions(store, cite, {
             agentId: targetAgent.id,
             waitForAttach: owner => waitForAttach(vault, owner),
             onExit: () => {
-              if (handle && vault.managed === handle) vault.managed = null;
+              const cleared = !!(handle && vault.managed === handle);
+              if (cleared) vault.managed = null;
               if (vault.pendingManaged?.id === targetAgent.id) vault.pendingManaged = null;
+              if (cleared) vault.broker?.presence();
             },
           });
-          vault.managed = handle;
           vault.pendingManaged = null;
+          if (handle.active) vault.managed = handle;
+          else vault.broker?.presence();
           if (window.isDestroyed() || !binding.current()) {
             await detach(window, lease);
             throw new Error("Open a saved Markdown note in this vault.");
