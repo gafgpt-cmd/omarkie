@@ -355,6 +355,11 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const finishDraw = useCallback((gesture: Pending) => {
     const points = gesture.points;
     if (!points.length || !latest.current.note) return;
+    let travel = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      travel += Math.hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y);
+    }
+    if (points.length < 2 || travel < 4) return;
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
     const parts = splitStroke(points, liveBoxes(list), list);
     if (!parts.length) { callbacks.current.onNotice?.("Draw over the page so ink can follow a paragraph."); return; }
