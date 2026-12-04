@@ -270,10 +270,10 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
 
   const aspect = [candidate, current].find(row => row?.width && row.height);
   return <div ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} role="dialog" aria-label={t("Change element")}>
-    <div className="glass-swap-head">
+    <header className="glass-swap-head" role="none">
       <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong>
       <button type="button" data-swap-close aria-label={t("Close")} title={t("Close")} onClick={onClose}><X size={14} /></button>
-    </div>
+    </header>
     <label className="glass-swap-complaint">{t("What is wrong?")}
       <textarea data-swap-complaint rows={2} value={complaint} disabled={busy}
         placeholder={t("Say or type the problem; then find a better one.")}
@@ -373,9 +373,9 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
       </article>)}
     </section> : null}
 
-    <div className="glass-swap-foot">
+    <footer className="glass-swap-foot" role="none">
       <label><input type="checkbox" data-swap-never-online checked={options?.neverOnline ?? state?.neverOnline ?? false}
         onChange={event => void neverOnline(event.target.checked)} /> {t("Never search online in this vault")}</label>
-    </div>
+    </footer>
   </div>;
 }

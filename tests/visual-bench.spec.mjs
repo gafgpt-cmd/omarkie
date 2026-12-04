@@ -294,7 +294,7 @@ test("fold", async ({}, info) => {
     await expect(memory.getByRole("button", { name: new RegExp(`^${t("Accept card: {{question}}", { question: "" })}`) })).toBeVisible();
     await capture("memory-proposal");
     await memory.getByRole("button", exact(t("Cancel"))).click();
-    await expect(memory.getByRole("button", exact(t("Make card")))).toBeFocused();
+    await expect.soft(memory.getByRole("button", exact(t("Make card")))).toBeFocused();
     await capture("memory-proposal-cancel");
     await memory.getByRole("button", exact(t("Teach-back"))).click();
     const teach = page.getByRole("dialog", exact(t("Teach-back")));

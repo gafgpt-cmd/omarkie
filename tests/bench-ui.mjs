@@ -517,7 +517,7 @@ export async function estudioServer(language, { partial = false } = {}) {
       const reply = selected === "partial" ? { oneLiner: fact(unit.text.split(". ")[0]), caso: [], vs: [], numeros: [], flujo: [], bloques: [], nunca: [], buzzwords: [], mnemonics: [], gaps: [], cards: [] }
         : selected === "left-only" ? { caso: [{ ...fact(d.typical), entity: d.title }], vs: [], numeros: [], flujo: [],
           bloques: [{ kind: "tx", bullets: [fact(d.first)] }], nunca: [], buzzwords: [], mnemonics: [], gaps: [], cards: [] }
-        : selected === "invalid" ? { caso: "not-an-array" } : { oneLiner: fact(d.lead), caso: [{ ...fact(d.typical), entity: d.title }],
+        : selected === "invalid" ? [] : { oneLiner: fact(d.lead), caso: [{ ...fact(d.typical), entity: d.title }],
         vs: [{ title: d.table, columns: [d.column], rows: [[d.left, d.leftAction], [d.right, d.rightAction]].map(([label, text]) => ({
           label, stars: 0, cells: [{ text, evidence: [...evidenceFor(text), ...evidenceFor(label), ...evidenceFor(d.column), ...evidenceFor(d.table)] }],
         })) }],

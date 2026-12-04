@@ -1067,11 +1067,16 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
 
       await check("G10 the orphan tray stays off the layers rail", async () => {
         await expect(page.locator("[data-glass-orphan]").first()).toBeVisible();
-        const boxes = await page.evaluate(() => {
+        const readBoxes = () => page.evaluate(() => {
           const rect = selector => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
           const scroller = document.querySelector(".document-editor:not([hidden]) .rich-scroller");
           return { orphans: rect(".glass-orphans"), rail: rect(".layers-rail"), pane: scroller.getBoundingClientRect().left };
         });
+        await expect.poll(async () => {
+          const b = await readBoxes();
+          return !!b.orphans && b.orphans.left >= b.pane && (!b.rail || b.orphans.left >= b.rail.right || b.orphans.bottom <= b.rail.top || b.orphans.top >= b.rail.bottom);
+        }).toBe(true);
+        const boxes = await readBoxes();
         await shoot(page, "g10-orphans-light");
         assert.ok(boxes.orphans, "orphan tray missing");
         assert.ok(boxes.orphans.left >= boxes.pane, `orphan tray left ${boxes.orphans.left} < pane ${boxes.pane}`);

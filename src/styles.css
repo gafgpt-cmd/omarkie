@@ -449,6 +449,11 @@ svg {
 .source-mode .cm-activeLine {
   background: var(--code) !important;
 }
+.cm-panels {
+  background: var(--sidebar) !important;
+  color: var(--ink);
+  border-color: var(--border);
+}
 .cm-search {
   font-family: var(--interface-font);
   font-size: 12px;

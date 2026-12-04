@@ -242,12 +242,12 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     });
   }} />;
   const body = <div className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel data-feedback={feedback ?? undefined} role={inline ? "region" : "dialog"} aria-label={t("Review due cards")}>
-    <div className="srs-head">
+    <header className="srs-head" role="none">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>
       <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button>
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
-    </div>
+    </header>
     {quick ? <QuickReview label={t("Quick review")} items={sheet} note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No cards due")} /> : <>
     <label className="srs-budget">{t("Minutes today")}
       <input data-srs-budget type="number" min="1" max="240" step="1" value={minutes} disabled={index > 0 || busy}

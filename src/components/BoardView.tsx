@@ -112,7 +112,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
         if (labelledBy && !document.getElementById(labelledBy)) dlg.removeAttribute("aria-labelledby");
         if (!dlg.getAttribute("aria-label") && !dlg.getAttribute("aria-labelledby")) {
           const heading = dlg.querySelector("h1, h2, h3, .Modal__title")?.textContent?.trim();
-          dlg.setAttribute("aria-label", heading || t("Help"));
+          dlg.setAttribute("aria-label", heading || name);
         }
       }
     };
@@ -120,7 +120,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     const observer = new MutationObserver(patchExcalidrawA11y);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [initial]);
+  }, [initial, name]);
 
   return <div className="board-backdrop" role="dialog" aria-modal="true" aria-label={name}>
     <section className="board-shell">

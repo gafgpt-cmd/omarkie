@@ -3396,11 +3396,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <span>{t("Merged into the page.")}</span>
   </div>}</>;
   const mergeDialog = mergeOpen && <div className="glass-merge-dialog" ref={mergeBox} role="dialog" aria-modal="true" aria-label={t("Merge down preview")} data-glass-merge-dialog>
-    <div className="glass-merge-head">
+    <header role="none">
       <div><strong>{t(mergeOpen.label)}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
       <button type="button" className="glass-merge-close" aria-label={t("Cancel merge")} data-glass-merge-cancel
         onClick={() => { setMergeOpen(undefined); setMergeStale(undefined); }}>×</button>
-    </div>
+    </header>
     <p className="glass-merge-meta">
       {["image", "ink"].includes(mergeOpen.kind) ? `${t(mergeOpen.linkStyle === "wikilink" ? "Vault links use ![[…]]" : "Vault links use ![](…)")} · ${t("Attachment folder")}: ${mergeOpen.attachmentFolder || t("next to the note")} · ` : ""}{t("{{count}}% match", { count: Math.round(mergeOpen.confidence <= 1 ? mergeOpen.confidence * 100 : mergeOpen.confidence) })}
     </p>
@@ -3656,10 +3656,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       <button type="button" data-glass-scrub-now onClick={returnToNow}>{t("Return to now")}</button>
     </div>, document.body)}
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
-      <div className="glass-xray-head">
+      <header role="none">
         <div><strong>{xray.label}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(xray.kind)), line: xray.bundle.element.line })}</span></div>
         <button type="button" className="glass-xray-close" aria-label={t("Close X-ray")} data-glass-xray-close onClick={() => setXray(undefined)}>×</button>
-      </div>
+      </header>
       <p className="glass-xray-meta" data-glass-xray-flags={xray.flags.length}>
         {xray.flags.length ? t("{{n}} identifiers redacted before any model call.", { n: xray.flags.length }) : t("No identifiers found.")}
       </p>
@@ -3670,7 +3670,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     </div>, document.body)}
     {boardPicker && createPortal(<div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setBoardPicker(false); }}>
       <section className="board-picker" ref={boardBox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Boards")}>
-        <div className="board-picker-head"><h2>{t("Boards")}</h2><button type="button" aria-label={t("Close boards")} onClick={() => setBoardPicker(false)}>×</button></div>
+        <header role="none"><h2>{t("Boards")}</h2><button type="button" aria-label={t("Close boards")} onClick={() => setBoardPicker(false)}>×</button></header>
         <ul>{boards.map(board => <li key={board.id}><button type="button" data-board-open={board.id}
           onClick={() => { setBoardPicker(false); setBoardOpen({ id: board.id, name: board.name }); }}>{board.name}</button></li>)}</ul>
         <button type="button" className="board-picker-new" data-board-new onClick={() => void createBoard()}>{t("New board")}</button>

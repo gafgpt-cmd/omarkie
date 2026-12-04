@@ -111,3 +111,7 @@ html.board-open{overflow:hidden}
   color: var(--muted);
   opacity: 1;
 }
+.board-shell .excalidraw .dropdown-menu-item__shortcut {
+  color: var(--muted);
+  opacity: 1;
+}
