@@ -213,7 +213,7 @@ export function CutoutView({ cutout, place, selected, note, sourceImage, onSelec
         left: `-${(cutout.region.x / Math.max(0.1, cutout.region.w)) * 100}%`,
         top: `-${(cutout.region.y / Math.max(0.1, cutout.region.h)) * 100}%`, maxWidth: "none" }
     : undefined;
-  return <div className="glass-cutout" data-magnet={cutout.id} data-cutout data-glass-layer="media" data-selected={selected || undefined}
+  return <div className="glass-cutout" data-magnet={cutout.id} data-cutout data-source-kind={cutout.sourceKind} data-glass-layer="media" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
     tabIndex={0} aria-label={t("Cutout: {{name}}", { name: cutout.name })} title={t("Jump to source on line {{line}}", { line: cutout.source.line })}
     onPointerDown={event => { onSelect(); down.current = { x: event.clientX, y: event.clientY }; }}

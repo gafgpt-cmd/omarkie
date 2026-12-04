@@ -386,7 +386,7 @@ export class PluginRuntime {
         if (await plugin.prepare?.() === context.utils.PLUGIN_LOAD_ABORT) throw new Error(t("此插件不支持当前环境。"));
         if (item.disposed || this.stopped) return;
         const style = plugin.style?.(); if (typeof style === "string") context.utils.insertStyle(definition.id, style); else if (style) throw new Error(t("插件使用了尚未支持的外部样式资源。"));
-        const html = plugin.html?.(); if (html) { const node = document.createElement("div"); node.replaceChildren(DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true })); document.body.append(node); item.cleanup.push(() => node.remove()); }
+        const html = plugin.html?.(); if (html) { const node = document.createElement("div"); const sanitized = DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true }); node.replaceChildren(...(sanitized ? [sanitized] : [])); document.body.append(node); item.cleanup.push(() => node.remove()); }
         context.utils.hotkeyHub.register(plugin.hotkey?.());
         await plugin.init?.();
         if (item.disposed || this.stopped) return;

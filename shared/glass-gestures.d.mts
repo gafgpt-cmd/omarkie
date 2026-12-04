@@ -1,6 +1,6 @@
 export type GesturePoint = readonly [number, number] | { x: number; y: number };
 export type GestureKind = "arrow" | "underline" | "circle" | "none";
-export interface GestureLine { top: number; bottom: number }
+export interface GestureLine { top: number; bottom: number; left?: number; right?: number }
 export interface GestureBox { left: number; top: number; right: number; bottom: number; width: number; height: number }
 export interface GestureResult {
   kind: GestureKind;

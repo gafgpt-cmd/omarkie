@@ -75,6 +75,14 @@ test("a cutout stores a fractional crop, keeps image sources lossless, and refus
     assert.deepEqual(image.magnet.fields.region, region);
     const lasso = lassoOf([[140, 220], [240, 220], [240, 270], [140, 270]], { x: 100, y: 200, width: 400, height: 200 });
     assert.deepEqual(lasso, [[10, 10], [35, 10], [35, 35], [10, 35]]);
+    const dense = Array.from({ length: 240 }, (_, i) => {
+      const a = (i / 240) * Math.PI * 2;
+      return [200 + Math.cos(a) * 80, 250 + Math.sin(a) * 30];
+    });
+    const simplified = lassoOf(dense, { x: 120, y: 220, width: 160, height: 60 });
+    assert.ok(simplified && simplified.length === cutoutDefaults.lassoLimit);
+    assert.equal(cutoutFieldValues({ kind: "cutout", anchor: anchor(), source: source(),
+      sourceKind: "image", region, lasso: simplified, aspect: 2, w: 280, h: 140 }, false).lasso.length, cutoutDefaults.lassoLimit);
     assert.throws(() => cutoutFieldValues({ kind: "cutout", anchor: anchor(), source: source(),
       sourceKind: "region", region, aspect: 2, w: 280, h: 140 }, false), /needs its picture/);
     assert.throws(() => cutoutFieldValues({ kind: "cutout", anchor: anchor(), source: source(),

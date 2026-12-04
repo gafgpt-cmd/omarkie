@@ -1730,19 +1730,31 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [editor, scroller]);
 
   // Scissors: rectangle or freehand lasso. Image sources keep fractions; page regions use a small snapshot.
-  const cutoutAt = useCallback(async (box: { x: number; y: number; width: number; height: number }, lasso: [number, number][]) => {
+  const cutoutAt = useCallback(async (rawBox: { x: number; y: number; width: number; height: number }, rawLasso: [number, number][]) => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer("cutout")) { setNotice("Media layer is locked."); return; }
+    const left = Math.max(0, Math.min(innerWidth, rawBox.x));
+    const top = Math.max(0, Math.min(innerHeight, rawBox.y));
+    const right = Math.max(left, Math.min(innerWidth, rawBox.x + rawBox.width));
+    const bottom = Math.max(top, Math.min(innerHeight, rawBox.y + rawBox.height));
+    const box = { x: left, y: top, width: right - left, height: bottom - top };
     if (box.width < cutoutDefaults.minCropPx || box.height < cutoutDefaults.minCropPx) { setNotice("Cut at least 10 px."); return; }
+    const lasso = rawLasso.length >= 3 ? (lassoOf(rawLasso, box) ?? []) : [];
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const block = nearestAt(point);
     if (!block?.element) { setNotice("Cut over a paragraph or a picture."); return; }
     const elementBox = block.element.getBoundingClientRect();
-    const region = regionOf({ x: elementBox.left, y: elementBox.top, width: elementBox.width, height: elementBox.height }, box);
-    const picture = block.element.tagName === "IMG" ? block.element as HTMLImageElement : block.element.querySelector("img");
+    const candidate = block.element.tagName === "IMG" ? block.element as HTMLImageElement : block.element.querySelector("img");
+    const candidateBox = candidate?.getBoundingClientRect();
+    const picture = candidate && candidateBox && candidateBox.width > 0 && candidateBox.height > 0
+      && box.x + box.width > candidateBox.left && box.x < candidateBox.right
+      && box.y + box.height > candidateBox.top && box.y < candidateBox.bottom
+      ? candidate : null;
+    const sourceBox = picture && candidateBox ? candidateBox : elementBox;
+    const region = regionOf({ x: sourceBox.left, y: sourceBox.top, width: sourceBox.width, height: sourceBox.height }, box);
     const offset = offsetOf(block, { x: box.x + 12, y: box.y + 12 });
     const w = Math.round(Math.min(360, Math.max(cutoutDefaults.minW, box.width)));
-    const aspect = Math.max(0.1, box.width / Math.max(1, box.height));
+    const aspect = Math.min(20, Math.max(0.1, box.width / Math.max(1, box.height)));
     const id = newClipId();
     const draft: Cutout = { id, name: t(picture ? "Cutout" : "Page cutout"), asset: null, display: null,
       sourceKind: picture ? "image" : "region", bytes: 0, aspect, w, h: Math.max(cutoutDefaults.minH, Math.round(w / aspect)),
@@ -1758,7 +1770,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         if (!value) { setCutouts(current => current.filter(item => item.id !== id)); return; }
         const stored = value.magnet && cutoutFromMagnet(value.magnet);
         if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
-        setTool("select");
+        setTool(current => current === "cutout" ? "select" : current);
         return;
       }
       setCapturing(true);
@@ -1782,7 +1794,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const stored = value.magnet && cutoutFromMagnet(value.magnet);
       if (stored) setCutouts(current => current.map(item => item.id === id ? stored : item));
       else setNotice("The cutout was saved without its picture.");
-      setTool("select");
+      setTool(current => current === "cutout" ? "select" : current);
     } catch (error) {
       setCutouts(current => current.filter(item => item.id !== id));
       setNotice(message(error));
@@ -2248,7 +2260,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!points.length) return [];
     let top = Infinity, bottom = -Infinity;
     for (const [, y] of points) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
-    const lines: { top: number; bottom: number }[] = [];
+    const lines: { top: number; bottom: number; left: number; right: number }[] = [];
     for (const block of blocks.current) {
       const element = block.element;
       if (!element) continue;
@@ -2256,7 +2268,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (box.bottom < top - 80 || box.top > bottom + 80) continue;
       const range = document.createRange();
       range.selectNodeContents(element);
-      for (const line of range.getClientRects()) if (line.width > 8 && line.height > 0) lines.push({ top: line.top, bottom: line.bottom });
+      for (const line of range.getClientRects()) if (line.width > 8 && line.height > 0)
+        lines.push({ top: line.top, bottom: line.bottom, left: line.left, right: line.right });
       if (lines.length > 240) break;
     }
     return lines;
@@ -2311,32 +2324,37 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const frame = surface.getBoundingClientRect();
     const x = clientX - frame.left, y = clientY - frame.top;
     let best: { area: number; end: ArrowMark["from"] } | undefined;
-    const inside = (box: { x: number; y: number; width: number; height: number }) =>
-      x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+    let near: { dist: number; area: number; end: ArrowMark["from"] } | undefined;
+    const distanceTo = (px: number, py: number, left: number, top: number, right: number, bottom: number) =>
+      Math.hypot(Math.max(left - px, 0, px - right), Math.max(top - py, 0, py - bottom));
+    const consider = (dist: number, area: number, end: ArrowMark["from"]) => {
+      if (dist === 0) {
+        if (!best || area < best.area) best = { area, end };
+      } else if (dist <= 12 && (!near || dist < near.dist || (dist === near.dist && area < near.area))) {
+        near = { dist, area, end };
+      }
+    };
     for (const [id, mark] of Object.entries(placesRef.current)) {
-      if (mark.status !== "resolved" || !inside(mark)) continue;
-      const area = mark.width * mark.height;
-      if (!best || area < best.area) best = { area, end: { kind: "magnet", magnet: id } };
+      if (mark.status !== "resolved") continue;
+      consider(distanceTo(x, y, mark.x, mark.y, mark.x + mark.width, mark.y + mark.height),
+        mark.width * mark.height, { kind: "magnet", magnet: id });
     }
     for (const block of blocks.current) {
       const node = block.element, id = node?.dataset.cid;
       if (!node || !id) continue;
       const box = node.getBoundingClientRect();
-      const insideBox = clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
-      if (!insideBox) continue;
-      const area = box.width * box.height;
-      if (best && area >= best.area) continue;
-      const anchor = anchorOf(block);
-      best = { area, end: { kind: "element", element: id, anchor } };
+      const dist = distanceTo(clientX, clientY, box.left, box.top, box.right, box.bottom);
+      if (dist > 12) continue;
+      consider(dist, box.width * box.height, { kind: "element", element: id, anchor: anchorOf(block) });
     }
-    return best?.end;
+    return best?.end ?? near?.end;
   }, []);
 
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
   // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
     setChip(null);
-    if (!magicRef.current) return;
+    if (!magicRef.current || stroke.tool !== "pen") return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
     if (points.length < 3) return;
     const result = classifyGesture(points, { lines: lineRects(points) });
@@ -2375,8 +2393,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       return;
     }
     if (result.kind === "arrow") {
+      const tip = result.head?.tip ?? [at.x, at.y];
       const from = arrowEndAt(points[0][0], points[0][1]);
-      const to = arrowEndAt(at.x, at.y);
+      const to = arrowEndAt(tip[0], tip[1]);
       if (!from || !to || arrowEndKey(from) === arrowEndKey(to)) return;
       startChip(() => {
         let arrow: string | undefined;
@@ -3161,7 +3180,20 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-tool="extra-page" aria-pressed={tool === "extra-page"} aria-label={t("Extra page")} title={t("Extra page: a blank sheet beside a paragraph")} onClick={() => pickTool("extra-page")}><FileText size={15} /></button>
     <button type="button" data-glass-tool="cutout" aria-pressed={tool === "cutout"} aria-label={t("Scissors")} title={t("Scissors: cut a rectangle or lasso from the page")} onClick={() => pickTool("cutout")}><Scissors size={15} /></button>
     <button type="button" data-glass-tool="trace" aria-pressed={tool === "trace"} aria-label={t("Tracing sheet")} title={t("Tracing sheets: draw over a picture")}
-      onClick={() => { pickTool("trace"); setMeasureMode(undefined); setTraceColor(inkDefaults(traceTool).color); setTraceSize(inkDefaults(traceTool).size); }}><Pencil size={15} /></button>
+      onClick={() => {
+        pickTool("trace");
+        setMeasureMode(undefined);
+        setTraceColor(inkDefaults(traceTool).color);
+        setTraceSize(inkDefaults(traceTool).size);
+        const target = latest.current.images.find(item => item.id === selected) ?? latest.current.images[0];
+        if (!target) { setNotice("Add an image to the glass first to draw on a tracing sheet."); return; }
+        setSelected(target.id);
+        setSelectedArrow(undefined);
+        if (target.sheets.length === 0) {
+          const id = `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+          patchImage(target.id, { sheets: [{ id, name: "Muscles", opacity: 100, visible: true, locked: false }], activeSheet: id }, true);
+        }
+      }}><Pencil size={15} /></button>
     <button type="button" data-glass-tool="measure" aria-pressed={tool === "measure"} aria-label={t("Ruler and angle")} title={t("Measure: set scale, then line or angle")}
       onClick={() => pickTool("measure")}><Ruler size={15} /></button>
     <button type="button" data-glass-compare aria-haspopup="dialog" aria-expanded={compareOpen} aria-label={t("Compare images")} title={t("Compare two images")}
@@ -3173,7 +3205,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")} title={t("Smart ink: circle words, underline, draw an arrow")}
-      onClick={() => { const next = !magic; setMagic(next); if (!next) setChip(null); setNotice(t(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink.")); }}><Wand2 size={15} /></button>
+      onClick={() => {
+        const next = !magic;
+        setMagic(next);
+        if (!next) setChip(null);
+        else if (tool !== "ink") chooseInk("pen");
+        setNotice(t(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."));
+      }}><Wand2 size={15} /></button>
     <button type="button" data-glass-ask aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
       onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
     {ocrReady && <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")} title={t("Read a drawn stroke with the OCR hook")}
@@ -3250,8 +3288,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <div className="glass-palette-row">
       {inkColors[traceTool].map(colour => <button type="button" key={colour} className="glass-palette-colour" data-trace-colour={colour}
         aria-label={t("Tracing ink {{color}}", { color: t(inkColourNames[colour]) })} title={t(inkColourNames[colour])} aria-pressed={traceColor === colour} style={{ background: colour }} onClick={() => setTraceColor(colour)} />)}
-      {inkWidths.pen.map(width => <button type="button" key={width} data-trace-width={width} aria-label={t("Tracing width {{width}}", { width })}
-        aria-pressed={traceSize === width} onClick={() => setTraceSize(width)}><span className="glass-palette-tip" style={{ height: `${width}px` }} /></button>)}
+      {inkWidths[traceTool].map(width => <button type="button" key={width} data-trace-width={width} aria-label={t("Tracing width {{width}}", { width })}
+        aria-pressed={traceSize === width} onClick={() => setTraceSize(width)}><span className="glass-palette-tip" style={{ height: `${Math.min(width, 14)}px` }} /></button>)}
     </div>
     <p className="glass-palette-hint">{t("Open the picture's sheets, pick Muscles, Nerves or Vessels, then draw. Each sheet flips on its own.")}</p>
   </div> : tool === "measure" ? <div className="glass-palette" role="group" aria-label={t("Ruler and angle")} data-glass-palette="measure">
@@ -3350,7 +3388,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setCalibration(undefined);
     }} />}
   
-{notice && <p className={["voice", "memo", "lecture"].includes(tool) ? "glass-notice glass-notice-high" : "glass-notice"} role="status">{t(notice)}</p>}
+{notice && <p className={tool !== "select" && tool !== "sticky" && tool !== "label" && tool !== "clip" && tool !== "tile" ? "glass-notice glass-notice-high" : "glass-notice"} role="status">{t(notice)}</p>}
   {mergeDone && <div className="glass-merge-done" role="status" data-glass-merge-done>
     <span>{t("Merged into the page.")}</span>
   </div>}</>;
@@ -3393,7 +3431,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {tool === "cutout" && !capturing && <div className={`glass-scissors-overlay ${cutMode}`} aria-label={t("Cut a selection")}
       onPointerDown={event => {
         if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
         const point: [number, number] = [event.clientX, event.clientY];
         const draft = { start: point, end: point, points: [point], model: cutMode };
         cutDraftRef.current = draft;
@@ -3403,8 +3441,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         const current = cutDraftRef.current;
         if (!current) return;
         const point: [number, number] = [event.clientX, event.clientY];
-        const next = { ...current, end: point,
-          points: current.model === "lasso" ? [...current.points, point] : current.points };
+        const last = current.points.at(-1);
+        const points = current.model === "lasso" && (!last || Math.hypot(point[0] - last[0], point[1] - last[1]) >= 4)
+          ? [...current.points, point] : current.points;
+        const next = { ...current, end: point, points };
         cutDraftRef.current = next;
         setCutDrag(next);
       }}
@@ -3412,17 +3452,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         const current = cutDraftRef.current;
         if (!current) return;
         cutDraftRef.current = undefined;
-        const end: [number, number] = current.end;
-        const bounds = current.model === "lasso" && current.points.length >= 3 ? current.points : [current.start, end];
+        const end: [number, number] = [event.clientX, event.clientY];
+        const last = current.points.at(-1);
+        const points = current.model === "lasso" && (!last || Math.hypot(end[0] - last[0], end[1] - last[1]) >= 1)
+          ? [...current.points, end] : current.points;
+        const bounds = current.model === "lasso" && points.length >= 3 ? points : [current.start, end];
         const left = Math.min(...bounds.map(point => point[0])), right = Math.max(...bounds.map(point => point[0]));
         const top = Math.min(...bounds.map(point => point[1])), bottom = Math.max(...bounds.map(point => point[1]));
         const box = { x: left, y: top, width: right - left, height: bottom - top };
-        const lasso = current.model === "lasso" && current.points.length >= 3 && box.width > 0 && box.height > 0
-          ? current.points.map(([x, y]) => [Math.round(((x - box.x) / box.width) * 1000) / 10,
-            Math.round(((y - box.y) / box.height) * 1000) / 10] as [number, number]) : [];
+        const rawLasso = current.model === "lasso" && points.length >= 3 ? points : [];
         setCutDrag(undefined);
-        if (box.width >= cutoutDefaults.minCropPx && box.height >= cutoutDefaults.minCropPx) void cutoutAt(box, lasso);
-        else setNotice("Cut at least 10 px.");
+        void cutoutAt(box, rawLasso);
       }}
       onPointerCancel={() => { cutDraftRef.current = undefined; setCutDrag(undefined); }}>
       {cutDrag && cutDrag.model === "rect"
@@ -3430,7 +3470,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
             top: Math.min(cutDrag.start[1], cutDrag.end[1]), width: Math.abs(cutDrag.end[0] - cutDrag.start[0]),
             height: Math.abs(cutDrag.end[1] - cutDrag.start[1]) }} />
         : cutDrag ? <svg className="glass-scissors-lasso" aria-hidden="true">
-            <polyline points={cutDrag.points.map(([x, y]) => `${x},${y}`).join(" ")} />
+            {cutDrag.points.length >= 3
+              ? <polygon points={cutDrag.points.map(([x, y]) => `${x},${y}`).join(" ")} />
+              : <polyline points={cutDrag.points.map(([x, y]) => `${x},${y}`).join(" ")} />}
           </svg> : null}
     </div>}
     {note && offscreen.length > 0 && <nav className="glass-sr-marks" aria-label={t("Glass magnets off screen")} data-glass-offscreen-list>

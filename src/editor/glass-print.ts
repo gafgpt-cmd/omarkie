@@ -18,7 +18,8 @@ function appendLines(parent: HTMLElement, text: string) {
 }
 
 function appendSafeSvg(parent: HTMLElement, svg: string) {
-  parent.append(DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true }));
+  const sanitized = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true });
+  if (sanitized) parent.append(sanitized);
 }
 
 // Paint glass into the existing print document. Reading order, callouts, SVG ink and stickers,

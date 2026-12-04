@@ -36,10 +36,11 @@ export async function renderMath(container: HTMLElement) {
         try {
           const result = await document.convertPromise(tex, { display: target.dataset.display === "true" });
           if (!target.isConnected || signature(target) !== current) continue;
-          target.replaceChildren(DOMPurify.sanitize(result.outerHTML, {
+          const sanitized = DOMPurify.sanitize(result.outerHTML, {
             USE_PROFILES: { svg: true, svgFilters: true, html: true },
             RETURN_DOM_FRAGMENT: true,
-          }));
+          });
+          target.replaceChildren(...(sanitized ? [sanitized] : []));
           for (const svg of target.querySelectorAll("svg")) {
             svg.setAttribute("role", "img");
             svg.setAttribute("aria-label", tex);
