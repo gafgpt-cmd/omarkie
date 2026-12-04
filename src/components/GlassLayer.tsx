@@ -3166,6 +3166,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     document.documentElement.style.removeProperty("--glass-popover-height");
     document.documentElement.style.removeProperty("--glass-selection-bottom-offset");
   }, []);
+  useLayoutEffect(publishBottomLayout, [tool, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
     [voice.configured, boardEnabled, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
 
