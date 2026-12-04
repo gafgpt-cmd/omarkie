@@ -124,6 +124,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       </form>
       {payloadBusy && <p role="status">{t("Waiting for Payload…")}</p>}
       {localRoute && live?.status && <TutorReceiptStatus status={live.status} />}
+      {proposals.length > 0 && <p>{t("Drafted on the Proposals sheet. The note is unchanged.")}</p>}
       {(error || writeError || localRoute && live?.problem) && <p role="alert" className="form-error">{error || writeError || live?.problem}</p>}
       {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>
         <RenderedHtml as="q" html={renderPayloadInline(reply.anchor.quote)} />
