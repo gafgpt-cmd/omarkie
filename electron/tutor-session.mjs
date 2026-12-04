@@ -30,6 +30,7 @@ export function tutorSessions(store, cite, {
   execPath = process.execPath,
   detectAgents = detectInstalledAgents,
   launchAgent = launchManagedAgent,
+  idleGraceMs = 30_000,
 } = {}) {
   const vaults = new Map(), bindings = new Map();
   let tail = Promise.resolve();
@@ -51,19 +52,35 @@ export function tutorSessions(store, cite, {
       vault.broker?.presence();
     }
   }
+  async function releaseVault(vault) {
+    clearTimeout(vault.idleTimer);
+    vault.idleTimer = undefined;
+    if (vaults.get(vault.root) === vault) vaults.delete(vault.root);
+    await stopManaged(vault);
+    const close = await vault.close;
+    await close?.();
+  }
+  function releaseWhenIdle(vault) {
+    clearTimeout(vault.idleTimer);
+    vault.idleTimer = setTimeout(() => {
+      void serialize(async () => {
+        if (vaults.get(vault.root) !== vault || [...bindings.values()].some(binding => binding.vault === vault)) return;
+        await releaseVault(vault);
+      }).catch(() => {});
+    }, idleGraceMs);
+    vault.idleTimer.unref?.();
+  }
   async function detach(window, lease) {
     const binding = bindings.get(window);
     if (!binding || lease && lease !== binding.lease) return;
     bindings.delete(window);
-    const { root, broker } = binding.vault;
-    if (broker.unbind(window.id)) return;
-    vaults.delete(root);
-    await stopManaged(binding.vault);
-    const close = await binding.vault.close;
-    await close?.();
+    const { vault } = binding;
+    if (vault.broker.unbind(window.id)) return;
+    if (lease && activeManagedAgent(vault)) { releaseWhenIdle(vault); return; }
+    await releaseVault(vault);
   }
   function createVault(root) {
-    const vault = { root, broker: null, close: undefined, managed: null, pendingManaged: null, attachWaiters: new Set() };
+    const vault = { root, broker: null, close: undefined, managed: null, pendingManaged: null, attachWaiters: new Set(), idleTimer: undefined };
     const broker = tutorBridge(randomUUID, (id, event) => {
       let outbound = event;
       if (event.type === "agent") {
@@ -170,6 +187,8 @@ export function tutorSessions(store, cite, {
       if (old && (old.lease !== lease || old.vault.root !== root || old.document !== document)) await detach(window, old.lease);
       if (!current() || window.isDestroyed()) { await detach(window, lease); throw new Error("Open a saved Markdown note in this vault."); }
       const vault = vaults.get(root) ?? createVault(root);
+      clearTimeout(vault.idleTimer);
+      vault.idleTimer = undefined;
       const { broker } = vault;
       bindings.set(window, { lease, vault, document, current });
       const bound = broker.bind(window.id, document);
@@ -196,12 +215,7 @@ export function tutorSessions(store, cite, {
   function closeAll() {
     return serialize(async () => {
       for (const window of [...bindings.keys()]) await detach(window);
-      for (const [root, vault] of [...vaults]) {
-        vaults.delete(root);
-        await stopManaged(vault);
-        const close = await vault.close;
-        await close?.();
-      }
+      for (const vault of [...vaults.values()]) await releaseVault(vault);
     });
   }
   return { request, detach: window => serialize(() => detach(window)), closeAll };

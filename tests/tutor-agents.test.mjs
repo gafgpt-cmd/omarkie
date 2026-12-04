@@ -48,14 +48,14 @@ test("detectInstalledAgents finds executable CLIs on PATH and skips directories 
   await writeExecutable(path.join(dir1, "claude"), "#!/bin/sh\nexit 0\n");
   await writeExecutable(path.join(dir1, "pi"), "#!/bin/sh\nexit 0\n");
   await writeExecutable(path.join(dir2, "codex"), "#!/bin/sh\nexit 0\n");
-  await writeExecutable(path.join(dir2, "agy"), "#!/bin/sh\nexit 0\n");
+  await writeExecutable(path.join(dir2, "omp"), "#!/bin/sh\nexit 0\n");
   await writeExecutable(path.join(dir2, "copilot"), "#!/bin/sh\nexit 0\n");
 
   const found = await detectInstalledAgents({
     env: { PATH: [dir0, dir1, dir1, dir2].join(path.delimiter) },
     platform: "linux",
   });
-  assert.deepEqual(found.map(item => item.id), ["claude", "codex", "agy", "pi", "copilot"]);
+  assert.deepEqual(found.map(item => item.id), ["claude", "codex", "omp", "pi", "copilot"]);
   assert.equal(found.find(item => item.id === "claude").path, path.join(dir1, "claude"));
   assert.equal(found.find(item => item.id === "codex").path, path.join(dir2, "codex"));
 
@@ -66,7 +66,7 @@ test("detectInstalledAgents on win32 offers only .exe/.com executables, never .c
   const dir = await makeTempDir("omarkie-agents-win32-");
   await writeFile(path.join(dir, "claude.cmd"), "@echo off\r\n");
   await writeFile(path.join(dir, "codex.bat"), "@echo off\r\n");
-  await writeFile(path.join(dir, "agy"), "");
+  await writeFile(path.join(dir, "omp"), "");
   await writeFile(path.join(dir, "pi.exe"), "");
   await writeFile(path.join(dir, "gemini.com"), "");
 
@@ -77,6 +77,68 @@ test("detectInstalledAgents on win32 offers only .exe/.com executables, never .c
   assert.deepEqual(found.map(item => item.id), ["pi", "gemini"]);
   assert.equal(found.find(item => item.id === "pi").path, path.join(dir, "pi.exe"));
   assert.equal(found.find(item => item.id === "gemini").path, path.join(dir, "gemini.com"));
+});
+
+test("detectInstalledAgents also searches per-user bin dirs a desktop launcher leaves off PATH", { skip: process.platform === "win32" }, async () => {
+  const dir = await makeTempDir("omarkie-agents-home-");
+  const home = path.join(dir, "home");
+  const prefix = path.join(dir, "npm-prefix");
+  for (const sub of [".local/bin", ".local/share/mise/shims", ".bun/bin", ".cargo/bin"]) await mkdir(path.join(home, sub), { recursive: true });
+  await mkdir(path.join(prefix, "bin"), { recursive: true });
+  await writeExecutable(path.join(home, ".local/bin", "claude"), "#!/bin/sh\nexit 0\n");
+  await writeExecutable(path.join(home, ".local/share/mise/shims", "codex"), "#!/bin/sh\nexit 0\n");
+  await writeExecutable(path.join(home, ".bun/bin", "pi"), "#!/bin/sh\nexit 0\n");
+  await writeExecutable(path.join(home, ".cargo/bin", "omp"), "#!/bin/sh\nexit 0\n");
+  await writeExecutable(path.join(prefix, "bin", "gemini"), "#!/bin/sh\nexit 0\n");
+
+  const found = await detectInstalledAgents({
+    env: { PATH: path.join(dir, "missing"), HOME: home, npm_config_prefix: prefix },
+    platform: "linux",
+  });
+  assert.deepEqual(found.map(item => item.id), ["claude", "codex", "omp", "pi", "gemini"]);
+  assert.equal(found.find(item => item.id === "claude").path, path.join(home, ".local/bin", "claude"));
+  assert.equal(found.find(item => item.id === "gemini").path, path.join(prefix, "bin", "gemini"));
+});
+
+test("launchManagedAgent runs a CLI found only in a per-user bin dir with that dir on its PATH", { skip: process.platform === "win32" }, async () => {
+  const dir = await makeTempDir("omarkie-agents-launcher-");
+  const vault = path.join(dir, "vault");
+  const home = path.join(dir, "home");
+  await mkdir(vault);
+  await mkdir(path.join(home, ".local/bin"), { recursive: true });
+  await mkdir(path.join(home, ".bun/bin"), { recursive: true });
+  await writeExecutable(path.join(home, ".bun/bin", "omarkie-test-runtime"), "#!/bin/sh\ncat >/dev/null\nprintf 'Launcher reply\\n'\n");
+  await writeExecutable(path.join(home, ".local/bin", "claude"), "#!/usr/bin/env omarkie-test-runtime\n");
+  const replies = [];
+  let resolveReply;
+  const replied = new Promise(resolve => { resolveReply = resolve; });
+  const broker = tutorBridge(() => "ask-1", (_win, event) => {
+    if (event.type === "reply" || event.type === "error") { replies.push(event); resolveReply(); }
+  }, target => ({ hash: "h1", line: target.line, headings: target.headings, quote: target.quote }), () => Date.now() + 60_000);
+  broker.bind(1, "map.md");
+  const close = await listenBridge(vault, broker);
+  let agent;
+  try {
+    broker.submit(1, { verb: "answer", question: "Why?", target: { block: "Text.", quote: "Text", headings: [], line: 1 } });
+    agent = await launchManagedAgent({ root: vault, agentId: "claude", env: { PATH: "/usr/bin:/bin", HOME: home }, platform: "linux" });
+    await replied;
+    assert.deepEqual(replies.map(event => [event.type, event.text ?? event.error]), [["reply", "Launcher reply"]]);
+  } finally {
+    await agent?.stop();
+    await close();
+    await rm(endpoint(vault).directory, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test("catalog offers only CLIs launched with a documented tool deny", () => {
+  assert.deepEqual(TUTOR_AGENT_CATALOG.map(agent => agent.id), ["claude", "codex", "omp", "pi", "gemini", "copilot"]);
+  const gemini = buildAgentInvocation("gemini", "Q").args;
+  assert.equal(gemini[gemini.indexOf("--approval-mode") + 1], "plan");
+  const copilot = buildAgentInvocation("copilot", "Q").args;
+  assert.deepEqual(copilot.filter(arg => arg.startsWith("--deny-tool=")).sort(), ["--deny-tool=memory", "--deny-tool=shell", "--deny-tool=url", "--deny-tool=write"]);
+  assert.ok(!copilot.some(arg => /^--(allow|yolo)/.test(arg)));
+  assert.throws(() => buildAgentInvocation("opencode", "Q"), /Unsupported CLI agent/);
+  assert.throws(() => buildAgentInvocation("agy", "Q"), /Unsupported CLI agent/);
 });
 
 test("buildAgentInvocation covers every catalog agent and rejects unsupported ids", () => {

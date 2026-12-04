@@ -17,6 +17,7 @@ const temp = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-live-test
 const home = path.join(temp, "home"), vault = path.join(temp, "vault's space"), other = path.join(temp, "other"), doc = "map.md";
 const file = path.join(vault, doc), after = path.join(temp, "rewrite.txt"), qa = process.env.OMARKIE_QA_DIR;
 const otherFile = path.join(other, "island.md"), otherText = "A beach separates the island from the sea.", otherSource = `# Island\n\n${otherText}\n`;
+const bayFile = path.join(other, "bay.md"), bayText = "A bay is water partly enclosed by land.", baySource = `# Bay\n\n${bayText}\n`;
 const paragraph = "Closely spaced contour lines indicate a steep slope.";
 const neighbor = "A saddle is a low point between two summits.";
 const source = `# Reading a **contour map**\r\n\r\n${paragraph}\r\n\r\n${neighbor}\r\n`;
@@ -38,6 +39,7 @@ await chmod(fakeCodex, 0o755);
 await writeFile(file, source);
 await writeFile(path.join(vault, terrain), `# Terrain\n\n## Slope\n\n${slope}\n`);
 await writeFile(otherFile, otherSource);
+await writeFile(bayFile, baySource);
 const fixtures = { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
   content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\r\n" }] };
 await writeFile(path.join(home, "session.json"), JSON.stringify(fixtures));
@@ -276,6 +278,21 @@ try {
   await button(panel, "Send question").click();
   await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What lies between the island and sea?");
   await expect(panel.getByRole("status")).toHaveText("Agent replied");
+  // Switching to another note in the same vault keeps the chosen agent listening without re-picking.
+  await app.evaluate(({ dialog, Menu, BrowserWindow }, bayFile) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [bayFile] });
+    const window = BrowserWindow.getAllWindows()[0];
+    Menu.getApplicationMenu().getMenuItemById("open").click({}, window, window.webContents);
+  }, bayFile);
+  await rich.getByText(bayText, { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  await button(page.getByRole("group", { name: "Selection actions" }), "Ask Tutor").click();
+  await expect(panel.getByText("Connected: Claude Code", { exact: true })).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await newQuestion.fill("What encloses a bay?");
+  await button(panel, "Send question").click();
+  await expect(panel.getByRole("region", { name: "Tutor answer" })).toContainText("Managed Claude reply: What encloses a bay?");
+  await expect(panel.getByRole("status")).toHaveText("Agent replied");
   await button(panel, "Disconnect agent").click();
   await expect(panel).toContainText("No local agent is connected yet.");
   await expect(button(picker, "Claude Code")).toBeVisible();
@@ -287,6 +304,7 @@ try {
   assert.deepEqual((await run(["poll"], other)).output, { app: "closed", asks: [] });
   assert.deepEqual(await readFile(file), Buffer.from(source));
   assert.deepEqual(await readFile(otherFile), Buffer.from(otherSource));
+  assert.deepEqual(await readFile(bayFile), Buffer.from(baySource));
   assert.equal(await readFile(path.join(vault, terrain), "utf8"), `# Terrain\n\n## Slope\n\n${slope}\n`);
   assert.deepEqual(network, []);
   assert.deepEqual(errors, []);

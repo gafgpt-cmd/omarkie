@@ -176,6 +176,52 @@ test("lists detected CLI agents, launches and stops managed agent, and stops it 
   assert.equal(stopped, 3);
 });
 
+test("keeps the managed agent listening across a note switch and releases it once the vault stays idle", { skip: process.platform === "win32" }, async () => {
+  const { vault, note, execPath, store, win } = await fixture();
+  const second = path.join(vault, "second.md");
+  await writeFile(second, "# Second\n\nA saddle sits between peaks.\n");
+  let stopped = 0, launches = 0, closed = 0;
+  const sessions = tutorSessions(store, async () => [], {
+    execPath,
+    idleGraceMs: 50,
+    listen: async () => async () => { closed++; },
+    detectAgents: async () => [{ id: "claude", label: "Claude Code", command: "claude", path: "/usr/local/bin/claude" }],
+    launchAgent: async () => {
+      launches++;
+      let active = true;
+      return {
+        agent: { id: "claude", label: "Claude Code", command: "claude" },
+        get active() { return active; },
+        async stop() { active = false; stopped++; },
+      };
+    },
+  });
+  const leaseA = randomUUID();
+  await sessions.request(win, "doc-a", { action: "attach", lease: leaseA });
+  await sessions.request(win, "doc-a", { action: "launch", lease: leaseA, agent: "claude" });
+
+  await sessions.request(win, "doc-a", { action: "detach", lease: leaseA });
+  store.path = second;
+  const leaseB = randomUUID();
+  await sessions.request(win, "doc-b", { action: "attach", lease: leaseB });
+  const listed = await sessions.request(win, "doc-b", { action: "agents", lease: leaseB });
+  assert.deepEqual(listed.managedAgent, { id: "claude", label: "Claude Code", command: "claude" });
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.deepEqual([launches, stopped, closed], [1, 0, 0]);
+
+  store.path = note;
+  const leaseC = randomUUID();
+  await sessions.request(win, "doc-a", { action: "attach", lease: leaseC });
+  assert.equal((await sessions.request(win, "doc-a", { action: "agents", lease: leaseC })).managedAgent?.id, "claude");
+  assert.deepEqual([launches, stopped, closed], [1, 0, 0]);
+
+  await sessions.request(win, "doc-a", { action: "detach", lease: leaseC });
+  assert.deepEqual([stopped, closed], [0, 0]);
+  await new Promise(resolve => setTimeout(resolve, 120));
+  assert.deepEqual([stopped, closed], [1, 1]);
+  await sessions.closeAll();
+});
+
 test("preserves managed agent presence across replies and failures and clears it on stop or exit", { skip: process.platform === "win32" }, async () => {
   const { vault, binDir, execPath, store } = await fixture();
   const lease = randomUUID();

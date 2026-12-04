@@ -9,11 +9,9 @@ import { requestBridge } from "./tutor-transport.mjs";
 export const TUTOR_AGENT_CATALOG = Object.freeze([
   Object.freeze({ id: "claude", label: "Claude Code", command: "claude" }),
   Object.freeze({ id: "codex", label: "Codex", command: "codex" }),
-  Object.freeze({ id: "agy", label: "Antigravity", command: "agy" }),
   Object.freeze({ id: "omp", label: "oh-my-pi", command: "omp" }),
   Object.freeze({ id: "pi", label: "Pi", command: "pi" }),
   Object.freeze({ id: "gemini", label: "Gemini CLI", command: "gemini" }),
-  Object.freeze({ id: "opencode", label: "OpenCode", command: "opencode" }),
   Object.freeze({ id: "copilot", label: "GitHub Copilot", command: "copilot" }),
 ]);
 
@@ -57,12 +55,23 @@ export function stripAnsi(text) {
   return result;
 }
 
-function pathDirectories(env, platform) {
+function userBinDirectories(env, platform) {
+  if (platform === "win32") return [];
+  const home = env.HOME;
+  const prefix = env.npm_config_prefix || env.NPM_CONFIG_PREFIX;
+  return [
+    ...(home ? [".local/bin", ".local/share/mise/shims", ".npm-global/bin", ".bun/bin", ".cargo/bin"].map(dir => path.posix.join(home, dir)) : []),
+    ...(prefix ? [path.posix.join(prefix, "bin")] : []),
+    ...(platform === "darwin" ? ["/opt/homebrew/bin", "/usr/local/bin"] : []),
+  ];
+}
+
+export function agentSearchPath(env, platform) {
   const delimiter = platform === "win32" ? ";" : ":";
   const raw = platform === "win32" ? (env.PATH ?? env.Path ?? "") : (env.PATH ?? "");
   const seen = new Set();
   const dirs = [];
-  for (const part of String(raw).split(delimiter)) {
+  for (const part of [...String(raw).split(delimiter), ...userBinDirectories(env, platform)]) {
     const trimmed = part.trim().replace(/^"(.*)"$/, "$1");
     if (!trimmed || seen.has(trimmed)) continue;
     seen.add(trimmed);
@@ -91,7 +100,7 @@ async function resolveOnPath(command, dirs, platform) {
 }
 
 export async function detectInstalledAgents({ env = process.env, platform = process.platform, catalog = TUTOR_AGENT_CATALOG } = {}) {
-  const dirs = pathDirectories(env, platform);
+  const dirs = agentSearchPath(env, platform);
   if (!dirs.length) return [];
   const results = await Promise.all(catalog.map(async entry => {
     const resolved = await resolveOnPath(entry.command, dirs, platform);
@@ -109,18 +118,16 @@ export function buildAgentInvocation(agentId, prompt) {
       return { args: ["-p", "--output-format", "text", "--no-session-persistence", "--tools", ""], stdin: text };
     case "codex":
       return { args: ["exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check", "--color", "never", "-"], stdin: text };
-    case "agy":
-      return { args: ["--print", "--output-format", "text", "--disable-slash-commands", text], stdin: null };
     case "omp":
       return { args: ["--print", "--mode", "text", "--no-session", "--no-tools", text], stdin: null };
     case "pi":
       return { args: ["--print", "--mode", "text", "--no-session", "--no-tools", text], stdin: null };
+    // `gemini --help`: --approval-mode plan = "read-only mode".
     case "gemini":
-      return { args: ["-p", text, "--output-format", "text"], stdin: null };
-    case "opencode":
-      return { args: ["run", text], stdin: null };
+      return { args: ["-p", text, "--output-format", "text", "--approval-mode", "plan"], stdin: null };
+    // `copilot help permissions`: deny rules win over every allow; shell/write/url/memory cover commands, edits, fetches, memory.
     case "copilot":
-      return { args: ["-p", text, "--silent", "--no-ask-user"], stdin: null };
+      return { args: ["-p", text, "--silent", "--no-ask-user", "--deny-tool=shell", "--deny-tool=write", "--deny-tool=url", "--deny-tool=memory"], stdin: null };
     default:
       throw new Error("Unsupported CLI agent.");
   }
@@ -299,6 +306,7 @@ export async function launchManagedAgent({
   const installed = (await detect({ env, platform })).find(item => item.id === agentId);
   if (!installed) throw new Error("That CLI agent is not installed on PATH.");
   const agent = publicAgent(installed);
+  const agentEnv = platform === "win32" ? env : { ...env, PATH: agentSearchPath(env, platform).join(":") };
   const controller = new AbortController();
   let active = true;
 
@@ -354,7 +362,7 @@ export async function launchManagedAgent({
         label: agent.label,
         prompt: buildAskPrompt(ask),
         cwd: root,
-        env,
+        env: agentEnv,
         signal: controller.signal,
         timeoutMs: askTimeoutMs,
       });
