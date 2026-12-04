@@ -152,3 +152,9 @@ test("small closed ovals around a short word classify as circle, not arrow", () 
   assert.equal(circleResult.reason, "closed");
   assert.ok(circleResult.confidence >= gestureDefaults.confident);
 });
+
+test("a wavy pen stroke over a text line stays ink instead of becoming an underline", () => {
+  const line = { top: 100, bottom: 122, left: 80, right: 420 };
+  const wave = Array.from({ length: 12 }, (_, index) => [100 + index * 18, 112 + Math.sin(index / 2) * 5]);
+  assert.equal(classifyGesture(wave, { lines: [line] }).kind, "none");
+});

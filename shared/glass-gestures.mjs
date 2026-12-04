@@ -127,11 +127,13 @@ function underline(lines, points, length, box, options) {
   const dx = points.at(-1)[0] - points[0][0], dy = points.at(-1)[1] - points[0][1];
   const span = Math.hypot(dx, dy);
   if (span < options.length || Math.abs(dx) < Math.abs(dy) * 3 || length > span * 1.45) return undefined;
-  let maxDeviation = 0;
+  let minSide = 0, maxSide = 0;
   for (const [x, y] of points) {
-    const deviation = Math.abs((x - points[0][0]) * dy - (y - points[0][1]) * dx) / span;
-    if (deviation > maxDeviation) maxDeviation = deviation;
+    const side = ((x - points[0][0]) * dy - (y - points[0][1]) * dx) / span;
+    if (side < minSide) minSide = side;
+    if (side > maxSide) maxSide = side;
   }
+  const spread = maxSide - minSide;
   let best;
   for (const line of lines) {
     const top = line.top, bottom = line.bottom;
@@ -142,10 +144,10 @@ function underline(lines, points, length, box, options) {
     const inside = points.filter(([x, y]) => y >= top - 2 && y <= bottom + underReach
       && (!hasX || (x >= line.left - 16 && x <= line.right + 16))).length / points.length;
     const flat = box.height <= Math.max(6, options.flatness * lineHeight)
-      || (maxDeviation <= Math.max(6, options.flatness * lineHeight) && box.height <= Math.max(14, lineHeight * 0.7));
+      || (spread <= Math.max(6, options.flatness * lineHeight) && box.height <= Math.max(14, lineHeight * 0.7));
     if (inside < options.inside || !flat) continue;
-    const score = inside - Math.max(0, (maxDeviation / Math.max(1, lineHeight)) * 0.5);
-    if (!best || score > best.score) best = { score, inside, line, flat, maxDeviation };
+    const score = inside - Math.max(0, (spread / Math.max(1, lineHeight)) * 0.5);
+    if (!best || score > best.score) best = { score, inside, line, flat, spread };
   }
   return best;
 }
@@ -189,7 +191,7 @@ export function classifyGesture(raw, { lines = [] } = {}) {
   // 2. Underline: flat, long enough, mostly inside or right under one text line.
   const band = underline(lines, points, length, box, gestureDefaults.underline);
   if (band) {
-    const heightMetric = Math.min(box.height, band.maxDeviation * 2);
+    const heightMetric = Math.min(box.height, band.spread);
     const confidence = band.inside >= 0.8 && band.line.bottom - band.line.top >= heightMetric * 2 ? 0.9 : 0.68;
     return { kind: "underline", confidence, reason: "line", points, length, chord, box, band };
   }
