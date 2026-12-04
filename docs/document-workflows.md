@@ -190,7 +190,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ### Tutor
 
 - Open **Tutor** from the title bar, or select text and choose **Ask Tutor**.
-- On Electron for Unix, **Local agent** is the default. In Tutor or a Glass comment, **Copy connection instructions** gives an existing agent the exact vault and how to listen before you send. Nothing is launched or installed.
+- On Electron for Unix, **Local agent** is the default. In Tutor or a Glass comment, **Copy connection instructions** gives an existing agent the exact vault and how to listen before you send. Nothing is installed.
+- No agent listening: Tutor lists supported CLI agents found on PATH (Claude Code, Codex, oh-my-pi, Pi, Gemini CLI, GitHub Copilot). Pick one to start it as the listening agent: one headless, tool-restricted run per question in the vault folder. **Disconnect agent** stops it. It stays attached across notes in the same vault.
 - You can still send first. The question waits until an agent claims it. Only the ask context and, for Tutor, cited vault sections go through the local socket. No HTTP listener.
 - Vault citations (Local agent): before an answer, Omarkie searches the open vault with its own lexical index (no embeddings, nothing stored, no network) and hands the agent the top sections as S1-S5. Each `[S1]` in the answer is a button: it opens that note and selects the exact block. An answer that cites none says **No vault section supports this answer.** Quiz, verdicts, edits and Payload answers carry no citations.
 - Switch to **Payload** to use its existing opt-in, approved origin and privacy notice. No automatic fallback.
