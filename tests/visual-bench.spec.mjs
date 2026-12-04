@@ -431,7 +431,9 @@ test("estudio", async ({}, info) => {
     await expect(table).toBeVisible();
     await capture("cached-return");
     assert.deepEqual(server.calls, ["estudio", "estudio", "estudio", "estudio"], "Reopening the real cached sheet stays local");
+    const rounds = [];
     for (const [suffix, nextReply, view] of [[" Updated.", "warning", "payload-check-warning"], [" Checked.", "valid", "updated"]]) {
+      const before = server.calls.length;
       await stop(page, "key", "3");
       await page.locator(".fold-document").focus();
       await page.keyboard.press("Escape");
@@ -452,8 +454,10 @@ test("estudio", async ({}, info) => {
       await expect(study.getByRole("button", exact(t("Cancel")))).toHaveCount(0);
       if (view === "payload-check-warning") await expect(study.getByText(t("Not shown by checks"), { exact: true }).first()).toBeVisible();
       await capture(view);
+      rounds.push(server.calls.length - before);
     }
-    assert.equal(server.calls.length, 6);
+    assert.deepEqual(rounds, [2, 1], "A payload-check warning asks once more by name; a clean update asks once");
+    assert.deepEqual(server.calls, Array(7).fill("estudio"));
     await page.keyboard.press("Control+,");
     const settings = page.getByRole("dialog", exact(t("偏好设置")));
     const agentSlot = settings.locator('[data-fold-slot="estudio"]');
