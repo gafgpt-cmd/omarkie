@@ -123,13 +123,14 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     if (event.button !== 0 || active?.locked) return;
     event.preventDefault();
     event.stopPropagation();
+    const label = labelMode ? labelText.trim() : "";
+    if (labelMode && !label) return;
     const targetSheet = ensureSheet();
     if (!targetSheet) return;
     if (active && !active.visible) sheetPatch(active.id, { visible: true });
     if (labelMode) {
-      if (!labelText.trim()) return;
       onLabel({ kind: "sheet-label", layer: "trace", image: imageId, sheet: targetSheet,
-        x: point(event)[0], y: point(event)[1], text: labelText.trim(), size: 12 });
+        x: point(event)[0], y: point(event)[1], text: label, size: 12 });
       return;
     }
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }

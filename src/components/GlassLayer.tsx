@@ -1730,7 +1730,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [editor, scroller]);
 
   // Scissors: rectangle or freehand lasso. Image sources keep fractions; page regions use a small snapshot.
-  const cutoutAt = useCallback(async (rawBox: { x: number; y: number; width: number; height: number }, lasso: [number, number][]) => {
+  const cutoutAt = useCallback(async (rawBox: { x: number; y: number; width: number; height: number }, rawLasso: [number, number][]) => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
     if (lockedLayer("cutout")) { setNotice("Media layer is locked."); return; }
     const left = Math.max(0, Math.min(innerWidth, rawBox.x));
@@ -1739,6 +1739,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const bottom = Math.max(top, Math.min(innerHeight, rawBox.y + rawBox.height));
     const box = { x: left, y: top, width: right - left, height: bottom - top };
     if (box.width < cutoutDefaults.minCropPx || box.height < cutoutDefaults.minCropPx) { setNotice("Cut at least 10 px."); return; }
+    const lasso = rawLasso.length >= 3 ? (lassoOf(rawLasso, box) ?? []) : [];
     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const block = nearestAt(point);
     if (!block?.element) { setNotice("Cut over a paragraph or a picture."); return; }
@@ -3459,11 +3460,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         const left = Math.min(...bounds.map(point => point[0])), right = Math.max(...bounds.map(point => point[0]));
         const top = Math.min(...bounds.map(point => point[1])), bottom = Math.max(...bounds.map(point => point[1]));
         const box = { x: left, y: top, width: right - left, height: bottom - top };
-        const lasso = current.model === "lasso" && points.length >= 3 && box.width > 0 && box.height > 0
-          ? (lassoOf(points, box) ?? []) : [];
+        const rawLasso = current.model === "lasso" && points.length >= 3 ? points : [];
         setCutDrag(undefined);
-        if (box.width >= cutoutDefaults.minCropPx && box.height >= cutoutDefaults.minCropPx) void cutoutAt(box, lasso);
-        else setNotice("Cut at least 10 px.");
+        void cutoutAt(box, rawLasso);
       }}
       onPointerCancel={() => { cutDraftRef.current = undefined; setCutDrag(undefined); }}>
       {cutDrag && cutDrag.model === "rect"
