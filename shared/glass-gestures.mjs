@@ -87,9 +87,18 @@ export function selfCrossings(points, limit = 96) {
 export function arrowHeadOf(points, options = gestureDefaults.arrow) {
   const n = points.length;
   if (n < 5) return { head: false, left: 0, right: 0, tip: undefined, base: 0 };
-  const tip = points[n - 1];
-  // The approach axis: walk back until at least `head` px behind the tip.
-  let base = tip, index = n - 2;
+  const start = points[0];
+  let tipIndex = n - 1, tipDist = -1;
+  for (let i = Math.floor(n * 0.35); i < n; i++) {
+    const dist = Math.hypot(points[i][0] - start[0], points[i][1] - start[1]);
+    if (dist >= tipDist) { tipDist = dist; tipIndex = i; }
+  }
+  const tip = points[tipIndex];
+  const endToTip = Math.hypot(points[n - 1][0] - tip[0], points[n - 1][1] - tip[1]);
+  const headReach = Math.max(options.head * 1.5, 48);
+  if (endToTip > headReach) return { head: false, left: 0, right: 0, tip, base: 0 };
+  // The approach axis: walk back from the tip until at least `head` px behind it.
+  let base = tip, index = tipIndex - 1;
   const reach = Math.max(12, options.head);
   for (; index >= 0; index--) {
     base = points[index];
@@ -97,31 +106,65 @@ export function arrowHeadOf(points, options = gestureDefaults.arrow) {
   }
   if (index < 0) return { head: false, left: 0, right: 0, tip, base: 0 };
   const ax = tip[0] - base[0], ay = tip[1] - base[1], axis = Math.hypot(ax, ay) || 1;
-  let left = 0, right = 0;
+  let left = 0, right = 0, maxLeft = 0, maxRight = 0, seenTip = false, backTurns = 0;
   for (let i = Math.max(0, index); i < n; i++) {
     const [x, y] = points[i];
+    if (Math.hypot(x - tip[0], y - tip[1]) <= 6) seenTip = true;
     const along = ((x - base[0]) * ax + (y - base[1]) * ay) / axis;
-    if (along < 0 || along > axis + 2) continue;
+    if (along < -4 || along > axis + 4) continue;
+    if (Math.hypot(x - tip[0], y - tip[1]) > headReach) continue;
+    if (seenTip && along <= axis - 4) backTurns += 1;
     const side = ((x - base[0]) * ay - (y - base[1]) * ax) / axis;
-    if (side >= 2.5) left += 1;
-    else if (side <= -2.5) right += 1;
+    if (side >= 2.5) { left += 1; if (side > maxLeft) maxLeft = side; }
+    else if (side <= -2.5) { right += 1; if (-side > maxRight) maxRight = -side; }
   }
-  return { head: left >= 2 && right >= 2, left, right, tip, base: index };
+  const bothSides = (left >= 2 && right >= 2) || (left >= 1 && right >= 1 && maxLeft >= 5 && maxRight >= 5);
+  return { head: bothSides && backTurns >= 1, left, right, tip, base: index };
 }
 
 function underline(lines, points, length, box, options) {
-  if (length < options.length || !lines.length) return undefined;
+  if (length < options.length || !lines.length || box.width < options.length) return undefined;
+  const dx = points.at(-1)[0] - points[0][0], dy = points.at(-1)[1] - points[0][1];
+  const span = Math.hypot(dx, dy);
+  if (span < options.length || Math.abs(dx) < Math.abs(dy) * 3 || length > span * 1.45) return undefined;
+  let maxDeviation = 0;
+  for (const [x, y] of points) {
+    const deviation = Math.abs((x - points[0][0]) * dy - (y - points[0][1]) * dx) / span;
+    if (deviation > maxDeviation) maxDeviation = deviation;
+  }
   let best;
   for (const line of lines) {
     const top = line.top, bottom = line.bottom;
     if (!finite(top) || !finite(bottom) || bottom <= top) continue;
-    const inside = points.filter(([, y]) => y >= top - 2 && y <= bottom + 2).length / points.length;
-    const flat = box.height <= Math.max(6, options.flatness * (bottom - top));
+    const lineHeight = bottom - top;
+    const underReach = Math.max(8, lineHeight * 0.45);
+    const hasX = finite(line.left) && finite(line.right) && line.right > line.left;
+    const inside = points.filter(([x, y]) => y >= top - 2 && y <= bottom + underReach
+      && (!hasX || (x >= line.left - 16 && x <= line.right + 16))).length / points.length;
+    const flat = box.height <= Math.max(6, options.flatness * lineHeight)
+      || (maxDeviation <= Math.max(6, options.flatness * lineHeight) && box.height <= Math.max(14, lineHeight * 0.7));
     if (inside < options.inside || !flat) continue;
-    const score = inside - Math.max(0, (box.height / Math.max(1, bottom - top)) * 0.5);
-    if (!best || score > best.score) best = { score, inside, line, flat };
+    const score = inside - Math.max(0, (maxDeviation / Math.max(1, lineHeight)) * 0.5);
+    if (!best || score > best.score) best = { score, inside, line, flat, maxDeviation };
   }
   return best;
+}
+
+// Minimum gap between start and end of a loop, tolerating slight human overshoot past the start.
+function loopClosure(points, length) {
+  let best = chordOf(points), start = 0, end = points.length - 1;
+  const cum = [0];
+  for (let i = 1; i < points.length; i++)
+    cum.push(cum[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
+  const startCap = length * 0.22, endFloor = length * 0.72, minLoop = length * 0.72;
+  for (let i = 0; i < points.length && cum[i] <= startCap; i++) {
+    for (let j = points.length - 1; j > i && cum[j] >= endFloor; j--) {
+      if (cum[j] - cum[i] < minLoop) break;
+      const dist = Math.hypot(points[j][0] - points[i][0], points[j][1] - points[i][1]);
+      if (dist < best) { best = dist; start = i; end = j; }
+    }
+  }
+  return { dist: best, start, end };
 }
 
 export function classifyGesture(raw, { lines = [] } = {}) {
@@ -134,32 +177,36 @@ export function classifyGesture(raw, { lines = [] } = {}) {
 
   // 1. Arrow: a tip with two back-segments, a real chord, and no lasso in the shaft.
   // The head's own back-and-forth may cross the shaft; only crossings behind it are a scribble.
-  if (chord >= gestureDefaults.arrow.chord && length >= gestureDefaults.arrow.length) {
+  if (length >= gestureDefaults.arrow.length) {
     const head = arrowHeadOf(points);
-    if (head.head && selfCrossings(points.slice(0, head.base + 1)) === 0) {
+    const reach = head.tip ? Math.hypot(head.tip[0] - points[0][0], head.tip[1] - points[0][1]) : chord;
+    if (head.head && Math.max(chord, reach) >= gestureDefaults.arrow.chord && selfCrossings(points.slice(0, head.base + 1)) === 0) {
       const straight = box.height < 8 || box.width < 8 || box.width / Math.max(1, box.height) >= 0.2;
       return { kind: "arrow", confidence: straight ? 0.88 : 0.82, reason: "head", points, length, chord, box, head };
     }
   }
 
-  // 2. Underline: flat, long enough, mostly inside one text line.
+  // 2. Underline: flat, long enough, mostly inside or right under one text line.
   const band = underline(lines, points, length, box, gestureDefaults.underline);
   if (band) {
-    const confidence = band.inside >= 0.8 && band.line.bottom - band.line.top >= box.height * 2 ? 0.9 : 0.68;
+    const heightMetric = Math.min(box.height, band.maxDeviation * 2);
+    const confidence = band.inside >= 0.8 && band.line.bottom - band.line.top >= heightMetric * 2 ? 0.9 : 0.68;
     return { kind: "underline", confidence, reason: "line", points, length, chord, box, band };
   }
 
-  // 3. Circle: closed, non-trivial area, no self-crossing. Anything else stays ink.
+  // 3. Circle: closed (including slight overshoot), non-trivial area, no self-crossing. Anything else stays ink.
   const slack = Math.max(gestureDefaults.circle.slack, gestureDefaults.circle.factor * length);
   const tight = Math.max(4, gestureDefaults.circle.tight * length);
-  const area = polygonArea(points), crossings = selfCrossings(points);
+  const loop = loopClosure(points, length);
+  const loopPoints = loop.end - loop.start >= 3 ? points.slice(loop.start, loop.end + 1) : points;
+  const area = polygonArea(loopPoints), crossings = selfCrossings(loopPoints);
   const size = Math.min(box.width, box.height);
   if (area >= gestureDefaults.circle.area && size >= gestureDefaults.circle.size && crossings <= 1) {
-    if (chord <= tight) return { kind: "circle", confidence: 0.92, reason: "closed", points, length, chord, box, area, crossings };
-    if (chord <= slack) return { kind: "circle", confidence: 0.7, reason: "loose", points, length, chord, box, area, crossings };
+    if (loop.dist <= tight) return { kind: "circle", confidence: 0.92, reason: "closed", points, length, chord, box, area, crossings };
+    if (loop.dist <= slack) return { kind: "circle", confidence: 0.7, reason: "loose", points, length, chord, box, area, crossings };
   }
   if (crossings > 1) return none("lasso");
-  if (chord > slack) return none("open");
+  if (loop.dist > slack) return none("open");
   return none("small");
 }
 

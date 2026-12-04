@@ -231,8 +231,16 @@ export function regionOf(box, rect) {
 }
 
 export function lassoOf(points, rect) {
-  if (!rect.width || !rect.height) return null;
-  const lasso = points.map(([x, y]) => [
+  if (!Array.isArray(points) || points.length < 3 || !rect.width || !rect.height) return null;
+  let sampled = points;
+  if (points.length > cutoutDefaults.lassoLimit) {
+    const limit = cutoutDefaults.lassoLimit;
+    sampled = [points[0]];
+    const step = (points.length - 1) / (limit - 1);
+    for (let i = 1; i < limit - 1; i++) sampled.push(points[Math.round(i * step)]);
+    sampled.push(points[points.length - 1]);
+  }
+  const lasso = sampled.map(([x, y]) => [
     Math.round(Math.max(0, Math.min(100, ((x - rect.x) / rect.width) * 100)) * 100) / 100,
     Math.round(Math.max(0, Math.min(100, ((y - rect.y) / rect.height) * 100)) * 100) / 100,
   ]);

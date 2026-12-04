@@ -93,3 +93,47 @@ test("a scribble is neither underline nor circle", () => {
   const result = classifyGesture(scribble, { lines: [{ top: 190, bottom: 210 }] });
   assert.equal(result.kind, "none");
 });
+
+test("an underline drawn just below the text baseline or slightly slanted becomes a highlight", () => {
+  const line = { top: 100, bottom: 122, left: 80, right: 420 };
+  const below = Array.from({ length: 16 }, (_, i) => [90 + i * 16, 126 + Math.sin(i * 0.4) * 2]);
+  const belowResult = classifyGesture(below, { lines: [line] });
+  assert.equal(belowResult.kind, "underline");
+  assert.ok(belowResult.confidence >= gestureDefaults.confident);
+
+  const slanted = Array.from({ length: 16 }, (_, i) => [90 + i * 16, 114 + (i / 15) * 10]);
+  const slantedResult = classifyGesture(slanted, { lines: [line] });
+  assert.equal(slantedResult.kind, "underline");
+  assert.ok(slantedResult.confidence >= gestureDefaults.confident);
+
+  const sideMargin = Array.from({ length: 12 }, (_, i) => [500 + i * 14, 114]);
+  assert.equal(classifyGesture(sideMargin, { lines: [line] }).kind, "none");
+});
+
+test("a circle with natural start-end overshoot is still a confident circle", () => {
+  const overshot = Array.from({ length: 37 }, (_, i) => {
+    const angle = (i / 32) * Math.PI * 2;
+    return [200 + Math.cos(angle) * 75, 200 + Math.sin(angle) * 22];
+  });
+  const result = classifyGesture(overshot);
+  assert.equal(result.kind, "circle");
+  assert.equal(result.reason, "closed");
+  assert.ok(result.confidence >= gestureDefaults.confident);
+});
+
+test("a natural single-stroke arrow ending on the second barb is recognized with its apex tip", () => {
+  const shaft = Array.from({ length: 12 }, (_, i) => [100 + i * 12, 200 - i * 8]);
+  const tip = shaft.at(-1);
+  const barbLeft = [tip[0] - 18, tip[1] - 4];
+  const barbRight = [tip[0] - 6, tip[1] + 18];
+  const natural = [
+    ...shaft,
+    [tip[0] - 9, tip[1] - 2], barbLeft,
+    [tip[0] - 9, tip[1] - 2], tip,
+    [tip[0] - 3, tip[1] + 9], barbRight,
+  ];
+  const result = classifyGesture(natural);
+  assert.equal(result.kind, "arrow");
+  assert.ok(result.confidence >= gestureDefaults.confident);
+  assert.deepEqual(result.head?.tip, tip);
+});

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Lock, LockOpen, Plus, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Pencil } from "lucide-react";
 import { inkPath, pressureOf } from "../../shared/ink-core.mjs";
 import {
-  measureLabel, snapAnglePoint, snapLinePoint,
+  measureLabel, snapAnglePoint, snapLinePoint, visualDefaults,
   type ImageScale, type MeasureKind, type Point2, type TraceTool,
 } from "../../shared/glass-visual.mjs";
 import type { ImageSheet } from "../../shared/glass-images.mjs";
@@ -56,7 +56,8 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
   const startRef = useRef<Point2 | null>(null);
   const [clicks, setClicks] = useState<Point2[]>([]);
   const clicksRef = useRef<Point2[]>([]);
-  const drawing = useRef<number>(0);
+  const drawing = useRef<number | null>(null);
+  const pendingSheet = useRef<string | null>(null);
   const [opacities, setOpacities] = useState<Record<string, number>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   const active = sheets.find(sheet => sheet.id === activeSheet) ?? sheets[0];
@@ -65,7 +66,8 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
 
   useEffect(() => {
     // A new picture or a deleted sheet must not keep a stale local draft.
-    setDraft([]); draftRef.current = [];
+    if (current) pendingSheet.current = null;
+    if (drawing.current === null) { setDraft([]); draftRef.current = []; }
     setDrag(null); setStart(null); startRef.current = null;
     setClicks([]); clicksRef.current = [];
   }, [imageId, current]);
@@ -108,18 +110,29 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     if (next) onActiveSheet(next.id);
   };
 
+  const ensureSheet = (): string | null => {
+    if (current) return current;
+    if (pendingSheet.current) return pendingSheet.current;
+    const id = sheetId();
+    pendingSheet.current = id;
+    onPatch({ sheets: [{ id, name: "Muscles", opacity: 100, visible: true, locked: false }], activeSheet: id }, true);
+    return id;
+  };
+
   const beginTrace = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !current) return;
+    if (event.button !== 0 || active?.locked) return;
     event.preventDefault();
     event.stopPropagation();
-    if (active?.locked) return;
+    const targetSheet = ensureSheet();
+    if (!targetSheet) return;
+    if (active && !active.visible) sheetPatch(active.id, { visible: true });
     if (labelMode) {
       if (!labelText.trim()) return;
-      onLabel({ kind: "sheet-label", layer: "trace", image: imageId, sheet: current,
+      onLabel({ kind: "sheet-label", layer: "trace", image: imageId, sheet: targetSheet,
         x: point(event)[0], y: point(event)[1], text: labelText.trim(), size: 12 });
       return;
     }
-    event.currentTarget.setPointerCapture(event.pointerId);
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = event.pointerId;
     const at = point(event);
     draftRef.current = [[at[0], at[1], pressureOf(event.pointerType || "mouse", event.pressure)]];
@@ -136,10 +149,24 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
 
   const endTrace = (event: React.PointerEvent<HTMLDivElement>) => {
     if (drawing.current !== event.pointerId) return;
-    drawing.current = 0;
-    if (draftRef.current.length >= 2 && current) {
-      onTrace({ kind: "trace", layer: "trace", image: imageId, sheet: current, tool: traceTool,
-        color: traceColor, size: traceSize, refWidth: frame[0], points: draftRef.current });
+    drawing.current = null;
+    const at = point(event), last = draftRef.current.at(-1);
+    if (last && draftRef.current.length === 1 && Math.hypot(at[0] - last[0], at[1] - last[1]) > 0) {
+      draftRef.current = [...draftRef.current, [at[0], at[1], pressureOf(event.pointerType || "mouse", event.pressure)]];
+    }
+    const targetSheet = current ?? pendingSheet.current;
+    if (draftRef.current.length >= 2 && targetSheet) {
+      let points = draftRef.current;
+      if (points.length > visualDefaults.maxTracePoints) {
+        const limit = visualDefaults.maxTracePoints;
+        const sampled: [number, number, number][] = [points[0]];
+        const step = (points.length - 1) / (limit - 1);
+        for (let i = 1; i < limit - 1; i++) sampled.push(points[Math.round(i * step)]);
+        sampled.push(points[points.length - 1]);
+        points = sampled;
+      }
+      onTrace({ kind: "trace", layer: "trace", image: imageId, sheet: targetSheet, tool: traceTool,
+        color: traceColor, size: traceSize, refWidth: frame[0], points });
     }
     draftRef.current = [];
     setDraft([]);
@@ -192,7 +219,7 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
   const surfaceFor = measuring === "angle"
     ? { onPointerDown: clickAngle }
     : { onPointerDown: beginLine, onPointerMove: moveLine, onPointerUp: endLine, onPointerCancel: endLine };
-  const tracingSurface = tracing && current && !active?.locked;
+  const tracingSurface = tracing && !active?.locked;
 
   return <>
     {(traces.length > 0 || labels.length > 0) && <svg className="glass-trace" data-glass-trace={traces.length}
@@ -277,13 +304,13 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
             onClick={() => removeSheet(sheet.id)}><Trash2 size={12} /></button>
           <button type="button" data-sheet-draw aria-label={`Draw on ${sheet.name}`} title="Draw on this sheet"
             aria-pressed={tracing && sheet.id === current}
-            onClick={() => { onActiveSheet(sheet.id); onDraw(); onSheetsOpen?.(false); }}><Pencil size={12} /></button>
+            onClick={() => { if (!sheet.visible) sheetPatch(sheet.id, { visible: true }); onActiveSheet(sheet.id); onDraw(); onSheetsOpen?.(false); }}><Pencil size={12} /></button>
         </li>)}</ul>}
       <p className="glass-sheets-hint">Alt+↑/↓ flips sheets while the picture is focused. Sheets move and resize with the picture.</p>
     </div>}
     {tracingSurface && <div ref={surface} className="glass-trace-surface" data-trace-surface data-trace-tool={labelMode ? "label" : traceTool}
       onPointerDown={beginTrace} onPointerMove={moveTrace} onPointerUp={endTrace} onPointerCancel={endTrace}
-      onPointerLeave={() => { if (!drawing.current) { draftRef.current = []; setDraft([]); } }} />}
+      onPointerLeave={() => { if (drawing.current === null) { draftRef.current = []; setDraft([]); } }} />}
     {measuring && <div ref={surface} className="glass-measure-surface" data-measure-surface={measuring}
       onPointerDown={surfaceFor.onPointerDown} onPointerMove={surfaceFor.onPointerMove}
       onPointerUp={surfaceFor.onPointerUp} onPointerCancel={surfaceFor.onPointerCancel} />}
@@ -296,7 +323,9 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
     </svg>}
     {tracing && draft.length > 0 && <svg className="glass-trace-live" viewBox={`0 0 ${frame[0]} ${frame[1]}`}
       preserveAspectRatio="none" aria-hidden="true">
-      <path d={inkPath(draft.map(([x, y, pressure]) => [x * frame[0], y * frame[1], pressure]), { tool: traceTool, size: traceSize })} />
+      <path d={inkPath(draft.map(([x, y, pressure]) => [x * frame[0], y * frame[1], pressure]), { tool: traceTool, size: traceSize })}
+        fill={traceColor} fillOpacity={traceTool === "highlighter" ? 0.42 : 1}
+        style={{ mixBlendMode: traceTool === "highlighter" ? "multiply" : "normal" }} />
     </svg>}
   </>;
 }

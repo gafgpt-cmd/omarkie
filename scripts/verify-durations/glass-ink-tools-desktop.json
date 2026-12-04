@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-ink-tools-desktop.mjs",
+  "seconds": 20
+}
