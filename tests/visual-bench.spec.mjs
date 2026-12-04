@@ -8,6 +8,11 @@ import { appReady } from "./app-readiness.mjs";
 
 const exact = name => ({ name, exact: true });
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
+// Under 821 px the rail is a closed drawer and Review sits in the Layers chips, collapsed until a person opens them.
+const layers = async (page, expanded) => {
+  const toggle = page.locator(".study-chips-toggle");
+  if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
+};
 
 test("shell", async ({}, info) => {
   const { page, t, capture, close } = await launchBench(info, "shell");
@@ -418,7 +423,8 @@ test("estudio", async ({}, info) => {
     await study.getByRole("button", exact(t("Accept all {{count}}", { count: 2 }))).click();
     await expect(page.locator("[data-srs-open]").first()).toHaveAttribute("data-srs-total", "3");
     await capture("accepted-cards");
-    await page.locator("[data-srs-open]").first().click();
+    await layers(page, true);
+    await page.locator("[data-srs-open]:visible").click();
     const srs = page.locator("[data-srs-panel]");
     await expect(srs.locator("[data-srs-front]")).toBeVisible();
     await capture("srs-question");
@@ -426,6 +432,7 @@ test("estudio", async ({}, info) => {
     await expect(srs.locator("[data-srs-back]")).toBeVisible();
     await capture("srs-answer");
     await escape(page, "[data-srs-panel]");
+    await layers(page, false);
     await stop(page, "key", "3");
     await stop(page, "estudio", "6");
     await expect(table).toBeVisible();
@@ -539,7 +546,8 @@ test("study", async ({}, info) => {
     await expect(page.getByRole("dialog", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
     await page.keyboard.press("Escape");
-    await page.locator("[data-srs-open]").first().click();
+    await layers(page, true);
+    await page.locator("[data-srs-open]:visible").click();
     const srs = page.locator("[data-srs-panel]");
     await expect(srs.locator("[data-srs-front]")).toBeVisible();
     await capture("srs-question");
@@ -552,6 +560,7 @@ test("study", async ({}, info) => {
     await capture("leech-rescue");
     await escape(page, "[data-leech-rescue]");
     await escape(page, "[data-srs-panel]");
+    await layers(page, false);
     await sidebar(page);
     await page.getByRole("button", exact(t("Study cards"))).click();
     const cards = page.getByRole("complementary", exact(t("Study cards")));
