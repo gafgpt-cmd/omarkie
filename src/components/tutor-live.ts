@@ -10,6 +10,7 @@ export interface LiveTutor {
   send(draft: TutorDraft, question: string, surface?: "curtain" | "bubble", quiet?: boolean): Promise<TutorReply | undefined>;
   owner: string | null;
   connectionVault: string | null | undefined;
+  connectionCli?: string;
   status?: TutorReceipt;
   reply?: TutorReply;
   problem: string;
@@ -22,9 +23,10 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
   const [status, setStatus] = useState<TutorReceipt>(), [owner, setOwner] = useState<string | null>(null);
   const [reply, setReply] = useState<TutorReply>(), [problem, setProblem] = useState("");
   const [connectionVault, setConnectionVault] = useState<string | null>();
+  const [connectionCli, setConnectionCli] = useState<string>();
   const nextStateKey = `${id}:${supported}`;
   if (stateKey !== nextStateKey) {
-    setStateKey(nextStateKey); setConnectionVault(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
+    setStateKey(nextStateKey); setConnectionVault(undefined); setConnectionCli(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
   }
   const onRefresh = useEffectEvent(refresh), onReply = useEffectEvent(receive);
   useEffect(() => {
@@ -61,9 +63,12 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
       })();
     });
     void bridge(id, { action: "attach", lease: active }).then(response => {
-      if (lease.current === active) setConnectionVault(response?.vault ?? null);
+      if (lease.current === active) {
+        setConnectionVault(response?.vault ?? null);
+        setConnectionCli(response?.cli);
+      }
     }).catch(error => {
-      if (lease.current === active) { setConnectionVault(null); setProblem(t(error.message)); }
+      if (lease.current === active) { setConnectionVault(null); setConnectionCli(undefined); setProblem(t(error.message)); }
     });
     return () => {
       lease.current = undefined;
@@ -88,10 +93,11 @@ export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, 
         ...(draft.context ? { context: draft.context } : {}), ...(surface === "bubble" ? { origin: "bubble" as const } : {}) });
       ask.id = response?.id;
       if (lease.current === active && response?.vault) setConnectionVault(response.vault);
+      if (lease.current === active && response?.cli) setConnectionCli(response.cli);
     } catch (error) {
       if (lease.current === active) { ask.settle(undefined); pending.current = undefined; setStatus(undefined); setProblem(t((error as Error).message)); }
     }
     return promise;
   }
-  return supported ? { send, owner, connectionVault, status, reply, problem } : undefined;
+  return supported ? { send, owner, connectionVault, connectionCli, status, reply, problem } : undefined;
 }

@@ -134,7 +134,7 @@ export interface TutorSource { id: string; doc: string; line: number; headings: 
 export interface StudySearchMatch { document: string; line: number | null; kind: string; text: string }
 export interface Host {
   readingStore?: ReadingStore;
-  tutorBridge?(id: string, request: TutorBridgeRequest): Promise<{ id?: string; vault?: string } | undefined>;
+  tutorBridge?(id: string, request: TutorBridgeRequest): Promise<{ id?: string; vault?: string; cli?: string } | undefined>;
   onTutor?(callback: (event: TutorEvent) => void): () => void;
   learningSearch?(id: string, query: string): Promise<StudySearchMatch[]>;
   vaultSnapshot(chaptersOnly?: boolean): Promise<VaultSnapshot>;

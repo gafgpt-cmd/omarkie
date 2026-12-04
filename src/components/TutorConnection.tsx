@@ -5,11 +5,11 @@ import type { TutorReceipt } from "../types";
 import type { LiveTutor } from "./tutor-live";
 
 export function TutorConnection({ live }: { live: LiveTutor }) {
-  const { connectionVault: vault, owner } = live;
+  const { connectionVault: vault, connectionCli, owner } = live;
   const [feedback, setFeedback] = useState("");
   async function copy() {
     if (!vault) return;
-    const argv = JSON.stringify(["omarkie-axi", "poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
+    const argv = JSON.stringify([connectionCli || "omarkie-axi", "poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
     try {
       await host.writeClipboard([
         "Listen for Omarkie Tutor and Glass questions in this vault until I ask you to disconnect or Learning mode closes. Run this argv array as separate arguments, not as shell text:",
