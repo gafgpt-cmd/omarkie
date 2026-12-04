@@ -48,7 +48,7 @@
       "id": "glass-storage",
       "path": "docs/glass-storage.md",
       "origin": "repository/docs/glass-storage.md",
-      "sha256": "d17ba4e13be5fd540670cfb386ced030601d93fe4517ec21d79c7416d44410c6"
+      "sha256": "d7faa2b6feb4048fdd70db639591d8edf602c68d204bfd35f14056d910295e3e"
     },
     {
       "id": "glass-study",
@@ -24860,7 +24860,7 @@
       "gaps": []
     },
     {
-      "id": "glass-storage-ecd546c5bd78df5a",
+      "id": "glass-storage-e3dfe49c842ff1e0",
       "source": "glass-storage",
       "section": "Glass storage / Sticky notes",
       "lines": [
@@ -24868,8 +24868,8 @@
         53
       ],
       "kind": "prose",
-      "text": "- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`.",
-      "sourceText": "- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`.",
+      "text": "- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`. After one sticky lands, the tool returns to Select.",
+      "sourceText": "- In Learning mode, press `G` to show Glass. Select the sticky-note tool, then click a paragraph, or press `N`. After one sticky lands, the tool returns to Select.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -24881,7 +24881,7 @@
         }
       ],
       "gaps": [
-        "GAP-glass-storage-ecd546c5bd78df5a"
+        "GAP-glass-storage-e3dfe49c842ff1e0"
       ]
     },
     {
@@ -30238,8 +30238,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-storage-ecd546c5bd78df5a",
-      "requirement": "glass-storage-ecd546c5bd78df5a",
+      "id": "GAP-glass-storage-e3dfe49c842ff1e0",
+      "requirement": "glass-storage-e3dfe49c842ff1e0",
       "kind": "assertion-trace",
       "reason": "The suite asserts drag offsets and visible/right-resize cursor, but not a completed right/bottom resize gesture for both handles.",
       "resolution": "Close the stated residual against the full quoted Sticky notes contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
