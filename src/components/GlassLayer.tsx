@@ -42,7 +42,7 @@ import {
   clipDefaults, clipFields, clipFromMagnet, cutoutDefaults, cutoutFields, cutoutFromMagnet, extraPageDefaults,
   extraPageFields, extraPageFromMagnet, extraPagePapers, newClipId, type ClipPage, type Cutout, type ExtraPage,
 } from "../glass/clip-model";
-import { regionOf, sheetInkColors } from "../../shared/glass-clips.mjs";
+import { lassoOf, regionOf, sheetInkColors } from "../../shared/glass-clips.mjs";
 import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/reanchor";
 import { glassWindow } from "../glass/glass-window";
 import { timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
@@ -3517,7 +3517,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         cutDraftRef.current = next;
         setCutDrag(next);
       }}
-      onPointerUp={() => {
+      onPointerUp={event => {
         const current = cutDraftRef.current;
         if (!current) return;
         cutDraftRef.current = undefined;
