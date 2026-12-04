@@ -52,10 +52,11 @@ export async function renderDiagrams(container: HTMLElement) {
           diagramSource(element.dataset.diagramLanguage || "mermaid", element.dataset.mermaid),
         );
         if (element.isConnected) {
-          element.replaceChildren(DOMPurify.sanitize(svg, {
+          const sanitized = DOMPurify.sanitize(svg, {
             USE_PROFILES: { svg: true, svgFilters: true },
             RETURN_DOM_FRAGMENT: true,
-          }));
+          });
+          if (sanitized) element.replaceChildren(sanitized); else element.replaceChildren();
           element.dataset.ready = "true";
         }
       } catch (error) {
