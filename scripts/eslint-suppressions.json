@@ -229,17 +229,6 @@
       "count": 2
     }
   },
-  "src/App.tsx": {
-    "no-useless-escape": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 19
-    },
-    "react-hooks/set-state-in-effect": {
-      "count": 14
-    }
-  },
   "src/clean-converted.ts": {
     "no-useless-escape": {
       "count": 1
@@ -247,20 +236,6 @@
   },
   "src/components/DocumentTools.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    }
-  },
-  "src/components/GlassLayer.tsx": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 9
-    },
-    "react-hooks/refs": {
-      "count": 2
-    },
-    "react-hooks/set-state-in-effect": {
       "count": 8
     }
   },
