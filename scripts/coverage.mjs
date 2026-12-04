@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { desktopTests } from "../tests/coverage-desktop.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -16,7 +16,7 @@ const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcema
 const digest = data => createHash("sha256").update(data).digest("hex");
 const json = async filename => JSON.parse(await readFile(filename, "utf8"));
 const save = (filename, data) => writeFile(filename, `${JSON.stringify(data, null, 2)}\n`);
-const portable = filename => path.relative(root, filename).split(path.sep).join("/");
+const portable = (filename, base = root) => path.relative(base, filename).split(path.sep).join("/");
 
 async function outside(filename) {
   await mkdir(filename, { recursive: true });
@@ -25,10 +25,10 @@ async function outside(filename) {
   return resolved;
 }
 
-function measurement(summary) {
+function measurement(summary, base) {
   const result = {};
   for (const [filename, values] of Object.entries(summary)) {
-    const key = filename === "total" ? filename : portable(filename);
+    const key = filename === "total" ? filename : portable(filename, base);
     assert.ok(key === "total" || /^(src|shared)\//.test(key), `Unexpected remapped coverage path: ${key}`);
     result[key] = {};
     for (const metric of metrics) {
@@ -89,7 +89,7 @@ async function observed(directory) {
   assert.deepEqual(run.exitCodes, { build: 0, unit: 0, desktop: 0, report: 0 }, "Cannot use coverage from a failed or incomplete run");
   const summary = await readFile(path.join(directory, "report", "coverage-summary.json"), "utf8");
   assert.equal(digest(summary), run.summarySha256, "Coverage summary changed after collection");
-  const measured = measurement(JSON.parse(summary));
+  const measured = measurement(JSON.parse(summary), run.root);
   for (const filename of await inventory()) assert.ok(measured[filename], `Source omitted from --all coverage: ${filename}`);
   assert.ok(run.rendererReports > 0 && run.rendererHits > 0 && run.nodeReports > 0, "Missing real renderer or native Node V8 coverage");
   return { version: 1, profile, observed: { summarySha256: run.summarySha256, rendererReports: run.rendererReports, rendererHits: run.rendererHits, nodeReports: run.nodeReports }, measurement: measured };
@@ -103,6 +103,21 @@ function run(command, args, env) {
   });
 }
 
+// Vite's SSR runner evaluates its transformed copy of a module and names it by bare path. Those V8 offsets describe
+// text that is not on disk, so c8 would lay them over the real file and zero or credit unrelated lines.
+const onDisk = entry => !path.isAbsolute(entry.url);
+async function dropTransformed(raw) {
+  let dropped = 0;
+  for (const name of await readdir(raw)) {
+    if (!name.startsWith("coverage-")) continue;
+    const filename = path.join(raw, name), data = await json(filename), result = data.result.filter(onDisk);
+    if (result.length === data.result.length) continue;
+    dropped += data.result.length - result.length;
+    await writeFile(filename, JSON.stringify({ ...data, result }));
+  }
+  return dropped;
+}
+
 async function collect(artifacts) {
   const require = createRequire(import.meta.url), packageFile = require.resolve("c8/package.json"), metadata = await json(packageFile);
   assert.equal(metadata.name, "c8");
@@ -111,13 +126,14 @@ async function collect(artifacts) {
   const raw = path.join(directory, "v8"), report = path.join(directory, "report"), qa = path.join(directory, "desktop");
   await Promise.all([mkdir(raw), mkdir(report), mkdir(qa)]);
   console.log(`Coverage run: ${directory}`);
-  const manifest = { version: 1, profile, exitCodes: {} };
+  const manifest = { version: 1, profile, root, exitCodes: {} };
   const env = { ...process.env, NODE_V8_COVERAGE: raw, OMARKIE_QA_DIR: qa };
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   manifest.exitCodes.build = await run(npm, profile.build.slice(1), { ...process.env, OMARKIE_QA_DIR: qa });
   if (manifest.exitCodes.build !== 0) { await save(path.join(directory, "run.json"), manifest); return manifest.exitCodes.build; }
   manifest.exitCodes.unit = await run(npm, profile.unit.slice(1), env);
   manifest.exitCodes.desktop = await run(process.execPath, ["tests/coverage-desktop.mjs"], { ...env, OMARKIE_RENDERER_COVERAGE: raw });
+  console.log(`Coverage ignores ${await dropTransformed(raw)} reports of transformed module copies`);
   const config = path.join(directory, "c8.json");
   await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": raw, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
   const bin = path.resolve(path.dirname(packageFile), typeof metadata.bin === "string" ? metadata.bin : metadata.bin.c8);
@@ -169,6 +185,8 @@ async function selfTest() {
   assert.throws(() => ratchet(actual, { ...baseline, profile: {} }), /profile changed/);
   const location = { start: { line: 7, column: 2 }, end: { line: 7, column: 12 } };
   assert.deepEqual(uncovered({ [path.join(root, "src/example.tsx")]: { b: { 0: [1, 0] }, branchMap: { 0: { type: "if", locations: [location, location] } } } }), [{ file: "src/example.tsx", uncoveredBranches: 1, branches: [{ id: "0", arm: 1, type: "if", ...location }] }]);
+  assert.equal(onDisk({ url: path.join(root, "shared/example.mjs") }), false);
+  assert.equal(onDisk({ url: pathToFileURL(path.join(root, "shared/example.mjs")).href }), true);
   assert.equal(profile.all, true);
   assert.deepEqual(profile.src, ["src", "shared"]);
   assert.deepEqual(profile.exclude, ["**/node_modules/**"]);
