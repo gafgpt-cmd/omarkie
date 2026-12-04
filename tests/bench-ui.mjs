@@ -214,13 +214,15 @@ export async function launchBench(testInfo, flow) {
   const fixture = await syntheticVault(home, variant.language, flow);
   const clockFile = path.join(home, "clock.cjs");
   await writeFile(clockFile, 'require("node:test").mock.timers.enable({apis:["Date"],now:Number(process.env.SOURCE_DATE_EPOCH)*1000});\n', "utf8");
-  const electronLauncher = path.join(home, "electron");
-  await writeFile(electronLauncher, `#!/bin/sh\nNODE_OPTIONS="--require=${clockFile}" exec "${electronPath}" "$@"\n`, "utf8");
-  await chmod(electronLauncher, 0o700);
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: variant.language,
     OMARKIE_STT: JSON.stringify([process.execPath, path.join(home, "stt.mjs")]), TZ: "UTC",
     SOURCE_DATE_EPOCH: String(epoch) });
   for (const key of ["OMARKIE_DEV_URL", "ELECTRON_RUN_AS_NODE", "OMARKIE_ENHANCE", "OMARKIE_TEST_GLASS_HOLD"]) delete env[key];
+  const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;
+  const nodeOptions = `${env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(clockFile)}`.trim();
+  const electronLauncher = path.join(home, "electron");
+  await writeFile(electronLauncher, `#!/bin/sh\nNODE_OPTIONS=${shellQuote(nodeOptions)} exec ${shellQuote(electronPath)} "$@"\n`, "utf8");
+  await chmod(electronLauncher, 0o700);
   const media = recording ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     `--use-file-for-fake-audio-capture=${path.join(home, "microphone.wav")}%noloop`] : [];
   const app = await _electron.launch({ executablePath: electronLauncher, args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
