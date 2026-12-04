@@ -109,19 +109,26 @@ try {
   assert.deepEqual(argv, ["poll", "--vault", vault, "--owner", "Local agent", "--wait"]);
   assert.match(instructions, /--reply-to.*--agent-reply/);
   assert.ok(!instructions.includes(paragraph), "copy does not include note content");
-  // Shorten the next authenticated socket's idle timeout, not the CLI or broker response.
+  // Capture the next authenticated poll socket so its real idle timeout can fire right after the connected check.
   await app.evaluate(() => {
     const socket = process.getBuiltinModule("node:net").Socket.prototype;
     const setTimeout = socket.setTimeout;
     socket.setTimeout = function (ms, ...args) {
       if (ms !== 90_000 || this.connecting) return setTimeout.call(this, ms, ...args);
       socket.setTimeout = setTimeout;
-      return setTimeout.call(this, 2_500, ...args);
+      globalThis.__omarkieIdleSocket = this;
+      return setTimeout.call(this, ms, ...args);
     };
   });
   const idle = run(argv);
   await expect(panel.getByText("Connected: Local agent", { exact: true })).toBeVisible();
   await snapshot("cold-connected");
+  await app.evaluate(() => {
+    const idleSocket = globalThis.__omarkieIdleSocket;
+    delete globalThis.__omarkieIdleSocket;
+    if (!idleSocket) throw new Error("Idle poll socket was not captured");
+    idleSocket.setTimeout(1);
+  });
   assert.deepEqual(await idle, { status: 0, output: { app: "running", asks: [] } });
   await expect(panel).toContainText("No local agent is connected yet.");
   assert.equal(await panel.evaluate(node => { node.focus(); return getComputedStyle(node).outlineStyle; }), "none");
