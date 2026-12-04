@@ -18,16 +18,20 @@ export interface LiveTutor {
 export function useLiveTutor(id: string, enabled: boolean, refresh: () => void, receive: (reply: TutorReply) => Promise<void>): LiveTutor | undefined {
   const supported = !!window.desktop?.tutorBridge && !!window.desktop.onTutor && enabled;
   const lease = useRef<string>(undefined), pending = useRef<Pending>(undefined);
+  const [stateKey, setStateKey] = useState("");
   const [status, setStatus] = useState<TutorReceipt>(), [owner, setOwner] = useState<string | null>(null);
   const [reply, setReply] = useState<TutorReply>(), [problem, setProblem] = useState("");
   const [connectionVault, setConnectionVault] = useState<string | null>();
+  const nextStateKey = `${id}:${supported}`;
+  if (stateKey !== nextStateKey) {
+    setStateKey(nextStateKey); setConnectionVault(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
+  }
   const onRefresh = useEffectEvent(refresh), onReply = useEffectEvent(receive);
   useEffect(() => {
     const bridge = host.tutorBridge;
     if (!supported || !bridge) return;
     const active = crypto.randomUUID();
     lease.current = active;
-    setConnectionVault(undefined); setOwner(null); setStatus(undefined); setReply(undefined); setProblem("");
     const remove = host.onTutor!(event => {
       if (event.lease !== active) return;
       if (event.type === "refresh") { onRefresh(); return; }
