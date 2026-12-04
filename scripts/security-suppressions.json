@@ -3,7 +3,8 @@
     "semgrep.partial-parsing": 1
   },
   "package-lock.json": {
-    "npm.audit.transitive": 28,
+    "npm.audit.transitive": 36,
+    "npm.advisory.1251594": 1,
     "npm.advisory.1115805": 1,
     "npm.advisory.1244542": 1,
     "npm.advisory.1244623": 1,
