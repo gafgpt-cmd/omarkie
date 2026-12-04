@@ -96,7 +96,7 @@ export function arrowHeadOf(points, options = gestureDefaults.arrow) {
   const tip = points[tipIndex];
   const endToTip = Math.hypot(points[n - 1][0] - tip[0], points[n - 1][1] - tip[1]);
   const headReach = Math.max(options.head * 1.5, 48);
-  if (endToTip > headReach) return { head: false, left: 0, right: 0, tip, base: 0 };
+  if (tipDist <= 0 || endToTip > headReach || endToTip >= tipDist * 0.75) return { head: false, left: 0, right: 0, tip, base: 0 };
   // The approach axis: walk back from the tip until at least `head` px behind it.
   let base = tip, index = tipIndex - 1;
   const reach = Math.max(12, options.head);
@@ -180,7 +180,7 @@ export function classifyGesture(raw, { lines = [] } = {}) {
   if (length >= gestureDefaults.arrow.length) {
     const head = arrowHeadOf(points);
     const reach = head.tip ? Math.hypot(head.tip[0] - points[0][0], head.tip[1] - points[0][1]) : chord;
-    if (head.head && Math.max(chord, reach) >= gestureDefaults.arrow.chord && selfCrossings(points.slice(0, head.base + 1)) === 0) {
+    if (head.head && Math.max(chord, reach) >= gestureDefaults.arrow.chord && chord >= Math.max(16, reach * 0.45) && selfCrossings(points.slice(0, head.base + 1)) === 0) {
       const straight = box.height < 8 || box.width < 8 || box.width / Math.max(1, box.height) >= 0.2;
       return { kind: "arrow", confidence: straight ? 0.88 : 0.82, reason: "head", points, length, chord, box, head };
     }

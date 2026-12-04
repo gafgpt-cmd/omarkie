@@ -137,3 +137,18 @@ test("a natural single-stroke arrow ending on the second barb is recognized with
   assert.ok(result.confidence >= gestureDefaults.confident);
   assert.deepEqual(result.head?.tip, tip);
 });
+
+test("small closed ovals around a short word classify as circle, not arrow", () => {
+  const smallOval = ellipse(36, 0, 200, 200, 22, 14);
+  const ovalResult = classifyGesture(smallOval);
+  assert.equal(ovalResult.kind, "circle");
+  assert.equal(ovalResult.reason, "closed");
+  assert.ok(ovalResult.confidence >= gestureDefaults.confident);
+  assert.equal(gestureAction(ovalResult, { hasText: true }), "bubble");
+
+  const smallCircle = ellipse(36, 0, 200, 200, 24, 24);
+  const circleResult = classifyGesture(smallCircle);
+  assert.equal(circleResult.kind, "circle");
+  assert.equal(circleResult.reason, "closed");
+  assert.ok(circleResult.confidence >= gestureDefaults.confident);
+});
