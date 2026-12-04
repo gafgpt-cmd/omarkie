@@ -190,7 +190,8 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ### Tutor
 
 - Open **Tutor** from the title bar, or select text and choose **Ask Tutor**.
-- On Electron for Unix, **Local agent** is the default. In Tutor or a Glass comment, **Copy connection instructions** gives an existing agent the exact vault and how to listen before you send. Nothing is launched or installed.
+- On Electron for Unix, **Local agent** is the default. In Tutor or a Glass comment, **Copy connection instructions** gives an existing agent the exact vault and how to listen before you send. Nothing is installed.
+- No agent listening: Tutor lists supported CLI agents found on PATH (Claude Code, Codex, oh-my-pi, Pi, Gemini CLI, GitHub Copilot). Pick one to start it as the listening agent: one headless, tool-restricted run per question in the vault folder. **Disconnect agent** stops it. It stays attached across notes in the same vault.
 - You can still send first. The question waits until an agent claims it. Only the ask context and, for Tutor, cited vault sections go through the local socket. No HTTP listener.
 - Vault citations (Local agent): before an answer, Omarkie searches the open vault with its own lexical index (no embeddings, nothing stored, no network) and hands the agent the top sections as S1-S5. Each `[S1]` in the answer is a button: it opens that note and selects the exact block. An answer that cites none says **No vault section supports this answer.** Quiz, verdicts, edits and Payload answers carry no citations.
 - Switch to **Payload** to use its existing opt-in, approved origin and privacy notice. No automatic fallback.
@@ -224,7 +225,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ## Study cards
 
 - Open a folder and a saved note. Select **Learning mode → Study cards**.
-- **Make cards from highlights and notes** drafts up to 10 per note. Aim for 5–10; fewer distinct sources produce fewer cards.
+- **Make cards from highlights and notes** drafts up to 10 per note from Markdown and study highlights, margin notes, and Glass sticky notes. Aim for 5–10; fewer distinct sources produce fewer cards. Nothing saves until you save.
   - Inline cards in plain Markdown merge first: multi-line `Q:` / `A:`, `front :: back`, and bidirectional `front ::: back` (skips frontmatter, fenced code, display math and table rows).
 - **Generate questions** builds deterministic offline drafts from the note: MCQs from Markdown tables (columns with ≥3 distinct values; distractors come only from sibling rows), clozes from `==highlights==`, `**bold**` or doses/measurements, and short-answer cards from `Term: definition` lines.
 - **Mimic exam** takes pasted past exam questions, matches their count (within the 10-card per-note limit), MCQ vs short/cloze ratio and keywords against the note, and drafts matching cards offline.
