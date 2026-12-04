@@ -444,11 +444,19 @@
 }
 .glass-trash button:hover, .glass-orphans button:hover { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
 .glass-trash p { margin: 0; color: var(--muted, #777); }
-.glass-notice {
+.glass-bottom-stack {
   position: fixed;
   left: 50%;
   bottom: calc(14px + var(--glass-tray-height, 38px) + var(--glass-popover-height, 0px) + 12px);
-  z-index: 41;
+  z-index: 42;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  transform: translateX(-50%);
+}
+.glass-notice {
   width: max-content;
   max-width: min(440px, calc(100vw - 24px));
   margin: 0;
@@ -459,7 +467,6 @@
   color: var(--ink, #333);
   box-shadow: 0 8px 20px -12px #000000a6;
   font: 12px/1.4 var(--interface-font, system-ui, sans-serif);
-  transform: translateX(-50%);
 }
 [data-appearance="dark"] .glass-note:not(.is-lifting) { box-shadow: 0 1px 2px #00000059, 0 12px 26px -16px #000000e6; }
 [data-appearance="dark"] .glass-tray { background: color-mix(in srgb, var(--paper, #222) 92%, #6b6250); }
@@ -966,10 +973,6 @@
 .glass-merge-actions .glass-merge-accept { border-color: var(--accent, #326eaa); background: color-mix(in srgb, var(--accent, #326eaa) 14%, transparent); }
 .glass-merge-actions button:disabled { opacity: 0.55; cursor: default; }
 .glass-merge-done {
-  position: fixed;
-  left: 50%;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + var(--glass-popover-height, 0px) + 12px);
-  z-index: 42;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -980,7 +983,6 @@
   color: var(--ink, #333);
   box-shadow: 0 12px 26px -16px #000000a6;
   font: 12px/1 var(--interface-font, system-ui, sans-serif);
-  transform: translateX(-50%);
 }
 
 /* G13: clipped mini-pages, cutouts and extra sheets sit on the existing glass layers. */
@@ -1119,15 +1121,10 @@ html.glass-capturing .glass-scissors-overlay,
 html.glass-capturing [data-glass-layer] { visibility: hidden !important; }
 html.glass-capturing .glass-layer { display: none !important; }
 .glass-back {
-  position: fixed;
-  left: 50%;
-  bottom: calc(14px + var(--glass-tray-height, 38px) + var(--glass-popover-height, 0px) + 12px);
-  z-index: 40;
   padding: 3px;
   border: 1px solid var(--border, #ccc);
   border-radius: 8px;
   background: var(--paper, #fff);
-  transform: translateX(-50%);
 }
 .glass-back button { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--accent, #326eaa); font: 11px var(--interface-font, system-ui, sans-serif); cursor: pointer; }
 .glass-back button:hover { background: color-mix(in srgb, var(--accent, #326eaa) 12%, transparent); }

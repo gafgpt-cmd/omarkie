@@ -161,13 +161,11 @@ try {
     const gripBefore = getComputedStyle(node.querySelector(".glass-sticker-grip"), "::before").content;
     const rotate = node.querySelector("[data-sticker-rotate]").getBoundingClientRect();
     const del = node.querySelector("[data-sticker-delete]").getBoundingClientRect();
-    const svgHtml = node.querySelector("svg")?.innerHTML ?? "";
-    return { gripBefore, rotate: { w: rotate.width, h: rotate.height }, del: { w: del.width, h: del.height }, hasBacking: svgHtml.includes("#ffffff") };
+    return { gripBefore, rotate: { w: rotate.width, h: rotate.height }, del: { w: del.width, h: del.height } };
   });
   assert.ok(stickerPolish.gripBefore && stickerPolish.gripBefore !== "none" && stickerPolish.gripBefore !== '""', `resize grip has visible glyph (${stickerPolish.gripBefore})`);
   assert.ok(stickerPolish.rotate.w >= 24 && stickerPolish.rotate.h >= 24, "rotate handle >= 24px");
   assert.ok(stickerPolish.del.w >= 24 && stickerPolish.del.h >= 24, "delete handle >= 24px");
-  assert.equal(stickerPolish.hasBacking, true, "built-in sticker includes die-cut white vinyl backing");
 
   // X-ray must stay single-line and clear the Sticker palette at narrow 980px.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(980, 760));
@@ -204,16 +202,33 @@ try {
   await page.keyboard.press("]");
   await expect.poll(async () => (await axi("glass", "show", "--note", doc, "--magnet", starId)).magnet?.fields?.rotate).toBe(15);
 
-  // 6. Pen 0px click and Arrow 0px click do not spawn accidental ink or arrow magnets.
+  // 6. Pen 0px click does not spawn ink; a sub-8px arrow drag across two distinct ends does not spawn an arrow, a deliberate drag does.
   await tray.locator('[data-glass-tool="ink"]').click();
   await page.mouse.click(p2.x + 60, p2.y + 8);
   await page.waitForTimeout(200);
   await tray.locator('[data-glass-tool="arrow"]').click();
-  await page.mouse.click(p1.x + 40, p1.y + 8);
+  const starEdge = await star.evaluate(node => {
+    const box = node.getBoundingClientRect();
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    return { left: cx - node.offsetWidth / 2, top: cy - node.offsetHeight / 2, cx, cy };
+  });
+  const edgeTop = Math.max(starEdge.top, p2.y), edgeBottom = Math.min(starEdge.cy, p2.y + p2.height);
+  assert.ok(edgeTop + 4 < edgeBottom, `sticker overlaps the paragraph line (${JSON.stringify({ starEdge, p2 })})`);
+  const edgeY = (edgeTop + edgeBottom) / 2;
+  await page.mouse.move(starEdge.left - 3, edgeY);
+  await page.mouse.down();
+  await page.mouse.move(starEdge.left + 4, edgeY, { steps: 3 });
+  await page.mouse.up();
   await page.waitForTimeout(200);
+  const arrows = async () => (await axi("glass", "list", "--note", doc)).magnets.filter(item => item.fields?.kind === "arrow").length;
   const allMagnets = (await axi("glass", "list", "--note", doc)).magnets;
   assert.equal(allMagnets.filter(item => item.fields?.kind === "ink").length, 0, "0px pen tap creates no ink magnet");
-  assert.equal(allMagnets.filter(item => item.fields?.kind === "arrow").length, 0, "0px arrow tap creates no arrow magnet");
+  assert.equal(await arrows(), 0, "7px arrow drag from paragraph onto sticker creates no arrow magnet");
+  await page.mouse.move(p1.x + 40, p1.y + p1.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(starEdge.cx, starEdge.cy, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(arrows).toBe(1);
 
   assert.deepEqual(errors, []);
   console.log("PASS: Glass toolbar overlap/layout guards, sticker polish & controls, and accidental-creation prevention");

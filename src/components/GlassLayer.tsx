@@ -3152,6 +3152,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     }
     publishBottomLayout();
   }, [publishBottomLayout]);
+  const measureTrash = useCallback((element: HTMLDivElement | null) => {
+    trashBox.current = element;
+    measurePopover(element);
+  }, [measurePopover]);
   useEffect(() => () => {
     trayObserver.current?.disconnect();
     trayObserver.current = null;
@@ -3390,7 +3394,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
       onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
-  </div>}{openTrash && <div className="glass-trash" ref={element => { trashBox.current = element; measurePopover(element); }} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
+  </div>}{openTrash && <div className="glass-trash" ref={measureTrash} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>
       <span>{magnetLabel(magnet)}</span>
@@ -3437,13 +3441,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     close={() => setCardOpen(false)} create={card => {
       if (card.card === "prompt") return createCard(card).then(value => !!value?.magnet);
       void createCard(card);
-    }} />}{backTo && <div className="glass-back" role="status" data-glass-back>
-    <button type="button" data-glass-back-skip onClick={() => {
-      scroller.scrollTo({ top: backTo.top });
-      setSelected(backTo.id);
-      setBackTo(undefined);
-    }}>{t("Back to {{label}}", { label: backTo.label })}</button>
-  </div>}
+    }} />}
   {compareOpen && <CompareDialog images={images} selected={selected} close={() => setCompareOpen(false)}
     create={(left, right) => { createCompare(left, right); setCompareOpen(false); }} />}
   {calibration && <ScaleDialog line={calibration.line} frame={calibration.frame} close={() => setCalibration(undefined)}
@@ -3452,10 +3450,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setCalibration(undefined);
     }} />}
   
-{notice && <p className="glass-notice" role="status">{t(notice)}</p>}
+<div className="glass-bottom-stack">{backTo && <div className="glass-back" role="status" data-glass-back>
+    <button type="button" data-glass-back-skip onClick={() => {
+      scroller.scrollTo({ top: backTo.top });
+      setSelected(backTo.id);
+      setBackTo(undefined);
+    }}>{t("Back to {{label}}", { label: backTo.label })}</button>
+  </div>}
+  {notice && <p className="glass-notice" role="status">{t(notice)}</p>}
   {mergeDone && <div className="glass-merge-done" role="status" data-glass-merge-done>
     <span>{t("Merged into the page.")}</span>
-  </div>}</>;
+  </div>}</div></>;
   const mergeDialog = mergeOpen && <div className="glass-merge-dialog" ref={mergeBox} role="dialog" aria-modal="true" aria-label={t("Merge down preview")} data-glass-merge-dialog>
     <header>
       <div><strong>{t(mergeOpen.label)}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
