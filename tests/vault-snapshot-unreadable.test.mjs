@@ -49,7 +49,11 @@ test("a note without read permission leaves the other notes listed and the inven
   await writeFile(locked, "# Locked\n");
   await chmod(locked, 0o000);
   t.after(() => chmod(locked, 0o600).catch(() => {}));
-  const snapshot = await vaultSnapshot(store);
+  let snapshot;
+  try { snapshot = await vaultSnapshot(store); } catch (error) {
+    if (error?.code === "EACCES") assert.fail("unreadable note aborted vaultSnapshot with permission error");
+    throw error;
+  }
   assert.deepEqual(names(snapshot), ["alpha.md", "beta.md"]);
   assert.equal(snapshot.truncated, true);
 });
@@ -60,7 +64,11 @@ test("a folder without read permission leaves the rest of the vault listed and t
   await mkdir(locked);
   await chmod(locked, 0o000);
   t.after(() => chmod(locked, 0o700).catch(() => {}));
-  const snapshot = await vaultSnapshot(store);
+  let snapshot;
+  try { snapshot = await vaultSnapshot(store); } catch (error) {
+    if (error?.code === "EACCES") assert.fail("unreadable folder aborted vaultSnapshot with permission error");
+    throw error;
+  }
   assert.deepEqual(names(snapshot), ["alpha.md", "beta.md"]);
   assert.deepEqual(snapshot.assets, [{ relative: "figures/plot.png" }]);
   assert.equal(snapshot.truncated, true);

@@ -264,6 +264,7 @@ export class FoldEngine {
 
   private arrive(unit: FoldUnitView) {
     showWords(unit);
+    this.behind.delete(unit);
     unit.root.classList.add("fold-near");
     this.nearUnits.add(unit);
     if (this.cutting) this.cutUnit(unit);
@@ -525,7 +526,7 @@ export class FoldEngine {
     this.steadyAnchor = anchor; this.steadyTop = top; this.settleUntil = performance.now() + SETTLE_MS;
     if (!anchor || top === undefined) return;
     this.scroller.scrollTop += anchor.root.getBoundingClientRect().top - top;
-    for (const unit of this.near()) { showWords(unit); unit.root.classList.add("fold-near"); }
+    for (const unit of this.near()) { showWords(unit); this.behind.delete(unit); unit.root.classList.add("fold-near"); }
     const moved = anchor.root.getBoundingClientRect().top - top;
     const target = Math.max(0, Math.min(this.scroller.scrollTop + moved, this.scroller.scrollHeight - this.scroller.clientHeight));
     this.scroller.scrollTop = target;

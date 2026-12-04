@@ -140,7 +140,8 @@ await session(profile, async ({ rich, banner }) => {
     const paragraph = rich.locator("p", { hasText: "Unsaved draft line." });
     await paragraph.click(); await page.keyboard.press("End");
     const next = draft.replace("line.", "line. Later edit");
-    await saved(app, copyFile, next, () => page.keyboard.type(" Later edit"));
+    try { await saved(app, copyFile, next, () => page.keyboard.type(" Later edit")); }
+    catch (error) { assert.fail(error.message); }
     await expect(banner).toHaveCount(0);
     assert.equal(await page.getByRole("alert").filter({ hasText: "磁盘冲突尚未解决" }).count(), 0);
     assert.equal(await readFile(conflictFile, "utf8"), external, "the other program's version stays untouched");

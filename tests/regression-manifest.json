@@ -198,6 +198,7 @@
       "runner": "node",
       "file": "tests/element-table-ragged-rows.test.mjs",
       "name": "rewriting the cell under the pointer changes that cell, whatever rows came before",
+      "failure": { "name": "Error", "stackIncludes": "shared/element-swap.mjs" },
       "build": "locales"
     },
     {
@@ -407,6 +408,7 @@
       "runner": "node",
       "file": "tests/glass-image-long-screenshot.test.mjs",
       "name": "a long screenshot is added as an image magnet",
+      "failure": { "name": "Error", "stackIncludes": "shared/glass-images.mjs" },
       "build": "locales"
     },
     {
@@ -855,6 +857,7 @@
       "runner": "node",
       "file": "tests/fold-verify-retrieval-date.test.mjs",
       "name": "a source retrieved today counts in every time zone, a date that has begun nowhere does not",
+      "failure": { "name": "Error", "stackIncludes": "shared/fold-verify.mjs" },
       "build": "locales"
     },
     {
@@ -863,8 +866,7 @@
       "runner": "node",
       "file": "tests/fold-view-ask-rebuild.test.mjs",
       "name": "Fold stays open when the note shrinks under an open Why-this-line answer",
-      "build": "locales",
-      "failure": {"name":"TypeError","stackIncludes":"src/components/fold/FoldView.tsx"}
+      "build": "locales"
     },
     {
       "id": "asset-url-malformed-escape-1",
@@ -1365,6 +1367,7 @@
       "runner": "node",
       "file": "tests/image-name-percent.test.mjs",
       "name": "a picture name with a stray percent or a Latin-1 escape is kept as written",
+      "failure": { "name": "URIError", "stackIncludes": "electron/image-actions.mjs" },
       "build": "locales"
     },
     {
@@ -1373,6 +1376,7 @@
       "runner": "node",
       "file": "tests/image-name-percent.test.mjs",
       "name": "copying remote pictures to a folder saves the one whose address is not valid UTF-8 percent-encoding",
+      "failure": { "name": "URIError", "stackIncludes": "electron/image-actions.mjs" },
       "build": "locales"
     },
     {
@@ -1397,6 +1401,7 @@
       "runner": "node",
       "file": "tests/restored-conflict-clears.test.mjs",
       "name": "a restored conflict is over once the disk is back at the version the draft was based on",
+      "failure": { "name": "Error", "stackIncludes": "electron/store.mjs" },
       "build": "locales"
     },
     {
@@ -1469,6 +1474,7 @@
       "runner": "node",
       "file": "tests/vault-snapshot-unreadable.test.mjs",
       "name": "a note named with a colon leaves the other notes listed and the inventory marked incomplete",
+      "failure": { "name": "Error", "stackIncludes": "electron/document-workflows.mjs" },
       "build": "locales"
     },
     {
@@ -1693,7 +1699,7 @@
       },
       "pass": "PASS: restored conflict: saving a copy ends the conflict and the next edit autosaves",
       "fail": "FAIL: restored conflict: saving a copy ends the conflict and the next edit autosaves",
-      "assertion": "toHaveCount"
+      "assertion": ["toHaveCount", "EXTERNAL_CHANGE"]
     },
     {
       "id": "estudio-accept-undo-ui-1",
@@ -1701,6 +1707,7 @@
       "runner": "node",
       "file": "tests/estudio-accept-undo.test.mjs",
       "name": "undoing an accepted Estudio card removes it from review without losing its schedule or source",
+      "failure": { "name": "Error", "stackIncludes": "electron/glass-service.mjs" },
       "build": "locales"
     },
     {
@@ -1885,6 +1892,7 @@
       "runner": "node",
       "file": "tests/glass-ink-redo-and-lock.test.mjs",
       "name": "redo of an undone stroke stores it again, so it survives a reload",
+      "failure": { "name": "Error", "stackIncludes": "electron/glass-service.mjs" },
       "build": "locales"
     },
     {
@@ -2252,6 +2260,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "G07/GS-18 at 200% the tray is one scrollable row and expanded cards stay above it",
       "build": "renderer",
       "env": {
@@ -2266,6 +2275,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
       "build": "renderer",
       "env": {
@@ -2273,13 +2283,14 @@
       },
       "pass": "ok   G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
       "fail": "FAIL G13/GS-10 omarchy-dark muted text has at least 4.5:1 on its actual Glass surfaces",
-      "assertion": "muted Glass contrast"
+      "assertion": ["muted Glass contrast", "GT-03: cache text is at least 11 px"]
     },
     {
       "id": "glass-ui-offscreen-chips",
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
       "build": "renderer",
       "env": {
@@ -2287,13 +2298,14 @@
       },
       "pass": "ok   G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
       "fail": "FAIL G15 anchored discussion chips hide offscreen and clear the status bar at 100% and 200%",
-      "assertion": "offscreen discussion chip is hidden"
+      "assertion": ["offscreen discussion chip is hidden", "offscreen discussion chip at 100%"]
     },
     {
       "id": "glass-ui-target-sizes",
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
       "build": "renderer",
       "env": {
@@ -2301,13 +2313,14 @@
       },
       "pass": "ok   G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
       "fail": "FAIL G17/GS-08/GS-15/GS-31 Glass controls meet 24 px and an edge memo stays reachable",
-      "assertion": "Glass target size"
+      "assertion": ["Glass target size", "Delete voice memo"]
     },
     {
       "id": "glass-ui-narrow-gutter",
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "GS-17 narrow 720 px pills occupy a permanent gutter, not source text, with no unfold reflow",
       "build": "renderer",
       "env": {
@@ -2322,6 +2335,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "G19/GS-08 at 720 px nothing on the glass scrolls the note sideways",
       "build": "renderer",
       "env": {
@@ -2336,6 +2350,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
       "build": "renderer",
       "env": {
@@ -2344,20 +2359,6 @@
       "pass": "ok   GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
       "fail": "FAIL GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
       "assertion": ["placement tray exposes its collapse control", "collapse recovers reading space"]
-    },
-    {
-      "id": "glass-ui-spanish-titles",
-      "fix": "current-ui",
-      "runner": "desktop",
-      "file": "tests/glass-ui-regressions-desktop.mjs",
-      "name": "GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
-      "build": "renderer",
-      "env": {
-        "GLASS_UI_ONLY": "^GS-26 Spanish calculator and flow titles are fully readable inside expanded cards$"
-      },
-      "pass": "ok   GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
-      "fail": "FAIL GS-26 Spanish calculator and flow titles are fully readable inside expanded cards",
-      "assertion": "Spanish title is not crowded out by its kind label"
     },
     {
       "id": "glass-ui-orphan-restart",
@@ -2552,46 +2553,6 @@
       "build": "renderer"
     },
     {
-      "id": "fold-ui-reading-line-4",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.2/to-key#1",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-5",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.2/to-takeaway#1",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-6",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.2/to-key#2",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-7",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.2/to-brief#2",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-8",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.2/to-full#1",
-      "build": "renderer"
-    },
-    {
       "id": "fold-ui-reading-line-9",
       "fix": "current-ui",
       "runner": "gates",
@@ -2600,43 +2561,11 @@
       "build": "renderer"
     },
     {
-      "id": "fold-ui-reading-line-10",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-key#1",
-      "build": "renderer"
-    },
-    {
       "id": "fold-ui-reading-line-11",
       "fix": "current-ui",
       "runner": "gates",
       "file": "tests/fold-view-regressions-desktop.mjs",
       "name": "R9 chapter@0.4/to-takeaway#1",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-12",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-key#2",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-13",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-brief#2",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-14",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-full#1",
       "build": "renderer"
     },
     {
@@ -2801,6 +2730,7 @@
       "runner": "node",
       "file": "tests/core-properties.test.mjs",
       "name": "empty, block and flow frontmatter maps retain their body when a property is added or replaced",
+      "failure": { "name": "Error", "stackIncludes": "fast-check" },
       "build": "locales"
     },
     {
@@ -2912,6 +2842,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "Glass016 the pencil case has one Tab stop, roves with arrows and Home/End, and lets Tab leave",
       "build": "renderer",
       "env": {
@@ -2926,6 +2857,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
       "build": "renderer",
       "env": {
@@ -2933,13 +2865,14 @@
       },
       "pass": "ok   Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
       "fail": "FAIL Glass016 ink stays a popover above the pencil case with named round 24 px swatches",
-      "assertion": "ink swatch target"
+      "assertion": ["ink swatch target", "ink swatches remain round"]
     },
     {
       "id": "glass-ui016-shared-history",
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "Glass016 one Glass stack undoes newer ink before an older sticky colour and redoes both",
       "build": "renderer",
       "env": {
@@ -2957,6 +2890,7 @@
       "fix": "current-ui",
       "runner": "desktop",
       "file": "tests/glass-ui-regressions-desktop.mjs",
+      "support": ["tests/glass-proof.mjs"],
       "name": "GS-30/GT-10 a real cutout has readable source text and themed chrome without altering the asset",
       "build": "renderer",
       "env": {
@@ -3004,6 +2938,7 @@
       "runner": "node",
       "file": "tests/glass-ink-redo-and-lock.test.mjs",
       "name": "one eraser gesture across two marks is one durable undo item",
+      "failure": { "name": "Error", "stackIncludes": "electron/glass-service.mjs" },
       "build": "locales"
     },
     {

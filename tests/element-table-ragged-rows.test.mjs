@@ -35,6 +35,7 @@ test("rewriting the cell under the pointer changes that cell, whatever rows came
 test("filling the padded cell of a short row gives that row its second cell", () => {
   const text = "| a | b |\n| - | - |\n| 1 |\n";
   const [, , , padded] = cells(text);
+  assert.ok(padded, "short row includes a padded second cell");
   assert.equal(padded.markdown, "");
   assert.deepEqual(shown(swapDiff(text, padded, [" filled |"]).next), ["a", "b", "1", "filled"]);
 });

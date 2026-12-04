@@ -167,6 +167,7 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
   try {
     await render("topic");
     const chip = container.querySelector(".fold-topic .fold-out");
+    assert.ok(chip, "Topic renders an out-of-fold chip");
     assert.deepEqual(new Set(chip.dataset.marks.split(" ")), new Set(entries.map(mark => mark.id)), "Topic accounts for all marks, including unlocated and stale highlights");
     assert.equal(chip.textContent, t("Out of fold · {{n}}", { n: 5 }));
     await act(async () => chip.click());
@@ -273,7 +274,9 @@ test("long paragraphs bound actual FLIP targets instead of creating per-word ani
   try {
     assert.ok(engine.units.length < 300, "the fixture exercises the misleading small unit count");
     engine.switchTo(1);
-    const [id, frame] = frames.entries().next().value;
+    const nextFrameEntry = frames.entries().next().value;
+    assert.ok(nextFrameEntry, "switchTo schedules an animation frame");
+    const [id, frame] = nextFrameEntry;
     frames.delete(id); frame(0);
     assert.ok(animated.length > 0, "whole units still glide");
     assert.ok(animated.every(element => element.classList.contains("fold-unit")), "a long paragraph does not create hundreds of individual word animations");
@@ -315,6 +318,7 @@ test("Recall Cancel restores Make card focus before paint and date feedback keep
     const dialog = document.querySelector(".fold-recall");
     const press = label => act(async () => [...dialog.querySelectorAll("button")].find(button => button.textContent === t(label)).click());
     await press("I don’t know");
+    assert.ok(dialog.querySelector(".fold-recall-grade-symbol"), "Recall renders a grade symbol");
     assert.equal(dialog.querySelector(".fold-recall-grade-symbol").textContent, "✗");
     assert.ok([...dialog.querySelectorAll(".fold-recall-token")].some(token => token.textContent === "12/03/2026"), "the omitted date is one readable token, not three numbers");
     await press("Make card");

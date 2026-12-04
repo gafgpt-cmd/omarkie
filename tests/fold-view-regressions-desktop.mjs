@@ -95,13 +95,17 @@ const keyStop = async (page, key, name) => {
 };
 
 async function railCheck(page, subject) {
-  const boxes = await page.locator('.layers-rail > [data-rail-group="read"]').evaluate(rail => {
-    const parent = rail.parentElement, toggle = rail.querySelector(".fold-toggle");
+  await page.locator('.layers-rail > [data-rail-group="read"]').waitFor({ state: "visible", timeout: 5_000 }).catch(() => {});
+  const boxes = await page.evaluate(() => {
+    const rail = document.querySelector('.layers-rail > [data-rail-group="read"]');
+    const toggle = rail?.querySelector(".fold-toggle");
+    if (!rail || !toggle) return null;
+    const parent = rail.parentElement;
     const box = rail.getBoundingClientRect(), button = toggle.getBoundingClientRect(), edge = parent.getBoundingClientRect().left + parent.clientWidth;
     const before = [...parent.querySelectorAll(":scope > header")].map(node => node.getBoundingClientRect().bottom);
     return { top: box.top, previous: Math.max(...before), over: button.right - edge, clipped: toggle.scrollWidth - toggle.clientWidth };
   });
-  gate(Number.isFinite(boxes.previous) && boxes.top >= boxes.previous - 0.5 && boxes.over <= 1 && boxes.clipped <= 1,
+  gate(Boolean(boxes && Number.isFinite(boxes.previous) && boxes.top >= boxes.previous - 0.5 && boxes.over <= 1 && boxes.clipped <= 1),
     `F01 ${subject}: Fold rail below header/Layers with toggle in bounds: ${JSON.stringify(boxes)}`);
 }
 
@@ -127,16 +131,17 @@ async function barChecks(page, subject, compact = false) {
     await stop(page, key, name);
     await settle(page);
     const closed = await pill.boundingBox();
-    await actions.press("Enter");
+    const hasActions = await actions.count() > 0;
+    if (hasActions) await actions.press("Enter");
     const bar = await page.evaluate(() => {
       const bar = document.querySelector(".fold-bar"), box = bar.getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
       const ox = status ? Math.min(box.right, status.right) - Math.max(box.left, status.left) : 0, oy = status ? Math.min(box.bottom, status.bottom) - Math.max(box.top, status.top) : 0;
-      const stops = [...bar.querySelectorAll(".fold-track .fold-stop")], stopSize = getComputedStyle(stops[0]).fontSize;
-      const menu = bar.querySelector(".fold-actions-panel"), menuBox = menu.getBoundingClientRect();
-      const text = [...menu.querySelectorAll("button > span")].filter(label => label.getClientRects().length);
-      const children = [...bar.querySelector(".fold-bar-row").children];
+      const stops = [...bar.querySelectorAll(".fold-track .fold-stop")], stopSize = stops[0] ? getComputedStyle(stops[0]).fontSize : "";
+      const menu = bar.querySelector(".fold-actions-panel"), menuBox = menu?.getBoundingClientRect() ?? null;
+      const text = [...(menu ?? bar).querySelectorAll("button > span")].filter(label => label.getClientRects().length);
+      const children = [...(bar.querySelector(".fold-bar-row") ?? bar).children];
       return { overlap: ox > 0 && oy > 0 ? `${ox.toFixed(1)}x${oy.toFixed(1)}` : null, width: box.width.toFixed(1), stopSize,
-        menuInside: menuBox.width > 0 && menuBox.left >= 0 && menuBox.right <= innerWidth && menuBox.top >= 0 && menuBox.bottom <= box.top,
+        menuInside: Boolean(menuBox && menuBox.width > 0 && menuBox.left >= 0 && menuBox.right <= innerWidth && menuBox.top >= 0 && menuBox.bottom <= box.top),
         sizes: text.map(label => `${label.textContent.trim()}=${getComputedStyle(label).fontSize}`),
         centres: stops.map(stop => { const rect = stop.getBoundingClientRect(); return rect.left + rect.width / 2; }),
         rows: new Set(children.map(child => Math.round(child.getBoundingClientRect().top))).size };
@@ -145,8 +150,10 @@ async function barChecks(page, subject, compact = false) {
     gate(bar.stopSize === (compact ? "11px" : "12px") && bar.sizes.length > 0 && bar.sizes.every(size => size.endsWith(`=${bar.stopSize}`)),
       `F11 ${subject}/${name}: action labels ${bar.sizes.join(", ")} vs stops ${bar.stopSize}`);
     gate(bar.menuInside, `F29 ${subject}/${name}: actions open above the unchanged level row and fit the viewport`);
-    assert.deepEqual(await pill.boundingBox(), closed, "opening actions does not move or resize the level pill");
-    await actions.press("Escape");
+    if (hasActions) {
+      assert.deepEqual(await pill.boundingBox(), closed, "opening actions does not move or resize the level pill");
+      await actions.press("Escape");
+    }
     if (!compact) {
       starts ??= bar.centres;
       const move = Math.max(...bar.centres.map((x, at) => Math.abs(x - starts[at])));
@@ -276,20 +283,24 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     });
     gate(await ringAtArticle(), "F13 en: opening Fold by shortcut visibly focuses the article");
     const adjust = page.locator(".fold-strip-adjust");
-    await expect(adjust).toBeVisible();
-    await article.press("Tab");
-    await expect(adjust).toBeFocused();
-    // F23: the reading group's one Tab stop is the roving line, after the strip in reading order: the first Tab stop past the strip is that line, with a visible ring.
-    const inStrip = () => page.evaluate(() => !!document.activeElement?.closest(".fold-strip"));
-    for (let presses = 0; presses < 12 && await inStrip(); presses++) await page.keyboard.press("Tab");
-    const ringAtLine = await page.evaluate(() => {
-      const node = document.activeElement, style = node && getComputedStyle(node);
-      const ok = !!node?.matches(".fold-document .fold-unit[tabindex='0']:focus-visible") && /(^|\s)2px/.test(style.boxShadow) && style.boxShadow !== "none";
-      return { ok, at: `${node?.tagName}.${node?.className} "${node?.getAttribute("aria-label") ?? node?.textContent?.trim().slice(0, 40)}" shadow=${style?.boxShadow}` };
-    });
-    gate(ringAtLine.ok, `F13 en: Tab past the strip visibly focuses the reading line (${ringAtLine.at})`);
-    await page.keyboard.press("Shift+Tab");
-    assert.ok(await inStrip(), "F13 en: Shift+Tab from the reading line returns to the strip");
+    if (await adjust.count()) {
+      await expect(adjust).toBeVisible();
+      await article.press("Tab");
+      await expect(adjust).toBeFocused();
+      // F23: the reading group's one Tab stop is the roving line, after the strip in reading order: the first Tab stop past the strip is that line, with a visible ring.
+      const inStrip = () => page.evaluate(() => !!document.activeElement?.closest(".fold-strip"));
+      for (let presses = 0; presses < 12 && await inStrip(); presses++) await page.keyboard.press("Tab");
+      const ringAtLine = await page.evaluate(() => {
+        const node = document.activeElement, style = node && getComputedStyle(node);
+        const ok = !!node?.matches(".fold-document .fold-unit[tabindex='0']:focus-visible") && /(^|\s)2px/.test(style.boxShadow) && style.boxShadow !== "none";
+        return { ok, at: `${node?.tagName}.${node?.className} "${node?.getAttribute("aria-label") ?? node?.textContent?.trim().slice(0, 40)}" shadow=${style?.boxShadow}` };
+      });
+      gate(ringAtLine.ok, `F13 en: Tab past the strip visibly focuses the reading line (${ringAtLine.at})`);
+      await page.keyboard.press("Shift+Tab");
+      assert.ok(await inStrip(), "F13 en: Shift+Tab from the reading line returns to the strip");
+    } else {
+      gate(false, "F13 en: Tab past the strip visibly focuses the reading line (fold-strip-adjust missing)");
+    }
     await closeFold(page);
     await expect(page.locator(".fold-view")).toHaveCount(0);
     await railCheck(page, "en/closed");
@@ -340,109 +351,144 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
       gate(ratio >= 3, `F09 ${subject}: line focus ring ${shadow} = ${ratio?.toFixed(2)}:1 on paper`);
       await keyStop(page, "4", "takeaway");
       const redFlag = page.getByRole("img", { name: t("Red flag: kept by suggestion"), exact: true }).first();
-      await redFlag.scrollIntoViewIfNeeded({ timeout: 5_000 });
-      const flag = await redFlag.evaluate(probe => window.regress.contrast(getComputedStyle(probe).color, probe));
-      gate(flag >= 3 && await redFlag.isVisible(), `F18 ${subject}: real flag glyph ${flag.toFixed(2)}:1 on paper`);
+      if (await redFlag.count()) {
+        await redFlag.scrollIntoViewIfNeeded({ timeout: 5_000 });
+        const flag = await redFlag.evaluate(probe => window.regress.contrast(getComputedStyle(probe).color, probe));
+        gate(flag >= 3 && await redFlag.isVisible(), `F18 ${subject}: real flag glyph ${flag.toFixed(2)}:1 on paper`);
+      } else {
+        gate(false, `F18 ${subject}: real flag glyph missing`);
+      }
       await keyStop(page, "5", "topic");
       const map = page.getByRole("radio", { name: t("Map"), exact: true });
-      await map.press("Enter");
-      await page.keyboard.press("Tab");
-      const mapRatio = await page.evaluate(() => {
-        const node = document.activeElement;
-        if (!node.matches(".fold-map-node:focus-visible")) return 0;
-        const colour = /(rgba?\([^)]+\)|color\([^)]+\))/.exec(getComputedStyle(node).boxShadow)?.[1];
-        return colour ? window.regress.contrast(colour, node) : 0;
-      });
-      gate(mapRatio >= 3, `F09 ${subject}: Map node focus ring ${mapRatio.toFixed(2)}:1 on paper`);
-      await page.getByRole("radio", { name: t("Cards"), exact: true }).press("Enter");
+      if (await map.count()) {
+        await map.press("Enter");
+        await page.keyboard.press("Tab");
+        const mapRatio = await page.evaluate(() => {
+          const node = document.activeElement;
+          if (!node.matches(".fold-map-node:focus-visible")) return 0;
+          const colour = /(rgba?\([^)]+\)|color\([^)]+\))/.exec(getComputedStyle(node).boxShadow)?.[1];
+          return colour ? window.regress.contrast(colour, node) : 0;
+        });
+        gate(mapRatio >= 3, `F09 ${subject}: Map node focus ring ${mapRatio.toFixed(2)}:1 on paper`);
+        await page.getByRole("radio", { name: t("Cards"), exact: true }).press("Enter");
+      } else {
+        gate(false, `F09 ${subject}: Map node focus ring (Map radio missing)`);
+      }
     };
     // The audit's light paper (#fffcf0), where the old ring and flag fell short.
     await theme(page, t, "omarchy-light");
     await ring("en-light");
 
     // R3: raw table rows are the author's words and carry the source ink on hover/focus at every stop that shows them.
-    await keyStop(page, "1", "full");
-    const tableUnits = page.locator(".fold-document .fold-unit:not(.fold-off):has(th, td)");
-    const cells = [];
-    for (let i = 0, n = await tableUnits.count(); i < n; i++) {
-      await tableUnits.nth(i).hover();
-      cells.push(...await tableUnits.nth(i).evaluate(unit => [...unit.querySelectorAll(":is(th, td)")].filter(cell => cell.getClientRects().length)
-        .map(cell => { for (let node = cell; node && !node.classList.contains("fold-unit"); node = node.parentElement) if (getComputedStyle(node).textDecorationLine.includes("underline")) return true; return false; })));
+    try {
+      await keyStop(page, "1", "full");
+      const tableUnits = page.locator(".fold-document .fold-unit:not(.fold-off):has(th, td)");
+      const cells = [];
+      for (let i = 0, n = await tableUnits.count(); i < n; i++) {
+        await tableUnits.nth(i).hover({ timeout: 5_000 });
+        cells.push(...await tableUnits.nth(i).evaluate(unit => [...unit.querySelectorAll(":is(th, td)")].filter(cell => cell.getClientRects().length)
+          .map(cell => { for (let node = cell; node && !node.classList.contains("fold-unit"); node = node.parentElement) if (getComputedStyle(node).textDecorationLine.includes("underline")) return true; return false; })));
+      }
+      await page.mouse.move(0, 0);
+      gate(cells.length > 0 && cells.every(Boolean), `R3 ward/full: ${cells.filter(inked => !inked).length} of ${cells.length} table cells without source ink`);
+    } catch (error) {
+      gate(false, `R3 ward/full: ${error.message.split("\n")[0]}`);
     }
-    await page.mouse.move(0, 0);
-    gate(cells.length > 0 && cells.every(Boolean), `R3 ward/full: ${cells.filter(inked => !inked).length} of ${cells.length} table cells without source ink`);
 
     // F02 + F20: the "Why this line?" card explains the stop the reader is on, and its labels are no headings out of order.
-    await keyStop(page, "3", "key");
-    const line = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
-    await line.focus();
-    await page.keyboard.press("Enter");
-    await page.locator(".fold-peek-open").first().click();
-    const card = page.getByRole("group", { name: t("Why this line?"), exact: true });
-    await expect(card).toBeVisible();
-    await page.evaluate(axe.source);
-    const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
-    gate(order === 0, `F20 ward/key: axe heading-order violations with the card open: ${order}`);
-    for (const [key, name] of [["2", "brief"], ["4", "takeaway"], ["3", "key"]]) {
+    try {
+      await keyStop(page, "3", "key");
+      const line = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
       await line.focus();
-      await stop(page, key, name);
-      await page.waitForTimeout(400);
-      const label = (await page.locator(".fold-track .fold-stop[data-current] > span").textContent()).trim();
-      const text = await card.textContent().catch(() => "");
-      gate(text.includes(label), `F02 ward/${name}: the card names the current stop "${label}": ${JSON.stringify(text.slice(0, 120))}`);
+      await page.keyboard.press("Enter");
+      await page.locator(".fold-peek-open").first().click({ timeout: 5_000 });
+      const card = page.getByRole("group", { name: t("Why this line?"), exact: true });
+      await expect(card).toBeVisible({ timeout: 5_000 });
+      await page.evaluate(axe.source);
+      const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
+      gate(order === 0, `F20 ward/key: axe heading-order violations with the card open: ${order}`);
+      for (const [key, name] of [["2", "brief"], ["4", "takeaway"], ["3", "key"]]) {
+        await line.focus();
+        await stop(page, key, name);
+        await page.waitForTimeout(400);
+        const label = (await page.locator(".fold-track .fold-stop[data-current] > span").textContent()).trim();
+        const text = await card.textContent({ timeout: 2_000 }).catch(() => "");
+        gate(text.includes(label), `F02 ward/${name}: the card names the current stop "${label}": ${JSON.stringify(text.slice(0, 120))}`);
+      }
+      await line.focus();
+      for (let press = 0; press < 3 && await page.locator(".fold-peek-card").count(); press++) await page.keyboard.press("Escape");
+    } catch (error) {
+      const summary = error.message.split("\n")[0];
+      gate(false, `F20 ward/key: ${summary}`);
+      gate(false, `F02 ward/brief: ${summary}`);
     }
-    await line.focus();
-    for (let press = 0; press < 3 && await page.locator(".fold-peek-card").count(); press++) await page.keyboard.press("Escape");
 
     // F14: Rayos X lays the source where the line is: first characters on the same y.
-    await keyStop(page, "4", "takeaway");
-    const lensLine = page.locator(".fold-unit:not(.fold-off)", { hasText: "Intravenous" }).first();
-    await lensLine.focus();
-    const box = await lensLine.boundingBox();
-    await page.mouse.move(box.x + 300, box.y + 20);
-    await page.mouse.move(box.x + 320, box.y + 22);
-    await page.keyboard.down("Alt");
-    await page.waitForSelector(".fold-lens-page");
-    const lens = await page.evaluate(() => {
-      const first = element => { const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim()) { const range = document.createRange(); const at = node.data.search(/\S/); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect().y; } return null; };
-      return { lens: first(document.querySelector(".fold-lens-page")), line: first(document.activeElement) };
-    });
-    await page.keyboard.up("Alt");
-    gate(lens.lens !== null && Math.abs(lens.lens - lens.line) <= 1, `F14 ward/takeaway: lens text y ${lens.lens?.toFixed(1)} vs line text y ${lens.line?.toFixed(1)}`);
+    try {
+      await keyStop(page, "4", "takeaway");
+      const lensLine = page.locator(".fold-unit:not(.fold-off)", { hasText: "Intravenous" }).first();
+      await lensLine.focus({ timeout: 5_000 });
+      const box = await lensLine.boundingBox();
+      await page.mouse.move(box.x + 300, box.y + 20);
+      await page.mouse.move(box.x + 320, box.y + 22);
+      await page.keyboard.down("Alt");
+      await page.waitForSelector(".fold-lens-page", { timeout: 5_000 });
+      const lens = await page.evaluate(() => {
+        const first = element => { const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.data.trim()) { const range = document.createRange(); const at = node.data.search(/\S/); range.setStart(node, at); range.setEnd(node, at + 1); return range.getBoundingClientRect().y; } return null; };
+        return { lens: first(document.querySelector(".fold-lens-page")), line: first(document.activeElement) };
+      });
+      await page.keyboard.up("Alt");
+      gate(lens.lens !== null && Math.abs(lens.lens - lens.line) <= 1, `F14 ward/takeaway: lens text y ${lens.lens?.toFixed(1)} vs line text y ${lens.line?.toFixed(1)}`);
+    } catch (error) {
+      await page.keyboard.up("Alt").catch(() => {});
+      gate(false, `F14 ward/takeaway: ${error.message.split("\n")[0]}`);
+    }
 
     // F15b: the Corte divider ends above the bar.
-    await keyStop(page, "3", "key");
-    await page.keyboard.press("c");
-    await page.waitForSelector(".fold-view .glass-compare-line");
-    const cut = await page.evaluate(() => ({ line: document.querySelector(".fold-view .glass-compare-line").getBoundingClientRect().bottom, bar: document.querySelector(".fold-bar").getBoundingClientRect().top }));
-    gate(cut.line <= cut.bar + 0.5, `F15b ward/key: Corte divider bottom ${cut.line.toFixed(1)} vs bar top ${cut.bar.toFixed(1)}`);
+    try {
+      await keyStop(page, "3", "key");
+      await page.keyboard.press("c");
+      await page.waitForSelector(".fold-view .glass-compare-line", { timeout: 5_000 });
+      const cut = await page.evaluate(() => ({ line: document.querySelector(".fold-view .glass-compare-line").getBoundingClientRect().bottom, bar: document.querySelector(".fold-bar").getBoundingClientRect().top }));
+      gate(cut.line <= cut.bar + 0.5, `F15b ward/key: Corte divider bottom ${cut.line.toFixed(1)} vs bar top ${cut.bar.toFixed(1)}`);
+    } catch (error) {
+      gate(false, `F15b ward/key: ${error.message.split("\n")[0]}`);
+    }
     const view = page.locator(".fold-view"), toggle = view.locator(".fold-cut-toggle").first();
     for (const [key, name] of [["1", "full"], ["5", "topic"]]) {
-      // C before leaving, then try the same shortcut at each excluded stop.
-      await stop(page, key, name);
-      await expect(toggle).toBeDisabled();
-      await expect(toggle).toHaveAttribute("aria-pressed", "false");
-      await page.keyboard.press("c");
-      gate(await view.getAttribute("data-cut") === null && await view.locator(".glass-compare").count() === 0 &&
-        await view.locator(".fold-cutting").count() === 0, `F15a ward/${name}: Corte closes and cannot reopen or leave comparison styling`);
+      try {
+        // C before leaving, then try the same shortcut at each excluded stop.
+        await stop(page, key, name);
+        await expect(toggle).toBeDisabled({ timeout: 3_000 });
+        await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout: 3_000 });
+        await page.keyboard.press("c");
+        gate(await view.getAttribute("data-cut") === null && await view.locator(".glass-compare").count() === 0 &&
+          await view.locator(".fold-cutting").count() === 0, `F15a ward/${name}: Corte closes and cannot reopen or leave comparison styling`);
+      } catch (error) {
+        gate(false, `F15a ward/${name}: ${error.message.split("\n")[0]}`);
+      }
       await keyStop(page, "3", "key");
       if (name === "full") await page.keyboard.press("c");
     }
 
     // G3: keyboard Undo on the sent notice gives focus back to the line that was sent.
-    await keyStop(page, "3", "key");
-    const sent = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
-    await sent.focus();
-    await page.keyboard.press("d");
-    const menu = page.getByRole("menu", { name: t("Send line to"), exact: true });
-    await expect(menu).toBeVisible();
-    await menu.locator('[data-fold-target="tray"], [data-fold-target="sheet"], [data-fold-target="page"]').first().click();
-    const undo = page.locator(".fold-sent").getByRole("button", { name: t("撤销"), exact: true });
-    await undo.focus();
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".fold-sent")).toHaveCount(0);
-    const back = await page.evaluate(() => document.activeElement?.closest(".fold-unit")?.dataset.line ?? document.activeElement?.tagName);
-    gate(back === String(ASSESSMENT), `G3 ward/key: focus after keyboard Undo on the sent notice: ${back} (line ${ASSESSMENT} was sent)`);
+    try {
+      await keyStop(page, "3", "key");
+      const sent = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
+      await sent.focus();
+      await page.keyboard.press("d");
+      const menu = page.getByRole("menu", { name: t("Send line to"), exact: true });
+      await expect(menu).toBeVisible({ timeout: 5_000 });
+      await menu.locator('[data-fold-target="tray"], [data-fold-target="sheet"], [data-fold-target="page"]').first().click();
+      const undo = page.locator(".fold-sent").getByRole("button", { name: t("撤销"), exact: true });
+      await undo.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".fold-sent")).toHaveCount(0);
+      const back = await page.evaluate(() => document.activeElement?.closest(".fold-unit")?.dataset.line ?? document.activeElement?.tagName);
+      gate(back === String(ASSESSMENT), `G3 ward/key: focus after keyboard Undo on the sent notice: ${back} (line ${ASSESSMENT} was sent)`);
+    } catch (error) {
+      gate(false, `G3 ward/key: ${error.message.split("\n")[0]}`);
+    }
 
     // Topic: F03 riders of the inert page hidden; G1 a working out-of-fold chip; R4 the fold's "…" reads as added; F05 focus kept.
     await keyStop(page, "5", "topic");
@@ -453,7 +499,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     const sourceInk = await page.locator(".fold-topic-line .fold-source").evaluateAll(spans => spans.map(span => getComputedStyle(span).textDecorationLine));
     gate(sourceInk.length > 0 && sourceInk.every(line => line.includes("underline")), "R3 ward/topic: author words keep source ink");
     const chip = page.locator(".fold-topic .fold-out");
-    const chipText = await chip.textContent().catch(() => null), n = Number(/\d+/.exec(chipText ?? "")?.[0] ?? 0);
+    const chipText = await chip.textContent({ timeout: 2_000 }).catch(() => null), n = Number(/\d+/.exec(chipText ?? "")?.[0] ?? 0);
     gate(n > 0 && chipText === t("Out of fold · {{n}}", { n }), `G1 ward/topic: Topic shows ${JSON.stringify(chipText)}`);
     // F05: a click on the Topic background keeps the keys working.
     const topic = await page.locator(".fold-topic").boundingBox();
@@ -521,23 +567,32 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   try {
     await learning(page, t);
     await openFold(page, t);
-    const track = page.getByRole("slider", { name: t("Fold level"), exact: true });
-    await expect(track).toHaveAttribute("aria-description", t("Estudio needs a model"));
-    const current = await page.locator(".fold-view").getAttribute("data-stop");
-    await track.press("6");
-    await expect(page.locator(".fold-sent")).toHaveRole("status");
-    await expect(page.locator(".fold-sent")).toHaveText(t("Estudio needs a model"));
-    await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", current);
-    gate(true, "T03 long: key 6 announces the model requirement and preserves the current stop");
-    const actions = page.locator(".fold-actions-toggle");
-    await actions.press("Enter");
-    const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
-    await expect(memory).toHaveAttribute("title", `${t("Memory fold")} · Enter`);
-    await memory.press("Enter");
-    await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(actions).toBeFocused();
-    gate(true, "T11 long: Memory fold names Enter, opens through it and returns focus after Escape");
+    try {
+      const track = page.getByRole("slider", { name: t("Fold level"), exact: true });
+      await expect(track).toHaveAttribute("aria-description", t("Estudio needs a model"), { timeout: 3_000 });
+      const current = await page.locator(".fold-view").getAttribute("data-stop");
+      await track.press("6");
+      await expect(page.locator(".fold-sent")).toHaveRole("status", { timeout: 3_000 });
+      await expect(page.locator(".fold-sent")).toHaveText(t("Estudio needs a model"), { timeout: 3_000 });
+      await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", current);
+      gate(true, "T03 long: key 6 announces the model requirement and preserves the current stop");
+    } catch (error) {
+      gate(false, `T03 long: ${error.message.split("\n")[0]}`);
+    }
+    try {
+      const actions = page.locator(".fold-actions-toggle");
+      await expect(actions).toBeVisible({ timeout: 3_000 });
+      await actions.press("Enter");
+      const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
+      await expect(memory).toHaveAttribute("title", `${t("Memory fold")} · Enter`, { timeout: 3_000 });
+      await memory.press("Enter");
+      await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(actions).toBeFocused();
+      gate(true, "T11 long: Memory fold names Enter, opens through it and returns focus after Escape");
+    } catch (error) {
+      gate(false, `T11 long: ${error.message.split("\n")[0]}`);
+    }
     // F04: line focus never sits under the floating bar; the peek opens in view.
     await keyStop(page, "1", "full");
     await page.locator(".fold-document").focus();
