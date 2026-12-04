@@ -259,7 +259,6 @@ export async function launchBench(testInfo, flow) {
       return { seed, calls, securityEvidence: false };
     }, { seed: identifierSeed, ...identifierSites });
   }
-  if (!recording) await page.clock.setFixedTime(fixtureTime());
   page.setDefaultTimeout(10_000);
   page.on("pageerror", error => errors.push(error.message));
   const context = app.context();
@@ -270,6 +269,8 @@ export async function launchBench(testInfo, flow) {
   });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await appReady(app, page);
+  // Playwright's fake clock replaces window.performance, so install it only after first-document-painted settles.
+  if (!recording) await page.clock.setFixedTime(fixtureTime());
   await theme(page, t, variant.theme);
   const runtime = await canonicalRuntime(page, app);
   const runtimeHash = createHash("sha256").update(JSON.stringify(runtime)).digest("hex");

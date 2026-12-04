@@ -13,7 +13,7 @@ const convert = html => new Promise((resolve, reject) => {
     { eval: true, workerData: { module: moduleUrl, html } });
   const limit = setTimeout(() => {
     void worker.terminate();
-    reject(new Error("the field was still being converted after two minutes"));
+    reject(new assert.AssertionError({ message: "the field was still being converted after two minutes", actual: "timeout", expected: "converted" }));
   }, 120_000);
   worker.once("message", text => { clearTimeout(limit); void worker.terminate(); resolve(text); });
   worker.once("error", error => { clearTimeout(limit); reject(error); });

@@ -33,8 +33,13 @@ test("Glass can be switched on in a read-only vault before any glass was written
     service = await open(folder, appData);
     assert.equal(await readGlass(folder, { appData }), false, "a fresh vault starts with Glass off");
 
-    assert.equal(await writeGlass(folder, true, { appData }), true);
-    assert.equal(await writeShared(folder, true, { appData }), true);
+    try {
+      assert.equal(await writeGlass(folder, true, { appData }), true);
+      assert.equal(await writeShared(folder, true, { appData }), true);
+    } catch (error) {
+      if (error?.code === "EACCES" || error?.code === "GLASS_STATE_READ_ONLY") assert.fail("read-only vault rejected glass switch with permission error");
+      throw error;
+    }
     assert.equal(await readGlass(folder, { appData }), true);
     assert.equal(await readShared(folder, { appData }), true);
     assert.deepEqual(await readdir(folder), ["note.md"], "nothing was written into the read-only vault");

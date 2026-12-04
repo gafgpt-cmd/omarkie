@@ -69,6 +69,7 @@ test("every single-character edit of a mixed-ending document keeps source and te
 test("source-mode edits use the same rule: the inserted text never fuses with a neighbouring lone CR", () => {
   // The source editor rebuilds the saved text from each CodeMirror change with separateBreaks.
   const { separateBreaks } = model;
+  assert.equal(typeof separateBreaks, "function", "separateBreaks must be exported");
   const apply = (source, from, to, insert, ending) => {
     const first = sourceOffset(source, from), last = sourceOffset(source, to - from, first);
     return source.slice(0, first) + separateBreaks(source, first, last, insert.replace(/\n/g, ending)) + source.slice(last);

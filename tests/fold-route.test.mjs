@@ -18,7 +18,7 @@ import { writeGlassSettings } from "../electron/glass-state.mjs";
 import { requestFoldPayload, setPayloadKey } from "../electron/payload.mjs";
 import { endpoint, listenBridge } from "../electron/tutor-transport.mjs";
 import { checkFormat } from "../shared/fold-check.mjs";
-import { foldAutoRouteKey, foldRoute, foldSlotsFrom } from "../shared/fold-route.mjs";
+import { foldAutoRouteKey, foldRoute, foldRouteKey, foldSlotsFrom } from "../shared/fold-route.mjs";
 import { firstSentence } from "../shared/fold-text.mjs";
 import { foldLineAnswer } from "../shared/fold-ask.mjs";
 import { foldDocumentLadder } from "../shared/fold-units.mjs";
@@ -80,6 +80,12 @@ test("route decision: local by default, model routes only after the exact destin
   assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE), foldSlots: slots(remote) } }).code, "FOLD_EGRESS_UNCONFIRMED");
   const open = foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE), foldSlots: slots({ ...remote, allow: REMOTE }) } });
   assert.deepEqual([open.ready, open.model, open.egress, open.connection.neverOnline], [true, "slot-model", { kind: "remote", destination: REMOTE }, false]);
+  assert.equal(foldRouteKey(local), null);
+  assert.equal(foldRouteKey(open), JSON.stringify(["payload", REMOTE, "slot-model"]));
+  assert.equal(foldAutoRouteKey(local), null);
+  assert.equal(foldAutoRouteKey(allowed), JSON.stringify(["ladder", "agent", "agent:opencode", "deepseek-v4.1-flash"]));
+  assert.equal(foldAutoRouteKey(open), JSON.stringify(["ladder", "payload", `${REMOTE}/chat/completions`, "slot-model"]));
+  assert.equal(foldAutoRouteKey({ ...open, connection: { baseUrl: "not-a-url" } }), null);
   assert.throws(() => foldRoute({ slot: "nope", preferences: {} }), /Unknown fold slot/);
 });
 
