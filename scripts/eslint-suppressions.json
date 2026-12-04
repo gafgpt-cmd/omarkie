@@ -392,7 +392,7 @@
   },
   "src/components/GlassLayer.tsx": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
+      "count": 1
     },
     "react-hooks/exhaustive-deps": {
       "count": 9

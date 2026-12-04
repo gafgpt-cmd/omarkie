@@ -121,7 +121,7 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
 }
 
 type Drag =
-  | { from: ArrowEnd; box: EndMark }
+  | { from: ArrowEnd; box: EndMark; origin: Point }
   | { end: "from" | "to"; route: ArrowRoute; arrow: ArrowMark; line: SVGPathElement | null; head: SVGPathElement | null };
 
 export default function ArrowOverlay(props: Props) {
@@ -232,7 +232,9 @@ export default function ArrowOverlay(props: Props) {
         const mark = current.arrows.find(item => item.id === state.arrow.id);
         const other = state.end === "from" ? mark?.to : mark?.from;
         if (mark && !sameEnd(hit.end, other)) current.onUpdate(mark.id, state.end === "from" ? { from: hit.end } : { to: hit.end });
-      } else current.onCreate(state.from, hit.end);
+      } else if (Math.hypot(event.clientX - state.origin.x, event.clientY - state.origin.y) >= 8) {
+        current.onCreate(state.from, hit.end);
+      }
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", finish);
@@ -256,7 +258,7 @@ export default function ArrowOverlay(props: Props) {
     const hit = hitTest(event.clientX, event.clientY);
     if (!hit) { onMissing(); return; }
     event.preventDefault();
-    begin({ from: hit.end, box: hit.box });
+    begin({ from: hit.end, box: hit.box, origin: { x: event.clientX, y: event.clientY } });
   };
 
   const startEnd = (end: "from" | "to") => (event: React.PointerEvent) => {
