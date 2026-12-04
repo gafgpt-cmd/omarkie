@@ -140,7 +140,8 @@ export default function Flashcards({ id, note, content, panel, close }: {
     const limit = cardsPerNote - manualCards;
     const merged = [...freshInline, ...suggestions].slice(0, limit);
     if (note && window.desktop?.glass && merged.length < limit) {
-      const { magnets }: { magnets?: GlassMagnet[] } = await glassCall({ note, action: "show" });
+      const magnets: GlassMagnet[] = await glassCall({ note, action: "show" })
+        .then((value: { magnets?: GlassMagnet[] }) => value.magnets ?? [], () => []);
       if (activePanel.current !== panel) return;
       const answerKey = (text: string) => plainHighlights(text).trim().replace(/\s+/g, " ");
       const seen = new Set(highlights.map(target => answerKey(target.quote)));
