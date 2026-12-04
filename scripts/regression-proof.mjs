@@ -106,12 +106,15 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
       assert.equal(entry.args[0], "node_modules/playwright/cli.js", `${entry.id}: use the maintained Playwright CLI`);
       assert.equal(entry.args[1], "test", `${entry.id}: expected the Playwright test command`);
     }
-    if (entry.support !== undefined) {
-      assert.ok(Array.isArray(entry.support), `${entry.id}: support must list new test harness files`);
-      for (const name of entry.support) {
-        assert.ok(typeof name === "string" && safeFile(name) && name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs", `${entry.id}: unsafe test harness support`);
-        assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked support ${name}`);
-      }
+    const fixSupport = manifest.fixes[entry.fix]?.support;
+    assert.ok(entry.support === undefined || Array.isArray(entry.support), `${entry.id}: support must be an array`);
+    assert.ok(fixSupport === undefined || Array.isArray(fixSupport), `${entry.fix}: support must be an array`);
+    const support = [...(entry.support ?? []), ...(fixSupport ?? [])];
+    for (const name of support) {
+      assert.ok(typeof name === "string" && safeFile(name)
+        && ((name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs")
+          || (name.startsWith("shared/locales/") && name.endsWith(".json"))), `${entry.id}: unsafe or missing proof support`);
+      assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked proof support ${name}`);
     }
     if (entry.requiresEnv !== undefined) {
       assert.ok(Array.isArray(entry.requiresEnv) && entry.requiresEnv.every(name => ["OMARKIE_VISUAL_CANONICAL_IMAGE", "OMARKIE_VISUAL_CONTAINER", "SOURCE_DATE_EPOCH"].includes(name)), `${entry.id}: unknown required environment input`);
@@ -367,7 +370,9 @@ export async function prepare(manifest, scratch, baselines) {
       const target = path.join(directory, parent);
       const parentPaths = await exportCommit(parent, target, parent);
       const entries = manifest.cases.filter(entry => manifest.fixes[entry.fix].parent === parent);
-      const support = new Set(entries.flatMap(entry => entry.support ?? []));
+      const support = new Set(entries.flatMap(entry => [
+        ...(entry.support ?? []), ...(manifest.fixes[entry.fix].support ?? []),
+      ]));
       for (const name of support) assert.ok(!parentPaths.has(name), `${name}: support cannot replace pre-existing parent implementation`);
       // Preserve parent harness/chaos code; only cases and explicitly new test support cross over.
       for (const name of new Set([...entries.map(entry => entry.file), ...support])) {
