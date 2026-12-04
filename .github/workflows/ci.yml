@@ -336,9 +336,13 @@ jobs:
         with:
           name: bench-${{ matrix.gate }}${{ matrix.slug }}
           path: |
-            ${{ runner.temp }}/omarkie-bench/
-            !${{ runner.temp }}/omarkie-bench/**/node_modules
-            !${{ runner.temp }}/omarkie-bench/**/node_modules/**
+            ${{ runner.temp }}/omarkie-bench/coverage/run-*/run.json
+            ${{ runner.temp }}/omarkie-bench/coverage/run-*/report/
+            ${{ runner.temp }}/omarkie-bench/*/regression-*/results.json
+            ${{ runner.temp }}/omarkie-bench/*/regression-*/snapshot.json
+            ${{ runner.temp }}/omarkie-bench/*/regression-*/*.log
+            ${{ runner.temp }}/omarkie-bench/*/regression-*/*.jsonl
+            ${{ runner.temp }}/omarkie-bench/*/regression-*/*-screenshots/report.json
           if-no-files-found: error
           retention-days: 7
 

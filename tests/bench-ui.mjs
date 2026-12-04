@@ -267,10 +267,29 @@ export async function launchBench(testInfo, flow) {
     if (url.hostname === "127.0.0.1") await route.continue();
     else { external.push(url.href); await route.abort("blockedbyclient"); }
   });
+  if (!recording) {
+    // Freeze only Date in the renderer; Playwright's page.clock replaces window.performance and empties getEntriesByName().
+    const fixed = fixtureTime();
+    const freezeDate = now => {
+      if (globalThis.__omarkieFixedDateInstalled) return;
+      globalThis.__omarkieFixedDateInstalled = true;
+      const RealDate = globalThis.Date;
+      class FixedDate extends RealDate {
+        constructor(...args) { super(...(args.length === 0 ? [now] : args)); }
+        static now() { return now; }
+      }
+      Object.defineProperty(FixedDate, "name", { value: "Date" });
+      globalThis.Date = new Proxy(FixedDate, {
+        apply(_target, _thisArg, args) {
+          return args.length === 0 ? new RealDate(now).toString() : RealDate(...args);
+        },
+      });
+    };
+    await page.addInitScript(freezeDate, fixed);
+    await page.evaluate(freezeDate, fixed);
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await appReady(app, page);
-  // Playwright's fake clock replaces window.performance, so install it only after first-document-painted settles.
-  if (!recording) await page.clock.setFixedTime(fixtureTime());
   await theme(page, t, variant.theme);
   const runtime = await canonicalRuntime(page, app);
   const runtimeHash = createHash("sha256").update(JSON.stringify(runtime)).digest("hex");

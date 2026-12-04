@@ -2865,7 +2865,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") });
 
   // The orphan tray sits on the document pane's start edge, clear of the rails beside it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const style = document.documentElement.style;
     const publish = () => {
       const box = scroller.getBoundingClientRect();
@@ -2877,9 +2877,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     publish();
     const sizes = new ResizeObserver(publish);
     sizes.observe(scroller);
+    const shell = scroller.closest(".app-shell");
+    const layoutClasses = shell ? new MutationObserver(publish) : null;
+    if (shell && layoutClasses) layoutClasses.observe(shell, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("resize", publish);
     return () => {
-      sizes.disconnect(); window.removeEventListener("resize", publish);
+      sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
       style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-height");
       document.documentElement.removeAttribute("data-glass-short-pane");
     };
