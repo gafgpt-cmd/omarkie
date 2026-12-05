@@ -211,6 +211,21 @@ async function selfTest() {
   assert.deepEqual(profile.src, ["src", "shared"]);
   assert.deepEqual(profile.exclude, ["**/node_modules/**"]);
   assert.equal(profile.excludeAfterRemap, true);
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-coverage-ssr-")), raw = path.join(scratch, "v8"), sources = path.join(scratch, "ssr");
+  await Promise.all([mkdir(raw), mkdir(sources)]);
+  const module = path.join(root, "src/example dir/example.ts"), sourceURL = module.replaceAll(" ", "%20");
+  const map = Buffer.from(JSON.stringify({ version: 3, sources: ["example.ts"], sourcesContent: ["export const a = 1;\n"], mappings: ";;;AAAA" })).toString("base64");
+  const text = `(async function anonymous(a,b\n) {\n"use strict";\nconst a = 1;\n//# sourceURL=${sourceURL}\n//# sourceMappingURL=data:application/json;base64,${map}\n\n})`;
+  const capture = path.join(sources, "capture.js"), disk = pathToFileURL(path.join(root, "shared/example.mjs")).href;
+  await writeFile(capture, text);
+  const report = (url, end) => ({ url, functions: [{ functionName: "", ranges: [{ startOffset: 0, endOffset: end, count: 1 }] }] });
+  await writeFile(path.join(raw, "coverage-1.json"), JSON.stringify({ result: [report(disk, 10), report(sourceURL, text.length)] }));
+  assert.equal(await remapTransformed(raw, sources), 1);
+  const remapped = await json(path.join(raw, "coverage-1.json"));
+  assert.deepEqual(remapped.result.map(entry => entry.url), [disk, pathToFileURL(capture).href]);
+  assert.deepEqual(remapped["source-map-cache"][pathToFileURL(capture).href].data.sources, [module]);
+  await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [report(sourceURL, text.length + 1)] }));
+  await assert.rejects(remapTransformed(raw, sources), /No captured SSR source/);
   console.log("coverage ratchet self-test passed");
 }
 
