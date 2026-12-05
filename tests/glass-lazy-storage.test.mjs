@@ -153,3 +153,11 @@ test("a pre-existing non-Glass .omarkie folder does not acquire Glass storage fr
   await writeShared(root, true, { appData });
   assert.deepEqual(await readdir(path.join(root, ".omarkie")), ["unrelated.json"]);
 });
+
+test("a switch saved while the first edit creates the store survives a fresh read", async t => {
+  const environment = await vault(t), { root, appData } = environment;
+  const service = await open(environment);
+  t.after(() => service.close());
+  await Promise.all([service.request({ action: "add", note: "note.md", ...sticky }), writeGlass(root, true, { appData })]);
+  assert.equal((await readGlassSettings(root, { appData })).visible, true);
+});

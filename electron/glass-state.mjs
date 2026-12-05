@@ -84,8 +84,9 @@ export async function glassStateFile(root, { appData } = {}) {
 
 // Writes and the watcher's read take turns: a read that started before a write finished must not
 // broadcast after the write's reply, or the window flips back to the state it just left.
+// The service picks its vault id in a turn too, so a switch saved before the first edit lands under that same id.
 let turn = Promise.resolve();
-function inTurn(work) {
+export function inTurn(work) {
   const run = turn.then(work);
   turn = run.catch(() => {});
   return run;
