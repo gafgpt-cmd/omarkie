@@ -16,6 +16,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -35,6 +36,9 @@ await writeFile(path.join(vault, "badge.png"), await sharp({ create: { width: 64
 const script = name => path.join(home, `${name}.mjs`);
 await writeFile(script("enhance"), `import { copyFile } from "node:fs/promises";\nawait copyFile(process.argv[2], process.argv[3]);\n`);
 await writeFile(script("stt"), `process.stdout.write("a short memo");\n`);
+// Chromium's default fake microphone beeps twice a second, so what a short recording hears depends on timing.
+const silence = path.join(home, "silence.wav");
+await writeFile(silence, encodeVoiceWav(new Float32Array(48_000), 48_000));
 function session(content) {
   return { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
     content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
@@ -81,7 +85,7 @@ function installColourKit() {
 }
 
 async function open(extra = {}) {
-  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env: { ...env, ...extra } });
+  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${silence}`], env: { ...env, ...extra } });
   const page = await app.firstWindow(), errors = [];
   await page.addInitScript(installColourKit);
   await page.evaluate(installColourKit);
@@ -552,6 +556,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         assert.equal(await landsOnSurface(at), "surface", `${tool}: the click misses the placement surface`);
         await page.mouse.click(at.x, at.y);
         await expect(page.locator("[data-voice-pill]"), `${tool} did not start`).toBeVisible({ timeout: 5_000 });
+        // Past the segmenter's 4 s buffer and the archive's first 1 s slice, every lecture cancels in the same state.
+        if (tool === "lecture") await expect(page.locator("[data-voice-clock]")).toHaveText(/^00:0[5-9]$/, { timeout: 10_000 });
         await page.locator("[data-voice-cancel]").click();
         await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
         await page.locator('[data-glass-tool="select"]').click();
