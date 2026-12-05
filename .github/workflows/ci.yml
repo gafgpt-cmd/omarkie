@@ -221,7 +221,7 @@ jobs:
       - name: Run PR mutation gate
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
-          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
           OM_MUTATION_SHARD: ${{ matrix.part }}/8
         run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
       - name: Return the checkout and bench scratch to the runner
