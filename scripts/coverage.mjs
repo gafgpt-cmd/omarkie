@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { desktopTests } from "../tests/coverage-desktop.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -16,7 +16,7 @@ const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcema
 const digest = data => createHash("sha256").update(data).digest("hex");
 const json = async filename => JSON.parse(await readFile(filename, "utf8"));
 const save = (filename, data) => writeFile(filename, `${JSON.stringify(data, null, 2)}\n`);
-const portable = filename => path.relative(root, filename).split(path.sep).join("/");
+const portable = (filename, base = root) => path.relative(base, filename).split(path.sep).join("/");
 
 async function outside(filename) {
   await mkdir(filename, { recursive: true });
@@ -25,10 +25,10 @@ async function outside(filename) {
   return resolved;
 }
 
-function measurement(summary) {
+function measurement(summary, base) {
   const result = {};
   for (const [filename, values] of Object.entries(summary)) {
-    const key = filename === "total" ? filename : portable(filename);
+    const key = filename === "total" ? filename : portable(filename, base);
     assert.ok(key === "total" || /^(src|shared)\//.test(key), `Unexpected remapped coverage path: ${key}`);
     result[key] = {};
     for (const metric of metrics) {
@@ -89,7 +89,7 @@ async function observed(directory) {
   assert.deepEqual(run.exitCodes, { build: 0, unit: 0, desktop: 0, report: 0 }, "Cannot use coverage from a failed or incomplete run");
   const summary = await readFile(path.join(directory, "report", "coverage-summary.json"), "utf8");
   assert.equal(digest(summary), run.summarySha256, "Coverage summary changed after collection");
-  const measured = measurement(JSON.parse(summary));
+  const measured = measurement(JSON.parse(summary), run.root);
   for (const filename of await inventory()) assert.ok(measured[filename], `Source omitted from --all coverage: ${filename}`);
   assert.ok(run.rendererReports > 0 && run.rendererHits > 0 && run.nodeReports > 0, "Missing real renderer or native Node V8 coverage");
   return { version: 1, profile, observed: { summarySha256: run.summarySha256, rendererReports: run.rendererReports, rendererHits: run.rendererHits, nodeReports: run.nodeReports }, measurement: measured };
@@ -103,21 +103,59 @@ function run(command, args, env) {
   });
 }
 
+// Vite's SSR runner evaluates its transformed copy of a module and names it by bare path. Those V8 offsets describe
+// text that is not on disk, so point each report at the captured text and remap it through Vite's inline source map.
+const transformed = entry => path.isAbsolute(entry.url);
+async function captured(sources) {
+  const index = new Map();
+  for (const name of await readdir(sources)) {
+    const filename = path.join(sources, name), text = await readFile(filename, "utf8");
+    const url = [...text.matchAll(/^\/\/# sourceURL=(\S+)$/gm)].at(-1)?.[1];
+    const map = [...text.matchAll(/^\/\/# sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)$/gm)].at(-1)?.[1];
+    assert.ok(url && map, `Captured SSR module lacks its sourceURL or inline source map: ${filename}`);
+    const data = JSON.parse(Buffer.from(map, "base64").toString("utf8")), base = path.dirname(decodeURI(url));
+    data.sources = data.sources.map(source => path.resolve(base, source));
+    index.set(`${url}\n${text.length}`, { url: pathToFileURL(filename).href, data });
+  }
+  return index;
+}
+async function remapTransformed(raw, sources) {
+  const index = await captured(sources);
+  let remapped = 0;
+  for (const name of await readdir(raw)) {
+    if (!name.startsWith("coverage-")) continue;
+    const filename = path.join(raw, name), data = await json(filename);
+    if (!data.result.some(transformed)) continue;
+    const cache = data["source-map-cache"] ?? {};
+    for (const entry of data.result.filter(transformed)) {
+      const capture = index.get(`${entry.url}\n${entry.functions[0].ranges[0].endOffset}`);
+      assert.ok(capture, `No captured SSR source for transformed module report: ${entry.url}`);
+      entry.url = capture.url;
+      cache[capture.url] = { data: capture.data };
+      remapped++;
+    }
+    await writeFile(filename, JSON.stringify({ ...data, "source-map-cache": cache }));
+  }
+  return remapped;
+}
+
 async function collect(artifacts) {
   const require = createRequire(import.meta.url), packageFile = require.resolve("c8/package.json"), metadata = await json(packageFile);
   assert.equal(metadata.name, "c8");
   assert.equal(metadata.version, profile.c8, "Install the verified official c8@12.0.0");
   const directory = await mkdtemp(path.join(await outside(artifacts), "run-"));
-  const raw = path.join(directory, "v8"), report = path.join(directory, "report"), qa = path.join(directory, "desktop");
-  await Promise.all([mkdir(raw), mkdir(report), mkdir(qa)]);
+  const raw = path.join(directory, "v8"), report = path.join(directory, "report"), qa = path.join(directory, "desktop"), sources = path.join(directory, "ssr");
+  await Promise.all([mkdir(raw), mkdir(report), mkdir(qa), mkdir(sources)]);
   console.log(`Coverage run: ${directory}`);
-  const manifest = { version: 1, profile, exitCodes: {} };
-  const env = { ...process.env, NODE_V8_COVERAGE: raw, OMARKIE_QA_DIR: qa };
+  const manifest = { version: 1, profile, root, exitCodes: {} };
+  const ssr = `--import=${pathToFileURL(path.join(root, "tests/coverage-ssr.mjs")).href}`;
+  const env = { ...process.env, NODE_V8_COVERAGE: raw, OMARKIE_QA_DIR: qa, OMARKIE_SSR_SOURCES: sources, NODE_OPTIONS: [process.env.NODE_OPTIONS, ssr].filter(Boolean).join(" ") };
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   manifest.exitCodes.build = await run(npm, profile.build.slice(1), { ...process.env, OMARKIE_QA_DIR: qa });
   if (manifest.exitCodes.build !== 0) { await save(path.join(directory, "run.json"), manifest); return manifest.exitCodes.build; }
   manifest.exitCodes.unit = await run(npm, profile.unit.slice(1), env);
   manifest.exitCodes.desktop = await run(process.execPath, ["tests/coverage-desktop.mjs"], { ...env, OMARKIE_RENDERER_COVERAGE: raw });
+  console.log(`Coverage remapped ${await remapTransformed(raw, sources)} reports of transformed module copies`);
   const config = path.join(directory, "c8.json");
   await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": raw, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
   const bin = path.resolve(path.dirname(packageFile), typeof metadata.bin === "string" ? metadata.bin : metadata.bin.c8);
@@ -173,6 +211,21 @@ async function selfTest() {
   assert.deepEqual(profile.src, ["src", "shared"]);
   assert.deepEqual(profile.exclude, ["**/node_modules/**"]);
   assert.equal(profile.excludeAfterRemap, true);
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-coverage-ssr-")), raw = path.join(scratch, "v8"), sources = path.join(scratch, "ssr");
+  await Promise.all([mkdir(raw), mkdir(sources)]);
+  const module = path.join(root, "src/example dir/example.ts"), sourceURL = module.replaceAll(" ", "%20");
+  const map = Buffer.from(JSON.stringify({ version: 3, sources: ["example.ts"], sourcesContent: ["export const a = 1;\n"], mappings: ";;;AAAA" })).toString("base64");
+  const text = `(async function anonymous(a,b\n) {\n"use strict";\nconst a = 1;\n//# sourceURL=${sourceURL}\n//# sourceMappingURL=data:application/json;base64,${map}\n\n})`;
+  const capture = path.join(sources, "capture.js"), disk = pathToFileURL(path.join(root, "shared/example.mjs")).href;
+  await writeFile(capture, text);
+  const report = (url, end) => ({ url, functions: [{ functionName: "", ranges: [{ startOffset: 0, endOffset: end, count: 1 }] }] });
+  await writeFile(path.join(raw, "coverage-1.json"), JSON.stringify({ result: [report(disk, 10), report(sourceURL, text.length)] }));
+  assert.equal(await remapTransformed(raw, sources), 1);
+  const remapped = await json(path.join(raw, "coverage-1.json"));
+  assert.deepEqual(remapped.result.map(entry => entry.url), [disk, pathToFileURL(capture).href]);
+  assert.deepEqual(remapped["source-map-cache"][pathToFileURL(capture).href].data.sources, [module]);
+  await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [report(sourceURL, text.length + 1)] }));
+  await assert.rejects(remapTransformed(raw, sources), /No captured SSR source/);
   console.log("coverage ratchet self-test passed");
 }
 
