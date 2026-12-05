@@ -164,8 +164,14 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
     note: "Note.md", vault: null, canWrite: true, preferences: {}, out: () => null,
     ladderModel: { offline: false, state: null, run: null, error: null },
   })));
+  // Topic mounts its cards a slice per frame: wait for all 12 so every run leaves Topic in the same state.
+  const sliced = async () => {
+    for (let frame = 0; frame < 12 && container.querySelectorAll(".fold-card").length < 12; frame++) await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
+    assert.equal(container.querySelectorAll(".fold-card").length, 12, "Topic mounts every card");
+  };
   try {
     await render("topic");
+    await sliced();
     const chip = container.querySelector(".fold-topic .fold-out");
     assert.ok(chip, "Topic renders an out-of-fold chip");
     assert.deepEqual(new Set(chip.dataset.marks.split(" ")), new Set(entries.map(mark => mark.id)), "Topic accounts for all marks, including unlocated and stale highlights");
@@ -178,6 +184,7 @@ test("Topic accounts for every mark and opens the re-anchor tray for orphan mark
     await render("key");
     await act(async () => marks.set({ ...marks.get(), marks: entries.filter(mark => mark.id === "orphan" || mark.id === "missing-quote") }));
     await render("topic");
+    await sliced();
     await act(async () => container.querySelector(".fold-topic .fold-out").click());
     assert.equal(container.querySelector(".fold-tray-chip").getAttribute("aria-expanded"), "true", "an orphan-only Topic jump opens its tray");
   } finally {
