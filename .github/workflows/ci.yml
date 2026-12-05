@@ -291,6 +291,10 @@ jobs:
           persist-credentials: false
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Fetch original regression fix history
+        if: matrix.gate == 'regressions'
+        # Squash merges leave the manifest's original fix commits outside main.
+        run: git fetch --no-tags origin refs/pull/118/head:refs/bench/regression-parents
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "26.13.1"
@@ -327,14 +331,36 @@ jobs:
       - name: Return the checkout and bench scratch to the runner
         if: always() && env.WORKSPACE_OWNER != ''
         run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+      - name: Stage bench reports for artifact upload
+        if: always()
+        run: |
+          dest="$RUNNER_TEMP/omarkie-bench-upload"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          src="$RUNNER_TEMP/omarkie-bench"
+          copy_rel() {
+            rel="${1#"$src/"}"
+            mkdir -p "$dest/$(dirname "$rel")"
+            cp -a "$1" "$dest/$rel"
+          }
+          for f in \
+            "$src"/coverage/run-*/run.json \
+            "$src"/coverage/run-*/report \
+            "$src"/*/regression-*/results.json \
+            "$src"/*/regression-*/snapshot.json \
+            "$src"/*/regression-*/*.log \
+            "$src"/*/regression-*/*.jsonl \
+            "$src"/*/regression-*/*-screenshots/report.json; do
+            [ -e "$f" ] && copy_rel "$f"
+          done
+          if [ -n "${WORKSPACE_OWNER:-}" ]; then
+            chown -R "$WORKSPACE_OWNER" "$dest"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bench-${{ matrix.gate }}${{ matrix.slug }}
-          path: |
-            ${{ runner.temp }}/omarkie-bench/
-            !${{ runner.temp }}/omarkie-bench/**/node_modules
-            !${{ runner.temp }}/omarkie-bench/**/node_modules/**
+          path: ${{ runner.temp }}/omarkie-bench-upload
           if-no-files-found: error
           retention-days: 7
 
