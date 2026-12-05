@@ -902,7 +902,7 @@ const handlers = {
   } return true; },
   cancelClose: () => { closing = false; },
   recent: () => workspace.recent(),
-  recentAction: async (_, action, file) => { if (action !== "open") return workspace.recentAction(action, file); const item = (await workspace.recent()).find(item => item.path === file); if (!item) throw new Error(t("最近项目已移除。")); await workspace.remember(file, item.folder); return item.folder ? store.scan(file) : store.open(file); },
+  recentAction: async (_, action, file) => { if (action !== "open") return workspace.recentAction(action, file); const item = (await workspace.recent()).find(item => item.path === file); if (!item) throw new Error(t("最近项目已移除。")); void workspace.remember(file, item.folder).catch(showError); return item.folder ? store.scan(file) : store.open(file); },
   searchFiles: async (_, query, options) => {
     const inventory = await store.scan();
     const result = await workspace.search(inventory.files.filter(file => !/\.base$/i.test(file.name)), query, { ...options, encodings: Object.fromEntries([...store.records.values()].filter(record => record.path).map(record => [record.path, record.encoding])) });
@@ -955,7 +955,7 @@ const handlers = {
     if (result.canceled) return null;
     const file = result.filePaths[0], record = isPdf(file) ? await openPdf(file) : await store.open(file);
     if (!record) return null;
-    await workspace.remember(record.path);
+    void workspace.remember(record.path).catch(showError);
     prioritizeGlass(record.path);
     return record;
   },
@@ -966,11 +966,11 @@ const handlers = {
     });
     if (result.canceled) return null;
     const scanned = await store.scan(result.filePaths[0]);
-    await workspace.remember(scanned.folder, true);
+    void workspace.remember(scanned.folder, true).catch(showError);
     return scanned;
   },
   scan: () => store.scan(),
-  token: async (_, token) => { const record = await store.openToken(token); await workspace.remember(record.path); prioritizeGlass(record.path); return record; },
+  token: async (_, token) => { const record = await store.openToken(token); void workspace.remember(record.path).catch(showError); prioritizeGlass(record.path); return record; },
   reopen: (_, id) => store.reload(id),
   writeClipboard: (_, text) => clipboard.writeText(String(text)),
   readClipboard: () => clipboard.readText(),
