@@ -5,11 +5,17 @@
 - Install the Node version pinned in `tests/visual-runtime.json`.
 - Run `npm ci`.
 - Install Semgrep 1.187.0 in an isolated environment.
-- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof and mutation harness self-tests and the regression manifest's fix-commit check.
+- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof, mutation harness and targeted-verify self-tests and the regression manifest's fix-commit check.
 - Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; new ones fail. A recorded security count above what the scan finds also fails (`security.stale-suppression`).
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
 - Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
+- Run `npm run verify -- --changed origin/main` for the targeted set (the local no-mistakes `test` command):
+  - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).
+  - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).
+  - an app module no step reaches climbs its importers to the nearest that map.
+  - `package.json`, lockfile, or a still unreached runtime file (`src/App.tsx`, `electron/main.mjs`): full plan.
+  - broad regression stays on CI (`npm run verify` shards); the no-mistakes CI step fixes failures there.
 - Run `npm run test:bench` for verification, coverage, mutation, approved visuals, regression proof and five repeat runs.
 
 ## Isolation
