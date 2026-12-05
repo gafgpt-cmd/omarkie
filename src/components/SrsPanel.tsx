@@ -77,7 +77,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const [ankiNote, setAnkiNote] = useState("");
   const [feedback, setFeedback] = useState<"good" | "again" | null>(null);
   const feedbackTimer = useRef<number | null>(null);
-  useEffect(() => () => { if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current); }, []);
+  useEffect(() => () => { if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current); }, []);
   const plan = useMemo(() => sessionPlan(due.due, minutes, start), [due.due, minutes, start]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
@@ -166,7 +166,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     try {
       await glassCall({ action: "srs-review", id: current.id, grade: value,
         ...(durationMs <= 600_000 ? { durationMs } : {}) });
-      if (feedbackTimer.current !== null) clearTimeout(feedbackTimer.current);
+      if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
       setFeedback(value === "again" ? "again" : value === "good" || value === "easy" ? "good" : null);
       feedbackTimer.current = window.setTimeout(() => { setFeedback(null); feedbackTimer.current = null; }, 220);
       setRevealed(false);
