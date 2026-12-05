@@ -114,10 +114,12 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
     setPlan({ sheet, size, wide, screens });
   });
   useLayoutEffect(() => {
-    if (!sheet || current || !size) return;
-    const frame = requestAnimationFrame(() => measure());
-    return () => cancelAnimationFrame(frame);
-  }, [sheet, wide, size, current]);
+    const element = pane.current;
+    if (!element || !sheet || current || !size) return;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [pane, sheet, wide, size, current]);
 
   return current?.screens;
 }
