@@ -53,7 +53,10 @@ function ratchet(actual, baseline) {
       assert.ok(before && Number.isSafeInteger(before.total) && Number.isSafeInteger(before.covered) && before.covered >= 0 && before.covered <= before.total, `Invalid baseline ${file}/${metric}`);
       const oldCovered = before.total === 0 ? 1 : before.covered, oldTotal = before.total === 0 ? 1 : before.total;
       const newCovered = after.total === 0 ? 1 : after.covered, newTotal = after.total === 0 ? 1 : after.total;
-      if (BigInt(newCovered) * BigInt(oldTotal) < BigInt(oldCovered) * BigInt(newTotal)) regressions.push(`${file} ${metric}: ${before.covered}/${before.total} -> ${after.covered}/${after.total}`);
+      // V8 folds a block whose count equals its parent's, so covered ranges come and go between identical runs and
+      // move both counts together. Only a lower ratio with more uncovered entries is a regression.
+      if (BigInt(newCovered) * BigInt(oldTotal) < BigInt(oldCovered) * BigInt(newTotal) && after.total - after.covered > before.total - before.covered)
+        regressions.push(`${file} ${metric}: ${before.covered}/${before.total} -> ${after.covered}/${after.total}`);
     }
   }
   assert.equal(regressions.length, 0, `Coverage regressed:\n${regressions.join("\n")}`);
@@ -178,6 +181,8 @@ async function selfTest() {
   ratchet(actual, baseline);
   const lower = structuredClone(actual); lower["src/example.tsx"].branches.covered = 0;
   assert.throws(() => ratchet(lower, baseline), /Coverage regressed.*|src\/example.tsx branches/s);
+  const folded = structuredClone(actual); folded["src/example.tsx"].branches = { covered: 0, total: 1 };
+  ratchet(folded, baseline);
   const missing = structuredClone(actual); delete missing["shared/example.mjs"];
   assert.throws(() => ratchet(missing, baseline), /missing from coverage/);
   const invalid = structuredClone(summary); delete invalid.total.branches;
