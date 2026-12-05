@@ -106,7 +106,9 @@ async function verify() {
     const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);
   }
-  const failed = [], seconds = {};
+  const failed = [], seconds = {}, overruns = [];
+  // Local gates on slower hosts report perf overruns without failing; CI always enforces every budget.
+  const reportPerf = process.env.OMARKIE_VERIFY_PERF === "report" && process.env.CI !== "true";
   for (const [index, command] of list.entries()) {
     console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
     let started = performance.now();
@@ -123,20 +125,23 @@ async function verify() {
     seconds[command] = elapsedSeconds;
     if (result.code !== 0) failed.push({ command, ...result });
     else if (budget !== undefined && elapsedSeconds > budget) {
-      failed.push({
+      const overrun = {
         command, ...result, kind: "performance",
         budgetSeconds: budget, elapsedSeconds,
         notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
-      });
+      };
+      if (reportPerf) overruns.push(overrun);
+      else failed.push(overrun);
     }
   }
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
     writeFileSync(options.json, JSON.stringify({
-      shard: shard?.index ?? 1, of: shard?.count ?? 1, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, steps: list.length, seconds, failed,
+      shard: shard?.index ?? 1, of: shard?.count ?? 1, attempt: Number(process.env.GITHUB_RUN_ATTEMPT) || 1, steps: list.length, seconds, failed, overruns,
       performance: { ratio: 1.25, budgets, unmeasured: list.filter(command => budgets[command] === undefined) },
     }, null, 2) + "\n", "utf8");
   }
+  for (const { command, notes } of overruns) console.warn(`=== verify PERF reported (not failing, OMARKIE_VERIFY_PERF=report): ${command}: ${notes[0]}`);
   if (!failed.length) {
     console.log(`\nVERIFY PASS: ${label}${list.length}/${list.length} steps`);
   } else {
