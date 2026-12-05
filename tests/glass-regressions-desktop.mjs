@@ -265,9 +265,9 @@ try {
     const listed = async () => {
       const value = await axi(vault, "glass", "list", "--note", doc, "--vault", vault);
       const picture = value.magnets.find(magnet => magnet.fields.kind === "image")?.fields;
-      return { picture, directory: path.join(assetRoot, path.basename(value.journal, ".jsonl")) };
+      return { picture, directory: value.journal ? path.join(assetRoot, path.basename(value.journal, ".jsonl")) : null };
     };
-    await expect.poll(async () => (await listed()).picture?.display ?? null, { timeout: 90_000 }).toBeTruthy();
+    await expect.poll(async () => { const { picture, directory } = await listed(); return Boolean(picture?.display && directory); }, { timeout: 90_000 }).toBe(true);
     const { picture, directory } = await listed();
     const originalSize = await sharp(path.join(directory, picture.asset)).metadata();
     assert.deepEqual([originalSize.width, originalSize.height], [4000, 6000], "the original keeps its pixels");
