@@ -1,0 +1,80 @@
+name: Mutation
+
+# Stryker mutation testing on the dedicated self-hosted mutation runner only.
+# runs-on is a fixed label list: no repository variable, hosted or Ubicloud fallback.
+# Fork pull requests from external contributors wait for maintainer approval (repository Actions setting).
+on:
+  pull_request:
+    paths:
+      - "shared/**"
+      - "src/**"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "pr: incremental scan of every mutated module; full: rerun every mutant; micro: study-sections smoke"
+        type: choice
+        options: [pr, full, micro]
+        default: pr
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mutation:
+    runs-on: [self-hosted, dell7]
+    timeout-minutes: ${{ inputs.mode == 'full' && 1440 || 240 }}
+    env:
+      TZ: UTC
+      MODE: ${{ inputs.mode || 'pr' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: "26.13.1"
+          cache: npm
+      - run: npm ci
+      - name: Restore incremental mutation evidence
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: mutation-cache
+        with:
+          path: ${{ runner.temp }}/omarkie-mutation/core/cache/
+          key: mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: |
+            mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-
+            mutation-self-hosted-node26-
+      - name: Run Stryker (${{ env.MODE }})
+        env:
+          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-mutation
+          # Pull requests scan only the mutated modules they change.
+          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          mkdir -p "$OM_MUTATION_ARTIFACT_DIR/core/cache"
+          case "$MODE" in
+            pr) npm run test:mutation ;;
+            full) npm run test:mutation:full ;;
+            micro) npm run test:mutation:micro ;;
+            *) echo "::error::unknown mutation mode: $MODE"; exit 1 ;;
+          esac
+      - name: Save incremental mutation evidence
+        if: always() && steps.mutation-cache.outputs.cache-hit != 'true' && env.MODE != 'micro'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/omarkie-mutation/core/cache/
+          key: mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: mutation-${{ env.MODE }}
+          path: |
+            ${{ runner.temp }}/omarkie-mutation/
+            !${{ runner.temp }}/omarkie-mutation/**/node_modules
+            !${{ runner.temp }}/omarkie-mutation/**/node_modules/**
+          if-no-files-found: ignore
+          retention-days: 14

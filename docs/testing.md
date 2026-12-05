@@ -47,14 +47,42 @@
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
 - Renderer chunks build unminified and split onto each source's own text (`scripts/coverage-map.mjs`): exact function offsets, unrun stretches placed per source, tree-shaken code unrun. c8 gets no chunk source map.
-- `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`bench-core`).
-- `npm run test:mutation:full`: complete core mutation run; workflow triggers in [CI](#ci).
+- `npm run test:mutation`: incremental Stryker scan; CI usage in [Mutation](#mutation).
+- `npm run test:mutation:full`: complete core mutation run.
 - `npm run test:mutation:micro`: small mutation check while developing.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
 - `--list` inventories proof cases only. It never counts as execution.
+
+## Mutation
+
+Stryker 10.1.1 with the official TAP runner over native `node:test` (`scripts/mutation.mjs`, `scripts/stryker.config.mjs`).
+
+Local:
+
+| Command | Scope |
+| --- | --- |
+| `npm run test:mutation` | incremental: reuses validated results, reruns changed mutants |
+| `node scripts/mutation.mjs --pr --changed origin/main` | only mutated modules changed since the ref |
+| `npm run test:mutation:full` | every core mutant, no reuse |
+| `npm run test:mutation:micro` | `shared/study-sections.mjs` only, quick smoke |
+| `node scripts/mutation.mjs --check` | prints the plan, runs nothing |
+
+- `OM_MUTATION_ARTIFACT_DIR`: evidence + sandboxes, must be outside the checkout (default: system temp).
+- `OM_MUTATION_CONCURRENCY`: Stryker workers, 1-4 (default: CPUs - 1, max 4).
+- Outputs: `plan.json`, `mutation.json`, `module-scores.json`, `survivors.json`.
+- Gate: zero unreviewed survivors; exemptions in `docs/mutation-exemptions.json`.
+
+GitHub (`.github/workflows/mutation.yml`):
+
+- Runs only on the self-hosted runner labelled `dell7`. `runs-on` is fixed: no hosted, Ubicloud or variable-routed fallback. No runner online = job queues.
+- Pull requests touching `shared/**` or `src/**`: diff-scoped scan against the base branch.
+- Manual: Actions > Mutation > Run workflow, mode `pr` (incremental, all modules), `full` or `micro`.
+- No job container: steps run in the runner's own environment with Node 26.13.1 (`setup-node`). `npm ci` keeps the Electron download (`tests/fold-route.test.mjs` imports it).
+- Incremental evidence persists in the Actions cache; artifact `mutation-<mode>` keeps outputs 14 days.
+- Fork PRs: repository setting Settings > Actions > General > "Require approval for all external contributors" must stay on, so the self-hosted runner never runs fork code before a maintainer approves it.
 
 ## Security and traceability
 
@@ -70,14 +98,13 @@
 ## CI
 
 - Required PR jobs (`checks`): existing battery shards, strict static checks + mutation harness self-test (`bench-static`), and the deep bench (`bench-deep`).
-- `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels on paid/foreign runners), keeping the strict zero-unreviewed-survivor assertion (`docs/mutation-exemptions.json`); multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- Mutation runs only in `mutation.yml` on the self-hosted mutation runner ([Mutation](#mutation)); hosted CI keeps just the harness self-test.
 - `bench-deep` (coverage ratchet, sharded regressions with fix-ref fetch, sharded flakes) runs on every PR, main push, nightly and manual dispatch, and must pass for `checks`: a PR that would turn main red fails its own checks.
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`). Visual shards stay out of the required `checks` verdict until references are approved.
-- `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
+- `bench-deep` prefers the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other hosted jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - With `CI=true`, a step that exits 0 but overruns its PERF budget retries once; functional failures never retry.
 - Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
-- Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` (never scheduled on paid/foreign runners); regular full scans run locally via `scripts/mutation.mjs`.
 - Artifacts preserve failures as well as successful evidence.
