@@ -1087,7 +1087,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
   }, [scroller, root, measure]);
 
-  useLayoutEffect(() => { measure(); });
+  const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
