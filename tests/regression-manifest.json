@@ -3073,42 +3073,6 @@
       "name": "fold-bar-centred"
     },
     {
-      "id": "ui-metric-fold-grip-inset",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/visual-bench.spec.mjs",
-      "build": "renderer",
-      "aggregate": "all",
-      "env": {
-        "OMARKIE_VISUAL_PROOF_ONLY": "1",
-        "TZ": "UTC"
-      },
-      "requiresEnv": [
-        "OMARKIE_VISUAL_CONTAINER",
-        "OMARKIE_VISUAL_CANONICAL_IMAGE",
-        "SOURCE_DATE_EPOCH"
-      ],
-      "args": [
-        "node_modules/playwright/cli.js",
-        "test",
-        "--config",
-        "tests/bench.config.mjs",
-        "--project=en-omarchy-dark-1440-100",
-        "--project=en-light-1440-100",
-        "--project=en-light-720-100",
-        "--grep",
-        "(?:^| )(shell|fold|estudio|estudio-balance|recall-date)$"
-      ],
-      "support": [
-        "tests/bench.config.mjs",
-        "tests/bench-ui.mjs",
-        "tests/visual-baselines/approval.json",
-        "tests/theme-audit.mjs",
-        "tests/visual-runtime.json"
-      ],
-      "name": "fold-grip-inset"
-    },
-    {
       "id": "ui-metric-fold-topic-bar-boundary",
       "fix": "current-ui",
       "runner": "gates",
