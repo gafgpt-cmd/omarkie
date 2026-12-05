@@ -2876,8 +2876,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const style = document.documentElement.style;
     const publish = () => {
       const box = scroller.getBoundingClientRect();
-      const start = getComputedStyle(document.body).direction === "rtl" ? window.innerWidth - box.right : box.left;
+      const rtl = getComputedStyle(document.body).direction === "rtl";
+      const start = rtl ? window.innerWidth - box.right : box.left, end = rtl ? window.innerWidth - box.left : box.right;
       style.setProperty("--glass-pane-start", `${Math.max(0, Math.round(start))}px`);
+      style.setProperty("--glass-pane-end", `${Math.max(0, Math.round(end))}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
     };
@@ -2890,7 +2892,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     window.addEventListener("resize", publish);
     return () => {
       sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
-      style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-height");
+      style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
       document.documentElement.removeAttribute("data-glass-short-pane");
     };
   }, [scroller]);
