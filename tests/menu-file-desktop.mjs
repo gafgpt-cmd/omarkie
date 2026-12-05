@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import groups from "../shared/commands.json" with { type: "json" };
 import manifest from "../package.json" with { type: "json" };
 import { bundledPlugins } from "../src/plugins/catalog.ts";
-import { readGlassSettings } from "../electron/glass-state.mjs";
+import { glassStateFile, readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
@@ -244,7 +244,10 @@ await runMenuAudit(async () => {
   }
   // A switch on a vault with no Glass store yet lives in app data, not in the vault.
   const appData = await application.evaluate(({ app }) => app.getPath("userData"));
-  assert.equal((await readGlassSettings(workspace, { appData })).visible, false);
+  await expect.poll(async () => ({
+    visible: (await readGlassSettings(workspace, { appData })).visible,
+    appData: (await glassStateFile(workspace, { appData })).startsWith(path.join(appData, "glass-vaults") + path.sep),
+  })).toEqual({ visible: false, appData: true });
   for (const [action, name] of [["new-file", "menu-created.md"], ["new-folder", "menu-created-folder"]]) {
     await command(action);
     await page.getByRole("dialog").getByLabel(t("文件名称"), { exact: true }).fill(name);

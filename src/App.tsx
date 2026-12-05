@@ -293,8 +293,10 @@ export default function App() {
   useEffect(() => {
     if (!glassSupported) return;
     let current = true;
+    // A toggle pressed while the read was in flight owns the state; the older read must not undo it.
+    const seq = glassSeq.current;
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
-      if (current && response?.ok) settleGlass(response.value?.visible === true);
+      if (current && seq === glassSeq.current && response?.ok) settleGlass(response.value?.visible === true);
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes do not.
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => { if (!glassPending.current) settleGlass(event?.visible === true); });
