@@ -140,6 +140,9 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      # The checkout is shallow, so lint can only report this check as degraded; this step asks GitHub for the commit graph.
+      - name: Check the regression manifest's fix commits against GitHub
+        run: node scripts/regression-proof.mjs --check-refs --remote
       - name: Fingerprint the scanner's interpreter
         id: semgrep-python
         run: echo "key=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')-$(printf '%s' "$HOME" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
@@ -291,14 +294,14 @@ jobs:
           persist-credentials: false
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Fetch original regression fix history
-        if: matrix.gate == 'regressions'
-        # Squash merges leave the manifest's original fix commits outside main.
-        run: git fetch --no-tags origin refs/pull/118/head:refs/bench/regression-parents
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "26.13.1"
           cache: npm
+      - name: Fetch the fix history the regression manifest names
+        if: matrix.gate == 'regressions'
+        # A squash merge leaves original fix commits outside main; each manifest fix names the pull request that keeps them.
+        run: node scripts/regression-proof.mjs --check-refs --fetch-refs
       - run: npm ci
       - name: Fix the synthetic fixture epoch
         run: |

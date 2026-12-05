@@ -3,31 +3,38 @@
   "fixes": {
     "dd6c58d": {
       "commit": "dd6c58de81c82faef1327e5afcadb1c1c2efc883",
-      "parent": "c0fc1562c934650bed3770e4e9f0127765ce9ce2"
+      "parent": "c0fc1562c934650bed3770e4e9f0127765ce9ce2",
+      "pr": 118
     },
     "764f73d": {
       "commit": "764f73d53045c447bd607729d6274170a57f73c1",
-      "parent": "dd6c58de81c82faef1327e5afcadb1c1c2efc883"
+      "parent": "dd6c58de81c82faef1327e5afcadb1c1c2efc883",
+      "pr": 118
     },
     "4f04940": {
       "commit": "4f04940741f15448502d0644166a18bdcedd96b9",
-      "parent": "764f73d53045c447bd607729d6274170a57f73c1"
+      "parent": "764f73d53045c447bd607729d6274170a57f73c1",
+      "pr": 118
     },
     "32e0b18": {
       "commit": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
-      "parent": "4f04940741f15448502d0644166a18bdcedd96b9"
+      "parent": "4f04940741f15448502d0644166a18bdcedd96b9",
+      "pr": 118
     },
     "d0ae21f": {
       "commit": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
-      "parent": "32e0b18696d7a13b07886abf21ce645d4c1248d5"
+      "parent": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
+      "pr": 118
     },
     "562f30c": {
       "commit": "562f30c78057ed090aac5a5dc094d29e12105d8c",
-      "parent": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2"
+      "parent": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
+      "pr": 118
     },
     "current-ui": {
       "commit": null,
       "parent": "562f30c78057ed090aac5a5dc094d29e12105d8c",
+      "pr": 118,
       "support": ["shared/locales/es/shell.json"]
     }
   },
