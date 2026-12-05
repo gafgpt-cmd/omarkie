@@ -79,7 +79,7 @@ GitHub (`.github/workflows/mutation.yml`):
 
 - Runs only on the self-hosted runner labelled `dell7`. `runs-on` is fixed: no hosted, Ubicloud or variable-routed fallback. No runner online = job queues.
 - Pull requests touching `shared/**` or `src/**`: diff-scoped scan against the base branch.
-- Manual: Actions > Mutation > Run workflow, mode `pr` (incremental, all modules), `full` or `micro`.
+- Manual: Actions > Mutation > Run workflow, mode `pr` (incremental, all modules) or `full`.
 - No job container: steps run in the runner's own environment with Node 26.13.1 (`setup-node`). `npm ci` keeps the Electron download (`tests/fold-route.test.mjs` imports it).
 - Incremental evidence persists in the Actions cache; artifact `mutation-<mode>` keeps outputs 14 days.
 - Fork PRs: repository setting Settings > Actions > General > "Require approval for all external contributors" must stay on, so the self-hosted runner never runs fork code before a maintainer approves it.

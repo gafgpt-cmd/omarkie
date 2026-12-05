@@ -11,9 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "pr: incremental scan of every mutated module; full: rerun every mutant; micro: study-sections smoke"
+        description: "pr: incremental scan of every mutated module; full: rerun every mutant"
         type: choice
-        options: [pr, full, micro]
+        options: [pr, full]
         default: pr
 
 permissions:
@@ -59,11 +59,10 @@ jobs:
           case "$MODE" in
             pr) npm run test:mutation ;;
             full) npm run test:mutation:full ;;
-            micro) npm run test:mutation:micro ;;
             *) echo "::error::unknown mutation mode: $MODE"; exit 1 ;;
           esac
       - name: Save incremental mutation evidence
-        if: always() && steps.mutation-cache.outputs.cache-hit != 'true' && env.MODE != 'micro'
+        if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-mutation/core/cache/
