@@ -70,6 +70,7 @@
 - `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - With `CI=true`, a step that exits 0 but overruns its PERF budget retries once; functional failures never retry.
+- Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
 - Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` (never scheduled on paid/foreign runners); regular full scans run locally via `scripts/mutation.mjs`.
 - Artifacts preserve failures as well as successful evidence.
