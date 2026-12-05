@@ -607,6 +607,10 @@ svg {
   z-index: 100;
   font-size: 12px;
 }
+/* A toast never covers the glass banner's buttons: it sits just above the banner while one shows. */
+body:has(.glass-banner) .toast {
+  bottom: calc(anchor(--glass-banner top, 47px) + 8px);
+}
 .toast button {
   padding: 0;
   display: flex;
@@ -646,6 +650,7 @@ svg {
 }
 .glass-banner {
   position: fixed;
+  anchor-name: --glass-banner;
   left: 18px;
   bottom: 42px;
   z-index: 30;
