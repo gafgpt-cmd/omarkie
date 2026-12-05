@@ -2876,8 +2876,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const style = document.documentElement.style;
     const publish = () => {
       const box = scroller.getBoundingClientRect();
-      const rtl = getComputedStyle(document.body).direction === "rtl";
-      const start = rtl ? window.innerWidth - box.right : box.left, end = rtl ? window.innerWidth - box.left : box.right;
+      const [start, end] = getComputedStyle(document.body).direction === "rtl" ? [window.innerWidth - box.right, window.innerWidth - box.left] : [box.left, box.right];
       style.setProperty("--glass-pane-start", `${Math.max(0, Math.round(start))}px`);
       style.setProperty("--glass-pane-end", `${Math.max(0, Math.round(end))}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
