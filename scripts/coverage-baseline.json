@@ -48,10 +48,10 @@
     "excludeAfterRemap": true
   },
   "observed": {
-    "summarySha256": "0c8f04c8bddbaeba46c5cadb3515aa324fa97cf27385f76289efddcc11462cdd",
+    "summarySha256": "33ec3176905047ee5b40afeec9fb81373d93fb77048c0e82012fe2ebc14429b6",
     "rendererReports": 226,
-    "rendererHits": 373967,
-    "nodeReports": 634
+    "rendererHits": 382387,
+    "nodeReports": 674
   },
   "measurement": {
     "shared/anchor-core.mjs": {
@@ -64,12 +64,12 @@
         "total": 53
       },
       "functions": {
-        "covered": 14,
-        "total": 14
+        "covered": 9,
+        "total": 9
       },
       "branches": {
-        "covered": 80,
-        "total": 82
+        "covered": 15,
+        "total": 15
       }
     },
     "shared/background.mjs": {
@@ -83,11 +83,11 @@
       },
       "functions": {
         "covered": 3,
-        "total": 4
+        "total": 3
       },
       "branches": {
-        "covered": 22,
-        "total": 22
+        "covered": 6,
+        "total": 6
       }
     },
     "shared/bases.mjs": {
@@ -104,8 +104,8 @@
         "total": 53
       },
       "branches": {
-        "covered": 374,
-        "total": 472
+        "covered": 90,
+        "total": 188
       }
     },
     "shared/bubble-context.mjs": {
@@ -118,12 +118,12 @@
         "total": 131
       },
       "functions": {
-        "covered": 13,
-        "total": 15
+        "covered": 7,
+        "total": 8
       },
       "branches": {
-        "covered": 70,
-        "total": 121
+        "covered": 12,
+        "total": 34
       }
     },
     "shared/calc-model.mjs": {
@@ -137,11 +137,11 @@
       },
       "functions": {
         "covered": 14,
-        "total": 27
+        "total": 14
       },
       "branches": {
-        "covered": 89,
-        "total": 125
+        "covered": 21,
+        "total": 56
       }
     },
     "shared/concepts.mjs": {
@@ -158,26 +158,26 @@
         "total": 6
       },
       "branches": {
-        "covered": 55,
-        "total": 62
+        "covered": 16,
+        "total": 23
       }
     },
     "shared/deck-magnet.mjs": {
       "lines": {
-        "covered": 13,
+        "covered": 15,
         "total": 15
       },
       "statements": {
-        "covered": 13,
+        "covered": 15,
         "total": 15
       },
       "functions": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "branches": {
-        "covered": 8,
-        "total": 8
+        "covered": 3,
+        "total": 3
       }
     },
     "shared/deck-queue.mjs": {
@@ -194,8 +194,8 @@
         "total": 3
       },
       "branches": {
-        "covered": 85,
-        "total": 87
+        "covered": 9,
+        "total": 11
       }
     },
     "shared/document-syntax.mjs": {
@@ -208,12 +208,12 @@
         "total": 175
       },
       "functions": {
-        "covered": 7,
-        "total": 8
+        "covered": 4,
+        "total": 4
       },
       "branches": {
-        "covered": 225,
-        "total": 263
+        "covered": 19,
+        "total": 28
       }
     },
     "shared/element-model.mjs": {
@@ -226,12 +226,12 @@
         "total": 236
       },
       "functions": {
-        "covered": 24,
-        "total": 30
+        "covered": 15,
+        "total": 15
       },
       "branches": {
-        "covered": 205,
-        "total": 264
+        "covered": 28,
+        "total": 44
       }
     },
     "shared/element-swap.mjs": {
@@ -248,8 +248,8 @@
         "total": 23
       },
       "branches": {
-        "covered": 141,
-        "total": 192
+        "covered": 34,
+        "total": 85
       }
     },
     "shared/embeds.mjs": {
@@ -262,12 +262,12 @@
         "total": 167
       },
       "functions": {
-        "covered": 14,
-        "total": 26
+        "covered": 16,
+        "total": 19
       },
       "branches": {
-        "covered": 117,
-        "total": 139
+        "covered": 38,
+        "total": 57
       }
     },
     "shared/flow-model.mjs": {
@@ -281,11 +281,11 @@
       },
       "functions": {
         "covered": 13,
-        "total": 23
+        "total": 13
       },
       "branches": {
-        "covered": 66,
-        "total": 89
+        "covered": 17,
+        "total": 40
       }
     },
     "shared/fold-ask.mjs": {
@@ -298,12 +298,12 @@
         "total": 202
       },
       "functions": {
-        "covered": 28,
-        "total": 35
+        "covered": 19,
+        "total": 19
       },
       "branches": {
-        "covered": 150,
-        "total": 194
+        "covered": 33,
+        "total": 52
       }
     },
     "shared/fold-cache.mjs": {
@@ -320,44 +320,44 @@
         "total": 17
       },
       "branches": {
-        "covered": 128,
-        "total": 135
+        "covered": 51,
+        "total": 58
       }
     },
     "shared/fold-check.mjs": {
       "lines": {
-        "covered": 1966,
+        "covered": 1994,
         "total": 2014
       },
       "statements": {
-        "covered": 1966,
+        "covered": 1994,
         "total": 2014
       },
       "functions": {
-        "covered": 126,
-        "total": 164
+        "covered": 91,
+        "total": 95
       },
       "branches": {
-        "covered": 956,
-        "total": 1082
+        "covered": 301,
+        "total": 375
       }
     },
     "shared/fold-course.mjs": {
       "lines": {
-        "covered": 47,
+        "covered": 81,
         "total": 81
       },
       "statements": {
-        "covered": 47,
+        "covered": 81,
         "total": 81
       },
       "functions": {
-        "covered": 8,
-        "total": 11
+        "covered": 7,
+        "total": 7
       },
       "branches": {
-        "covered": 79,
-        "total": 89
+        "covered": 14,
+        "total": 22
       }
     },
     "shared/fold-edition.mjs": {
@@ -374,8 +374,8 @@
         "total": 36
       },
       "branches": {
-        "covered": 237,
-        "total": 257
+        "covered": 58,
+        "total": 78
       }
     },
     "shared/fold-estudio.mjs": {
@@ -392,8 +392,8 @@
         "total": 49
       },
       "branches": {
-        "covered": 250,
-        "total": 280
+        "covered": 124,
+        "total": 154
       }
     },
     "shared/fold-export.mjs": {
@@ -407,11 +407,11 @@
       },
       "functions": {
         "covered": 9,
-        "total": 13
+        "total": 9
       },
       "branches": {
-        "covered": 83,
-        "total": 87
+        "covered": 38,
+        "total": 42
       }
     },
     "shared/fold-format.mjs": {
@@ -424,12 +424,12 @@
         "total": 373
       },
       "functions": {
-        "covered": 49,
-        "total": 71
+        "covered": 40,
+        "total": 40
       },
       "branches": {
-        "covered": 223,
-        "total": 249
+        "covered": 64,
+        "total": 85
       }
     },
     "shared/fold-growth.mjs": {
@@ -443,11 +443,11 @@
       },
       "functions": {
         "covered": 6,
-        "total": 10
+        "total": 6
       },
       "branches": {
-        "covered": 35,
-        "total": 38
+        "covered": 14,
+        "total": 17
       }
     },
     "shared/fold-morph.mjs": {
@@ -460,12 +460,12 @@
         "total": 78
       },
       "functions": {
-        "covered": 8,
-        "total": 9
+        "covered": 6,
+        "total": 6
       },
       "branches": {
-        "covered": 73,
-        "total": 79
+        "covered": 7,
+        "total": 8
       }
     },
     "shared/fold-patient.mjs": {
@@ -478,12 +478,12 @@
         "total": 70
       },
       "functions": {
-        "covered": 10,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "branches": {
-        "covered": 65,
-        "total": 88
+        "covered": 11,
+        "total": 15
       }
     },
     "shared/fold-personal.mjs": {
@@ -496,12 +496,12 @@
         "total": 212
       },
       "functions": {
-        "covered": 36,
-        "total": 40
+        "covered": 22,
+        "total": 22
       },
       "branches": {
-        "covered": 171,
-        "total": 230
+        "covered": 46,
+        "total": 66
       }
     },
     "shared/fold-project.mjs": {
@@ -514,12 +514,12 @@
         "total": 89
       },
       "functions": {
-        "covered": 15,
-        "total": 18
+        "covered": 8,
+        "total": 10
       },
       "branches": {
-        "covered": 90,
-        "total": 107
+        "covered": 12,
+        "total": 18
       }
     },
     "shared/fold-prompt.mjs": {
@@ -536,8 +536,8 @@
         "total": 29
       },
       "branches": {
-        "covered": 113,
-        "total": 135
+        "covered": 55,
+        "total": 77
       }
     },
     "shared/fold-route.mjs": {
@@ -554,8 +554,8 @@
         "total": 9
       },
       "branches": {
-        "covered": 85,
-        "total": 90
+        "covered": 10,
+        "total": 12
       }
     },
     "shared/fold-slides.mjs": {
@@ -572,8 +572,8 @@
         "total": 9
       },
       "branches": {
-        "covered": 48,
-        "total": 55
+        "covered": 11,
+        "total": 18
       }
     },
     "shared/fold-strip.mjs": {
@@ -586,12 +586,12 @@
         "total": 116
       },
       "functions": {
-        "covered": 18,
-        "total": 21
+        "covered": 12,
+        "total": 12
       },
       "branches": {
-        "covered": 107,
-        "total": 127
+        "covered": 18,
+        "total": 20
       }
     },
     "shared/fold-text.mjs": {
@@ -604,12 +604,12 @@
         "total": 523
       },
       "functions": {
-        "covered": 37,
-        "total": 54
+        "covered": 27,
+        "total": 27
       },
       "branches": {
-        "covered": 369,
-        "total": 446
+        "covered": 34,
+        "total": 64
       }
     },
     "shared/fold-topic.mjs": {
@@ -622,12 +622,12 @@
         "total": 94
       },
       "functions": {
-        "covered": 8,
-        "total": 8
+        "covered": 5,
+        "total": 5
       },
       "branches": {
-        "covered": 106,
-        "total": 138
+        "covered": 14,
+        "total": 19
       }
     },
     "shared/fold-units.mjs": {
@@ -640,12 +640,12 @@
         "total": 1131
       },
       "functions": {
-        "covered": 81,
-        "total": 113
+        "covered": 57,
+        "total": 57
       },
       "branches": {
-        "covered": 784,
-        "total": 919
+        "covered": 90,
+        "total": 148
       }
     },
     "shared/fold-verify.mjs": {
@@ -658,12 +658,12 @@
         "total": 111
       },
       "functions": {
-        "covered": 13,
-        "total": 20
+        "covered": 10,
+        "total": 10
       },
       "branches": {
-        "covered": 117,
-        "total": 121
+        "covered": 35,
+        "total": 36
       }
     },
     "shared/frontmatter.mjs": {
@@ -676,12 +676,12 @@
         "total": 80
       },
       "functions": {
-        "covered": 8,
-        "total": 9
+        "covered": 5,
+        "total": 5
       },
       "branches": {
-        "covered": 110,
-        "total": 127
+        "covered": 12,
+        "total": 18
       }
     },
     "shared/glass-art.mjs": {
@@ -694,12 +694,12 @@
         "total": 38
       },
       "functions": {
-        "covered": 4,
-        "total": 5
+        "covered": 3,
+        "total": 3
       },
       "branches": {
-        "covered": 16,
-        "total": 28
+        "covered": 4,
+        "total": 8
       }
     },
     "shared/glass-cards.mjs": {
@@ -712,30 +712,30 @@
         "total": 283
       },
       "functions": {
-        "covered": 17,
-        "total": 34
+        "covered": 15,
+        "total": 18
       },
       "branches": {
-        "covered": 206,
-        "total": 277
+        "covered": 23,
+        "total": 75
       }
     },
     "shared/glass-clips.mjs": {
       "lines": {
-        "covered": 246,
-        "total": 246
+        "covered": 254,
+        "total": 254
       },
       "statements": {
-        "covered": 246,
-        "total": 246
+        "covered": 254,
+        "total": 254
       },
       "functions": {
-        "covered": 14,
-        "total": 23
+        "covered": 18,
+        "total": 20
       },
       "branches": {
-        "covered": 92,
-        "total": 144
+        "covered": 28,
+        "total": 67
       }
     },
     "shared/glass-core.mjs": {
@@ -749,11 +749,11 @@
       },
       "functions": {
         "covered": 29,
-        "total": 53
+        "total": 30
       },
       "branches": {
-        "covered": 215,
-        "total": 242
+        "covered": 41,
+        "total": 67
       }
     },
     "shared/glass-export.mjs": {
@@ -770,26 +770,26 @@
         "total": 16
       },
       "branches": {
-        "covered": 132,
-        "total": 178
+        "covered": 40,
+        "total": 86
       }
     },
     "shared/glass-gestures.mjs": {
       "lines": {
-        "covered": 179,
-        "total": 179
+        "covered": 228,
+        "total": 228
       },
       "statements": {
-        "covered": 179,
-        "total": 179
+        "covered": 228,
+        "total": 228
       },
       "functions": {
-        "covered": 15,
-        "total": 30
+        "covered": 16,
+        "total": 17
       },
       "branches": {
-        "covered": 88,
-        "total": 103
+        "covered": 20,
+        "total": 37
       }
     },
     "shared/glass-images.mjs": {
@@ -802,12 +802,12 @@
         "total": 240
       },
       "functions": {
-        "covered": 18,
-        "total": 33
+        "covered": 17,
+        "total": 17
       },
       "branches": {
-        "covered": 129,
-        "total": 179
+        "covered": 19,
+        "total": 55
       }
     },
     "shared/glass-labels.mjs": {
@@ -821,11 +821,11 @@
       },
       "functions": {
         "covered": 15,
-        "total": 27
+        "total": 15
       },
       "branches": {
-        "covered": 134,
-        "total": 176
+        "covered": 26,
+        "total": 64
       }
     },
     "shared/glass-layers.mjs": {
@@ -838,12 +838,12 @@
         "total": 120
       },
       "functions": {
-        "covered": 12,
-        "total": 18
+        "covered": 10,
+        "total": 10
       },
       "branches": {
-        "covered": 65,
-        "total": 77
+        "covered": 11,
+        "total": 14
       }
     },
     "shared/glass-marks.mjs": {
@@ -860,8 +860,8 @@
         "total": 3
       },
       "branches": {
-        "covered": 13,
-        "total": 20
+        "covered": 4,
+        "total": 4
       }
     },
     "shared/glass-merge.mjs": {
@@ -878,17 +878,17 @@
         "total": 25
       },
       "branches": {
-        "covered": 202,
-        "total": 267
+        "covered": 42,
+        "total": 105
       }
     },
     "shared/glass-moves.mjs": {
       "lines": {
-        "covered": 163,
+        "covered": 170,
         "total": 170
       },
       "statements": {
-        "covered": 163,
+        "covered": 170,
         "total": 170
       },
       "functions": {
@@ -896,8 +896,8 @@
         "total": 13
       },
       "branches": {
-        "covered": 90,
-        "total": 112
+        "covered": 26,
+        "total": 47
       }
     },
     "shared/glass-scrub.mjs": {
@@ -911,11 +911,11 @@
       },
       "functions": {
         "covered": 8,
-        "total": 16
+        "total": 8
       },
       "branches": {
-        "covered": 96,
-        "total": 109
+        "covered": 13,
+        "total": 26
       }
     },
     "shared/glass-snap.mjs": {
@@ -928,12 +928,12 @@
         "total": 132
       },
       "functions": {
-        "covered": 12,
-        "total": 22
+        "covered": 11,
+        "total": 12
       },
       "branches": {
-        "covered": 83,
-        "total": 99
+        "covered": 12,
+        "total": 24
       }
     },
     "shared/glass-visual.mjs": {
@@ -947,11 +947,11 @@
       },
       "functions": {
         "covered": 16,
-        "total": 59
+        "total": 31
       },
       "branches": {
-        "covered": 31,
-        "total": 57
+        "covered": 18,
+        "total": 44
       }
     },
     "shared/grammar.mjs": {
@@ -968,8 +968,8 @@
         "total": 5
       },
       "branches": {
-        "covered": 26,
-        "total": 33
+        "covered": 6,
+        "total": 13
       }
     },
     "shared/i18n.mjs": {
@@ -986,8 +986,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 11,
-        "total": 11
+        "covered": 6,
+        "total": 6
       }
     },
     "shared/image-references.mjs": {
@@ -1001,29 +1001,29 @@
       },
       "functions": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "branches": {
-        "covered": 35,
-        "total": 37
+        "covered": 7,
+        "total": 9
       }
     },
     "shared/incremental-reading.mjs": {
       "lines": {
-        "covered": 124,
+        "covered": 188,
         "total": 188
       },
       "statements": {
-        "covered": 124,
+        "covered": 188,
         "total": 188
       },
       "functions": {
         "covered": 20,
-        "total": 49
+        "total": 33
       },
       "branches": {
-        "covered": 102,
-        "total": 128
+        "covered": 24,
+        "total": 49
       }
     },
     "shared/ink-core.mjs": {
@@ -1036,12 +1036,12 @@
         "total": 240
       },
       "functions": {
-        "covered": 43,
-        "total": 51
+        "covered": 26,
+        "total": 27
       },
       "branches": {
-        "covered": 152,
-        "total": 210
+        "covered": 34,
+        "total": 61
       }
     },
     "shared/inline-cards.mjs": {
@@ -1058,8 +1058,8 @@
         "total": 5
       },
       "branches": {
-        "covered": 48,
-        "total": 60
+        "covered": 7,
+        "total": 19
       }
     },
     "shared/json-canvas.mjs": {
@@ -1076,8 +1076,8 @@
         "total": 40
       },
       "branches": {
-        "covered": 216,
-        "total": 256
+        "covered": 67,
+        "total": 107
       }
     },
     "shared/languages.mjs": {
@@ -1094,8 +1094,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 6,
-        "total": 9
+        "covered": 3,
+        "total": 4
       }
     },
     "shared/learning-search.mjs": {
@@ -1112,8 +1112,8 @@
         "total": 3
       },
       "branches": {
-        "covered": 9,
-        "total": 16
+        "covered": 6,
+        "total": 13
       }
     },
     "shared/leech-rescue.mjs": {
@@ -1126,12 +1126,12 @@
         "total": 28
       },
       "functions": {
-        "covered": 3,
-        "total": 4
+        "covered": 2,
+        "total": 2
       },
       "branches": {
-        "covered": 22,
-        "total": 23
+        "covered": 11,
+        "total": 11
       }
     },
     "shared/link-destination.mjs": {
@@ -1145,11 +1145,11 @@
       },
       "functions": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "branches": {
-        "covered": 41,
-        "total": 44
+        "covered": 3,
+        "total": 6
       }
     },
     "shared/markdown-blocks.mjs": {
@@ -1162,12 +1162,12 @@
         "total": 27
       },
       "functions": {
-        "covered": 5,
-        "total": 5
+        "covered": 3,
+        "total": 3
       },
       "branches": {
-        "covered": 26,
-        "total": 29
+        "covered": 6,
+        "total": 7
       }
     },
     "shared/markdown.mjs": {
@@ -1180,30 +1180,30 @@
         "total": 39
       },
       "functions": {
-        "covered": 8,
-        "total": 9
+        "covered": 7,
+        "total": 7
       },
       "branches": {
-        "covered": 18,
-        "total": 21
+        "covered": 8,
+        "total": 9
       }
     },
     "shared/mastery-map.mjs": {
       "lines": {
-        "covered": 61,
+        "covered": 117,
         "total": 117
       },
       "statements": {
-        "covered": 61,
+        "covered": 117,
         "total": 117
       },
       "functions": {
         "covered": 7,
-        "total": 14
+        "total": 7
       },
       "branches": {
-        "covered": 59,
-        "total": 68
+        "covered": 21,
+        "total": 30
       }
     },
     "shared/math-syntax.mjs": {
@@ -1216,12 +1216,12 @@
         "total": 45
       },
       "functions": {
-        "covered": 6,
-        "total": 7
+        "covered": 4,
+        "total": 4
       },
       "branches": {
-        "covered": 50,
-        "total": 64
+        "covered": 6,
+        "total": 9
       }
     },
     "shared/new-note.mjs": {
@@ -1235,11 +1235,11 @@
       },
       "functions": {
         "covered": 1,
-        "total": 2
+        "total": 1
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 2,
+        "total": 2
       }
     },
     "shared/papercut.mjs": {
@@ -1256,26 +1256,26 @@
         "total": 7
       },
       "branches": {
-        "covered": 34,
-        "total": 41
+        "covered": 13,
+        "total": 20
       }
     },
     "shared/parser-context.mjs": {
       "lines": {
-        "covered": 170,
+        "covered": 171,
         "total": 171
       },
       "statements": {
-        "covered": 170,
+        "covered": 171,
         "total": 171
       },
       "functions": {
-        "covered": 41,
-        "total": 41
+        "covered": 29,
+        "total": 29
       },
       "branches": {
-        "covered": 317,
-        "total": 333
+        "covered": 77,
+        "total": 85
       }
     },
     "shared/payload-endpoint.mjs": {
@@ -1289,11 +1289,11 @@
       },
       "functions": {
         "covered": 2,
-        "total": 3
+        "total": 2
       },
       "branches": {
-        "covered": 16,
-        "total": 18
+        "covered": 6,
+        "total": 8
       }
     },
     "shared/plugin-loader.js": {
@@ -1328,8 +1328,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 16,
-        "total": 17
+        "covered": 6,
+        "total": 7
       }
     },
     "shared/project-export.mjs": {
@@ -1346,8 +1346,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 16,
-        "total": 17
+        "covered": 6,
+        "total": 7
       }
     },
     "shared/question-gen.mjs": {
@@ -1364,8 +1364,8 @@
         "total": 17
       },
       "branches": {
-        "covered": 94,
-        "total": 115
+        "covered": 32,
+        "total": 53
       }
     },
     "shared/reading-collector.ts": {
@@ -1382,8 +1382,8 @@
         "total": 6
       },
       "branches": {
-        "covered": 41,
-        "total": 47
+        "covered": 10,
+        "total": 16
       }
     },
     "shared/reading-core.cjs": {
@@ -1400,8 +1400,8 @@
         "total": 39
       },
       "branches": {
-        "covered": 272,
-        "total": 315
+        "covered": 60,
+        "total": 103
       }
     },
     "shared/reading-store.ts": {
@@ -1424,20 +1424,20 @@
     },
     "shared/references.mjs": {
       "lines": {
-        "covered": 126,
+        "covered": 158,
         "total": 158
       },
       "statements": {
-        "covered": 126,
+        "covered": 158,
         "total": 158
       },
       "functions": {
-        "covered": 27,
-        "total": 37
+        "covered": 23,
+        "total": 26
       },
       "branches": {
-        "covered": 272,
-        "total": 287
+        "covered": 76,
+        "total": 83
       }
     },
     "shared/source-lines.mjs": {
@@ -1450,30 +1450,30 @@
         "total": 12
       },
       "functions": {
-        "covered": 2,
-        "total": 2
+        "covered": 1,
+        "total": 1
       },
       "branches": {
-        "covered": 6,
-        "total": 7
+        "covered": 2,
+        "total": 2
       }
     },
     "shared/srs-core.mjs": {
       "lines": {
-        "covered": 303,
-        "total": 303
+        "covered": 302,
+        "total": 302
       },
       "statements": {
-        "covered": 303,
-        "total": 303
+        "covered": 302,
+        "total": 302
       },
       "functions": {
         "covered": 23,
-        "total": 44
+        "total": 24
       },
       "branches": {
-        "covered": 189,
-        "total": 222
+        "covered": 38,
+        "total": 71
       }
     },
     "shared/study-sections.mjs": {
@@ -1490,8 +1490,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 13,
-        "total": 13
+        "covered": 5,
+        "total": 5
       }
     },
     "shared/sync-conflicts.mjs": {
@@ -1504,12 +1504,12 @@
         "total": 37
       },
       "functions": {
-        "covered": 5,
-        "total": 8
+        "covered": 4,
+        "total": 4
       },
       "branches": {
-        "covered": 20,
-        "total": 27
+        "covered": 8,
+        "total": 12
       }
     },
     "shared/tts.mjs": {
@@ -1526,26 +1526,26 @@
         "total": 0
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 1,
+        "total": 1
       }
     },
     "shared/tutor-bridge.cjs": {
       "lines": {
-        "covered": 116,
-        "total": 121
+        "covered": 125,
+        "total": 129
       },
       "statements": {
-        "covered": 116,
-        "total": 121
+        "covered": 125,
+        "total": 129
       },
       "functions": {
         "covered": 20,
         "total": 21
       },
       "branches": {
-        "covered": 82,
-        "total": 112
+        "covered": 27,
+        "total": 56
       }
     },
     "shared/tutor-citations.mjs": {
@@ -1562,26 +1562,26 @@
         "total": 3
       },
       "branches": {
-        "covered": 26,
-        "total": 30
+        "covered": 7,
+        "total": 11
       }
     },
     "shared/voice.mjs": {
       "lines": {
-        "covered": 281,
+        "covered": 319,
         "total": 321
       },
       "statements": {
-        "covered": 281,
+        "covered": 319,
         "total": 321
       },
       "functions": {
-        "covered": 37,
-        "total": 59
+        "covered": 32,
+        "total": 36
       },
       "branches": {
-        "covered": 164,
-        "total": 198
+        "covered": 53,
+        "total": 80
       }
     },
     "shared/wiki-syntax.mjs": {
@@ -1594,22 +1594,22 @@
         "total": 41
       },
       "functions": {
-        "covered": 8,
-        "total": 8
+        "covered": 5,
+        "total": 5
       },
       "branches": {
-        "covered": 60,
-        "total": 74
+        "covered": 10,
+        "total": 11
       }
     },
     "src/App.tsx": {
       "lines": {
-        "covered": 1412,
-        "total": 1412
+        "covered": 1463,
+        "total": 1463
       },
       "statements": {
-        "covered": 1412,
-        "total": 1412
+        "covered": 1463,
+        "total": 1463
       },
       "functions": {
         "covered": 0,
@@ -1649,11 +1649,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 3
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/characters.ts": {
@@ -1670,8 +1670,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 13,
-        "total": 13
+        "covered": 2,
+        "total": 2
       }
     },
     "src/clean-converted.ts": {
@@ -1688,8 +1688,8 @@
         "total": 6
       },
       "branches": {
-        "covered": 100,
-        "total": 110
+        "covered": 20,
+        "total": 30
       }
     },
     "src/cleanLayer.ts": {
@@ -1721,11 +1721,11 @@
       },
       "functions": {
         "covered": 3,
-        "total": 6
+        "total": 3
       },
       "branches": {
-        "covered": 28,
-        "total": 33
+        "covered": 7,
+        "total": 11
       }
     },
     "src/companion.ts": {
@@ -1739,11 +1739,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 16
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/companionSearch.worker.ts": {
@@ -1766,20 +1766,20 @@
     },
     "src/components/ArrowOverlay.tsx": {
       "lines": {
-        "covered": 306,
-        "total": 306
+        "covered": 312,
+        "total": 312
       },
       "statements": {
-        "covered": 306,
-        "total": 306
+        "covered": 312,
+        "total": 312
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 11,
+        "total": 30
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 22,
+        "total": 30
       }
     },
     "src/components/BackgroundSettings.tsx": {
@@ -1820,48 +1820,48 @@
     },
     "src/components/BoardView.tsx": {
       "lines": {
-        "covered": 134,
-        "total": 134
+        "covered": 154,
+        "total": 154
       },
       "statements": {
-        "covered": 134,
-        "total": 134
+        "covered": 154,
+        "total": 154
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 7,
+        "total": 7
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 26,
+        "total": 45
       }
     },
     "src/components/BubbleLayer.tsx": {
       "lines": {
-        "covered": 437,
-        "total": 437
+        "covered": 439,
+        "total": 439
       },
       "statements": {
-        "covered": 437,
-        "total": 437
+        "covered": 439,
+        "total": 439
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 15,
+        "total": 30
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 41,
+        "total": 97
       }
     },
     "src/components/CanvasView.tsx": {
       "lines": {
         "covered": 0,
-        "total": 784
+        "total": 794
       },
       "statements": {
         "covered": 0,
-        "total": 784
+        "total": 794
       },
       "functions": {
         "covered": 0,
@@ -1874,12 +1874,12 @@
     },
     "src/components/CleanLayer.tsx": {
       "lines": {
-        "covered": 78,
-        "total": 78
+        "covered": 79,
+        "total": 79
       },
       "statements": {
-        "covered": 78,
-        "total": 78
+        "covered": 79,
+        "total": 79
       },
       "functions": {
         "covered": 0,
@@ -1918,22 +1918,22 @@
         "total": 119
       },
       "functions": {
-        "covered": 2,
-        "total": 20
+        "covered": 1,
+        "total": 12
       },
       "branches": {
-        "covered": 6,
-        "total": 17
+        "covered": 2,
+        "total": 8
       }
     },
     "src/components/ConceptCards.tsx": {
       "lines": {
-        "covered": 99,
-        "total": 99
+        "covered": 100,
+        "total": 100
       },
       "statements": {
-        "covered": 99,
-        "total": 99
+        "covered": 100,
+        "total": 100
       },
       "functions": {
         "covered": 0,
@@ -1954,40 +1954,40 @@
         "total": 31
       },
       "functions": {
-        "covered": 14,
-        "total": 14
+        "covered": 10,
+        "total": 10
       },
       "branches": {
-        "covered": 39,
-        "total": 42
+        "covered": 22,
+        "total": 22
       }
     },
     "src/components/DocumentTools.tsx": {
       "lines": {
-        "covered": 90,
-        "total": 168
+        "covered": 151,
+        "total": 183
       },
       "statements": {
-        "covered": 90,
-        "total": 168
+        "covered": 151,
+        "total": 183
       },
       "functions": {
-        "covered": 7,
-        "total": 40
+        "covered": 26,
+        "total": 55
       },
       "branches": {
-        "covered": 31,
-        "total": 59
+        "covered": 68,
+        "total": 91
       }
     },
     "src/components/ElementHalo.tsx": {
       "lines": {
-        "covered": 262,
-        "total": 262
+        "covered": 269,
+        "total": 269
       },
       "statements": {
-        "covered": 262,
-        "total": 262
+        "covered": 269,
+        "total": 269
       },
       "functions": {
         "covered": 0,
@@ -2018,20 +2018,20 @@
     },
     "src/components/ExamPanel.tsx": {
       "lines": {
-        "covered": 184,
-        "total": 184
+        "covered": 183,
+        "total": 183
       },
       "statements": {
-        "covered": 184,
-        "total": 184
+        "covered": 183,
+        "total": 183
       },
       "functions": {
-        "covered": 1,
-        "total": 12
+        "covered": 0,
+        "total": 1
       },
       "branches": {
-        "covered": 24,
-        "total": 55
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/explode/explode-canvas.ts": {
@@ -2048,8 +2048,8 @@
         "total": 4
       },
       "branches": {
-        "covered": 30,
-        "total": 35
+        "covered": 11,
+        "total": 16
       }
     },
     "src/components/explode/explode-model.ts": {
@@ -2066,18 +2066,18 @@
         "total": 34
       },
       "branches": {
-        "covered": 202,
-        "total": 234
+        "covered": 47,
+        "total": 78
       }
     },
     "src/components/explode/ExplodeView.tsx": {
       "lines": {
         "covered": 0,
-        "total": 447
+        "total": 455
       },
       "statements": {
         "covered": 0,
-        "total": 447
+        "total": 455
       },
       "functions": {
         "covered": 0,
@@ -2098,22 +2098,22 @@
         "total": 37
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 5,
+        "total": 12
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 10,
+        "total": 17
       }
     },
     "src/components/Flashcards.tsx": {
       "lines": {
         "covered": 0,
-        "total": 283
+        "total": 321
       },
       "statements": {
         "covered": 0,
-        "total": 283
+        "total": 321
       },
       "functions": {
         "covered": 0,
@@ -2134,12 +2134,12 @@
         "total": 6
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/components/fold/course.worker.ts": {
@@ -2162,38 +2162,38 @@
     },
     "src/components/fold/drag.ts": {
       "lines": {
-        "covered": 86,
+        "covered": 112,
         "total": 112
       },
       "statements": {
-        "covered": 86,
+        "covered": 112,
         "total": 112
       },
       "functions": {
-        "covered": 18,
-        "total": 35
+        "covered": 17,
+        "total": 24
       },
       "branches": {
-        "covered": 71,
-        "total": 81
+        "covered": 27,
+        "total": 37
       }
     },
     "src/components/fold/edition.ts": {
       "lines": {
-        "covered": 86,
-        "total": 86
+        "covered": 85,
+        "total": 85
       },
       "statements": {
-        "covered": 86,
-        "total": 86
+        "covered": 85,
+        "total": 85
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 5
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 5,
+        "total": 11
       }
     },
     "src/components/fold/edition.worker.ts": {
@@ -2224,30 +2224,30 @@
         "total": 47
       },
       "functions": {
-        "covered": 4,
-        "total": 4
+        "covered": 2,
+        "total": 2
       },
       "branches": {
-        "covered": 49,
-        "total": 56
+        "covered": 5,
+        "total": 5
       }
     },
     "src/components/fold/estudio-density.ts": {
       "lines": {
-        "covered": 118,
-        "total": 118
+        "covered": 126,
+        "total": 126
       },
       "statements": {
-        "covered": 118,
-        "total": 118
+        "covered": 126,
+        "total": 126
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 4
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 11,
+        "total": 11
       }
     },
     "src/components/fold/estudio-study.ts": {
@@ -2260,12 +2260,12 @@
         "total": 165
       },
       "functions": {
-        "covered": 26,
-        "total": 32
+        "covered": 16,
+        "total": 16
       },
       "branches": {
-        "covered": 142,
-        "total": 173
+        "covered": 28,
+        "total": 35
       }
     },
     "src/components/fold/fold-marks.ts": {
@@ -2279,11 +2279,11 @@
       },
       "functions": {
         "covered": 5,
-        "total": 15
+        "total": 9
       },
       "branches": {
-        "covered": 12,
-        "total": 13
+        "covered": 7,
+        "total": 7
       }
     },
     "src/components/fold/FoldAsk.tsx": {
@@ -2296,12 +2296,12 @@
         "total": 158
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 10
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 10,
+        "total": 33
       }
     },
     "src/components/fold/FoldAudio.tsx": {
@@ -2315,7 +2315,7 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 1
       },
       "branches": {
         "covered": 0,
@@ -2332,98 +2332,98 @@
         "total": 158
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 15
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 9,
+        "total": 25
       }
     },
     "src/components/fold/FoldCourse.tsx": {
       "lines": {
-        "covered": 143,
-        "total": 167
+        "covered": 150,
+        "total": 171
       },
       "statements": {
-        "covered": 143,
-        "total": 167
+        "covered": 150,
+        "total": 171
       },
       "functions": {
         "covered": 9,
-        "total": 15
+        "total": 14
       },
       "branches": {
-        "covered": 32,
-        "total": 46
+        "covered": 22,
+        "total": 44
       }
     },
     "src/components/fold/FoldEdition.tsx": {
       "lines": {
-        "covered": 243,
-        "total": 243
+        "covered": 265,
+        "total": 265
       },
       "statements": {
-        "covered": 243,
-        "total": 243
+        "covered": 265,
+        "total": 265
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 5,
+        "total": 12
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 12,
+        "total": 14
       }
     },
     "src/components/fold/FoldEstudio.tsx": {
       "lines": {
-        "covered": 637,
-        "total": 637
+        "covered": 639,
+        "total": 639
       },
       "statements": {
-        "covered": 637,
-        "total": 637
+        "covered": 639,
+        "total": 639
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 24,
+        "total": 44
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 109,
+        "total": 173
       }
     },
     "src/components/fold/FoldEvidence.tsx": {
       "lines": {
-        "covered": 52,
-        "total": 52
+        "covered": 53,
+        "total": 53
       },
       "statements": {
-        "covered": 52,
-        "total": 52
+        "covered": 53,
+        "total": 53
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 2
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 2
       }
     },
     "src/components/fold/FoldGrowth.tsx": {
       "lines": {
-        "covered": 40,
-        "total": 40
+        "covered": 41,
+        "total": 41
       },
       "statements": {
-        "covered": 40,
-        "total": 40
+        "covered": 41,
+        "total": 41
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 1
       },
       "branches": {
         "covered": 0,
@@ -2432,20 +2432,20 @@
     },
     "src/components/fold/FoldLadder.tsx": {
       "lines": {
-        "covered": 82,
-        "total": 82
+        "covered": 77,
+        "total": 77
       },
       "statements": {
-        "covered": 82,
-        "total": 82
+        "covered": 77,
+        "total": 77
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 5
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 12
       }
     },
     "src/components/fold/foldLoss.ts": {
@@ -2458,12 +2458,12 @@
         "total": 27
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 4
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 3
       }
     },
     "src/components/fold/foldLoss.worker.ts": {
@@ -2494,12 +2494,12 @@
         "total": 90
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 6,
+        "total": 11
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 13,
+        "total": 17
       }
     },
     "src/components/fold/FoldRecall.tsx": {
@@ -2512,12 +2512,12 @@
         "total": 167
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 10,
+        "total": 19
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 21,
+        "total": 44
       }
     },
     "src/components/fold/FoldSend.tsx": {
@@ -2530,12 +2530,12 @@
         "total": 59
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 3
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 2
       }
     },
     "src/components/fold/FoldSqueeze.tsx": {
@@ -2548,12 +2548,12 @@
         "total": 292
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 4,
+        "total": 26
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 20,
+        "total": 50
       }
     },
     "src/components/fold/FoldTeachBack.tsx": {
@@ -2566,48 +2566,48 @@
         "total": 99
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 13
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 13,
+        "total": 23
       }
     },
     "src/components/fold/FoldTopic.tsx": {
       "lines": {
-        "covered": 382,
-        "total": 382
+        "covered": 383,
+        "total": 383
       },
       "statements": {
-        "covered": 382,
-        "total": 382
+        "covered": 383,
+        "total": 383
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 19,
+        "total": 32
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 45,
+        "total": 64
       }
     },
     "src/components/fold/FoldView.tsx": {
       "lines": {
-        "covered": 1224,
-        "total": 1224
+        "covered": 1227,
+        "total": 1227
       },
       "statements": {
-        "covered": 1224,
-        "total": 1224
+        "covered": 1227,
+        "total": 1227
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 29,
+        "total": 118
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 109,
+        "total": 292
       }
     },
     "src/components/fold/glass-marks.ts": {
@@ -2624,44 +2624,44 @@
         "total": 4
       },
       "branches": {
-        "covered": 46,
-        "total": 47
+        "covered": 7,
+        "total": 8
       }
     },
     "src/components/fold/morph.ts": {
       "lines": {
-        "covered": 738,
-        "total": 738
+        "covered": 740,
+        "total": 740
       },
       "statements": {
-        "covered": 738,
-        "total": 738
+        "covered": 740,
+        "total": 740
       },
       "functions": {
-        "covered": 109,
-        "total": 126
+        "covered": 54,
+        "total": 70
       },
       "branches": {
-        "covered": 616,
-        "total": 725
+        "covered": 141,
+        "total": 144
       }
     },
     "src/components/fold/personal.ts": {
       "lines": {
-        "covered": 95,
-        "total": 95
+        "covered": 96,
+        "total": 96
       },
       "statements": {
-        "covered": 95,
-        "total": 95
+        "covered": 96,
+        "total": 96
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 5
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 17,
+        "total": 22
       }
     },
     "src/components/fold/PreFoldStrip.tsx": {
@@ -2674,12 +2674,12 @@
         "total": 75
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 6
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 7,
+        "total": 16
       }
     },
     "src/components/fold/rails.ts": {
@@ -2692,12 +2692,12 @@
         "total": 461
       },
       "functions": {
-        "covered": 42,
-        "total": 72
+        "covered": 36,
+        "total": 52
       },
       "branches": {
-        "covered": 158,
-        "total": 246
+        "covered": 115,
+        "total": 146
       }
     },
     "src/components/fold/recall.ts": {
@@ -2710,12 +2710,12 @@
         "total": 246
       },
       "functions": {
-        "covered": 33,
-        "total": 34
+        "covered": 17,
+        "total": 17
       },
       "branches": {
-        "covered": 275,
-        "total": 324
+        "covered": 46,
+        "total": 56
       }
     },
     "src/components/fold/squeeze.ts": {
@@ -2728,12 +2728,12 @@
         "total": 127
       },
       "functions": {
-        "covered": 15,
-        "total": 25
+        "covered": 13,
+        "total": 13
       },
       "branches": {
-        "covered": 70,
-        "total": 80
+        "covered": 23,
+        "total": 24
       }
     },
     "src/components/fold/stops.ts": {
@@ -2746,12 +2746,12 @@
         "total": 26
       },
       "functions": {
-        "covered": 8,
-        "total": 9
+        "covered": 6,
+        "total": 6
       },
       "branches": {
-        "covered": 24,
-        "total": 26
+        "covered": 7,
+        "total": 7
       }
     },
     "src/components/fold/teachBack.worker.ts": {
@@ -2783,57 +2783,57 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 2
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/components/fold/useEstudio.ts": {
       "lines": {
-        "covered": 126,
-        "total": 126
+        "covered": 136,
+        "total": 136
       },
       "statements": {
-        "covered": 126,
-        "total": 126
+        "covered": 136,
+        "total": 136
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 7
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 10,
+        "total": 19
       }
     },
     "src/components/fold/useFoldDictation.ts": {
       "lines": {
-        "covered": 82,
-        "total": 82
+        "covered": 83,
+        "total": 83
       },
       "statements": {
-        "covered": 82,
-        "total": 82
+        "covered": 83,
+        "total": 83
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 6
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 15,
+        "total": 15
       }
     },
     "src/components/fold/useLadder.ts": {
       "lines": {
-        "covered": 129,
-        "total": 129
+        "covered": 133,
+        "total": 133
       },
       "statements": {
-        "covered": 129,
-        "total": 129
+        "covered": 133,
+        "total": 133
       },
       "functions": {
         "covered": 0,
@@ -2882,52 +2882,52 @@
     },
     "src/components/GlassCard.tsx": {
       "lines": {
-        "covered": 388,
-        "total": 388
+        "covered": 393,
+        "total": 393
       },
       "statements": {
-        "covered": 388,
-        "total": 388
+        "covered": 393,
+        "total": 393
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 5,
+        "total": 16
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 11,
+        "total": 35
       }
     },
     "src/components/GlassClippings.tsx": {
       "lines": {
-        "covered": 245,
-        "total": 245
+        "covered": 248,
+        "total": 248
       },
       "statements": {
-        "covered": 245,
-        "total": 245
+        "covered": 248,
+        "total": 248
       },
       "functions": {
-        "covered": 8,
-        "total": 46
+        "covered": 4,
+        "total": 21
       },
       "branches": {
-        "covered": 24,
-        "total": 60
+        "covered": 9,
+        "total": 20
       }
     },
     "src/components/GlassCompareCard.tsx": {
       "lines": {
-        "covered": 49,
-        "total": 49
+        "covered": 47,
+        "total": 47
       },
       "statements": {
-        "covered": 49,
-        "total": 49
+        "covered": 47,
+        "total": 47
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 1
       },
       "branches": {
         "covered": 0,
@@ -2936,56 +2936,56 @@
     },
     "src/components/GlassExport.tsx": {
       "lines": {
-        "covered": 103,
-        "total": 103
+        "covered": 104,
+        "total": 104
       },
       "statements": {
-        "covered": 103,
-        "total": 103
+        "covered": 104,
+        "total": 104
       },
       "functions": {
-        "covered": 2,
-        "total": 15
+        "covered": 0,
+        "total": 0
       },
       "branches": {
-        "covered": 16,
-        "total": 24
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/GlassImage.tsx": {
       "lines": {
-        "covered": 217,
-        "total": 217
+        "covered": 229,
+        "total": 229
       },
       "statements": {
-        "covered": 217,
-        "total": 217
+        "covered": 229,
+        "total": 229
       },
       "functions": {
-        "covered": 1,
-        "total": 16
+        "covered": 0,
+        "total": 1
       },
       "branches": {
-        "covered": 15,
-        "total": 30
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/GlassInk.tsx": {
       "lines": {
-        "covered": 515,
-        "total": 515
+        "covered": 514,
+        "total": 514
       },
       "statements": {
-        "covered": 515,
-        "total": 515
+        "covered": 514,
+        "total": 514
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 16
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 46,
+        "total": 90
       }
     },
     "src/components/GlassLabel.tsx": {
@@ -2998,12 +2998,12 @@
         "total": 94
       },
       "functions": {
-        "covered": 1,
-        "total": 15
+        "covered": 0,
+        "total": 1
       },
       "branches": {
-        "covered": 12,
-        "total": 23
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/GlassLandmarks.tsx": {
@@ -3016,80 +3016,80 @@
         "total": 196
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 4,
+        "total": 5
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 24,
+        "total": 60
       }
     },
     "src/components/GlassLayer.tsx": {
       "lines": {
-        "covered": 3707,
-        "total": 3707
+        "covered": 3835,
+        "total": 3835
       },
       "statements": {
-        "covered": 3707,
-        "total": 3707
+        "covered": 3835,
+        "total": 3835
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 55,
+        "total": 237
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 239,
+        "total": 530
       }
     },
     "src/components/GlassLayers.tsx": {
       "lines": {
-        "covered": 113,
-        "total": 113
+        "covered": 114,
+        "total": 114
       },
       "statements": {
-        "covered": 113,
-        "total": 113
+        "covered": 114,
+        "total": 114
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 7,
+        "total": 13
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 13,
+        "total": 25
       }
     },
     "src/components/GlassLiveCard.tsx": {
       "lines": {
-        "covered": 170,
-        "total": 170
+        "covered": 171,
+        "total": 171
       },
       "statements": {
-        "covered": 170,
-        "total": 170
+        "covered": 171,
+        "total": 171
       },
       "functions": {
-        "covered": 1,
-        "total": 7
+        "covered": 0,
+        "total": 5
       },
       "branches": {
-        "covered": 33,
-        "total": 40
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/GlassPrompt.tsx": {
       "lines": {
-        "covered": 93,
-        "total": 93
+        "covered": 91,
+        "total": 91
       },
       "statements": {
-        "covered": 93,
-        "total": 93
+        "covered": 91,
+        "total": 91
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 2
       },
       "branches": {
         "covered": 0,
@@ -3098,20 +3098,20 @@
     },
     "src/components/GlassSwapPanel.tsx": {
       "lines": {
-        "covered": 380,
-        "total": 380
+        "covered": 392,
+        "total": 392
       },
       "statements": {
-        "covered": 380,
-        "total": 380
+        "covered": 392,
+        "total": 392
       },
       "functions": {
-        "covered": 10,
-        "total": 45
+        "covered": 7,
+        "total": 28
       },
       "branches": {
-        "covered": 106,
-        "total": 188
+        "covered": 25,
+        "total": 61
       }
     },
     "src/components/GlassTiles.tsx": {
@@ -3125,7 +3125,7 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 3
       },
       "branches": {
         "covered": 0,
@@ -3134,16 +3134,16 @@
     },
     "src/components/GlassTimeline.tsx": {
       "lines": {
-        "covered": 146,
-        "total": 146
+        "covered": 145,
+        "total": 145
       },
       "statements": {
-        "covered": 146,
-        "total": 146
+        "covered": 145,
+        "total": 145
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 1
       },
       "branches": {
         "covered": 0,
@@ -3152,20 +3152,20 @@
     },
     "src/components/GlassVoice.tsx": {
       "lines": {
-        "covered": 82,
-        "total": 82
+        "covered": 83,
+        "total": 83
       },
       "statements": {
-        "covered": 82,
-        "total": 82
+        "covered": 83,
+        "total": 83
       },
       "functions": {
         "covered": 4,
-        "total": 9
+        "total": 5
       },
       "branches": {
-        "covered": 21,
-        "total": 38
+        "covered": 6,
+        "total": 14
       }
     },
     "src/components/ImageDialog.tsx": {
@@ -3179,7 +3179,7 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 1
       },
       "branches": {
         "covered": 0,
@@ -3206,20 +3206,20 @@
     },
     "src/components/ImageVisuals.tsx": {
       "lines": {
-        "covered": 302,
-        "total": 302
+        "covered": 337,
+        "total": 337
       },
       "statements": {
-        "covered": 302,
-        "total": 302
+        "covered": 337,
+        "total": 337
       },
       "functions": {
         "covered": 0,
-        "total": 6
+        "total": 3
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/IncrementalReading.tsx": {
@@ -3260,12 +3260,12 @@
     },
     "src/components/learning-images.tsx": {
       "lines": {
-        "covered": 130,
-        "total": 130
+        "covered": 140,
+        "total": 140
       },
       "statements": {
-        "covered": 130,
-        "total": 130
+        "covered": 140,
+        "total": 140
       },
       "functions": {
         "covered": 0,
@@ -3286,22 +3286,22 @@
         "total": 105
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 4
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 9,
+        "total": 18
       }
     },
     "src/components/LearningMode.tsx": {
       "lines": {
-        "covered": 1042,
-        "total": 1042
+        "covered": 1063,
+        "total": 1063
       },
       "statements": {
-        "covered": 1042,
-        "total": 1042
+        "covered": 1063,
+        "total": 1063
       },
       "functions": {
         "covered": 0,
@@ -3340,12 +3340,12 @@
         "total": 68
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 5
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 6,
+        "total": 11
       }
     },
     "src/components/MenuBar.tsx": {
@@ -3376,8 +3376,8 @@
         "total": 30
       },
       "functions": {
-        "covered": 5,
-        "total": 5
+        "covered": 8,
+        "total": 10
       },
       "branches": {
         "covered": 6,
@@ -3386,12 +3386,12 @@
     },
     "src/components/PayloadPanel.tsx": {
       "lines": {
-        "covered": 42,
-        "total": 69
+        "covered": 43,
+        "total": 70
       },
       "statements": {
-        "covered": 42,
-        "total": 69
+        "covered": 43,
+        "total": 70
       },
       "functions": {
         "covered": 1,
@@ -3434,8 +3434,8 @@
         "total": 14
       },
       "branches": {
-        "covered": 12,
-        "total": 30
+        "covered": 4,
+        "total": 23
       }
     },
     "src/components/PreferencesDialog.tsx": {
@@ -3466,12 +3466,12 @@
         "total": 24
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 2
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 5
       }
     },
     "src/components/QuickOpen.tsx": {
@@ -3503,11 +3503,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 2
+        "total": 1
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/reading-selection.ts": {
@@ -3520,102 +3520,120 @@
         "total": 58
       },
       "functions": {
-        "covered": 4,
-        "total": 9
+        "covered": 2,
+        "total": 3
       },
       "branches": {
-        "covered": 21,
-        "total": 26
+        "covered": 5,
+        "total": 6
+      }
+    },
+    "src/components/RenderedHtml.tsx": {
+      "lines": {
+        "covered": 16,
+        "total": 16
+      },
+      "statements": {
+        "covered": 16,
+        "total": 16
+      },
+      "functions": {
+        "covered": 2,
+        "total": 2
+      },
+      "branches": {
+        "covered": 4,
+        "total": 4
       }
     },
     "src/components/SharedGlassLayer.tsx": {
       "lines": {
-        "covered": 70,
-        "total": 70
+        "covered": 71,
+        "total": 71
       },
       "statements": {
-        "covered": 70,
-        "total": 70
+        "covered": 71,
+        "total": 71
       },
       "functions": {
-        "covered": 1,
-        "total": 3
+        "covered": 0,
+        "total": 0
       },
       "branches": {
-        "covered": 4,
-        "total": 8
+        "covered": 0,
+        "total": 0
       }
     },
     "src/components/Sidebar.tsx": {
       "lines": {
-        "covered": 293,
-        "total": 293
+        "covered": 295,
+        "total": 295
       },
       "statements": {
-        "covered": 293,
-        "total": 293
+        "covered": 295,
+        "total": 295
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 27
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 24
       }
     },
     "src/components/SrsPanel.tsx": {
       "lines": {
-        "covered": 300,
-        "total": 300
+        "covered": 305,
+        "total": 305
       },
       "statements": {
-        "covered": 300,
-        "total": 300
+        "covered": 305,
+        "total": 305
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 18
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 34,
+        "total": 73
       }
     },
     "src/components/StickerArt.tsx": {
       "lines": {
-        "covered": 9,
-        "total": 9
+        "covered": 10,
+        "total": 10
       },
       "statements": {
-        "covered": 9,
-        "total": 9
+        "covered": 10,
+        "total": 10
       },
       "functions": {
         "covered": 1,
         "total": 1
       },
       "branches": {
-        "covered": 6,
-        "total": 7
+        "covered": 1,
+        "total": 2
       }
     },
     "src/components/StickerView.tsx": {
       "lines": {
-        "covered": 75,
-        "total": 75
+        "covered": 84,
+        "total": 84
       },
       "statements": {
-        "covered": 75,
-        "total": 75
+        "covered": 84,
+        "total": 84
       },
       "functions": {
         "covered": 5,
-        "total": 11
+        "total": 9
       },
       "branches": {
-        "covered": 16,
-        "total": 23
+        "covered": 5,
+        "total": 13
       }
     },
     "src/components/study-canvas.ts": {
@@ -3632,8 +3650,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 22,
-        "total": 22
+        "covered": 3,
+        "total": 3
       }
     },
     "src/components/StudyCockpit.tsx": {
@@ -3656,12 +3674,12 @@
     },
     "src/components/StudyQueue.tsx": {
       "lines": {
-        "covered": 51,
-        "total": 51
+        "covered": 50,
+        "total": 50
       },
       "statements": {
-        "covered": 51,
-        "total": 51
+        "covered": 50,
+        "total": 50
       },
       "functions": {
         "covered": 0,
@@ -3746,12 +3764,12 @@
     },
     "src/components/tutor-live.ts": {
       "lines": {
-        "covered": 81,
-        "total": 81
+        "covered": 169,
+        "total": 169
       },
       "statements": {
-        "covered": 81,
-        "total": 81
+        "covered": 169,
+        "total": 169
       },
       "functions": {
         "covered": 0,
@@ -3780,14 +3798,32 @@
         "total": 0
       }
     },
-    "src/components/TutorCurtain.tsx": {
+    "src/components/TutorConnection.tsx": {
       "lines": {
-        "covered": 155,
-        "total": 155
+        "covered": 72,
+        "total": 72
       },
       "statements": {
-        "covered": 155,
-        "total": 155
+        "covered": 72,
+        "total": 72
+      },
+      "functions": {
+        "covered": 1,
+        "total": 7
+      },
+      "branches": {
+        "covered": 1,
+        "total": 4
+      }
+    },
+    "src/components/TutorCurtain.tsx": {
+      "lines": {
+        "covered": 160,
+        "total": 160
+      },
+      "statements": {
+        "covered": 160,
+        "total": 160
       },
       "functions": {
         "covered": 0,
@@ -3800,30 +3836,30 @@
     },
     "src/components/VaultGraph.tsx": {
       "lines": {
-        "covered": 18,
-        "total": 20
+        "covered": 19,
+        "total": 21
       },
       "statements": {
-        "covered": 18,
-        "total": 20
+        "covered": 19,
+        "total": 21
       },
       "functions": {
         "covered": 2,
         "total": 4
       },
       "branches": {
-        "covered": 14,
-        "total": 15
+        "covered": 6,
+        "total": 7
       }
     },
     "src/components/VersionCompare.tsx": {
       "lines": {
-        "covered": 119,
-        "total": 119
+        "covered": 124,
+        "total": 124
       },
       "statements": {
-        "covered": 119,
-        "total": 119
+        "covered": 124,
+        "total": 124
       },
       "functions": {
         "covered": 0,
@@ -3836,20 +3872,20 @@
     },
     "src/components/WorkspaceDialog.tsx": {
       "lines": {
-        "covered": 35,
-        "total": 35
+        "covered": 44,
+        "total": 44
       },
       "statements": {
-        "covered": 35,
-        "total": 35
+        "covered": 44,
+        "total": 44
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 9
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 5
       }
     },
     "src/demo/DemoApp.tsx": {
@@ -3953,29 +3989,29 @@
       },
       "functions": {
         "covered": 5,
-        "total": 11
+        "total": 6
       },
       "branches": {
-        "covered": 49,
-        "total": 74
+        "covered": 13,
+        "total": 38
       }
     },
     "src/editor/CitationPicker.tsx": {
       "lines": {
-        "covered": 105,
-        "total": 105
+        "covered": 112,
+        "total": 112
       },
       "statements": {
-        "covered": 105,
-        "total": 105
+        "covered": 112,
+        "total": 112
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 11
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 3,
+        "total": 5
       }
     },
     "src/editor/citationSyntax.ts": {
@@ -3989,11 +4025,11 @@
       },
       "functions": {
         "covered": 3,
-        "total": 6
+        "total": 3
       },
       "branches": {
-        "covered": 21,
-        "total": 23
+        "covered": 4,
+        "total": 6
       }
     },
     "src/editor/clipboard.ts": {
@@ -4028,8 +4064,8 @@
         "total": 0
       },
       "branches": {
-        "covered": 9,
-        "total": 16
+        "covered": 1,
+        "total": 1
       }
     },
     "src/editor/composition.ts": {
@@ -4046,44 +4082,44 @@
         "total": 2
       },
       "branches": {
-        "covered": 6,
-        "total": 6
+        "covered": 3,
+        "total": 3
       }
     },
     "src/editor/diagrams.ts": {
       "lines": {
-        "covered": 70,
-        "total": 70
+        "covered": 72,
+        "total": 72
       },
       "statements": {
-        "covered": 70,
-        "total": 70
+        "covered": 72,
+        "total": 72
       },
       "functions": {
-        "covered": 2,
-        "total": 8
+        "covered": 1,
+        "total": 4
       },
       "branches": {
-        "covered": 5,
-        "total": 8
+        "covered": 2,
+        "total": 3
       }
     },
     "src/editor/embeds.ts": {
       "lines": {
-        "covered": 115,
-        "total": 160
+        "covered": 156,
+        "total": 161
       },
       "statements": {
-        "covered": 115,
-        "total": 160
+        "covered": 156,
+        "total": 161
       },
       "functions": {
-        "covered": 25,
-        "total": 48
+        "covered": 23,
+        "total": 31
       },
       "branches": {
-        "covered": 74,
-        "total": 103
+        "covered": 38,
+        "total": 65
       }
     },
     "src/editor/fenceLanguage.ts": {
@@ -4100,36 +4136,36 @@
         "total": 1
       },
       "branches": {
-        "covered": 6,
-        "total": 7
+        "covered": 3,
+        "total": 3
       }
     },
     "src/editor/glass-print.ts": {
       "lines": {
-        "covered": 57,
-        "total": 57
+        "covered": 119,
+        "total": 119
       },
       "statements": {
-        "covered": 57,
-        "total": 57
+        "covered": 119,
+        "total": 119
       },
       "functions": {
-        "covered": 3,
-        "total": 3
+        "covered": 0,
+        "total": 0
       },
       "branches": {
-        "covered": 17,
-        "total": 27
+        "covered": 0,
+        "total": 0
       }
     },
     "src/editor/GrammarCheck.tsx": {
       "lines": {
         "covered": 0,
-        "total": 131
+        "total": 132
       },
       "statements": {
         "covered": 0,
-        "total": 131
+        "total": 132
       },
       "functions": {
         "covered": 0,
@@ -4138,42 +4174,60 @@
       "branches": {
         "covered": 0,
         "total": 1
+      }
+    },
+    "src/editor/htmlFragment.ts": {
+      "lines": {
+        "covered": 9,
+        "total": 9
+      },
+      "statements": {
+        "covered": 9,
+        "total": 9
+      },
+      "functions": {
+        "covered": 1,
+        "total": 1
+      },
+      "branches": {
+        "covered": 2,
+        "total": 2
       }
     },
     "src/editor/htmlResources.ts": {
       "lines": {
-        "covered": 43,
-        "total": 43
+        "covered": 45,
+        "total": 45
       },
       "statements": {
-        "covered": 43,
-        "total": 43
+        "covered": 45,
+        "total": 45
       },
       "functions": {
-        "covered": 8,
-        "total": 10
+        "covered": 5,
+        "total": 5
       },
       "branches": {
-        "covered": 43,
-        "total": 50
+        "covered": 7,
+        "total": 7
       }
     },
     "src/editor/images.ts": {
       "lines": {
-        "covered": 11,
+        "covered": 16,
         "total": 16
       },
       "statements": {
-        "covered": 11,
+        "covered": 16,
         "total": 16
       },
       "functions": {
         "covered": 4,
-        "total": 10
+        "total": 7
       },
       "branches": {
-        "covered": 16,
-        "total": 18
+        "covered": 6,
+        "total": 8
       }
     },
     "src/editor/inlineFormats.ts": {
@@ -4187,11 +4241,11 @@
       },
       "functions": {
         "covered": 3,
-        "total": 4
+        "total": 3
       },
       "branches": {
-        "covered": 30,
-        "total": 31
+        "covered": 8,
+        "total": 9
       }
     },
     "src/editor/legacyDiagrams.ts": {
@@ -4205,11 +4259,11 @@
       },
       "functions": {
         "covered": 5,
-        "total": 10
+        "total": 6
       },
       "branches": {
-        "covered": 44,
-        "total": 50
+        "covered": 11,
+        "total": 17
       }
     },
     "src/editor/loadCodeMirror.ts": {
@@ -4226,8 +4280,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 5,
-        "total": 5
+        "covered": 3,
+        "total": 3
       }
     },
     "src/editor/markdown.ts": {
@@ -4240,30 +4294,30 @@
         "total": 368
       },
       "functions": {
-        "covered": 38,
-        "total": 63
+        "covered": 35,
+        "total": 42
       },
       "branches": {
-        "covered": 278,
-        "total": 350
+        "covered": 79,
+        "total": 126
       }
     },
     "src/editor/MarkdownEditor.tsx": {
       "lines": {
-        "covered": 900,
-        "total": 900
+        "covered": 902,
+        "total": 902
       },
       "statements": {
-        "covered": 900,
-        "total": 900
+        "covered": 902,
+        "total": 902
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 22,
+        "total": 81
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 40,
+        "total": 137
       }
     },
     "src/editor/markdownExtensions.ts": {
@@ -4276,30 +4330,30 @@
         "total": 63
       },
       "functions": {
-        "covered": 13,
-        "total": 26
+        "covered": 11,
+        "total": 13
       },
       "branches": {
-        "covered": 25,
-        "total": 32
+        "covered": 13,
+        "total": 17
       }
     },
     "src/editor/math.ts": {
       "lines": {
-        "covered": 54,
-        "total": 58
+        "covered": 60,
+        "total": 60
       },
       "statements": {
-        "covered": 54,
-        "total": 58
+        "covered": 60,
+        "total": 60
       },
       "functions": {
-        "covered": 11,
-        "total": 14
+        "covered": 9,
+        "total": 9
       },
       "branches": {
-        "covered": 49,
-        "total": 54
+        "covered": 22,
+        "total": 24
       }
     },
     "src/editor/mathEngine.ts": {
@@ -4330,30 +4384,30 @@
         "total": 513
       },
       "functions": {
-        "covered": 64,
-        "total": 82
+        "covered": 47,
+        "total": 49
       },
       "branches": {
-        "covered": 434,
-        "total": 523
+        "covered": 69,
+        "total": 135
       }
     },
     "src/editor/print.ts": {
       "lines": {
-        "covered": 109,
-        "total": 133
+        "covered": 110,
+        "total": 134
       },
       "statements": {
-        "covered": 109,
-        "total": 133
+        "covered": 110,
+        "total": 134
       },
       "functions": {
         "covered": 9,
         "total": 19
       },
       "branches": {
-        "covered": 61,
-        "total": 81
+        "covered": 29,
+        "total": 45
       }
     },
     "src/editor/projectDiagramFrame.ts": {
@@ -4394,38 +4448,38 @@
     },
     "src/editor/RichEditor.ts": {
       "lines": {
-        "covered": 2052,
-        "total": 2052
+        "covered": 2055,
+        "total": 2055
       },
       "statements": {
-        "covered": 2052,
-        "total": 2052
+        "covered": 2055,
+        "total": 2055
       },
       "functions": {
-        "covered": 117,
-        "total": 202
+        "covered": 146,
+        "total": 171
       },
       "branches": {
-        "covered": 844,
-        "total": 1191
+        "covered": 367,
+        "total": 531
       }
     },
     "src/editor/richRender.ts": {
       "lines": {
-        "covered": 552,
-        "total": 552
+        "covered": 553,
+        "total": 553
       },
       "statements": {
-        "covered": 552,
-        "total": 552
+        "covered": 553,
+        "total": 553
       },
       "functions": {
-        "covered": 24,
-        "total": 37
+        "covered": 26,
+        "total": 29
       },
       "branches": {
-        "covered": 272,
-        "total": 359
+        "covered": 83,
+        "total": 117
       }
     },
     "src/editor/search.ts": {
@@ -4439,11 +4493,11 @@
       },
       "functions": {
         "covered": 2,
-        "total": 4
+        "total": 2
       },
       "branches": {
-        "covered": 20,
-        "total": 29
+        "covered": 4,
+        "total": 13
       }
     },
     "src/editor/selectionCommands.ts": {
@@ -4457,11 +4511,11 @@
       },
       "functions": {
         "covered": 1,
-        "total": 4
+        "total": 2
       },
       "branches": {
-        "covered": 6,
-        "total": 9
+        "covered": 2,
+        "total": 5
       }
     },
     "src/editor/smartPunctuation.ts": {
@@ -4474,12 +4528,12 @@
         "total": 173
       },
       "functions": {
-        "covered": 13,
-        "total": 20
+        "covered": 11,
+        "total": 11
       },
       "branches": {
-        "covered": 142,
-        "total": 156
+        "covered": 15,
+        "total": 23
       }
     },
     "src/editor/statistics.ts": {
@@ -4502,20 +4556,20 @@
     },
     "src/editor/tableHandles.ts": {
       "lines": {
-        "covered": 224,
-        "total": 224
+        "covered": 242,
+        "total": 242
       },
       "statements": {
-        "covered": 224,
-        "total": 224
+        "covered": 242,
+        "total": 242
       },
       "functions": {
-        "covered": 26,
-        "total": 46
+        "covered": 32,
+        "total": 40
       },
       "branches": {
-        "covered": 106,
-        "total": 138
+        "covered": 45,
+        "total": 51
       }
     },
     "src/excalidraw-env.ts": {
@@ -4550,8 +4604,8 @@
         "total": 4
       },
       "branches": {
-        "covered": 22,
-        "total": 27
+        "covered": 7,
+        "total": 12
       }
     },
     "src/excalidraw-widget-build.ts": {
@@ -4568,8 +4622,8 @@
         "total": 13
       },
       "branches": {
-        "covered": 124,
-        "total": 142
+        "covered": 17,
+        "total": 35
       }
     },
     "src/excalidraw-widgets.tsx": {
@@ -4582,12 +4636,12 @@
         "total": 25
       },
       "functions": {
-        "covered": 2,
-        "total": 3
+        "covered": 0,
+        "total": 0
       },
       "branches": {
-        "covered": 5,
-        "total": 8
+        "covered": 0,
+        "total": 0
       }
     },
     "src/flashcard-schedule.ts": {
@@ -4604,8 +4658,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 17,
-        "total": 17
+        "covered": 2,
+        "total": 2
       }
     },
     "src/flashcards.ts": {
@@ -4622,8 +4676,8 @@
         "total": 14
       },
       "branches": {
-        "covered": 42,
-        "total": 57
+        "covered": 17,
+        "total": 31
       }
     },
     "src/fontFaces.ts": {
@@ -4640,8 +4694,8 @@
         "total": 12
       },
       "branches": {
-        "covered": 12,
-        "total": 12
+        "covered": 9,
+        "total": 9
       }
     },
     "src/fonts.ts": {
@@ -4658,8 +4712,8 @@
         "total": 4
       },
       "branches": {
-        "covered": 20,
-        "total": 20
+        "covered": 7,
+        "total": 7
       }
     },
     "src/fontStyles/arimo.ts": {
@@ -4852,12 +4906,12 @@
         "total": 459
       },
       "functions": {
-        "covered": 44,
-        "total": 71
+        "covered": 25,
+        "total": 25
       },
       "branches": {
-        "covered": 404,
-        "total": 502
+        "covered": 123,
+        "total": 158
       }
     },
     "src/glass/arrow-model.ts": {
@@ -4870,12 +4924,12 @@
         "total": 170
       },
       "functions": {
-        "covered": 16,
-        "total": 29
+        "covered": 14,
+        "total": 15
       },
       "branches": {
-        "covered": 62,
-        "total": 80
+        "covered": 18,
+        "total": 25
       }
     },
     "src/glass/card-model.ts": {
@@ -4888,12 +4942,12 @@
         "total": 141
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 6,
+        "total": 10
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 8,
+        "total": 26
       }
     },
     "src/glass/clip-model.ts": {
@@ -4906,30 +4960,30 @@
         "total": 156
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 4,
+        "total": 9
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 5,
+        "total": 20
       }
     },
     "src/glass/dialog-focus.ts": {
       "lines": {
-        "covered": 39,
-        "total": 39
+        "covered": 38,
+        "total": 38
       },
       "statements": {
-        "covered": 39,
-        "total": 39
+        "covered": 38,
+        "total": 38
       },
       "functions": {
-        "covered": 6,
-        "total": 8
+        "covered": 3,
+        "total": 4
       },
       "branches": {
-        "covered": 18,
-        "total": 27
+        "covered": 6,
+        "total": 12
       }
     },
     "src/glass/element-label.ts": {
@@ -4942,12 +4996,12 @@
         "total": 6
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 3
       }
     },
     "src/glass/element-node.ts": {
@@ -4960,30 +5014,30 @@
         "total": 21
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 2,
+        "total": 4
       }
     },
     "src/glass/glass-assets.ts": {
       "lines": {
-        "covered": 97,
-        "total": 97
+        "covered": 98,
+        "total": 98
       },
       "statements": {
-        "covered": 97,
-        "total": 97
+        "covered": 98,
+        "total": 98
       },
       "functions": {
-        "covered": 1,
-        "total": 15
+        "covered": 0,
+        "total": 8
       },
       "branches": {
-        "covered": 9,
-        "total": 9
+        "covered": 1,
+        "total": 1
       }
     },
     "src/glass/glass-model.ts": {
@@ -4996,12 +5050,12 @@
         "total": 108
       },
       "functions": {
-        "covered": 17,
-        "total": 19
+        "covered": 10,
+        "total": 10
       },
       "branches": {
-        "covered": 57,
-        "total": 90
+        "covered": 12,
+        "total": 22
       }
     },
     "src/glass/glass-state.ts": {
@@ -5014,12 +5068,12 @@
         "total": 81
       },
       "functions": {
-        "covered": 11,
-        "total": 23
+        "covered": 6,
+        "total": 8
       },
       "branches": {
-        "covered": 65,
-        "total": 99
+        "covered": 8,
+        "total": 23
       }
     },
     "src/glass/glass-window.ts": {
@@ -5033,11 +5087,11 @@
       },
       "functions": {
         "covered": 1,
-        "total": 2
+        "total": 1
       },
       "branches": {
-        "covered": 21,
-        "total": 23
+        "covered": 4,
+        "total": 6
       }
     },
     "src/glass/image-model.ts": {
@@ -5051,11 +5105,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 7
+        "total": 4
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 1,
+        "total": 1
       }
     },
     "src/glass/ink-model.ts": {
@@ -5068,12 +5122,12 @@
         "total": 157
       },
       "functions": {
-        "covered": 12,
-        "total": 20
+        "covered": 10,
+        "total": 11
       },
       "branches": {
-        "covered": 58,
-        "total": 105
+        "covered": 44,
+        "total": 70
       }
     },
     "src/glass/label-model.ts": {
@@ -5087,11 +5141,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 7
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/glass/layers.ts": {
@@ -5104,12 +5158,12 @@
         "total": 129
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 23,
+        "total": 24
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 44,
+        "total": 50
       }
     },
     "src/glass/reanchor.ts": {
@@ -5122,12 +5176,12 @@
         "total": 100
       },
       "functions": {
-        "covered": 6,
-        "total": 8
+        "covered": 3,
+        "total": 4
       },
       "branches": {
-        "covered": 55,
-        "total": 83
+        "covered": 29,
+        "total": 40
       }
     },
     "src/glass/review-plan.ts": {
@@ -5140,12 +5194,12 @@
         "total": 32
       },
       "functions": {
-        "covered": 4,
-        "total": 4
+        "covered": 2,
+        "total": 2
       },
       "branches": {
-        "covered": 32,
-        "total": 36
+        "covered": 6,
+        "total": 6
       }
     },
     "src/glass/srs-model.ts": {
@@ -5176,12 +5230,12 @@
         "total": 61
       },
       "functions": {
-        "covered": 7,
-        "total": 18
+        "covered": 3,
+        "total": 6
       },
       "branches": {
-        "covered": 21,
-        "total": 45
+        "covered": 4,
+        "total": 14
       }
     },
     "src/glass/tile-model.ts": {
@@ -5195,11 +5249,11 @@
       },
       "functions": {
         "covered": 9,
-        "total": 22
+        "total": 11
       },
       "branches": {
-        "covered": 52,
-        "total": 55
+        "covered": 12,
+        "total": 13
       }
     },
     "src/glass/timeline-model.ts": {
@@ -5213,11 +5267,11 @@
       },
       "functions": {
         "covered": 9,
-        "total": 17
+        "total": 9
       },
       "branches": {
-        "covered": 32,
-        "total": 46
+        "covered": 10,
+        "total": 24
       }
     },
     "src/glass/visual-model.ts": {
@@ -5231,11 +5285,11 @@
       },
       "functions": {
         "covered": 0,
-        "total": 0
+        "total": 10
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 1,
+        "total": 1
       }
     },
     "src/glass/voice-model.ts": {
@@ -5248,30 +5302,30 @@
         "total": 71
       },
       "functions": {
-        "covered": 6,
-        "total": 8
+        "covered": 4,
+        "total": 5
       },
       "branches": {
-        "covered": 21,
-        "total": 53
+        "covered": 22,
+        "total": 35
       }
     },
     "src/host.ts": {
       "lines": {
-        "covered": 287,
-        "total": 287
+        "covered": 289,
+        "total": 289
       },
       "statements": {
-        "covered": 287,
-        "total": 287
+        "covered": 289,
+        "total": 289
       },
       "functions": {
-        "covered": 1,
-        "total": 53
+        "covered": 2,
+        "total": 65
       },
       "branches": {
-        "covered": 8,
-        "total": 9
+        "covered": 5,
+        "total": 16
       }
     },
     "src/i18n.ts": {
@@ -5284,12 +5338,12 @@
         "total": 25
       },
       "functions": {
-        "covered": 9,
-        "total": 15
+        "covered": 7,
+        "total": 10
       },
       "branches": {
-        "covered": 26,
-        "total": 53
+        "covered": 20,
+        "total": 27
       }
     },
     "src/main.tsx": {
@@ -5324,8 +5378,8 @@
         "total": 9
       },
       "branches": {
-        "covered": 71,
-        "total": 80
+        "covered": 19,
+        "total": 28
       }
     },
     "src/plugins/catalog.ts": {
@@ -5360,8 +5414,8 @@
         "total": 6
       },
       "branches": {
-        "covered": 13,
-        "total": 15
+        "covered": 8,
+        "total": 10
       }
     },
     "src/plugins/exportStyles.ts": {
@@ -5378,8 +5432,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 8,
-        "total": 9
+        "covered": 5,
+        "total": 6
       }
     },
     "src/plugins/ports/capabilities.ts": {
@@ -5396,8 +5450,8 @@
         "total": 41
       },
       "branches": {
-        "covered": 54,
-        "total": 56
+        "covered": 32,
+        "total": 34
       }
     },
     "src/plugins/ports/dataview-engine.ts": {
@@ -5414,26 +5468,26 @@
         "total": 106
       },
       "branches": {
-        "covered": 228,
-        "total": 335
+        "covered": 95,
+        "total": 202
       }
     },
     "src/plugins/ports/dataview-query.ts": {
       "lines": {
-        "covered": 345,
-        "total": 373
+        "covered": 344,
+        "total": 372
       },
       "statements": {
-        "covered": 345,
-        "total": 373
+        "covered": 344,
+        "total": 372
       },
       "functions": {
         "covered": 55,
         "total": 63
       },
       "branches": {
-        "covered": 175,
-        "total": 201
+        "covered": 112,
+        "total": 138
       }
     },
     "src/plugins/ports/dataview-values.ts": {
@@ -5450,8 +5504,8 @@
         "total": 48
       },
       "branches": {
-        "covered": 58,
-        "total": 96
+        "covered": 35,
+        "total": 73
       }
     },
     "src/plugins/ports/dataview.ts": {
@@ -5486,8 +5540,8 @@
         "total": 7
       },
       "branches": {
-        "covered": 9,
-        "total": 11
+        "covered": 8,
+        "total": 10
       }
     },
     "src/plugins/ports/srs-cards.ts": {
@@ -5504,26 +5558,26 @@
         "total": 24
       },
       "branches": {
-        "covered": 126,
-        "total": 154
+        "covered": 44,
+        "total": 72
       }
     },
     "src/plugins/reading/callouts.ts": {
       "lines": {
-        "covered": 40,
-        "total": 40
+        "covered": 41,
+        "total": 41
       },
       "statements": {
-        "covered": 40,
-        "total": 40
+        "covered": 41,
+        "total": 41
       },
       "functions": {
         "covered": 3,
-        "total": 4
+        "total": 3
       },
       "branches": {
-        "covered": 22,
-        "total": 29
+        "covered": 8,
+        "total": 15
       }
     },
     "src/plugins/reading/dom.ts": {
@@ -5540,26 +5594,26 @@
         "total": 3
       },
       "branches": {
-        "covered": 8,
-        "total": 10
+        "covered": 6,
+        "total": 8
       }
     },
     "src/plugins/reading/foldTables.ts": {
       "lines": {
-        "covered": 25,
-        "total": 25
+        "covered": 26,
+        "total": 26
       },
       "statements": {
-        "covered": 25,
-        "total": 25
+        "covered": 26,
+        "total": 26
       },
       "functions": {
         "covered": 3,
         "total": 3
       },
       "branches": {
-        "covered": 19,
-        "total": 22
+        "covered": 8,
+        "total": 11
       }
     },
     "src/plugins/reading/imageSyntax.ts": {
@@ -5576,116 +5630,116 @@
         "total": 3
       },
       "branches": {
-        "covered": 59,
-        "total": 60
+        "covered": 7,
+        "total": 8
       }
     },
     "src/plugins/reading/imageViewer.ts": {
       "lines": {
-        "covered": 38,
-        "total": 48
+        "covered": 39,
+        "total": 49
       },
       "statements": {
-        "covered": 38,
-        "total": 48
+        "covered": 39,
+        "total": 49
       },
       "functions": {
         "covered": 5,
         "total": 11
       },
       "branches": {
-        "covered": 8,
-        "total": 17
+        "covered": 7,
+        "total": 10
       }
     },
     "src/plugins/reading/resizeImage.ts": {
       "lines": {
-        "covered": 34,
-        "total": 53
+        "covered": 35,
+        "total": 54
       },
       "statements": {
-        "covered": 34,
-        "total": 53
+        "covered": 35,
+        "total": 54
       },
       "functions": {
         "covered": 4,
         "total": 4
       },
       "branches": {
-        "covered": 8,
-        "total": 20
+        "covered": 7,
+        "total": 13
       }
     },
     "src/plugins/reading/rightOutline.ts": {
       "lines": {
-        "covered": 39,
-        "total": 39
+        "covered": 40,
+        "total": 40
       },
       "statements": {
-        "covered": 39,
-        "total": 39
+        "covered": 40,
+        "total": 40
       },
       "functions": {
         "covered": 5,
         "total": 6
       },
       "branches": {
-        "covered": 28,
-        "total": 32
+        "covered": 10,
+        "total": 14
       }
     },
     "src/plugins/reading/slashCommands.ts": {
       "lines": {
-        "covered": 53,
-        "total": 54
+        "covered": 54,
+        "total": 55
       },
       "statements": {
-        "covered": 53,
-        "total": 54
+        "covered": 54,
+        "total": 55
       },
       "functions": {
         "covered": 6,
         "total": 6
       },
       "branches": {
-        "covered": 15,
-        "total": 24
+        "covered": 12,
+        "total": 21
       }
     },
     "src/plugins/reading/widthSlider.ts": {
       "lines": {
-        "covered": 17,
-        "total": 17
+        "covered": 18,
+        "total": 18
       },
       "statements": {
-        "covered": 17,
-        "total": 17
+        "covered": 18,
+        "total": 18
       },
       "functions": {
         "covered": 4,
         "total": 5
       },
       "branches": {
-        "covered": 8,
-        "total": 8
+        "covered": 7,
+        "total": 7
       }
     },
     "src/plugins/runtime.ts": {
       "lines": {
-        "covered": 422,
-        "total": 426
+        "covered": 444,
+        "total": 448
       },
       "statements": {
-        "covered": 422,
-        "total": 426
+        "covered": 444,
+        "total": 448
       },
       "functions": {
         "covered": 100,
         "total": 127
       },
       "branches": {
-        "covered": 401,
-        "total": 489
+        "covered": 146,
+        "total": 235
       }
     },
     "src/plugins/startup.ts": {
@@ -5720,18 +5774,18 @@
         "total": 7
       },
       "branches": {
-        "covered": 20,
-        "total": 25
+        "covered": 10,
+        "total": 15
       }
     },
     "src/plugins/types.ts": {
       "lines": {
         "covered": 0,
-        "total": 7
+        "total": 9
       },
       "statements": {
         "covered": 0,
-        "total": 7
+        "total": 9
       },
       "functions": {
         "covered": 0,
@@ -5756,8 +5810,8 @@
         "total": 1
       },
       "branches": {
-        "covered": 31,
-        "total": 50
+        "covered": 8,
+        "total": 27
       }
     },
     "src/speech-playback.ts": {
@@ -5770,12 +5824,12 @@
         "total": 28
       },
       "functions": {
-        "covered": 5,
-        "total": 7
+        "covered": 4,
+        "total": 4
       },
       "branches": {
-        "covered": 13,
-        "total": 14
+        "covered": 7,
+        "total": 7
       }
     },
     "src/speech.ts": {
@@ -5810,8 +5864,8 @@
         "total": 3
       },
       "branches": {
-        "covered": 16,
-        "total": 22
+        "covered": 6,
+        "total": 12
       }
     },
     "src/toyporaTheme.ts": {
@@ -5828,8 +5882,8 @@
         "total": 2
       },
       "branches": {
-        "covered": 11,
-        "total": 11
+        "covered": 3,
+        "total": 3
       }
     },
     "src/toyzetlrTheme.ts": {
@@ -5853,11 +5907,11 @@
     "src/types.ts": {
       "lines": {
         "covered": 0,
-        "total": 236
+        "total": 287
       },
       "statements": {
         "covered": 0,
-        "total": 236
+        "total": 287
       },
       "functions": {
         "covered": 0,
@@ -5870,30 +5924,30 @@
     },
     "src/useDocuments.ts": {
       "lines": {
-        "covered": 565,
-        "total": 565
+        "covered": 567,
+        "total": 567
       },
       "statements": {
-        "covered": 565,
-        "total": 565
+        "covered": 567,
+        "total": 567
       },
       "functions": {
-        "covered": 0,
-        "total": 0
+        "covered": 6,
+        "total": 25
       },
       "branches": {
-        "covered": 0,
-        "total": 0
+        "covered": 34,
+        "total": 55
       }
     },
     "src/useSettled.ts": {
       "lines": {
-        "covered": 15,
-        "total": 15
+        "covered": 14,
+        "total": 14
       },
       "statements": {
-        "covered": 15,
-        "total": 15
+        "covered": 14,
+        "total": 14
       },
       "functions": {
         "covered": 0,
@@ -5907,11 +5961,11 @@
     "src/vendor.d.ts": {
       "lines": {
         "covered": 0,
-        "total": 75
+        "total": 94
       },
       "statements": {
         "covered": 0,
-        "total": 75
+        "total": 94
       },
       "functions": {
         "covered": 0,
@@ -5950,30 +6004,30 @@
         "total": 256
       },
       "functions": {
-        "covered": 13,
-        "total": 48
+        "covered": 7,
+        "total": 23
       },
       "branches": {
-        "covered": 31,
-        "total": 53
+        "covered": 8,
+        "total": 20
       }
     },
     "total": {
       "lines": {
-        "covered": 48576,
-        "total": 52969
+        "covered": 49762,
+        "total": 53897
       },
       "statements": {
-        "covered": 48576,
-        "total": 52969
+        "covered": 49762,
+        "total": 53897
       },
       "functions": {
-        "covered": 2766,
-        "total": 4249
+        "covered": 2749,
+        "total": 4036
       },
       "branches": {
-        "covered": 17528,
-        "total": 21828
+        "covered": 5989,
+        "total": 9822
       }
     }
   }
