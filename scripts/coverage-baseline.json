@@ -4132,12 +4132,12 @@
         "total": 38
       },
       "functions": {
-        "covered": 0,
+        "covered": 1,
         "total": 1
       },
       "branches": {
-        "covered": 3,
-        "total": 3
+        "covered": 4,
+        "total": 12
       }
     },
     "src/editor/glass-print.ts": {
