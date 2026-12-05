@@ -1,4 +1,5 @@
 import { useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 type Part = { block: number; start: number; end?: number; height: number; spans: boolean };
 
@@ -116,7 +117,7 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
   useLayoutEffect(() => {
     const element = pane.current;
     if (!element || !sheet || current || !size) return;
-    const observer = new ResizeObserver(() => measure());
+    const observer = new ResizeObserver(() => flushSync(() => measure()));
     observer.observe(element);
     return () => observer.disconnect();
   }, [pane, sheet, wide, size, current]);
