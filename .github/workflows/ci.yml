@@ -221,7 +221,7 @@ jobs:
       - name: Run PR mutation gate
         env:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
-          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
+          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
           OM_MUTATION_SHARD: ${{ matrix.part }}/8
         run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
       - name: Return the checkout and bench scratch to the runner
@@ -245,8 +245,8 @@ jobs:
           retention-days: 7
 
   bench-deep:
-    # Deep multi-suite audit gates: run on main, nightly schedule, manual dispatch, or PR label `full-bench`.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-bench')
+    # Deep multi-suite audit gates on every event, PRs included: a PR that would turn main red fails its own checks.
+    # Flakes rerun the regression and contract cases against the PR code, so they gate PRs too.
     runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 120
     container:
@@ -444,7 +444,7 @@ jobs:
           if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
           if [ "$BENCH_STATIC" != success ]; then echo "::error::bench-static job: $BENCH_STATIC"; exit 1; fi
           if [ "$BENCH_CORE" != success ] && [ "$BENCH_CORE" != skipped ]; then echo "::error::bench-core jobs: $BENCH_CORE"; exit 1; fi
-          if [ "$BENCH_DEEP" != success ] && [ "$BENCH_DEEP" != skipped ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
+          if [ "$BENCH_DEEP" != success ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
         env:
           SHARD_JOBS: ${{ needs.checks-shard.result }}
           BENCH_STATIC: ${{ needs.bench-static.result }}
