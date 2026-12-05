@@ -74,7 +74,11 @@ test("Fold stays open when the note shrinks under an open Why-this-line answer",
     assert.ok(container.querySelector(".fold-peek .fold-ask-card"), "? opens the Tutor answer on the focused line");
 
     // The note reloads from disk with fewer sections while the answer is open.
-    await render(note(3));
+    try {
+      await render(note(3));
+    } catch (error) {
+      assert.fail(`shrinking the note under an open answer crashed Fold: ${error instanceof Error ? error.message : String(error)}`);
+    }
     assert.ok(container.querySelector("section.fold-view"), "the Fold view is still mounted");
     assert.equal(container.querySelectorAll(".fold-unit").length, 7, "a title, three headings and three paragraphs");
     assert.equal(container.querySelector(".fold-ask-card"), null, "the answer for a line that no longer exists is gone");

@@ -64,7 +64,7 @@ function sessionPlan(due: readonly SrsCard[], minutes: number, start?: string) {
 export default function SrsPanel({ close, openSource, notes, start }: {
   close(): void; openSource(card: SrsCard): Promise<void>; notes?: ReadonlySet<string>; start?: string;
 }) {
-  const inline = notes !== undefined, panel = useRef<HTMLElement>(null);
+  const inline = notes !== undefined, panel = useRef<HTMLDivElement>(null);
   const [due, setDue] = useState<SrsDue>({ due: [], count: 0, total: 0, learning: 0 });
   const [minutes, setMinutes] = useState(20);
   const [index, setIndex] = useState(0);
@@ -246,8 +246,8 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       setIndex(at < 0 ? Math.max(index, cards.length) : at);
     });
   }} />;
-  const body = <aside className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel data-feedback={feedback ?? undefined} role={inline ? undefined : "dialog"} aria-label={t("Review due cards")}>
-    <header className="srs-head">
+  const body = <div className="srs-panel" ref={panel} tabIndex={-1} data-srs-panel data-feedback={feedback ?? undefined} role={inline ? "region" : "dialog"} aria-label={t("Review due cards")}>
+    <header className="srs-head" role="none">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>
       <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button>
@@ -300,6 +300,6 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       {ankiNote && <span className="srs-hint" role="status" data-anki-note>{ankiNote}</span>}
     </div>}
     {error && <p className="srs-error" role="alert">{error}</p>}
-  </aside>;
+  </div>;
   return inline ? body : createPortal(body, document.body);
 }

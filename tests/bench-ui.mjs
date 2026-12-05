@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, readdir, realpath, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -93,7 +93,7 @@ async function canonicalRuntime(page, app) {
 }
 function sourceFor(language, flow) {
   const d = copy[language];
-  if (flow === "estudio" || flow === "estudio-balance") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
+  if (flow === "estudio" || flow === "estudio-balance") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure} Inspect the walkway, check the pressure gauges, verify the lock chamber valves, confirm the signal lights, and record the gate direction before the vessel moves through the lower channel.\n\n| ${d.table} | ${d.column} |\n| --- | --- |\n| ${d.left} | ${d.leftAction} |\n| ${d.right} | ${d.rightAction} |\n`;
   if (flow === "timeline") return `# ${d.title}\n\n${d.lead}\n\n<audio controls src="lecture.wav"></audio>\n\n[00:00.000] ${d.first}\n\n[00:00.500] ${d.next}\n`;
   if (flow === "partial") return `---\nlang: ${language}\n---\n\n# ${d.title}\n\n${d.lead}\n\n${Array.from({ length: 24 }, (_, i) => `Section ${i + 1}: ${d.typical} ${d.first} ${d.next} ${d.never} ${d.why} ${d.measure}`).join("\n\n")}\n`;
   if (flow === "fold-short") return `# Short\n\n${d.lead}\n`;
@@ -138,16 +138,16 @@ async function syntheticVault(home, language, flow) {
   await writeFile(path.join(home, "stt.mjs"), 'process.stdout.write("Synthetic local transcript.");\n', "utf8");
   const line = source.split("\n").indexOf(d.lead) + 1;
   const anchor = { version: 2, landmarks: [{ kind: "block", block: d.lead, headings: [d.title], line }] };
-  let now = fixtureTime() - 60_000;
+  let now = fixtureTime() - 3_600_000;
   const service = await new GlassService({ root: folder, appData: home, device: "visual-bench", now: () => now++ }).open({ passive: false });
   try {
     const marks = [
       { magnet: "sticky", fields: { kind: "sticky", text: "Check the gate direction", color: "yellow", x: 8, y: 12, w: 200, h: 128, anchor } },
       { magnet: "card", fields: { kind: "card", card: "ai", title: "Gate sequence", question: "Which gate closes first?", answer: d.first, answerAt: new Date(now).toISOString(), folded: true, anchor } },
-      { magnet: "clip", fields: { kind: "clip", title: "Local clipped page", text: "Keep the walkway clear.", folded: true, anchor } },
+      { magnet: "clip", fields: { kind: "clip", title: "", text: "Local clipped page\n\nKeep the walkway clear.", folded: true, anchor } },
       { magnet: "ink", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#1d4ed8", size: 4, parts: [{ box: { kind: "block" }, anchor, points: [[0.04, 0.3, 0.5], [0.18, 0.42, 0.6], [0.34, 0.28, 0.6]] }] } },
       { magnet: "photo", image: { name: "diagram.png", base64: png.toString("base64") }, fields: { kind: "image", name: "diagram.png", anchor, wrap: "right", x: 0, y: 0, w: 180, h: 90 } },
-      { magnet: "sticker", fields: { kind: "sticker", sticker: "star", anchor, x: 12, y: -8, w: 48, h: 48, rotate: 0 } },
+      { magnet: "sticker", fields: { kind: "sticker", sticker: "star", anchor, x: 340, y: 120, w: 48, h: 48, rotate: 0 } },
       { magnet: "arrow", fields: { kind: "arrow", from: { kind: "magnet", magnet: "sticky" }, to: { kind: "magnet", magnet: "photo" }, style: "straight", color: "red", head: "solid", label: "" } },
     ];
     for (const mark of marks) await service.request({ action: "add", note, ...mark });
@@ -218,10 +218,14 @@ export async function launchBench(testInfo, flow) {
     OMARKIE_STT: JSON.stringify([process.execPath, path.join(home, "stt.mjs")]), TZ: "UTC",
     SOURCE_DATE_EPOCH: String(epoch) });
   for (const key of ["OMARKIE_DEV_URL", "ELECTRON_RUN_AS_NODE", "OMARKIE_ENHANCE", "OMARKIE_TEST_GLASS_HOLD"]) delete env[key];
-  env.NODE_OPTIONS = `${env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(clockFile)}`.trim();
+  const shellQuote = value => `'${value.replaceAll("'", "'\\''")}'`;
+  const nodeOptions = `${env.NODE_OPTIONS ?? ""} --require=${JSON.stringify(clockFile)}`.trim();
+  const electronLauncher = path.join(home, "electron");
+  await writeFile(electronLauncher, `#!/bin/sh\nNODE_OPTIONS=${shellQuote(nodeOptions)} exec ${shellQuote(electronPath)} "$@"\n`, "utf8");
+  await chmod(electronLauncher, 0o700);
   const media = recording ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     `--use-file-for-fake-audio-capture=${path.join(home, "microphone.wav")}%noloop`] : [];
-  const app = await _electron.launch({ args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
+  const app = await _electron.launch({ executablePath: electronLauncher, args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
     locale: variant.language, timezoneId: "UTC", artifactsDir: testInfo.outputPath("artifacts"),
     recordVideo: { dir: testInfo.outputPath("video"), size: { width: variant.width, height: variant.height } } });
   try {
@@ -257,7 +261,6 @@ export async function launchBench(testInfo, flow) {
       return { seed, calls, securityEvidence: false };
     }, { seed: identifierSeed, ...identifierSites });
   }
-  if (!recording) await page.clock.setFixedTime(fixtureTime());
   page.setDefaultTimeout(10_000);
   page.on("pageerror", error => errors.push(error.message));
   const context = app.context();
@@ -266,6 +269,27 @@ export async function launchBench(testInfo, flow) {
     if (url.hostname === "127.0.0.1") await route.continue();
     else { external.push(url.href); await route.abort("blockedbyclient"); }
   });
+  if (!recording) {
+    // Freeze only Date in the renderer; Playwright's page.clock replaces window.performance and empties getEntriesByName().
+    const fixed = fixtureTime();
+    const freezeDate = now => {
+      if (globalThis.__omarkieFixedDateInstalled) return;
+      globalThis.__omarkieFixedDateInstalled = true;
+      const RealDate = globalThis.Date;
+      class FixedDate extends RealDate {
+        constructor(...args) { super(...(args.length === 0 ? [now] : args)); }
+        static now() { return now; }
+      }
+      Object.defineProperty(FixedDate, "name", { value: "Date" });
+      globalThis.Date = new Proxy(FixedDate, {
+        apply(_target, _thisArg, args) {
+          return args.length === 0 ? new RealDate(now).toString() : RealDate(...args);
+        },
+      });
+    };
+    await page.addInitScript(freezeDate, fixed);
+    await page.evaluate(freezeDate, fixed);
+  }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await appReady(app, page);
   await theme(page, t, variant.theme);
@@ -495,18 +519,18 @@ export async function estudioServer(language, { partial = false } = {}) {
       const reply = selected === "partial" ? { oneLiner: fact(unit.text.split(". ")[0]), caso: [], vs: [], numeros: [], flujo: [], bloques: [], nunca: [], buzzwords: [], mnemonics: [], gaps: [], cards: [] }
         : selected === "left-only" ? { caso: [{ ...fact(d.typical), entity: d.title }], vs: [], numeros: [], flujo: [],
           bloques: [{ kind: "tx", bullets: [fact(d.first)] }], nunca: [], buzzwords: [], mnemonics: [], gaps: [], cards: [] }
-        : selected === "invalid" ? { invalid: true } : { oneLiner: fact(d.lead), caso: [{ ...fact(d.typical), entity: d.title }],
+        : selected === "invalid" ? [] : { oneLiner: fact(d.lead), caso: [{ ...fact(d.typical), entity: d.title }],
         vs: [{ title: d.table, columns: [d.column], rows: [[d.left, d.leftAction], [d.right, d.rightAction]].map(([label, text]) => ({
           label, stars: 0, cells: [{ text, evidence: [...evidenceFor(text), ...evidenceFor(label), ...evidenceFor(d.column), ...evidenceFor(d.table)] }],
         })) }],
         numeros: [{ label: d.unit, value: "5", unit: "min", consequence: d.result, decisive: true, stars: 1, evidence: evidenceFor(d.measure) }],
-        flujo: [{ title: d.title, nodes: [{ ...fact(d.first), id: "close" }, { ...fact(d.next), id: "open" }], edges: [{ from: "close", to: "open" }] }],
+        flujo: [{ title: d.title, nodes: [{ id: "close", text: d.first, evidence: evidenceFor(d.first) }, { id: "open", text: d.next, evidence: evidenceFor(d.next) }], edges: [{ from: "close", to: "open" }] }],
         bloques: [], nunca: [{ ...fact(d.never), why: d.why, evidence: evidenceFor(`${d.never} ${d.why}`) }], buzzwords: [], mnemonics: [], gaps: [],
         cards: [[d.left, d.leftAction], [d.right, d.rightAction]].map(([q, a]) => ({ q, a, evidence: [...evidenceFor(q), ...evidenceFor(a)] })),
       };
       if (selected === "warning") reply.oneLiner = { ...reply.oneLiner, text: "Wait 900 min." };
       response.setHeader("Content-Type", "application/json");
-      response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+      response.end(JSON.stringify({ choices: [{ message: { content: typeof reply === "string" ? reply : JSON.stringify(reply) } }] }));
     } catch (error) { calls.push(`ERROR: ${error.message}`); response.writeHead(500).end(); }
   });
   const port = Number(process.env.OMARKIE_BENCH_PORT ?? 48164);

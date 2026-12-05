@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
@@ -51,6 +51,7 @@ test("a note created on this machine survives a merge with remote changes and is
   const result = await b.sync.syncNow();
 
   assert.equal(result.state, "ok");
+  assert.ok(existsSync(path.join(b.vault, "new-on-b.md")), "new local note survives merge");
   assert.equal(await readFile(path.join(b.vault, "new-on-b.md"), "utf8"), "# Brand new on B\n");
   assert.equal(await readFile(path.join(b.vault, "one.md"), "utf8"), "# One\n\nedited on A\n");
   assert.equal(pushed("new-on-b.md"), "# Brand new on B\n");
@@ -68,6 +69,7 @@ test("the first sync of an existing vault against a non-empty remote keeps the l
   const result = await b.sync.syncNow();
 
   assert.equal(result.state, "ok");
+  assert.ok(existsSync(path.join(b.vault, "mine.md")), "local note survives first sync");
   assert.equal(await readFile(path.join(b.vault, "mine.md"), "utf8"), "# My local note\n");
   assert.equal(await readFile(path.join(b.vault, "second.md"), "utf8"), "# Another local note\n");
   assert.equal(await readFile(path.join(b.vault, "README.md"), "utf8"), "# Remote readme\n");

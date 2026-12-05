@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { noteKey, planMoves, shapeScore } from "../shared/glass-moves.mjs";
+import { isNotePath, noteKey, planMoves, shapeScore } from "../shared/glass-moves.mjs";
 
 function note(id, path, hash, size, headings = ["Note"]) {
   return { id, path, hash, size, shape: { headings, firstLines: [headings[0]], fileName: path.split("/").at(-1) } };
@@ -55,4 +55,24 @@ test("shape similarity reaches the 0.8 threshold for a same-name edited note", (
   assert.ok(shapeScore(left, right) >= 0.8);
   assert.equal(noteKey("Cafe\u0301/Fluoroscopía.md"), "Café/Fluoroscopía.md");
   assert.equal(noteKey("Kerma.md", true), noteKey("kerma.md", true));
+});
+
+test("single moved-and-edited note pairs by shape and duplicate hashes break ties by shape", () => {
+  assert.equal(isNotePath("notes/Kerma.md"), true);
+  assert.equal(isNotePath("notes/diagram.png"), false);
+  const edited = planMoves({
+    missing: [note("a", "notes/Kerma.md", "h1", 120, ["Kerma", "Dose"])],
+    added: [file("archive/Kerma.md", "h2", 128, ["Kerma", "Dose"])],
+  });
+  assert.equal(edited.moves.length, 1);
+  assert.equal(edited.moves[0].id, "a");
+  assert.equal(edited.moves[0].to, "archive/Kerma.md");
+  assert.ok(edited.moves[0].confidence >= 0.8 && edited.moves[0].confidence < 1);
+  const dup = planMoves({
+    missing: [note("b", "notes/Alpha.md", "same", 100, ["Alpha"])],
+    added: [file("copy1/Other.md", "same", 100, ["Other"]), file("copy2/Alpha.md", "same", 100, ["Alpha"])],
+  });
+  assert.deepEqual(dup.moves, [{ id: "b", from: "notes/Alpha.md", to: "copy2/Alpha.md", confidence: 1 }]);
+  assert.deepEqual(dup.lost, []);
+  assert.deepEqual(dup.unmatched, ["copy1/Other.md"]);
 });

@@ -7,7 +7,9 @@ import { makeReady, setProperties, validateOKF } from "../shared/frontmatter.mjs
 function block(text) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(text);
   assert.ok(match, `frontmatter fences survive in ${JSON.stringify(text)}`);
-  return { values: parse(match[1]), body: match[2] };
+  let values;
+  assert.doesNotThrow(() => { values = parse(match[1]); }, `frontmatter remains valid YAML in ${JSON.stringify(text)}`);
+  return { values, body: match[2] };
 }
 
 test("a property left empty takes a value and the frontmatter stays a YAML map", () => {

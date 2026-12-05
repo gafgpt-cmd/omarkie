@@ -1058,6 +1058,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           {draftKind === "ink" && tutor && <button type="button" disabled={busy || !draft.trim()} onClick={() => void saveNote(true)}>{t("Check correction")}</button>}
           <button type="submit" disabled={busy || !draft.trim()}>{t(draftKind === "ink" ? "Keep on sheet" : "固定笔记")}</button></div>
       </form>}
-    </div>, document.body)}
+    </div>, document.querySelector("main") ?? document.body)}
   </>;
 }

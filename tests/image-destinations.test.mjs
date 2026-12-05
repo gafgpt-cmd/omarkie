@@ -89,3 +89,13 @@ test("unclosed destinations cannot become partial resize ranges", () => {
     assert.deepEqual(imageReferences(source), []); assert.equal(imageRange(source, 0), undefined);
   }
 });
+
+test("document syntax handles quoted image attributes, floats and blank wiki embeds", async () => {
+  const { imageAttributes } = await import("../shared/document-syntax.mjs");
+  assert.equal(imageAttributes('{width="120px" height=\'80%\' float="left"}')?.width, "120");
+  assert.equal(imageAttributes("{float='right' unknown=1}")?.float, "right");
+  assert.equal(imageAttributes("{unknown=1}"), null);
+  assert.equal(imageAttributes("plain"), null);
+  const blank = renderMarkdown("![[   ]]", "fixture");
+  assert.ok(blank.includes("![["));
+});
