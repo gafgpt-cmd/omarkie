@@ -219,10 +219,16 @@ export async function auditThemeSurface(page, { language, theme, surface, onChec
         if (!matches) fail("estudio-wide-columns", grid, { columns, blocks: blocks.length, lefts }, "Two rendered columns when at least two source blocks exist");
       }
     }
-    const sourceWords = ".fold-document .fold-unit:is(:hover,:focus-within) :is(.fold-w:not(.fold-added,.fold-atom,.fold-cut),.fold-variant :is(th,td)),.fold-topic .fold-source";
+    const sourceWords = ".fold-document .fold-w:not(.fold-added,.fold-atom,.fold-cut),.fold-document .fold-variant :is(th,td),.fold-topic .fold-source";
     for (const element of document.querySelectorAll(sourceWords)) {
-      if (!visible(element) || (element.matches(".fold-cut") && element.closest(".fold-cutting"))) continue;
+      if (!visible(element)) continue;
       const css = style(element), alpha = rgba(css.textDecorationColor)[3];
+      if (!element.matches(".fold-topic .fold-source,.fold-document .fold-unit:is(:hover,:focus-within) *")) {
+        const calm = !css.textDecorationLine.includes("underline");
+        recordCheck("fold-source-ink-rest", calm, element, css.textDecorationLine, "No source underline at rest");
+        if (!calm) fail("source-ink-rest", element, css.textDecorationLine, "No source underline at rest");
+        continue;
+      }
       const matches = css.textDecorationLine.includes("underline") && Math.abs(alpha - 0.33) <= 2 / 255;
       recordCheck("fold-source-ink-33", matches, element, { line: css.textDecorationLine, alpha }, { line: "underline", alpha: 0.33 });
       if (!matches) fail("source-ink", element, { line: css.textDecorationLine, alpha }, { line: "underline", alpha: 0.33 });
