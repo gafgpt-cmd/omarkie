@@ -3596,8 +3596,8 @@
         "total": 18
       },
       "branches": {
-        "covered": 34,
-        "total": 73
+        "covered": 35,
+        "total": 76
       }
     },
     "src/components/StickerArt.tsx": {
