@@ -140,6 +140,9 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      # The checkout is shallow, so lint can only report this check as degraded; this step asks GitHub for the commit graph.
+      - name: Check the regression manifest's fix commits against GitHub
+        run: node scripts/regression-proof.mjs --check-refs --remote
       - name: Fingerprint the scanner's interpreter
         id: semgrep-python
         run: echo "key=$(python3 -c 'import sys; print("%d.%d" % sys.version_info[:2])')-$(printf '%s' "$HOME" | sha256sum | cut -c1-12)" >> "$GITHUB_OUTPUT"
@@ -295,6 +298,10 @@ jobs:
         with:
           node-version: "26.13.1"
           cache: npm
+      - name: Fetch the fix history the regression manifest names
+        if: matrix.gate == 'regressions'
+        # A squash merge leaves original fix commits outside main; each manifest fix names the pull request that keeps them.
+        run: node scripts/regression-proof.mjs --check-refs --fetch-refs
       - run: npm ci
       - name: Fix the synthetic fixture epoch
         run: |
@@ -327,14 +334,36 @@ jobs:
       - name: Return the checkout and bench scratch to the runner
         if: always() && env.WORKSPACE_OWNER != ''
         run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
+      - name: Stage bench reports for artifact upload
+        if: always()
+        run: |
+          dest="$RUNNER_TEMP/omarkie-bench-upload"
+          rm -rf "$dest"
+          mkdir -p "$dest"
+          src="$RUNNER_TEMP/omarkie-bench"
+          copy_rel() {
+            rel="${1#"$src/"}"
+            mkdir -p "$dest/$(dirname "$rel")"
+            cp -a "$1" "$dest/$rel"
+          }
+          for f in \
+            "$src"/coverage/run-*/run.json \
+            "$src"/coverage/run-*/report \
+            "$src"/*/regression-*/results.json \
+            "$src"/*/regression-*/snapshot.json \
+            "$src"/*/regression-*/*.log \
+            "$src"/*/regression-*/*.jsonl \
+            "$src"/*/regression-*/*-screenshots/report.json; do
+            [ -e "$f" ] && copy_rel "$f"
+          done
+          if [ -n "${WORKSPACE_OWNER:-}" ]; then
+            chown -R "$WORKSPACE_OWNER" "$dest"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bench-${{ matrix.gate }}${{ matrix.slug }}
-          path: |
-            ${{ runner.temp }}/omarkie-bench/
-            !${{ runner.temp }}/omarkie-bench/**/node_modules
-            !${{ runner.temp }}/omarkie-bench/**/node_modules/**
+          path: ${{ runner.temp }}/omarkie-bench-upload
           if-no-files-found: error
           retention-days: 7
 

@@ -26,7 +26,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
 }) {
   const shown = useMemo(() => items.filter(item => !markedOnly || item.marked), [items, markedOnly]);
   const modal = !!cellGrades;
-  const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLDivElement>(null);
   const [selections, setSelections] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [previews, setPreviews] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
   const position = Math.max(0, Math.min(index, shown.length - 1));
@@ -179,5 +179,5 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     ? <dialog ref={dialog} className="exam-panel estudio-exam" data-exam-panel={item?.kind ?? "empty"} aria-label={name} tabIndex={-1}
         onCancel={event => { event.preventDefault(); onClose(); }}
         onKeyDown={event => { event.stopPropagation(); onKey(event); }}>{body}</dialog>
-    : <aside ref={aside} className="exam-panel" data-exam-panel={item?.kind ?? "empty"} role="dialog" aria-label={name} tabIndex={-1}>{body}</aside>, document.body);
+    : <div ref={aside} className="exam-panel" data-exam-panel={item?.kind ?? "empty"} role="dialog" aria-label={name} tabIndex={-1}>{body}</div>, document.body);
 }

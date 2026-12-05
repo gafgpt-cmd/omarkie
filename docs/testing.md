@@ -5,7 +5,7 @@
 - Install the Node version pinned in `tests/visual-runtime.json`.
 - Run `npm ci`.
 - Install Semgrep 1.187.0 in an isolated environment.
-- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof and mutation harness self-tests.
+- Run `npm run lint` for types, ESLint, Knip, security and spec traceability, plus the security, regression-proof and mutation harness self-tests and the regression manifest's fix-commit check.
 - Lint is a ratchet. Findings that predate the gate are counted in `scripts/eslint-suppressions.json` and `scripts/security-suppressions.json`; new ones fail. A recorded security count above what the scan finds also fails (`security.stale-suppression`).
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
 - Knip reports unused exports and types as warnings only.
@@ -45,6 +45,7 @@
 - `npm run test:mutation:micro`: small mutation check while developing.
 - Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
+- Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
 - `--list` inventories proof cases only. It never counts as execution.
 
@@ -69,6 +70,7 @@
 - `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - With `CI=true`, a step that exits 0 but overruns its PERF budget retries once; functional failures never retry.
+- Outside CI, `OMARKIE_VERIFY_PERF=report` prints PERF overruns without failing (the local no-mistakes `test` command sets it); `CI=true` ignores it and enforces every budget.
 - `scripts/ci.Dockerfile` defines a pre-baked CI image, built by `ci-image.yml` (weekly, manual, or on change) to `ghcr.io/<owner>/omarkie-ci`.
 - Full mutation (`mutation-weekly.yml`) runs only by manual `workflow_dispatch` (never scheduled on paid/foreign runners); regular full scans run locally via `scripts/mutation.mjs`.
 - Artifacts preserve failures as well as successful evidence.

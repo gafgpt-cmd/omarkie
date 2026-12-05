@@ -173,7 +173,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
     return (headings.length > 1 ? headings.slice(1) : headings).join(" › ");
   }), [edition]);
   const head = <header className="fold-edition-head">
-    <p className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></p>
+    <h1 className="fold-edition-title"><strong>{t("New edition")}</strong><span>{t("Compared with {{name}}", { name })}</span></h1>
     <button type="button" className="fold-edition-leave" onClick={leave}>{t("Back to fold · Esc")}</button>
   </header>;
   if (!edition) return <div className="fold-edition" tabIndex={-1} aria-busy={status.state === "loading" || undefined}>
@@ -214,7 +214,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
       {!edition.changes.length && <p className="fold-edition-state" role="status">{t("Same text: nothing changed")}</p>}
       {edition.changes.map((change, index) => {
         const section = sections![index], level = levelOf(index), card = cards?.get(index);
-        const label = section && section !== sections![index - 1] ? <h3 className="fold-edition-section">{section}</h3> : null;
+        const label = section && section !== sections![index - 1] ? <h2 className="fold-edition-section">{section}</h2> : null;
         return <div key={index} className="fold-edition-group">{label}
           <Card change={change} index={index} section={section} html={card?.html} stale={!!card && card.level !== level}
             open={opened.has(index)} phase={level} marks={markCount.get(index) ?? 0} toggle={toggle} reveal={change.new ? revealCard : undefined} />

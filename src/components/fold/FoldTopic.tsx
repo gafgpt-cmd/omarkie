@@ -363,9 +363,9 @@ export function FoldTopic({ topic, title, documentId, view, setView, reading, op
   }}>
     <div className="rich-document fold-topic-page" data-view={view}>
       <header className="fold-topic-head">
-        <h2 className="fold-topic-title">
+        <h1 className="fold-topic-title">
           {topic.title ? <RenderedHtml as="span" html={inline(html(topic.title.markdown))} /> : title}
-        </h2>
+        </h1>
         {out.length > 0 && <button type="button" className="fold-out" data-marks={out.join(" ")} aria-label={t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })}
           title={`${t("{{n}} marks out of fold at this line: show them", { n: out.length, count: out.length })} · Enter`} onClick={showOut}>{t("Out of fold · {{n}}", { n: out.length })}</button>}
         <div className="fold-topic-views" role="radiogroup" aria-label={t("How Topic shows")} onKeyDown={viewKeys}>

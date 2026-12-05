@@ -7,7 +7,9 @@ test("card links accept wiki, md and section forms and reject escapes", () => {
   assert.deepEqual(parseCardLink("[[Reference|source]]"), { target: "Reference", section: "" });
   assert.deepEqual(parseCardLink("notes/reference.md#Kerma"), { target: "notes/reference.md", section: "Kerma" });
   assert.deepEqual(parseCardLink("#Kerma"), { target: "", section: "Kerma" });
-  for (const bad of ["", "   ", "../secret.md", "/abs/path.md", "https://example.com/a", "note\\win.md", "[[a#b]] extra"]) assert.equal(parseCardLink(bad), null, bad);
+  for (const bad of ["", "   ", "../secret.md", "/abs/path.md", "https://example.com/a", "note\\win.md", "[[a#b]] extra", "[[#]]"]) assert.equal(parseCardLink(bad), null, bad);
+  assert.equal(parseCardLink(42), null);
+  assert.equal(parseCardLink(null), null);
 });
 
 test("a static section resolves by heading and reports a broken link", () => {

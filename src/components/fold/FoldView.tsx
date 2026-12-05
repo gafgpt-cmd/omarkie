@@ -1053,13 +1053,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       writeFoldTransfer(event.clipboardData, payload);
       event.preventDefault();
     }}
-    onPointerDown={event => {
+    onPointerUp={event => {
       // A press on bare page, bar padding or Topic background leaves focus on the body, where the view's keys do not reach.
-      if ((event.target as Element).closest('[role="dialog"]')) return;
-      window.setTimeout(() => {
-        if (document.activeElement !== document.body) return;
-        (section.current?.querySelector<HTMLElement>('.fold-topic :is(.fold-card, .fold-map-node)[tabindex="0"]') ?? article.current)?.focus({ preventScroll: true });
-      });
+      // Handed back here, not in a timer: pointerup is dispatched before any later key, a timer can run after it.
+      if ((event.target as Element).closest('[role="dialog"]') || document.activeElement !== document.body) return;
+      (section.current?.querySelector<HTMLElement>('.fold-topic :is(.fold-card, .fold-map-node)[tabindex="0"]') ?? article.current)?.focus({ preventScroll: true });
     }}
     onKeyDown={event => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing || (event.target as Element).closest(".fold-send")) return;

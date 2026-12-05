@@ -163,3 +163,26 @@ test("formulas that failed for a missing macro render once its definition enters
   assert.ok(!user.classList.contains("math-error"));
   root.remove(); setMathEngine(null);
 });
+
+test("disconnected and empty-tex formula elements skip stale work without throwing", async () => {
+  const root = document.createElement("div"); document.body.append(root);
+  const blank = document.createElement("span"); blank.className = "mathjax-node"; blank.dataset.display = "false";
+  const removed = document.createElement("span"); removed.className = "mathjax-node"; removed.dataset.tex = "x+1"; removed.dataset.display = "false";
+  root.append(blank, removed);
+  setMathEngine({
+    createMathDocument() {
+      return {
+        async convertPromise(tex) {
+          if (tex === "") removed.remove();
+          const element = document.createElement("span");
+          element.textContent = tex || "empty";
+          return element;
+        },
+      };
+    },
+  });
+  await renderMath(root);
+  assert.equal(blank.dataset.ready, "true");
+  assert.equal(removed.dataset.ready, undefined);
+  root.remove(); setMathEngine(null);
+});

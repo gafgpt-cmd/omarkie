@@ -291,7 +291,7 @@ export default function ArrowOverlay(props: Props) {
         style={{ left: `${point.x}px`, top: `${point.y}px` }} onPointerDown={startEnd(end as "from" | "to")} />;
     })}
     <svg className="glass-arrow-preview" aria-hidden="true" style={{ height: `${view.page}px` }}><path ref={preview} /><path ref={previewHead} fill="currentColor" stroke="none" /></svg>
-    {tool && <div className="glass-arrow-surface" data-glass-arrow-surface aria-label={t("Drag from one paragraph or sticker to another")}
+    {tool && <div className="glass-arrow-surface" data-glass-arrow-surface role="region" aria-label={t("Drag from one paragraph or sticker to another")}
       style={{ top: `${view.top}px`, height: `${view.height}px` }} onPointerDown={startCreate} />}
   </div>;
 }

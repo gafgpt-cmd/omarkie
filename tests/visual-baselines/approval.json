@@ -12,7 +12,7 @@
     "media": ["image-selected", "sheets", "sheet-added", "trace-drawn", "sheet-hidden", "sheet-opacity", "label-edit", "label-visible", "label-hidden", "label-revealed", "scale-dialog", "scaled-image", "line-measure", "angle-measure", "compare-dialog", "compare-card", "compare-moved", "compare-swapped", "extra-page", "extra-page-ink", "cutout", "clip-edited", "clip-saved"],
     "timeline": ["created", "cue-seek", "pinned", "keyboard-seek"],
     "documents": ["section-embed", "base-embedded-table", "base-embedded-cards", "base-dialog-table", "base-dialog-cards", "smart-preferences", "smart-reading", "export-image", "export-image-2x", "export-image-light"],
-    "sketch": ["picker", "surface", "rectangle-tool", "stroke-picker", "text-tool", "font-picker", "menu", "help"],
+    "sketch": ["picker", "surface", "rectangle-tool", "stroke-picker", "text-tool", "font-picker", "help"],
     "recording": ["memo-ready", "dictation-recording", "dictation-cancelled", "memo-recording", "memo-cancelled", "memo-played", "lecture-recording", "lecture-marked", "lecture-saved", "lecture-cancelled"],
     "recall-date": ["question", "date-missed"],
     "fold-short": ["disabled"],

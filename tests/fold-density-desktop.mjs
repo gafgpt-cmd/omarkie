@@ -81,7 +81,7 @@ const measure = (page, items) => page.evaluate(async items => {
     }
     return count;
   };
-  const heading = element => squash(element.closest(".fold-estudio-block")?.querySelector("h3")?.textContent ?? "");
+  const heading = element => squash(element.closest(".fold-estudio-block")?.querySelector("h2, h3")?.textContent ?? "");
   // A flow arrow with no label is a fact with no words: nothing to wrap.
   const facts = [...sheet.querySelectorAll(".fold-estudio-trigger")].filter(trigger => words(trigger).length).map(trigger => ({
     kind: trigger.closest("table") ? "table" : trigger.closest(".fold-estudio-lead") ? "lead" : trigger.closest(".fold-estudio-flow") ? "flow"
@@ -143,7 +143,7 @@ const measure = (page, items) => page.evaluate(async items => {
     pageWidth: Math.round(sheet.getBoundingClientRect().width), sideBySide, cardsSpan,
     columnRag: sideBySide ? Math.round(Math.max(...columns.map(([left, right]) => Math.abs(left.bottom - right.bottom)))) : null,
     splitNumbers: [...sheet.querySelectorAll('[data-fact^="number-"][data-fact$="-value"]')].filter(node => lines(node) !== 1).length,
-    sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
+    sections: [...sheet.querySelectorAll(".fold-estudio-block")].map(block => ({ heading: squash(block.querySelector("h2, h3")?.textContent ?? ""), height: Math.round(block.getBoundingClientRect().height) })),
     tables: [...sheet.querySelectorAll(".fold-estudio-table")].map(table => ({ name: table.querySelector("table").getAttribute("aria-label"), overflow: table.scrollWidth - table.clientWidth })),
     outside: [...sheet.querySelectorAll(".fold-estudio-block, .fold-estudio-head")].filter(block => {
       const box = block.getBoundingClientRect();

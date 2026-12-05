@@ -419,7 +419,7 @@ async function arrastra(context) {
     const row = rowOf(first(TREATMENT)), pane = await writeSheet(context, copy.write, [row]);
     const cell = pane.locator("th .fold-estudio-trigger", { hasText: row.label });
     await cell.scrollIntoViewIfNeeded();
-    const from = await cell.boundingBox(), to = await pane.locator(".fold-estudio-head h2").boundingBox();
+    const from = await cell.boundingBox(), to = await pane.locator(".fold-estudio-head :is(h1, h2)").boundingBox();
     assert.ok(from && to, "visible Estudio cell and paper drop target");
     const x = from.x + from.width / 2, y = from.y + from.height / 2;
     await page.mouse.move(x, y);

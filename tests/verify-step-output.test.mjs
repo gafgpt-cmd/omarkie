@@ -10,22 +10,29 @@ import * as verifySteps from "../scripts/verify-steps.mjs";
 const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
 
 // Runs the real verify runner over a throwaway project whose only step is the given script.
+// verify's clock adds whatever virtual milliseconds a step wrote to clock.ms, so perf cases need no real sleep.
+const clock = `import { existsSync, readFileSync } from "node:fs";
+const real = performance.now.bind(performance);
+performance.now = () => real() + (existsSync("clock.ms") ? Number(readFileSync("clock.ms", "utf8")) : 0);
+`;
 function verifyStep(t, source, seconds, extraEnv = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
   for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
   writeFileSync(path.join(root, "step.mjs"), source);
+  writeFileSync(path.join(root, "clock.mjs"), clock);
   const command = `"${process.execPath}" step.mjs`;
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", ...extraEnv };
-  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", ...extraEnv };
+  const run = spawnSync(process.execPath, ["--import", "./clock.mjs", path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
 }
 
 const later = "ms => new Promise(resolve => setTimeout(resolve, ms))";
+const advance = `ms => { const { existsSync, readFileSync, writeFileSync } = process.getBuiltinModule("node:fs"); writeFileSync("clock.ms", String((existsSync("clock.ms") ? Number(readFileSync("clock.ms", "utf8")) : 0) + ms)); }`;
 
 test("a multibyte character that reaches the pipe in two pieces is relayed and noted intact", t => {
   // "开" is three bytes (E5 BC 80); the first one is written alone, the other two follow later.
@@ -92,13 +99,28 @@ test("a one-second step keeps two seconds of absolute slack against runner noise
   assert.deepEqual(result.failed, []);
 });
 
+test("a local gate with OMARKIE_VERIFY_PERF=report reports a perf overrun without failing", t => {
+  const { run, result } = verifyStep(t, `(${advance})(2300); process.stdout.write('completed');`, 0.000001, { OMARKIE_VERIFY_PERF: "report" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.overruns[0].kind, "performance");
+  assert.match(run.stderr, /verify PERF reported/);
+});
+
+test("CI enforces the perf budget even when OMARKIE_VERIFY_PERF=report is set", t => {
+  const { run, result } = verifyStep(t, `(${advance})(2300); process.stdout.write('completed');`, 0.000001, { CI: "true", OMARKIE_VERIFY_PERF: "report" });
+  assert.equal(run.status, 1);
+  assert.equal(result.failed[0].kind, "performance");
+  assert.deepEqual(result.overruns, []);
+});
+
 test("CI retries a PERF-only spike once and passes when the retry is within budget", t => {
   const { run, result } = verifyStep(t, `
     import { existsSync, writeFileSync } from "node:fs";
     const marker = "attempt.flag";
     if (!existsSync(marker)) {
       writeFileSync(marker, "1");
-      await (${later})(2200);
+      (${advance})(2200);
     }
     process.stdout.write("completed");
   `, 0.000001, { CI: "true" });

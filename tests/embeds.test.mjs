@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { baseEmbed, createEmbedSource, embedLimits, noteEmbed, rebaseLinks } from "../shared/embeds.mjs";
+import { audioEmbed, baseEmbed, createEmbedSource, embedLimits, noteEmbed, rebaseLinks } from "../shared/embeds.mjs";
 import { extractSection, sectionRange } from "../shared/glass-cards.mjs";
 
 const source = [
@@ -114,6 +114,21 @@ test("rebasing keeps external, anchor, rooted and basename links and encodes rew
   assert.equal(rebased, "[web](https://example.test/x) [here](#part) [root](/abs.md) ![[pic.png]] ![[../b/img/a b.png|200]] [note](sub/My Note.md#h) [[../b/sub/Other]] [[gone/Note]]");
   assert.equal(rebaseLinks("[n](sub/My%20Note.md#h)", "b/T.md", "a/h.md"), "[n](../b/sub/My%20Note.md#h)");
   assert.equal(rebaseLinks("[n](<sub/My Note.md>)", "b/T.md", "h.md"), "[n](<b/sub/My%20Note.md>)");
+  assert.equal(rebaseLinks("[n](bad%ZZ.md)", "b/T.md", "a/h.md"), "[n](bad%ZZ.md)");
+  assert.equal(rebaseLinks("[n](../../../escape.md)", "b/T.md", "a/h.md"), "[n](../../../escape.md)");
+  assert.equal(noteEmbed(null), true);
+  assert.equal(baseEmbed(null), false);
+  assert.equal(audioEmbed("clip.mp3"), true);
+  assert.equal(audioEmbed(null), false);
+});
+
+test("embed source reports missing reads and missing vault base cleanly", async () => {
+  const embeds = createEmbedSource({ read: async () => Promise.reject(new Error("unreadable")) });
+  embeds.setFiles([{ relative: "Source.md", modified: "1" }]);
+  assert.equal((await embeds.section({ relative: "home.md", content: "" }, "Source")).state, "missing");
+  assert.equal((await embeds.section({ relative: "", content: "" }, "Source")).state, "missing");
+  assert.deepEqual(embeds.resolveBase({ relative: "" }, "reading.base#All"), { state: "missing", view: "All" });
+  assert.deepEqual(await embeds.notes(["Source.md"]), []);
 });
 
 test("portable bundles turn note embeds into note links and refuse unresolved embeds", async () => {

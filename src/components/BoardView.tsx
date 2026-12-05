@@ -36,6 +36,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closed = useRef(false);
   const persisted = useRef("");
+  const canvasHost = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.documentElement.classList.add("board-open");
@@ -101,6 +102,25 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   }, [close, save]);
 
   const initial = useMemo(() => scene ? { elements: scene.elements as never[], appState: scene.appState, files: scene.files, scrollToContent: true } : null, [scene]);
+  useEffect(() => {
+    const hostEl = canvasHost.current;
+    if (!hostEl) return;
+    const patchExcalidrawA11y = () => {
+      for (const footer of hostEl.querySelectorAll<HTMLElement>("footer[role='contentinfo']")) footer.setAttribute("role", "none");
+      for (const dlg of document.querySelectorAll<HTMLElement>(".HelpDialog[role='dialog'], .excalidraw [role='dialog']")) {
+        const labelledBy = dlg.getAttribute("aria-labelledby");
+        if (labelledBy && !document.getElementById(labelledBy)) dlg.removeAttribute("aria-labelledby");
+        if (!dlg.getAttribute("aria-label") && !dlg.getAttribute("aria-labelledby")) {
+          const heading = dlg.querySelector("h1, h2, h3, .Modal__title")?.textContent?.trim();
+          dlg.setAttribute("aria-label", heading || name);
+        }
+      }
+    };
+    patchExcalidrawA11y();
+    const observer = new MutationObserver(patchExcalidrawA11y);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [initial, name]);
 
   return <div className="board-backdrop" role="dialog" aria-modal="true" aria-label={name}>
     <section className="board-shell">
@@ -116,7 +136,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
       </header>
       {warning && <p className="board-warning" role="alert">{warning}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
-      <div className="board-canvas">
+      <div className="board-canvas" ref={canvasHost}>
         {!initial && status !== "error" && <div className="board-loading" role="status"><Loader2 size={22} className="board-spin" />{t("Loading board…")}</div>}
         {initial && <Excalidraw initialData={initial as never} theme={appearance} langCode={boardLanguages[language]}
           onChange={(elements, appState, files) => {

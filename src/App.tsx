@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
@@ -80,6 +80,17 @@ const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 import type { CockpitTarget } from "./components/StudyCockpit";
+
+function subscribeHalfTile(listener: () => void) {
+  const tile = window.matchMedia("(max-width: 820px)");
+  tile.addEventListener("change", listener);
+  window.addEventListener("resize", listener);
+  return () => { tile.removeEventListener("change", listener); window.removeEventListener("resize", listener); };
+}
+
+function getHalfTile() {
+  return window.matchMedia("(max-width: 820px)").matches;
+}
 
 function vaultRelative(folder: string | null | undefined, file: string | null | undefined) {
   if (!folder || !file) return;
@@ -193,7 +204,7 @@ export default function App() {
   const [tutor, setTutor] = useState<string | null>(null), shell = useRef<HTMLDivElement>(null);
   const [showFiles, setShowFiles] = useState(false);
   const [sheetsRoot, setSheetsRoot] = useState<HTMLDivElement | null>(null);
-  const [halfTile, setHalfTile] = useState(() => window.matchMedia("(max-width: 820px)").matches);
+  const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
   const [drawer, setDrawer] = useState(false);
   const [glassOffer, setGlassOffer] = useState<{ count: number; notes?: { path: string; title?: string }[] } | null>(null);
   const [glassBusy, setGlassBusy] = useState(false);
@@ -244,7 +255,7 @@ export default function App() {
   }
   useEffect(() => {
     const tile = window.matchMedia("(max-width: 820px)");
-    const changed = () => { setHalfTile(tile.matches); setDrawer(false); };
+    const changed = () => setDrawer(false);
     tile.addEventListener("change", changed);
     return () => tile.removeEventListener("change", changed);
   }, []);
@@ -282,8 +293,10 @@ export default function App() {
   useEffect(() => {
     if (!glassSupported) return;
     let current = true;
+    // A toggle pressed while the read was in flight owns the state; the older read must not undo it.
+    const seq = glassSeq.current;
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
-      if (current && response?.ok) settleGlass(response.value?.visible === true);
+      if (current && seq === glassSeq.current && response?.ok) settleGlass(response.value?.visible === true);
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes do not.
     const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => { if (!glassPending.current) settleGlass(event?.visible === true); });
@@ -327,10 +340,17 @@ export default function App() {
   const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
+  const cleanIdRef = useRef(cleanId);
+  cleanIdRef.current = cleanId;
+  const foldIdRef = useRef(foldId);
+  foldIdRef.current = foldId;
   function closeClean() {
     setCleanId(null);
     const id = cleanId;
-    if (id) requestAnimationFrame(() => editors.current.get(id)?.focus());
+    if (id) requestAnimationFrame(() => {
+      if (activeIdRef.current !== id || cleanIdRef.current === id || foldIdRef.current === id) return;
+      editors.current.get(id)?.focus();
+    });
   }
   function openClean() {
     if (active && !editor()?.composing()) setCleanId(active.id);
@@ -416,7 +436,7 @@ export default function App() {
     const reveal = foldReveal.current?.id === id ? foldReveal.current : null;
     foldReveal.current = null;
     requestAnimationFrame(() => {
-      if (activeIdRef.current !== id) return;
+      if (activeIdRef.current !== id || foldIdRef.current === id || cleanIdRef.current === id) return;
       const handle = editors.current.get(id);
       if (reveal?.range) {
         handle?.jump(reveal.line, reveal.range);

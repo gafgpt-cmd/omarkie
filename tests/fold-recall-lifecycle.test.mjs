@@ -193,7 +193,10 @@ test("Fold actions disclose live Corte and Handout without adding slider stops o
     await click(trigger);
     await click(cut);
     assert.equal(panel.hidden, true);
-    assert.ok(container.querySelector("[data-compare-handle]"), "Corte actually opens the compare divider");
+    const handle = container.querySelector("[data-compare-handle]");
+    assert.ok(handle, "Corte actually opens the compare divider");
+    await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
+    assert.equal(document.activeElement, handle, "Corte moves focus to its divider on the next frame");
     await press(track, "Home");
     await render();
     await click(trigger);
