@@ -78,7 +78,7 @@ test("a spacing hint names an even gap beside a neighbour", () => {
   assert.deepEqual([gap.from, gap.to], [310, 390]);
 });
 
-test("guides stay inside the 2 ms budget with 200 magnets", () => {
+test("guides stay inside the 2 ms budget with 200 magnets", { skip: process.env.STRYKER_NAMESPACE ? "mutation instrumentation slows the timing budget" : false }, () => {
   const others = Array.from({ length: 200 }, (_, index) => box((index % 20) * 220 + 40, Math.floor(index / 20) * 150 + 20));
   const lines = Array.from({ length: 80 }, (_, index) => ({ y: 290 + index * 22, x: 120, width: 700 }));
   const costs = [];
