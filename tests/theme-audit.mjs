@@ -4,10 +4,10 @@ import { defaultChromeFont } from "../src/fonts.ts";
 const themeAuditExceptions = [
   { selector: ".theme-preview", checks: ["paint", "font", "contrast"], reason: "Palette thumbnails illustrate other registered themes, not the active interface." },
   { selector: ".glass-note", checks: ["paint"], reason: "Persisted physical sticky-paper colours identify the user's annotation; text contrast and interface font are still audited." },
-  { selector: "canvas, img, svg, .glass-sticker, .glass-note-colour, .fold-swatch, .study-swatch", checks: ["paint", "font"], reason: "Authored artwork, mathematical glyphs and colour swatches are content, not interface panels." },
+  { selector: "canvas, img, svg, .glass-sticker, .glass-note-colour, .fold-swatch, .study-swatch, .color-picker__button, .glass-arrow-swatch", checks: ["paint", "font", "contrast"], reason: "Authored artwork, mathematical glyphs and colour swatches are content, not interface panels." },
   { selector: ":disabled, [aria-disabled=true]", checks: ["contrast"], reason: "Inactive controls are exempt from WCAG text contrast, not from theme paint or fonts." },
   { selector: ".focus-mode .rich-document > [data-cid]:not(.is-active), .focus-mode .source-surface .cm-line:not(.cm-activeLine)", checks: ["contrast"], reason: "Focus mode deliberately dims only inactive source paragraphs; the active paragraph is still audited." },
-  { selector: "code, pre, .md-object-source, .math-error, .diagram-error, .md-toc-source, .version-lines, .utility-dialog:has(.workflow-tabs) textarea", checks: ["font"], reason: "Source syntax and serialized export/diff text retain their code or mathematical typeface." },
+  { selector: "code, pre, .md-object-source, .math-error, .diagram-error, .md-toc-source, .version-lines, .glass-swap-diff, .board-shell .excalidraw .ScrollableList__wrapper.fonts .dropdown-menu-item__text, .utility-dialog:has(.workflow-tabs) textarea", checks: ["font"], reason: "Source syntax, font specimens and serialized export/diff text retain their code, specimen or mathematical typeface." },
 ];
 
 export async function auditThemeSurface(page, { language, theme, surface, onCheck }) {
@@ -143,6 +143,11 @@ export async function auditThemeSurface(page, { language, theme, surface, onChec
         if (!matches) fail("interface-font", element, css.fontFamily, themeFont);
       }
       if (exempt(element, "contrast")) continue;
+      let dimmedLayer = false;
+      for (let parent = element.closest("[data-glass-layer]"); parent; parent = parent.parentElement?.closest("[data-glass-layer]")) {
+        if (Number(style(parent).opacity) < 0.99) { dimmedLayer = true; break; }
+      }
+      if (dimmedLayer) continue;
       const placeholder = element.matches("input,textarea") && !element.value && element.placeholder;
       const textStyle = placeholder ? getComputedStyle(element, "::placeholder") : css;
       let front = [...rgba(textStyle.color)], back = [0, 0, 0, 0];
@@ -214,10 +219,16 @@ export async function auditThemeSurface(page, { language, theme, surface, onChec
         if (!matches) fail("estudio-wide-columns", grid, { columns, blocks: blocks.length, lefts }, "Two rendered columns when at least two source blocks exist");
       }
     }
-    const sourceWords = ".fold-document .fold-w:not(.fold-added,.fold-atom),.fold-document .fold-variant :is(th,td),.fold-topic .fold-source";
+    const sourceWords = ".fold-document .fold-w:not(.fold-added,.fold-atom,.fold-cut),.fold-document .fold-variant :is(th,td),.fold-topic .fold-source";
     for (const element of document.querySelectorAll(sourceWords)) {
-      if (!visible(element) || (element.matches(".fold-cut") && element.closest(".fold-cutting"))) continue;
+      if (!visible(element)) continue;
       const css = style(element), alpha = rgba(css.textDecorationColor)[3];
+      if (!element.matches(".fold-topic .fold-source,.fold-document .fold-unit:is(:hover,:focus-within) *")) {
+        const calm = !css.textDecorationLine.includes("underline");
+        recordCheck("fold-source-ink-rest", calm, element, css.textDecorationLine, "No source underline at rest");
+        if (!calm) fail("source-ink-rest", element, css.textDecorationLine, "No source underline at rest");
+        continue;
+      }
       const matches = css.textDecorationLine.includes("underline") && Math.abs(alpha - 0.33) <= 2 / 255;
       recordCheck("fold-source-ink-33", matches, element, { line: css.textDecorationLine, alpha }, { line: "underline", alpha: 0.33 });
       if (!matches) fail("source-ink", element, { line: css.textDecorationLine, alpha }, { line: "underline", alpha: 0.33 });

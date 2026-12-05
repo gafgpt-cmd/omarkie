@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { SourceMap, createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { desktopTests } from "../tests/coverage-desktop.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -16,7 +16,7 @@ const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcema
 const digest = data => createHash("sha256").update(data).digest("hex");
 const json = async filename => JSON.parse(await readFile(filename, "utf8"));
 const save = (filename, data) => writeFile(filename, `${JSON.stringify(data, null, 2)}\n`);
-const portable = filename => path.relative(root, filename).split(path.sep).join("/");
+const portable = (filename, base = root) => path.relative(base, filename).split(path.sep).join("/");
 
 async function outside(filename) {
   await mkdir(filename, { recursive: true });
@@ -25,10 +25,10 @@ async function outside(filename) {
   return resolved;
 }
 
-function measurement(summary) {
+function measurement(summary, base) {
   const result = {};
   for (const [filename, values] of Object.entries(summary)) {
-    const key = filename === "total" ? filename : portable(filename);
+    const key = filename === "total" ? filename : portable(filename, base);
     assert.ok(key === "total" || /^(src|shared)\//.test(key), `Unexpected remapped coverage path: ${key}`);
     result[key] = {};
     for (const metric of metrics) {
@@ -89,7 +89,7 @@ async function observed(directory) {
   assert.deepEqual(run.exitCodes, { build: 0, unit: 0, desktop: 0, report: 0 }, "Cannot use coverage from a failed or incomplete run");
   const summary = await readFile(path.join(directory, "report", "coverage-summary.json"), "utf8");
   assert.equal(digest(summary), run.summarySha256, "Coverage summary changed after collection");
-  const measured = measurement(JSON.parse(summary));
+  const measured = measurement(JSON.parse(summary), run.root);
   for (const filename of await inventory()) assert.ok(measured[filename], `Source omitted from --all coverage: ${filename}`);
   assert.ok(run.rendererReports > 0 && run.rendererHits > 0 && run.nodeReports > 0, "Missing real renderer or native Node V8 coverage");
   return { version: 1, profile, observed: { summarySha256: run.summarySha256, rendererReports: run.rendererReports, rendererHits: run.rendererHits, nodeReports: run.nodeReports }, measurement: measured };
@@ -103,23 +103,170 @@ function run(command, args, env) {
   });
 }
 
+// V8 lists a nested range only when its count differs from its parent's, and c8 sums counts across processes, so which
+// covered branches a report holds follows how often code ran and how many processes ran it. Both change between two
+// runs of the same tests. Merge on whether text ran instead: a function keeps its range and each stretch no process
+// ran. Uncovered lines and functions stay exactly what c8 would report; branches stop drifting with the counts.
+function unrun(ranges) {
+  const zero = [], open = [];
+  let at = ranges[0].startOffset;
+  const flush = to => {
+    if (to <= at) return;
+    if (open.at(-1).count === 0) { if (zero.at(-1)?.[1] === at) zero.at(-1)[1] = to; else zero.push([at, to]); }
+    at = to;
+  };
+  for (const range of ranges) {
+    while (open.length && open.at(-1).endOffset <= range.startOffset) { flush(open.at(-1).endOffset); open.pop(); }
+    if (open.length) flush(range.startOffset);
+    open.push(range);
+  }
+  while (open.length) { flush(open.at(-1).endOffset); open.pop(); }
+  return zero;
+}
+function both(a, b) {
+  const zero = [];
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    const from = Math.max(a[i][0], b[j][0]), to = Math.min(a[i][1], b[j][1]);
+    if (from < to) zero.push([from, to]);
+    if (a[i][1] < b[j][1]) i++; else j++;
+  }
+  return zero;
+}
+function gather(scripts, entry) {
+  if (!scripts.has(entry.url)) scripts.set(entry.url, new Map());
+  const functions = scripts.get(entry.url);
+  for (const fn of entry.functions) {
+    const [{ startOffset, endOffset }] = fn.ranges, key = `${startOffset}:${endOffset}`, zero = unrun(fn.ranges), seen = functions.get(key);
+    if (seen) seen.zero = both(seen.zero, zero);
+    else functions.set(key, { functionName: fn.functionName, startOffset, endOffset, zero });
+  }
+}
+const gathered = scripts => [...scripts].map(([url, functions]) => ({ url, functions: [...functions.values()].sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset).map(({ functionName, startOffset, endOffset, zero }) => {
+  const ran = !(zero.length === 1 && zero[0][0] === startOffset && zero[0][1] === endOffset);
+  return { functionName, isBlockCoverage: ran, ranges: [{ startOffset, endOffset, count: ran ? 1 : 0 }, ...(ran ? zero.map(([from, to]) => ({ startOffset: from, endOffset: to, count: 0 })) : [])] };
+}) }));
+
+// Vite's SSR runner evaluates its transformed copy of a module and names it by bare path. Those V8 offsets describe
+// text that is not on disk, so each report is read against the captured text and Vite's inline source map.
+const transformed = entry => path.isAbsolute(entry.url);
+const loadable = /\.[cm]?[jt]s$/;
+const lineStarts = text => { const starts = [0]; for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1); return starts; };
+const lineOf = (starts, offset) => { let low = 0, high = starts.length - 1; while (low < high) { const middle = (low + high + 1) >> 1; if (starts[middle] <= offset) low = middle; else high = middle - 1; } return low; };
+async function captured(sources) {
+  const index = new Map();
+  for (const name of await readdir(sources)) {
+    const filename = path.join(sources, name), text = await readFile(filename, "utf8");
+    const url = [...text.matchAll(/^\/\/# sourceURL=(\S+)$/gm)].at(-1)?.[1];
+    const map = [...text.matchAll(/^\/\/# sourceMappingURL=data:application\/json;base64,([A-Za-z0-9+/=]+)$/gm)].at(-1)?.[1];
+    // Vite inlines both comments or neither; a module without them (raw text, JSON) reaches V8 unnamed and is never reported by path.
+    if (!url && !map) continue;
+    assert.ok(url && map, `Captured SSR module lacks its sourceURL or inline source map: ${filename}`);
+    const data = JSON.parse(Buffer.from(map, "base64").toString("utf8")), base = path.dirname(decodeURI(url)), key = `${url}\n${text.length}`;
+    data.sources = data.sources.map(source => path.resolve(base, source));
+    // A V8 report carries only the name and length of its text; two different texts sharing both cannot be told apart.
+    index.set(key, index.has(key) ? null : { url: pathToFileURL(filename).href, data, text });
+  }
+  return index;
+}
+// Node also loads these sources from disk, and two reports of one file merge only when they name the same offsets. An
+// offset moves onto the on-disk text when the map anchors it and the text from that anchor to the offset is unchanged,
+// which makes it exact. A report with any offset that cannot move stays on the captured text and goes through the map.
+async function placed(capture, entry) {
+  const [source] = capture.data.sources;
+  if (capture.data.sources.length !== 1 || !loadable.test(source)) return undefined;
+  if (!capture.lines) {
+    const original = await readFile(source, "utf8");
+    Object.assign(capture, { map: new SourceMap(capture.data), lines: lineStarts(capture.text), original, originalLines: lineStarts(original) });
+  }
+  const { text, map, lines, original, originalLines } = capture;
+  const at = offset => {
+    for (const probe of [offset, offset - 1]) {
+      const line = lineOf(lines, probe), found = map.findEntry(line, probe - lines[line]);
+      if (found.generatedLine !== line || found.originalLine === undefined) continue;
+      const from = lines[line] + found.generatedColumn, anchor = originalLines[found.originalLine] + found.originalColumn, moved = anchor + offset - from;
+      if (text.slice(from, offset) === original.slice(anchor, moved)) return moved;
+    }
+    return undefined;
+  };
+  const functions = [];
+  let module = false;
+  for (const fn of entry.functions) {
+    const [outer] = fn.ranges;
+    // The script holding Vite's wrapper and Vite's own export getters are not source code; the wrapper function is the module.
+    if (outer.startOffset === 0 && outer.endOffset === text.length && fn.ranges.length === 1) continue;
+    if (/__vite_ssr_exportName__\("[^"\n]*", $/.test(text.slice(Math.max(0, outer.startOffset - 256), outer.startOffset))) continue;
+    const wrapper = outer.startOffset === 1 && outer.endOffset === text.length - 1, ranges = [];
+    module ||= wrapper;
+    for (const range of fn.ranges) {
+      const whole = wrapper && range === outer, startOffset = whole ? 0 : at(range.startOffset), endOffset = whole ? original.length : at(range.endOffset);
+      if (startOffset === undefined || endOffset === undefined || startOffset >= endOffset) return undefined;
+      ranges.push({ startOffset, endOffset, count: range.count });
+    }
+    functions.push({ ...fn, functionName: wrapper ? "" : fn.functionName, ranges });
+  }
+  return module ? { ...entry, url: pathToFileURL(source).href, functions } : undefined;
+}
+
+// A test's load hook can hand Node other text for a source, such as TypeScript it transpiled, without a source map.
+// V8 then reports offsets into that text under the source's own URL, and they land on unrelated code of the file.
+// Node runs a source as written and adds only a sourceURL comment after erasing TypeScript types, so the module range
+// tells whether a report's offsets belong to the file on disk. The comment, and the query a test adds to load a file
+// again, are cut off so every report of one file merges.
+const named = "\n\n//# sourceURL=";
+async function written(entry, lengths) {
+  if (!lengths.has(entry.url)) lengths.set(entry.url, await readFile(new URL(entry.url), "utf8").then(text => text.length, () => -1));
+  const length = lengths.get(entry.url), [first, ...rest] = entry.functions, [module, ...nested] = first.ranges;
+  if (module.startOffset !== 0 || (module.endOffset !== length && module.endOffset !== length + named.length + entry.url.length)) return undefined;
+  return { ...entry, url: entry.url.replace(/[?#].*$/, ""), functions: [{ ...first, ranges: [{ ...module, endOffset: length }, ...nested] }, ...rest] };
+}
+
+// c8 reports src and shared only, so a script matters when it lies there or carries a source map that may point there.
+async function settle(raw, sources, merged, base = root) {
+  const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0 }, scripts = new Map(), cache = {}, lengths = new Map();
+  const kept = profile.src.map(folder => `${pathToFileURL(path.join(base, folder)).href}/`);
+  for (const name of await readdir(raw)) {
+    if (!name.startsWith("coverage-") && !name.startsWith("renderer-")) continue;
+    const data = await json(path.join(raw, name)), maps = data["source-map-cache"] ?? {};
+    for (let entry of data.result) {
+      let map = maps[entry.url];
+      if (name.startsWith("coverage-") && transformed(entry)) {
+        const capture = index.get(`${entry.url}\n${entry.functions[0].ranges[0].endOffset}`);
+        assert.ok(capture !== null, `Two captured SSR sources match one transformed module report: ${entry.url}`);
+        assert.ok(capture, `No captured SSR source for transformed module report: ${entry.url}`);
+        const exact = await placed(capture, entry);
+        if (exact) { entry = exact; map = undefined; counts.placed++; }
+        else { entry = { ...entry, url: capture.url }; map = { data: capture.data }; counts.remapped++; }
+      }
+      if (map) cache[entry.url] = map;
+      else if (!kept.some(folder => entry.url.startsWith(folder))) continue;
+      else if (!(entry = await written(entry, lengths))) { counts.rewritten++; continue; }
+      gather(scripts, entry);
+    }
+  }
+  await writeFile(path.join(merged, "coverage-merged.json"), JSON.stringify({ result: gathered(scripts), "source-map-cache": cache }));
+  return counts;
+}
+
 async function collect(artifacts) {
   const require = createRequire(import.meta.url), packageFile = require.resolve("c8/package.json"), metadata = await json(packageFile);
   assert.equal(metadata.name, "c8");
   assert.equal(metadata.version, profile.c8, "Install the verified official c8@12.0.0");
   const directory = await mkdtemp(path.join(await outside(artifacts), "run-"));
-  const raw = path.join(directory, "v8"), report = path.join(directory, "report"), qa = path.join(directory, "desktop");
-  await Promise.all([mkdir(raw), mkdir(report), mkdir(qa)]);
+  const raw = path.join(directory, "v8"), report = path.join(directory, "report"), qa = path.join(directory, "desktop"), sources = path.join(directory, "ssr"), merged = path.join(directory, "merged");
+  await Promise.all([mkdir(raw), mkdir(report), mkdir(qa), mkdir(sources), mkdir(merged)]);
   console.log(`Coverage run: ${directory}`);
-  const manifest = { version: 1, profile, exitCodes: {} };
-  const env = { ...process.env, NODE_V8_COVERAGE: raw, OMARKIE_QA_DIR: qa };
+  const manifest = { version: 1, profile, root, exitCodes: {} };
+  const ssr = `--import=${pathToFileURL(path.join(root, "tests/coverage-ssr.mjs")).href}`;
+  const env = { ...process.env, NODE_V8_COVERAGE: raw, OMARKIE_QA_DIR: qa, OMARKIE_SSR_SOURCES: sources, NODE_OPTIONS: [process.env.NODE_OPTIONS, ssr].filter(Boolean).join(" ") };
   const npm = process.platform === "win32" ? "npm.cmd" : "npm";
   manifest.exitCodes.build = await run(npm, profile.build.slice(1), { ...process.env, OMARKIE_QA_DIR: qa });
   if (manifest.exitCodes.build !== 0) { await save(path.join(directory, "run.json"), manifest); return manifest.exitCodes.build; }
   manifest.exitCodes.unit = await run(npm, profile.unit.slice(1), env);
   manifest.exitCodes.desktop = await run(process.execPath, ["tests/coverage-desktop.mjs"], { ...env, OMARKIE_RENDERER_COVERAGE: raw });
+  const settled = await settle(raw, sources, merged);
+  console.log(`Coverage placed ${settled.placed} reports of transformed module copies on their source text, remapped ${settled.remapped} through source maps and left out ${settled.rewritten} of sources a test hook rewrote without a source map`);
   const config = path.join(directory, "c8.json");
-  await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": raw, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
+  await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": merged, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
   const bin = path.resolve(path.dirname(packageFile), typeof metadata.bin === "string" ? metadata.bin : metadata.bin.c8);
   manifest.exitCodes.report = await run(process.execPath, [bin, "report", "--config", config], process.env);
   const failed = Object.values(manifest.exitCodes).find(code => code !== 0);
@@ -173,6 +320,47 @@ async function selfTest() {
   assert.deepEqual(profile.src, ["src", "shared"]);
   assert.deepEqual(profile.exclude, ["**/node_modules/**"]);
   assert.equal(profile.excludeAfterRemap, true);
+  const scripts = new Map(), block = (startOffset, endOffset, count) => ({ startOffset, endOffset, count });
+  gather(scripts, { url: "a", functions: [{ functionName: "f", ranges: [block(0, 9, 5), block(1, 3, 0), block(4, 8, 0), block(5, 6, 2)] }, { functionName: "g", ranges: [block(10, 12, 0)] }] });
+  gather(scripts, { url: "a", functions: [{ functionName: "f", ranges: [block(0, 9, 1), block(4, 7, 0)] }] });
+  assert.deepEqual(gathered(scripts), [{ url: "a", functions: [
+    { functionName: "f", isBlockCoverage: true, ranges: [block(0, 9, 1), block(4, 5, 0), block(6, 7, 0)] },
+    { functionName: "g", isBlockCoverage: false, ranges: [block(10, 12, 0)] }] }]);
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-coverage-ssr-")), raw = path.join(scratch, "v8"), sources = path.join(scratch, "ssr"), merged = path.join(scratch, "merged"), folder = path.join(scratch, "src/example dir");
+  await Promise.all([mkdir(raw), mkdir(sources), mkdir(merged), mkdir(folder, { recursive: true })]);
+  const original = "export const a = () => {\n  return 1;\n};\n", module = path.join(folder, "example.mjs"), view = path.join(folder, "example.tsx");
+  await writeFile(module, original);
+  const copy = async source => {
+    const map = Buffer.from(JSON.stringify({ version: 3, sources: [path.basename(source)], sourcesContent: [original], mappings: ";;;;AAAO;AACP;AACA" })).toString("base64"), url = source.replaceAll(" ", "%20");
+    const text = `(async function anonymous(a,b\n) {\n"use strict";\n__vite_ssr_exportName__("a", () => { try { return a } catch {} });\nconst a = () => {\n  return 1;\n};\n//# sourceURL=${url}\n//# sourceMappingURL=data:application/json;base64,${map}\n\n})`;
+    const capture = path.join(sources, `${path.basename(source)}.js`), whole = (startOffset, endOffset, count) => ({ startOffset, endOffset, count });
+    await writeFile(capture, text);
+    return { text, capture: pathToFileURL(capture).href, report: { url, functions: [
+      { functionName: "", ranges: [whole(0, text.length, 1)] },
+      { functionName: "anonymous", ranges: [whole(1, text.length - 1, 1)] },
+      { functionName: "", ranges: [whole(text.indexOf("() => { try"), text.indexOf(");\nconst"), 0)] },
+      { functionName: "a", ranges: [whole(text.indexOf("() => {\n"), text.indexOf("};\n") + 1, 3)] }] } };
+  };
+  const exact = await copy(module), mapped = await copy(view), disk = pathToFileURL(module).href;
+  const stray = { url: pathToFileURL(path.join(scratch, "elsewhere.mjs")).href, functions: [{ functionName: "", ranges: [block(0, 5, 1)] }] };
+  const native = end => ({ url: disk, functions: [{ functionName: "", ranges: [block(0, end, 2)] }] }), ghost = { functionName: "ghost", ranges: [block(0, 5, 0)] };
+  const rewritten = { url: disk, functions: [...native(original.length - 1).functions, ghost] };
+  const again = `${disk}?again=1`, reloaded = { ...native(original.length + named.length + again.length), url: again };
+  await writeFile(path.join(raw, "coverage-1.json"), JSON.stringify({ result: [native(original.length), native(original.length + named.length + disk.length), reloaded, rewritten, stray, exact.report, mapped.report] }));
+  assert.deepEqual(await settle(raw, sources, merged, scratch), { placed: 1, remapped: 1, rewritten: 1 });
+  const settled = await json(path.join(merged, "coverage-merged.json"));
+  assert.deepEqual(settled.result.map(entry => entry.url), [disk, mapped.capture]);
+  assert.deepEqual(settled.result[0].functions, [
+    { functionName: "", isBlockCoverage: true, ranges: [block(0, original.length, 1)] },
+    { functionName: "a", isBlockCoverage: true, ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 1)] }]);
+  assert.deepEqual(settled.result[1].functions.map(fn => fn.ranges[0].count), [1, 1, 0, 1]);
+  assert.deepEqual(settled["source-map-cache"][mapped.capture].data.sources, [view]);
+  assert.deepEqual(Object.keys(settled["source-map-cache"]), [mapped.capture]);
+  await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [{ ...exact.report, functions: [{ functionName: "", ranges: [{ startOffset: 0, endOffset: exact.text.length + 1, count: 1 }] }] }] }));
+  await assert.rejects(settle(raw, sources, merged, scratch), /No captured SSR source/);
+  await writeFile(path.join(sources, "twin.js"), exact.text.replace("return 1", "return 2"));
+  await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [exact.report] }));
+  await assert.rejects(settle(raw, sources, merged, scratch), /Two captured SSR sources/);
   console.log("coverage ratchet self-test passed");
 }
 

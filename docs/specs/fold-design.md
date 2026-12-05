@@ -325,11 +325,11 @@ chi's `omarkie/fold-synopsis` v1 (textfold-study §9.2) renamed, plus `caso`, `b
 | ★ recall on fixture's high-yield list | ≥ 0.8 | golden |
 | Structure | ≥ 1 table when fixture has ≥ 2 comparable entities; Números when ≥ 3 numbers | golden |
 | Density | one screen per chunk at 1440 px; no prose paragraph > 2 lines | screenshot + rule |
-| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; Doc spot-checks 3 | eval report |
+| Rival First Aid | blind judge (Claude, rubric: scan speed, discrimination, traps, density) ≥ 4/5 vs hand-made sheet; the user spot-checks 3 | eval report |
 
 ### 5.4 Golden eval set (synthetic, ES + EN)
 
-Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, Doc spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).
+Stored in omarkie `tests/fixtures/fold/`. Each: `input.md`, `must-keep.json` (numbers, negations, conditions, high-yield list), `expected-estudio.md` (hand-made sheet, Claude-authored, user spot-check), `textfold.json` (recorded TextFold run, record-then-gate baseline for ladder stops).
 
 | # | Lang | Text | Stresses |
 |---|---|---|---|
@@ -390,7 +390,7 @@ Exact deps: `plan.md` `## Fold` lines.
 | OM-117 | export at stop (G18) + `omarkie-axi fold show` parity | flash | export opens in a second app; CLI test per verb |
 | OM-118 | drag-out to Study sheets / tray / other apps | flash | dropped scrap anchored to evidence; 4 MIME types populated |
 | OM-119 | hardening: perf gates, chaos (edit mid-run, kill, offline), a11y, 200% zoom, 5 locales | flash (+ claude review) | `test:perf` green; axe clean; locale test |
-| OM-120 | eval report + Doc trial | claude | eval table vs §5.3; Doc spot-check 3 sheets |
+| OM-120 | eval report + user trial | claude | eval table vs §5.3; the user spot-checks 3 sheets |
 
 ## 7. Risks
 
@@ -405,7 +405,7 @@ Exact deps: `plan.md` `## Fold` lines.
 | PR 23 not merged / changes | open, 1 check failed | slices on `fold` branch; rebase when PR 23 moves; no Fold PR before merge |
 | Name clash with Reading Layers `L0-L5` | PR 23 body | D1 |
 | Hallucinated anchors | REA §10.10 | quote must be substring of unit (NFC) or line rejected |
-| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until Doc accepts; never labelled guideline |
+| Clinical misuse of AI sheet | single note ≠ curriculum | `AI` badge until the user accepts; never labelled guideline |
 
 ## 8. Open captain calls (genuine only)
 

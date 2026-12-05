@@ -20,7 +20,7 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", ...extraEnv };
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", ...extraEnv };
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
 }
@@ -90,6 +90,21 @@ test("a one-second step keeps two seconds of absolute slack against runner noise
   const { run, result } = verifyStep(t, `await (${later})(2500); process.stdout.write('completed');`, 1);
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(result.failed, []);
+});
+
+test("a local gate with OMARKIE_VERIFY_PERF=report reports a perf overrun without failing", t => {
+  const { run, result } = verifyStep(t, `await (${later})(2300); process.stdout.write('completed');`, 0.000001, { OMARKIE_VERIFY_PERF: "report" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+  assert.equal(result.overruns[0].kind, "performance");
+  assert.match(run.stderr, /verify PERF reported/);
+});
+
+test("CI enforces the perf budget even when OMARKIE_VERIFY_PERF=report is set", t => {
+  const { run, result } = verifyStep(t, `await (${later})(2300); process.stdout.write('completed');`, 0.000001, { CI: "true", OMARKIE_VERIFY_PERF: "report" });
+  assert.equal(run.status, 1);
+  assert.equal(result.failed[0].kind, "performance");
+  assert.deepEqual(result.overruns, []);
 });
 
 test("CI retries a PERF-only spike once and passes when the retry is within budget", t => {

@@ -1328,4 +1328,11 @@ describe("foldDocument and edge cases", () => {
     assert.equal(ladder.units.length, 72);
     assert.ok(elapsed < 150, `foldDocumentLadder took ${elapsed.toFixed(2)} ms`);
   });
+
+  test("unitHash handles missing text and rawClassOf handles element objects and unknown kinds", () => {
+    assert.equal(unitHash("paragraph", null), unitHash("paragraph", ""));
+    assert.equal(rawClassOf({ kind: "table" }), "table");
+    assert.equal(rawClassOf({ kind: "embed" }), "image");
+    assert.equal(rawClassOf(null), null);
+  });
 });

@@ -16,6 +16,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
+import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -35,11 +36,15 @@ await writeFile(path.join(vault, "badge.png"), await sharp({ create: { width: 64
 const script = name => path.join(home, `${name}.mjs`);
 await writeFile(script("enhance"), `import { copyFile } from "node:fs/promises";\nawait copyFile(process.argv[2], process.argv[3]);\n`);
 await writeFile(script("stt"), `process.stdout.write("a short memo");\n`);
+// Chromium's default fake microphone beeps twice a second, so what a short recording hears depends on timing.
+const silence = path.join(home, "silence.wav");
+await writeFile(silence, encodeVoiceWav(new Float32Array(48_000), 48_000));
 function session(content) {
   return { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
     content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
 }
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en",
+// A window that is never shown paints once a second, so one resize takes seconds to settle and outlasts a click's wait for a still target.
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0",
   OMARKIE_ENHANCE: JSON.stringify(["node", script("enhance")]), OMARKIE_STT: JSON.stringify(["node", script("stt")]) });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
@@ -80,7 +85,7 @@ function installColourKit() {
 }
 
 async function open(extra = {}) {
-  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"], env: { ...env, ...extra } });
+  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${silence}`], env: { ...env, ...extra } });
   const page = await app.firstWindow(), errors = [];
   await page.addInitScript(installColourKit);
   await page.evaluate(installColourKit);
@@ -551,6 +556,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         assert.equal(await landsOnSurface(at), "surface", `${tool}: the click misses the placement surface`);
         await page.mouse.click(at.x, at.y);
         await expect(page.locator("[data-voice-pill]"), `${tool} did not start`).toBeVisible({ timeout: 5_000 });
+        // Past the segmenter's 4 s buffer and the archive's first 1 s slice, every lecture cancels in the same state.
+        if (tool === "lecture") await expect(page.locator("[data-voice-clock]")).toHaveText(/^00:0[5-9]$/, { timeout: 10_000 });
         await page.locator("[data-voice-cancel]").click();
         await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
         await page.locator('[data-glass-tool="select"]').click();
@@ -1052,20 +1059,31 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       });
     } finally { await app.close(); }
   }
-  {
+  const holdCases = [
+    "G10 the orphan tray stays off the layers rail",
+    "GlassT07 at 720 px the placement tray collapses and expands without losing pending marks",
+    "G02 a refused Place here keeps its row",
+    "G02 an accepted Place here stores the new anchor and the row stays gone after reload",
+    "G11 Keep preserves the orphan and moves focus on, not to the body",
+  ];
+  if (!only || holdCases.some(name => only.test(name))) {
     const { app, page, errors } = await open({ OMARKIE_TEST_GLASS_HOLD: "1" });
     try {
       await expect(page.locator(".glass-check")).toBeVisible({ timeout: 20_000 });
       const row = page.locator('[data-glass-check="ed-alpha"], [data-glass-orphan="ed-alpha"]');
-      await expect(row.locator("[data-glass-place]")).toBeVisible();
 
       await check("G10 the orphan tray stays off the layers rail", async () => {
         await expect(page.locator("[data-glass-orphan]").first()).toBeVisible();
-        const boxes = await page.evaluate(() => {
+        const readBoxes = () => page.evaluate(() => {
           const rect = selector => { const r = document.querySelector(selector)?.getBoundingClientRect(); return r && { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
           const scroller = document.querySelector(".document-editor:not([hidden]) .rich-scroller");
           return { orphans: rect(".glass-orphans"), rail: rect(".layers-rail"), pane: scroller.getBoundingClientRect().left };
         });
+        await expect.poll(async () => {
+          const b = await readBoxes();
+          return !!b.orphans && b.orphans.left >= b.pane && (!b.rail || b.orphans.left >= b.rail.right || b.orphans.bottom <= b.rail.top || b.orphans.top >= b.rail.bottom);
+        }).toBe(true);
+        const boxes = await readBoxes();
         await shoot(page, "g10-orphans-light");
         assert.ok(boxes.orphans, "orphan tray missing");
         assert.ok(boxes.orphans.left >= boxes.pane, `orphan tray left ${boxes.orphans.left} < pane ${boxes.pane}`);
@@ -1092,6 +1110,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       });
 
       await check("G02 a refused Place here keeps its row", async () => {
+        await expect(row.locator("[data-glass-place]")).toBeVisible();
         await app.evaluate(() => { globalThis.omarkieTestGlassHold = async request => { if (request?.action === "set" && request.fields?.anchor) throw new Error("refused by test"); }; });
         await row.locator("[data-glass-place]").click();
         await page.waitForTimeout(500);
@@ -1262,12 +1281,14 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
       }
       await reload(page);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1520, 900));
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1520);
       for (const kind of Object.keys(titles)) {
         const title = page.locator(`[data-card="spanish-${kind}"] .glass-card-title`);
         await expect(title).toBeVisible();
         assert.equal(await title.evaluate(element => element.scrollWidth <= element.clientWidth), true, `${kind} Spanish title is not crowded out by its kind label`);
       }
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
       for (const [kind, title] of Object.entries(titles)) {
         const card = page.locator(`[data-card="spanish-${kind}"]`), pill = card.locator("[data-card-pill]");
         await pill.scrollIntoViewIfNeeded();

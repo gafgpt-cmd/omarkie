@@ -1,8 +1,8 @@
 # Omarkie learning: ideas backlog
 
-Doc 2026-11-26: "put them all as ideas in the planning. from most bang to least interesting"
+User 2026-11-26: "put them all as ideas in the planning. from most bang to least interesting"
 Candidates after Fold (G24 / OM-101…126). Not scheduled. Licences of anything borrowed checked before build (not verified yet).
-Rank = bang: how much it changes studying for Doc × how new it is × how much existing Glass/Fold it reuses.
+Rank = study impact × novelty × reuse of Glass/Fold.
 
 | # | Idea | What it does | Reuses / borrows | New? |
 |---|---|---|---|---|

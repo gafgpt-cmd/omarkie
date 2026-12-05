@@ -142,6 +142,7 @@ test("D1: a miss quoting the fact in another Unicode form still bolts exactly th
 
 test("D1: weak matching ignores Unicode form and whitespace, and takes one quote holding the other", async () => {
   const { isWeak, weakElements } = await server.ssrLoadModule("/shared/fold-personal.mjs");
+  assert.equal(typeof isWeak, "function", "isWeak must be exported");
   const weak = weakElements([{ evidence: [{ elementId: "p", quote: "Hipotensión  refractaria\ntras 30 mL/kg." }] }]);
   const on = quote => isWeak(weak, { elementId: "p", quote });
   assert.equal(on("Hipotensión refractaria tras 30 mL/kg.".normalize("NFD")), true);

@@ -8,3 +8,6 @@
 ^MANIFEST\.axi\.md:\.no-mistakes/
 # Redaction tests feed synthetic user paths to prove they are rejected.
 ^tests/fold-fixtures\.test\.mjs:(?:/home|/Users)/alice/$
+^tests/desktop-isolated-environment\.test\.mjs:/home/someone/$
+^tests/folder-name-windows-paths\.test\.mjs:/home/ana/$
+^tests/folder-name-windows-paths\.test\.mjs:C:\\\\Users\\\\ana$

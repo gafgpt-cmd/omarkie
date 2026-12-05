@@ -69,8 +69,12 @@ async function openReview(t, cards) {
     click,
     front: () => find("[data-srs-front]")?.textContent ?? null,
     count: () => find("[data-srs-count]").textContent,
-    // The first press shows the answer, the second writes the grade.
-    async answer(grade) { await click(`[data-srs-grade=${grade}]`); await click(`[data-srs-grade=${grade}]`); },
+    // The first press shows the answer, the second writes the grade. The grade flashes on the panel until its
+    // feedback timer clears it; waiting for that leaves every run with the same timers.
+    async answer(grade) {
+      await click(`[data-srs-grade=${grade}]`); await click(`[data-srs-grade=${grade}]`);
+      while (find("[data-srs-panel]").dataset.feedback) await act(() => new Promise(resolve => window.requestAnimationFrame(resolve)));
+    },
     async rescueThenCancel() {
       await click("[data-srs-rescue]");
       assert.ok(find("[data-leech-rescue]"), "the rescue sheet opened");

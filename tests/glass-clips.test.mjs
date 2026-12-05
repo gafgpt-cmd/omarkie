@@ -99,6 +99,9 @@ test("an extra page keeps its paper and ink between paragraphs", async () => {
     const added = await service.request({ action: "add", note: "map.md", magnet: "m-page", fields: page });
     assert.equal(added.magnet.fields.paper, "grid");
     assert.throws(() => extraPageFieldValues({ ...page, paper: "marble" }, false), /paper/);
+    for (const patch of [{ color: "red" }, { size: 25 }, { points: [[1, 2]] }]) {
+      assert.throws(() => extraPageFieldValues({ strokes: [{ ...page.strokes[0], ...patch }] }, true), /ink is invalid/);
+    }
     await service.close();
     const reopened = await new GlassService({ root: folder, appData: data, device: "test-device" }).open();
     try {

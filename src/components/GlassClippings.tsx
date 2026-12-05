@@ -218,7 +218,7 @@ export function CutoutView({ cutout, place, selected, note, sourceImage, onSelec
     : undefined;
   return <div className="glass-cutout" data-magnet={cutout.id} data-cutout data-source-kind={cutout.sourceKind} data-glass-layer="media" data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}
-    tabIndex={0} aria-label={t("Cutout: {{name}}", { name: cutout.name })} title={t("Jump to source on line {{line}}", { line: cutout.source.line })}
+    tabIndex={0} role="group" aria-label={t("Cutout: {{name}}", { name: cutout.name })} title={t("Jump to source on line {{line}}", { line: cutout.source.line })}
     onPointerDown={event => { onSelect(); down.current = { x: event.clientX, y: event.clientY }; }}
     onClick={event => {
       const start = down.current;

@@ -194,7 +194,7 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
 }
 
 function Block({ heading, children, className = "" }: { heading: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`fold-estudio-block ${className}`}><h3>{heading}</h3>{children}</section>;
+  return <section className={`fold-estudio-block ${className}`}><h2>{heading}</h2>{children}</section>;
 }
 
 function CasePlayer({ graph, run, update }: {
@@ -213,11 +213,11 @@ function CasePlayer({ graph, run, update }: {
     event.preventDefault(); event.stopPropagation(); update(null);
   }}>
     <small className="fold-estudio-badge">{t("AI")} · {t("Study only")}</small>
-    <h4 ref={focus} tabIndex={-1}>{t(complete ? "Case complete" : outcome ? "Case consequence" : "Choose the next step")}</h4>
+    <h3 ref={focus} tabIndex={-1}>{t(complete ? "Case complete" : outcome ? "Case consequence" : "Choose the next step")}</h3>
     {choice && outcome ? <>
       {choice.label && <p>{t("Your choice: {{choice}}", { choice: choice.label })}</p>}
       <p className="fold-estudio-case-outcome">{outcome.node.text}</p>
-      <h5>{t("Source feedback")}</h5>
+      <h4>{t("Source feedback")}</h4>
       <EvidenceList evidence={outcome.node.evidence} show={(line, button) => reveal(line, button.getBoundingClientRect().top, undefined, run)} />
     </> : <>
       <Fact id={`run-${run.flow}-${step.node.id}`} evidence={step.node.evidence} run={run}>{step.node.text}</Fact>
@@ -538,7 +538,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
           ? t("AI · {{status}} {{checked}}/{{total}}", { status: sheet.checks.gapped || sheet.checks.long || sheet.checks.dropped.length ? "⚠" : "✓", checked, total })
           : t("AI")} · {record.meta.agent ?? t("Payload")} · {record.meta.model}</div>}
         <header className="fold-estudio-head">
-          <h2>{title}</h2>
+          <h1>{title}</h1>
           <div className="fold-estudio-tools">
             {sheet?.checks.lines ? <button ref={verifyButton} type="button" disabled={stale || busy || !state?.sheetRevision || !!state.verificationUnavailable}
               aria-disabled={check?.busy || undefined} onClick={() => void study.verify()}>{t("Verify this sheet")}</button> : null}

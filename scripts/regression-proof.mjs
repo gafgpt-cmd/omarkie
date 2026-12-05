@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
-import { copyFile, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, symlink, writeFile } from "node:fs/promises";
+import { execFile, spawn } from "node:child_process";
+import { copyFile, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -10,13 +10,14 @@ import { parseArgs, stripVTControlCharacters } from "node:util";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const self = fileURLToPath(import.meta.url);
 const manifestPath = path.join(root, "tests/regression-manifest.json");
-const usage = "node scripts/regression-proof.mjs [--list | --self-test] [--scratch <outside-checkout>] [--manifest <file>] [--shard <k>/<N>] [--case <id>]...";
+const usage = "node scripts/regression-proof.mjs [--list | --self-test | --check-refs [--remote]] [--fetch-refs] [--scratch <outside-checkout>] [--manifest <file>] [--shard <k>/<N>] [--case <id>]...";
+const remote = "origin", mainBranch = "main", refSpace = "refs/regression-proof";
 const environmentError = /ERR_MODULE_NOT_FOUND|ERR_PACKAGE_PATH_NOT_EXPORTED|ERR_DLOPEN_FAILED|NODE_MODULE_VERSION|Cannot find (?:module|package)|SyntaxError:|hookFailed|before hook|after hook|(?:browserType|electron)\.launch:|Failed to launch|Missing X server|error while loading shared libraries|EACCES:|ENOSPC:|JavaScript heap out of memory|(?:spawn(?:Sync)?|execFile) [^\n]+ ENOENT|(?:npm|node|git): (?:not found|command not found)/;
 const safeFile = name => !name.split("/").some(part => /^(?:\.|\.\.|\.env(?:\..*)?|\.git|node_modules|\.?(?:secrets?|credentials?|private|vaults?)(?:\..*)?)$/i.test(part)
     && !/^vaults?\.[cm]?[jt]sx?$/i.test(part))
   && !/(?:^|\/)(?:id_rsa|id_ed25519|.*\.(?:pem|key|p12|pfx|keystore))$/i.test(name)
   && /\.(?:[cm]?[jt]sx?|json|css|html|md|txt|base|svg|png|jpe?g|gif|webp|woff2?|ttf|otf|webmanifest|wasm|csv|ya?ml|csl|xml|bib)$/.test(name)
-  && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
+  && /^(?:(?:src|shared|electron|scripts|tests|public|design|plugins|third-party|docs\/showcase)\/.*|(?:package(?:-lock)?\.json|tsconfig[^/]*\.json|vite[^/]*\.[cm]?[jt]s|index\.html|project-diagrams\.html))$/.test(name);
 
 export default async function* reporter(source) {
   for await (const event of source) yield JSON.stringify(event, (_key, value) => value instanceof Error
@@ -28,10 +29,14 @@ export function options(args, flakes = false) {
   if (args.length === 1 && args[0] === "-V") return { version: true };
   const { values } = parseArgs({ args, strict: true, allowPositionals: false, options: {
     help: { type: "boolean" }, version: { type: "boolean", short: "v" }, list: { type: "boolean" },
-    "self-test": { type: "boolean" }, scratch: { type: "string" }, manifest: { type: "string" }, shard: { type: "string" }, case: { type: "string", multiple: true },
+    "self-test": { type: "boolean" }, "check-refs": { type: "boolean" }, "fetch-refs": { type: "boolean" }, remote: { type: "boolean" },
+    scratch: { type: "string" }, manifest: { type: "string" }, shard: { type: "string" }, case: { type: "string", multiple: true },
   } });
   if (values.help || values.version) return values;
-  if (flakes && values["self-test"]) throw new Error("--self-test belongs to regression-proof.mjs");
+  for (const name of ["self-test", "check-refs", "fetch-refs", "remote"]) if (flakes && values[name]) throw new Error(`--${name} belongs to regression-proof.mjs`);
+  if (values.remote && !values["check-refs"]) throw new Error("--remote belongs to --check-refs");
+  if (values.remote && values["fetch-refs"]) throw new Error("--remote checks a throwaway mirror and --fetch-refs updates the checkout; choose one");
+  if (values["check-refs"] && (values.list || values["self-test"])) throw new Error("--check-refs runs alone");
   if (values.scratch !== undefined && !values.scratch) throw new Error("--scratch needs a non-empty directory");
   if (values.shard !== undefined) {
     const match = /^(\d+)\/(\d+)$/.exec(values.shard);
@@ -106,12 +111,15 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
       assert.equal(entry.args[0], "node_modules/playwright/cli.js", `${entry.id}: use the maintained Playwright CLI`);
       assert.equal(entry.args[1], "test", `${entry.id}: expected the Playwright test command`);
     }
-    if (entry.support !== undefined) {
-      assert.ok(Array.isArray(entry.support), `${entry.id}: support must list new test harness files`);
-      for (const name of entry.support) {
-        assert.ok(typeof name === "string" && safeFile(name) && name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs", `${entry.id}: unsafe test harness support`);
-        assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked support ${name}`);
-      }
+    const fixSupport = manifest.fixes[entry.fix]?.support;
+    assert.ok(entry.support === undefined || Array.isArray(entry.support), `${entry.id}: support must be an array`);
+    assert.ok(fixSupport === undefined || Array.isArray(fixSupport), `${entry.fix}: support must be an array`);
+    const support = [...(entry.support ?? []), ...(fixSupport ?? [])];
+    for (const name of support) {
+      assert.ok(typeof name === "string" && safeFile(name)
+        && ((name.startsWith("tests/") && !name.startsWith("tests/chaos/") && name !== "tests/desktop-window.mjs")
+          || (name.startsWith("shared/locales/") && name.endsWith(".json"))), `${entry.id}: unsafe or missing proof support`);
+      assert.ok((await lstat(path.join(root, name))).isFile(), `${entry.id}: missing or symlinked proof support ${name}`);
     }
     if (entry.requiresEnv !== undefined) {
       assert.ok(Array.isArray(entry.requiresEnv) && entry.requiresEnv.every(name => ["OMARKIE_VISUAL_CANONICAL_IMAGE", "OMARKIE_VISUAL_CONTAINER", "SOURCE_DATE_EPOCH"].includes(name)), `${entry.id}: unknown required environment input`);
@@ -131,6 +139,7 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
   for (const [id, fix] of Object.entries(manifest.fixes)) {
     assert.match(fix.parent ?? "", /^[a-f0-9]{40}$/, `${id}: actual parent SHA required`);
     assert.ok(fix.commit === null || /^[a-f0-9]{40}$/.test(fix.commit), `${id}: commit must be SHA or null for working changes`);
+    assert.ok(fix.pr === undefined || (Number.isSafeInteger(fix.pr) && fix.pr > 0), `${id}: pr must be the number of the pull request whose head keeps the fix commits`);
   }
   for (const id of ids ?? []) assert.ok(seen.has(id), `unknown regression case ${id}`);
   const selected = ids?.length ? manifest.cases.filter(entry => ids.includes(entry.id)) : manifest.cases;
@@ -156,6 +165,89 @@ async function git(args, directory, label) {
   const result = await command("git", ["-C", root, ...args], root, directory, label);
   assert.equal(result.exit, 0, `git ${args[0]} failed; see ${result.stderr}`);
   return (await readFile(result.stdout, "utf8")).trimEnd();
+}
+
+function quietGit(repo, args, env = {}) {
+  return new Promise(resolve => {
+    const child = execFile("git", ["-C", repo, ...args], { env: { ...process.env, GIT_NO_LAZY_FETCH: "1", ...env }, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout, stderr) => resolve({ ok: !error, stdout: stdout.trimEnd(), stderr: stderr.trim() || error?.message }));
+    child.stdin?.end();
+  });
+}
+
+// A squash merge leaves a fix commit outside main; its pull request head keeps it for good.
+async function fetchFixRefs(fixes, repo, filter = []) {
+  const pulls = [...new Set(Object.values(fixes).map(fix => fix.pr).filter(pr => pr !== undefined))].sort((a, b) => a - b);
+  const shallow = (await quietGit(repo, ["rev-parse", "--is-shallow-repository"])).stdout === "true";
+  const result = await quietGit(repo, ["fetch", "--no-tags", ...(shallow ? ["--unshallow"] : []), ...filter, remote,
+    `+refs/heads/${mainBranch}:${refSpace}/main`, ...pulls.map(pr => `+refs/pull/${pr}/head:${refSpace}/pull/${pr}`)]);
+  assert.ok(result.ok, `could not fetch ${mainBranch} and pull request heads [${pulls.join(", ")}] from ${remote}: ${result.stderr}`);
+}
+
+// Offline: every SHA a fix names must sit in main or in the pull request head the fix declares.
+async function resolveFixes(fixes, repo = root) {
+  const query = (...args) => quietGit(repo, args);
+  const exists = async name => (await query("rev-parse", "--verify", "--quiet", `${name}^{commit}`)).ok;
+  const contains = async (sha, ref) => (await query("merge-base", "--is-ancestor", sha, ref)).ok;
+  const shallow = (await query("rev-parse", "--is-shallow-repository")).stdout === "true";
+  const mains = [];
+  for (const ref of [`${refSpace}/main`, `refs/remotes/${remote}/${mainBranch}`]) if (await exists(ref)) mains.push(ref);
+  const blind = shallow ? `${mainBranch} history is cut by a shallow checkout` : mains.length ? "" : `${mainBranch} is not fetched`;
+  const absent = blind ? `cannot be placed in ${mainBranch} (${blind})` : `is not in ${mainBranch}`;
+  const miss = reason => blind ? { unverified: reason } : { failed: reason };
+  async function locate(sha, pr) {
+    const present = await exists(sha);
+    if (present) for (const ref of mains) if (await contains(sha, ref)) return { via: mainBranch };
+    if (pr === undefined) return miss(`${sha} ${absent} and the fix declares no pr`);
+    const ref = `${refSpace}/pull/${pr}`;
+    if (!await exists(ref)) return { unverified: `${sha} ${absent} and refs/pull/${pr}/head is not fetched` };
+    if (present && await contains(sha, ref)) return { via: `pull/${pr}` };
+    return miss(`${sha} ${absent} and is not in refs/pull/${pr}/head`);
+  }
+  const results = [];
+  for (const [id, fix] of Object.entries(fixes)) {
+    const parent = await locate(fix.parent, fix.pr), commit = fix.commit ? await locate(fix.commit, fix.pr) : { via: "working-tree" };
+    const found = [["commit", commit], ["parent", parent]];
+    if (commit.via && fix.commit) {
+      const actual = (await query("rev-parse", "--verify", "--quiet", `${fix.commit}^`)).stdout;
+      if (actual !== fix.parent) found.push(["declared", actual || !shallow ? { failed: `parent differs from Git (${actual || "none"})` } : { unverified: `parent cannot be read (${blind})` }]);
+    }
+    const failed = found.filter(([, where]) => where.failed).map(([role, where]) => `${role} ${where.failed}`);
+    const unverified = found.filter(([, where]) => where.unverified).map(([role, where]) => `${role} ${where.unverified}`);
+    results.push({ id, commit: commit.via ?? "unresolved", parent: parent.via ?? "unresolved",
+      status: failed.length ? "failed" : unverified.length ? "unverified" : "verified", detail: [...failed, ...unverified].join("; ") });
+  }
+  return results;
+}
+
+async function checkRefs(manifest, fetch, mirrored) {
+  let repo = root, mirror;
+  try {
+    if (mirrored) {
+      // Commits only, in a throwaway mirror: a shallow checkout stays exactly as it was.
+      const url = (await quietGit(root, ["config", "--get", `remote.${remote}.url`])).stdout;
+      assert.ok(url, `remote ${remote} has no URL`);
+      repo = mirror = await mkdtemp(path.join(tmpdir(), "regression-refs-"));
+      for (const args of [["init", "--quiet", "--bare"], ["remote", "add", remote, url]]) {
+        const result = await quietGit(mirror, args);
+        assert.ok(result.ok, `git ${args[0]} failed: ${result.stderr}`);
+      }
+      await fetchFixRefs(manifest.fixes, mirror, ["--filter=tree:0"]);
+    } else if (fetch) await fetchFixRefs(manifest.fixes, root);
+    const results = await resolveFixes(manifest.fixes, repo);
+    const failed = results.filter(fix => fix.status === "failed"), unverified = results.filter(fix => fix.status === "unverified");
+    const strict = fetch || mirrored;
+    console.log(`check_refs: ${failed.length ? "fail" : unverified.length ? "degraded" : "pass"}\nsource: ${mirrored ? `${remote} commit graph` : fetch ? "checkout after fetch" : "checkout, offline"}`);
+    console.log(`fixes[${results.length}]{id,commit,parent,status}:`);
+    for (const fix of results) console.log(`  ${fix.id},${fix.commit},${fix.parent},${fix.status}`);
+    for (const [label, entries] of [["failed", failed], ["unverified", unverified]]) if (entries.length) {
+      console.log(`${label}[${entries.length}]:`);
+      for (const fix of entries) console.log(`  ${fix.id}: ${fix.detail}`);
+    }
+    if (failed.length) console.log(`help: ${JSON.stringify(`each fix needs its real commit and parent, in ${mainBranch} or in the head of the pull request it declares as "pr": <number>`)}`);
+    else if (unverified.length) console.log(`degraded: ${unverified.length} of ${results.length} fixes were not checked against Git history${strict ? "" : "; not a pass"}\nhelp: ${JSON.stringify("node scripts/regression-proof.mjs --check-refs --remote")}`);
+    if (failed.length || (strict && unverified.length)) process.exitCode = 1;
+  } finally { if (mirror) await rm(mirror, { recursive: true, force: true }); }
 }
 
 function verdict(entry, result, events, text, baseline, playwrightReport) {
@@ -320,6 +412,11 @@ export async function prepare(manifest, scratch, baselines) {
     else if (name === "OMARKIE_VISUAL_CONTAINER") assert.equal(value, "1", `${entry.id}: run inside the actual pinned visual container`);
     else assert.match(value, /^[a-z0-9][a-z0-9./:_-]*@sha256:[a-f0-9]{64}$/i, `${entry.id}: an approved canonical image@sha256:digest is required`);
   }
+  if (baselines) {
+    const needed = new Set(manifest.cases.map(entry => entry.fix));
+    const unresolved = (await resolveFixes(Object.fromEntries(Object.entries(manifest.fixes).filter(([id]) => needed.has(id))))).filter(fix => fix.status !== "verified");
+    assert.ok(!unresolved.length, `${unresolved.map(fix => `${fix.id}: ${fix.detail}`).join("; ")}${unresolved.some(fix => fix.status === "failed") ? "" : "; rerun with --fetch-refs"}`);
+  }
   const directory = await mkdtemp(path.join(destination, "regression-"));
   await mkdir(path.join(directory, "tmp"));
   const fixedSha = await git(["rev-parse", "HEAD"], directory, "head");
@@ -367,7 +464,9 @@ export async function prepare(manifest, scratch, baselines) {
       const target = path.join(directory, parent);
       const parentPaths = await exportCommit(parent, target, parent);
       const entries = manifest.cases.filter(entry => manifest.fixes[entry.fix].parent === parent);
-      const support = new Set(entries.flatMap(entry => entry.support ?? []));
+      const support = new Set(entries.flatMap(entry => [
+        ...(entry.support ?? []), ...(manifest.fixes[entry.fix].support ?? []),
+      ]));
       for (const name of support) assert.ok(!parentPaths.has(name), `${name}: support cannot replace pre-existing parent implementation`);
       // Preserve parent harness/chaos code; only cases and explicitly new test support cross over.
       for (const name of new Set([...entries.map(entry => entry.file), ...support])) {
@@ -548,6 +647,25 @@ for (const name of ['first metric', 'second metric'])
   assert.equal(verdict(officialEntry, { exit: 1 }, [], "", true, retried).ok, false);
   const changed = await runCase({ ...cliEntry, args: ["node_modules/playwright/cli.js", "test", "--project=second"] }, directory, directory, "fake-cli-changed", false, cache);
   assert.equal(changed.ok, true, JSON.stringify(changed)); assert.notEqual(changed.stdout, first.stdout);
+  const refRepo = path.join(directory, "refs.git");
+  const stamp = { GIT_AUTHOR_NAME: "self-test", GIT_AUTHOR_EMAIL: "self-test@example.invalid", GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z",
+    GIT_COMMITTER_NAME: "self-test", GIT_COMMITTER_EMAIL: "self-test@example.invalid", GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z" };
+  const plumb = async (...args) => { const result = await quietGit(refRepo, args, stamp); assert.ok(result.ok, `git ${args[0]}: ${result.stderr}`); return result.stdout; };
+  await mkdir(refRepo); await plumb("init", "--quiet", "--bare");
+  const tree = await plumb("mktree");
+  const commit = (message, ...parents) => plumb("commit-tree", tree, ...parents.flatMap(parent => ["-p", parent]), "-m", message);
+  const base = await commit("base"), landed = await commit("landed", base), firstFix = await commit("first fix", landed), secondFix = await commit("second fix", firstFix);
+  await plumb("update-ref", `refs/remotes/${remote}/${mainBranch}`, landed);
+  await plumb("update-ref", `${refSpace}/pull/7`, secondFix); await plumb("update-ref", `${refSpace}/pull/8`, landed);
+  const statuses = async fixes => Object.fromEntries((await resolveFixes(fixes, refRepo)).map(fix => [fix.id, fix.status]));
+  assert.deepEqual(await statuses({
+    landed: { commit: landed, parent: base }, kept: { commit: secondFix, parent: firstFix, pr: 7 }, working: { commit: null, parent: firstFix, pr: 7 },
+    squashed: { commit: secondFix, parent: firstFix }, workingSquashed: { commit: null, parent: firstFix }, elsewhere: { commit: secondFix, parent: firstFix, pr: 8 },
+    wrongParent: { commit: secondFix, parent: landed, pr: 7 }, unknown: { commit: "0".repeat(40), parent: base }, unfetched: { commit: secondFix, parent: firstFix, pr: 9 },
+  }), { landed: "verified", kept: "verified", working: "verified", squashed: "failed", workingSquashed: "failed", elsewhere: "failed",
+    wrongParent: "failed", unknown: "failed", unfetched: "unverified" });
+  await plumb("update-ref", "-d", `refs/remotes/${remote}/${mainBranch}`);
+  assert.deepEqual(await statuses({ landed: { commit: landed, parent: base }, kept: { commit: secondFix, parent: firstFix, pr: 7 } }), { landed: "unverified", kept: "verified" });
   console.log(`self_test: pass\nevidence: ${JSON.stringify(directory)}`);
 }
 
@@ -555,10 +673,12 @@ async function main() {
   let config;
   try { config = options(process.argv.slice(2)); } catch (error) { console.log(`error: ${JSON.stringify(error.message)}\nhelp: ${JSON.stringify(usage)}`); process.exitCode = 2; return; }
   if (config.version) { console.log("1.0.0"); return; }
-  if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
+  if (config.help) { console.log(`usage: ${JSON.stringify(usage)}\ndescription: Prove each named regression fails its real parent assertion and passes fixed source.\ndefault: Execute selected cases; only explicit --list lists them.\nscratch: --scratch, OMARKIE_REGRESSION_SCRATCH, or the OS temp directory; creates a unique private sandbox.\nevidence: results.json, snapshot.json, command logs and native captures; setup/import failures are not proof.\ncanonical: Visual measurement cases require the actual pinned container, OMARKIE_VISUAL_CANONICAL_IMAGE and SOURCE_DATE_EPOCH. Measurement-only is not a PNG/visual-regression pass.\nrefs: Each fix names commits in ${mainBranch}, or the pr whose head keeps them. --check-refs verifies that offline and reports degraded for what the checkout cannot prove; --check-refs --remote asks ${remote}; --fetch-refs fetches the named history into the checkout.\nexamples[2]:\n  node scripts/regression-proof.mjs --list\n  node scripts/regression-proof.mjs --scratch <evidence-directory> --case <id>`); return; }
   if (config["self-test"]) { await selfTest(config.scratch); return; }
+  if (config["check-refs"]) { await checkRefs(await inventory(config.manifest), config["fetch-refs"], config.remote); return; }
   const manifest = await inventory(config.manifest, config.case, false, config.shard);
   if (config.list) { list(manifest); return; }
+  if (config["fetch-refs"]) await fetchFixRefs(manifest.fixes, root);
   const { directory, snapshots, snapshot } = await prepare(manifest, config.scratch, true);
   const report = { kind: "fail-first", snapshot, shard: config.shard ?? null, cases: [] };
   const batches = new Map();

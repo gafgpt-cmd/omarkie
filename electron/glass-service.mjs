@@ -44,7 +44,7 @@ import {
   replaySwaps, replacementLines, swapActionsFor, swapActionList, swapDefaults, swapDestinations, swapDiff, swapFootnoteRef,
 } from "../shared/element-swap.mjs";
 import { findInVault, vaultRoot } from "./vault.mjs";
-import { readGlassSettings, writeGlassSettings } from "./glass-state.mjs";
+import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs";
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { layerCounts, layerPatch, layerStates, validGlassLayer } from "../shared/glass-layers.mjs";
@@ -229,7 +229,7 @@ export class GlassService {
   }
 
   async setup() {
-    await this.resolveStore();
+    await inTurn(() => this.resolveStore());
     await this.makeStoreDirectories();
     await this.acquireLock();
     this.writerReady = true;

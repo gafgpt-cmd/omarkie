@@ -92,7 +92,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   const chunks = useRef<Blob[]>([]);
   const owner = useRef(false);
   // Focus starts on the panel's first control; Esc closes it from any field, and focus goes back to "Change".
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel, true, onClose, { fallback: () => document.querySelector<HTMLElement>('[data-element-action="change"]') });
   useLayoutEffect(() => {
     owner.current = true;
@@ -280,8 +280,8 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   }
 
   const aspect = [candidate, current].find(row => row?.width && row.height);
-  return <aside ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} role="dialog" aria-label={t("Change element")}>
-    <header className="glass-swap-head">
+  return <div ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} role="dialog" aria-label={t("Change element")}>
+    <header className="glass-swap-head" role="none">
       <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong>
       <button type="button" data-swap-close aria-label={t("Close")} title={t("Close")} onClick={onClose}><X size={14} /></button>
     </header>
@@ -342,16 +342,16 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
         </div>}
       {candidate && !candidate.current && (candidate.kind === "rewrite" || candidate.kind === "redraw") && <>
         <div className="glass-swap-textdiff" data-swap-textdiff>
-          <div><h4>{t("Current")}</h4><pre>{options.element.quote}</pre></div>
-          <div><h4>{candidate.title ?? t("Candidate")}</h4><pre>{candidate.text}</pre></div>
+          <div><h2>{t("Current")}</h2><pre>{options.element.quote}</pre></div>
+          <div><h2>{candidate.title ?? t("Candidate")}</h2><pre>{candidate.text}</pre></div>
         </div>
         {candidate.kind === "redraw" && candidate.text && <MermaidPreview source={candidate.text} />}
       </>}
     </>}
 
     {preview && <div className="glass-swap-preview" data-swap-preview>
-      <h4>{t("Replace in page — review")}</h4>
-      <div className="glass-swap-diff">{preview.rows.map((row, index) =>
+      <h2>{t("Replace in page — review")}</h2>
+      <div className="glass-swap-diff" tabIndex={0}>{preview.rows.map((row, index) =>
         <span key={index} data-kind={row.kind}>{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : " "} {row.text || "\u00a0"}</span>)}</div>
       <p className="glass-swap-footnote">{preview.footnote}</p>
       <div className="glass-swap-actions">
@@ -372,7 +372,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     </div>}
 
     {state?.proposals?.length ? <section className="glass-swap-proposals" data-swap-proposals>
-      <h4>{t("Proposed changes")}</h4>
+      <h2>{t("Proposed changes")}</h2>
       {state.proposals.map(proposal => <article key={proposal.swapId} data-swap-proposal={proposal.swapId}>
         <span>{proposal.candidate.title ?? t("Candidate")}</span>
         <span className="glass-swap-meta">{sourceLabels[proposal.candidate.source ?? ""] ?? proposal.candidate.sourceLabel ?? proposal.candidate.source ?? ""}</span>
@@ -384,9 +384,9 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
       </article>)}
     </section> : null}
 
-    <footer className="glass-swap-foot">
+    <footer className="glass-swap-foot" role="none">
       <label><input type="checkbox" data-swap-never-online checked={options?.neverOnline ?? state?.neverOnline ?? false}
         onChange={event => void neverOnline(event.target.checked)} /> {t("Never search online in this vault")}</label>
     </footer>
-  </aside>;
+  </div>;
 }

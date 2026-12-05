@@ -744,7 +744,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
   const dismiss = () => { if (!pending.current) close(); };
   return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
     <section ref={picker} className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>
-      <header><h2>{title}</h2><button type="button" aria-label={t("Close")} onClick={dismiss} autoFocus={!!study} disabled={busy}>×</button></header>
+      <header role="none"><h2>{title}</h2><button type="button" aria-label={t("Close")} onClick={dismiss} autoFocus={!!study} disabled={busy}>×</button></header>
       {study && <p className="board-hint">{t("Choose a board or create one for this study sheet.")}</p>}
       {error && <p className="board-warning" role="alert">{error}</p>}
       {!files && !error && <p className="board-hint"><Loader2 size={13} className="board-spin" /> {t("Loading boards…")}</p>}

@@ -2029,6 +2029,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const display = size?.base64;
       const aspect = size && size.width > 0 && size.height > 0 ? size.width / size.height : 4 / 3;
       const id = newStickyId();
+      let base64: string;
+      try { base64 = await fileBase64(file); } catch (error) { setNotice(message(error)); continue; }
       const wrap = point.x < (box?.left ?? 0) + (box?.width ?? 0) / 2 ? "left" : "right";
       const draft: GlassImage = { id, name: file.name || t("Image"), asset: "", display: null, bytes: file.size, w: width,
         h: Math.max(imageDefaults.minH, Math.round(width / aspect)), aspect, rot: 0, wrap, tape: false, locked: false,
@@ -2036,9 +2038,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setImages(current => [...current, draft]);
       setSelected(id);
       setSelectedArrow(undefined);
+      // The add is queued in the same tick as the draft: a list read already in flight goes stale instead of dropping the draft.
       try {
         const value = await send({ action: "add", magnet: id, fields: { anchor: draft.anchor, w: width, aspect },
-          image: { base64: await fileBase64(file), name: file.name, displayBase64: display, wrap } });
+          image: { base64, name: file.name, displayBase64: display, wrap } });
         if (!value) { setImages(current => current.filter(item => item.id !== id)); continue; }
         const stored = value.magnet && imageFromMagnet(value.magnet);
         // Edits made while the picture was storing (a sheet, a size) are queued behind this add: keep them over its echo.
@@ -2869,22 +2872,27 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     fallback: () => document.querySelector<HTMLElement>("[data-glass-board]") });
 
   // The orphan tray sits on the document pane's start edge, clear of the rails beside it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const style = document.documentElement.style;
     const publish = () => {
       const box = scroller.getBoundingClientRect();
-      const start = getComputedStyle(document.body).direction === "rtl" ? window.innerWidth - box.right : box.left;
+      const rtl = getComputedStyle(document.body).direction === "rtl";
+      const start = rtl ? window.innerWidth - box.right : box.left, end = rtl ? window.innerWidth - box.left : box.right;
       style.setProperty("--glass-pane-start", `${Math.max(0, Math.round(start))}px`);
+      style.setProperty("--glass-pane-end", `${Math.max(0, Math.round(end))}px`);
       style.setProperty("--glass-pane-height", `${Math.max(0, Math.round(box.height))}px`);
       document.documentElement.toggleAttribute("data-glass-short-pane", box.height < 300);
     };
     publish();
     const sizes = new ResizeObserver(publish);
     sizes.observe(scroller);
+    const shell = scroller.closest(".app-shell");
+    const layoutClasses = shell ? new MutationObserver(publish) : null;
+    if (shell && layoutClasses) layoutClasses.observe(shell, { attributes: true, attributeFilter: ["class"] });
     window.addEventListener("resize", publish);
     return () => {
-      sizes.disconnect(); window.removeEventListener("resize", publish);
-      style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-height");
+      sizes.disconnect(); layoutClasses?.disconnect(); window.removeEventListener("resize", publish);
+      style.removeProperty("--glass-pane-start"); style.removeProperty("--glass-pane-end"); style.removeProperty("--glass-pane-height");
       document.documentElement.removeAttribute("data-glass-short-pane");
     };
   }, [scroller]);
@@ -3462,7 +3470,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <span>{t("Merged into the page.")}</span>
   </div>}</div></>;
   const mergeDialog = mergeOpen && <div className="glass-merge-dialog" ref={mergeBox} role="dialog" aria-modal="true" aria-label={t("Merge down preview")} data-glass-merge-dialog>
-    <header>
+    <header role="none">
       <div><strong>{t(mergeOpen.label)}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
       <button type="button" className="glass-merge-close" aria-label={t("Cancel merge")} data-glass-merge-cancel
         onClick={() => { setMergeOpen(undefined); setMergeStale(undefined); }}>×</button>
@@ -3497,7 +3505,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} live={live} pin={pinCard} magnets={comments} reload={reloadAfterMutation}
       onDelete={removeMark} exam={study.exam} reveal={revealItem} />}
     {createPortal(<>
-    {tool === "cutout" && !capturing && <div className={`glass-scissors-overlay ${cutMode}`} aria-label={t("Cut a selection")}
+    {tool === "cutout" && !capturing && <div className={`glass-scissors-overlay ${cutMode}`} role="region" aria-label={t("Cut a selection")}
       onPointerDown={event => {
         if (event.button !== 0) return;
         try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
@@ -3732,7 +3740,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       <button type="button" data-glass-scrub-now onClick={returnToNow}>{t("Return to now")}</button>
     </div>, document.body)}
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
-      <header>
+      <header role="none">
         <div><strong>{xray.label}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(xray.kind)), line: xray.bundle.element.line })}</span></div>
         <button type="button" className="glass-xray-close" aria-label={t("Close X-ray")} data-glass-xray-close onClick={() => setXray(undefined)}>×</button>
       </header>
@@ -3740,13 +3748,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         {xray.flags.length ? t("{{n}} identifiers redacted before any model call.", { n: xray.flags.length }) : t("No identifiers found.")}
       </p>
       <div className="glass-xray-body">
-        <section><h4>{t("Page context")}</h4><pre>{xray.payload.text}</pre></section>
-        <section data-glass-xray-payload><h4>{t("Sends to the agent")}</h4><pre>{payloadText(xray.payload)}</pre></section>
+        <section><h2>{t("Page context")}</h2><pre>{xray.payload.text}</pre></section>
+        <section data-glass-xray-payload><h2>{t("Sends to the agent")}</h2><pre>{payloadText(xray.payload)}</pre></section>
       </div>
     </div>, document.body)}
     {boardPicker && createPortal(<div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setBoardPicker(false); }}>
       <section className="board-picker" ref={boardBox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Boards")}>
-        <header><h2>{t("Boards")}</h2><button type="button" aria-label={t("Close boards")} onClick={() => setBoardPicker(false)}>×</button></header>
+        <header role="none"><h2>{t("Boards")}</h2><button type="button" aria-label={t("Close boards")} onClick={() => setBoardPicker(false)}>×</button></header>
         <ul>{boards.map(board => <li key={board.id}><button type="button" data-board-open={board.id}
           onClick={() => { setBoardPicker(false); setBoardOpen({ id: board.id, name: board.name }); }}>{board.name}</button></li>)}</ul>
         <button type="button" className="board-picker-new" data-board-new onClick={() => void createBoard()}>{t("New board")}</button>

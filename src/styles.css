@@ -51,6 +51,9 @@ textarea {
   font: inherit;
   color: inherit;
 }
+select {
+  background: var(--paper);
+}
 ::placeholder {
   color: color-mix(in srgb, currentColor 85%, transparent);
   opacity: 1;
@@ -446,6 +449,11 @@ svg {
 .source-mode .cm-activeLine {
   background: var(--code) !important;
 }
+.cm-panels {
+  background: var(--sidebar) !important;
+  color: var(--ink);
+  border-color: var(--border);
+}
 .cm-search {
   font-family: var(--interface-font);
   font-size: 12px;
@@ -599,6 +607,10 @@ svg {
   z-index: 100;
   font-size: 12px;
 }
+/* A toast never covers the glass banner's buttons: it sits just above the banner while one shows. */
+body:has(.glass-banner) .toast {
+  bottom: calc(anchor(--glass-banner top, 47px) + 8px);
+}
 .toast button {
   padding: 0;
   display: flex;
@@ -638,6 +650,7 @@ svg {
 }
 .glass-banner {
   position: fixed;
+  anchor-name: --glass-banner;
   left: 18px;
   bottom: 42px;
   z-index: 30;
@@ -919,7 +932,8 @@ svg {
   .print-document .task-list-item {
     list-style: none;
   }
-  .print-document .task-list-item > input {
+  .print-document .task-list-item > input,
+  .print-document .task-list-item > label > input {
     margin-left: -20px;
     margin-right: 6px;
   }
@@ -1128,7 +1142,8 @@ svg {
   list-style: none;
   position: relative;
 }
-.rich-document .task-list-item > input {
+.rich-document .task-list-item > input,
+.rich-document .task-list-item > label > input {
   margin-left: -22px;
   margin-right: 8px;
 }

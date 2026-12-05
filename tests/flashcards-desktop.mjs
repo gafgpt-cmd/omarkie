@@ -92,7 +92,7 @@ try {
   await appendFile(path.join(sidecar, "store.jsonl"), JSON.stringify({ v: 1, entry: legacy }) + "\n");
 
   // Q8: an open Repaso popover gives way to Test me. Q4: the page under the card neither keeps the selection nor shows the answer.
-  const repaso = page.locator("aside.srs-panel");
+  const repaso = page.locator(".srs-panel");
   await page.locator("[data-srs-open]:visible").click();
   await expect(repaso).toBeVisible();
   await rich.getByText("Noble gas 1:", { exact: false }).selectText();

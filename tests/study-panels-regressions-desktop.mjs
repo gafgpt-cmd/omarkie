@@ -195,6 +195,7 @@ test("GS11 flashcards restore focus to Study cards", async () => {
     const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
+    await expect(studyCards).toBeVisible();
     await studyCards.click();
     await expect(cards.getByText(/Cards in this note:/)).toBeVisible();
     assert.equal(await focusIn(page, ".layers-cards"), true, "flashcards panel takes focus");
@@ -209,6 +210,7 @@ test("GS27 flashcards render highlights as words and preserve source marks", asy
     const rail = page.getByRole("region", { name: "Layers", exact: true });
     const cards = page.getByRole("complementary", { name: "Study cards", exact: true });
     const studyCards = rail.getByRole("button", { name: "Study cards", exact: true });
+    await expect(studyCards).toBeVisible();
     await studyCards.click();
     await cards.getByRole("button", { name: "Make cards from highlights and notes", exact: true }).click();
     await expect(cards.getByRole("textbox", { name: "Answer", exact: true })).toHaveCount(2);
@@ -255,6 +257,7 @@ test("GS21 GS11 board picker traps Tab and restores focus", async () => {
     // GS-21: the picker keeps Tab inside and gives focus back on Escape.
     const board = page.getByRole("button", { name: "Canvas board", exact: true });
     const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+    await expect(board).toBeVisible();
     await board.click();
     await expect(picker).toBeVisible();
     await expect(picker.getByRole("textbox", { name: "New board name", exact: true })).toBeVisible();
@@ -272,8 +275,11 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
     const board = page.getByRole("button", { name: "Canvas board", exact: true });
     const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     // GS-21 / S1: a board just opened has focus, keeps Tab inside, and Escape (nothing selected) closes it to the opener.
+    await expect(board).toBeVisible();
     await board.click();
-    await picker.getByRole("textbox", { name: "New board name", exact: true }).fill("Alpha");
+    const boardName = picker.getByRole("textbox", { name: "New board name", exact: true });
+    await expect(boardName).toBeVisible();
+    await boardName.fill("Alpha");
     await page.keyboard.press("Enter");
     const alpha = page.getByRole("dialog", { name: "Alpha.canvas", exact: true });
     await expect(alpha).toBeVisible();
@@ -298,8 +304,12 @@ test("GS20 first board card fits at natural size", async () => {
     const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
     // GS-20: the first Text card on an empty board fits at 100%, not 400%.
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
-    await page.getByRole("menuitem", { name: "Canvas board…", exact: true }).click();
-    await picker.getByRole("textbox", { name: "New board name", exact: true }).fill("Beta");
+    const boardMenuItem = page.getByRole("menuitem", { name: "Canvas board…", exact: true });
+    await expect(boardMenuItem).toBeVisible();
+    await boardMenuItem.click();
+    const betaName = picker.getByRole("textbox", { name: "New board name", exact: true });
+    await expect(betaName).toBeVisible();
+    await betaName.fill("Beta");
     await page.keyboard.press("Enter");
     const beta = page.getByRole("dialog", { name: "Beta.canvas", exact: true });
     await expect(beta).toBeVisible();
