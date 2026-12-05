@@ -5,6 +5,7 @@ const dom = new JSDOM("<!doctype html><body></body>", { url: "https://editor.tes
 for (const key of ["window", "document", "Node", "HTMLElement", "Element", "DOMParser"]) globalThis[key] = dom.window[key];
 const { renderMarkdown, setMarkdownOptions } = await import("../src/editor/markdown.ts");
 const { defaultPreferences } = await import("../src/preferences.ts");
+const serialize = fragment => new dom.window.XMLSerializer().serializeToString(fragment);
 
 test("offline HTML drops CSS image sources but preserves explicit sizing", () => {
   const source = `<div><style>.picture { background: url(https://tracker.example/style) }</style><img src="local.png" style='width: 180px; max-width: calc(100% - 2rem); background-image: image-set("https://tracker.example/set" 1x); cursor: u\\72l(https://tracker.example/cursor), auto'></div>`;
@@ -15,12 +16,12 @@ test("offline HTML drops CSS image sources but preserves explicit sizing", () =>
   assert.equal(image.style.maxWidth, "calc(100% - 2rem)");
   assert.equal(image.getAttribute("style").trim(), "width: 180px; max-width: calc(100% - 2rem)");
   assert.equal(parsed.querySelector("style"), null);
-  assert.doesNotMatch(html, /tracker\.example/);
+  assert.doesNotMatch(serialize(parsed), /tracker\.example/);
   const sizedHtml = renderMarkdown(`<div><img src="local.png" style='--figure-width: 180px; width: var(--figure-width, 160px); --unsafe: image-set("https://tracker.example/hidden" 1x)'></div>`, "doc");
-  const sized = JSDOM.fragment(sizedHtml).querySelector("img");
+  const sizedFragment = JSDOM.fragment(sizedHtml), sized = sizedFragment.querySelector("img");
   assert.equal(sized.style.getPropertyValue("--figure-width"), "180px");
   assert.equal(sized.style.width, "var(--figure-width, 160px)");
-  assert.doesNotMatch(sizedHtml, /tracker\.example/);
+  assert.doesNotMatch(serialize(sizedFragment), /tracker\.example/);
 });
 
 test("offline HTML classifies URLs after browser whitespace normalization", () => {
@@ -65,7 +66,7 @@ test("remote video, audio, source and iframe embeds stay blocked unless the user
   assert.equal(mixed.querySelector("video").getAttribute("poster"), "omarkie-asset://local/doc/local.png");
   assert.equal(mixed.querySelector("picture source").getAttribute("srcset"), "data:image/png;base64,AA== 1x");
   assert.ok(mixed.querySelector("picture img:not([src])"));
-  assert.doesNotMatch(mixedHtml, /tracker\.example/);
+  assert.doesNotMatch(serialize(mixed), /tracker\.example/);
   const local = renderMarkdown('<div><video controls src="clip.mp4"></video></div>', "doc");
   assert.match(local, /<video[^>]+src="omarkie-asset:\/\/local\/doc\/clip\.mp4"/);
   setMarkdownOptions({ ...defaultPreferences, remoteImages: true });
