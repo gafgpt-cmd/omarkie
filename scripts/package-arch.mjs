@@ -14,11 +14,7 @@ await rm(work, { recursive: true, force: true });
 await mkdir(sources, { recursive: true });
 
 const application = await prepareElectronApplication("linux");
-const archive = await createPackageWithOptions(path.relative(process.cwd(), application), path.join(sources, "app.asar"), { unpack: "**/*.node" });
-await new Promise((resolve, reject) => {
-  archive.on("finish", resolve);
-  archive.on("error", reject);
-});
+await createPackageWithOptions(path.relative(process.cwd(), application), path.join(sources, "app.asar"), { unpack: "**/*.node" });
 execFileSync("bsdtar", ["-cf", path.join(sources, "app.asar.unpacked.tar"), "-C", sources, "app.asar.unpacked"]);
 execFileSync("bsdtar", ["-cf", path.join(sources, "ThirdPartyLicenses.tar"), "-C", path.join(application, "ThirdPartyLicenses"), "."]);
 await copyFile("LICENSE", path.join(sources, "LICENSE"));
