@@ -128,16 +128,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!tutorOpen) setTutorDraft(undefined);
   }
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false), [popupHeight, setPopupHeight] = useState(0);
-  const popupVisible = !peek && !!selection;
-  if (!popupVisible && popupHeight) setPopupHeight(0);
+  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
   useLayoutEffect(() => {
     const element = popup.current;
-    if (!popupVisible || !element) return;
-    const observer = new ResizeObserver(() => setPopupHeight(element.offsetHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [popupVisible]);
+    if (element && selection) element.style.top = `${Math.max(4, Math.min(selection.y + 6, window.innerHeight - element.offsetHeight - 4))}px`;
+  });
   const pending = useRef(false);
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
   const writable = useRef(canWrite);
@@ -1036,7 +1031,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
     {!peek && selection && createPortal(<div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
-      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (popupHeight ? popupHeight + 4 : draft === undefined ? 185 : 148))) }}
+      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
       {draft === undefined ? <>
         {saved && <><button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} aria-hidden="true" />{t("Note")}<kbd className="layers-key" aria-hidden="true">N</kbd></button>
