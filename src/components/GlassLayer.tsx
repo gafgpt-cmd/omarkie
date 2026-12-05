@@ -2029,6 +2029,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const display = size?.base64;
       const aspect = size && size.width > 0 && size.height > 0 ? size.width / size.height : 4 / 3;
       const id = newStickyId();
+      let base64: string;
+      try { base64 = await fileBase64(file); } catch (error) { setNotice(message(error)); continue; }
       const wrap = point.x < (box?.left ?? 0) + (box?.width ?? 0) / 2 ? "left" : "right";
       const draft: GlassImage = { id, name: file.name || t("Image"), asset: "", display: null, bytes: file.size, w: width,
         h: Math.max(imageDefaults.minH, Math.round(width / aspect)), aspect, rot: 0, wrap, tape: false, locked: false,
@@ -2036,9 +2038,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setImages(current => [...current, draft]);
       setSelected(id);
       setSelectedArrow(undefined);
+      // The add is queued in the same tick as the draft: a list read already in flight goes stale instead of dropping the draft.
       try {
         const value = await send({ action: "add", magnet: id, fields: { anchor: draft.anchor, w: width, aspect },
-          image: { base64: await fileBase64(file), name: file.name, displayBase64: display, wrap } });
+          image: { base64, name: file.name, displayBase64: display, wrap } });
         if (!value) { setImages(current => current.filter(item => item.id !== id)); continue; }
         const stored = value.magnet && imageFromMagnet(value.magnet);
         // Edits made while the picture was storing (a sheet, a size) are queued behind this add: keep them over its echo.
