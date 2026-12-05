@@ -39,7 +39,8 @@ function session(content) {
   return { version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
     content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
 }
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en",
+// A window that is never shown paints once a second, so one resize takes seconds to settle and outlasts a click's wait for a still target.
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0",
   OMARKIE_ENHANCE: JSON.stringify(["node", script("enhance")]), OMARKIE_STT: JSON.stringify(["node", script("stt")]) });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
@@ -1274,12 +1275,14 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
       }
       await reload(page);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1520, 900));
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1520);
       for (const kind of Object.keys(titles)) {
         const title = page.locator(`[data-card="spanish-${kind}"] .glass-card-title`);
         await expect(title).toBeVisible();
         assert.equal(await title.evaluate(element => element.scrollWidth <= element.clientWidth), true, `${kind} Spanish title is not crowded out by its kind label`);
       }
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
       for (const [kind, title] of Object.entries(titles)) {
         const card = page.locator(`[data-card="spanish-${kind}"]`), pill = card.locator("[data-card-pill]");
         await pill.scrollIntoViewIfNeeded();
