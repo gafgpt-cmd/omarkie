@@ -9,6 +9,8 @@ globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.win
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
 const { MarkdownDocument } = await import("../src/editor/model.ts");
 const { RichEditor } = await import("../src/editor/RichEditor.ts");
+// A fence opens in CodeMirror only once it has loaded; loading it first makes every run open the same fences.
+await (await import("../src/editor/loadCodeMirror.ts")).loadCodeMirror();
 function fixture(text) {
   const container = document.createElement("div"), root = document.createElement("div");
   container.append(root); document.body.append(container);
