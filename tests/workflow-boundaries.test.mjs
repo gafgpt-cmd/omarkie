@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 import { DocumentStore, encodeText, digest } from "../electron/store.mjs";
 import { Workspace } from "../electron/workspace.mjs";
 import { vaultSnapshot, exportBundle } from "../electron/document-workflows.mjs";
-import { references, referenceIndex, bundlePlan } from "../shared/references.mjs";
+import { referenceIndex, bundlePlan } from "../shared/references.mjs";
 const dom = new JSDOM("<!doctype html><body></body>", { url: "https://editor.test/" });
 for (const name of ["window", "document", "DOMParser", "HTMLElement", "Node"]) globalThis[name] = dom.window[name];
 const { renderMarkdown, extractHeadings, setMarkdownOptions } = await import("../src/editor/markdown.ts");
@@ -15,7 +15,7 @@ const note = (relative, content) => ({ token: relative, relative, content });
 const snapshot = (notes, assets = []) => ({ notes, assets: assets.map(relative => ({ relative })), truncated: false });
 const defaults = { highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true };
 async function fixture() { return realpath(await mkdtemp(path.join(os.tmpdir(), "workflow-boundaries-"))); }
-function article(content) { const element = document.createElement("article"); element.innerHTML = renderMarkdown(content, "fixture"); return element; }
+function article(content) { const element = document.createElement("article"); element.append(JSDOM.fragment(renderMarkdown(content, "fixture"))); return element; }
 
 test("copied parenthesis filenames remain complete Markdown destinations and index entries", async () => {
   const root = await fixture(), vault = path.join(root, "vault"), output = path.join(root, "output");

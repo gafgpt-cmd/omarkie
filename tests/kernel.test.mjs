@@ -827,11 +827,11 @@ test("table scope and line selection stay in the current cell and row; readonly 
 });
 test("HTML file URL images use the document resource bridge without enabling active URL schemes", async () => {
   const {renderMarkdown} = await import('../src/editor/markdown.ts');
-  const source = '<figure><img src="file:///tmp/中文%20image.png" onerror="evil()"><figcaption>Local figure</figcaption></figure>\n\n<img src="javascript:evil()">';
-  const template = document.createElement('template'); template.innerHTML=renderMarkdown(source,'owned-document');
-  assert.equal(template.content.querySelector('img').getAttribute('src'),'omarkie-asset://local/owned-document/'+encodeURIComponent('file:///tmp/中文%20image.png'));
-  assert.equal(template.content.querySelector('[onerror],script'),null);
-  assert.ok(!template.innerHTML.includes('javascript:'));
+  const source = '<figure><img src="file:///tmp/中文%20image.png" onerror="evil()"><figcaption>Local figure</figcaption></figure>\n\n<img src="javascript:evil()"> <a href="javascript&#58;evil()">link</a>';
+  const html = renderMarkdown(source, 'owned-document'), parsed = JSDOM.fragment(html);
+  assert.equal(parsed.querySelector('img').getAttribute('src'),'omarkie-asset://local/owned-document/'+encodeURIComponent('file:///tmp/中文%20image.png'));
+  assert.equal(parsed.querySelector('[onerror],script'),null);
+  assert.ok(!new dom.window.XMLSerializer().serializeToString(parsed).includes('javascript:'));
 });
 test("double-dollar math inside a paragraph retains the formula view and all following editable text", () => {
   const source='before $$E=mc^2$$ after'; const f=fixture(source);

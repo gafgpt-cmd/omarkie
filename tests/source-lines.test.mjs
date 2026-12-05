@@ -36,14 +36,14 @@ for (const endings of [["\n"], ["\r\n"], ["\r"], ["\r", "\r\n", "\n"]]) {
     assert.ok(metadata.source.startsWith('\uFEFF---')); assert.ok(metadata.source.endsWith('---'));
     assert.deepEqual(imageReferences(source).map(image => image.url), ['body.png', 'body.png']);
     assert.deepEqual(localImageSources(source), ['body.png']);
-    const rendered = document.createElement('article'); rendered.innerHTML = renderMarkdown(source, 'fixture');
+    const rendered = document.createElement('article'); rendered.append(JSDOM.fragment(renderMarkdown(source, 'fixture')));
     assert.equal(rendered.querySelectorAll('img').length, 2);
     const previous = window.desktop, reads = [];
     window.desktop = { readResource: async url => { const path = decodeURIComponent(new URL(url).pathname.split('/').slice(2).join('/')); reads.push(path); assert.equal(path, 'body.png'); return { ok: true, value: { mime: 'image/png', base64: 'aW1hZ2U=' } }; } };
     try {
       const converted = await conversionMarkdown(source, rendered);
       assert.deepEqual(reads, ['body.png']); assert.equal(frontmatter(converted).yaml, frontmatter(source).yaml);
-      const copy = document.createElement('article'); copy.innerHTML = renderMarkdown(converted, 'fixture');
+      const copy = document.createElement('article'); copy.append(JSDOM.fragment(renderMarkdown(converted, 'fixture')));
       assert.ok([...copy.querySelectorAll('img')].every(image => image.getAttribute('src') === 'data:image/png;base64,aW1hZ2U='));
       assert.equal(copy.querySelectorAll('img').length, 2);
     } finally { window.desktop = previous; }

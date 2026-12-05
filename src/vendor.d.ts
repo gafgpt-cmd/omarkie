@@ -1,5 +1,5 @@
 declare module "markdown-it-task-lists" {
-  const plugin: any;
+  const plugin: import("markdown-it").PluginWithOptions<{ enabled?: boolean; label?: boolean; labelAfter?: boolean }>;
   export default plugin;
 }
 declare module "*.css";
@@ -39,7 +39,26 @@ declare module "*shared/link-destination.mjs" {
   export function inlineDestination(md: import("markdown-it").MarkdownIt, text: string, open: number, max?: number): { target: string; from: number; to: number; end: number; title?: string; spaced: boolean } | null;
 }
 declare module "*shared/references.mjs" {
-  export function referenceIndex(snapshot: import("./types").VaultSnapshot, options?: Partial<import("./preferences").Preferences>): any;
+  export interface Reference { target: string; image: boolean; wiki: boolean; alias?: string; title?: string; width: string; height: string; from: number; to: number; line: number; source: string }
+  export interface ReferenceHeading { title: string; id: string; line: number }
+  export type ReferenceNote = import("./types").VaultNote & { references: Reference[]; tags: string[]; headings: ReferenceHeading[]; aliases: string[] };
+  /** Link targets: a parsed note, or a vault asset that has neither a token nor headings. */
+  export type ReferenceFile = ReferenceNote | { relative: string; token?: undefined; headings?: undefined };
+  export interface ReferenceResolution { state: string; candidates: ReferenceFile[]; fragment?: string; line?: number }
+  export interface ReferenceEdge extends ReferenceResolution { source: ReferenceNote; ref: Reference }
+  export interface ReferenceIndex {
+    notes: ReferenceNote[];
+    assets: { relative: string }[];
+    truncated: boolean;
+    resolve(from: ReferenceNote, raw: string, wiki?: boolean): ReferenceResolution;
+    edges: ReferenceEdge[];
+    referencedPaths: Set<string>;
+    backlinks(target: { relative: string }): ReferenceEdge[];
+    tags(query: string): ReferenceNote[];
+    broken: ReferenceEdge[];
+    unused: { relative: string }[];
+  }
+  export function referenceIndex(snapshot: import("./types").VaultSnapshot, options?: Partial<import("./preferences").Preferences>): ReferenceIndex;
   export function bundlePlan(snapshot: import("./types").VaultSnapshot, date?: string, options?: Partial<import("./preferences").Preferences>): import("./types").BundlePayload;
 }
 declare module "markdown-it-mark" { const plugin: import("markdown-it").PluginSimple; export default plugin; }
@@ -57,7 +76,7 @@ declare module "turndown" {
 declare module "turndown-plugin-gfm" { export const gfm: (service: import("turndown").default) => void; }
 
 declare module "markdown-it-emoji/lib/data/full.mjs" { const names: Record<string, string>; export default names; }
-declare module "*?typora-plugin" { const factory: (context: any) => any; export default factory; }
+declare module "*?typora-plugin" { const factory: import("./plugins/types").PluginFactory; export default factory; }
 declare module "*shared/i18n.mjs" {
   export const languages: [string, string][];
   export function resolveLanguage(choice: string, locales?: readonly string[]): string;

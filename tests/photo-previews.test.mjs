@@ -66,7 +66,7 @@ test("renderer selects previews while HTML and portable export retain original b
   assert.equal(rendered.querySelector("img").getAttribute("height"), "2000");
   const { exportHtml, portableHtml } = await import("../src/editor/print.ts");
   const content = document.createElement("article");
-  content.innerHTML = renderMarkdown("![camera](camera.jpg)\n\n<img src=\"portrait.jpeg\">\n\n![animated](clip.gif)", "photo");
+  content.append(JSDOM.fragment(renderMarkdown("![camera](camera.jpg)\n\n<img src=\"portrait.jpeg\">\n\n![animated](clip.gif)", "photo")));
   const images = [...content.querySelectorAll("img")];
   for (const image of images.slice(0, 2)) {
     assert.equal(image.getAttribute("sizes"), "auto");

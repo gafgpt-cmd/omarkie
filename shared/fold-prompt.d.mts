@@ -1,8 +1,32 @@
-import type { Slot } from "./fold-format.mjs";
+import type { RawClass, Slot } from "./fold-format.mjs";
+import type { ChunkPin } from "./fold-cache.mjs";
+import type { AskLoss, FoldLineAnswer } from "./fold-ask.mjs";
+import type { EstudioRetry } from "./fold-estudio.mjs";
 
 export interface FoldReply { written: unknown[]; sections: unknown[] }
 /** An Estudio reply as the model sent it: every block, missing ones empty. Quotes are not yet placed. */
 export type EstudioReply = { oneLiner: Record<string, unknown> | null } & Record<"caso" | "vs" | "numeros" | "flujo" | "bloques" | "nunca" | "buzzwords" | "mnemonics" | "cards" | "gaps", unknown[]>;
+/** One unit of a chunk call: ladder units carry their brief, Estudio table units their cells. */
+export interface FoldChunkUnit {
+  elementId: string;
+  kind: string;
+  raw: RawClass | null;
+  sectionId: string | null;
+  text: string;
+  brief?: string;
+  cells?: readonly { elementId: string; row: number; column: number; text: string }[];
+}
+/** One chunk call; `retry` is what the slot's checker refused last time. */
+export interface FoldChunkRequest {
+  slot: Slot;
+  outLang: string;
+  chunk: { units: readonly FoldChunkUnit[]; pins: readonly ChunkPin[] };
+  retry?: Record<string, string[]> | readonly EstudioRetry[] | null;
+}
+export interface FoldAskRequest {
+  outLang: string;
+  ask: { answer: FoldLineAnswer; shown: string; lost?: AskLoss; sources: readonly { elementId: string; markdown: string }[] };
+}
 
 export declare const FOLD_PROMPT_VERSION: 2;
 export declare const FOLD_SCHEMA_VERSION: 1;
@@ -17,11 +41,11 @@ export declare const FOLD_LADDER_SCHEMA: Readonly<Record<string, unknown>>;
 export declare const FOLD_ESTUDIO_SCHEMA: Readonly<Record<string, unknown>>;
 
 export declare function foldInstruction(request: { outLang: string }): string;
-export declare function foldJob(request: Record<string, any>): Record<string, unknown>;
+export declare function foldJob(request: FoldChunkRequest): Record<string, unknown>;
 export declare function estudioInstruction(request: { outLang: string }): string;
-export declare function estudioJob(request: Record<string, any>): Record<string, unknown>;
+export declare function estudioJob(request: FoldChunkRequest): Record<string, unknown>;
 /** Chat messages of one chunk call, by `request.slot`. */
-export declare function foldMessages(request: Record<string, any>): { role: "system" | "user"; content: string }[];
+export declare function foldMessages(request: FoldChunkRequest): { role: "system" | "user"; content: string }[];
 export declare function parseFoldReply(text: string, slot?: "ladder"): FoldReply;
 export declare function parseFoldReply(text: string, slot: "estudio"): EstudioReply;
 export declare function parseFoldReply(text: string, slot?: Slot): FoldReply | EstudioReply;
@@ -35,7 +59,7 @@ export declare function estudioReplyProblems(reply: unknown, units: readonly { e
 
 export interface AskReply { why: string; dropped: string; quotes: string[] }
 export declare function askInstruction(request: { outLang: string }): string;
-export declare function askJob(request: Record<string, any>): Record<string, unknown>;
-export declare function askMessages(request: Record<string, any>): { role: "system" | "user"; content: string }[];
+export declare function askJob(request: FoldAskRequest): Record<string, unknown>;
+export declare function askMessages(request: FoldAskRequest): { role: "system" | "user"; content: string }[];
 export declare function askReplyObject(value: unknown): AskReply;
 export declare function parseAskReply(text: string): AskReply;

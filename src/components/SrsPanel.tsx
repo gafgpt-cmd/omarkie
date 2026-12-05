@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { SrsCard, SrsDue, SrsGrade } from "../glass/srs-model";
+import type { DesktopReply } from "../types";
 import { reviewPlan } from "../glass/review-plan";
 import { t } from "../i18n";
 import { isEstudioSource } from "./fold/estudio-study";
@@ -29,11 +30,13 @@ export async function glassCall(request: Record<string, unknown>) {
 }
 
 function CardPicture({ note, target }: { note: string; target: string }) {
-  const [source, setSource] = useState("");
+  const [picture, setPicture] = useState<{ note: string; target: string; source: string }>();
+  const source = picture?.note === note && picture.target === target ? picture.source : undefined;
   useEffect(() => {
     let live = true;
-    setSource("");
-    void window.desktop?.anki?.("picture", { note, target }).then((reply: { ok?: boolean; value?: string } | null) => { if (live && reply?.ok && reply.value) setSource(reply.value); }).catch(() => {});
+    void window.desktop?.anki?.<{ ok?: boolean; value?: string } | null>("picture", { note, target }).then(reply => {
+      if (live && reply?.ok && reply.value) setPicture({ note, target, source: reply.value });
+    }).catch(() => {});
     return () => { live = false; };
   }, [note, target]);
   return source ? <img className="srs-picture" data-srs-picture src={source} alt="" /> : null;
@@ -78,14 +81,14 @@ export default function SrsPanel({ close, openSource, notes, start }: {
   const plan = useMemo(() => sessionPlan(due.due, minutes, start), [due.due, minutes, start]);
   const expired = elapsed >= minutes * 60_000;
   const card = expired ? undefined : plan.cards[index];
-  const sessionStart = useRef(performance.now());
+  const sessionStart = useRef(0);
   // A popover gives way when Test me starts, so it never sits over the test.
   useEffect(() => {
     if (inline) return;
     window.addEventListener("omarkie:test-me", close);
     return () => window.removeEventListener("omarkie:test-me", close);
   }, [inline, close]);
-  const cardStart = useRef(performance.now());
+  const cardStart = useRef(0);
   const locked = useRef(false), rescued = useRef(false);
   const [quick, setQuick] = useState(false), quickAt = useRef(0);
   const sheet = useMemo(() => quick ? due.due.filter(entry => entry.dueIn <= 0).map(entry => ({
@@ -93,7 +96,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     answer: entry.back ? <CardText card={entry} text={entry.back} /> : t("No answer stored."),
   })) : [], [quick, due.due]);
   const latest = useRef({ card, revealed, index, busy, close, notes, rescuing, quick });
-  latest.current = { card, revealed, index, busy, close, notes, rescuing, quick };
+  useLayoutEffect(() => {
+    latest.current = { card, revealed, index, busy, close, notes, rescuing, quick };
+  }, [card, revealed, index, busy, close, notes, rescuing, quick]);
   // Fast reading pauses the session clock and the card's answer time.
   function toggleQuick() {
     if (!quick) quickAt.current = performance.now();
@@ -186,7 +191,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     locked.current = true;
     setBusy(true); setError(""); setAnkiNote("");
     try {
-      const reply = await window.desktop?.anki?.(action);
+      const reply = await window.desktop?.anki?.<DesktopReply<{ exported?: number; imported?: number; existing?: number; skipped?: number } | null>>(action);
       if (!reply?.ok) throw new Error(reply?.error || t("Study storage is not available here."));
       const value = reply.value;
       // No value: the file dialog was cancelled.

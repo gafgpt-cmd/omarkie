@@ -37,7 +37,7 @@ export async function focusRing(locator) {
 export async function auditFold(page, label, selector = ".fold-view") {
   await settle(page);
   const violations = await page.evaluate(async selector => {
-    const result = await axe.run(selector, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
+    const result = await window.axe.run(selector, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } });
     return result.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })) }));
   }, selector);
   assert.deepEqual(violations, [], label);

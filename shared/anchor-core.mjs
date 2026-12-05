@@ -7,7 +7,7 @@ export const contextWidth = 32;
 export function normalizeText(text) {
   const trimmed = text.trim();
   // Plain ASCII with single spaces needs neither NFC normalization nor replacement.
-  if (!/[^\x00-\x7F]|[\t\n\r\f\v]| {2}/.test(trimmed)) return trimmed;
+  if (!/[^\0-\x7F]|[\t\n\r\f\v]| {2}/.test(trimmed)) return trimmed;
   return trimmed.normalize("NFC").replace(/\s{2,}|[^\S ]/gu, " ");
 }
 

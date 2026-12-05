@@ -1,16 +1,16 @@
 import { t } from "../i18n.ts";
 export class PluginEvents {
-  private listeners = new Map<string, Map<(...args: any[]) => unknown, { order: number; once: boolean }>>();
+  private listeners = new Map<string, Map<(...args: unknown[]) => unknown, { order: number; once: boolean }>>();
   private failed: (error: unknown) => void;
   constructor(failed: (error: unknown) => void) { this.failed = failed; }
-  on = (type: string, callback: (...args: any[]) => unknown, order = 0, once = false) => {
+  on = (type: string, callback: (...args: unknown[]) => unknown, order = 0, once = false) => {
     if (typeof type !== "string" || typeof callback !== "function") throw new Error(t("插件事件需要名称和回调函数。"));
     if (!this.listeners.has(type)) this.listeners.set(type, new Map());
     this.listeners.get(type)!.set(callback, { order, once });
     return () => this.off(type, callback);
   };
-  off = (type: string, callback: (...args: any[]) => unknown) => { this.listeners.get(type)?.delete(callback); };
-  emit(type: string, ...args: any[]) {
+  off = (type: string, callback: (...args: unknown[]) => unknown) => { this.listeners.get(type)?.delete(callback); };
+  emit(type: string, ...args: unknown[]) {
     for (const [callback, options] of [...(this.listeners.get(type) || [])].sort((a,b) => a[1].order-b[1].order)) {
       if (!this.listeners.get(type)?.has(callback)) continue;
       if (options.once) this.off(type, callback);

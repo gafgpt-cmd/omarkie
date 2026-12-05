@@ -213,7 +213,7 @@ try {
   await expect(star).toHaveCount(1);
   await expect(warning).toHaveCount(1);
   const starId = await star.getAttribute("data-magnet");
-  const warningId = await warning.getAttribute("data-magnet");
+  await warning.getAttribute("data-magnet");
   await expect.poll(async () => (await axi("glass", "list", "--note", doc)).magnets.map(item => item.fields.sticker).sort(),
     { timeout: 20_000 }).toEqual(["star", "warning"]);
   let listed = await axi("glass", "list", "--note", doc);
@@ -227,7 +227,7 @@ try {
   const custom = page.locator('.glass-sticker[data-sticker="custom"]');
   await expect(custom).toHaveCount(1);
   await expect(custom.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
-  const customId = await custom.getAttribute("data-magnet");
+  await custom.getAttribute("data-magnet");
 
   // Move, stretch and turn the star; every change reaches the journal.
   await pencil.getByRole("button", { name: "Select", exact: true }).click();

@@ -27,7 +27,7 @@ import { TableHandles } from "./tableHandles.ts";
 import { applyBlockCommand } from "./blockCommands.ts";
 import type { BlockArguments } from "./blockCommands.ts";
 
-import { highlightCode, loadHighlighting, inlineTokens, markdownOptionsVersion } from "./markdown.ts";
+import { highlightCode, loadHighlighting, markdownOptionsVersion } from "./markdown.ts";
 import { imeKey } from "./composition.ts";
 import { smartPunctuateElement, type SmartStyle } from "./smartPunctuation.ts";
 import { t } from "../i18n.ts";
@@ -1231,7 +1231,7 @@ export class RichEditor {
   };
   private drop = (event: DragEvent) => {
     const droppedPath = event.dataTransfer?.getData("application/x-omarkie-file");
-    if (droppedPath) { event.preventDefault(); const name = droppedPath.split("/").at(-1) || "文档"; this.insert(`[${name.replace(/[\[\]]/g, "")}](${encodeURI(droppedPath).replace(/[()]/g, c => "%" + c.charCodeAt(0).toString(16))})`, "drop"); return; }
+    if (droppedPath) { event.preventDefault(); const name = droppedPath.split("/").at(-1) || "文档"; this.insert(`[${name.replace(/[[\]]/g, "")}](${encodeURI(droppedPath).replace(/[()]/g, c => "%" + c.charCodeAt(0).toString(16))})`, "drop"); return; }
     const fold = readFoldTransfer(event.dataTransfer);
     if (fold && !this.readOnly) {
       event.preventDefault();

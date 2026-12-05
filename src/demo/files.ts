@@ -14,5 +14,5 @@ export function decodeMarkdown(bytes: Uint8Array, name: string): string {
 
 export function downloadName(name: string): string {
   const basename = name.split(/[\\/]/).at(-1) || "untitled.md";
-  return basename.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\.(?:markdown|mdown|txt)$/i, ".md").replace(/(?:\.md)?$/i, ".md");
+  return basename.replace(/[^\P{Cc}\x80-\x9f]/gu, "").replace(/\.(?:markdown|mdown|txt)$/i, ".md").replace(/(?:\.md)?$/i, ".md");
 }

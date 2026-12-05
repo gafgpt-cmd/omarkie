@@ -23,16 +23,14 @@ export default function GlassCompareCard({ compare, place, note, images, onChang
   const right = images.find(image => image.id === compare.right);
   const [leftUrl, setLeftUrl] = useState<string | null>(null);
   const [rightUrl, setRightUrl] = useState<string | null>(null);
+  const leftId = left?.id, leftDisplay = left?.display;
+  const rightId = right?.id, rightDisplay = right?.display;
   useEffect(() => {
     let alive = true;
-    const load = (image: GlassImage | undefined, set: (url: string | null) => void) => {
-      if (!image) { set(null); return; }
-      void glassAsset(note, image.id, image.display ? "display" : "original").then(url => { if (alive) set(url ?? null); });
-    };
-    load(left, setLeftUrl);
-    load(right, setRightUrl);
+    if (leftId) void glassAsset(note, leftId, leftDisplay ? "display" : "original").then(url => { if (alive) setLeftUrl(url ?? null); });
+    if (rightId) void glassAsset(note, rightId, rightDisplay ? "display" : "original").then(url => { if (alive) setRightUrl(url ?? null); });
     return () => { alive = false; };
-  }, [note, left?.id, left?.display, right?.id, right?.display]);
+  }, [note, leftId, leftDisplay, rightId, rightDisplay]);
   return <div className="glass-compare-card" data-compare-card={compare.id}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}>
     <div className="glass-compare-head">
@@ -42,7 +40,7 @@ export default function GlassCompareCard({ compare, place, note, images, onChang
         <button type="button" data-compare-delete aria-label={t("Delete compare")} title={t("Delete compare")} onClick={onDelete}><Trash2 size={12} /></button>
       </div>
     </div>
-    <CompareSlider left={leftUrl} right={rightUrl} leftAlt={left?.name ?? "Before image"} rightAlt={right?.name ?? "After image"}
+    <CompareSlider left={leftId ? leftUrl : null} right={rightId ? rightUrl : null} leftAlt={left?.name ?? "Before image"} rightAlt={right?.name ?? "After image"}
       value={compare.value} direction={compare.direction} before={compare.before} after={compare.after}
       onChange={onChange} onCommit={onCommit} onSwap={onSwap} onDelete={onDelete} />
   </div>;

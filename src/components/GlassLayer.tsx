@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
 import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
@@ -40,7 +40,7 @@ import GlassImageFrame from "./GlassImage";
 import { ClipView, CutoutView, ExtraPageView } from "./GlassClippings";
 import {
   clipDefaults, clipFields, clipFromMagnet, cutoutDefaults, cutoutFields, cutoutFromMagnet, extraPageDefaults,
-  extraPageFields, extraPageFromMagnet, extraPagePapers, newClipId, type ClipPage, type Cutout, type ExtraPage, type SheetStroke,
+  extraPageFields, extraPageFromMagnet, extraPagePapers, newClipId, type ClipPage, type Cutout, type ExtraPage,
 } from "../glass/clip-model";
 import { lassoOf, regionOf, sheetInkColors } from "../../shared/glass-clips.mjs";
 import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/reanchor";
@@ -271,8 +271,7 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
   const [draft, setDraft] = useState(note.text);
   const committed = useRef(note.text), latest = useRef(note.text), text = useRef<HTMLTextAreaElement>(null);
   const writeText = useRef(onText);
-  writeText.current = onText;
-  latest.current = draft;
+  useLayoutEffect(() => { writeText.current = onText; latest.current = draft; }, [onText, draft]);
   const flush = useCallback(() => {
     if (latest.current === committed.current) return;
     committed.current = latest.current;
@@ -334,13 +333,15 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
   </pre>;
 }
 
+const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
+
 export default function GlassLayer({ editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardEnabled, boardRequest }: {
   editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
   live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
-  const rtlNow = () => getComputedStyle(root).direction === "rtl";
+  const rtlNow = useCallback(() => getComputedStyle(root).direction === "rtl", [root]);
   const scope = glassScope(vault, note);
   const owner = useRef<string | undefined>(undefined);
   const layers = useGlassLayers(scope);
@@ -408,7 +409,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [boards, setBoards] = useState<BoardMark[]>([]);
   const [boardOpen, setBoardOpen] = useState<{ id: string; name: string } | null>(null);
   const [boardPicker, setBoardPicker] = useState(false);
-  const handledBoard = useRef(0);
+  const [handledBoard, setHandledBoard] = useState(0);
   const [cutMode, setCutMode] = useState<"rect" | "lasso">("rect");
   const [pagePaper, setPagePaper] = useState<(typeof extraPagePapers)[number]>("lined");
   const [capturing, setCapturing] = useState(false);
@@ -460,7 +461,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [layout, setLayout] = useState<Layout>({ places: {}, promptLines: {}, routes: [], names: {}, orphanArrows: [], checks: {} });
   const journalMagnets = useRef<readonly GlassMagnet[]>([]);
   const [keptFor, setKeptFor] = useState<Map<string, string>>(() => new Map());
-  useEffect(() => { journalMagnets.current = []; setKeptFor(new Map()); }, [note, vault]);
+  useLayoutEffect(() => { journalMagnets.current = []; }, [scope]);
   const kept = useMemo(() => {
     const result = new Set<string>();
     for (const [id, revision] of keptFor)
@@ -497,6 +498,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // The slider's requested stop while a long history replays it in the service; the next step starts from here.
   const [scrubAim, setScrubAim] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [currentScope, setCurrentScope] = useState(scope);
+  if (currentScope !== scope) {
+    setCurrentScope(scope);
+    setKeptFor(new Map());
+    setHistoryState({ canUndo: false, canRedo: false });
+    setScrub(null);
+    setPlaying(false);
+  }
+  if (playing && scrub && scrub.index >= scrub.points.length - 1) setPlaying(false);
   const scrubSession = useRef<ScrubSession | null>(null);
   const scrubRequest = useRef(0);
   const [xray, setXray] = useState<XrayView>();
@@ -811,7 +821,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
     setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, ...(tileList ? { tiles: tileList } : {}) });
-  }, [dropSpacers, editor, fixture, flow, layers, root, scroller, seeds]);
+  }, [dropSpacers, editor, fixture, flow, layers, root, rtlNow, scroller, seeds]);
 
   useEffect(() => () => { for (const spacer of spacers.current.values()) spacer.remove(); spacers.current.clear(); }, []);
 
@@ -1019,7 +1029,6 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   useLayoutEffect(() => {
     owner.current = scope;
-    setHistoryState({ canUndo: false, canRedo: false });
     historyConflict.current = undefined;
     void load();
     const subscribe = window.desktop?.onGlassChanged;
@@ -1043,23 +1052,20 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       owner.current = undefined; loadSeq.current += 1; stop?.();
       scrubRequest.current += 1;
       scrubSession.current = null;
-      setScrub(null);
-      setPlaying(false);
       window.removeEventListener("focus", onFocus); window.removeEventListener("omarkie:glass-history", onHistory);
     };
   }, [acceptHistory, load, scope, vault]);
 
-  useEffect(() => {
-    const request = boardRequest;
-    if (!request || request.note !== note || handledBoard.current === request.at) return;
-    if (!boardEnabled) { handledBoard.current = request.at; setNotice("Enable the Board add-on in Settings first."); return; }
-    const board = boards.find(item => item.id === request.magnet);
-    // Boards arrive with the first list; a link that just opened this note waits for it.
-    if (!board && !layout.loaded) return;
-    handledBoard.current = request.at;
-    if (!board) { setNotice("Board not found in this note."); return; }
-    setBoardOpen({ id: board.id, name: board.name });
-  }, [boardRequest, boards, note, boardEnabled, layout.loaded]);
+  if (boardRequest && boardRequest.note === note && handledBoard !== boardRequest.at) {
+    const board = boards.find(item => item.id === boardRequest.magnet);
+    // Board links wait for the first list when they just opened the note.
+    if (!boardEnabled || board || layout.loaded) {
+      setHandledBoard(boardRequest.at);
+      if (!boardEnabled) setNotice("Enable the Board add-on in Settings first.");
+      else if (!board) setNotice("Board not found in this note.");
+      else setBoardOpen({ id: board.id, name: board.name });
+    }
+  }
 
   useEffect(() => {
     const surface = layer.current;
@@ -1082,7 +1088,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -1107,10 +1113,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
   }, [scroller, root]);
 
+  const narrowGutter = viewport.width < 1000 && cards.some(card => card.card !== "prompt");
   useLayoutEffect(() => {
-    root.classList.toggle("glass-card-gutter", cards.some(card => card.card !== "prompt") && viewport.width < 1000);
+    root.classList.toggle("glass-card-gutter", narrowGutter);
     return () => root.classList.remove("glass-card-gutter");
-  }, [cards.length, root, viewport.width]);
+  }, [narrowGutter, root]);
 
   useEffect(() => {
     if (!notice) return;
@@ -1118,14 +1125,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return () => clearTimeout(timer);
   }, [notice]);
 
-  useEffect(() => {
-    if (selected && !magnets.some(item => item.id === selected) && !images.some(item => item.id === selected) && !stickers.some(item => item.id === selected)
-      && !clips.some(item => item.id === selected) && !extraPages.some(item => item.id === selected) && !cutouts.some(item => item.id === selected)) setSelected(undefined);
-  }, [magnets, images, stickers, clips, extraPages, cutouts, selected]);
-
-  useEffect(() => {
-    if (selectedArrow && !arrows.some(item => item.id === selectedArrow)) setSelectedArrow(undefined);
-  }, [arrows, selectedArrow]);
+  if (selected && !magnets.some(item => item.id === selected) && !images.some(item => item.id === selected) && !stickers.some(item => item.id === selected)
+    && !clips.some(item => item.id === selected) && !extraPages.some(item => item.id === selected) && !cutouts.some(item => item.id === selected)) setSelected(undefined);
+  if (selectedArrow && !arrows.some(item => item.id === selectedArrow)) setSelectedArrow(undefined);
 
   const patchImage = useCallback((id: string, patch: Partial<GlassImage>, persist = false) => {
     setImages(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
@@ -1483,7 +1485,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       },
     });
     return () => { surface.removeEventListener("pointerdown", track, true); instance.unset(); };
-  }, [paintGuides, resolveSnap, send, settle, snapContext]);
+  }, [paintGuides, resolveSnap, rtlNow, send, settle, snapContext]);
 
   const create = useCallback((point: { x: number; y: number }) => {
     const surface = layer.current;
@@ -1506,7 +1508,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setEditing(stickie.id);
     setTool(current => current === "sticky" ? "select" : current);
     void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
-  }, [send]);
+  }, [rtlNow, send]);
 
   const tilesRef = useRef<TileBox[] | undefined>(undefined);
   tilesRef.current = layout.tiles;
@@ -1787,7 +1789,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       await new Promise(resolve => setTimeout(resolve, 120));
       let snapshot = "";
       try {
-        const reply = await window.desktop?.captureRegion({ x: Math.round(box.x), y: Math.round(box.y),
+        const reply = await window.desktop?.captureRegion<{ ok?: boolean; value?: { base64?: string }; error?: string }>({ x: Math.round(box.x), y: Math.round(box.y),
           width: Math.round(box.width), height: Math.round(box.height) });
         if (!reply?.ok || !reply.value?.base64) throw new Error(reply?.error ?? "The cutout could not be captured.");
         snapshot = reply.value.base64;
@@ -2248,7 +2250,6 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setSelectedArrow(current => current === id ? undefined : current);
   }, []);
 
-  const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
   // A removed mark that held focus hands it to the pencil case, not to the page body.
   const removeMark = useCallback((id: string) => {
     const kind = magnets.some(item => item.id === id) ? "sticky" : stickers.some(item => item.id === id) ? "sticker"
@@ -2467,7 +2468,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const png = inkApi.current?.pngOf(pick.stroke.id);
     if (!png) { setNotice("That stroke is not on screen to read."); return; }
     try {
-      const reply = await window.desktop?.glassOcr?.({ png });
+      const reply = await window.desktop?.glassOcr?.<{ ok?: boolean; value?: { text?: string }; error?: string } | null>({ png });
       const failed = reply && "ok" in reply && reply.ok === false;
       if (failed) throw new Error(reply.error || "The OCR hook failed.");
       const text = reply && "value" in reply ? reply.value?.text : undefined;
@@ -2491,7 +2492,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     let live = true;
     const check = async () => {
       try {
-        const reply = await window.desktop?.ocrAvailable?.();
+        const reply = await window.desktop?.ocrAvailable?.<{ value?: { available: boolean }; available?: boolean } | null>();
         if (!live || !reply) return;
         const value = "value" in reply ? reply.value : reply;
         setOcrReady(!!value?.available);
@@ -2560,17 +2561,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   useEffect(() => {
     if (!playing || !scrub) return;
-    if (scrub.index >= scrub.points.length - 1) { setPlaying(false); return; }
     const timer = setTimeout(() => scrubTo(scrub.index + 1), 450);
     return () => clearTimeout(timer);
   }, [playing, scrub, scrubTo]);
 
   useEffect(() => { try { localStorage.setItem(glassMagicKey, magic ? "on" : "off"); } catch { /* private mode */ } }, [magic]);
 
-  useEffect(() => {
-    if (tool === "select") return;
-    setLensOn(false); setLens(null);
-  }, [tool]);
+  if (tool !== "select" && (lensOn || lens)) { setLensOn(false); setLens(null); }
 
   // Hold Alt: a clear circle follows the pointer and hides the glass inside it. Alt while
   // dragging still means "no snap", so the lens waits for a free pointer.
@@ -2596,7 +2593,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       window.removeEventListener("keyup", up, true);
       window.removeEventListener("blur", blur);
     };
-  }, []);
+  }, [root]);
 
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
@@ -2760,13 +2757,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return () => window.removeEventListener("omarkie:element-action", onAction);
   }, [documentSaved, liftUp]);
 
-  useEffect(() => {
-    if (!documentSaved && mergeOpen) {
-      setMergeOpen(undefined);
-      setMergeStale(undefined);
-      setNotice("Save the note before merging down.");
-    }
-  }, [documentSaved, mergeOpen]);
+  if (!documentSaved && mergeOpen) {
+    setMergeOpen(undefined);
+    setMergeStale(undefined);
+    setNotice("Save the note before merging down.");
+  }
 
   useEffect(() => {
     if (!mergeDone) return;
@@ -2827,14 +2822,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [changeHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
 
   // A check row that leaves passes focus to the next row, else back to the pencil case.
-  const focusAfter = (from: Element) => {
+  const focusAfter = useCallback((from: Element) => {
     const row = from.closest("li, [data-glass-orphan]");
     for (const next of [row?.nextElementSibling, row?.previousElementSibling]) {
       const button = next?.querySelector<HTMLButtonElement>("button:not(:disabled)");
       if (button) { button.focus(); return; }
     }
     focusTray();
-  };
+  }, []);
   const keepPlacement = useCallback((id: string, button: HTMLElement) => {
     const anchor = anchorFrom(journalMagnets.current.find(mark => mark.id === id)?.fields.anchor);
     if (!anchor) return;
@@ -2844,7 +2839,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (document.activeElement === button) focusAfter(button);
       return load();
     });
-  }, [layout.checks, load, send]);
+  }, [focusAfter, layout.checks, load, send]);
   // Accepting writes the new landmark stack; the old one stays in the journal. The row leaves only once the host took it.
   const placeHere = useCallback((id: string, line: number | null, button: HTMLElement) => {
     const block = line === null ? undefined : blocks.current.find(item => item.line === line);
@@ -2859,7 +2854,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       setMagnets(current => current.map(item => item.id === id ? { ...item, anchor } : item));
       return load();
     });
-  }, [load, send]);
+  }, [focusAfter, load, send]);
 
   // Glass dialogs keep their markup; focus moves in, the two modals hold Tab, and focus comes back on close.
   const xrayBox = useRef<HTMLDivElement>(null), mergeBox = useRef<HTMLDivElement>(null), trashBox = useRef<HTMLDivElement>(null);
@@ -2990,7 +2985,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onDelete={() => removeMark(image.id)} />;
   };
 
-  const cardPoint = () => {
+  const cardPoint = useCallback(() => {
     const surface = scroller.getBoundingClientRect();
     const view = editor()?.view();
     const line = view ? view.state.doc.lineAt(view.state.selection.main.head).number : -1;
@@ -2998,7 +2993,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       ?? nearestAt({ x: surface.left + 160, y: surface.top + 140 });
     const rect = block?.element?.getBoundingClientRect();
     return rect ? { x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + 4 } : { x: surface.left + 160, y: surface.top + 140 };
-  };
+  }, [editor, scroller]);
 
   // The hook decides whether voice exists at all; without OMARKIE_STT the buttons never appear.
   useEffect(() => {
@@ -3024,6 +3019,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     };
   }, []);
 
+  const startVoiceShortcut = useEffectEvent(() => beginVoice("dictation", cardPoint()));
+  const stopVoiceShortcut = useEffectEvent(finishVoice);
+  const cancelVoiceShortcut = useEffectEvent(cancelVoice);
+
   // Hold the configured key to talk; a quick tap keeps recording until the next tap.
   useEffect(() => {
     if (!voice.configured) return;
@@ -3032,22 +3031,22 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (!voiceKeyMatches(event, voice.key) || event.repeat || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
-      if (runRef.current) { void finishVoice(); return; }
+      if (runRef.current) { void stopVoiceShortcut(); return; }
       downAt = Date.now();
       holding = true;
-      void beginVoice("dictation", cardPoint());
+      void startVoiceShortcut();
     };
     const up = (event: KeyboardEvent) => {
       if (!voiceKeyMatches(event, voice.key) || !holding) return;
       event.preventDefault();
       holding = false;
-      if (Date.now() - downAt >= 250) void finishVoice();
+      if (Date.now() - downAt >= 250) void stopVoiceShortcut();
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !runRef.current) return;
       event.preventDefault();
       event.stopPropagation();
-      cancelVoice();
+      cancelVoiceShortcut();
     };
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
@@ -3081,7 +3080,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setBoards(current => [...current, board]);
     setBoardPicker(false);
     setBoardOpen({ id, name: board.name });
-  }, [send]);
+  }, [cardPoint, send]);
 
   // Clicking empty document area in select mode clears mark selection without spawning anything.
   useEffect(() => {
@@ -3597,7 +3596,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         onPointerCancel={() => { surfaceDown.current = undefined; }} />}
       {clips.map(clip => { const place = layout.places[clip.id]; return place?.status !== "resolved" ? null :
         <ClipView key={clip.id} clip={clip} place={place} selected={selected === clip.id} savedNote={clip.notePath}
-          note={note} inkColor={sheetInkColors[0]} inkSize={inkSize}
+          inkColor={sheetInkColors[0]} inkSize={inkSize}
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
           onFold={() => patchClip(clip.id, { folded: !clip.folded })}

@@ -5,7 +5,7 @@ import { autoUpdate, computePosition, flip, offset, shift, type Placement } from
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import type { ReadingTarget } from "../../shared/reading-store.ts";
 import { bubbleBundle, bubblePayload, findIdentifiers, payloadText, type BubbleBundle } from "../../shared/bubble-context.mjs";
-import { markdownElements, type PageElement } from "../../shared/element-model.mjs";
+import { markdownElements } from "../../shared/element-model.mjs";
 import { captureAnchor, liveBlocks, resolveAnchor, type GlassAnchor } from "../glass/anchor-map";
 import { anchorFrom } from "../glass/glass-state";
 import type { GlassMagnet } from "../glass/glass-model";
@@ -92,10 +92,9 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
   magnets: GlassMagnet[]; reload(): Promise<void> | undefined; onDelete(id: string): void; exam?: boolean; reveal?(id: string): void;
 }) {
   const scroller = root.parentElement!;
-  const cache = useRef<{ text: string; elements: PageElement[] } | undefined>(undefined);
   const saved = useMemo(() => magnets.flatMap(magnet => bubbleFrom(magnet) ?? []), [magnets]);
   const latestSaved = useRef(saved);
-  latestSaved.current = saved;
+  useLayoutEffect(() => { latestSaved.current = saved; }, [saved]);
   const [draft, setDraft] = useState<Bubble>();
   const [openId, setOpenId] = useState<string>(), [question, setQuestion] = useState(""), [sentText, setSentText] = useState("");
   const [xray, setXray] = useState(false), [confirmed, setConfirmed] = useState<Set<string>>(new Set());
@@ -143,18 +142,13 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     setMic("recording");
   }
 
-  useEffect(() => {
-    if (!exam) return;
-    setOpenId(undefined);
-    setDraft(undefined);
-  }, [exam]);
-
-  function model() {
-    const text = editor()?.readingContext()?.text;
-    if (text === undefined) return cache.current?.elements ?? [];
-    if (cache.current?.text === text) return cache.current.elements;
-    cache.current = { text, elements: markdownElements(text) };
-    return cache.current.elements;
+  const [previousExam, setPreviousExam] = useState(exam);
+  if (exam !== previousExam) {
+    setPreviousExam(exam);
+    if (exam) {
+      setOpenId(undefined);
+      setDraft(undefined);
+    }
   }
 
   async function store(bubble: Bubble, create = false) {
@@ -192,20 +186,26 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     setOpenId(undefined); setError("");
   }
 
+  const closeFromEffect = useEffectEvent(close);
+  const bubbles = draft ? [...saved.filter(item => item.id !== draft.id), draft] : saved;
+  const context = bubbles.length ? editor()?.readingContext() : undefined;
+  const source = context && String(context.text);
+  const elements = useMemo(() => source === undefined ? [] : markdownElements(source), [source]);
+
   const start = useEffectEvent((detail: { id?: string; line?: number; kind?: string; quote?: string }) => {
     window.dispatchEvent(new CustomEvent("omarkie:element-dismiss"));
     const context = editor()?.readingContext();
     if (!context) return;
-    const elements = model();
-    const element = (detail.id ? elements.find(item => item.id === detail.id) : undefined) ??
-      (detail.line !== undefined ? elements.find(item => item.line === detail.line && (!detail.kind || item.kind === detail.kind)) : undefined) ??
-      (detail.line !== undefined ? elements.find(item => item.line === detail.line) : undefined);
+    const available = context.text === source ? elements : markdownElements(context.text);
+    const element = (detail.id ? available.find(item => item.id === detail.id) : undefined) ??
+      (detail.line !== undefined ? available.find(item => item.line === detail.line && (!detail.kind || item.kind === detail.kind)) : undefined) ??
+      (detail.line !== undefined ? available.find(item => item.line === detail.line) : undefined);
     if (!element) return;
     const blocks = liveBlocks(context, root);
     const block = blocks.find(item => item.line === element.blockLine || item.line === element.line);
     const anchor = (block ? captureAnchor(block, blocks) : element.landmarks) as GlassAnchor;
     const quote = detail.quote ?? (typeof window.getSelection()?.toString === "function" ? window.getSelection()!.toString() : "");
-    const bundle = bubbleBundle(elements, element, { note: note ?? "", quote });
+    const bundle = bubbleBundle(available, element, { note: note ?? "", quote });
     if (!bundle) return;
     const bubble: Bubble = { id: `b-${crypto.randomUUID()}`, element: element.id, elementKind: element.kind, line: element.line,
       headings: bundle.headings, text: "", thread: [], anchor, marked: false, ...(quote.trim() ? { selection: bundle.quote } : {}) };
@@ -251,15 +251,12 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
       event.stopPropagation();
-      void close();
+      void closeFromEffect();
     };
     document.addEventListener("keydown", escape, true);
     return () => document.removeEventListener("keydown", escape, true);
-  }, [openId, draft, question, saved]);
+  }, [openId]);
 
-  const bubbles = draft ? [...saved.filter(item => item.id !== draft.id), draft] : saved;
-  const context = bubbles.length ? editor()?.readingContext() : undefined;
-  const elements = context ? model() : [];
   const blocks = context ? liveBlocks(context, root) : [];
   const shown: Shown[] = [];
   for (const bubble of bubbles) {

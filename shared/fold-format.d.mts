@@ -124,8 +124,8 @@ export declare const ESTUDIO_SHEET_SCHEMA: Readonly<Record<string, unknown>>;
 export declare const ESTUDIO_REPLY_EVIDENCE: Readonly<Record<string, unknown>>;
 export declare const ESTUDIO_REPLY_SCHEMA: Readonly<Record<string, unknown>>;
 export declare function anchorQuote<T>(entry: T, text: string | undefined): T | Evidence;
-export declare function estudioShapeProblems(sheet: Record<string, any>, path?: string): string[];
-export declare function estudioEvidence(sheet: Record<string, any>, path?: string, out?: [string, Evidence[]][]): [string, Evidence[]][];
+export declare function estudioShapeProblems(sheet: Partial<Pick<EstudioSheet, "vs" | "flujo" | "mnemonics">>, path?: string): string[];
+export declare function estudioEvidence(sheet: unknown, path?: string, out?: [string, Evidence[]][]): [string, Evidence[]][];
 export declare function estudioProblems(value: unknown, path?: string): string[];
 export declare function isEstudioSheet(value: unknown): value is EstudioSheet;
 

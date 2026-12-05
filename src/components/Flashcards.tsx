@@ -216,9 +216,9 @@ export default function Flashcards({ id, note, content, panel, close }: {
     setSession(next);
   }
 
-  async function rate(grade: SrsGrade) {
+  async function rate(grade: SrsGrade, when: number) {
     if (!card || !session?.revealed) return;
-    const durationMs = Math.max(1000, Math.round(performance.now() - shown.current));
+    const durationMs = Math.max(1000, Math.round(when - shown.current));
     const next = await rateFlashcard(id, session, grade, {
       glass: window.desktop?.glass ? glassCall : undefined,
       readingStore: store,
@@ -241,7 +241,8 @@ export default function Flashcards({ id, note, content, panel, close }: {
         && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
-        void run(() => rate(grades[Number(event.key) - 1]));
+        const when = event.timeStamp;
+        void run(() => rate(grades[Number(event.key) - 1], when));
       }
     }}>
     <header><h2>{title}</h2><button type="button" disabled={busy} aria-label={t("关闭{{title}}", { title })} onClick={close}><X size={16} /></button></header>
@@ -259,7 +260,10 @@ export default function Flashcards({ id, note, content, panel, close }: {
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
             {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy} aria-keyshortcuts={String(index + 1)}
-              onClick={() => void run(() => rate(grade))}>{index + 1} · {labels[grade]}</button>)}
+              onClick={event => {
+                const when = event.timeStamp;
+                void run(() => rate(grade, when));
+              }}>{index + 1} · {labels[grade]}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
         </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
         <div className="dialog-actions">

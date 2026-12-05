@@ -118,7 +118,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
       }
     }
     void refresh();
-    const stopStorage = window.desktop?.onGlassStorage?.((status: { index?: { studyRevision?: number } } | null) => {
+    const stopStorage = window.desktop?.onGlassStorage?.(status => {
       const next = status?.index?.studyRevision;
       if (next !== undefined && next !== revision) { revision = next; refreshInventory(); }
     });

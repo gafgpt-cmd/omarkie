@@ -1,6 +1,6 @@
 import { cardDefaults, cardKinds, cardTitle, parseCardLink, promptSides, type CardChoice, type CardKind } from "../../shared/glass-cards.mjs";
 import { isLevelId, type LevelId } from "../../shared/fold-format.mjs";
-import { calcLimits, normalizeCalcInputs, normalizePrecision, type CalcInput } from "../../shared/calc-model.mjs";
+import { calcLimits, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
 import { normalizeFlow, type FlowNode } from "../../shared/flow-model.mjs";
 import { anchorFrom } from "./glass-state";
 import type { GlassAnchor } from "./anchor-map";

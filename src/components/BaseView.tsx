@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Dialog } from "./Dialog";
 import { loadBase, renderBase, type BaseState } from "../editor/bases";
 import { onEmbedsChanged } from "../editor/embeds";
@@ -17,7 +17,7 @@ export function BaseView({ relative, close, open }: { relative: string; close():
     void loadBase(relative, view).then(next => { if (id === request.current) setState(next); });
   }, [relative, view, revision]);
   const actions = useRef({ close, open });
-  actions.current = { close, open };
+  useLayoutEffect(() => { actions.current = { close, open }; }, [close, open]);
   useEffect(() => { if (state && surface.current) renderBase(surface.current, state, path => { actions.current.close(); actions.current.open(path); }); }, [state]);
   const current = state?.result?.view ?? undefined, views = state?.views ?? [];
   const tabs = useRef<HTMLDivElement>(null);

@@ -48,7 +48,9 @@ async function waitForFile(file, predicate, timeout = 6000) {
     try {
       const text = await readFile(file, "utf-8");
       if (predicate(text)) return text;
-    } catch {}
+    } catch {
+      // The file may not exist yet; keep polling until the deadline.
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   throw new Error(`File did not reach expected state: ${file}`);

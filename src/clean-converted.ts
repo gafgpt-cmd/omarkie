@@ -87,7 +87,7 @@ function cleanBody(source: string) {
     const row = active[i];
     if (row.locked || blank(i)) continue;
     const text = row.text.trim(), next = active[i + 1];
-    if (next && !next.locked && plain.test(text) && !/[`\\<>{}\[\]|*_]/.test(text) && /^\p{Ll}{2}/u.test(next.text)) {
+    if (next && !next.locked && plain.test(text) && !/[`\\<>{}[\]|*_]/.test(text) && /^\p{Ll}{2}/u.test(next.text)) {
       const match = /(\p{L}{3,})[-\u00ad]$/u.exec(row.text);
       if (match) {
         next.text = row.text.slice(0, -1) + next.text;

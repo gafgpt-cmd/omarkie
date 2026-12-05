@@ -62,11 +62,16 @@ export default function VersionCompare({ record, mode, copies, close, resolve, n
   const [other, setOther] = useState<Other | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [request, setRequest] = useState({ mode, id: record.id, token });
+  if (request.mode !== mode || request.id !== record.id || request.token !== token) {
+    setRequest({ mode, id: record.id, token });
+    setOther(null);
+    setError("");
+  }
   const selected = copies.find(item => item.token === token);
   const dirty = record.content !== record.savedContent;
   useEffect(() => {
     let live = true;
-    setOther(null); setError("");
     const load = mode === "disk" ? host.check(record.id).then(change => {
       if (!change?.diskHash || change.content === undefined) throw new Error(t("The disk version is no longer different. Nothing to compare."));
       return { content: change.content, diskHash: change.diskHash };

@@ -34,7 +34,7 @@ for (const [markup, target] of cases) {
     assert.equal(index.resolve(from, target, false).candidates[0].relative, target);
     assert.equal(index.backlinks(report).length, 1);
     const plan = bundlePlan(inventory), destination = await exportBundle(store, plan, output), copied = await readFile(path.join(destination, "notes/start.md"), "utf8");
-    const article = document.createElement("article"); article.innerHTML = renderMarkdown(copied, "copy");
+    const article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(copied, "copy")));
     assert.equal(article.querySelector("a").getAttribute("href"), "../notes/report%28v2%29.md");
     const imageURL = decodeURIComponent(new URL(article.querySelector("img").getAttribute("src")).pathname.split("/").slice(2).join("/"));
     assert.equal(decodeURIComponent(imageURL), "../assets/" + target);
@@ -67,11 +67,11 @@ for (const quote of ['"', "'"]) for (const srcFirst of [false, true]) {
       const [image] = imageReferences(source);
       assert.equal(image.source, markup); assert.equal(image.url, "figure.png"); assert.equal(image.alt, "A > B");
       assert.equal(source.slice(image.from, image.to), markup); assert.deepEqual(localImageSources(source), ["figure.png"]);
-      const article = document.createElement("article"); article.innerHTML = renderMarkdown(source, "fixture");
+      const article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(source, "fixture")));
       assert.equal(article.querySelectorAll("img").length, 1); assert.equal(article.querySelector("img").getAttribute("alt"), "A > B");
       const value = { notes: [{ relative: "start.md", content: source }], assets: [{ relative: "figure.png" }], truncated: false };
       assert.deepEqual(referenceIndex(value).broken, []); assert.deepEqual(referenceIndex(value).unused, []);
-      const copy = bundlePlan(value).notes[0].content; article.innerHTML = renderMarkdown(copy, "copy");
+      const copy = bundlePlan(value).notes[0].content; article.replaceChildren(JSDOM.fragment(renderMarkdown(copy, "copy")));
       assert.equal(article.querySelector("img").getAttribute("alt"), "A > B");
       assert.equal(article.querySelector("img").getAttribute("class"), "keep");
       const doc = new MarkdownDocument(source), range = imageRange(doc.text, doc.text.indexOf("<img"));

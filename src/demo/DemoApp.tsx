@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Bold, Italic, Heading2, List, Table2, Undo2, Redo2, Search, Upload, Download, RotateCcw, ArrowUpRight } from "lucide-react";
 import { MarkdownEditor } from "../editor/MarkdownEditor";
 import type { EditorHandle } from "../editor/MarkdownEditor";
@@ -26,34 +26,13 @@ export default function DemoApp() {
   const editor = useRef<EditorHandle>(null);
   const picker = useRef<HTMLInputElement>(null);
   const current = useRef(record);
-  current.current = record;
+  useLayoutEffect(() => { current.current = record; }, [record]);
   const dirty = record.content !== record.savedContent;
   const onChange = useCallback((content: string) => {
     setRecord(previous => ({ ...previous, content }));
     setNotice("");
   }, []);
   const onCursor = useCallback(() => {}, []);
-
-  useEffect(() => {
-    const leave = (event: BeforeUnloadEvent) => {
-      if (current.current.content !== current.current.savedContent) {
-        event.preventDefault();
-        event.returnValue = "";
-      }
-    };
-    const shortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        downloadCurrent();
-      }
-    };
-    window.addEventListener("beforeunload", leave);
-    window.addEventListener("keydown", shortcut);
-    return () => {
-      window.removeEventListener("beforeunload", leave);
-      window.removeEventListener("keydown", shortcut);
-    };
-  }, []);
 
   function ready() {
     if (editor.current?.composing()) {
@@ -97,6 +76,27 @@ export default function DemoApp() {
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
     setNotice("Download started. Check your Downloads folder for the Markdown file.");
   }
+  const downloadShortcut = useEffectEvent(downloadCurrent);
+  useEffect(() => {
+    const leave = (event: BeforeUnloadEvent) => {
+      if (current.current.content !== current.current.savedContent) {
+        event.preventDefault();
+        event.returnValue = "";
+      }
+    };
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        downloadShortcut();
+      }
+    };
+    window.addEventListener("beforeunload", leave);
+    window.addEventListener("keydown", shortcut);
+    return () => {
+      window.removeEventListener("beforeunload", leave);
+      window.removeEventListener("keydown", shortcut);
+    };
+  }, []);
   function command(action: string) {
     if (!ready()) return;
     if (action === "bold") editor.current?.wrap("**", "**");

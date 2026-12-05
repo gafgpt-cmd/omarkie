@@ -10,8 +10,7 @@ const reachable = (control: HTMLElement) => control.tabIndex >= 0 && !control.cl
 export function useDialogFocus(root: RefObject<HTMLElement | null>, open: boolean, close: () => void,
   { modal = false, fallback }: { modal?: boolean; fallback?(): HTMLElement | null | undefined } = {}) {
   const closing = useRef(close), back = useRef(fallback);
-  closing.current = close;
-  back.current = fallback;
+  useLayoutEffect(() => { closing.current = close; back.current = fallback; }, [close, fallback]);
   useLayoutEffect(() => {
     const element = root.current;
     if (!open || !element) return;

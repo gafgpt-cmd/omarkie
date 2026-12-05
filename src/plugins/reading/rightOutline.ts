@@ -1,7 +1,8 @@
 // Adapted from obgnail/typora_plugin right_outline tree/folding (MIT); see READING-NOTICE.
 import { t } from "../../i18n.ts";
 import { button, listen, type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   panel?: HTMLElement;
   call() { if (this.panel) { this.panel.hidden = !this.panel.hidden; this.panel.parentElement?.classList.toggle("reading-has-outline", !this.panel.hidden); } }
   process() {

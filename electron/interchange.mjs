@@ -12,7 +12,7 @@ export async function pandocPath() {
     ...(process.platform === "win32" ? [process.env.ProgramFiles, process.env.LOCALAPPDATA].filter(Boolean).map(root => path.join(root, "Pandoc", executable)) : ["/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc"]),
     ...(process.env.PATH || "").split(path.delimiter).filter(Boolean).map(root => path.join(root, executable)),
   ].filter(Boolean);
-  for (const file of candidates) try { await access(file); return file; } catch {}
+  for (const file of candidates) try { await access(file); return file; } catch { /* Missing candidate; try the next one. */ }
   return "";
 }
 const exportFormats = new Set(["docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs", "pdf"]);
@@ -67,7 +67,7 @@ export async function convertExport(directory, format, source, html, destination
       }
       const inputs = project ? [...source] : [source];
       if (options.letterhead) {
-        const escape = value => value.replace(/[\\`*_{}\[\]<>()#!|]/g, "\\$&");
+        const escape = value => value.replace(/[\\`*_{}[\]<>()#!|]/g, "\\$&");
         const header = `**${escape(options.letterhead.name)}**\n\n${escape(options.letterhead.detail)}\n\n---\n\n`;
         if (project) inputs.unshift(header);
         else inputs[0] = header + inputs[0];
@@ -91,7 +91,7 @@ export async function libreOfficePath() {
   const names = process.platform === "win32" ? ["soffice.com", "soffice.exe"] : ["soffice", "libreoffice"];
   const roots = process.platform === "win32" ? [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean).map(root => path.join(root,"LibreOffice","program")) : ["/Applications/LibreOffice.app/Contents/MacOS", "/usr/bin", "/opt/homebrew/bin"];
   const candidates = [process.env.OMARKIE_LIBREOFFICE, ...roots.flatMap(root => names.map(name => path.join(root,name))), ...(process.env.PATH || "").split(path.delimiter).filter(Boolean).flatMap(root => names.map(name => path.join(root,name)))].filter(Boolean);
-  for (const file of candidates) try { await access(file); return file; } catch {}
+  for (const file of candidates) try { await access(file); return file; } catch { /* Missing candidate; try the next one. */ }
   return "";
 }
 async function checkMedia(directory) {

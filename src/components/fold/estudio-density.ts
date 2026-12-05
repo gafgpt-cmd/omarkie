@@ -1,4 +1,5 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 
 type Part = { block: number; start: number; end?: number; height: number; spans: boolean };
 
@@ -39,7 +40,7 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
     return () => { live = false; observer.disconnect(); document.fonts.removeEventListener("loadingdone", update); };
   }, [pane]);
 
-  useLayoutEffect(() => {
+  const measure = useEffectEvent(() => {
     const element = pane.current, grid = element?.querySelector<HTMLElement>(".fold-estudio-grid");
     if (!sheet || current || !element || !grid || !size || !element.clientHeight) return;
     const height = element.clientHeight;
@@ -112,6 +113,13 @@ export function useEstudioDensity(pane: RefObject<HTMLDivElement | null>, sheet:
       }
     }
     setPlan({ sheet, size, wide, screens });
+  });
+  useLayoutEffect(() => {
+    const element = pane.current;
+    if (!element || !sheet || current || !size) return;
+    const observer = new ResizeObserver(() => flushSync(() => measure()));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [pane, sheet, wide, size, current]);
 
   return current?.screens;

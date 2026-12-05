@@ -100,7 +100,7 @@ test("two journals diverge offline, merge by reader rules and push through a bar
     const merged = await b.syncNow();
     assert.equal(merged.state, "ok");
     assert.ok(merged.journals.includes(journal), "journal union is reported");
-    const again = await a.syncNow();
+    await a.syncNow();
     const text = await readFile(path.join(vaultA, journal), "utf8");
     assert.ok(text.includes(two), "A pulled the op written on B");
     assert.ok(text.includes('"m3"'), "A pulled B's offline op");

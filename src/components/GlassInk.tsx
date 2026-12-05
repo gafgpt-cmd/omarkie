@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { liveBlocks } from "../glass/anchor-map";
@@ -157,9 +157,11 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const latest = useRef({ strokes, note, tool, color, size, eraser, editor, locked });
   const callbacks = useRef({ onNotice, onStroke, onOcrPick });
   const reload = useRef(false);
-  latest.current = { strokes, note, tool, color, size, eraser, editor, locked };
-  callbacks.current = { onNotice, onStroke, onOcrPick };
-  placedRef.current = placed;
+  useLayoutEffect(() => {
+    latest.current = { strokes, note, tool, color, size, eraser, editor, locked };
+    callbacks.current = { onNotice, onStroke, onOcrPick };
+    placedRef.current = placed;
+  }, [strokes, note, tool, color, size, eraser, editor, locked, onNotice, onStroke, onOcrPick, placed]);
 
   const measure = useCallback(() => {
     const element = svg.current;
@@ -261,7 +263,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     const groups = new Map<string, InkPlacement[]>();
     for (const item of placedRef.current) groups.set(item.stroke.id, [...(groups.get(item.stroke.id) ?? []), item]);
     let best: { stroke: InkStroke; rect: InkPick["rect"]; distance: number } | undefined;
-    for (const [strokeId, items] of groups) {
+    for (const items of groups.values()) {
       let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity, distance = Infinity;
       for (const item of items) {
         for (let index = 0; index < item.points.length; index++) {
@@ -330,11 +332,8 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   }, [send]);
 
 
-  useEffect(() => {
-    if (!api) return;
-    api.current = { remove: removeStroke, restore: restoreStroke, setFields: setStrokeFields, pngOf: rasterStroke };
-    return () => { api.current = null; };
-  }, [api, removeStroke, restoreStroke, setStrokeFields, rasterStroke]);
+  useImperativeHandle(api, () => ({ remove: removeStroke, restore: restoreStroke, setFields: setStrokeFields, pngOf: rasterStroke }),
+    [removeStroke, restoreStroke, setStrokeFields, rasterStroke]);
 
   const flushLive = useCallback(() => {
     const gesture = pending.current, path = live.current;

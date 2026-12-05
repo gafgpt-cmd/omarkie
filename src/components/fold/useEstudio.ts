@@ -33,12 +33,23 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<Verification | null>(null);
   const checking = useRef<string | null>(null);
-  const revision = saved ? state?.sheetRevision : null;
   const supported = !!(note && host.foldGet && host.foldRun);
-  useEffect(() => {
+  const [scope, setScope] = useState({ supported, note, vault });
+  const changed = scope.supported !== supported || scope.note !== note || scope.vault !== vault;
+  const revision = saved && !changed ? state?.sheetRevision : null;
+  if (changed) {
+    setScope({ supported, note, vault });
     setState(null);
     setError(null);
     setBusy(false);
+  }
+  const [verificationScope, setVerificationScope] = useState({ note, vault, savedContent, revision });
+  if (verificationScope.note !== note || verificationScope.vault !== vault
+    || verificationScope.savedContent !== savedContent || verificationScope.revision !== revision) {
+    setVerificationScope({ note, vault, savedContent, revision });
+    setCheck(null);
+  }
+  useEffect(() => {
     if (!supported) return;
     let revision = 0;
     const current = { noteId: null as string | null, load: () => {
@@ -65,7 +76,6 @@ export function useEstudio(note: string, savedContent: string, preferences: Pref
   }, [supported, note, vault, savedContent, preferences]);
 
   useLayoutEffect(() => {
-    setCheck(null);
     return () => {
       const id = checking.current;
       checking.current = null;

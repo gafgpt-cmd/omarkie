@@ -36,7 +36,7 @@ const source = [
 const glyphs = /[“”‘’«»—–…]/g;
 function exported(style) {
   const holder = document.createElement("div");
-  holder.innerHTML = renderMarkdown(source, "fixture", { smartPunctuation: style });
+  holder.append(JSDOM.fragment(renderMarkdown(source, "fixture", { smartPunctuation: style })));
   return holder;
 }
 function reading(style) {

@@ -12,6 +12,7 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useImperativeHandle,
   useRef,
@@ -678,8 +679,9 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         numbered: () => { const doc = model.current; return doc ? numberedBlocks(doc.nodes, (doc.environment.headings as Heading[] | undefined) || []) : []; },
         context: () => activeMode.current ? model.current?.nodeAt(model.current.selection.head)?.kind || "" : "source",
       }),
-      [],
     );
+    const applyMode = useEffectEvent(setMode);
+    const applyOptions = useEffectEvent(applyViewOptions);
     useEffect(() => {
       const original = initial.current;
       model.current = new MarkdownDocument(
@@ -691,7 +693,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         if (cancelled || started) return;
         started = true;
         starting.current = false;
-        setMode(requested.current);
+        applyMode(requested.current);
         if (!overlayOpen() && !root.current?.closest(".document-editor")?.hasAttribute("hidden")) focusEditor();
       };
       // Exact image boxes on the first paint: the host reads natural sizes from the file headers.
@@ -720,7 +722,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     }, []);
     useEffect(() => {
       requested.current = rendered;
-      if (!starting.current) setMode(rendered);
+      if (!starting.current) applyMode(rendered);
     }, [rendered]);
     useLayoutEffect(() => {
       if (
@@ -734,12 +736,12 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       if (activeMode.current) rich.current?.render(false);
       else syncSource();
       historyState();
-    }, [record.content]);
+    }, [record.content, record.lineEnding]);
     useEffect(() => {
       historyState();
     });
     useLayoutEffect(() => {
-      applyViewOptions();
+      applyOptions();
     }, [preferences, remoteImages, typewriter, readOnly]);
     useLayoutEffect(() => {
       if (readyMode && (readyMode === "rich") === visibleMode && (visibleMode ? rich.current : source.current)) callbacks.current.onReady?.(readyMode);

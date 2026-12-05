@@ -16,7 +16,7 @@ try {
   const generate = async (file, width) => {
     const base64 = (await readFile(file)).toString("base64");
     const result = await page.evaluate(({ source, base64, width }) => new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" })), worker = new Worker(url);
+      const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" })), worker = new globalThis.Worker(url);
       worker.onmessage = ({ data }) => { worker.terminate(); URL.revokeObjectURL(url); data.error ? reject(Error("preview failed")) : resolve(data.base64); };
       worker.onerror = reject;
       worker.postMessage({ base64, width });

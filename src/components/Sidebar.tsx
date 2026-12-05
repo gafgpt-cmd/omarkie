@@ -8,7 +8,7 @@ import {
   X,
   ChevronDown, MoreHorizontal, Search, History,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DocumentRecord, FileEntry, FileOperation } from "../types";
 import type { Heading } from "../editor/markdown";
 import { FileTree, sortFiles } from "./FileTree";
@@ -46,6 +46,8 @@ export function Sidebar(props: Props) {
   const [sort, setSort] = useState<FileSort>(() => (localStorage.getItem("omarkie-file-sort") || "natural") as FileSort);
   const [descending, setDescending] = useState(() => localStorage.getItem("omarkie-file-desc") === "true");
   const [foldersFirst, setFoldersFirst] = useState(() => localStorage.getItem("omarkie-folders-first") !== "false");
+  const mountSheets = props.sheets?.mount;
+  const attachSheets = useCallback((element: HTMLDivElement | null) => { mountSheets?.(element); }, [mountSheets]);
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
   useEffect(() => { localStorage.setItem("omarkie-file-sort", sort); localStorage.setItem("omarkie-file-desc", String(descending)); localStorage.setItem("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {
@@ -139,7 +141,7 @@ export function Sidebar(props: Props) {
         )}
       </div>
       <div className="sidebar-body sidebar-menu">
-        {props.sheets?.selected ? <div ref={props.sheets.mount} /> : props.tab !== "outline" ? (
+        {props.sheets?.selected ? <div ref={attachSheets} /> : props.tab !== "outline" ? (
           <>
             <div className="sidebar-section-label">
               <span>

@@ -332,7 +332,7 @@ function tokenInlineHtml(
     return raw.slice(from, to);
   };
   const text = (value: string) => {
-    if (!/[&\\\x00-\x1f]/.test(value) && raw.startsWith(value, cursor)) {
+    if (!/[&\\]|[^\P{Cc}\x7f-\x9f]/u.test(value) && raw.startsWith(value, cursor)) {
       cursor += value.length;
       return escapeHtml(value);
     }
@@ -366,7 +366,7 @@ function tokenInlineHtml(
           : escaped
             ? meta("\\") + escapeHtml(unit.slice(1))
             // Stray control bytes (PDF extraction junk) show as their Control Pictures glyph; the source byte is kept.
-            : /^[\u0000-\u0008\u000b\u000e-\u001f]$/.test(unit)
+            : /^(?![\t\n\f\r])[^\P{Cc}\x7f-\x9f]$/u.test(unit)
               ? object(unit, String.fromCharCode(0x2400 + unit.charCodeAt(0)), "entity", cursor)
               : escapeHtml(unit);
       cursor += unit.length;

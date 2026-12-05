@@ -130,7 +130,7 @@ export const rows = [
       const point = path.join(folder, "mnt-stick");
       const first = await mount(binary, folder, sourceFolder, "enospc", { budget: 1_200, point });
       const environment = environmentFor(folder, point);
-      let pending = 0, journalText = "";
+      let pending, journalText;
       const service = await openService(environment);
       try {
         {

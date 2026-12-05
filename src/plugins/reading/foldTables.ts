@@ -1,7 +1,8 @@
 // Adapted from obgnail/typora_plugin collapse_table (MIT); see READING-NOTICE.
 import { t } from "../../i18n.ts";
 import { blockKey, button, type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   process() {
     const api: ReadingAPI = utils.reading, states = new Map<string, Map<string, boolean>>(), owned = new Map<HTMLElement, () => void>();
     utils.insertStyle("tables", `.reading-table-folded>tbody{display:none!important}.reading-table-fold{display:block;font-size:12px!important}@media print{.reading-table-folded>tbody{display:table-row-group!important}.reading-table-fold{display:none!important}}`);

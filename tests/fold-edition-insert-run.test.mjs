@@ -29,8 +29,7 @@ after(async () => {
 });
 
 function parse(html) {
-  const box = document.createElement("div");
-  box.innerHTML = html;
+  const box = JSDOM.fragment(html);
   const texts = name => [...box.querySelectorAll(name)].map(node => node.textContent);
   return { text: box.textContent.replace(/\s+/g, " ").trim(), ins: texts("ins"), del: texts("del") };
 }

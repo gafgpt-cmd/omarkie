@@ -19,9 +19,8 @@ function fixture(text) {
 }
 // Oracle: the document rendered as HTML. Each visible character carries the set of marks around it.
 function marks(markdown) {
-  const template = document.createElement("template");
-  template.innerHTML = renderMarkdown(markdown);
-  const walker = document.createTreeWalker(template.content, NodeFilter.SHOW_TEXT), characters = [];
+  const fragment = JSDOM.fragment(renderMarkdown(markdown));
+  const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT), characters = [];
   for (let node; (node = walker.nextNode());) {
     const around = [];
     for (let element = node.parentElement; element; element = element.parentElement) if (["STRONG", "EM", "S", "DEL", "MARK"].includes(element.tagName)) around.push(element.tagName);

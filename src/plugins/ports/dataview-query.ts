@@ -175,14 +175,13 @@ class Parser {
     return this.date();
   }
   duration(): Duration {
-    let total = new Duration();
     const part = () => {
       const amount = this.number();
       this.ws();
       const unit = DURATION_UNITS.find(([name]) => this.eat(new RegExp(name, "iy")));
       return unit ? unit[1](amount) : this.fail(t("duration unit"));
     };
-    total = part();
+    let total = part();
     for (;;) {
       const next = this.attempt(() => { this.eat(/\s*,?\s*/y); return part(); });
       if (!next) return total;

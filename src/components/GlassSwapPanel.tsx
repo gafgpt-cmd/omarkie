@@ -1,5 +1,5 @@
 import { RenderedHtml } from "./RenderedHtml";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Check, Mic, RefreshCw, Search, Sparkles, Square, Wand2, X } from "lucide-react";
 import { t } from "../i18n";
 import { useDialogFocus } from "../glass/dialog-focus";
@@ -81,7 +81,12 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   const [compare, setCompare] = useState(50);
   const [preview, setPreview] = useState<ReviewedSwap>();
   const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const [request, setRequest] = useState({ note, vault, id: element.id });
+  if (request.note !== note || request.vault !== vault || request.id !== element.id) {
+    setRequest({ note, vault, id: element.id });
+    setBusy(true); setPreview(undefined); setNotice("");
+  }
   const [recording, setRecording] = useState(false);
   const recorder = useRef<MediaRecorder | undefined>(undefined);
   const chunks = useRef<Blob[]>([]);
@@ -116,36 +121,42 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   // A switch the reader just flipped must be on disk before a search reads it, or the search runs
   // against the old setting: the toggle's write is the barrier every dependent call awaits.
   const settingsWrite = useRef<Promise<unknown>>(Promise.resolve());
-  const loadOptions = useCallback(async (nextKind?: string, nextComplaint = complaint, nextOnline = online) => {
+  function search(nextKind: string | undefined, nextComplaint: string, nextOnline: boolean) {
+    return settingsWrite.current.catch(() => undefined).then(async () => {
+      if (!owner.current) return;
+      try {
+        // The search's "person clicked" half: a one-shot token minted for this window, this note and
+        // this element. An agent calling the bridge cannot produce one.
+        const granted = nextOnline ? await window.desktop?.glassConsent?.({ note, vault, element: element.id }) as { token?: string; value?: { token?: string } } | undefined : undefined;
+        const consent = granted?.value?.token ?? granted?.token;
+        const value = await glassCall({ note, action: "swap-options", element: element.id,
+          ...(nextKind ? { kind: nextKind } : {}), ...(nextComplaint.trim() ? { complaint: nextComplaint } : {}),
+          ...(nextOnline && consent ? { online: true, consent } : {}) }) as Options;
+        setOptions(value); setKind(value.kind); setComplaint(value.complaint ?? nextComplaint);
+        const first = value.candidates.find(candidate => !candidate.current);
+        setSelected(first?.id);
+        if (!nextComplaint.trim() && value.element.quote) setComplaint("");
+        // Proposals an agent left while the panel was opening are part of the same picture.
+        void loadState().catch(() => undefined);
+      } catch (error) { setNotice(message(error)); }
+      finally { setBusy(false); }
+    });
+  }
+
+  function loadOptions(nextKind: string | undefined, nextComplaint: string, nextOnline: boolean) {
     setBusy(true); setPreview(undefined); setNotice("");
-    await settingsWrite.current.catch(() => undefined);
-    if (!owner.current) return;
-    try {
-      // The search's "person clicked" half: a one-shot token minted for this window, this note and
-      // this element. An agent calling the bridge cannot produce one.
-      const granted = nextOnline ? await window.desktop?.glassConsent?.({ note, vault, element: element.id }) as { token?: string; value?: { token?: string } } | undefined : undefined;
-      const consent = granted?.value?.token ?? granted?.token;
-      const value = await glassCall({ note, action: "swap-options", element: element.id,
-        ...(nextKind ? { kind: nextKind } : {}), ...(nextComplaint.trim() ? { complaint: nextComplaint } : {}),
-        ...(nextOnline && consent ? { online: true, consent } : {}) }) as Options;
-      setOptions(value); setKind(value.kind); setComplaint(value.complaint ?? nextComplaint);
-      const first = value.candidates.find(candidate => !candidate.current);
-      setSelected(first?.id);
-      if (!nextComplaint.trim() && value.element.quote) setComplaint("");
-      // Proposals an agent left while the panel was opening are part of the same picture.
-      void loadState().catch(() => undefined);
-    } catch (error) { setNotice(message(error)); }
-    finally { setBusy(false); }
-  }, [complaint, element.id, glassCall, loadState, note, online, vault]);
+    return search(nextKind, nextComplaint, nextOnline);
+  }
+  const firstSearch = useEffectEvent(() => search(undefined, complaint, online));
 
   useEffect(() => {
-    void loadOptions();
+    void firstSearch();
     void loadState().catch(error => setNotice(message(error)));
     // A proposal written just before the panel opened may still be landing in the journal; one
     // follow-up read catches it without polling.
     const settle = window.setTimeout(() => { void loadState().catch(() => undefined); }, 300);
     return () => window.clearTimeout(settle);
-  }, [element.id, note]);
+  }, [element.id, note, loadState]);
 
   // An agent's proposal, dismiss or undo arrives as a journal write; the open panel follows it.
   useEffect(() => {
@@ -201,7 +212,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
           for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
           try {
             const reply = await glassCall({ note, action: "swap-voice", audio: btoa(binary),
-              extension: blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "wav" });
+              extension: blob.type.includes("webm") ? "webm" : blob.type.includes("ogg") ? "ogg" : "wav" }) as { ok?: boolean; hint?: string; text?: string };
             if (!reply?.ok && reply?.hint) { setNotice(reply.hint); return; }
             if (reply?.text) { setComplaint(reply.text); await loadOptions(kind, reply.text, online); }
             else setNotice(t("No words came back from the recording."));
@@ -222,12 +233,12 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
       if (mode === "replace") {
         // Every Replace press reviews the candidate it was pressed for, never an older preview.
         const value = await glassCall({ note, action: "swap-apply", element: target, candidate: chosen, mode: "replace", approved: false,
-          ...(proposal ? { swapId: proposal } : {}) });
+          ...(proposal ? { swapId: proposal } : {}) }) as { swapId: string; expectedHash: string; diff?: DiffRow[]; footnote?: string };
         setPreview({ swapId: value.swapId, hash: value.expectedHash, rows: value.diff ?? [], footnote: value.footnote ?? "", candidate: chosen, element: target });
         return;
       }
       // A proposal's id retires its card; the note write stays the same cover path.
-      const value = await glassCall({ note, action: "swap-apply", element: target, candidate: chosen, mode: "cover", approved: true,
+      await glassCall({ note, action: "swap-apply", element: target, candidate: chosen, mode: "cover", approved: true,
         ...(proposal ? { swapId: proposal } : {}) });
       setNotice(t("Covered on your glass. The note is untouched."));
       await loadState().catch(() => undefined);
@@ -241,7 +252,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
     try {
       // The preview owns the candidate, the hash and the swap id: the write is what was reviewed.
       const value = await glassCall({ note, action: "swap-apply", element: reviewed.element, candidate: reviewed.candidate, mode: "replace", approved: true,
-        expectedHash: reviewed.hash, swapId: reviewed.swapId });
+        expectedHash: reviewed.hash, swapId: reviewed.swapId }) as { stale?: boolean; message?: string };
       if (value?.stale) { setNotice(value.message ?? t("The note changed; preview again.")); setPreview(undefined); return; }
       setPreview(undefined);
       setNotice(t("Replaced in the page."));

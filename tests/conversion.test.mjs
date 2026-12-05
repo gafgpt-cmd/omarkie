@@ -8,7 +8,7 @@ const { conversionMarkdown } = await import('../src/editor/print.ts');
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=';
 test('conversion embeds reference images and sized HTML images while preserving code, math and footnotes', async () => {
   const source = `# 中文\n\n![inline](${png})\n\n<img src="${png}" alt="尺寸" width="120" />\n\n![参考][fig]\n\n[fig]: ${png} "title"\n\n行内 $E=mc^2$ 和脚注[^n]。\n\n[^n]: 脚注内容\n\n\`\`\`text\n![code](missing.png)\n\`\`\`\n`;
-  const root = document.createElement('article'); root.innerHTML = renderMarkdown(source, 'fixture');
+  const root = document.createElement('article'); root.append(JSDOM.fragment(renderMarkdown(source, 'fixture')));
   const converted = await conversionMarkdown(source, root);
   assert.ok(converted.includes(`src="${png}"`) && converted.includes('width="120"'));
   assert.ok(converted.includes(`[fig]: ${png} "title"`));
@@ -32,7 +32,7 @@ test('diagram export recognizes spaced and nested fences without consuming surro
 test('raster conversion keeps diagrams separate from adjacent paragraphs in quotes and list items', async () => {
   const source = '> Before quote\n> ``` mermaid\n> graph TD\n> A --> B\n> ```\n> After quote\n\n- Before list\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After list\n-\n  ```mermaid\n  graph TD\n  A --> B\n  ```\n  After empty item\n';
   const root = document.createElement('article');
-  root.innerHTML = renderMarkdown(source, 'fixture');
+  root.append(JSDOM.fragment(renderMarkdown(source, 'fixture')));
   for (const diagram of root.querySelectorAll('.mermaid-block')) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     Object.defineProperty(svg, 'viewBox', { value: { baseVal: { width: 20, height: 30 } } });
@@ -47,7 +47,7 @@ test('raster conversion keeps diagrams separate from adjacent paragraphs in quot
   globalThis.XMLSerializer = dom.window.XMLSerializer;
   try {
     const output = document.createElement('article');
-    output.innerHTML = renderMarkdown(await conversionMarkdown(source, root), 'fixture');
+    output.append(JSDOM.fragment(renderMarkdown(await conversionMarkdown(source, root), 'fixture')));
     assert.deepEqual([...output.children].map(node => node.tagName), ['BLOCKQUOTE', 'UL']);
     for (const [container, label] of [[output.querySelector('blockquote'), 'quote'], [output.querySelector('li'), 'list']]) {
       assert.deepEqual([...container.children].map(p => p.textContent.trim()), [`Before ${label}`, '', `After ${label}`]);

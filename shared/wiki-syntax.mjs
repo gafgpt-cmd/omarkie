@@ -7,7 +7,7 @@ export function headingText(tokens) {
 export function wikiSyntax(md) {
   md.inline.ruler.before("link", "wiki_link", (state, silent) => {
     if (state.linkLevel || state.src[state.pos - 1] === "!") return false;
-    const match = /^\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/.exec(state.src.slice(state.pos, state.posMax));
+    const match = /^\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/.exec(state.src.slice(state.pos, state.posMax));
     if (!match || !match[1].trim()) return false;
     if (!silent) {
       const token = state.push("wiki_link", "a", 0);

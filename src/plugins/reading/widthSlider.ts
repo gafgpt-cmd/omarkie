@@ -1,7 +1,8 @@
 // Adapted from obgnail/typora_plugin editor_width_slider (MIT); see READING-NOTICE.
 import { t } from "../../i18n.ts";
 import { type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   control?: HTMLElement;
   call() { if (this.control) this.control.hidden = !this.control.hidden; }
   process() {

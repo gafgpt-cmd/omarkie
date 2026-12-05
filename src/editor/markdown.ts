@@ -149,7 +149,7 @@ function imageCandidates(value: string, documentId?: string) {
   }
   return candidates.join(", ");
 }
-const documentURI = /^(?:(?:https?|mailto|tel|sms|cid|xmpp|omarkie-wiki|omarkie-tag):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+const documentURI = /^(?:(?:https?|mailto|tel|sms|cid|xmpp|omarkie-wiki|omarkie-tag):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 // Stable objects: sanitizeDocumentMedia configures one purifier per config.
 const cleanConfig = (remote: boolean): Config => ({ FORBID_TAGS: remote ? [] : ["style"], ADD_TAGS: ["video", "audio", "source", "iframe"], ADD_ATTR: ["controls", "poster", "allowfullscreen", "sandbox"], ALLOWED_URI_REGEXP: documentURI });
 const cleanLocal = cleanConfig(false), cleanRemote = cleanConfig(true);

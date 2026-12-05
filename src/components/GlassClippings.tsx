@@ -1,9 +1,9 @@
 import { t } from "../i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FileText, FoldVertical, Paperclip, PenLine, Save, Trash2, Undo2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { glassAsset } from "../glass/glass-assets";
-import { sheetInkColors, type SheetStroke } from "../../shared/glass-clips.mjs";
+import type { SheetStroke } from "../../shared/glass-clips.mjs";
 import type { ClipPage, Cutout, ExtraPage } from "../glass/clip-model";
 
 interface Place { x: number; y: number; width: number; height: number }
@@ -72,8 +72,10 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
   const [draft, setDraft] = useState(text);
   const committed = useRef(text), latest = useRef(text);
   const write = useRef(onText);
-  write.current = onText;
-  latest.current = draft;
+  useLayoutEffect(() => {
+    write.current = onText;
+    latest.current = draft;
+  }, [onText, draft]);
   const flush = useCallback(() => {
     if (latest.current === committed.current) return;
     committed.current = latest.current;
@@ -102,10 +104,10 @@ function SheetBody({ text, strokes, color, size, ink, note, id, textLabel, onTex
   </>;
 }
 
-export function ClipView({ clip, place, selected, savedNote, note, inkColor, inkSize, onSelect, onFold, onText, onStrokes,
+export function ClipView({ clip, place, selected, savedNote, inkColor, inkSize, onSelect, onFold, onText, onStrokes,
   onSave, onDelete, onJump }: {
   clip: ClipPage; place: Extract<GlassPlacement, { status: "resolved" }>; selected: boolean; savedNote?: string | null;
-  note?: string; inkColor: string; inkSize: number;
+  inkColor: string; inkSize: number;
   onSelect(): void; onFold(folded: boolean): void; onText(text: string): void; onStrokes(strokes: SheetStroke[]): void;
   onSave(): Promise<unknown> | void; onDelete(): void; onJump?(): void;
 }) {
@@ -193,20 +195,21 @@ export function CutoutView({ cutout, place, selected, note, sourceImage, onSelec
   cutout: Cutout; place: Place; selected: boolean; note?: string; sourceImage?: string;
   onSelect(): void; onDelete(): void; onJump(): void;
 }) {
-  const [source, setSource] = useState<string>();
-  const [missing, setMissing] = useState(false);
+  const [loaded, setLoaded] = useState<string | null>();
+  const inlineSource = cutout.sourceKind === "image" ? sourceImage : undefined;
+  const hasAsset = !!note && !!cutout.asset;
+  const source = inlineSource || (hasAsset ? loaded || undefined : undefined);
+  const missing = !inlineSource && (!hasAsset || loaded === null);
   const down = useRef<{ x: number; y: number } | undefined>(undefined);
   useEffect(() => {
+    if (inlineSource || !note || !cutout.asset) return;
     let alive = true;
-    if (cutout.sourceKind === "image" && sourceImage) { setSource(sourceImage); setMissing(false); return; }
-    if (!note || !cutout.asset) { setSource(undefined); setMissing(true); return; }
     void glassAsset(note, cutout.id, cutout.display ? "display" : "original").then(url => {
       if (!alive) return;
-      setSource(url ?? undefined);
-      setMissing(!url);
+      setLoaded(url ?? null);
     });
     return () => { alive = false; };
-  }, [note, cutout.id, cutout.display, cutout.asset, cutout.sourceKind, sourceImage]);
+  }, [note, cutout.id, cutout.display, cutout.asset, inlineSource]);
   const crop = cutout.sourceKind === "image" && source
     ? { position: "absolute" as const, width: `${10_000 / Math.max(0.1, cutout.region.w)}%`,
         height: `${10_000 / Math.max(0.1, cutout.region.h)}%`,

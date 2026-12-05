@@ -34,6 +34,14 @@ export type CanvasRequest = { action: "list" } | { action: "read"; file: string 
   | { action: "save"; file: string; text: string; base: string | null } | { action: "create"; folder?: string; name?: string };
 export interface CanvasBoard { file: string; name: string; text: string; hash: string }
 export interface CanvasNote { file: string; text?: string; hash?: string; missing?: boolean }
+/** Reply of each canvas action (electron/canvas-store.mjs). */
+export interface CanvasReplies {
+  list: { files: { file: string; name: string; modified: number }[]; truncated: boolean };
+  read: CanvasBoard;
+  create: CanvasBoard;
+  note: CanvasNote;
+  save: Omit<CanvasBoard, "text">;
+}
 export interface RecentEntry { path: string; name: string; folder: boolean; pinned: boolean }
 export interface FileOperation { action: "new-file" | "new-folder" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }
 export interface PathChange { fromPath?: string; toPath?: string; removedPath?: string; newPath?: string }
@@ -228,22 +236,52 @@ export interface Host {
   confirmClose(name: string): Promise<"save" | "discard" | "cancel">;
   setDirty(dirty: boolean): Promise<unknown>;
   closeWindow(): Promise<unknown>;
-  glass?(request: Record<string, unknown>): Promise<any>;
-  canvas?(request: CanvasRequest): Promise<any>;
+  /** Glass replies vary by action; the caller names the one it expects. */
+  glass?<Reply = unknown>(request: Record<string, unknown>): Promise<Reply>;
+  canvas?<Request extends CanvasRequest>(request: Request): Promise<CanvasReplies[Request["action"]]>;
   ocrAvailable?(): Promise<{ ok?: boolean; value?: { available: boolean } } | { available: boolean } | null>;
   glassOcr?(request: { png: string }): Promise<{ ok?: boolean; value?: { text: string }; error?: string } | null>;
   exportGlass?(request: { note: string; mode: string; stop?: LevelId; target?: string; order?: string[] }): Promise<{ out: string; files: string[]; note: string } | null>;
   importGlass?(): Promise<{ note: string; file: string } | null>;
   sharedGlass?(note: string): Promise<{ note: string; magnets: { id: string; fields: Record<string, unknown>; kind?: string | null }[]; readOnly: boolean }>;
   sharedGlassState?(request: { action: "read" | "write"; shared?: boolean }): Promise<{ shared: boolean }>;
-  sync?(request?: Record<string, unknown>): Promise<any>;
-  onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null } | null) => void): () => void;
+  sync?<Reply = unknown>(request?: Record<string, unknown>): Promise<Reply>;
+  onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
   onCommand(callback: (command: Command) => void): () => void;
   payloadRequest?(request: PayloadRequest): Promise<string>;
   payloadKey?(baseUrl: string, value: string): Promise<void>;
 }
+/** Main-process reply to one preload IPC call (electron/main.mjs). */
+export type DesktopReply<Value = unknown> =
+  | { ok: true; value: Value; error?: undefined; code?: undefined; route?: undefined }
+  | { ok: false; value?: undefined; error: string; code?: string; route?: unknown; conflicts?: unknown[] };
+/** One preload IPC call; the caller names the reply it expects. */
+export type DesktopCall = <Reply = DesktopReply>(...args: unknown[]) => Promise<Reply>;
+type DesktopListener<Event> = (callback: (event: Event) => void) => () => void;
+type HostListener = "onTutor" | "onFoldProgress" | "onFileOperation" | "onCommand" | "onGlassStorage";
+/** Renderer view of `window.desktop` (electron/preload.cjs): Host calls wrapped in their IPC reply, plus bridge-only members. */
+export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>]: DesktopCall } & Pick<Host, HostListener> & {
+  glassState: DesktopCall;
+  glassConsent: DesktopCall;
+  captureRegion: DesktopCall;
+  anki: DesktopCall;
+  voice: DesktopCall;
+  viewState: DesktopCall;
+  editRole: DesktopCall;
+  historyState?: DesktopCall;
+  readResource: DesktopCall;
+  setLanguage: DesktopCall;
+  ready: DesktopCall;
+  onGlass: DesktopListener<{ visible?: boolean }>;
+  onGlassChanged: DesktopListener<{ note?: string; action?: string; markdownChanged?: boolean }>;
+  language(): { language: string; choice: string };
+  loadPreferences(): string | null;
+  savePreferences(value: string): void;
+  loadPluginPreferences(): string | null;
+  savePluginPreferences(value: string): void;
+};
 declare global {
   interface Window {
-    desktop?: Record<string, (...args: any[]) => any>;
+    desktop?: DesktopBridge;
   }
 }

@@ -32,8 +32,13 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   makeCard(reply?: TutorReply): void; openSource(source: TutorSource): Promise<boolean>;
 }) {
   const panel = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null), active = useRef(false), pending = useRef(false);
-  const [question, setQuestion] = useState(""), [payloadBusy, setBusy] = useState(false);
-  const [mode, setMode] = useState<TutorVerb>("answer"), [context, setContext] = useState<TutorDraft>();
+  const [question, setQuestion] = useState(draft?.text ?? ""), [payloadBusy, setBusy] = useState(false);
+  const [mode, setMode] = useState<TutorVerb>(draft?.verb ?? "answer"), [context, setContext] = useState(draft);
+  const [previousDraft, setPreviousDraft] = useState(draft);
+  if (draft !== previousDraft) {
+    setPreviousDraft(draft);
+    if (draft) { setMode(draft.verb); setContext(draft); setQuestion(draft.text ?? ""); }
+  }
   const [payloadReply, setReply] = useState<TutorReply>(), [pinned, setPinned] = useState(new Set<string>());
   const [error, setError] = useState("");
   const connection = payloadConnection(preferences);
@@ -49,9 +54,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
     return () => { active.current = false; };
   }, []);
   useEffect(() => {
-    if (!draft) return;
-    setMode(draft.verb); setContext(draft); setQuestion(draft.text ?? "");
-    if (document.activeElement === panel.current) input.current?.focus();
+    if (draft && document.activeElement === panel.current) input.current?.focus();
   }, [draft]);
 
   function choose(verb: TutorVerb) { setContext(undefined); setMode(verb); setQuestion(""); setError(""); }

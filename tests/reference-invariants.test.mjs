@@ -28,7 +28,7 @@ test("copied media keeps element types, HTML attributes and resource bytes", asy
   assert.deepEqual(index.broken, []); assert.deepEqual(index.unused, []);
   const plan = bundlePlan(inventory), destination = await exportBundle(store, plan, output);
   assert.deepEqual(plan.assets.map(asset => asset.source).sort(), files.sort());
-  const copy = await readFile(path.join(destination, "notes/start.md"), "utf8"), article = document.createElement("article"); article.innerHTML = renderMarkdown(copy, "bundle");
+  const copy = await readFile(path.join(destination, "notes/start.md"), "utf8"), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(copy, "bundle")));
   assert.equal(article.querySelectorAll("video").length, 2);
   assert.equal(article.querySelectorAll("audio").length, 2);
   assert.equal(article.querySelectorAll("source").length, 1);
@@ -66,7 +66,7 @@ test("literal wiki percent names, URI escapes and HTML entities keep distinct de
   assert.equal(index.resolve(from, "../outside", true).state, "escape");
   assert.equal(index.resolve(from, "%2e%2e/outside", false).state, "escape");
   assert.equal(index.resolve(from, "file:///outside.md", true).state, "escape");
-  const plan = bundlePlan(value), article = document.createElement("article"); article.innerHTML = renderMarkdown(plan.notes[0].content, "copy");
+  const plan = bundlePlan(value), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(plan.notes[0].content, "copy")));
   assert.deepEqual([...article.querySelectorAll("a")].map(link => link.getAttribute("href")), ["../notes/100%25%20sure.md", "../notes/name%2520literal.md", "../notes/name%20literal.md"]);
   assert.equal(decodeURIComponent(new URL(article.querySelector("img").getAttribute("src")).pathname.split("/").at(-1)), "../assets/a%26b.png");
   assert.equal(value.notes[0].content, source);
@@ -81,7 +81,7 @@ test("wiki heading display, outline, rich rendering, index and copied anchors ag
   assert.deepEqual(index.notes[1].headings.map(({ title, id }) => ({ text: title, id })), expected);
   assert.equal(index.resolve(index.notes[0], "headings#Overview", true).line, 1);
   assert.equal(index.resolve(index.notes[0], "headings#overview-1", true).line, 3);
-  const article = document.createElement("article"); article.innerHTML = renderMarkdown(source, "headings");
+  const article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(source, "headings")));
   assert.deepEqual([...article.querySelectorAll("h1,h2")].map(heading => ({ text: heading.textContent, id: heading.id })), expected);
   const model = new MarkdownDocument(source), leaves = new Map(), rich = document.createElement("article");
   for (const node of model.nodes) rich.append(renderNode(node, "headings", leaves, model.environment));
@@ -113,7 +113,7 @@ test("HTML resources accept standard quoting and entities without matching data-
   const unsafe = referenceIndex(snapshot('<video src="..&#47;outside.mp4"></video>\n<img src="bad%ZZ.png">'));
   assert.deepEqual(unsafe.edges.map(edge => edge.state), ["escape", "invalid"]);
   const article = document.createElement("article");
-  article.innerHTML = renderMarkdown('Inline <video src="clip.mp4" onerror="alert(1)"></video> <audio src="https://external.test/sound.mp3"></audio>', "fixture");
+  article.append(JSDOM.fragment(renderMarkdown('Inline <video src="clip.mp4" onerror="alert(1)"></video> <audio src="https://external.test/sound.mp3"></audio>', "fixture")));
   assert.equal(article.querySelector("video").hasAttribute("onerror"), false);
   assert.equal(article.querySelectorAll("audio").length, 0);
   assert.deepEqual(references("").references, []);
@@ -127,7 +127,7 @@ test("literal wiki image names agree across sizing, rendering, host reads and ex
   await writeFile(file, source);
   for (const name of ["100% sure.png", "name%20literal.png", "a&b.png"]) await writeFile(path.join(root, name), "synthetic image: " + name);
   const store = new DocumentStore(path.join(root, "profile")), record = await store.open(file);
-  const article = document.createElement("article"); article.innerHTML = renderMarkdown(source, record.id);
+  const article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(source, record.id)));
   const images = imageReferences(source);
   assert.deepEqual(images.map(image => image.url), ["100%25 sure.png", "name%2520literal.png", "a&b.png"]);
   assert.deepEqual(localImageSources(source), images.map(image => image.url));
@@ -207,7 +207,7 @@ test("linked images keep both destinations across inline and reference-style cop
     assert.deepEqual(index.broken, []); assert.deepEqual(index.unused, []);
     assert.equal(index.backlinks(index.notes[1]).length, 1);
     for (const ref of index.notes[0].references) assert.equal(source.slice(ref.from, ref.to), ref.source);
-    const plan = bundlePlan(value), article = document.createElement("article"); article.innerHTML = renderMarkdown(plan.notes[0].content, "copy");
+    const plan = bundlePlan(value), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(plan.notes[0].content, "copy")));
     assert.equal(article.querySelectorAll("a").length, 1);
     assert.equal(article.querySelector("a").getAttribute("href"), "../notes/_index.md");
     assert.equal(article.querySelectorAll("a img").length, 1);
@@ -225,7 +225,7 @@ test("footnote bodies retain links and images in inventories and copied output",
   assert.deepEqual(index.edges.map(edge => edge.candidates[0]?.relative), ["index.md", "foot.png"]);
   assert.deepEqual(index.edges.map(edge => edge.ref.line), [3, 4]);
   assert.deepEqual(index.broken, []); assert.deepEqual(index.unused.map(asset => asset.relative), ["unused.png"]);
-  const plan = bundlePlan(value), article = document.createElement("article"); article.innerHTML = renderMarkdown(plan.notes[0].content, "copy");
+    const plan = bundlePlan(value), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(plan.notes[0].content, "copy")));
   assert.equal(article.querySelector('aside a[href="../notes/_index.md"]').textContent, "Home");
   assert.equal(article.querySelector("aside img").getAttribute("alt"), "foot");
   assert.deepEqual(plan.assets.map(asset => asset.source), ["foot.png"]);
@@ -235,7 +235,7 @@ test("footnote bodies retain links and images in inventories and copied output",
 test("copied Markdown labels keep escapes, empty text, titles and heading anchors", () => {
   const source = '# [\\_A\\_](Project.md "Title")\n\n# [\\_B\\_][project]\n\n[](<Project.md>)\n\n[][project]\n\n![](photo.png){width=120}\n\n![\\_C\\_][picture]\n\n[Self](#_a_) [Other](#_b_)\n\n[project]: Project.md\n[picture]: photo.png\n';
   const value = snapshot(source, ["photo.png"], [note("Project.md", "# Project\n")]);
-  const plan = bundlePlan(value), article = document.createElement("article"); article.innerHTML = renderMarkdown(plan.notes[0].content, "copy");
+    const plan = bundlePlan(value), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(plan.notes[0].content, "copy")));
   assert.deepEqual(extractHeadings(plan.notes[0].content).map(({ text, id }) => ({ text, id })), [{ text: "_A_", id: "_a_" }, { text: "_B_", id: "_b_" }]);
   const links = [...article.querySelectorAll('a[href="../notes/Project.md"]')];
   assert.deepEqual(links.map(link => link.textContent), ["_A_", "_B_", "", ""]);
@@ -256,7 +256,7 @@ test("dotted wiki basenames resolve locally and from root without shadowing exac
     assert.equal(index.resolve(from, "Project.v2#Heading").fragment, "heading");
     assert.equal(index.resolve(from, "Project.v2", false).state, "missing");
     assert.equal(index.edges.at(-1).candidates[0].relative, "folder/plot.v2.png");
-    const plan = bundlePlan(value), article = document.createElement("article"); article.innerHTML = renderMarkdown(plan.notes[0].content, "copy");
+    const plan = bundlePlan(value), article = document.createElement("article"); article.append(JSDOM.fragment(renderMarkdown(plan.notes[0].content, "copy")));
     assert.deepEqual([...article.querySelectorAll("a")].map(link => link.getAttribute("href")), ["../../notes/folder/Project.v2.md#heading", ...Array(3).fill("../../notes/folder/Project.v2.md")]);
     assert.deepEqual(plan.assets.map(asset => asset.source), ["folder/plot.v2.png"]);
   }

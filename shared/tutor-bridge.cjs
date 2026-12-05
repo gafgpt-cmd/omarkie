@@ -5,8 +5,8 @@ module.exports = function tutorBridge(makeId, notify, anchorFor, expiredAt) {
   let listener;
   const fail = error => ({ error });
   const body = (value, max) => typeof value === "string" && value.length <= max && value.trim();
-  const docPath = value => body(value, 4096) && !/[:\\\x00-\x1f]/.test(value) && value.split("/").every(part => part && !part.startsWith("."));
-  const agent = value => body(value, 60) && !/[\x00-\x1f\x7f]/.test(value);
+  const docPath = value => body(value, 4096) && !/[:\\]|[^\P{Cc}\x7f-\x9f]/u.test(value) && value.split("/").every(part => part && !part.startsWith("."));
+  const agent = value => body(value, 60) && !/[^\P{Cc}\x80-\x9f]/u.test(value);
   const view = ({ window: _, expires: __, target: ___, reply: ____, ...ask }) => ask;
   const summary = ({ id, verb, doc, block, status }) => ({ id, verb, doc, block, status });
   // A bubble adds its own neighbours; the curtain sends none. Both keep the ask small.

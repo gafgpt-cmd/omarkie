@@ -20,12 +20,13 @@ export function GlassExport({ note, close, pdf }: {
   const [target, setTarget] = useState<"github" | "obsidian">("github");
   const [magnets, setMagnets] = useState<Magnet[]>([]), [order, setOrder] = useState<string[]>([]);
   const [included, setIncluded] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false), [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false), [feedback, setMessage] = useState("");
   const [drag, setDrag] = useState<number | null>(null);
+  const message = !note || !host.glass ? t("先保存文档，玻璃才能导出。") : feedback;
   useEffect(() => {
-    if (!note || !host.glass) { setMessage(t("先保存文档，玻璃才能导出。")); return; }
+    if (!note || !host.glass) return;
     let live = true;
-    void host.glass({ action: "list", note }).then(value => {
+    void host.glass<{ magnets?: (Magnet & { deleted?: boolean })[] }>({ action: "list", note }).then(value => {
       if (!live) return;
       const list = (Array.isArray(value?.magnets) ? value.magnets : []).filter((magnet: Magnet & { deleted?: boolean }) => !magnet.deleted) as Magnet[];
       const ordered = readingOrder(list);

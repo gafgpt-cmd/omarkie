@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { host } from "./host";
 import { newNote } from "../shared/new-note.mjs";
@@ -8,7 +8,8 @@ import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChan
 const separator = (path: string) => path.startsWith("/") ? "/" : "\\";
 const inside = (base: string, path: string) => path === base || path.startsWith(base + separator(base));
 export function useDocuments(canPrepare: () => boolean = () => true) {
-  const prepareEditor = useRef(canPrepare); prepareEditor.current = canPrepare;
+  const prepareEditor = useRef(canPrepare);
+  useLayoutEffect(() => { prepareEditor.current = canPrepare; }, [canPrepare]);
   const [documents, setDocuments] = useState<DocumentRecord[]>([]),
     [activeId, setActiveId] = useState("");
   const [files, setFiles] = useState<FileEntry[]>([]),
@@ -23,7 +24,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const [fileOperationBusy, setFileOperationBusy] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const current = useRef({ documents, activeId, folder });
-  current.current = { documents, activeId, folder };
+  useLayoutEffect(() => { current.current = { documents, activeId, folder }; }, [documents, activeId, folder]);
   const inFlight = useRef(new Map<string, Promise<unknown>>());
   const closing = useRef(false);
   const closed = useRef<{ id: string; name: string }[]>([]);
@@ -145,6 +146,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     inFlight.current.set(id, promise);
     await promise;
   }
+  const autosaveRecord = useEffectEvent((id: string) => save(false, id, false, true));
+  const refreshFiles = useEffectEvent(refresh);
   useEffect(() => {
     if (!ready || !autosave || !host.native) return;
     const timer = setTimeout(() => {
@@ -155,7 +158,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           record.content !== record.savedContent &&
           !record.conflict
         )
-          void save(false, record.id, false, true);
+          void autosaveRecord(record.id);
     }, 1200);
     return () => clearTimeout(timer);
   }, [documents, autosave, ready]);
@@ -180,7 +183,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
           if (change.moved && change.path && change.name) {
             update(record.id, { path: change.path, name: change.name, conflict: false, missing: false });
             setMessage(t("“{{name}}” was renamed or moved on disk. Omarkie followed it.", { name: change.name }));
-            void refresh();
+            void refreshFiles();
             continue;
           }
           if (latest.content !== latest.savedContent || change.error) {
@@ -311,8 +314,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       notify(error);
     }
   }
-  const fileOperationHandler = useRef<(phase: string, change: PathChange) => Promise<boolean>>(async () => false);
-  fileOperationHandler.current = async (phase, change) => {
+  const fileOperationHandler = useEffectEvent(async (phase: string, change: PathChange): Promise<boolean> => {
     if (phase === "release") { closing.current = false; setFileOperationBusy(false); return true; }
     if (phase === "prepare") {
       if (closing.current || !prepareEditor.current()) return false;
@@ -349,11 +351,11 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       await host.persist(current.current); await refresh(); setRecent(await host.recent()); return true;
     }
     return false;
-  };
-  useEffect(() => host.onFileOperation((phase, change) => fileOperationHandler.current(phase, change)), []);
+  });
+  useEffect(() => host.onFileOperation((phase, change) => fileOperationHandler(phase, change)), []);
   useEffect(() => {
     if (!ready || !host.native) return;
-    const timer = setInterval(() => { if (!closing.current && document.visibilityState === "visible") void refresh(); }, 4000);
+    const timer = setInterval(() => { if (!closing.current && document.visibilityState === "visible") void refreshFiles(); }, 4000);
     return () => clearInterval(timer);
   }, [ready]);
   async function fileOperation(operation: FileOperation) {

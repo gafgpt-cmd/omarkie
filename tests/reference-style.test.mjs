@@ -13,7 +13,7 @@ const dom = new JSDOM("<!doctype html><body></body>");
 for (const name of ["window", "document", "DOMParser", "HTMLElement", "Node"]) globalThis[name] = dom.window[name];
 const { renderMarkdown } = await import("../src/editor/markdown.ts");
 const note = (relative, content) => ({ relative, content, token: relative });
-function article(content, stock = false) { const element = document.createElement("article"); element.innerHTML = stock ? createMarkdown().render(content) : renderMarkdown(content, "fixture"); return element; }
+function article(content, stock = false) { const element = document.createElement("article"); element.append(JSDOM.fragment(stock ? createMarkdown().render(content) : renderMarkdown(content, "fixture"))); return element; }
 
 test("portable names normalize extensions before reserving names and detecting collisions", () => {
   for (const extension of ["markdown", "mdown"]) for (const base of ["index", "log"]) for (const parent of ["", "Folder/"]) for (const upper of [false, true]) {

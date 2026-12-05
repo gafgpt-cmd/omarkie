@@ -217,7 +217,7 @@ export const rows = [
             assert.equal(added.saved, true, `${name} was saved`);
             const file = added.journal.split("/").at(-1);
             assert.ok(Buffer.byteLength(file) <= 120, `journal name ${file.length} bytes`);
-            assert.doesNotMatch(file, /[<>:"/\\|?*\u0000-\u001f]/);
+            assert.doesNotMatch(file, /[<>:"/\\|?*]|[^\P{Cc}\x7f-\x9f]/u);
             assert.ok((await lstat(path.join(folder, ".omarkie", added.journal))).isFile());
           }
           await assert.rejects(service.request({ action: "add", note: `${"b".repeat(300)}.md`, text: "nope" }), /not found|vault-relative/u);

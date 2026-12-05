@@ -14,11 +14,12 @@ function discard(recording: Recording) {
 export function useFoldDictation(input: RefObject<HTMLTextAreaElement | null>, append: (text: string) => void,
   setError: (message: string) => void, ephemeral = false) {
   const run = useRef<Recording>(null);
-  const [voice, setVoice] = useState<VoiceInfo | null>(), [phase, setPhase] = useState<Phase>("idle");
+  const [voice, setVoice] = useState<VoiceInfo | null | undefined>(() =>
+    window.desktop?.voice && VoiceRecorder.supported() ? undefined : null);
+  const [phase, setPhase] = useState<Phase>("idle");
   useEffect(() => {
     let live = true;
     if (window.desktop?.voice && VoiceRecorder.supported()) void voiceInfo().then(info => { if (live) setVoice(info); });
-    else setVoice(null);
     return () => {
       live = false;
       const recording = run.current;
@@ -67,7 +68,7 @@ export function useFoldDictation(input: RefObject<HTMLTextAreaElement | null>, a
       if (run.current !== recording) { recording.capture.cancel(); return; }
       setPhase("recording");
       recording.timer = window.setTimeout(() => void finish(recording), (ephemeral ? Math.min(voice.maxSeconds, 120) : voice.maxSeconds) * 1000);
-    } catch (error) {
+    } catch {
       recording.capture.cancel();
       if (run.current === recording) {
         run.current = null;

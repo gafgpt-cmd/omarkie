@@ -75,7 +75,7 @@ export function normalizeSheet(value) {
   if (keys.some(key => !["id", "name", "opacity", "visible", "locked"].includes(key))) return null;
   const { id, name, opacity, visible, locked } = value;
   if (!validSheetId(id)) return null;
-  if (typeof name !== "string" || !name.trim() || name.length > visualDefaults.sheetNameLimit || /[\u0000-\u001f]/.test(name)) return null;
+  if (typeof name !== "string" || !name.trim() || name.length > visualDefaults.sheetNameLimit || /[^\P{Cc}\x7f-\x9f]/u.test(name)) return null;
   if (!finite(opacity) || opacity < 0 || opacity > 100) return null;
   if (typeof visible !== "boolean" || typeof locked !== "boolean") return null;
   return { id, name: name.trim(), opacity: Math.round(opacity), visible, locked };
@@ -212,7 +212,7 @@ export function validSheetLabelFields(fields) {
   if (!validImageId(image) || !validSheetId(sheet)) return null;
   const point = point2([x, y]);
   if (!point) return null;
-  if (typeof text !== "string" || !text.trim() || text.length > visualDefaults.labelLimit || /[\u0000-\u001f]/.test(text)) return null;
+  if (typeof text !== "string" || !text.trim() || text.length > visualDefaults.labelLimit || /[^\P{Cc}\x7f-\x9f]/u.test(text)) return null;
   if (!visualDefaults.labelSize.includes(size)) return null;
   return { kind, layer, image, sheet, x: point[0], y: point[1], text: text.trim(), size };
 }

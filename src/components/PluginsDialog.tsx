@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
 import type { PluginDefinition, PluginPreferences, PluginState, PluginAction } from "../plugins/types";
 import { capabilityLabel } from "../plugins/ports/capabilities";
 import { t } from "../i18n";
-function PluginSettings({ definition, apply }: { definition: PluginDefinition; apply(config: Record<string, any>): void }) {
+function PluginSettings({ definition, apply }: { definition: PluginDefinition; apply(config: Record<string, unknown>): void }) {
   const [text, setText] = useState(JSON.stringify(definition.config, null, 2)), [error, setError] = useState("");
   return <details className="plugin-options"><summary>{t("插件设置")}</summary><label>{t("配置")}<textarea aria-label={t("{{name}}配置", { name: t(definition.name) })} spellCheck={false} value={text} onChange={event => setText(event.target.value)} /></label><button onClick={() => { try { const config = JSON.parse(text); if (!config || Array.isArray(config) || typeof config !== "object") throw new Error(t("请输入 JSON 对象。")); apply(config); setError(""); } catch (error) { setError((error as Error).message); } }}>{t("应用设置")}</button>{error && <p role="alert" className="form-error">{error}</p>}</details>;
 }
-export function PluginsDialog({ definitions, preferences, states, toggle, configure, invoke, actions, install, remove, close }: { definitions: PluginDefinition[]; preferences: PluginPreferences; states: Record<string, PluginState>; toggle(id: string, value: boolean): void; configure(id: string, config: Record<string, any>): void; invoke(id: string, action?: string): Promise<void>; actions(id: string): PluginAction[]; install(folder?: boolean): Promise<void>; remove(id: string): Promise<void>; close(): void }) {
+export function PluginsDialog({ definitions, preferences, states, toggle, configure, invoke, actions, install, remove, close }: { definitions: PluginDefinition[]; preferences: PluginPreferences; states: Record<string, PluginState>; toggle(id: string, value: boolean): void; configure(id: string, config: Record<string, unknown>): void; invoke(id: string, action?: string): Promise<void>; actions(id: string): PluginAction[]; install(folder?: boolean): Promise<void>; remove(id: string): Promise<void>; close(): void }) {
   const [trust, setTrust] = useState(false), [accepted, setAccepted] = useState(false), [error, setError] = useState("");
   const [commands,setCommands] = useState<{id:string;items:PluginAction[]} | null>(null);
   return <Dialog title={t("插件管理")} close={close}>
@@ -20,7 +20,7 @@ export function PluginsDialog({ definitions, preferences, states, toggle, config
         <li>{t("No network access. Never changes notes.")}</li>
       </ul>}
       {state?.status === "error" && <p role="alert" className="form-error">{t("加载失败：{{error}}", { error: state.error })}</p>}
-      {!definition.renderer && <div className="plugin-actions"><code>{definition.config.HOTKEY || t("未设置快捷键")}</code>{definition.origin !== "obsidian" && !["collapse_list", "collapse_paragraph", "auto_number", "callouts", "resize_image", "collapse_table", "slash_commands"].includes(definition.id) && <button disabled={state?.status !== "ready"} onClick={() => void invoke(definition.id)}>{t("切换效果")}</button>}<button disabled={state?.status !== "ready"} onClick={() => setCommands({id:definition.id,items:actions(definition.id)})}>{t("插件命令…")}</button></div>}
+      {!definition.renderer && <div className="plugin-actions"><code>{Array.isArray(definition.config.HOTKEY) ? definition.config.HOTKEY.join("") : (definition.config.HOTKEY as ReactNode) || t("未设置快捷键")}</code>{definition.origin !== "obsidian" && !["collapse_list", "collapse_paragraph", "auto_number", "callouts", "resize_image", "collapse_table", "slash_commands"].includes(definition.id) && <button disabled={state?.status !== "ready"} onClick={() => void invoke(definition.id)}>{t("切换效果")}</button>}<button disabled={state?.status !== "ready"} onClick={() => setCommands({id:definition.id,items:actions(definition.id)})}>{t("插件命令…")}</button></div>}
       {commands?.id===definition.id && state?.status==='ready' && <div aria-label={t("{{name}}命令", { name: t(definition.name) })}>{commands.items.length ? commands.items.map(action=><button key={action.value} disabled={action.disabled} aria-pressed={action.checked} onClick={() => void invoke(definition.id,action.value).then(()=>setCommands({id:definition.id,items:actions(definition.id)}))}>{action.name}</button>) : <p className="dialog-note">{t("此插件未提供额外命令。")}</p>}</div>}
       {!definition.renderer && <PluginSettings key={JSON.stringify(definition.config)} definition={definition} apply={config => configure(definition.id, config)} />}
       {!definition.builtin && <button className="plugin-remove" onClick={() => void remove(definition.id).catch(error => setError(error.message))}>{t("移除插件")}</button>}

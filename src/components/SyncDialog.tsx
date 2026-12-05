@@ -24,15 +24,15 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
   const [result, setResult] = useState<SyncResult | null>(null);
   const touched = useRef(false);
 
-  const refresh = useCallback(async () => {
-    const next = await host.sync!({ action: "status" }) as SyncStatus;
+  const refresh = useCallback(async () => host.sync!({ action: "status" }).then(reply => {
+    const next = reply as SyncStatus;
     setStatus(next);
     if (!touched.current) {
       setRemote(next.remote ?? "");
       setBranch(next.branch ?? "");
     }
     return next;
-  }, []);
+  }), []);
 
   useEffect(() => { void refresh().catch(error => setError((error as Error).message)); }, [refresh]);
 

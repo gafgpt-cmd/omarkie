@@ -45,7 +45,7 @@ export function stripGroups(marks, flags) {
 
 /** A stored choice, checked: `seen` once the strip opened for this note, `keep` only where the reader overrode a suggestion. */
 export function readChoice(raw) {
-  let value = null;
+  let value;
   try { value = typeof raw === "string" ? JSON.parse(raw) : null; } catch { value = null; }
   const keep = {};
   if (value && typeof value.keep === "object" && value.keep) for (const group of STRIP_GROUPS) if (typeof value.keep[group] === "boolean" && value.keep[group] !== SUGGESTED[group]) keep[group] = value.keep[group];

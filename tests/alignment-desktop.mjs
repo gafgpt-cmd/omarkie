@@ -1,7 +1,7 @@
 import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { mkdtemp, writeFile, mkdir, readFile, realpath, stat } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";

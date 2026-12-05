@@ -179,7 +179,7 @@ export class GitSync {
   async setRemote(remote, branch = null) {
     if (!remote || typeof remote !== "string") throw syncError("SYNC_REMOTE_INVALID", "Paste the HTTPS remote first.");
     const clean = safeRemote(remote.trim());
-    if (branch !== null && !/^[A-Za-z0-9._\/-]+$/.test(branch)) throw syncError("SYNC_BRANCH_INVALID", "Branch name is not valid.");
+    if (branch !== null && !/^[A-Za-z0-9._/-]+$/.test(branch)) throw syncError("SYNC_BRANCH_INVALID", "Branch name is not valid.");
     const settings = await this.#settings();
     settings.sync = { ...(settings.sync ?? {}), remote: clean.url, ...(branch ? { branch } : {}) };
     await this.#saveSettings(settings);
@@ -197,7 +197,7 @@ export class GitSync {
   async #remoteInfo() {
     const settings = await this.#settings();
     const configured = settings.sync?.remote ?? null;
-    let origin = null;
+    let origin;
     try {
       origin = await git.getConfig({ fs: this.fs ?? nodeFs, dir: this.root, path: "remote.origin.url" });
     } catch {
@@ -413,7 +413,7 @@ export class GitSync {
       if (same(b, l)) { writes.set(filepath, await this.#readBlob(r.oid)); continue; }
       if (same(b, r)) { kept += 1; continue; }
       if (filepath === settingsPath) {
-        let localText = null;
+        let localText;
         try { localText = await readFile(path.join(this.root, ...filepath.split("/")), "utf8"); } catch { localText = null; }
         if (localText === null) localText = (await this.#readBlob(l.oid)).toString("utf8");
         const settings = settingsUnion(localText, (await this.#readBlob(r.oid)).toString("utf8"));
@@ -422,7 +422,7 @@ export class GitSync {
         continue;
       }
       if (journalPath.test(filepath)) {
-        let localText = null;
+        let localText;
         try { localText = await readFile(path.join(this.root, ...filepath.split("/")), "utf8"); } catch { localText = null; }
         if (localText === null) localText = (await this.#readBlob(l.oid)).toString("utf8");
         const remoteText = (await this.#readBlob(r.oid)).toString("utf8");

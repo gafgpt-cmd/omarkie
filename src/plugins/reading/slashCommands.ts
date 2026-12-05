@@ -1,7 +1,8 @@
 // Adapted from obgnail/typora_plugin slash_commands prefix/snippet behavior (MIT); see READING-NOTICE.
 import { t } from "../../i18n.ts";
 import { button, listen, type ReadingAPI } from "./dom.ts";
-export default ({ BasePlugin, utils }: any) => class extends BasePlugin {
+import type { PluginContext } from "../runtime.ts";
+export default ({ BasePlugin, utils }: PluginContext) => class extends BasePlugin {
   process() {
     const api: ReadingAPI = utils.reading, menu = document.createElement("div");
     menu.className = "reading-slash-menu md-ui"; menu.setAttribute("role", "listbox"); menu.setAttribute("aria-label", t("Slash commands")); menu.hidden = true; document.body.append(menu);

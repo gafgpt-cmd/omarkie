@@ -12,7 +12,7 @@ export function sequenceDiagram(source: string) {
   const actors = new Map<string, string>(), body: string[] = [];
   const actor = (name: string) => {
     name = name.trim();
-    if (!name || /[<>;\[\]{}]/.test(name)) throw new Error(t("参与者名称不受支持"));
+    if (!name || /[<>;[\]{}]/.test(name)) throw new Error(t("参与者名称不受支持"));
     if (!actors.has(name)) actors.set(name, `p${actors.size}`);
     return actors.get(name)!;
   };

@@ -1,7 +1,6 @@
 import { conflictCopy, conflictName } from "../shared/sync-conflicts.mjs";
 import {
   readFile,
-  writeFile,
   rename,
   mkdir,
   readdir,
@@ -70,7 +69,7 @@ export function decodeText(bytes, requested) {
   catch { throw Object.assign(new Error(t("无法按 {{encoding}} 读取文本，请选择文件的实际编码。", { encoding: encoding.toUpperCase() })), { code: "INVALID_ENCODING" }); }
   // Many control bytes mean binary data or a wrong encoding (UTF-16 read as UTF-8 is half NULs);
   // a few stray ones, NUL included (PDF-extraction junk), are kept and reported.
-  const controlCharacters = text.match(/[\u0000-\u0008\u000b\u000e-\u001f]/g)?.length ?? 0, nuls = text.split("\u0000").length - 1;
+  const controlCharacters = text.match(/[^\P{Cc}\t\n\f\r\x7f-\x9f]/gu)?.length ?? 0, nuls = text.split("\u0000").length - 1;
   if (controlCharacters > Math.max(64, text.length / 100) || (nuls > 1 && nuls * 10 > text.length)) throw Object.assign(new Error(t("文件包含非文本字符。")), { code: "INVALID_ENCODING" });
   return { content: text, bom, encoding, ...(controlCharacters ? { controlCharacters } : {}) };
 }
@@ -457,7 +456,9 @@ export class DocumentStore {
           const root = await realpath(session.folder);
           // On renderer reload, the active vault is already authorized. The renderer refreshes its file list separately.
           if (root !== this.folder) ({ readingRecoveryWarning } = await this.scan(root));
-        } catch {}
+        } catch {
+          // A stale session folder is ignored; the user can reopen a vault.
+        }
       }
       for (const record of session.documents) {
         if (typeof record.id !== "string" || typeof record.content !== "string")

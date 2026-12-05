@@ -10,8 +10,6 @@ import {
 import { createWatcher } from "../../../electron/glass-watcher.mjs";
 import { createClock, parseClock, replayJournalText } from "../../../shared/glass-core.mjs";
 
-const skip = reason => Object.assign(new Error(reason), { skip: true });
-
 function pinnedNote(extra = "") {
   return `# Map\n\nContour lines close together mean a steep slope.\n${extra}`;
 }
@@ -306,7 +304,7 @@ export const rows = [
           const added = await service.request({ action: "add", note: name, text: name });
           const file = added.journal.split("/").at(-1);
           assert.ok(Buffer.byteLength(file) <= 120, `${file.length}`);
-          assert.doesNotMatch(file, /[<>:"/\\|?*\u0000-\u001f]/);
+          assert.doesNotMatch(file, /[<>:"/\\|?*]|[^\P{Cc}\x7f-\x9f]/u);
           assert.ok((await lstat(path.join(environment.folder, ".omarkie", added.journal))).isFile());
         }
         await assert.rejects(service.request({ action: "add", note: "aux.txt", text: "no" }), /Markdown/u);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Lock, LockOpen, Plus, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Pencil } from "lucide-react";
 import { inkPath, pressureOf } from "../../shared/ink-core.mjs";
 import {
@@ -64,19 +64,24 @@ export default function ImageVisuals({ imageId, width, height, selected, sheets,
   const current = active?.id ?? null;
   const frame: [number, number] = [Math.max(1, width), Math.max(1, height)];
 
-  useEffect(() => {
+  const [gestureScope, setGestureScope] = useState({ imageId, current, measuring });
+  if (gestureScope.imageId !== imageId || gestureScope.current !== current || gestureScope.measuring !== measuring) {
+    const changedSheet = gestureScope.imageId !== imageId || gestureScope.current !== current;
+    // A sheet created mid-stroke keeps the live draft; any other new target drops it.
+    const sheetCreated = gestureScope.imageId === imageId && gestureScope.current === null;
+    setGestureScope({ imageId, current, measuring });
+    if (changedSheet && !sheetCreated) setDraft([]);
+    if (changedSheet || !measuring) { setDrag(null); setStart(null); setClicks([]); }
+  }
+  useLayoutEffect(() => {
     // A new picture or a deleted sheet must not keep a stale local draft.
     if (current) pendingSheet.current = null;
-    if (drawing.current === null) { setDraft([]); draftRef.current = []; }
-    setDrag(null); setStart(null); startRef.current = null;
-    setClicks([]); clicksRef.current = [];
+    if (drawing.current === null) draftRef.current = [];
+    startRef.current = null;
+    clicksRef.current = [];
   }, [imageId, current]);
-
-  useEffect(() => {
-    if (!measuring) {
-      setClicks([]); clicksRef.current = [];
-      setDrag(null); setStart(null); startRef.current = null;
-    }
+  useLayoutEffect(() => {
+    if (!measuring) { startRef.current = null; clicksRef.current = []; }
   }, [measuring]);
 
   const point = (event: React.PointerEvent): Point2 => {

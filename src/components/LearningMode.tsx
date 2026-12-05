@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Expand, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
@@ -88,6 +88,14 @@ const Understanding = memo(function Understanding({ paragraphs, confidence, busy
 const emptyStudy: ReadingResults["study"] = { entries: [], locations: [] };
 const pageScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
 
+function defaultTutorTarget(context: ReadingContext | undefined) {
+  if (!context) return;
+  const node = context.nodes[context.index];
+  const paragraph = node?.kind === "paragraph_open" ? node : context.nodes.find(candidate => candidate.kind === "paragraph_open");
+  const block = paragraph && readingBlocks(context).find(candidate => candidate.line === paragraph.line);
+  return block && { ...block, quote: block.block.trim().slice(0, 240) };
+}
+
 export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
   sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
@@ -114,10 +122,17 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
   const [tutorDraft, setTutorDraft] = useState<TutorDraft>();
   const tutorOpen = tutor?.open ?? false;
-  useEffect(() => { if (!tutorOpen) setTutorDraft(undefined); }, [tutorOpen]);
+  const [wasTutorOpen, setWasTutorOpen] = useState(tutorOpen);
+  if (wasTutorOpen !== tutorOpen) {
+    setWasTutorOpen(tutorOpen);
+    if (!tutorOpen) setTutorDraft(undefined);
+  }
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false), [popupHeight, setPopupHeight] = useState(0);
-  useLayoutEffect(() => { const height = popup.current?.offsetHeight ?? 0; if (height !== popupHeight) setPopupHeight(height); });
+  const popup = useRef<HTMLDivElement>(null), keyboardFocus = useRef(false);
+  useLayoutEffect(() => {
+    const element = popup.current;
+    if (element && selection) element.style.top = `${Math.max(4, Math.min(selection.y + 6, window.innerHeight - element.offsetHeight - 4))}px`;
+  });
   const pending = useRef(false);
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
   const writable = useRef(canWrite);
@@ -133,7 +148,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => { recallTutor.current = null; };
   }, [recallTutor, sendTutor]);
   const getContext = useEffectEvent(editor);
-  const context = useMemo(() => ready ? editor()?.readingContext() : undefined, [ready, rendered, content]);
+  const [reading, setReading] = useState(() => ({ editor, ready, rendered, content, context: ready ? editor()?.readingContext() : undefined }));
+  if (reading.editor !== editor || reading.ready !== ready || reading.rendered !== rendered || reading.content !== content) {
+    setReading({ editor, ready, rendered, content, context: ready ? editor()?.readingContext() : undefined });
+  }
+  const { context } = reading;
   const paragraphs = useMemo(() => {
     if (!context) return [];
     const lines = new Set(context.nodes.filter(node => node.kind === "paragraph_open").map(node => node.line));
@@ -184,14 +203,6 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return match && { ...match, quote: match.block.trim().slice(0, 240) };
   }
 
-  function defaultTutorTarget() {
-    const context = editor()?.readingContext();
-    if (!context) return;
-    const node = context.nodes[context.index];
-    const paragraph = node?.kind === "paragraph_open" ? node : context.nodes.find(candidate => candidate.kind === "paragraph_open");
-    const block = paragraph && readingBlocks(context).find(candidate => candidate.line === paragraph.line);
-    return block && { ...block, quote: block.block.trim().slice(0, 240) };
-  }
   const tutorParagraph = tutor && selection?.range && context?.nodes.some(node => node.line === selection.target.line &&
     node.kind === "paragraph_open" && node.source === selection.target.block);
   function tutorAt(anchor: ReadingTarget, verb: TutorVerb = "answer", text?: string, parent?: string) {
@@ -202,11 +213,13 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   // Board clips arrive only after the user previewed them; the clip text is the whole context, and the
   // curtain still waits for an explicit send.
   const boardTutor = useRef(tutorRequest?.at);
+  const openBoardTutor = useEffectEvent((text: string) => {
+    tutorAt({ block: text, headings: [], line: 1, quote: text.trim().slice(0, 240) }, "answer");
+  });
   useEffect(() => {
     if (!tutorRequest || tutorRequest.at === boardTutor.current) return;
     boardTutor.current = tutorRequest.at;
-    const text = tutorRequest.text.slice(0, 24_000);
-    tutorAt({ block: text, headings: [], line: 1, quote: text.trim().slice(0, 240) }, "answer");
+    openBoardTutor(tutorRequest.text.slice(0, 24_000));
   }, [tutorRequest]);
   function clipToBoard(heading: boolean) {
     if (!selection || !note || !openBoard) return;
@@ -361,8 +374,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       else if (Object.hasOwn(keyVerb, key) && tutorParagraph) { event.preventDefault(); askTutor(keyVerb[key]); }
     }
   });
+  const allowsPayload = !!askPayload;
   useEffect(() => {
-    if ((!saved && !askPayload) || !ready) return;
+    if ((!saved && !allowsPayload) || !ready) return;
     const surface = (node: EventTarget | null) => {
       const parent = node instanceof Element ? node : node instanceof Node ? node.parentElement : null;
       const element = parent?.closest<HTMLElement>(".rich-document,.cm-content");
@@ -420,7 +434,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       document.removeEventListener("dragover", dragOver, true); document.removeEventListener("drop", drop, true);
       document.removeEventListener("paste", paste, true); document.removeEventListener("dragend", dragEnd); document.removeEventListener("dragstart", dragStart);
     };
-  }, [saved, ready, !!askPayload]);
+  }, [saved, ready, allowsPayload]);
   useEffect(() => {
     if (!selection || !keyboardFocus.current) return;
     keyboardFocus.current = false;
@@ -432,9 +446,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     for (const entry of study.entries) if (entry.type === "sheet") items.set(entry.id, entry);
     return [...items.values()].sort((a, b) => a.order - b.order);
   }, [study]);
-  const sheetById = new Map(sheets.map(sheet => [sheet.id, sheet]));
+  const sheetById = useMemo(() => new Map(sheets.map(sheet => [sheet.id, sheet])), [sheets]);
   const locations = useMemo(() => new Map(study.locations.map(({ id, line }) => [id, line])), [study]);
-  const visibleSheet = (id: string) => solo ? solo === id : sheetById.get(id)?.visible === true;
+  const visibleSheet = useCallback((id: string) => solo ? solo === id : sheetById.get(id)?.visible === true, [solo, sheetById]);
   const scraps = study.entries.filter((entry): entry is Scrap & { document: string; at: string } => entry.type === "scrap" && visibleSheet(entry.sheet));
   const byId = new Map(scraps.map(scrap => [scrap.id, scrap]));
   const children = new Map<string, Scrap[]>();
@@ -463,20 +477,22 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const line = locations.get(entry.id);
     if (line != null) atLine(line).marks.push(entry);
   }
-  // Fold view projects these marks onto its lines; it writes through `highlight` and `undo` only.
-  const [magnets, setMagnets] = useState<GlassMagnet[]>();
   // Exploded note: undefined closed, else the source line the reader was at when it opened.
   const [exploded, setExploded] = useState<number | null>();
   const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = ((foldOpen && glass) || exploded !== undefined) && !!note;
+  const magnetNote = glassWanted ? note : undefined;
+  const [loadedMagnets, setLoadedMagnets] = useState<{ note?: string; values?: GlassMagnet[] }>(() => ({ note: magnetNote }));
+  if (loadedMagnets.note !== magnetNote) setLoadedMagnets({ note: magnetNote });
+  const magnets = loadedMagnets.values;
   useEffect(() => {
-    if (!glassWanted || !note) { setMagnets(undefined); return; }
+    if (!magnetNote) return;
     let current = true;
-    const load = () => window.desktop?.glass?.({ note, action: "list" })
-      .then((reply: { ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null) => { if (current && reply?.ok) setMagnets(reply.value?.magnets ?? []); }).catch(() => {});
+    const load = () => window.desktop?.glass?.<{ ok?: boolean; value?: { magnets?: GlassMagnet[] } } | null>({ note: magnetNote, action: "list" })
+      .then(reply => { if (current && reply?.ok) setLoadedMagnets({ note: magnetNote, values: reply.value?.magnets ?? [] }); }).catch(() => {});
     void load();
-    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => { if (!event?.note || event.note === note) void load(); });
+    const stop = window.desktop?.onGlassChanged?.((event: { note?: string; action?: string } | undefined) => { if (!event?.note || event.note === magnetNote) void load(); });
     return () => { current = false; stop?.(); };
-  }, [glassWanted, note]);
+  }, [magnetNote]);
   const glassList = useMemo(() => magnets ? glassMarks(magnets, context) : [], [magnets, context]);
   // The note's cards, so the fold strip counts highlights still without one; read again when the card panel closes.
   const [noteCards, setNoteCards] = useState<StoredCard[]>();
@@ -490,6 +506,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }, [foldOpen, saved, cardsOpen, id, store]);
   const highlights = useMemo(() => study.entries.flatMap(entry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry) ? [entry.anchor] : []), [study.entries, visibleSheet]);
   const uncarded = useMemo(() => noteCards ? suggestCards(noteCards, highlights, [], "", () => "").length : 0, [noteCards, highlights]);
+  // Fold view projects these marks onto its lines; it writes through `highlight` and `undo` only.
   const foldActions = useRef({ highlight: foldHighlight, undo: () => replayHistory("undo"), makeCards, growth: foldGrowth });
   foldActions.current = { highlight: foldHighlight, undo: () => replayHistory("undo"), makeCards, growth: foldGrowth };
   function makeCards() { openCard(undefined, undefined, highlights); }
@@ -531,7 +548,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const explodeFound = exploded === undefined ? [] : [...explodeMarks, ...glassList].flatMap(mark => artefactFrom(mark) ?? []);
   // Same artefacts, same array: the exploded view relays out only when one changes.
   const explodeKey = JSON.stringify(explodeFound);
-  const explodeArtefacts = useMemo(() => explodeFound, [explodeKey]);
+  const [artefacts, setArtefacts] = useState(() => ({ key: explodeKey, items: explodeFound }));
+  if (artefacts.key !== explodeKey) setArtefacts({ key: explodeKey, items: explodeFound });
+  const explodeArtefacts = artefacts.items;
   const explodeLinks = useMemo<InkLinkInput[]>(() => {
     if (exploded === undefined || !magnets?.length) return [];
     const sortedParts = [...explodeParts].sort((a, b) => a.line - b.line);
@@ -637,8 +656,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       if (Number.isFinite(at)) items.push({ mark: highlightMark(entry, lines), lives: [[at, null]] });
     }
     if (foldGlass && note) {
-      type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null;
-      const reply: Reply = await window.desktop?.glass?.({ note, action: "growth" }).catch(() => null);
+      type Reply = { ok?: boolean; value?: { magnets?: (GlassMagnet & { lives: Life[] })[]; cards?: GrowthCard[] } } | null | undefined;
+      const reply: Reply = await window.desktop?.glass?.<Reply>({ note, action: "growth" }).catch(() => null);
       if (!reply?.ok) return null;
       const magnets = reply.value?.magnets ?? [], lives = new Map(magnets.map(magnet => [magnet.id, magnet.lives]));
       const lines = new Map<string, number>();
@@ -871,7 +890,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const images = byLine.get(node.line)?.images;
     return images?.length ? [{ blockId: node.id, content: images.map(scrap => imageCard(scrap, true)) }] : [];
   }) : [];
-  const tutorTarget = useMemo(() => tutorOpen ? tutorDraft?.anchor ?? defaultTutorTarget() : undefined, [tutorOpen, tutorDraft, context]);
+  const tutorTarget = useMemo(() => tutorOpen ? tutorDraft?.anchor ?? (context && defaultTutorTarget(editor()?.readingContext())) : undefined, [tutorOpen, tutorDraft, context, editor]);
   const canPropose = !!tutorTarget && context?.nodes.some(node => node.line === tutorTarget.line && node.kind === "paragraph_open" && node.source === tutorTarget.block) === true;
   const tutorView = tutor?.open && tutor.root && createPortal(<TutorCurtain target={tutorTarget} draft={tutorDraft} preferences={tutor.preferences}
     configure={tutor.configure} close={tutor.close} editable={canWrite} canPropose={canPropose} pendingWrites={busy}
@@ -932,11 +951,13 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const practiceTools = <div className="study-actions study-tools">{practiceButtons}</div>;
   const reviewTools = <div className="study-actions study-review-tools"><StudyQueue note={note} openSource={openStudySource} /></div>;
   const tools = <div className="study-actions study-tools">{peekButton}{practiceButtons}<StudyQueue note={note} openSource={openStudySource} /></div>;
-  const rate = useRef((_block: ReadingBlock, _level: ConfidenceLevel) => {});
-  rate.current = (block, level) => {
-    editor()?.jump(block.line);
-    void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, level);
-  };
+  const rate = useRef<(block: ReadingBlock, level: ConfidenceLevel) => void>(() => {});
+  useLayoutEffect(() => {
+    rate.current = (block, level) => {
+      editor()?.jump(block.line);
+      void setConfidence({ ...block, quote: block.block.trim().slice(0, 240) }, level);
+    };
+  });
   const understanding = !!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} />;
   return <>
     {sheetsRoot && createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
@@ -1010,7 +1031,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
     {!peek && selection && createPortal(<div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
-      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)), top: Math.max(4, Math.min(selection.y + 6, window.innerHeight - (popupHeight ? popupHeight + 4 : draft === undefined ? 185 : 148))) }}
+      style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
       {draft === undefined ? <>
         {saved && <><button type="button" disabled={busy} data-layer-action={!['doubts', 'highlights'].includes(activeSheet ?? '') || undefined} onClick={() => beginDraft("note")}><StickyNote size={15} aria-hidden="true" />{t("Note")}<kbd className="layers-key" aria-hidden="true">N</kbd></button>

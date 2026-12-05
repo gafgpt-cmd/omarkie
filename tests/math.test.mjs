@@ -16,9 +16,13 @@ function fakeEngine() {
         async convertPromise(tex, { display }) {
           calls.push(tex);
           if (tex.includes("\\broken")) throw new Error("bad tex");
-          const element = document.createElement("div");
-          element.innerHTML = `<svg data-document="${id}" data-display="${display}"><text>${tex}</text></svg>`;
-          return element.firstElementChild;
+          const element = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          const text = document.createElementNS(element.namespaceURI, "text");
+          element.dataset.document = String(id);
+          element.dataset.display = String(display);
+          text.textContent = tex;
+          element.append(text);
+          return element;
         },
       };
     },
@@ -27,7 +31,15 @@ function fakeEngine() {
 }
 function container(formulas) {
   const element = document.createElement("div");
-  element.innerHTML = formulas.map(([tex, display = false]) => `<p><span class="mathjax-node" data-tex="${tex}" data-display="${display}">${tex}</span></p>`).join("");
+  for (const [tex, display = false] of formulas) {
+    const paragraph = document.createElement("p"), formula = document.createElement("span");
+    formula.className = "mathjax-node";
+    formula.dataset.tex = tex;
+    formula.dataset.display = String(display);
+    formula.textContent = tex;
+    paragraph.append(formula);
+    element.append(paragraph);
+  }
   document.body.append(element);
   return element;
 }
@@ -53,7 +65,7 @@ test("only new or changed formulas convert; a window shift re-inserting rendered
   engine.calls.length = 0;
   // A new formula appears (new element, no data-ready).
   const extra = document.createElement("p");
-  extra.innerHTML = `<span class="mathjax-node" data-tex="w" data-display="false">w</span>`;
+  extra.append(JSDOM.fragment(`<span class="mathjax-node" data-tex="w" data-display="false">w</span>`));
   root.append(extra);
   await renderMath(root);
   assert.deepEqual(engine.calls, ["w"]);
@@ -104,7 +116,16 @@ test("a formula edited while its conversion is in flight is not overwritten by t
   setMathEngine({
     createMathDocument() {
       return {
-        convertPromise: tex => new Promise(resolve => { started.push(tex); finish.push(() => { const element = document.createElement("div"); element.innerHTML = `<svg><text>${tex}</text></svg>`; resolve(element.firstElementChild); }); }),
+        convertPromise: tex => new Promise(resolve => {
+          started.push(tex);
+          finish.push(() => {
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            const text = document.createElementNS(svg.namespaceURI, "text");
+            text.textContent = tex;
+            svg.append(text);
+            resolve(svg);
+          });
+        }),
       };
     },
   });

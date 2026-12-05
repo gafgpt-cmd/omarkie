@@ -22,7 +22,7 @@ for (let attempt = 0; attempt < 60; attempt++) {
       available = true;
       break;
     }
-  } catch {}
+  } catch { /* Vite is not listening yet; retry. */ }
   await setTimeout(200);
 }
 if (!available) {

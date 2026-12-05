@@ -36,7 +36,7 @@ export function parseCardLink(value) {
   const wiki = /^\[\[([^\]\n]+)\]\]$/.exec(link);
   if (wiki) link = wiki[1];
   link = link.split("|")[0].trim();
-  if (!link || /[\u0000\\]/.test(link) || /[[\]]/.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link)) return null;
+  if (!link || /[\0\\]/.test(link) || /[[\]]/.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link)) return null;
   let target = link, section = "";
   const hash = link.indexOf("#");
   if (hash >= 0) { target = link.slice(0, hash).trim(); section = link.slice(hash + 1).trim().replace(/^#+/, "").trim(); }

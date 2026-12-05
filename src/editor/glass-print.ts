@@ -70,7 +70,7 @@ export async function paintGlassPrint(container: HTMLElement, { note, title, mag
       for (const value of [fields.title, fields.question, fields.answer]) if (typeof value === "string" && value.trim()) appendLines(aside, value);
     } else if (kind === "image") {
       try {
-        const asset = await host.glass!({ action: "asset", note, magnet: magnet.id, which: "display" });
+        const asset = await host.glass!<{ mime: string; base64: string }>({ action: "asset", note, magnet: magnet.id, which: "display" });
         const width = Math.max(80, Math.min(Number(fields.w) || 320, 520));
         const img = document.createElement("img");
         img.src = `data:${asset.mime};base64,${asset.base64}`;

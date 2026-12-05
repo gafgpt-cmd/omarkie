@@ -1,5 +1,5 @@
 import { t } from "../i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlignLeft, AlignRight, Bandage, BringToFront, Layers, Lock, LockOpen, RotateCw, SendToBack, Trash2 } from "lucide-react";
 import type { GlassPlacement } from "../glass/anchor-map";
@@ -40,9 +40,10 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const patchRef = useRef(onPatch);
-  patchRef.current = onPatch;
+  useLayoutEffect(() => { patchRef.current = onPatch; }, [onPatch]);
   const gesture = useRef<{ pointer: number; mode: "move" | "resize" | "rotate"; x: number; y: number; w: number; h: number; dx: number; dy: number; moved: boolean } | undefined>(undefined);
   const shift = useRef(false);
+  const { id, display, asset, bytes } = image;
   const behind = image.wrap === "behind";
 
   // Lazy decode: a note with fifty photos only asks for the bytes that are near the viewport.
@@ -56,16 +57,16 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
   }, [scroller]);
 
   useEffect(() => {
-    if (!visible || !note || !image.asset) return;
+    if (!visible || !note || !asset) return;
     let alive = true;
-    void glassAsset(note, image.id, image.display ? "display" : "original").then(url => {
+    void glassAsset(note, id, display ? "display" : "original").then(url => {
       if (!alive) return;
       setSource(url ?? undefined);
       setMissing(!url);
-      if (url && !image.display && image.bytes > 0) void ensureDisplayCopy(note, image, fields => patchRef.current(fields as Partial<GlassImage>, true));
+      if (url && !display && bytes > 0) void ensureDisplayCopy(note, { id, asset, bytes }, patch => patchRef.current(patch, true));
     });
     return () => { alive = false; };
-  }, [visible, note, image.id, image.display, image.asset, image.bytes]);
+  }, [visible, note, id, display, asset, bytes]);
 
   useEffect(() => {
     const track = (event: KeyboardEvent) => { shift.current = event.shiftKey; };

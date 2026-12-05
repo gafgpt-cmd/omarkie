@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, MouseEvent } from "react";
 import { host } from "../host";
 import { t } from "../i18n";
@@ -22,14 +22,21 @@ function place(left: number, top: number) {
 export function useCitationPicker(folder: string | undefined, editor: () => EditorCitationContext | null, editable: boolean, notify: (message: string) => void) {
   const [popup, setPopup] = useState<Popup | null>(null);
   const revision = useRef(0), pending = useRef<CitationDraft | null>(null);
-  const current = useRef(folder); current.current = folder;
-  const pickerId = useId();
-  function close() {
-    ++revision.current;
-    pending.current = null;
+  const [scope, setScope] = useState({ folder, editable });
+  if (scope.folder !== folder || scope.editable !== editable) {
+    setScope({ folder, editable });
     setPopup(null);
   }
-  useEffect(() => { close(); return () => { ++revision.current; }; }, [folder, editable]);
+  const pickerId = useId();
+  const invalidate = useCallback(() => {
+    ++revision.current;
+    pending.current = null;
+  }, []);
+  function close() {
+    invalidate();
+    setPopup(null);
+  }
+  useLayoutEffect(() => invalidate, [folder, editable, invalidate]);
   function update(text: string, at: number) {
     if (!folder || !editable) return;
     const draft = citationDraft(text, at);
@@ -38,12 +45,12 @@ export function useCitationPicker(folder: string | undefined, editor: () => Edit
     pending.current = draft;
     const request = ++revision.current;
     void host.bibliography!(folder, "suggest", draft.query).then(options => {
-      if (request !== revision.current || current.current !== folder) return;
+      if (request !== revision.current) return;
       const latest = editor();
       if (latest?.caret !== draft.at || !options.length) { close(); return; }
       const rect = latest.coords(draft.at);
       if (rect) setPopup({ kind: "suggest", draft, options, index: 0, ...place(rect.left, rect.bottom + 6) });
-    }).catch(error => { if (request === revision.current && current.current === folder) { pending.current = null; notify(error.message); } });
+    }).catch(error => { if (request === revision.current) { pending.current = null; notify(error.message); } });
   }
   function cursor() {
     if (pending.current && pending.current.at !== editor()?.caret) close();

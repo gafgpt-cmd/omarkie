@@ -17,7 +17,7 @@ const { MarkdownDocument } = await import("../src/editor/model.ts");
 const { renderNode } = await import("../src/editor/richRender.ts");
 const defaults = { inlineMath: true, highlight: true, subscript: true, superscript: true, emoji: true };
 const note = (relative, content) => ({ relative, content, token: relative });
-function article(source) { const element = document.createElement("article"); element.innerHTML = renderMarkdown(source, "fixture"); return element; }
+function article(source) { const element = document.createElement("article"); element.append(JSDOM.fragment(renderMarkdown(source, "fixture"))); return element; }
 async function converted(source, expected) {
   const previous = window.desktop, reads = [];
   window.desktop = { readResource: async uri => {

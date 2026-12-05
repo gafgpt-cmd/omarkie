@@ -35,7 +35,7 @@ export const nameByteLimit = 120;
 export const stickyColors = ["yellow", "rose", "blue", "green", "violet", "slate"];
 const reserved = new Set(["con", "prn", "aux", "nul",
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(unit => [`com${unit}`, `lpt${unit}`])]);
-const forbidden = /[\u0000-\u001f\u007f<>:"/\\|?*]/g;
+const forbidden = /[^\P{Cc}\x80-\x9f]|[<>:"/\\|?*]/gu;
 
 export function truncateBytes(text, limit) {
   let bytes = 0, end = 0;

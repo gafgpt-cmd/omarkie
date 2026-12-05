@@ -18,7 +18,7 @@ export function configureDocumentSyntax(md) {
   md.use(wikiSyntax);
   md.inline.ruler.before("image", "wiki_embed", (state, silent) => {
     if (!state.src.startsWith("![[", state.pos)) return false;
-    const match = /^!\[\[([^\[\]\n|]+)(?:\|([^\[\]\n]*))?\]\]/.exec(state.src.slice(state.pos, state.posMax));
+    const match = /^!\[\[([^[\]\n|]+)(?:\|([^[\]\n]*))?\]\]/.exec(state.src.slice(state.pos, state.posMax));
     if (!match || !match[1].trim()) return false;
     if (!silent) {
       const token = state.push("wiki_embed", "img", 0), size = /^\s*(\d+)(?:\s*x\s*(\d+))?\s*$/i.exec(match[2] || "");

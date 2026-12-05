@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FilePlus2, Files, FolderOpen, X, AlertCircle } from "lucide-react";
 import { conflictCopy, copiesOf } from "../shared/sync-conflicts.mjs";
 import { viewKeys } from "../shared/fold-personal.mjs";
@@ -37,7 +37,7 @@ import { FileOperationDialog, RecentDialog, GlobalSearch } from "./components/Wo
 import type { FileOperation } from "./types";
 import type { CanvasRequest } from "./components/CanvasView";
 import type { CanvasNode } from "../shared/json-canvas.mjs";
-import type { Command, ConversionOptions, DocumentRecord, FileEntry } from "./types";
+import type { Command, ConversionOptions, DesktopReply, DocumentRecord, FileEntry } from "./types";
 import type { EditionSources } from "./components/fold/FoldEdition";
 import type { ToolTab } from "./components/DocumentTools";
 const DocumentTools = lazy(() => import("./components/DocumentTools").then(module => ({ default: module.DocumentTools })));
@@ -111,7 +111,7 @@ export default function App() {
   const [readyEditors, setReadyEditors] = useState<Record<string, "rich" | "source">>({});
   const firstDocumentPainted = useRef(false);
   const [paintedDocument, setPaintedDocument] = useState<string | null>(null);
-  const [runtimeReady, setRuntimeReady] = useState(false);
+  const [runtimeLoaded, setRuntimeLoaded] = useState(false);
   const editors = useRef(new Map<string, EditorHandle>());
   const pendingJump = useRef<{ id: string; line: number; range?: EditorRange } | null>(null);
   function jumpTo(id: string, line: number, range?: EditorRange) {
@@ -122,6 +122,7 @@ export default function App() {
   }
   const [mountedDocuments, setMountedDocuments] = useState(() => new Set<string>());
   const session = useDocuments(() => ![...editors.current.values()].some(editor => editor.composing()));
+  const { activeId, files: sessionFiles, folder: sessionFolder, setMessage: notify } = session;
   const embedSession = useRef(session);
   embedSession.current = session;
   useEffect(() => configureEmbeds({
@@ -172,17 +173,22 @@ export default function App() {
   // With a stop, the note opens in Fold view at that stop, focused on the line.
   const [noteLink, setNoteLink] = useState<{ note: string; line: number; stop?: FoldStop } | null>(null);
   const [linkFold, setLinkFold] = useState<{ id: string; line: number; stop: FoldStop } | null>(null);
-  useEffect(() => {
-    if (!noteLink || !session.files.length) return;
+  const openNoteLink = useEffectEvent((link: NonNullable<typeof noteLink>) => {
     setNoteLink(null);
-    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === noteLink.note);
-    if (!file) { session.setMessage(t("Linked note is not in this folder.")); return; }
+    const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === link.note);
+    if (!file) { notify(t("Linked note is not in this folder.")); return; }
     void session.openToken(file.token).then(record => {
       if (!record) return;
-      jumpTo(record.id, noteLink.line);
-      if (noteLink.stop) setLinkFold({ id: record.id, line: noteLink.line, stop: noteLink.stop });
-    }).catch((error: Error) => session.setMessage(error.message));
-  }, [noteLink, session.files]);
+      jumpTo(record.id, link.line);
+      if (link.stop) setLinkFold({ id: record.id, line: link.line, stop: link.stop });
+    }).catch((error: Error) => notify(error.message));
+  });
+  useEffect(() => {
+    if (!noteLink || !sessionFiles.length) return;
+    let active = true;
+    queueMicrotask(() => { if (active) openNoteLink(noteLink); });
+    return () => { active = false; };
+  }, [noteLink, sessionFiles]);
   const [payload, setPayload] = useState<{ id: string; sequence: number; mode: "summary" | "question"; source: string; selection: boolean } | null>(null);
   const [tutor, setTutor] = useState<string | null>(null), shell = useRef<HTMLDivElement>(null);
   const [showFiles, setShowFiles] = useState(false);
@@ -194,7 +200,7 @@ export default function App() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [cockpitVault, setCockpitVault] = useState<string | null>(null);
   const cockpitOpen = !!cockpitVault && cockpitVault === session.folder;
-  useEffect(() => { if (!cockpitOpen && cockpitVault) setCockpitVault(null); }, [cockpitOpen, cockpitVault]);
+  if (!cockpitOpen && cockpitVault) setCockpitVault(null);
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
   const [baseOpen, setBaseOpen] = useState<string | null>(null);
   function openListed(token: string) {
@@ -206,10 +212,12 @@ export default function App() {
   const [canvasRequest, setCanvasRequest] = useState<CanvasRequest | null>(null);
   const [tutorRequest, setTutorRequest] = useState<{ text: string; at: number }>();
   const glassDismissed = useRef(false);
+  const offerFolder = session.ready ? sessionFolder : null;
+  const [previousOfferFolder, setPreviousOfferFolder] = useState(offerFolder);
+  if (previousOfferFolder !== offerFolder) { setPreviousOfferFolder(offerFolder); setGlassOffer(null); }
   useEffect(() => {
     glassDismissed.current = false;
-    setGlassOffer(null);
-    if (!session.ready || !session.folder || !host.glass) return;
+    if (!offerFolder || !host.glass) return;
     let current = true, received = false;
     const apply = (status: { bring?: NonNullable<typeof glassOffer> | null } | null) => {
       if (!current || glassDismissed.current) return;
@@ -220,7 +228,7 @@ export default function App() {
       if (!received) apply(status as Parameters<typeof apply>[0]);
     }).catch(() => {});
     return () => { current = false; stop?.(); };
-  }, [session.ready, session.folder]);
+  }, [offerFolder]);
   async function bringGlass() {
     if (!host.glass) return;
     setGlassBusy(true);
@@ -256,7 +264,7 @@ export default function App() {
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
-  const editor = () => editors.current.get(session.activeId);
+  const editor = useCallback(() => editors.current.get(session.activeId), [session.activeId]);
   const printDocument = useRef<HTMLElement>(null);
   const commands = useRef<(command: Command) => void>(() => {});
   const active = session.active;
@@ -274,7 +282,7 @@ export default function App() {
   useEffect(() => {
     if (!glassSupported) return;
     let current = true;
-    void window.desktop!.glassState({ action: "read" }).then((response: { ok: boolean; value?: { visible?: boolean } }) => {
+    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
       if (current && response?.ok) settleGlass(response.value?.visible === true);
     }).catch(() => {});
     // A broadcast from a write this window did not start wins; our own late echoes do not.
@@ -287,7 +295,7 @@ export default function App() {
     glassPending.current += 1;
     settleGlass(visible);
     if (visible) performance.mark("omarkie:glass-toggle");
-    void window.desktop!.glassState({ action: "write", visible }).then((response: { ok: boolean; error?: string; value?: { visible?: boolean } }) => {
+    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "write", visible }).then(response => {
       glassPending.current = Math.max(0, glassPending.current - 1);
       if (seq !== glassSeq.current) return;
       if (response?.ok) settleGlass(response.value?.visible === true);
@@ -348,17 +356,18 @@ export default function App() {
   // ◌ Tu pliegue: sections resting READ_DWELL on the rich page count as opened, as they do in the fold. Local only.
   const readNote = vaultRelative(session.folder, active?.path);
   const readMemory = active ? (session.folder && readNote ? studyMemory(session.folder, readNote) : active.id) : null;
+  const recordPageRead = useEffectEvent((memory: string) => {
+    const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
+    if (!scroller || !headings || document.hidden) return;
+    markRead(memory, viewKeys(headings, editorTopLine(), editorTopLine(scroller.clientHeight)));
+  });
   useEffect(() => {
     if (!readMemory || foldVisible || cockpitOpen) return;
     let timer = 0;
     const settle = (event?: Event) => {
       if (event && !(event.target instanceof Element && event.target.matches(foldScroller))) return;
       clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        const scroller = document.querySelector<HTMLElement>(foldScroller), headings = editor()?.readingContext()?.headings;
-        if (!scroller || !headings || document.hidden) return;
-        markRead(readMemory, viewKeys(headings, editorTopLine(), editorTopLine(scroller.clientHeight)));
-      }, READ_DWELL);
+      timer = window.setTimeout(() => recordPageRead(readMemory), READ_DWELL);
     };
     settle();
     document.addEventListener("scroll", settle, true);
@@ -366,21 +375,30 @@ export default function App() {
   }, [readMemory, foldVisible, cockpitOpen]);
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;
-  useEffect(() => { if (!readingVisible && !(learningEnabled && !focus)) setFoldId(null); }, [readingVisible, learningEnabled, focus]);
-  useEffect(() => { setFoldId(null); setFoldReturn(null); }, [active?.id]);
-  // Declared after the reset above, so a link that also switched notes opens its fold last.
-  useEffect(() => {
-    if (!linkFold || active?.id !== linkFold.id) return;
+  const [previousActive, setPreviousActive] = useState(activeId);
+  if (previousActive !== activeId) {
+    setPreviousActive(activeId);
+    setFoldId(null);
+    setFoldReturn(null);
+  }
+  if (foldId && !readingVisible && !(learningEnabled && !focus)) setFoldId(null);
+  if (foldReturn && !readingVisible) setFoldReturn(null);
+  const openLinkedFold = useEffectEvent((link: NonNullable<typeof linkFold>) => {
     setLinkFold(null);
-    setFoldStop(linkFold.stop);
-    foldStart.current = { line: linkFold.line, focus: true };
+    setFoldStop(link.stop);
+    foldStart.current = { line: link.line, focus: true };
     setFoldReturn(null);
     if (cleanVisible) setCleanId(null);
     if (!learningEnabled) toggleReading();
     else if (focus) setFocus(false);
-    setFoldId(linkFold.id);
-  }, [linkFold, active?.id]);
-  useEffect(() => { if (!readingVisible) setFoldReturn(null); }, [readingVisible]);
+    setFoldId(link.id);
+  });
+  useEffect(() => {
+    if (!linkFold || activeId !== linkFold.id) return;
+    let active = true;
+    queueMicrotask(() => { if (active) openLinkedFold(linkFold); });
+    return () => { active = false; };
+  }, [linkFold, activeId]);
   function toggleFold() {
     if (!active || editor()?.composing()) return;
     setFoldReturn(null);
@@ -472,7 +490,7 @@ export default function App() {
   async function locateStudySource(note: string, content: string, source: string) {
     const clip = readingClipId(source);
     if (!clip) return estudioSource(content, source);
-    const reply = await window.desktop?.glass?.({ action: "show", note, magnet: clip });
+    const reply = await window.desktop?.glass?.<DesktopReply<{ magnet?: { fields?: Record<string, unknown> } }>>({ action: "show", note, magnet: clip });
     const fields = reply?.ok ? reply.value?.magnet?.fields : undefined;
     if (fields?.kind !== "clip" || typeof fields.text !== "string") return undefined;
     const position = anchorFrom(fields.anchor)?.landmarks.find(mark => mark.kind === "position");
@@ -549,8 +567,13 @@ export default function App() {
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
-  useEffect(() => { if (readingVisible && !halfTile) setSidebar(true); }, [readingVisible, halfTile]);
-  useEffect(() => { if (tutor && tutor !== tutorKey) setTutor(null); }, [tutor, tutorKey]);
+  const sidebarRequired = readingVisible && !halfTile;
+  const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
+  if (previousSidebarRequired !== sidebarRequired) {
+    setPreviousSidebarRequired(sidebarRequired);
+    if (sidebarRequired) setSidebar(true);
+  }
+  if (tutor && tutor !== tutorKey) setTutor(null);
   function openTutor() {
     if (!tutorKey) return;
     setTutor(tutorKey); closeFlashcards();
@@ -574,9 +597,7 @@ export default function App() {
     setShowFiles(true);
     openSidebar();
   }
-  useEffect(() => {
-    if (payload && !activePayload) setPayload(null);
-  }, [payload, activePayload]);
+  if (payload && !activePayload) setPayload(null);
   // At 760 px or less the sidebar is an overlay drawer: it and a right panel never share the window.
   function drawerTile() { return window.matchMedia("(max-width: 760px)").matches; }
   function openPayload(mode: "summary" | "question", selection?: string) {
@@ -607,21 +628,24 @@ export default function App() {
     if (learningEnabled && active) setLearningViews(previous => ({ ...previous, [active.id]: value }));
     else setRendered(value);
   }
-  useEffect(() => {
-    setMountedDocuments(current => {
-      let removed = false;
-      for (const id of current) if (!session.documents.some(record => record.id === id)) { removed = true; break; }
-      if (!removed && (!session.activeId || current.has(session.activeId))) return current;
-      return new Set(session.documents.filter(record => record.id === session.activeId || current.has(record.id)).map(record => record.id));
-    });
-  }, [session.activeId, session.documents]);
+  const [mountedScope, setMountedScope] = useState<{ id: string; documents: DocumentRecord[] }>();
+  const documents = session.documents;
+  if (mountedScope?.id !== activeId || mountedScope?.documents !== documents) {
+    setMountedScope({ id: activeId, documents });
+    let removed = false;
+    for (const id of mountedDocuments) if (!documents.some(record => record.id === id)) { removed = true; break; }
+    if (removed || (activeId && !mountedDocuments.has(activeId))) {
+      setMountedDocuments(new Set(documents.filter(record => record.id === activeId || mountedDocuments.has(record.id)).map(record => record.id)));
+    }
+  }
   const pluginContext = useRef({ active, editor, preferences, notify: session.setMessage, session, importCards });
   pluginContext.current = { active, editor, preferences, notify: session.setMessage, session, importCards };
   const pluginDefinitions = useMemo(() => [...bundledPlugins, ...installedPlugins].map(definition => ({ ...definition, config: { ...definition.config, ...pluginPreferences[definition.id]?.config } })), [installedPlugins, pluginPreferences]);
   const runtimeDefinitions = useMemo(() => pluginDefinitions.filter(definition => !definition.renderer), [pluginDefinitions]);
   const runtimeEnabled = runtimeDefinitions.some(definition => pluginPreferences[definition.id]?.enabled);
+  const runtimeReady = painted && runtimeEnabled && runtimeLoaded;
   useEffect(() => {
-    if (!painted || !runtimeEnabled) { setRuntimeReady(false); return; }
+    if (!painted || !runtimeEnabled) return;
     let cancelled = false;
     let loaded: PluginRuntime | null = null;
     void import("./plugins/runtime").then(({ PluginRuntime }) => {
@@ -671,14 +695,15 @@ export default function App() {
         draftCards: (drafts, found) => pluginContext.current.importCards(drafts, found),
       },
     });
-    loaded = runtime; pluginRuntime.current = runtime; setRuntimeReady(true);
-    }).catch(error => session.setMessage(error.message));
-    return () => { cancelled = true; pluginRuntime.current = null; void loaded?.destroy(); };
-  }, [painted, runtimeEnabled]);
+    loaded = runtime; pluginRuntime.current = runtime; setRuntimeLoaded(true);
+    }).catch(error => { if (!cancelled) notify(error.message); });
+    return () => { cancelled = true; pluginRuntime.current = null; setRuntimeLoaded(false); void loaded?.destroy(); };
+  }, [painted, runtimeEnabled, notify]);
+  const pluginsOpen = dialog === "plugins";
   useEffect(() => {
     if (!painted) return;
-    void host.plugins().then(items => setInstalledPlugins(items.map(item => ({ ...item, description: t("本地插件，通过兼容接口运行。"), config: {} })))).catch(error => session.setMessage(error.message));
-  }, [painted, dialog === "plugins"]);
+    void host.plugins().then(items => setInstalledPlugins(items.map(item => ({ ...item, description: t("本地插件，通过兼容接口运行。"), config: {} })))).catch(error => notify(error.message));
+  }, [painted, pluginsOpen, notify]);
   useLayoutEffect(() => {
     if (window.desktop?.savePluginPreferences) {
       if (pluginPreferences !== initialPluginPreferences.current || localStorage.getItem(pluginPreferenceKey) !== null)
@@ -687,13 +712,13 @@ export default function App() {
   }, [pluginPreferences]);
 
   useEffect(() => {
-    if (!session.ready || !active) return;
+    if (!session.ready || !activeId) return;
     for (const definition of runtimeDefinitions) if (!pluginPreferences[definition.id]?.enabled) void pluginRuntime.current?.setEnabled(definition, false);
-    if (!activeEditorReady || paintedDocument !== active.id || !runtimeEnabled) return;
+    if (!activeEditorReady || paintedDocument !== activeId || !runtimeEnabled) return;
     return afterDocumentPaint(() => {
       for (const definition of runtimeDefinitions) if (pluginPreferences[definition.id]?.enabled) void pluginRuntime.current?.setEnabled(definition, true);
     });
-  }, [runtimeDefinitions, pluginPreferences, session.ready, active?.id, activeEditorReady, paintedDocument, runtimeReady, runtimeEnabled]);
+  }, [runtimeDefinitions, pluginPreferences, session.ready, activeId, activeEditorReady, paintedDocument, runtimeReady, runtimeEnabled]);
   useEffect(() => { if (preferences.spellcheck) void host.spellcheckLanguages(preferences.spellcheckLanguages).catch(() => {}); }, [preferences.spellcheck, preferences.spellcheckLanguages]);
   useEffect(() => { void host.setRemoteImages(remoteImages).catch(() => {}); }, [remoteImages]);
   useEffect(() => {
@@ -711,15 +736,15 @@ export default function App() {
   }
   const settledContent = useSettled(active?.content || "", active?.id);
   const headings = useMemo(
-    () => filesVisible && tab === "outline" ? (active && editors.current.get(active.id)?.headings(settledContent)) || extractHeadings(settledContent) : [],
-    [settledContent, preferences, filesVisible, tab, active?.id],
+    () => filesVisible && tab === "outline" ? editors.current.get(activeId)?.headings(settledContent) || extractHeadings(settledContent) : [],
+    [settledContent, filesVisible, tab, activeId],
   );
   const characters = useMemo(
     () => countCharacters(settledContent),
     [settledContent],
   );
   const wholeStatistics = useMemo(() => countUnit === "words" || dialog === "statistics" ? documentStatistics(settledContent, undefined, preferences.readingSpeed) : null, [settledContent, preferences, countUnit, dialog]);
-  const statistics = useMemo(() => dialog === "statistics" && selection ? documentStatistics(selection, selection, preferences.readingSpeed) : wholeStatistics, [dialog, selection, wholeStatistics]);
+  const statistics = useMemo(() => dialog === "statistics" && selection ? documentStatistics(selection, selection, preferences.readingSpeed) : wholeStatistics, [dialog, selection, preferences.readingSpeed, wholeStatistics]);
   const selectionCharacters = useMemo(() => Array.from(selection.replace(/\s/g, "")).length, [selection]);
   useEffect(() => { localStorage.setItem("omarkie-count-unit", countUnit); }, [countUnit]);
   useLayoutEffect(() => {
@@ -735,28 +760,34 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = { source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn };
+  const checked = useMemo(() => ({ source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
+    [renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
   const menuContext = editor()?.context() || "";
-  useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, !active, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, filesVisible, renderedView, learningEnabled, foldVisible, glassOn, sharedOn, tab, active?.id, menuContext]);
-  async function refreshThemes() { const items = await host.themes(); setThemes(items); return items; }
-  useEffect(() => { if (painted) void refreshThemes().catch(e => session.setMessage(e.message)); }, [painted]);
+  const noDocument = !active;
+  useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
+  function refreshThemes() { return host.themes().then(items => { setThemes(items); return items; }); }
+  useEffect(() => { if (painted) void refreshThemes().catch(error => notify(error.message)); }, [painted, notify]);
   const [omarchy, setOmarchy] = useState<OmarchyPalette | null>(null), themeUnset = useRef(!localStorage.getItem("omarkie-theme-chosen"));
   // omarkie-theme also stores the automatic default; only a theme the user picked is kept over Omarchy.
   function chooseTheme(next: string | ((value: string) => string)) { localStorage.setItem("omarkie-theme-chosen", "true"); themeUnset.current = false; setTheme(next); }
-  async function refreshOmarchy() {
-    const palette = await host.omarchyTheme().catch(() => null); setOmarchy(palette);
-    if (palette && themeUnset.current) { themeUnset.current = false; setTheme("omarchy"); }
+  function refreshOmarchy() {
+    return host.omarchyTheme().catch(() => null).then(palette => {
+      setOmarchy(palette);
+      if (palette && themeUnset.current) { themeUnset.current = false; setTheme("omarchy"); }
+    });
   }
   useEffect(() => { if (painted) void refreshOmarchy(); }, [painted]);
   // Only the selected custom theme feeds applyTheme; a refreshed list with the same CSS must not restyle (full relayout).
   const customThemeCss = themes.find(item => theme === "custom:" + item.id)?.css;
-  useLayoutEffect(() => { const remove = applyTheme(theme, themes, omarchy); void refreshDiagrams().catch(() => {}); return remove; }, [theme, customThemeCss, omarchy]);
-  useLayoutEffect(() => applyFonts(preferences, omarchy?.font ?? null), [preferences.documentFont, preferences.headingFont, preferences.codeFont, preferences.interfaceFont, omarchy]);
+  const installCurrentTheme = useEffectEvent(() => applyTheme(theme, themes, omarchy));
+  useLayoutEffect(() => { const remove = installCurrentTheme(); void refreshDiagrams().catch(() => {}); return remove; }, [theme, customThemeCss, omarchy]);
+  const installCurrentFonts = useEffectEvent(() => applyFonts(preferences, omarchy?.font ?? null));
+  useLayoutEffect(() => installCurrentFonts(), [preferences.documentFont, preferences.headingFont, preferences.codeFont, preferences.interfaceFont, omarchy?.font]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
   }
-  useEffect(() => { void refreshBackground().catch(error => session.setMessage(error.message)); }, []);
+  useEffect(() => { void refreshBackground().catch(error => notify(error.message)); }, [notify]);
   async function chooseBackground() {
     const asset = await host.chooseBackground(); if (!asset) return;
     ++backgroundRequest.current; setBackground(asset); localStorage.setItem(backgroundRevisionKey,crypto.randomUUID());
@@ -840,7 +871,7 @@ export default function App() {
       await Promise.all([renderDiagrams(printDocument.current), renderMath(printDocument.current), document.fonts.ready]);
       const glassNote = vaultRelative(session.folder, active.path);
       if (glassScope && glassNote && host.glass) {
-        const glass = await host.glass({ action: "list", note: glassNote });
+        const glass = await host.glass<{ magnets?: { id: string; fields: Record<string, unknown>; kind?: string | null; deleted?: boolean }[] }>({ action: "list", note: glassNote });
         const magnets = (Array.isArray(glass?.magnets) ? glass.magnets : []).filter((magnet: { deleted?: boolean }) => !magnet.deleted);
         if (magnets.length) await paintGlassPrint(printDocument.current, { note: glassNote, title: active.name, magnets, scope: glassScope });
       }
@@ -860,17 +891,18 @@ export default function App() {
       if (event.key === pluginPreferenceKey && !window.desktop?.savePluginPreferences) setPluginPreferences(loadPluginPreferences());
       if (event.key === "omarkie-theme") setTheme(event.newValue || "light");
       if (event.key === "omarkie-preferences" && !window.desktop?.savePreferences) setPreferences(loadPreferences());
-      if (event.key === backgroundRevisionKey) void refreshBackground().catch(error => session.setMessage(error.message));
+      if (event.key === backgroundRevisionKey) void refreshBackground().catch(error => notify(error.message));
     };
     window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync);
-  }, []);
+  }, [notify]);
+  const activeName = active?.name;
   useEffect(() => {
-    document.title = active ? `${active.name} — Omarkie` : "Omarkie";
-  }, [active?.name]);
+    document.title = activeName === undefined ? "Omarkie" : `${activeName} — Omarkie`;
+  }, [activeName]);
   useEffect(() => {
     if (document.activeElement?.closest('.menu-bar, .more-menu, [role="dialog"]') || document.querySelector('.menu-bar-panel, .more-menu, [role="dialog"]')) return;
     editor()?.focus();
-  }, [session.activeId]);
+  }, [editor]);
   commands.current = ({ action, document: opened, anchor, line, message, note: boardNote, magnet: boardMagnet, stop }) => {
     if (["new", "newWindow", "newTab", "open"].includes(action) && window.desktop?.windowAction) { void host.windowAction(action).catch((error: Error) => session.setMessage(error.message)); return; }
     // Fold view writes nothing but study marks: Undo there takes back the last mark it made.
@@ -993,7 +1025,7 @@ export default function App() {
       await host.persist({ documents: session.documents, activeId: session.activeId });
       const image = await host.chooseImage(active.id, { ...preferences, source: active.content }); if (!image) return;
       if (preferences.imageAutoUpload) { try { const mapping = await host.imageAction(active.id, [image.path], "upload", { ...preferences }); if (mapping?.[image.path]) image.path = mapping[image.path]; } catch (e) { session.setMessage(t("上传失败，已保留本地图片：{{message}}", { message: (e as Error).message })); } }
-      editors.current.get(active.id)?.insert(`![${image.alt.replace(/[\[\]]/g, "")}](${image.path})`);
+      editors.current.get(active.id)?.insert(`![${image.alt.replace(/[[\]]/g, "")}](${image.path})`);
     })().catch(error => session.setMessage(error.message));
     else editor()?.command(action);
   };
@@ -1003,8 +1035,8 @@ export default function App() {
     void window.desktop?.ready?.();
   }, [session.ready]);
   useEffect(() => {
-    if (!session.ready || active && !activeEditorReady) return;
-    const id = active?.id;
+    if (!session.ready || activeId && !activeEditorReady) return;
+    const id = activeId || undefined;
     return afterDocumentPaint(() => {
       if (pluginContext.current.active?.id !== id) return;
       if (id && !firstDocumentPainted.current) {
@@ -1014,7 +1046,7 @@ export default function App() {
       setPaintedDocument(id || null);
       setPainted(true);
     });
-  }, [session.ready, active?.id, activeEditorReady]);
+  }, [session.ready, activeId, activeEditorReady]);
   useEffect(() => host.onCommand((command) => commands.current(command)), []);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
@@ -1046,9 +1078,9 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (!session.message) return;
-    const timer = setTimeout(() => session.setMessage(""), 6500);
+    const timer = setTimeout(() => notify(""), 6500);
     return () => clearTimeout(timer);
-  }, [session.message]);
+  }, [session.message, notify]);
   const status = session.saving
     ? t("正在保存…")
     : active?.conflict
@@ -1371,7 +1403,7 @@ export default function App() {
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
-        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "链接").replace(/[\[\]]/g, character => "\\" + character)}](${value.value})`);
+        if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "链接").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
         else editor()?.command(dialog, value);
         closeDialog();
       }} />}

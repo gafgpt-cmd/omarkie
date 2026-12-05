@@ -59,7 +59,9 @@ async function snapshot(root) {
       try {
         const metadata = await stat(file);
         seen.set(relative, `${metadata.size}:${metadata.mtimeMs}:${metadata.ino}`);
-      } catch {}
+      } catch {
+        // The file vanished between listing and stat; the next scan reports it.
+      }
     }
   }
   await walk(root);

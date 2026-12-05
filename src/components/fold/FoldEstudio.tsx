@@ -7,6 +7,7 @@ import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
 import type { SrsGrade } from "../../glass/srs-model";
+import type { DesktopReply } from "../../types";
 import ExamPanel from "../ExamPanel";
 import type { StudySnapshot } from "../study-canvas";
 import LeechRescue from "../LeechRescue";
@@ -373,7 +374,8 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
   }, [source, sheet]);
   const back: EvidenceControls["reveal"] = (line, y, fact, run) => reveal(line, y, { scrollTop: pane.current?.scrollTop ?? 0, fact, run });
   const check = study.verification;
-  const checks = useMemo(() => check?.cells && new Map(check.cells.map(cell => [cell.id, cell])), [check?.cells]);
+  const cells = check?.cells;
+  const checks = useMemo(() => cells && new Map(cells.map(cell => [cell.id, cell])), [cells]);
   const supported = check?.cells?.reduce((count, cell) => count + Number(cell.supported), 0) ?? 0;
   const claims = useMemo(() => sheet ? sheetNumberClaims(sheet) : new Map(), [sheet]);
   const done = state?.chunks.filter(chunk => chunk.state === "written").length ?? 0;
@@ -401,7 +403,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     const added: string[] = [], reversible: typeof pending = [];
     try {
       for (const draft of cards) {
-        const result = await api({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
+        const result = await api<DesktopReply<{ created?: boolean; resumed?: boolean }>>({ action: "srs-card", note, expectedVault: vault, ...draft, suspended: false });
         if (!result?.ok) throw new Error(t(result?.error || "Could not accept the card."));
         added.push(draft.magnet);
         if (result.value?.created || result.value?.resumed) reversible.push(draft);
