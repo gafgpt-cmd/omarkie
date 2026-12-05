@@ -5,6 +5,7 @@
 // `--summary DIR` reads every shard's JSON under DIR (any depth: one artifact dir per shard and run attempt),
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
+// `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs).
 import { spawn } from "node:child_process";
 import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +14,7 @@ import { parseArgs } from "node:util";
 import { parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" } } });
 
 function shardNeeds(steps) {
   const queue = [], seen = new Set(), tests = path.join(root, "tests") + path.sep;
@@ -89,9 +90,17 @@ async function verify() {
     .map(file => JSON.parse(readFileSync(path.join(directory, file), "utf8")))
     .filter(entry => Number.isFinite(entry.seconds) && entry.seconds > 0)
     .map(entry => [entry.command, Math.max((entry.seconds + 0.5) * 1.25, entry.seconds + 2)]));
-  const all = verifyPlan(JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts, secondsByStep);
+  const scripts = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).scripts;
+  const all = verifyPlan(scripts, secondsByStep);
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
+  if (shard && options.changed !== undefined) throw new Error("--changed and --shard do not combine");
+  if (options.changed !== undefined) {
+    const { changedPlan } = await import("./verify-touched.mjs");
+    const plan = changedPlan(root, scripts, all, options.changed);
+    list = plan.steps;
+    console.log(plan.note);
+  }
   if (shard) {
     const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     list = plan.steps;

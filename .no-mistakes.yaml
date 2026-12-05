@@ -1,8 +1,9 @@
-# Same compatibility checks locally and in CI.
+# Local test: targeted set (verify:steps + suites the diff reaches; full plan when unmapped).
+# Broad regression: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
 commands:
   prepare: npm ci && npx playwright install chromium
   test: >-
-    flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify'
+    flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main'
   lint: npm run lint
 review:
   path_instructions:
