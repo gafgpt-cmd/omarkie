@@ -68,9 +68,9 @@
 
 ## CI
 
-- Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
+- Required PR jobs (`checks`): existing battery shards, strict static checks + mutation harness self-test (`bench-static`), and the deep bench (`bench-deep`).
 - `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels on paid/foreign runners), keeping the strict zero-unreviewed-survivor assertion (`docs/mutation-exemptions.json`); multi-day mutation runs execute locally via `scripts/mutation.mjs`.
-- `bench-deep` (coverage, sharded regressions, sharded flakes) runs on main, nightly, manual dispatch, or a PR labelled `full-bench` (`full-bench.yml`). On other PRs it is skipped and does not block `checks`.
+- `bench-deep` (coverage ratchet, sharded regressions with fix-ref fetch, sharded flakes) runs on every PR, main push, nightly and manual dispatch, and must pass for `checks`: a PR that would turn main red fails its own checks.
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists (references pending approval in `approval.json`). Visual shards stay out of the required `checks` verdict until references are approved.
 - `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
