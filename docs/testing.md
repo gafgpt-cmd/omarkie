@@ -10,6 +10,16 @@
 - Fixing a counted finding: prune with `npx eslint --config scripts/eslint.config.mjs --prune-suppressions --suppressions-location scripts/eslint-suppressions.json .` or `node scripts/security.mjs suppress`.
 - Knip reports unused exports and types as warnings only.
 - Run `npm run verify` for the existing unit and desktop battery.
+- Local runs fan out (no `--shard`, plain or `--changed`):
+  - build steps first (they write `dist/`), then the rest in N shards at once.
+  - timing-budget suites (importing `tests/frame-cadence.mjs` or `tests/perf-budgets.json`, or with an `assert` naming a `budget`/`p95`) run alone after the shards (`[solo]`): budgets only hold uncontended.
+  - shard Xvfb runs `-noreset`: a reset recompiles the keymap into `/tmp` and a full `/tmp` kills the display; a display that dies fails its shard as `Xvfb`.
+  - N: half the cores, capped by free memory (1.5 GiB per shard). Override: `--parallel N` or `OMARKIE_VERIFY_PARALLEL=N`. `--parallel 1` = old serial run.
+  - `CI=true` defaults to 1; `--shard N/M` always runs one shard serially.
+  - per shard: own `TMPDIR` (`$TMPDIR/omvXXXXXX`: Electron profiles, singleton lock, scratch; kept short for the Unix socket path limit), own Xvfb display + X cookie when `OMARKIE_TEST_DISPLAY` is set, own log under `$TMPDIR/omarkie-verify-*/shard-K/verify.log`.
+  - console lines carry `[K/N]`; one merged PASS/FAIL, each failure tagged `[shard K/N]`.
+  - a passing shard's scratch is removed; a failing shard's stays for inspection.
+  - shards contend for CPU: PERF budgets can trip without `OMARKIE_VERIFY_PERF=report`.
 - Run `npm run verify -- --changed origin/main` for the targeted set (the local no-mistakes `test` command):
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).
   - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const scripts = fileURLToPath(new URL("../scripts/", import.meta.url));
+
+// Each step records its shard environment, then waits for the other step to start: run one after the other,
+// the first step times out and fails, so a pass proves both shards were running at the same time.
+const step = (self, other) => `
+import { execFileSync } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+const display = process.env.OMARKIE_TEST_DISPLAY ?? "";
+writeFileSync("${self}.start", JSON.stringify({ tmp: process.env.TMPDIR, shard: process.env.OMARKIE_VERIFY_SHARD, display,
+  xauthority: process.env.XAUTHORITY ?? "", socket: existsSync("/tmp/.X11-unix/X" + display.replace(/^:/, "")) }));
+const deadline = Date.now() + 30_000;
+while (!existsSync("${other}.start")) {
+  if (Date.now() > deadline) { console.error("FAIL: ${self} never saw ${other} start; shards ran one after another"); process.exit(1); }
+  await new Promise(resolve => setTimeout(resolve, 50));
+}
+writeFileSync("${self}.done", "");
+if (existsSync("fail-${self}")) { console.error("FAIL: ${self} broke"); process.exit(1); }
+if (existsSync("kill-display-${self}")) {
+  const server = execFileSync("ps", ["-eo", "pid=,args="], { encoding: "utf8" }).split("\\n")
+    .find(line => line.includes("Xvfb") && line.includes(process.env.XAUTHORITY));
+  process.kill(Number(server.trim().split(/\\s+/)[0]));
+  while (existsSync("/tmp/.X11-unix/X" + display.replace(/^:/, ""))) await new Promise(resolve => setTimeout(resolve, 50));
+}
+`;
+
+// Timing-budget suites (they import tests/frame-cadence.mjs or tests/perf-budgets.json, or assert a budget) record whether both shards had already finished.
+const timedStep = (self, budgets) => `
+import { existsSync, writeFileSync } from "node:fs";
+${budgets}
+writeFileSync("${self}.start", JSON.stringify({ budget, shard: process.env.OMARKIE_VERIFY_SHARD, after: existsSync("a.done") && existsSync("b.done") }));
+`;
+
+function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false } = {}) {
+  const root = mkdtempSync(path.join(tmpdir(), "verify-parallel-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
+  for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  const commands = ["a", "b"].map(name => `"${process.execPath}" ${name}.mjs`);
+  writeFileSync(path.join(root, "a.mjs"), step("a", "b"));
+  writeFileSync(path.join(root, "b.mjs"), step("b", "a"));
+  if (fail) writeFileSync(path.join(root, `fail-${fail}`), "");
+  if (killDisplay) writeFileSync(path.join(root, `kill-display-${killDisplay}`), "");
+  if (frames) {
+    mkdirSync(path.join(root, "tests"));
+    writeFileSync(path.join(root, "tests", "frame-cadence.mjs"), "export const budget = 1;\n");
+    writeFileSync(path.join(root, "tests", "perf-budgets.json"), JSON.stringify({ launch: 2 }));
+    writeFileSync(path.join(root, "tests", "c.mjs"), timedStep("c", `import { budget } from "./frame-cadence.mjs";`));
+    writeFileSync(path.join(root, "tests", "d.mjs"), timedStep("d", `import budgets from "./perf-budgets.json" with { type: "json" };\nconst budget = budgets.launch;`));
+    writeFileSync(path.join(root, "tests", "e.mjs"), timedStep("e", `import assert from "node:assert/strict";\nconst budget = 3;\nassert.ok(performance.now() > 0, "over the budget");`));
+    commands.unshift(...["c", "d", "e"].map(name => `"${process.execPath}" tests/${name}.mjs`));
+  }
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": commands.join(" && ") } }), "utf8");
+  for (const [index, command] of commands.entries())
+    writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: 10 }), "utf8");
+  const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
+    cwd: root, encoding: "utf8",
+    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", ...env },
+  });
+  const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
+  const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
+  return { run, a: started("a"), b: started("b"), c: started("c"), d: started("d"), e: started("e"), result, commands };
+}
+
+test("timing-budget suites run alone after the parallel shards finish", t => {
+  const { run, a, b, c, d, e } = verifyParallel(t, { frames: true });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /verify: 2 shards in parallel, then 3 timing-budget steps alone/);
+  assert.deepEqual([a.shard, b.shard], ["1/2", "2/2"]);
+  assert.deepEqual(c, { budget: 1, shard: "solo", after: true });
+  assert.deepEqual(d, { budget: 2, shard: "solo", after: true });
+  assert.deepEqual(e, { budget: 3, shard: "solo", after: true });
+});
+
+test("two shards run at the same time, each in its own temp dir, and the run passes once", t => {
+  const { run, a, b, result } = verifyParallel(t);
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.match(run.stdout, /verify: 2 shards in parallel/);
+  assert.match(run.stdout, /VERIFY PASS: 2\/2 steps/);
+  assert.deepEqual([a.shard, b.shard], ["1/2", "2/2"]);
+  assert.notEqual(a.tmp, b.tmp, "each shard gets its own TMPDIR, so its own Electron profiles and singleton lock");
+  assert.deepEqual(result.failed, []);
+});
+
+test("a failure in one shard fails the whole run and names that shard", t => {
+  const { run, a, b, result, commands } = verifyParallel(t, { fail: "b" });
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.ok(a && b, "both shards started");
+  assert.match(run.stderr, /VERIFY FAIL: 1 of 2 steps failed/);
+  assert.ok(run.stderr.includes(`- [shard 2/2] ${commands[1]} (exit 1)`), run.stderr);
+  assert.ok(run.stderr.includes("FAIL: b broke"), "the failing step's first error is reported");
+  assert.deepEqual(result.failed.map(entry => [entry.shard, entry.command]), [["2/2", commands[1]]]);
+});
+
+test("OMARKIE_VERIFY_PARALLEL sets the shard count and a bad count is refused", t => {
+  assert.equal(verifyParallel(t, { args: [], env: { OMARKIE_VERIFY_PARALLEL: "2" } }).run.status, 0);
+  const refused = verifyParallel(t, { args: ["--parallel", "0"] }).run;
+  assert.notEqual(refused.status, 0);
+  assert.match(refused.stderr, /--parallel expects a positive integer, got "0"/);
+  const combined = verifyParallel(t, { args: ["--parallel", "2", "--shard", "1/2"] }).run;
+  assert.notEqual(combined.status, 0);
+  assert.match(combined.stderr, /--parallel and --shard do not combine/);
+});
+
+const xvfb = process.platform === "linux" && spawnSync("Xvfb", ["-help"]).error === undefined;
+test("with a test display each shard gets its own live Xvfb display and X authority", { skip: !xvfb && "Xvfb is not installed" }, t => {
+  const { run, a, b } = verifyParallel(t, { env: { OMARKIE_TEST_DISPLAY: ":outer" } });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  for (const shard of [a, b]) {
+    assert.match(shard.display, /^:\d+$/, "the shard's display replaces the outer one");
+    assert.ok(shard.socket, `display ${shard.display} is up while the shard runs`);
+    assert.match(shard.xauthority, /omarkie-verify-[^/]+\/shard-\d\/Xauthority$/, "the cookie file lives in the shard's own dir");
+  }
+  assert.notEqual(a.display, b.display);
+});
+
+test("a shard whose display dies fails the run and names the dead display", { skip: !xvfb && "Xvfb is not installed" }, t => {
+  const { run, a, result } = verifyParallel(t, { env: { OMARKIE_TEST_DISPLAY: ":outer" }, killDisplay: "a" });
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.ok(run.stderr.includes(`- [shard 1/2] Xvfb (exit 1)`), run.stderr);
+  assert.ok(run.stderr.includes(`display ${a.display} died`), run.stderr);
+  assert.deepEqual(result.failed.map(entry => [entry.shard, entry.command]), [["1/2", "Xvfb"]]);
+});

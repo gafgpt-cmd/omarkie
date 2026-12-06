@@ -6,50 +6,126 @@
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
 // `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs).
-import { spawn } from "node:child_process";
-import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
+// cores and memory, `OMARKIE_VERIFY_PARALLEL`, 1 under CI). Each shard gets its own TMPDIR (so its own Electron
+// user data and singleton lock), its own Xvfb display when OMARKIE_TEST_DISPLAY is set, and its own log file.
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
+import { parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, parallel: { type: "string" } } });
 
-function shardNeeds(steps) {
-  const queue = [], seen = new Set(), tests = path.join(root, "tests") + path.sep;
+// One shard holds one Electron app plus its Playwright driver and node test process.
+const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
+
+function parallelCount() {
+  const value = options.parallel ?? process.env.OMARKIE_VERIFY_PARALLEL;
+  if (value !== undefined && value !== "") {
+    if (!/^[1-9]\d*$/.test(value)) throw new Error(`--parallel expects a positive integer, got "${value}"`);
+    return Number(value);
+  }
+  if (process.env.CI === "true") return 1;
+  return Math.max(1, Math.min(Math.floor(os.availableParallelism() / 2), Math.floor(os.freemem() / MEMORY_PER_SHARD)));
+}
+
+// Xvfb picks a free display itself (-displayfd), so concurrent shards never race for a number.
+// The server loads every cookie in its -auth file whatever display it names; clients look theirs up by display.
+const displays = new Set();
+async function startDisplay(dir) {
+  const auth = path.join(dir, "Xauthority"), cookie = randomBytes(16).toString("hex");
+  const xauth = display => {
+    const result = spawnSync("xauth", ["-q", "-f", auth, "add", display, ".", cookie], { encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`xauth add ${display} failed: ${result.error?.message ?? result.stderr}`);
+  };
+  writeFileSync(auth, "", { mode: 0o600 });
+  xauth(":0");
+  // -noreset: Xvfb recompiles its keymap into /tmp on every reset (each time the last client leaves) and dies if that write fails.
+  const server = spawn("Xvfb", ["-displayfd", "3", "-auth", auth, "-nolisten", "tcp", "-noreset", "-screen", "0", "640x480x24"], { stdio: ["ignore", "ignore", "pipe", "pipe"] });
+  displays.add(server);
+  let stderr = "", exited;
+  server.on("exit", (code, signal) => { displays.delete(server); exited = signal ?? code; });
+  server.stderr.setEncoding("utf8").on("data", chunk => { stderr = (stderr + chunk).slice(-2000); });
+  try {
+    const number = await new Promise((resolve, reject) => {
+      let text = "";
+      server.stdio[3].setEncoding("utf8").on("data", chunk => { text += chunk; if (text.includes("\n")) resolve(text.trim()); });
+      server.on("error", reject);
+      server.on("exit", code => reject(new Error(`Xvfb exited (${code}) before reporting a display: ${stderr.trim()}`)));
+    });
+    xauth(`:${number}`);
+    return {
+      env: { DISPLAY: `:${number}`, OMARKIE_TEST_DISPLAY: `:${number}`, XAUTHORITY: auth }, stop: () => server.kill(),
+      died: () => exited === undefined ? undefined : `display :${number} died (${exited}): ${stderr.trim().split("\n").slice(-3).join(" | ")}`,
+    };
+  } catch (error) {
+    server.kill();
+    throw error;
+  }
+}
+function stopDisplaysOnExit() {
+  const stop = () => { for (const server of displays) server.kill(); };
+  process.on("exit", stop);
+  for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) process.on(signal, () => { stop(); process.exit(code); });
+}
+
+// Every tests/ file the steps name (globs expanded) plus their local imports under tests/.
+function testClosure(steps) {
+  const queue = [], seen = new Map(), tests = path.join(root, "tests") + path.sep;
   for (const command of steps) {
     for (const token of command.match(/\btests\/[^\s'"]+\.m?js\b/g) ?? []) {
       for (const matched of globSync(token, { cwd: root })) {
         const absolute = path.resolve(root, matched);
-        if (!seen.has(absolute)) { seen.add(absolute); queue.push(absolute); }
+        if (!seen.has(absolute)) { seen.set(absolute, ""); queue.push(absolute); }
       }
     }
   }
-  let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
   while (queue.length) {
     const file = queue.pop();
     const source = readFileSync(file, "utf8");
+    seen.set(file, source);
+    for (const match of source.matchAll(/\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]/g)) {
+      const resolved = path.resolve(path.dirname(file), match[1]);
+      if (resolved.startsWith(tests) && existsSync(resolved) && !seen.has(resolved)) {
+        seen.set(resolved, ""); queue.push(resolved);
+      }
+    }
+  }
+  return seen;
+}
+
+function shardNeeds(steps) {
+  let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
+  for (const source of testClosure(steps).values()) {
     if (/\bchromium\.launch\b/.test(source)) chromium = true;
     if (/\brecordVideo\b/.test(source)) ffmpeg = true;
     if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
     if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
     if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
-    for (const match of source.matchAll(/\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]/g)) {
-      const resolved = path.resolve(path.dirname(file), match[1]);
-      if (resolved.startsWith(tests) && existsSync(resolved) && !seen.has(resolved)) {
-        seen.add(resolved); queue.push(resolved);
-      }
-    }
   }
   return { chromium, ffmpeg, libreoffice, pandoc, poppler };
 }
 
-function run(command) {
+// Suites that assert timing budgets only hold them on an uncontended host: frame and long-task budgets
+// (tests/frame-cadence.mjs), launch/open medians (tests/perf-budgets.json), and in-test asserts naming a budget or p95.
+const frameBudgets = path.join(root, "tests", "frame-cadence.mjs");
+const timingBudget = /\bfrom\s+["']\.\/perf-budgets\.json["']|\bassert(?:\.\w+)?\([^;]*\b(?:budget|p95)\b/;
+const measuresTime = command => {
+  const closure = testClosure([command]);
+  return closure.has(frameBudgets) || [...closure.values()].some(source => timingBudget.test(source));
+};
+
+// A shard (`prefix` set) writes whole lines tagged with its prefix and keeps a raw copy in `log`.
+function run(command, { env = process.env, prefix = "", log } = {}) {
   return new Promise(resolve => {
     const child = spawn(command, {
-      cwd: root, shell: true, stdio: ["inherit", "pipe", "pipe"],
-      env: { ...process.env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${process.env.PATH}` },
+      cwd: root, shell: true, stdio: [prefix ? "ignore" : "inherit", "pipe", "pipe"],
+      env: { ...env, PATH: `${path.join(root, "node_modules", ".bin")}${path.delimiter}${env.PATH}` },
     });
     const notes = [];
     // node --test top-level failures, or a desktop suite's first error and where it was thrown.
@@ -63,12 +139,20 @@ function run(command) {
       let pending = "";
       stream.setEncoding("utf8");
       stream.on("data", chunk => {
-        out.write(chunk);
+        if (!prefix) out.write(chunk);
+        log?.write(chunk);
         const lines = (pending + chunk).split("\n");
         pending = lines.pop();
-        for (const line of lines) note(line);
+        for (const line of lines) {
+          if (prefix) out.write(`${prefix}${line}\n`);
+          note(line);
+        }
       });
-      stream.on("end", () => { if (pending) note(pending); });
+      stream.on("end", () => {
+        if (!pending) return;
+        if (prefix) out.write(`${prefix}${pending}\n`);
+        note(pending);
+      });
     };
     relay(child.stdout, process.stdout);
     relay(child.stderr, process.stderr);
@@ -77,10 +161,84 @@ function run(command) {
 }
 
 function printFailures(failed) {
-  for (const { command, code, signal, notes, kind } of failed) {
-    console.error(`- ${command} (${kind === "performance" ? "performance budget" : signal ?? `exit ${code}`})`);
+  for (const { command, code, signal, notes, kind, shard } of failed) {
+    console.error(`- ${shard ? `[shard ${shard}] ` : ""}${command} (${kind === "performance" ? "performance budget" : signal ?? `exit ${code}`})`);
     for (const note of notes) console.error(`    ${note.slice(0, 300)}`);
   }
+}
+
+// Runs `list` in order into the shared `results`; a shard passes its env, line prefix, log and name.
+async function runSteps(list, results, { budgets, reportPerf, env, prefix = "", log, shard }) {
+  const say = (write, line) => { write(`${line.startsWith("\n") ? "\n" : ""}${prefix}${line.replace(/^\n/, "")}`); log?.write(`${line}\n`); };
+  for (const [index, command] of list.entries()) {
+    say(console.log, `\n=== verify ${index + 1}/${list.length}: ${command}`);
+    let started = performance.now();
+    let result = await run(command, { env, prefix, log });
+    let elapsedSeconds = (performance.now() - started) / 1000;
+    const budget = budgets[command];
+    // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget.
+    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true") {
+      say(console.warn, `=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
+      started = performance.now();
+      result = await run(command, { env, prefix, log });
+      elapsedSeconds = (performance.now() - started) / 1000;
+    }
+    results.seconds[command] = elapsedSeconds;
+    if (result.code !== 0) results.failed.push({ command, ...result, ...(shard && { shard }) });
+    else if (budget !== undefined && elapsedSeconds > budget) {
+      const overrun = {
+        command, ...result, kind: "performance",
+        budgetSeconds: budget, elapsedSeconds,
+        notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
+        ...(shard && { shard }),
+      };
+      if (reportPerf) results.overruns.push(overrun);
+      else results.failed.push(overrun);
+    }
+  }
+}
+
+// Build steps write dist/ that desktop suites load, so they run first; the rest split into shards that run at once.
+async function runParallel(list, count, results, { scripts, secondsByStep, ...stepOptions }) {
+  const build = new Set(scripts.build === undefined ? [] : verifySteps(scripts, "build"));
+  await runSteps(list.filter(command => build.has(command)), results, stepOptions);
+  const rest = list.filter(command => !build.has(command));
+  const solo = rest.filter(measuresTime);
+  const plans = shardPlan(rest.filter(command => !solo.includes(command)), count, secondsByStep).filter(plan => plan.steps.length);
+  if (!plans.length && !solo.length) return;
+  const runDir = mkdtempSync(path.join(os.tmpdir(), "omarkie-verify-"));
+  console.log(`\nverify: ${plans.length} shards in parallel, then ${solo.length} timing-budget steps alone; logs in ${runDir}`);
+  if (process.env.OMARKIE_TEST_DISPLAY) stopDisplaysOnExit();
+  const runShard = async (shard, name, steps) => {
+    const dir = path.join(runDir, name);
+    mkdirSync(dir);
+    // Chromium's SingletonSocket lands under TMPDIR and a Unix socket path stops at 107 bytes: keep the shard TMPDIR one short level deep.
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "omv"));
+    const log = createWriteStream(path.join(dir, "verify.log"));
+    log.on("error", error => console.warn(`verify shard ${shard}: log write failed: ${error.message}`));
+    console.log(`verify shard ${shard}: ${steps.length} steps, TMPDIR ${tmp}, log ${path.join(dir, "verify.log")}`);
+    const env = { ...process.env, TMPDIR: tmp, OMARKIE_VERIFY_SHARD: shard };
+    let display;
+    try {
+      if (process.env.OMARKIE_TEST_DISPLAY) display = await startDisplay(dir);
+    } catch (error) {
+      results.failed.push({ command: "Xvfb", code: 1, signal: null, notes: [String(error.message)], shard });
+      log.end();
+      return;
+    }
+    try {
+      await runSteps(steps, results, { ...stepOptions, env: { ...env, ...display?.env }, prefix: `[${shard}] `, log, shard });
+      const died = display?.died();
+      if (died) results.failed.push({ command: "Xvfb", code: 1, signal: null, notes: [died], shard });
+    } finally {
+      display?.stop();
+      await new Promise(resolve => log.end(resolve));
+    }
+    // Keep a failing shard's scratch for inspection; a passing shard's Electron profiles are only bulk.
+    if (!results.failed.some(entry => entry.shard === shard)) rmSync(tmp, { recursive: true, force: true });
+  };
+  await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps)));
+  if (solo.length) await runShard("solo", "solo", solo);
 }
 
 async function verify() {
@@ -95,6 +253,7 @@ async function verify() {
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
   if (shard && options.changed !== undefined) throw new Error("--changed and --shard do not combine");
+  if (shard && options.parallel !== undefined) throw new Error("--parallel and --shard do not combine");
   if (options.changed !== undefined) {
     const { changedPlan } = await import("./verify-touched.mjs");
     const plan = changedPlan(root, scripts, all, options.changed);
@@ -115,34 +274,13 @@ async function verify() {
     const plan = shardPlan(all, shard.count, secondsByStep)[shard.index - 1];
     console.log(`verify ${label}${list.length} of ${all.length} steps, ${Math.round(plan.seconds / 60)} measured CI minutes`);
   }
-  const failed = [], seconds = {}, overruns = [];
+  const results = { failed: [], seconds: {}, overruns: [] };
   // Local gates on slower hosts report perf overruns without failing; CI always enforces every budget.
   const reportPerf = process.env.OMARKIE_VERIFY_PERF === "report" && process.env.CI !== "true";
-  for (const [index, command] of list.entries()) {
-    console.log(`\n=== verify ${index + 1}/${list.length}: ${command}`);
-    let started = performance.now();
-    let result = await run(command);
-    let elapsedSeconds = (performance.now() - started) / 1000;
-    const budget = budgets[command];
-    // Retry once under CI when every functional assertion passed and only a noisy-host jitter spike tripped the perf budget.
-    if (result.code === 0 && budget !== undefined && elapsedSeconds > budget && process.env.CI === "true") {
-      console.warn(`=== verify PERF retry (${elapsedSeconds.toFixed(3)} s > ${budget.toFixed(3)} s): ${command}`);
-      started = performance.now();
-      result = await run(command);
-      elapsedSeconds = (performance.now() - started) / 1000;
-    }
-    seconds[command] = elapsedSeconds;
-    if (result.code !== 0) failed.push({ command, ...result });
-    else if (budget !== undefined && elapsedSeconds > budget) {
-      const overrun = {
-        command, ...result, kind: "performance",
-        budgetSeconds: budget, elapsedSeconds,
-        notes: [`PERF: ${elapsedSeconds.toFixed(3)} s exceeds ${budget.toFixed(3)} s`],
-      };
-      if (reportPerf) overruns.push(overrun);
-      else failed.push(overrun);
-    }
-  }
+  const count = shard ? 1 : Math.min(parallelCount(), list.length);
+  if (count > 1) await runParallel(list, count, results, { scripts, secondsByStep, budgets, reportPerf });
+  else await runSteps(list, results, { budgets, reportPerf });
+  const { failed, seconds, overruns } = results;
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
     writeFileSync(options.json, JSON.stringify({
