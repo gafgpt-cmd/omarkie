@@ -382,7 +382,8 @@ jobs:
       - name: Detect approved references
         id: refs
         run: |
-          if [ -f tests/visual-baselines/capture.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::bench-visual skipped: no approved references (tests/visual-baselines/capture.json absent)"; fi
+          approved=$(node -p 'Object.keys(require("./tests/visual-baselines/approval.json").approved).length')
+          if [ -f tests/visual-baselines/capture.json ] && [ "$approved" -gt 0 ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::bench-visual skipped: no approved references (approval.json approved {} or capture.json absent)"; fi
 
   bench-visual:
     needs: [detect-visual]
@@ -395,7 +396,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+        shard: [1, 2, 3]
     env:
       OMARKIE_VISUAL_CONTAINER: "1"
       OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
@@ -412,9 +413,10 @@ jobs:
       - name: Compare approved Electron references and audit every view
         env:
           SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ strategy.job-total }}
           NODE_OPTIONS: --max-old-space-size=1024
           OMARKIE_BENCH_DIR: ${{ runner.temp }}/omarkie-bench/visual
-        run: npm run test:visual -- --shard="$SHARD/17"
+        run: xvfb-run -a --server-args="-screen 0 1440x900x24 -dpi 96" npm run test:visual -- --shard="$SHARD/$TOTAL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -425,7 +427,7 @@ jobs:
 
   checks:
     # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
-    needs: [checks-shard, bench-static, bench-core, bench-deep]
+    needs: [checks-shard, bench-static, bench-core, bench-deep, detect-visual, bench-visual]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
@@ -448,7 +450,11 @@ jobs:
           if [ "$BENCH_STATIC" != success ]; then echo "::error::bench-static job: $BENCH_STATIC"; exit 1; fi
           if [ "$BENCH_CORE" != success ] && [ "$BENCH_CORE" != skipped ]; then echo "::error::bench-core jobs: $BENCH_CORE"; exit 1; fi
           if [ "$BENCH_DEEP" != success ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
+          if [ "$DETECT_VISUAL" != success ]; then echo "::error::detect-visual job: $DETECT_VISUAL"; exit 1; fi
+          if [ "$BENCH_VISUAL" != success ] && [ "$BENCH_VISUAL" != skipped ]; then echo "::error::bench-visual jobs: $BENCH_VISUAL"; exit 1; fi
         env:
+          DETECT_VISUAL: ${{ needs.detect-visual.result }}
+          BENCH_VISUAL: ${{ needs.bench-visual.result }}
           SHARD_JOBS: ${{ needs.checks-shard.result }}
           BENCH_STATIC: ${{ needs.bench-static.result }}
           BENCH_CORE: ${{ needs.bench-core.result }}
