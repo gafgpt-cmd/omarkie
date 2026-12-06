@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
-import { appReady } from "./app-readiness.mjs";
+import { appReady, saved } from "./app-readiness.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 import { createTranslator } from "../shared/i18n.mjs";
 export const t = createTranslator("en");
@@ -177,8 +177,7 @@ export async function auditEdits(edits) {
       if (["bold", "italic", "underline", "strike", "inline-code", "comment", "highlight", "superscript", "subscript", "clear-format"].includes(action)) {
         await page.keyboard.press("Home"); await page.keyboard.press("Shift+End");
       }
-      await command(action, route);
-      await expect.poll(() => readFile(file, "utf8")).toMatch(expected);
+      await saved(application, file, text => expected.test(text), () => command(action, route));
       assert.match(await sourceText(), expected, `${action}: ${route}`);
       pass(`${action}: ${route}`, "Command changes actual Markdown", String(expected));
       });
