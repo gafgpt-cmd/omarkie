@@ -82,7 +82,7 @@ Known-survivors baseline (`docs/mutation-baseline.json`):
 - Identity: module, mutator, replacement and the exact original text of the mutated span, with a count. Line and column are ignored, so edits elsewhere in a module keep its entries.
 - A src/shared PR that adds no survivor passes; a new survivor, or more copies of a known one, fails.
 - Killed known survivors print a refresh hint; they never fail the gate.
-- Refresh after tests kill survivors or scope changes: `npm run test:mutation:full && node scripts/mutation.mjs --write-baseline`, then commit the file. One Stryker run at a time; check free RAM first.
+- Refresh after tests kill survivors or scope changes: `npm run test:mutation:full; node scripts/mutation.mjs --write-baseline` (`;`: the full run exits nonzero while survivors are unrecorded), then commit the file. One Stryker run at a time; check free RAM first.
 
 GitHub (`.github/workflows/mutation.yml`):
 

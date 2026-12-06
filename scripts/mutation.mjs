@@ -15,7 +15,7 @@ const unresolved = new Set(["Survived", "NoCoverage"]);
 const manifestPath = path.join(root, "docs/mutation-exemptions.json");
 const baselinePath = path.join(root, "docs/mutation-baseline.json");
 const emptyBaseline = { schemaVersion: 1, survivors: [] };
-const refreshCommand = "npm run test:mutation:full && node scripts/mutation.mjs --write-baseline";
+const refreshCommand = "npm run test:mutation:full; node scripts/mutation.mjs --write-baseline";
 
 function selectedFiles(patterns) {
   return [...globSync(patterns.filter(pattern => !pattern.startsWith("!")), {
@@ -156,6 +156,7 @@ function writeBaseline() {
   assert(plan.mode === "full" && !plan.shard && !plan.diffScoped, `--write-baseline needs the report of an unsharded full run: ${refreshCommand}`);
   const expected = selectedFiles(config.mutate);
   assert.deepEqual(plan.modules, expected, `Full run scope differs from the current mutation scope: ${refreshCommand}`);
+  assert(statSync(path.join(output, "mutation.json")).mtimeMs > statSync(path.join(output, "plan.json")).mtimeMs, `mutation.json predates the last planned run; Stryker did not finish: ${refreshCommand}`);
   const report = json(path.join(output, "mutation.json"));
   for (const [file, result] of Object.entries(report.files)) assert.equal(result.source, readFileSync(path.join(root, file), "utf8"), `${file} changed since the full run: ${refreshCommand}`);
   const summary = summarize(report, json(manifestPath), expected);
@@ -272,28 +273,24 @@ function selfTest() {
   assert.notEqual(fullKey(new Map(sourceFiles).set("scripts/loader.mjs", "changed"), shards[0]), fullKey(sourceFiles, shards[0]), "non-mutated inputs still invalidate every shard");
   const scoped = shards.map(shard => plan(sourceFiles, shard, ["shared/b.mjs", "shared/c.mjs", "src/d.ts"]).modules);
   assert.deepEqual(scoped, [["shared/b.mjs"], ["shared/c.mjs"], ["src/d.ts"]], "diff-scoped PR shards split changed modules evenly by size");
-  const at = (source, text) => {
-    const before = source.slice(0, source.indexOf(text)).split("\n");
-    const column = before.at(-1).length + 1;
-    return { start: { line: before.length, column }, end: { line: before.length, column: column + text.length } };
-  };
-  const survivorReport = (source, texts) => ({ files: { "src/probe.ts": { source, mutants: texts.map((text, id) => ({ id: String(id), status: id % 2 ? "NoCoverage" : "Survived", mutatorName: "ConditionalExpression", replacement: "true", location: at(source, text) })) } } });
+  const span = line => ({ start: { line, column: 23 }, end: { line, column: 28 } });
+  const survivorReport = (source, lines) => ({ files: { "src/probe.ts": { source, mutants: lines.map((line, id) => ({ id: String(id), status: id % 2 ? "NoCoverage" : "Survived", mutatorName: "ConditionalExpression", replacement: "true", location: span(line) })) } } });
   const original = "export const f = x => x > 0;\n";
-  const first = summarize(survivorReport(original, ["x > 0"]), empty, ["src/probe.ts"]);
-  assert.equal(first.survivors[0].original, "x > 0", "report positions are 1-based with an exclusive end");
+  const first = summarize(survivorReport(original, [1]), empty, ["src/probe.ts"]);
+  assert.equal(first.survivors[0].original, "x > 0", "mutation-testing-report-schema Location: 1-based line/column, start inclusive, end exclusive");
   const baseline = buildBaseline(first.survivors, 1, []);
   validateBaseline(baseline);
   const edited = `// moved down\n${original}export const g = y => y < 9;\n`;
-  const shifted = summarize(survivorReport(edited, ["x > 0"]), empty, ["src/probe.ts"], baseline);
+  const shifted = summarize(survivorReport(edited, [2]), empty, ["src/probe.ts"], baseline);
   assert.deepEqual([shifted.unreviewed.length, shifted.known.length], [0, 1], "a known survivor still passes after edits elsewhere in its module");
-  assert.equal(summarize(survivorReport(edited, ["x > 0", "y < 9"]), empty, ["src/probe.ts"], baseline).unreviewed[0].original, "y < 9", "a new survivor fails");
+  assert.equal(summarize(survivorReport(edited, [2, 3]), empty, ["src/probe.ts"], baseline).unreviewed[0].original, "y < 9", "a new survivor fails");
   const twice = "export const f = x => x > 0;\nexport const h = x => x > 0;\n";
-  const duplicated = survivorReport(twice, ["x > 0"]);
-  duplicated.files["src/probe.ts"].mutants.push({ ...duplicated.files["src/probe.ts"].mutants[0], id: "1", location: { start: { line: 2, column: 23 }, end: { line: 2, column: 28 } } });
+  const duplicated = survivorReport(twice, [1]);
+  duplicated.files["src/probe.ts"].mutants.push({ ...duplicated.files["src/probe.ts"].mutants[0], id: "1", location: span(2) });
   assert.equal(summarize(duplicated, empty, ["src/probe.ts"], baseline).unreviewed.length, 1, "survivors beyond the known count fail");
   assert.equal(summarize(survivorReport(original, []), empty, ["src/probe.ts"], baseline).resolved.length, 1, "killed known survivors are reported for refresh");
   assert.equal(summarize(survivorReport(original, []), empty, ["src/other.ts"], baseline).resolved.length, 0, "modules outside the run keep their known survivors");
-  const many = summarize(survivorReport(edited, ["y < 9", "x > 0"]), empty, ["src/probe.ts"]).survivors;
+  const many = summarize(survivorReport(edited, [3, 2]),empty, ["src/probe.ts"]).survivors;
   assert.deepEqual(buildBaseline([...many].reverse(), 2, []), buildBaseline(many, 2, []), "baseline output does not depend on report order");
   assert.throws(() => validateBaseline({ ...baseline, survivors: [...baseline.survivors, baseline.survivors[0]] }));
   assert.throws(() => validateBaseline({ ...baseline, survivors: [{ ...baseline.survivors[0], count: 0 }] }));
