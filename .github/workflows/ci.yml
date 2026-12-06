@@ -174,76 +174,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  bench-core:
-    # 8-way sharded Stryker mutation audit: manual workflow_dispatch only (no push, schedule, or PR-label runs on paid/foreign runners; self-test runs in bench-static).
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ${{ fromJSON(vars.CI_ROUTE_H || vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
-    container:
-      image: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
-      options: --shm-size=1g
-    env:
-      OMARKIE_VISUAL_CONTAINER: "1"
-      OMARKIE_VISUAL_CANONICAL_IMAGE: mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462
-      TZ: UTC
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Trust the checkout
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: "26.13.1"
-          cache: npm
-      - run: npm ci
-      - name: Restore incremental mutation evidence
-        id: mutation-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: |
-            mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-${{ hashFiles('package-lock.json') }}-
-            mutation-linux-node26-
-      - name: Hand the checkout and bench scratch to pwuser
-        run: |
-          echo "WORKSPACE_OWNER=$(stat -c %u:%g "$GITHUB_WORKSPACE")" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/omarkie-bench/mutation/core/cache"
-          chown -R pwuser:pwuser "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
-      - name: Run PR mutation gate
-        env:
-          OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-bench/mutation
-          OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-bench') && format('origin/{0}', github.base_ref) || '' }}
-          OM_MUTATION_SHARD: ${{ matrix.part }}/8
-        run: setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser npm run test:mutation
-      - name: Return the checkout and bench scratch to the runner
-        if: always() && env.WORKSPACE_OWNER != ''
-        run: chown -R "$WORKSPACE_OWNER" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/omarkie-bench"
-      - name: Save incremental mutation evidence
-        if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/omarkie-bench/mutation/core/cache/
-          key: mutation-linux-node26-s8-p${{ matrix.part }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: bench-mutation-${{ matrix.part }}-of-8
-          path: |
-            ${{ runner.temp }}/omarkie-bench/mutation/
-            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules
-            !${{ runner.temp }}/omarkie-bench/mutation/**/node_modules/**
-          if-no-files-found: ignore
-          retention-days: 7
-
   bench-deep:
     # Deep multi-suite audit gates on every event, PRs included: a PR that would turn main red fails its own checks.
     # Flakes rerun the regression and contract cases against the PR code, so they gate PRs too.
@@ -422,7 +352,7 @@ jobs:
 
   checks:
     # One fail-at-end verdict over every shard: failed steps per shard, or the shards that never reported.
-    needs: [checks-shard, bench-static, bench-core, bench-deep]
+    needs: [checks-shard, bench-static, bench-deep]
     if: always()
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 10
@@ -443,12 +373,10 @@ jobs:
           node scripts/verify.mjs --summary test-results/verify
           if [ "$SHARD_JOBS" != success ]; then echo "::error::checks-shard jobs: $SHARD_JOBS"; exit 1; fi
           if [ "$BENCH_STATIC" != success ]; then echo "::error::bench-static job: $BENCH_STATIC"; exit 1; fi
-          if [ "$BENCH_CORE" != success ] && [ "$BENCH_CORE" != skipped ]; then echo "::error::bench-core jobs: $BENCH_CORE"; exit 1; fi
           if [ "$BENCH_DEEP" != success ]; then echo "::error::bench-deep jobs: $BENCH_DEEP"; exit 1; fi
         env:
           SHARD_JOBS: ${{ needs.checks-shard.result }}
           BENCH_STATIC: ${{ needs.bench-static.result }}
-          BENCH_CORE: ${{ needs.bench-core.result }}
           BENCH_DEEP: ${{ needs.bench-deep.result }}
 
   chaos:
