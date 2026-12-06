@@ -360,7 +360,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const seen = new Set<Element>();
     let timer = 0;
     const settle = () => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const found = new Set<string>();
         view.units.forEach((unit, at) => {
@@ -375,7 +375,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     }, { root: frame });
     for (const unit of view.units) observer.observe(unit.root);
     settleRead.current = settle;
-    return () => { observer.disconnect(); clearTimeout(timer); settleRead.current = () => {}; };
+    return () => { observer.disconnect(); window.clearTimeout(timer); settleRead.current = () => {}; };
   }, [ladder, id, sectionKeys]);
   useEffect(() => settleRead.current(), [index, topicShown, estudioShown, editing]);
   useEffect(() => short ? undefined : warmTopic(topic, id), [topic, id, short]);
@@ -411,7 +411,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (!toast) return;
     if (undone) { setToast(false); return; }
     const timer = window.setTimeout(() => setToast(false), TOAST_MS);
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [toast, feed]);
   // The fold of what changed reruns when this note or its marks change; the earlier edition was read once.
   const editionOld = edition?.old ?? null;
@@ -461,7 +461,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setScrubbing(true);
       const from = !timer && event.target instanceof Element && event.target.closest(".fold-topic") ? STOPS.length - 1 : view.value;
       view.scrub(Math.max(0, Math.min(STOPS.length - 1, from + event.deltaY / (WHEEL_STEP * 2))));
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         timer = 0;
         const active = document.activeElement, settled = snapStop(view.value, merged);
@@ -471,7 +471,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       }, 160);
     };
     element.addEventListener("wheel", wheel, { passive: false });
-    return () => { element.removeEventListener("wheel", wheel); clearTimeout(timer); };
+    return () => { element.removeEventListener("wheel", wheel); window.clearTimeout(timer); };
   }, [short, estudioShown, edition, merged, setStop]);
   // Rayos X: hold Alt (pointer line, else the focused line) or press-and-hold the pen. A pen circle round a line asks the Tutor why it is there.
   useEffect(() => {
@@ -504,7 +504,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       setLens(hit);
     };
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
-    const cancelPen = () => { if (!pen) return; clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
+    const cancelPen = () => { if (!pen) return; window.clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
     const blur = () => { alt = false; cancelPen(); update(); };
     // The pen's trail, drawn once it leaves the hold slop; the page selection it would make is dropped.
     const trace = (event: PointerEvent, current: NonNullable<typeof stroke>) => {

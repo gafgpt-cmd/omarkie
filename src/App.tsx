@@ -386,12 +386,12 @@ export default function App() {
     let timer = 0;
     const settle = (event?: Event) => {
       if (event && !(event.target instanceof Element && event.target.matches(foldScroller))) return;
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       timer = window.setTimeout(() => recordPageRead(readMemory), READ_DWELL);
     };
     settle();
     document.addEventListener("scroll", settle, true);
-    return () => { clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
+    return () => { window.clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
   }, [readMemory, foldVisible, cockpitOpen]);
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;

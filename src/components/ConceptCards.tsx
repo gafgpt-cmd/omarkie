@@ -21,7 +21,7 @@ export function ConceptCards({ vault, note, open, error }: { vault: string; note
     let alive = true, revision = 0, current = "", focusing = false;
     let timer: number | undefined;
     let catalog: Promise<ConceptMatcher> | undefined;
-    const cancel = () => { clearTimeout(timer); };
+    const cancel = () => { window.clearTimeout(timer); };
     const close = (restore = true) => {
       cancel(); revision++; current = "";
       const back = opener.current; opener.current = null;

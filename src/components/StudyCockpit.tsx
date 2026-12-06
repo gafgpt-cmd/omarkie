@@ -86,14 +86,14 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
     let cached: Inventory | undefined, revision: number | undefined;
     let refreshTimer = 0, dueTimer = 0, running = false, pending = false, dirty = true;
     const enqueue = () => {
-      clearTimeout(refreshTimer);
+      window.clearTimeout(refreshTimer);
       refreshTimer = window.setTimeout(() => void refresh(), 80);
     };
     const refreshInventory = () => { dirty = true; enqueue(); };
     async function refresh() {
       if (running) { pending = true; return; }
       running = true;
-      clearTimeout(dueTimer);
+      window.clearTimeout(dueTimer);
       const load = dirty || !cached ? inventory(vault, life.signal) : Promise.resolve(cached);
       dirty = false;
       try {
@@ -133,7 +133,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
     window.addEventListener("omarkie:study-progress", refreshInventory);
     window.addEventListener("storage", stored);
     return () => {
-      life.abort(); clearTimeout(refreshTimer); clearTimeout(dueTimer); stopStorage?.(); stopCards?.();
+      life.abort(); window.clearTimeout(refreshTimer); window.clearTimeout(dueTimer); stopStorage?.(); stopCards?.();
       window.removeEventListener("focus", enqueue);
       window.removeEventListener("omarkie:study-changed", enqueue);
       window.removeEventListener("omarkie:study-progress", refreshInventory);

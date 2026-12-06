@@ -105,9 +105,9 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
   const rawId = artefact.id.startsWith("a:") ? artefact.id.slice(2) : artefact.id;
   const otherSide: Side = artefact.side === "right" ? "left" : "right";
   const timer = useRef<number | null>(null);
-  useEffect(() => () => { if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; } }, []);
+  useEffect(() => () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } }, []);
   const clear = (cancelled: boolean) => {
-    if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
+    if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; }
     peek?.holdEnd(cancelled);
   };
   return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side}
@@ -117,7 +117,7 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
     style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}
     onPointerDown={event => {
       if (event.button !== 0 || !peek || (event.target instanceof HTMLElement && event.target.closest("button"))) return;
-      if (timer.current !== null) clearTimeout(timer.current);
+      if (timer.current !== null) window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => { timer.current = null; peek.holdStart(artefact.id, artefact.part); }, holdMs);
     }}
     onPointerUp={() => clear(false)} onPointerCancel={() => clear(true)} onPointerLeave={() => clear(true)}>

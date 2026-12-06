@@ -6,7 +6,7 @@ interface Recording { capture: VoiceRecorder; id: string; timer?: number; transc
 type Phase = "idle" | "starting" | "recording" | "transcribing";
 
 function discard(recording: Recording) {
-  clearTimeout(recording.timer);
+  window.clearTimeout(recording.timer);
   recording.capture.cancel();
   if (recording.transcribing) cancelTranscribe(recording.id);
 }
@@ -39,7 +39,7 @@ export function useFoldDictation(input: RefObject<HTMLTextAreaElement | null>, a
 
   async function finish(recording: Recording) {
     if (run.current !== recording || recording.transcribing) return;
-    clearTimeout(recording.timer);
+    window.clearTimeout(recording.timer);
     recording.transcribing = true;
     setPhase("transcribing");
     try {

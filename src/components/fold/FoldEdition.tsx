@@ -134,7 +134,7 @@ export function FoldEdition({ status, name, documentId, stop, marks, reveal, lea
       if (cursor < pending.length) timer = window.setTimeout(slice, 0);
     };
     if (pending.length) timer = window.setTimeout(slice, 0);
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
   }, [edition, levelOf, documentId]);
   useEffect(() => {
     const root = list.current;
