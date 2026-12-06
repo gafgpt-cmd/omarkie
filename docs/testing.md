@@ -75,6 +75,7 @@ Local:
 - `OM_MUTATION_CONCURRENCY`: Stryker workers, 1-4 (default: CPUs - 1, max 4).
 - `OM_MUTATION_BUDGET_MINUTES`: optional Stryker wall-clock budget. At the limit Stryker gets SIGINT, saves a partial incremental report and the run exits nonzero; rerun to resume (default: no budget).
 - `OM_MUTATION_RESUME=1`: `--full` reuses saved incremental evidence instead of forcing every mutant, so repeated full runs converge (default: off, full reruns all).
+- Priority: Stryker runs (`--pr`, `--full`, `--micro`) set nice 19 and, where `ionice` exists, the idle IO class; Stryker and its workers inherit both, so other host work keeps the CPU and disk. CI also starts the step with `nice -n 19`.
 - Outputs: `plan.json`, `mutation.json`, `module-scores.json`, `survivors.json` (`unreviewed` = new, `known`, `resolved`).
 - Gate: zero new survivors. A Survived/NoCoverage mutant passes only with an exemption in `docs/mutation-exemptions.json` or a known entry in `docs/mutation-baseline.json`.
 

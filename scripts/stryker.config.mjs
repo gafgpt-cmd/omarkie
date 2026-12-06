@@ -53,7 +53,7 @@ export default {
   },
   coverageAnalysis: "perTest",
   concurrency,
-  // Whole-suite instrumented initial run: ~6 min measured under host load, Stryker default 5. Root fix: backlog om-slow-instrumented-tests; lower this when it lands.
+  // Whole-suite instrumented initial run: 7.5 min measured under host load, Stryker default 5. Root fix: backlog om-slow-instrumented-tests; lower this when it lands.
   dryRunTimeoutMinutes: 20,
   testRunnerNodeArgs: ["--max-old-space-size=256"],
   cleanTempDir: false,

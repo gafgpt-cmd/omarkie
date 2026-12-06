@@ -60,8 +60,8 @@ jobs:
         run: |
           mkdir -p "$OM_MUTATION_ARTIFACT_DIR/core/cache"
           case "$MODE" in
-            pr) npm run test:mutation ;;
-            full) npm run test:mutation:full ;;
+            pr) nice -n 19 npm run test:mutation ;;
+            full) nice -n 19 npm run test:mutation:full ;;
             *) echo "::error::unknown mutation mode: $MODE"; exit 1 ;;
           esac
       - name: Save incremental mutation evidence

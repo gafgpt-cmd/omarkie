@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, globSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import config, { artifacts, heapMB, outsideCheckout, root } from "./stryker.config.mjs";
@@ -294,7 +295,17 @@ function selfTest() {
   assert.deepEqual(buildBaseline([...many].reverse(), 2, []), buildBaseline(many, 2, []), "baseline output does not depend on report order");
   assert.throws(() => validateBaseline({ ...baseline, survivors: [...baseline.survivors, baseline.survivors[0]] }));
   assert.throws(() => validateBaseline({ ...baseline, survivors: [{ ...baseline.survivors[0], count: 0 }] }));
+  lowerPriority();
+  assert.equal(os.getPriority(), 19, "mutation runs lower their CPU priority to nice 19");
+  const io = spawnSync("ionice", ["-p", String(process.pid)], { encoding: "utf8" });
+  if (!io.error) assert.match(io.stdout, /^idle/, "mutation runs use the idle IO class where ionice exists");
   console.log("Mutation config/report/cache self-checks passed (synthetic fixtures, not mutation evidence).");
+}
+
+// Long Stryker runs must not starve the host: nice 19 and idle IO class, inherited by Stryker and its workers.
+function lowerPriority() {
+  os.setPriority(19);
+  spawnSync("ionice", ["-c3", "-p", String(process.pid)], { stdio: "ignore" });
 }
 
 function main() {
@@ -323,6 +334,7 @@ function main() {
   }
   if (mode === "--self-test") return selfTest();
   if (mode === "--write-baseline") return writeBaseline();
+  lowerPriority();
   const shard = shardSpec ? parseShard(shardSpec) : null;
   const micro = mode === "--micro";
   const full = mode === "--full" || micro;
