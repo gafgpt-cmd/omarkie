@@ -48,8 +48,9 @@ async function main() {
   assert.equal(process.versions.node, runtime.nodeVersion, "Use the canonical visual runtime's pinned Node version");
   const complete = args[0] === "--bench";
   const referencePath = path.join(root, "tests/visual-baselines/capture.json");
-  const references = existsSync(referencePath);
-  const skipNotice = "visual gate skipped: no approved references (tests/visual-baselines/approval.json pending captain approval)";
+  const approvalPath = path.join(root, "tests/visual-baselines/approval.json");
+  const references = existsSync(referencePath) && Object.keys(JSON.parse(readFileSync(approvalPath, "utf8")).approved).length > 0;
+  const skipNotice = "visual gate skipped: no approved references (approval.json approved {} or capture.json absent)";
   if (complete) {
     assert.equal(args.length, 1, "The complete bench does not accept Playwright options");
     assert.notEqual(process.env.OMARKIE_VISUAL_UPDATE, "1", "Reference capture is not a complete bench pass");
