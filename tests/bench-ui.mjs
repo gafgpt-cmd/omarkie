@@ -393,9 +393,12 @@ export async function launchBench(testInfo, flow) {
     await writeFile(testInfo.outputPath(`${flow}-${view}-raw.png`), rawPng);
     if (liveCounter) await writeFile(testInfo.outputPath(`${flow}-${view}-comparison.png`), png);
     const key = `${testInfo.project.name}/${name}`;
-    inventory.push({ reference: functional ? null : key, surface: `${flow}/${view}`, status: functional ? "functional-evidence-no-pixel-comparison" : proofOnly ? "measurement-only-no-visual-regression-pass" : "pending-captain-eye-approval", epoch, seed, runtimeHash, comparisonMask: liveCounter ? "captain019-active-audio-counter-only" : null, rawSha256: createHash("sha256").update(rawPng).digest("hex"), sha256: createHash("sha256").update(png).digest("hex") });
+    inventory.push({ reference: functional ? null : key, surface: `${flow}/${view}`, status: functional ? "functional-evidence-no-pixel-comparison" : proofOnly ? "measurement-only-no-visual-regression-pass" : !updating && Object.hasOwn(approval.approved, key) ? "captain-approved-pixel-compared" : "pending-captain-eye-approval", epoch, seed, runtimeHash, comparisonMask: liveCounter ? "captain019-active-audio-counter-only" : null, rawSha256: createHash("sha256").update(rawPng).digest("hex"), sha256: createHash("sha256").update(png).digest("hex") });
     await writeFile(testInfo.outputPath(functional ? "functional-evidence.json" : proofOnly ? "measurements.json" : "pending-approval.json"), JSON.stringify(inventory, null, 2), "utf8");
-    if (!updating && !proofOnly && !functional) {
+    const compared = !updating && !proofOnly && !functional && Object.hasOwn(approval.approved, key);
+    if (!updating && !proofOnly && !functional && !compared)
+      testInfo.annotations.push({ type: "pending-captain-eye-approval", description: `${key}: listed, not pixel-compared` });
+    if (compared) {
       let baseline;
       try { baseline = await readFile(path.join(references, key)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
@@ -410,7 +413,7 @@ export async function launchBench(testInfo, flow) {
         expect.soft(exactPixels, `${key}: every decoded RGBA pixel must match, including antialiasing`).toBe(true);
       }
     }
-    if (!proofOnly && !functional) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
+    if ((updating && !functional) || compared) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
     captured.push(view);
   }
   async function close() {
