@@ -18,7 +18,7 @@
   ],
   "ignore": ["tests/webkit.js"],
   "ignoreDependencies": ["@codemirror/streamparser", "iconv-lite", "@stryker-mutator/tap-runner", "@types/markdown-it", "rolldown"],
-  "ignoreBinaries": ["dpkg-deb", "fc-match", "bsdtar", "makepkg", "vercmp", "unshare", "pkg-config", "gcc"],
+  "ignoreBinaries": ["dpkg-deb", "fc-match", "bsdtar", "makepkg", "vercmp", "unshare", "pkg-config", "gcc", "Xvfb", "xauth"],
   "ignoreUnresolved": ["./electron/store.mjs"],
   "rules": { "exports": "warn", "types": "warn" },
   "eslint": { "config": ["scripts/eslint.config.mjs"] },
