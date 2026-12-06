@@ -50,7 +50,7 @@
 - `npm run test:mutation`: incremental Stryker scan; CI usage in [Mutation](#mutation).
 - `npm run test:mutation:full`: complete core mutation run.
 - `npm run test:mutation:micro`: small mutation check while developing.
-- Survivors (shared/ and src/) need an exact source fingerprint and an equivalence rationale.
+- Survivors (shared/ and src/) need a real test, an exact source fingerprint and equivalence rationale, or a known entry in the generated baseline ([Mutation](#mutation)).
 - `npm run test:regressions`: named consumer assertions must fail on the real pre-fix parent and pass after the fix.
 - Every fix in `tests/regression-manifest.json` names commits that are in main, or adds `"pr": <number>` for the pull request whose head keeps them after a squash merge. `node scripts/regression-proof.mjs --check-refs` checks this offline and reports `degraded` for what the checkout cannot prove; `--check-refs --remote` checks against GitHub; `--fetch-refs` fetches the named history before a run.
 - `npm run test:flakes`: five consecutive executions; any inconsistent result fails.
@@ -69,11 +69,20 @@ Local:
 | `npm run test:mutation:full` | every core mutant, no reuse |
 | `npm run test:mutation:micro` | `shared/study-sections.mjs` only, quick smoke |
 | `node scripts/mutation.mjs --check` | prints the plan, runs nothing |
+| `node scripts/mutation.mjs --write-baseline` | records the last unsharded full run's survivors as known |
 
 - `OM_MUTATION_ARTIFACT_DIR`: evidence + sandboxes, must be outside the checkout (default: system temp).
 - `OM_MUTATION_CONCURRENCY`: Stryker workers, 1-4 (default: CPUs - 1, max 4).
-- Outputs: `plan.json`, `mutation.json`, `module-scores.json`, `survivors.json`.
-- Gate: zero unreviewed survivors; exemptions in `docs/mutation-exemptions.json`.
+- Outputs: `plan.json`, `mutation.json`, `module-scores.json`, `survivors.json` (`unreviewed` = new, `known`, `resolved`).
+- Gate: zero new survivors. A Survived/NoCoverage mutant passes only with an exemption in `docs/mutation-exemptions.json` or a known entry in `docs/mutation-baseline.json`.
+
+Known-survivors baseline (`docs/mutation-baseline.json`):
+
+- Generated from one unsharded full run; never hand-edited. No file = empty baseline: every survivor is new.
+- Identity: module, mutator, replacement and the exact original text of the mutated span, with a count. Line and column are ignored, so edits elsewhere in a module keep its entries.
+- A src/shared PR that adds no survivor passes; a new survivor, or more copies of a known one, fails.
+- Killed known survivors print a refresh hint; they never fail the gate.
+- Refresh after tests kill survivors or scope changes: `npm run test:mutation:full && node scripts/mutation.mjs --write-baseline`, then commit the file. One Stryker run at a time; check free RAM first.
 
 GitHub (`.github/workflows/mutation.yml`):
 

@@ -103,7 +103,7 @@ test("reader pins on the new edition hold through Takeaway", () => {
   assert.match(change.new.stops.takeaway, /10 mg/);
 });
 
-test("a 60 kB edition pair folds in seconds, not minutes", () => {
+test("a 60 kB edition pair folds in seconds, not minutes", { skip: process.env.STRYKER_NAMESPACE ? "mutation instrumentation slows the timing budget" : false }, () => {
   const section = (i, dose) => `## Section ${i}\n\nPatient group ${i} receives drug ${i} at ${dose} mg twice daily. Review renal function every ${i % 7 + 1} days. Do not combine drug ${i} with drug ${i + 1}.\n\n- Item ${i} one.\n- Item ${i} two with a target of ${i * 3} mmHg.\n`;
   const old = Array.from({ length: 300 }, (_, i) => section(i, 10 + i)).join("\n");
   const next = Array.from({ length: 300 }, (_, i) => section(i, i % 10 ? 10 + i : 20 + i)).join("\n");
