@@ -31,3 +31,11 @@ test("a formula naming something that is no input is still refused, by the name 
   const card = { formula: "dose_mcg * mass", unit: "mcg", inputs: [{ key: "dose_mcg", label: "Dose", unit: "mcg/kg" }, weight] };
   await assert.rejects(assertCalcDefinition(card), error => error.key === "The formula uses {{name}}, which is not one of the card's inputs." && error.values.name === "mass");
 });
+
+test("a formula whose units cancel is refused with the number it produced", async () => {
+  const card = { formula: "weight / weight", unit: "kg", precision: 0, citation: "Synthetic", inputs: [weight] };
+  const result = await evaluateCalc(card, { weight: 70 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.key, "The formula must produce {{unit}}; it produced {{value}}, which has no unit.");
+  assert.deepEqual(result.error.values, { unit: "kg", value: "1" });
+});
