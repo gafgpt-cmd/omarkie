@@ -48,6 +48,9 @@ writeFileSync("${self}.start", JSON.stringify({ shard: process.env.OMARKIE_VERIF
 function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-parallel-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  // The run keeps its log dir under TMPDIR: point it inside root so cleanup takes it too.
+  const tmp = path.join(root, "tmp");
+  mkdirSync(tmp);
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
   for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
   const commands = ["a", "b"].map(name => `"${process.execPath}" ${name}.mjs`);
@@ -76,11 +79,11 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: overrun ? 0.001 : 10 }), "utf8");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", ...env },
+    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", TMPDIR: tmp, ...env },
   });
   const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
   const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
-  return { run, a: started("a"), b: started("b"), c: started("c"), d: started("d"), e: started("e"), f: started("f"), g: started("g"), result, commands };
+  return { run, tmp, a: started("a"), b: started("b"), c: started("c"), d: started("d"), e: started("e"), f: started("f"), g: started("g"), result, commands };
 }
 
 test("timing-budget suites run alone after the parallel shards finish", t => {
@@ -96,9 +99,10 @@ test("timing-budget suites run alone after the parallel shards finish", t => {
 });
 
 test("two shards run at the same time, each in its own temp dir, and the run passes once", t => {
-  const { run, a, b, result } = verifyParallel(t);
+  const { run, tmp, a, b, result } = verifyParallel(t);
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /verify: 2 shards in parallel/);
+  assert.ok(run.stdout.includes(`logs in ${tmp}${path.sep}omarkie-verify-`), "the run's logs stay under its TMPDIR");
   assert.match(run.stdout, /VERIFY PASS: 2\/2 steps/);
   assert.deepEqual([a.shard, b.shard], ["1/2", "2/2"]);
   assert.notEqual(a.tmp, b.tmp, "each shard gets its own TMPDIR, so its own Electron profiles and singleton lock");
