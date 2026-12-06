@@ -50,10 +50,10 @@
     "excludeAfterRemap": true
   },
   "observed": {
-    "summarySha256": "9eea8fa6fe073731bb1d38b479212335fe2d0de4ccb2d97187798cb4fa6a2a7c",
+    "summarySha256": "ee3f6a797c56ccdeecb4c884ee06fdf4c51b5f619ca60dd6c15edb4c1d3a9232",
     "rendererReports": 226,
-    "rendererHits": 386044,
-    "nodeReports": 681
+    "rendererHits": 382749,
+    "nodeReports": 680
   },
   "measurement": {
     "shared/anchor-core.mjs": {
@@ -1606,11 +1606,11 @@
     },
     "src/App.tsx": {
       "lines": {
-        "covered": 1096,
+        "covered": 1097,
         "total": 1465
       },
       "statements": {
-        "covered": 1096,
+        "covered": 1097,
         "total": 1465
       },
       "functions": {
@@ -1619,7 +1619,7 @@
       },
       "branches": {
         "covered": 198,
-        "total": 427
+        "total": 423
       }
     },
     "src/background.ts": {
@@ -1780,8 +1780,8 @@
         "total": 55
       },
       "branches": {
-        "covered": 83,
-        "total": 86
+        "covered": 85,
+        "total": 88
       }
     },
     "src/components/BackgroundSettings.tsx": {
@@ -2608,8 +2608,8 @@
         "total": 205
       },
       "branches": {
-        "covered": 531,
-        "total": 640
+        "covered": 525,
+        "total": 634
       }
     },
     "src/components/fold/glass-marks.ts": {
@@ -2644,8 +2644,8 @@
         "total": 99
       },
       "branches": {
-        "covered": 217,
-        "total": 256
+        "covered": 218,
+        "total": 260
       }
     },
     "src/components/fold/personal.ts": {
@@ -3352,20 +3352,20 @@
     },
     "src/components/MenuBar.tsx": {
       "lines": {
-        "covered": 46,
-        "total": 46
+        "covered": 48,
+        "total": 48
       },
       "statements": {
-        "covered": 46,
-        "total": 46
+        "covered": 48,
+        "total": 48
       },
       "functions": {
-        "covered": 9,
-        "total": 9
+        "covered": 10,
+        "total": 10
       },
       "branches": {
-        "covered": 21,
-        "total": 27
+        "covered": 22,
+        "total": 29
       }
     },
     "src/components/payload-controls.tsx": {
@@ -3814,8 +3814,8 @@
         "total": 10
       },
       "branches": {
-        "covered": 19,
-        "total": 20
+        "covered": 18,
+        "total": 19
       }
     },
     "src/components/TutorCurtain.tsx": {
@@ -6016,20 +6016,20 @@
     },
     "total": {
       "lines": {
-        "covered": 43854,
-        "total": 53901
+        "covered": 43857,
+        "total": 53903
       },
       "statements": {
-        "covered": 43854,
-        "total": 53901
+        "covered": 43857,
+        "total": 53903
       },
       "functions": {
-        "covered": 4045,
-        "total": 5380
+        "covered": 4046,
+        "total": 5381
       },
       "branches": {
-        "covered": 9852,
-        "total": 14241
+        "covered": 9849,
+        "total": 14238
       }
     }
   }
