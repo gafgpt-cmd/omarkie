@@ -25,7 +25,7 @@ function changed(result: { changed: string[]; paths: boolean }) {
   notes += result.changed.length;
   if (result.paths) paths += 1;
   if (!result.changed.length && !result.paths) return;
-  clearTimeout(timer);
+  window.clearTimeout(timer);
   timer = window.setTimeout(() => { for (const listener of listeners) listener(); }, 150);
 }
 export function updateEmbedFiles(files: { relative: string; modified?: string; isDirectory?: string }[]) { if (source) changed(source.setFiles(files)); }

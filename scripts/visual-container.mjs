@@ -101,7 +101,9 @@ async function main() {
   for (const name of ["SOURCE_DATE_EPOCH", "OMARKIE_VISUAL_SEED", "OMARKIE_VISUAL_UPDATE", "OMARKIE_VISUAL_PROOF_ONLY"]) {
     if (process.env[name] !== undefined) command.push("--env", `${name}=${process.env[name]}`);
   }
-  command.push(runtime.image, "xvfb-run", "-a", "--server-args=-screen 0 1440x900x24 -dpi 96", "node", "scripts/visual-container.mjs", ...args);
+  // xvfb-run hangs forever when Xvfb's ready signal lands before its `wait`; poll -displayfd instead.
+  const display = 'ready=$(mktemp); Xvfb -displayfd 3 -screen 0 1440x900x24 -dpi 96 -nolisten tcp 3>"$ready" & while [ ! -s "$ready" ]; do kill -0 $! 2>/dev/null || { echo "Xvfb failed to start" >&2; exit 1; }; sleep 0.1; done; DISPLAY=":$(cat "$ready")" exec node scripts/visual-container.mjs "$@"';
+  command.push(runtime.image, "sh", "-c", display, "sh", ...args);
   return run("podman", command);
 }
 try { process.exitCode = await main(); }

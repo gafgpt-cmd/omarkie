@@ -12,7 +12,7 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
   useLayoutEffect(() => {
     if (open === null || !keyboardOpen.current) return;
     keyboardOpen.current = false;
-    root.current?.querySelector<HTMLButtonElement>(".menu-bar-panel button:not([disabled])")?.focus();
+    (root.current?.querySelector<HTMLElement>(".menu-bar-panel button:not([disabled])") ?? root.current?.querySelector<HTMLElement>(".menu-bar-panel[tabindex]"))?.focus();
   }, [open]);
   useEffect(() => {
     if (open === null) return;
@@ -31,6 +31,8 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
     document.addEventListener("mousedown", dismiss); document.addEventListener("keydown", keyboard);
     return () => { document.removeEventListener("mousedown", dismiss); document.removeEventListener("keydown", keyboard); };
   }, [open, trigger]);
+  const visible = (menu: (typeof menus)[number]) => menu.items.filter(item => !["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction);
+  // A panel whose items are all disabled (e.g. Table outside a table) still needs a keyboard stop to scroll it at narrow widths.
   const off = (item: CommandDefinition) => !!item.context && (disabled || (["rich", "table"].includes(item.context) && !rendered) || (item.context === "table" && context !== "table_open"));
   // A keyboard-chosen item leaves focus on its menu's trigger, not on the unmounted item (dialogs return focus there).
   const run = (item: CommandDefinition) => { if (open !== null && root.current?.contains(document.activeElement)) trigger(open); setOpen(null); command(item.action); };
@@ -38,8 +40,8 @@ export function MenuBar({ command, rendered, disabled, context, checked = {} }: 
   return <nav className="menu-bar" ref={root} aria-label={t("菜单栏")} onMouseDown={event => event.preventDefault()}>
     {menus.map((menu, index) => <div className="menu-bar-item" key={menu.title}>
       <button type="button" aria-haspopup="menu" aria-expanded={open === index} onClick={event => { keyboardOpen.current = event.detail === 0; setOpen(open === index ? null : index); }} onMouseEnter={() => open !== null && setOpen(index)}>{menu === appMenu ? menu.title : t(menu.title)}</button>
-      {open === index && <div className="more-menu menu-bar-panel" role="menu" aria-label={menu === appMenu ? menu.title : t(menu.title)}>
-        {menu.items.filter(item => !["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction).map(item => <button type="button" role={item.action in checked ? "menuitemcheckbox" : "menuitem"} aria-label={t(item.label)} aria-checked={checked[item.action]} key={item.action} disabled={off(item)} onClick={() => run(item)}><span>{item.action in checked && (checked[item.action] ? "✓ " : "")}{t(item.label)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button>)}
+      {open === index && <div className="more-menu menu-bar-panel" role="menu" aria-label={menu === appMenu ? menu.title : t(menu.title)} tabIndex={visible(menu).every(off) ? 0 : undefined}>
+        {visible(menu).map(item => <button type="button" role={item.action in checked ? "menuitemcheckbox" : "menuitem"} aria-label={t(item.label)} aria-checked={checked[item.action]} key={item.action} disabled={off(item)} onClick={() => run(item)}><span>{item.action in checked && (checked[item.action] ? "✓ " : "")}{t(item.label)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button>)}
       </div>}
     </div>)}
   </nav>;

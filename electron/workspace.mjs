@@ -9,16 +9,26 @@ import { t } from "./i18n.mjs";
 const scan = new vm.Script("(() => { const found = []; outer: for (let line = 0; line < lines.length; line++) for (const match of lines[line].matchAll(expression)) { found.push([line, match.index, match[0].length]); if (found.length >= limit) break outer; } return found; })()");
 const under = (base, file) => file === base || file.startsWith(base + path.sep);
 export class Workspace {
-  constructor(directory) { this.directory = directory; this.undo = null; }
-  async recent() {
+  constructor(directory) { this.directory = directory; this.undo = null; this.writes = Promise.resolve(); }
+  // The recent list is bookkeeping: opening a file never waits on its fsync, but a read waits for queued writes.
+  async recent() { await this.writes; return this.read(); }
+  async read() {
     let value;
     try { value = JSON.parse(await readFile(path.join(this.directory, "recent.json"), "utf8")); }
     catch (error) { if (error.code === "ENOENT" || error instanceof SyntaxError) return []; throw error; }
     return Array.isArray(value) ? value.filter(item => item && typeof item.path === "string") : [];
   }
-  async writeRecent(items) { await atomicWrite(path.join(this.directory, "recent.json"), JSON.stringify([...items.filter(item => item.pinned), ...items.filter(item => !item.pinned).slice(0, 50)])); }
-  async remember(file, folder = false) { const target = await realpath(file), items = await this.recent(), pinned = items.find(item => item.path === target)?.pinned || false; await this.writeRecent([{ path: target, name: path.basename(target), folder, pinned }, ...items.filter(item => item.path !== target)]); }
-  async recentAction(action, file) { let items = await this.recent(); if (action === "clear") items = items.filter(item => item.pinned); else if (action === "remove") items = items.filter(item => item.path !== file); else if (action === "pin") items = items.map(item => item.path === file && item.folder ? { ...item, pinned: !item.pinned } : item); else throw new Error(t("最近项目操作无效。")); await this.writeRecent(items); return items; }
+  update(change) {
+    const run = this.writes.then(async () => {
+      const items = await change(await this.read());
+      await atomicWrite(path.join(this.directory, "recent.json"), JSON.stringify([...items.filter(item => item.pinned), ...items.filter(item => !item.pinned).slice(0, 50)]));
+      return items;
+    });
+    this.writes = run.catch(() => {});
+    return run;
+  }
+  remember(file, folder = false) { return this.update(async items => { const target = await realpath(file), pinned = items.find(item => item.path === target)?.pinned || false; return [{ path: target, name: path.basename(target), folder, pinned }, ...items.filter(item => item.path !== target)]; }); }
+  recentAction(action, file) { return this.update(items => { if (action === "clear") return items.filter(item => item.pinned); if (action === "remove") return items.filter(item => item.path !== file); if (action === "pin") return items.map(item => item.path === file && item.folder ? { ...item, pinned: !item.pinned } : item); throw new Error(t("最近项目操作无效。")); }); }
   async authorize(file, store, directory = false) { const target = path.resolve(file), canonical = await realpath(target); if (canonical !== target || !(store.folder && under(store.folder, target) || !directory && [...store.records.values()].some(record => record.path === target))) throw new Error(t("请先打开目标文件夹，文件操作不支持符号链接。")); return target; }
   async execute(operation, store, trash, move = moveExclusive) {
     const action = operation.action;

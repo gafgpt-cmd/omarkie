@@ -46,7 +46,8 @@ test("shell", async ({}, info) => {
     await page.getByRole("button", exact(t("更多操作"))).click();
     await capture("more-actions");
     await escape(page, ".more-menu");
-    await rich(page).getByRole("heading").first().click();
+    // Under 760 px the open sidebar overlays the text (by design), so focus the editor instead of clicking under it.
+    await rich(page).focus();
     await page.keyboard.press("Control+f");
     await page.locator(".rich-search input").first().fill("gate");
     await capture("rich-find");
@@ -54,7 +55,7 @@ test("shell", async ({}, info) => {
     await page.keyboard.press("Control+/");
     await expect(page.locator(".document-editor:not([hidden]) .cm-content")).toBeVisible();
     await capture("source");
-    await page.locator(".document-editor:not([hidden]) .cm-content").click();
+    await page.locator(".document-editor:not([hidden]) .cm-content").focus();
     await page.keyboard.press("Control+f");
     await page.locator(".cm-search .cm-textfield").first().fill("gate");
     await capture("source-find");
@@ -447,8 +448,11 @@ test("estudio", async ({}, info) => {
       await page.getByRole("button", exact(t("显示"))).click();
       await page.getByRole("menuitemcheckbox", exact(t("Learning mode"))).click();
       await expect(rich(page)).toHaveAttribute("contenteditable", "true");
-      await rich(page).locator("p").filter({ hasText: d.lead }).first().click();
-      await page.keyboard.press("End");
+      // End only reaches the visual line end; at 360 CSS px the lead wraps and the suffix would split its quoted sentence.
+      await rich(page).locator("p").filter({ hasText: d.lead }).first().evaluate(paragraph => {
+        const range = document.createRange(); range.selectNodeContents(paragraph); range.collapse(false);
+        paragraph.closest("[contenteditable]").focus(); getSelection().removeAllRanges(); getSelection().addRange(range);
+      });
       await page.keyboard.type(suffix);
       await page.keyboard.press("Control+s");
       await learning(page, t);
