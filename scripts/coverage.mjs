@@ -8,11 +8,12 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { desktopTests } from "../tests/coverage-desktop.mjs";
+import { absent, parse, split as splitChunk } from "./coverage-map.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const baselineFile = fileURLToPath(new URL("./coverage-baseline.json", import.meta.url));
 const metrics = ["lines", "statements", "functions", "branches"];
-const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcemap"], unit: ["npm", "test"], desktop: desktopTests, src: ["src", "shared"], extension: [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"], include: ["src/**", "shared/**"], exclude: ["**/node_modules/**"], all: true, excludeAfterRemap: true };
+const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcemap", "--minify", "false"], unit: ["npm", "test"], desktop: desktopTests, src: ["src", "shared"], extension: [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"], include: ["src/**", "shared/**"], exclude: ["**/node_modules/**"], all: true, excludeAfterRemap: true };
 const digest = data => createHash("sha256").update(data).digest("hex");
 const json = async filename => JSON.parse(await readFile(filename, "utf8"));
 const save = (filename, data) => writeFile(filename, `${JSON.stringify(data, null, 2)}\n`);
@@ -132,14 +133,22 @@ function both(a, b) {
   }
   return zero;
 }
-function gather(scripts, entry) {
-  if (!scripts.has(entry.url)) scripts.set(entry.url, new Map());
-  const functions = scripts.get(entry.url);
-  for (const fn of entry.functions) {
-    const [{ startOffset, endOffset }] = fn.ranges, key = `${startOffset}:${endOffset}`, zero = unrun(fn.ranges), seen = functions.get(key);
-    if (seen) seen.zero = both(seen.zero, zero);
-    else functions.set(key, { functionName: fn.functionName, startOffset, endOffset, zero });
+function either(a, b) {
+  const zero = [];
+  for (const [from, to] of [...a, ...b].sort((x, y) => x[0] - y[0])) {
+    if (zero.length && from <= zero.at(-1)[1]) zero.at(-1)[1] = Math.max(zero.at(-1)[1], to);
+    else zero.push([from, to]);
   }
+  return zero;
+}
+function include(scripts, url, { functionName, startOffset, endOffset, zero }) {
+  if (!scripts.has(url)) scripts.set(url, new Map());
+  const functions = scripts.get(url), key = `${startOffset}:${endOffset}`, seen = functions.get(key);
+  if (seen) seen.zero = both(seen.zero, zero);
+  else functions.set(key, { functionName, startOffset, endOffset, zero });
+}
+function gather(scripts, entry) {
+  for (const fn of entry.functions) include(scripts, entry.url, { functionName: fn.functionName, startOffset: fn.ranges[0].startOffset, endOffset: fn.ranges[0].endOffset, zero: unrun(fn.ranges) });
 }
 const gathered = scripts => [...scripts].map(([url, functions]) => ({ url, functions: [...functions.values()].sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset).map(({ functionName, startOffset, endOffset, zero }) => {
   const ran = !(zero.length === 1 && zero[0][0] === startOffset && zero[0][1] === endOffset);
@@ -236,14 +245,39 @@ function resolved(map, script) {
 }
 
 // c8 reports src and shared only, so a script matters when it lies there or carries a source map that may point there.
+// A renderer chunk is split into reports on its sources' own text (coverage-map.mjs) and leaves c8 no source map.
 async function settle(raw, sources, merged, base = root) {
-  const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0 }, scripts = new Map(), cache = {}, lengths = new Map();
+  const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0, split: 0, functions: 0, dropped: 0, stretches: 0, lost: 0 }, scripts = new Map(), cache = {}, lengths = new Map();
   const kept = profile.src.map(folder => `${pathToFileURL(path.join(base, folder)).href}/`);
+  const rendered = new Map(), parsed = new Map(), present = new Map(), chunks = new Map(), seen = new Set();
+  const source = async file => {
+    if (!parsed.has(file)) {
+      const url = pathToFileURL(file).href;
+      parsed.set(file, kept.some(folder => url.startsWith(folder)) && !file.split(path.sep).includes("node_modules") && profile.extension.includes(path.extname(file)) ? { url, ...parse(file, await readFile(file, "utf8")) } : null);
+    }
+    return parsed.get(file);
+  };
   for (const name of await readdir(raw)) {
     if (!name.startsWith("coverage-") && !name.startsWith("renderer-")) continue;
     const data = await json(path.join(raw, name)), maps = data["source-map-cache"] ?? {};
     for (let entry of data.result) {
       let map = maps[entry.url];
+      if (name.startsWith("renderer-") && map) {
+        const { data: { sources: files, mappings } } = resolved(map, entry.url);
+        if (!chunks.has(entry.url)) chunks.set(entry.url, await readFile(new URL(entry.url), "utf8"));
+        // Coverage started after a page loaded reports no top-level function; its ranges must still fit the chunk.
+        const text = chunks.get(entry.url), module = entry.functions.find(fn => fn.ranges[0].startOffset === 0)?.ranges[0];
+        assert.ok(module ? module.endOffset === text.length : entry.functions.every(fn => fn.ranges[0].endOffset <= text.length), `Renderer chunk changed after coverage: ${entry.url}`);
+        const { entries, anchors, counts: split } = splitChunk(entry, text, mappings, await Promise.all(files.map(source)));
+        for (const key of ["functions", "dropped", "stretches", "lost"]) counts[key] += split[key];
+        counts.split++;
+        for (const part of entries) for (const fn of part.functions) include(rendered, part.url, fn);
+        if (!seen.has(entry.url)) {
+          seen.add(entry.url);
+          anchors.forEach((list, at) => { if (list.length && parsed.get(files[at])) present.set(files[at], [...present.get(files[at]) ?? [], ...list]); });
+        }
+        continue;
+      }
       if (name.startsWith("coverage-") && transformed(entry)) {
         const capture = index.get(`${entry.url}\n${entry.functions[0].ranges[0].endOffset}`);
         assert.ok(capture !== null, `Two captured SSR sources match one transformed module report: ${entry.url}`);
@@ -257,6 +291,11 @@ async function settle(raw, sources, merged, base = root) {
       else if (!(entry = await written(entry, lengths))) { counts.rewritten++; continue; }
       gather(scripts, entry);
     }
+  }
+  // Source text no chunk holds never ran in the renderer; another process that ran it clears it again on merge.
+  for (const [url, functions] of rendered) {
+    const file = fileURLToPath(url), gone = absent(parsed.get(file), [...new Set(present.get(file) ?? [])].sort((a, b) => a - b));
+    for (const fn of functions.values()) include(scripts, url, { ...fn, zero: either(fn.zero, gone.flatMap(([from, to]) => from < fn.endOffset && to > fn.startOffset ? [[Math.max(from, fn.startOffset), Math.min(to, fn.endOffset)]] : [])) });
   }
   await writeFile(path.join(merged, "coverage-merged.json"), JSON.stringify({ result: gathered(scripts), "source-map-cache": cache }));
   return counts;
@@ -280,6 +319,7 @@ async function collect(artifacts) {
   manifest.exitCodes.desktop = await run(process.execPath, ["tests/coverage-desktop.mjs"], { ...env, OMARKIE_RENDERER_COVERAGE: raw });
   const settled = await settle(raw, sources, merged);
   console.log(`Coverage placed ${settled.placed} reports of transformed module copies on their source text, remapped ${settled.remapped} through source maps and left out ${settled.rewritten} of sources a test hook rewrote without a source map`);
+  console.log(`Coverage split ${settled.split} renderer chunk reports onto their sources: ${settled.functions - settled.dropped}/${settled.functions} functions and ${settled.stretches - settled.lost}/${settled.stretches} unrun stretches placed`);
   const config = path.join(directory, "c8.json");
   await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": merged, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
   const bin = path.resolve(path.dirname(packageFile), typeof metadata.bin === "string" ? metadata.bin : metadata.bin.c8);
@@ -362,7 +402,7 @@ async function selfTest() {
   const rewritten = { url: disk, functions: [...native(original.length - 1).functions, ghost] };
   const again = `${disk}?again=1`, reloaded = { ...native(original.length + named.length + again.length), url: again };
   await writeFile(path.join(raw, "coverage-1.json"), JSON.stringify({ result: [native(original.length), native(original.length + named.length + disk.length), reloaded, rewritten, stray, exact.report, mapped.report] }));
-  assert.deepEqual(await settle(raw, sources, merged, scratch), { placed: 1, remapped: 1, rewritten: 1 });
+  assert.deepEqual(await settle(raw, sources, merged, scratch), { placed: 1, remapped: 1, rewritten: 1, split: 0, functions: 0, dropped: 0, stretches: 0, lost: 0 });
   const settled = await json(path.join(merged, "coverage-merged.json"));
   assert.deepEqual(settled.result.map(entry => entry.url), [disk, mapped.capture]);
   assert.deepEqual(settled.result[0].functions, [
@@ -373,11 +413,38 @@ async function selfTest() {
   assert.deepEqual(Object.keys(settled["source-map-cache"]), [mapped.capture]);
   const chunk = path.join(scratch, "dist/assets/chunk.js"), chunkURL = pathToFileURL(chunk).href, renderer = path.join(scratch, "renderer");
   await mkdir(renderer);
-  const chunkMap = sourceRoot => ({ url: `${chunkURL}.map`, data: { version: 3, ...sourceRoot, sources: ["../../src/example dir/example.tsx", "../../src/example dir/example.mjs"], mappings: "AAAA" } });
-  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify({ result: [{ url: chunkURL, functions: [{ functionName: "", ranges: [block(0, 9, 1)] }] }], "source-map-cache": { [chunkURL]: chunkMap({ sourceRoot: "" }) } }));
-  await settle(renderer, sources, merged, scratch);
-  assert.deepEqual((await json(path.join(merged, "coverage-merged.json")))["source-map-cache"][chunkURL].data.sources, [view, module]);
-  assert.deepEqual(resolved(chunkMap({ sourceRoot: "assets" }), chunkURL).data, { version: 3, sources: [path.join(scratch, "dist/src/example dir/example.tsx"), path.join(scratch, "dist/src/example dir/example.mjs")], mappings: "AAAA" });
+  // A chunk holding both sources, with `export`, the parameter type and the unused `c` gone, as the printer emits it.
+  const tsx = "export function b(flag: boolean) {\n  if (flag) {\n    return 2;\n  }\n  return 3;\n}\nexport function c() {\n  return 4;\n}\n";
+  const text = "const a = () => {\n  return 1;\n};\nfunction b(flag) {\n  if (flag) {\n    return 2;\n  }\n  return 3;\n}\n";
+  await Promise.all([writeFile(view, tsx), mkdir(path.dirname(chunk), { recursive: true })]);
+  await writeFile(chunk, text);
+  const vlq = n => { let v = n < 0 ? (-n << 1) | 1 : n << 1, out = ""; do { const d = v & 31; v >>>= 5; out += "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"[v ? d | 32 : d]; } while (v); return out; };
+  const segments = [[0, 1, 0, 7], [2, 1, 1, 2], [0, 1, 2, 0], [0, 0, 0, 7], [2, 0, 1, 2], [4, 0, 2, 4], [2, 0, 3, 2], [2, 0, 4, 2], [0, 0, 5, 0]];
+  let previous = [0, 0, 0];
+  const mappings = segments.map(([column, ...at]) => { const field = [column, ...at.map((value, i) => value - previous[i])]; previous = at; return field.map(vlq).join(""); }).join(";");
+  const chunkMap = sourceRoot => ({ url: `${chunkURL}.map`, data: { version: 3, ...sourceRoot, sources: ["../../src/example dir/example.tsx", "../../src/example dir/example.mjs"], mappings } });
+  const ifBlock = text.indexOf("{\n    return 2"), report = length => ({ result: [{ url: chunkURL, functions: [
+    { functionName: "", ranges: [block(0, length, 1)] },
+    { functionName: "a", ranges: [block(text.indexOf("() =>"), text.indexOf("};") + 1, 0)] },
+    { functionName: "b", ranges: [block(text.indexOf("function b"), text.length - 1, 1), block(ifBlock, text.indexOf("}", ifBlock) + 1, 0)] }] }], "source-map-cache": { [chunkURL]: chunkMap({ sourceRoot: "" }) } });
+  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify(report(text.length)));
+  assert.deepEqual(await settle(renderer, sources, merged, scratch), { placed: 0, remapped: 0, rewritten: 0, split: 1, functions: 2, dropped: 0, stretches: 1, lost: 0 });
+  const split = await json(path.join(merged, "coverage-merged.json")), sourceIf = tsx.indexOf("{\n    return 2"), unused = tsx.indexOf("export function c");
+  assert.deepEqual(split, { "source-map-cache": {}, result: [
+    { url: pathToFileURL(view).href, functions: [
+      { functionName: "", isBlockCoverage: true, ranges: [block(0, tsx.length, 1), block(unused, tsx.length - 1, 0)] },
+      { functionName: "b", isBlockCoverage: true, ranges: [block(tsx.indexOf("function b"), unused - 1, 1), block(sourceIf, tsx.indexOf("}", sourceIf) + 1, 0)] }] },
+    { url: disk, functions: [
+      { functionName: "", isBlockCoverage: true, ranges: [block(0, original.length, 1)] },
+      { functionName: "a", isBlockCoverage: false, ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 0)] }] }] });
+  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify(report(text.length + 1)));
+  await assert.rejects(settle(renderer, sources, merged, scratch), /Renderer chunk changed after coverage/);
+  const late = end => ({ ...report(text.length), result: [{ url: chunkURL, functions: [{ functionName: "b", ranges: [block(text.indexOf("function b"), end, 1)] }] }] });
+  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify(late(text.length - 1)));
+  assert.equal((await settle(renderer, sources, merged, scratch)).functions, 1);
+  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify(late(text.length + 1)));
+  await assert.rejects(settle(renderer, sources, merged, scratch), /Renderer chunk changed after coverage/);
+  assert.deepEqual(resolved(chunkMap({ sourceRoot: "assets" }), chunkURL).data, { version: 3, sources: [path.join(scratch, "dist/src/example dir/example.tsx"), path.join(scratch, "dist/src/example dir/example.mjs")], mappings });
   await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [{ ...exact.report, functions: [{ functionName: "", ranges: [{ startOffset: 0, endOffset: exact.text.length + 1, count: 1 }] }] }] }));
   await assert.rejects(settle(raw, sources, merged, scratch), /No captured SSR source/);
   await writeFile(path.join(sources, "twin.js"), exact.text.replace("return 1", "return 2"));

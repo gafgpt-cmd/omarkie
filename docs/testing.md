@@ -46,6 +46,7 @@
 - `npm run test:properties`: deterministic fast-check properties.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
+- Renderer chunks build unminified and split onto each source's own text (`scripts/coverage-map.mjs`): exact function offsets, unrun stretches placed per source, tree-shaken code unrun. c8 gets no chunk source map.
 - `npm run test:mutation`: incremental Stryker scan; CI tier in [CI](#ci) (`bench-core`).
 - `npm run test:mutation:full`: complete core mutation run; workflow triggers in [CI](#ci).
 - `npm run test:mutation:micro`: small mutation check while developing.
