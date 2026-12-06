@@ -300,6 +300,16 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await keyboardFocus(page, chip);
       await page.keyboard.press("Shift+Tab");
       assert.equal(await page.evaluate(chip => document.activeElement?.matches(chip) === true, chip), false, "Shift+Tab stays on the chip");
+      const selected = page.locator(".element-halo-box.is-selected");
+      await rich.focus();
+      await rich.evaluate(element => element.blur());
+      assert.equal(await active(page), "BODY");
+      await page.keyboard.press("Escape");
+      await expect(selected).toBeHidden();
+      await page.keyboard.press("Tab");
+      await expect(selected).toHaveAttribute("data-element-selected", /.+/);
+      await page.keyboard.press("Shift+Tab");
+      await expect(selected).toBeHidden();
       await rich.focus();
       await rich.evaluate(element => element.blur());
       assert.equal(await active(page), "BODY");
