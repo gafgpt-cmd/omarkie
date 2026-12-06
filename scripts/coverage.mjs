@@ -220,6 +220,21 @@ async function written(entry, lengths) {
   return { ...entry, url: entry.url.replace(/[?#].*$/, ""), functions: [{ ...first, ranges: [{ ...module, endOffset: length }, ...nested] }, ...rest] };
 }
 
+// For a map with several sources, c8 checks include/exclude against each source as the map writes it, before resolving
+// it, so a relative source like ../../src/App.tsx of a Vite chunk is excluded and every range of the chunk is dropped.
+// Sources are resolved against the map's own location (or the script's when the map is inline) as the spec says.
+function resolved(map, script) {
+  const base = map.url?.startsWith("file:") ? map.url : script, prefix = map.data.sourceRoot ? map.data.sourceRoot.replace(/\/?$/, "/") : "";
+  const sources = map.data.sources.map(source => {
+    if (path.isAbsolute(source)) return source;
+    const url = new URL(`${prefix}${source}`, base);
+    return url.protocol === "file:" ? fileURLToPath(url) : source;
+  });
+  const data = { ...map.data, sources };
+  delete data.sourceRoot;
+  return { ...map, data };
+}
+
 // c8 reports src and shared only, so a script matters when it lies there or carries a source map that may point there.
 async function settle(raw, sources, merged, base = root) {
   const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0 }, scripts = new Map(), cache = {}, lengths = new Map();
@@ -237,7 +252,7 @@ async function settle(raw, sources, merged, base = root) {
         if (exact) { entry = exact; map = undefined; counts.placed++; }
         else { entry = { ...entry, url: capture.url }; map = { data: capture.data }; counts.remapped++; }
       }
-      if (map) cache[entry.url] = map;
+      if (map) cache[entry.url] = resolved(map, entry.url);
       else if (!kept.some(folder => entry.url.startsWith(folder))) continue;
       else if (!(entry = await written(entry, lengths))) { counts.rewritten++; continue; }
       gather(scripts, entry);
@@ -356,6 +371,13 @@ async function selfTest() {
   assert.deepEqual(settled.result[1].functions.map(fn => fn.ranges[0].count), [1, 1, 0, 1]);
   assert.deepEqual(settled["source-map-cache"][mapped.capture].data.sources, [view]);
   assert.deepEqual(Object.keys(settled["source-map-cache"]), [mapped.capture]);
+  const chunk = path.join(scratch, "dist/assets/chunk.js"), chunkURL = pathToFileURL(chunk).href, renderer = path.join(scratch, "renderer");
+  await mkdir(renderer);
+  const chunkMap = sourceRoot => ({ url: `${chunkURL}.map`, data: { version: 3, ...sourceRoot, sources: ["../../src/example dir/example.tsx", "../../src/example dir/example.mjs"], mappings: "AAAA" } });
+  await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify({ result: [{ url: chunkURL, functions: [{ functionName: "", ranges: [block(0, 9, 1)] }] }], "source-map-cache": { [chunkURL]: chunkMap({ sourceRoot: "" }) } }));
+  await settle(renderer, sources, merged, scratch);
+  assert.deepEqual((await json(path.join(merged, "coverage-merged.json")))["source-map-cache"][chunkURL].data.sources, [view, module]);
+  assert.deepEqual(resolved(chunkMap({ sourceRoot: "assets" }), chunkURL).data, { version: 3, sources: [path.join(scratch, "dist/src/example dir/example.tsx"), path.join(scratch, "dist/src/example dir/example.mjs")], mappings: "AAAA" });
   await writeFile(path.join(raw, "coverage-2.json"), JSON.stringify({ result: [{ ...exact.report, functions: [{ functionName: "", ranges: [{ startOffset: 0, endOffset: exact.text.length + 1, count: 1 }] }] }] }));
   await assert.rejects(settle(raw, sources, merged, scratch), /No captured SSR source/);
   await writeFile(path.join(sources, "twin.js"), exact.text.replace("return 1", "return 2"));
