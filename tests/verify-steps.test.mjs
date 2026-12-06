@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { shardPlan, stepDurations, verifyPlan } from "../scripts/verify-steps.mjs";
+import { measuredDurations, shardPlan, stepDurations, verifyPlan } from "../scripts/verify-steps.mjs";
 
 const seconds = stepDurations(fileURLToPath(new URL("../scripts/verify-durations", import.meta.url)));
 const all = verifyPlan(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).scripts, seconds);
@@ -29,7 +29,7 @@ test("Cross-1: CI discovers the Glass smart desktop suite exactly once", () => {
 test("suite manifests retain their measured weights and include build/unit steps", () => {
   for (const command of ["node scripts/locales.mjs", "node tests/menu-file-desktop.mjs", "node tests/startup-desktop.mjs"]) assert.ok(all.includes(command), command);
   assert.ok(all.length >= 96, `${all.length} steps`);
-  assert.equal(seconds["node tests/menu-file-desktop.mjs"], 210);
+  assert.ok(seconds["node tests/menu-file-desktop.mjs"] > 60, "menu-file keeps its measured weight, not the unmeasured default");
 });
 
 test("the CI shards (ci.yml matrix) each stay within 3.5 measured minutes", () => {
@@ -43,4 +43,14 @@ test("a step missing from the measured durations still lands in exactly one shar
   const shards = shardPlan(steps, 4, seconds);
   assert.equal(shards.filter(shard => shard.steps.includes("node tests/not-measured-yet.mjs")).length, 1);
   assert.equal(shards.flatMap(shard => shard.steps).length, steps.length);
+});
+
+test("recorded durations are each command's slowest CI shard result, overruns included, failures not", () => {
+  const result = (seconds, failed = []) => ({ shard: 1, of: 1, seconds, failed });
+  assert.deepEqual(measuredDurations([
+    result({ "node tests/a.mjs": 80, "node tests/b.mjs": 4 }),
+    result({ "node tests/a.mjs": 86 }, [{ command: "node tests/a.mjs", kind: "performance" }]),
+    result({ "node tests/a.mjs": 83, "node tests/b.mjs": 9 }, [{ command: "node tests/b.mjs", code: 1 }]),
+    result({ "node tests/b.mjs": 6 }),
+  ]), { "node tests/a.mjs": 86, "node tests/b.mjs": 6 });
 });

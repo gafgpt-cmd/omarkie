@@ -325,8 +325,11 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=1024
         run: |
           as_pwuser() { setpriv --reuid=pwuser --regid=pwuser --init-groups env HOME=/home/pwuser "$@"; }
+          # Coverage shows its windows on a virtual display, as the checks shards run: a hidden window paints frames only
+          # now and then, so animation-frame code ran in some coverage runs and not others.
+          # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
           case "$GATE" in
-            coverage) as_pwuser npm run test:coverage -- --artifacts "$RUNNER_TEMP/omarkie-bench/coverage" ;;
+            coverage) as_pwuser xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run test:coverage -- --artifacts "$0"' "$RUNNER_TEMP/omarkie-bench/coverage" ;;
             regressions) as_pwuser npm run test:regressions -- --shard "$SHARD" --scratch "$RUNNER_TEMP/omarkie-bench/regressions" ;;
             flakes) as_pwuser npm run test:flakes -- --shard "$SHARD" --scratch "$RUNNER_TEMP/omarkie-bench/flakes" ;;
             *) echo "::error::Unknown bench gate: $GATE"; exit 1 ;;

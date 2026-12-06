@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-prompts-desktop.mjs",
-  "seconds": 24
+  "seconds": 11
 }

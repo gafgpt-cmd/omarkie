@@ -144,6 +144,20 @@ test("rubbing out a whole stroke with the bite eraser removes it for good", asyn
   assert.equal(ink.drawn(), 0, "it does not come back when the page reloads");
 });
 
+test("a press that has not moved yet still shows its dot on the next frame", async t => {
+  const store = await vaultOf("dot", paragraphs);
+  t.after(() => store.service.close());
+  const ink = await openInk(store, "pen");
+  t.after(() => ink.close());
+
+  await ink.pointer("pointerdown", 300, 170);
+  await act(async () => { await new Promise(resolve => dom.window.requestAnimationFrame(resolve)); });
+  assert.match(dom.window.document.querySelector("[data-ink-live]").getAttribute("d") ?? "", /\S/, "the pen's dot is on the page before any move");
+  await ink.pointer("pointerup", 300, 170);
+  await ink.settle();
+  assert.equal((await ink.stored()).length, 1, "the dot is kept as a stroke");
+});
+
 test("a stroke abandoned by leaving the pen tool does not bleed into the next stroke", async t => {
   const store = await vaultOf("abandon", paragraphs);
   t.after(() => store.service.close());

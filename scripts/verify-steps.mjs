@@ -29,6 +29,18 @@ export function stepDurations(directory) {
   return seconds;
 }
 
+// Slowest seconds per command over shard results (verify.mjs --json), so no recorded CI run would overrun its budget.
+// A step that failed on its own assertions may have stopped early, so it does not count; one that only overran ran in full.
+export function measuredDurations(results) {
+  const slowest = Object.create(null);
+  for (const result of results) {
+    const failed = new Set(result.failed.filter(entry => entry.kind !== "performance").map(entry => entry.command));
+    for (const [command, seconds] of Object.entries(result.seconds))
+      if (!failed.has(command) && Number.isFinite(seconds)) slowest[command] = Math.max(slowest[command] ?? 0, seconds);
+  }
+  return { ...slowest };
+}
+
 export function verifyPlan(scripts, seconds) {
   return [...new Set([...verifySteps(scripts), ...Object.keys(seconds)])];
 }

@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-toolbar-manip-desktop.mjs",
-  "seconds": 45
+  "seconds": 5
 }

@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-regressions-desktop.mjs",
-  "seconds": 25
+  "seconds": 8
 }

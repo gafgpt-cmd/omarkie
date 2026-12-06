@@ -1,4 +1,4 @@
 {
   "command": "node tests/tray-plain-text-desktop.mjs",
-  "seconds": 10
+  "seconds": 3
 }

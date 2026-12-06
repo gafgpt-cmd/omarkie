@@ -1,4 +1,4 @@
 {
   "command": "node tests/bibliography-desktop.mjs",
-  "seconds": 6
+  "seconds": 8
 }

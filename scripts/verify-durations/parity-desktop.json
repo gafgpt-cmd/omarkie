@@ -1,4 +1,4 @@
 {
   "command": "node tests/parity-desktop.mjs",
-  "seconds": 46
+  "seconds": 45
 }

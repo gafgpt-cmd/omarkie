@@ -1,4 +1,4 @@
 {
   "command": "node tests/features-desktop.mjs",
-  "seconds": 40
+  "seconds": 39
 }

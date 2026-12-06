@@ -25,7 +25,8 @@
       "tests/fold-estudio-desktop.mjs",
       "tests/fold-proof-core2-desktop.mjs",
       "tests/quick-review-desktop.mjs",
-      "tests/tutor-bridge-desktop.mjs"
+      "tests/tutor-bridge-desktop.mjs",
+      "tests/concepts-desktop.mjs"
     ],
     "src": [
       "src",
@@ -50,10 +51,10 @@
     "excludeAfterRemap": true
   },
   "observed": {
-    "summarySha256": "ee3f6a797c56ccdeecb4c884ee06fdf4c51b5f619ca60dd6c15edb4c1d3a9232",
-    "rendererReports": 226,
-    "rendererHits": 382749,
-    "nodeReports": 680
+    "summarySha256": "3f11df3c24f534800f97eab568bef6fb08bd7863cc79f3c96af420b4b0fc9cb6",
+    "rendererReports": 232,
+    "rendererHits": 396096,
+    "nodeReports": 684
   },
   "measurement": {
     "shared/anchor-core.mjs": {
@@ -1606,20 +1607,20 @@
     },
     "src/App.tsx": {
       "lines": {
-        "covered": 1097,
+        "covered": 1104,
         "total": 1465
       },
       "statements": {
-        "covered": 1097,
+        "covered": 1104,
         "total": 1465
       },
       "functions": {
-        "covered": 72,
+        "covered": 73,
         "total": 157
       },
       "branches": {
-        "covered": 198,
-        "total": 423
+        "covered": 201,
+        "total": 435
       }
     },
     "src/background.ts": {
@@ -1780,8 +1781,8 @@
         "total": 55
       },
       "branches": {
-        "covered": 85,
-        "total": 88
+        "covered": 83,
+        "total": 86
       }
     },
     "src/components/BackgroundSettings.tsx": {
@@ -1930,19 +1931,19 @@
     },
     "src/components/ConceptCards.tsx": {
       "lines": {
-        "covered": 77,
+        "covered": 97,
         "total": 100
       },
       "statements": {
-        "covered": 77,
+        "covered": 97,
         "total": 100
       },
       "functions": {
-        "covered": 8,
-        "total": 11
+        "covered": 12,
+        "total": 13
       },
       "branches": {
-        "covered": 17,
+        "covered": 24,
         "total": 34
       }
     },
@@ -1997,7 +1998,7 @@
       },
       "branches": {
         "covered": 32,
-        "total": 56
+        "total": 57
       }
     },
     "src/components/EncodingDialog.tsx": {
@@ -2591,7 +2592,7 @@
       },
       "branches": {
         "covered": 142,
-        "total": 165
+        "total": 164
       }
     },
     "src/components/fold/FoldView.tsx": {
@@ -2632,20 +2633,20 @@
     },
     "src/components/fold/morph.ts": {
       "lines": {
-        "covered": 694,
+        "covered": 710,
         "total": 740
       },
       "statements": {
-        "covered": 694,
+        "covered": 710,
         "total": 740
       },
       "functions": {
-        "covered": 87,
-        "total": 99
+        "covered": 97,
+        "total": 106
       },
       "branches": {
-        "covered": 218,
-        "total": 260
+        "covered": 240,
+        "total": 288
       }
     },
     "src/components/fold/personal.ts": {
@@ -2974,11 +2975,11 @@
     },
     "src/components/GlassInk.tsx": {
       "lines": {
-        "covered": 404,
+        "covered": 406,
         "total": 514
       },
       "statements": {
-        "covered": 404,
+        "covered": 406,
         "total": 514
       },
       "functions": {
@@ -2986,7 +2987,7 @@
         "total": 29
       },
       "branches": {
-        "covered": 124,
+        "covered": 123,
         "total": 152
       }
     },
@@ -3023,7 +3024,7 @@
       },
       "branches": {
         "covered": 75,
-        "total": 100
+        "total": 101
       }
     },
     "src/components/GlassLayer.tsx": {
@@ -3598,8 +3599,8 @@
         "total": 27
       },
       "branches": {
-        "covered": 121,
-        "total": 149
+        "covered": 120,
+        "total": 148
       }
     },
     "src/components/StickerArt.tsx": {
@@ -3688,8 +3689,8 @@
         "total": 4
       },
       "branches": {
-        "covered": 11,
-        "total": 16
+        "covered": 10,
+        "total": 15
       }
     },
     "src/components/SyncDialog.tsx": {
@@ -3814,8 +3815,8 @@
         "total": 10
       },
       "branches": {
-        "covered": 18,
-        "total": 19
+        "covered": 19,
+        "total": 20
       }
     },
     "src/components/TutorCurtain.tsx": {
@@ -4012,8 +4013,8 @@
         "total": 13
       },
       "branches": {
-        "covered": 34,
-        "total": 35
+        "covered": 33,
+        "total": 34
       }
     },
     "src/editor/citationSyntax.ts": {
@@ -4306,11 +4307,11 @@
     },
     "src/editor/MarkdownEditor.tsx": {
       "lines": {
-        "covered": 705,
+        "covered": 698,
         "total": 902
       },
       "statements": {
-        "covered": 705,
+        "covered": 698,
         "total": 902
       },
       "functions": {
@@ -4318,8 +4319,8 @@
         "total": 148
       },
       "branches": {
-        "covered": 231,
-        "total": 268
+        "covered": 230,
+        "total": 270
       }
     },
     "src/editor/markdownExtensions.ts": {
@@ -4463,7 +4464,7 @@
       },
       "branches": {
         "covered": 383,
-        "total": 538
+        "total": 536
       }
     },
     "src/editor/richRender.ts": {
@@ -5938,8 +5939,8 @@
         "total": 31
       },
       "branches": {
-        "covered": 124,
-        "total": 139
+        "covered": 126,
+        "total": 141
       }
     },
     "src/useSettled.ts": {
@@ -5998,38 +5999,38 @@
     },
     "src/voice/voice-client.ts": {
       "lines": {
-        "covered": 199,
+        "covered": 188,
         "total": 256
       },
       "statements": {
-        "covered": 199,
+        "covered": 188,
         "total": 256
       },
       "functions": {
-        "covered": 20,
-        "total": 31
+        "covered": 23,
+        "total": 41
       },
       "branches": {
         "covered": 41,
-        "total": 56
+        "total": 64
       }
     },
     "total": {
       "lines": {
-        "covered": 43857,
+        "covered": 43884,
         "total": 53903
       },
       "statements": {
-        "covered": 43857,
+        "covered": 43884,
         "total": 53903
       },
       "functions": {
-        "covered": 4046,
-        "total": 5381
+        "covered": 4064,
+        "total": 5400
       },
       "branches": {
-        "covered": 9849,
-        "total": 14238
+        "covered": 9877,
+        "total": 14285
       }
     }
   }

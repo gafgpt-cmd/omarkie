@@ -532,16 +532,18 @@ async function language(lang, sink) {
       await expect(page.locator("[data-ink-live]")).toBeAttached();
       const before = await page.locator(".glass-ink path[data-ink]").evaluateAll(nodes => nodes.map(node => node.dataset.ink));
       await page.evaluate(() => {
-        const log = window.__inkTiming = { handler: [], mutate: [], paint: [], up: null, commit: null };
+        const log = window.__inkTiming = { handler: [], mutate: [], dispatch: [], paint: [], up: null, commit: null };
         let waiting = [], at = 0;
-        window.addEventListener("pointermove", event => { at = performance.now(); waiting.push(event.timeStamp); }, true);
+        // Chromium holds pointer moves for the next frame before it dispatches them: the event's timeStamp is that wait
+        // plus the page's work, and only the work after dispatch is the page's to keep within a frame.
+        window.addEventListener("pointermove", event => { at = performance.now(); waiting.push({ stamp: event.timeStamp, at }); }, true);
         window.addEventListener("pointermove", () => log.handler.push(performance.now() - at));
         window.addEventListener("pointerup", event => { log.up = event.timeStamp; }, true);
         new MutationObserver(() => {
           const now = performance.now(), batch = waiting;
           waiting = [];
-          for (const stamp of batch) log.mutate.push(now - stamp);
-          requestAnimationFrame(() => { const shown = performance.now(); for (const stamp of batch) log.paint.push(shown - stamp); });
+          for (const move of batch) { log.mutate.push(now - move.stamp); log.dispatch.push(now - move.at); }
+          requestAnimationFrame(() => { const shown = performance.now(); for (const move of batch) log.paint.push(shown - move.stamp); });
         }).observe(document.querySelector("[data-ink-live]"), { attributes: true, attributeFilter: ["d"] });
         new MutationObserver(() => { if (log.up !== null && log.commit === null) log.commit = performance.now() - log.up; })
           .observe(document.querySelector(".glass-ink"), { attributes: true, attributeFilter: ["data-glass-ink"] });
@@ -563,11 +565,12 @@ async function language(lang, sink) {
       g.value("feels-physical", `${lang}-ink`, "pointer-moves", timing.mutate.length);
       g.value("feels-physical", `${lang}-ink`, "handler-p95", p95(timing.handler).toFixed(1), "ms");
       g.value("feels-physical", `${lang}-ink`, "input-to-stroke-p95", p95(timing.mutate).toFixed(1), "ms");
+      g.value("feels-physical", `${lang}-ink`, "dispatch-to-stroke-p95", p95(timing.dispatch).toFixed(1), "ms");
       g.value("feels-physical", `${lang}-ink`, "input-to-frame-p95", p95(timing.paint).toFixed(1), "ms");
       g.value("feels-physical", `${lang}-ink`, "commit", timing.commit.toFixed(1), "ms");
       assert.ok(timing.mutate.length >= 30, `the live stroke follows the pointer (${timing.mutate.length} of 48 moves reached it)`);
       assertWorkBudget({ work: timing.handler, longTasks: work.longTasks, gesture: `${suite}: feels-physical ${lang}-ink drawing`, longest: LONGEST });
-      assert.ok(p95(timing.mutate) <= FRAME, `the stroke follows the pointer within ${FRAME} ms (p95 ${p95(timing.mutate).toFixed(1)} ms)`);
+      assert.ok(p95(timing.dispatch) <= FRAME, `the stroke follows the pointer within ${FRAME} ms of its dispatch (p95 ${p95(timing.dispatch).toFixed(1)} ms)`);
       // Display cadence is only meaningful on a real compositor (tests/frame-cadence.mjs).
       if (realCompositor()) assert.ok(p95(timing.paint) <= 2 * 16.7, `the stroke reaches a frame within two refreshes (p95 ${p95(timing.paint).toFixed(1)} ms)`);
       assert.ok(timing.commit <= COMMIT, `lifting the pen commits the stroke within ${COMMIT} ms (${timing.commit.toFixed(1)} ms)`);

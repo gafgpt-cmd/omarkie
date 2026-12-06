@@ -66,6 +66,9 @@ async function openGlass(page) {
     await page.keyboard.press("Escape");
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
+  // The pointer resting on text asks the vault index for concept cards; start only once the index answers, or that
+  // request fails some runs and not others.
+  await expect.poll(() => page.evaluate(() => window.desktop.glass({ action: "concepts" }).then(() => true, () => false)), { timeout: 20_000 }).toBe(true);
   await rich.click({ position: { x: 4, y: 4 } });
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
