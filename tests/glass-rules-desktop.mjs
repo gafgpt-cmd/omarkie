@@ -119,6 +119,37 @@ async function zoom(run, factor, width) {
   await expect.poll(() => run.page.evaluate(() => innerWidth)).toBe(width);
 }
 
+// page.evaluate and app.evaluate have no timeout: a renderer that stops answering would hold the suite until the CI
+// job is cancelled. A step that overruns fails at once with its name and what the window and the renderer report.
+const answer = (promise, ms = 2_000) => Promise.race([promise.catch(error => `error: ${error.message.split("\n")[0]}`),
+  new Promise(resolve => setTimeout(resolve, ms, `no answer in ${ms} ms`).unref())]);
+async function within(run, name, work, ms = 30_000) {
+  let timer;
+  const overrun = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`step "${name}" did not finish in ${ms / 1000} s`)), ms); });
+  try { return await Promise.race([work(), overrun]); }
+  catch (error) {
+    if (!error.message.startsWith(`step "${name}"`)) throw error;
+    const window = await answer(run.app.evaluate(({ BrowserWindow }) => {
+      const shown = BrowserWindow.getAllWindows()[0];
+      return shown ? { crashed: shown.webContents.isCrashed(), size: shown.getContentSize(), zoom: shown.webContents.getZoomFactor(), visible: shown.isVisible() } : "no window";
+    }));
+    const renderer = await answer(run.page.evaluate(() => new Promise(resolve => {
+      const at = performance.now();
+      requestAnimationFrame(() => resolve({ width: innerWidth, frame: Math.round(performance.now() - at) }));
+      setTimeout(() => resolve({ width: innerWidth, frame: "none in 1 s" }), 1_000);
+    })));
+    error.message += `; window ${JSON.stringify(window)}; renderer ${JSON.stringify(renderer)}`;
+    // Nothing held by the stuck call may keep the suite alive past the failure.
+    run.app.process().kill("SIGKILL");
+    throw error;
+  } finally { clearTimeout(timer); }
+}
+// Closing waits on the renderer too; a failure already on record keeps its own message.
+async function closeSession(run, name, failure) {
+  try { await within(run, `${name}: close the app`, () => run.app.close(), 30_000); }
+  catch (error) { if (!failure) throw error; failure.message += `; then ${error.message}`; }
+}
+
 // Offline first: nothing reached the sink, the page asked for nothing remote, the main process dialled nothing.
 async function offline(run, sink, subject) {
   const sockets = await run.sockets();
@@ -153,7 +184,7 @@ async function language(lang, sink) {
   };
 
   // ---- First session: every action, undone and redone, then geometry and timing ----
-  let run = await glass.launchApp({ language: lang, home, folder, sink });
+  let run = await glass.launchApp({ language: lang, home, folder, sink }), failure;
   try {
     const { page, t } = run;
     // Offline first: the block is proven live before anything is measured under it.
@@ -465,17 +496,18 @@ async function language(lang, sink) {
     // ---- Pinned: 1440 -> 720 -> 1440, then 200% zoom ----
     {
       for (const object of objects) if (object.mode !== "text") await expect(page.locator(object.selector).first()).toBeAttached();
-      const base = await measure(page, objects), states = {};
-      await resize(run.app, page, 720);
-      states["720"] = await settled(page, objects, base);
+      const step = (name, work, ms = 60_000) => within(run, `${lang} pinned: ${name}`, work, ms);
+      const base = await step("measure at 1440", () => measure(page, objects)), states = {};
+      await step("resize to 720", () => resize(run.app, page, 720), 20_000);
+      states["720"] = await step("settle at 720", () => settled(page, objects, base));
       await shot(run, `${lang}-pinned-720`);
-      await resize(run.app, page, 1440);
-      states["1440-again"] = await settled(page, objects, base);
+      await step("resize to 1440", () => resize(run.app, page, 1440), 20_000);
+      states["1440-again"] = await step("settle at 1440 again", () => settled(page, objects, base));
       await shot(run, `${lang}-pinned-1440-again`);
-      await zoom(run, 2, 720);
-      states["zoom-200"] = await settled(page, objects, base);
+      await step("zoom to 200%", () => zoom(run, 2, 720), 20_000);
+      states["zoom-200"] = await step("settle at 200% zoom", () => settled(page, objects, base));
       await shot(run, `${lang}-pinned-zoom-200`);
-      await zoom(run, 1, 1440);
+      await step("zoom back to 100%", () => zoom(run, 1, 1440), 20_000);
       for (const [index, object] of objects.entries()) {
         // Pinned: the object keeps its offset from the text it is anchored to at every width and zoom.
         await g.check("pinned", `${lang}-${object.kind}`, async () => {
@@ -610,7 +642,7 @@ async function language(lang, sink) {
     });
     await offline(run, sink, `${lang}-session-1`);
     none(run.errors, "the page raised no error");
-  } catch (error) { await shot(run, `${lang}-session-1-failure`); throw error; } finally { await run.app.close(); }
+  } catch (error) { failure = error; await shot(run, `${lang}-session-1-failure`); throw error; } finally { await closeSession(run, `${lang} session 1`, failure); }
 
   // Never writes the note: closing the app flushes nothing into the notes.
   await g.check("never-writes", `${lang}-closed`, async () => {
@@ -620,7 +652,7 @@ async function language(lang, sink) {
   });
 
   // ---- Second session: reopen, then the source text changes under the glass ----
-  run = await glass.launchApp({ language: lang, home, folder, sink });
+  run = await glass.launchApp({ language: lang, home, folder, sink }); failure = undefined;
   try {
     const { page, t } = run;
     await glass.glassOn(page, t);
@@ -730,7 +762,7 @@ async function language(lang, sink) {
     });
     await offline(run, sink, `${lang}-session-2`);
     none(run.errors, "the page raised no error");
-  } catch (error) { await shot(run, `${lang}-session-2-failure`); throw error; } finally { await run.app.close(); }
+  } catch (error) { failure = error; await shot(run, `${lang}-session-2-failure`); throw error; } finally { await closeSession(run, `${lang} session 2`, failure); }
   // Never writes the note: closing after the external edit writes nothing back.
   await g.check("never-writes", `${lang}-closed-after-edit`, async () =>
     assert.equal(await readFile(file, "utf8"), edited(n), "closing keeps the other program's bytes"));
