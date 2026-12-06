@@ -326,6 +326,9 @@ function main() {
   const shard = shardSpec ? parseShard(shardSpec) : null;
   const micro = mode === "--micro";
   const full = mode === "--full" || micro;
+  const resume = full && process.env.OM_MUTATION_RESUME === "1";
+  const budgetMinutes = process.env.OM_MUTATION_BUDGET_MINUTES ? Number(process.env.OM_MUTATION_BUDGET_MINUTES) : null;
+  assert(budgetMinutes === null || (Number.isFinite(budgetMinutes) && budgetMinutes > 0), "OM_MUTATION_BUDGET_MINUTES must be a positive number");
   const scope = micro ? ["shared/study-sections.mjs"] : config.mutate;
   const tests = micro ? ["tests/study-sections.test.mjs"] : config.tap.testFiles;
   const mutatedModules = selectedFiles(scope);
@@ -352,7 +355,7 @@ function main() {
   const key = fingerprint(inputs.map(file => [file, sha256(readFileSync(path.join(root, file)))]), [process.version, process.platform, process.arch, versions, activeScope, tests, "zh", "UTC", heapMB]);
   const output = path.join(artifacts, micro ? "micro" : "core");
   const cache = path.join(output, "cache", key, "incremental.json");
-  const plan = { mode: micro ? "micro" : full ? "full" : "pr", diffScoped, baseRef: diffScoped ? baseRef : null, shard: shard ? `${shard.index}/${shard.total}` : null, concurrency: config.concurrency, key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
+  const plan = { mode: micro ? "micro" : full ? "full" : "pr", diffScoped, resume, baseRef: diffScoped ? baseRef : null, shard: shard ? `${shard.index}/${shard.total}` : null, concurrency: config.concurrency, key, cache, output, versions, modules, tests: testPaths, invalidationInputs: inputs };
   if (mode === "--check") {
     console.log(JSON.stringify(plan, null, 2));
     return;
@@ -377,13 +380,18 @@ function main() {
     $schema: path.join(root, "node_modules/@stryker-mutator/core/schema/stryker-schema.json"),
     mutate: activeScope,
     tap: { ...config.tap, testFiles: tests },
-    force: full,
+    force: full && !resume,
     incrementalFile: cache,
     tempDirName: path.join(output, "sandboxes"),
     jsonReporter: { fileName: path.join(output, "mutation.json") },
   }, null, 2) + "\n");
   const result = spawnSync(process.execPath, [`--max-old-space-size=${heapMB}`, cli, "run", runConfig],
-    { cwd: root, stdio: "inherit", env: { ...process.env, NODE_OPTIONS: `--max-old-space-size=${heapMB}`, OM_MUTATION_ARTIFACT_DIR: artifacts, OMARKIE_LANGUAGE: "zh", TZ: "UTC", TMPDIR: temporary, TMP: temporary, TEMP: temporary } });
+    { cwd: root, stdio: "inherit", env: { ...process.env, NODE_OPTIONS: `--max-old-space-size=${heapMB}`, OM_MUTATION_ARTIFACT_DIR: artifacts, OMARKIE_LANGUAGE: "zh", TZ: "UTC", TMPDIR: temporary, TMP: temporary, TEMP: temporary }, ...(budgetMinutes && { timeout: budgetMinutes * 60000, killSignal: "SIGINT" }) });
+  if (budgetMinutes && (result.error?.code === "ETIMEDOUT" || result.signal === "SIGINT")) {
+    console.error(`Mutation budget of ${budgetMinutes} min reached; partial incremental evidence saved, rerun to resume.`);
+    process.exitCode = 1;
+    return;
+  }
   if (result.error) throw result.error;
   if (result.signal) throw new Error(`Stryker terminated by ${result.signal}`);
   if (result.status !== 0) {

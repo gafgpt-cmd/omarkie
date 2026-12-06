@@ -26,7 +26,7 @@ concurrency:
 jobs:
   mutation:
     runs-on: [self-hosted, dell7]
-    timeout-minutes: ${{ inputs.mode == 'full' && 1440 || 240 }}
+    timeout-minutes: 180
     env:
       TZ: UTC
       MODE: ${{ inputs.mode || 'pr' }}
@@ -42,11 +42,11 @@ jobs:
       - run: npm ci
       - name: Restore incremental mutation evidence
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        id: mutation-cache
         with:
           path: ${{ runner.temp }}/omarkie-mutation/core/cache/
           key: mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: |
+            mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}-
             mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-
             mutation-self-hosted-node26-
       - name: Run Stryker (${{ env.MODE }})
@@ -54,6 +54,9 @@ jobs:
           OM_MUTATION_ARTIFACT_DIR: ${{ runner.temp }}/omarkie-mutation
           # Pull requests scan only the mutated modules they change.
           OM_MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          # Leaves setup, cache save and upload inside the 180 min job; a cut run saves partial evidence.
+          OM_MUTATION_BUDGET_MINUTES: 150
+          OM_MUTATION_RESUME: ${{ env.MODE == 'full' && '1' || '' }}
         run: |
           mkdir -p "$OM_MUTATION_ARTIFACT_DIR/core/cache"
           case "$MODE" in
@@ -62,11 +65,11 @@ jobs:
             *) echo "::error::unknown mutation mode: $MODE"; exit 1 ;;
           esac
       - name: Save incremental mutation evidence
-        if: always() && steps.mutation-cache.outputs.cache-hit != 'true'
+        if: always()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}/omarkie-mutation/core/cache/
-          key: mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          key: mutation-self-hosted-node26-${{ hashFiles('package-lock.json') }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

@@ -73,6 +73,8 @@ Local:
 
 - `OM_MUTATION_ARTIFACT_DIR`: evidence + sandboxes, must be outside the checkout (default: system temp).
 - `OM_MUTATION_CONCURRENCY`: Stryker workers, 1-4 (default: CPUs - 1, max 4).
+- `OM_MUTATION_BUDGET_MINUTES`: optional Stryker wall-clock budget. At the limit Stryker gets SIGINT, saves a partial incremental report and the run exits nonzero; rerun to resume (default: no budget).
+- `OM_MUTATION_RESUME=1`: `--full` reuses saved incremental evidence instead of forcing every mutant, so repeated full runs converge (default: off, full reruns all).
 - Outputs: `plan.json`, `mutation.json`, `module-scores.json`, `survivors.json` (`unreviewed` = new, `known`, `resolved`).
 - Gate: zero new survivors. A Survived/NoCoverage mutant passes only with an exemption in `docs/mutation-exemptions.json` or a known entry in `docs/mutation-baseline.json`.
 
@@ -90,6 +92,8 @@ GitHub (`.github/workflows/mutation.yml`):
 - Pull requests touching `shared/**` or `src/**`: diff-scoped scan against the base branch.
 - Manual: Actions > Mutation > Run workflow, mode `pr` (incremental, all modules) or `full`.
 - No job container: steps run in the runner's own environment with Node 26.13.1 (`setup-node`). `npm ci` keeps the Electron download (`tests/fold-route.test.mjs` imports it).
+- Job limit 180 min, one runner, no sharding. Stryker budget 150 min (`OM_MUTATION_BUDGET_MINUTES`); `full` sets `OM_MUTATION_RESUME=1`.
+- A full run cut at the budget saves partial incremental evidence to the Actions cache (saved every attempt, newest restored). Dispatch `full` again to resume until it completes.
 - Incremental evidence persists in the Actions cache; artifact `mutation-<mode>` keeps outputs 14 days.
 - Fork PRs: repository setting Settings > Actions > General > "Require approval for all external contributors" must stay on, so the self-hosted runner never runs fork code before a maintainer approves it.
 
