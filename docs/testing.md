@@ -19,7 +19,7 @@
   - per shard: own `TMPDIR` (`$TMPDIR/omvXXXXXX`: Electron profiles, singleton lock, scratch; kept short for the Unix socket path limit), own Xvfb display + X cookie when `OMARKIE_TEST_DISPLAY` is set, own log under `$TMPDIR/omarkie-verify-*/shard-K/verify.log`.
   - console lines carry `[K/N]`; one merged PASS/FAIL, each failure tagged `[shard K/N]`.
   - a passing shard's scratch is removed; a failing shard's stays for inspection.
-  - shards contend for CPU: PERF budgets can trip without `OMARKIE_VERIFY_PERF=report`.
+  - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
 - Run `npm run verify -- --changed origin/main` for the targeted set (the local no-mistakes `test` command):
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).
   - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).

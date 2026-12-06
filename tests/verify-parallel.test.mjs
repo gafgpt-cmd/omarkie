@@ -38,7 +38,14 @@ ${budgets}
 writeFileSync("${self}.start", JSON.stringify({ budget, shard: process.env.OMARKIE_VERIFY_SHARD, after: existsSync("a.done") && existsSync("b.done") }));
 `;
 
-function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false } = {}) {
+// Two independent steps: a runs past its 2 s wall budget (seconds 0.001 → max(0.626, 2.001)), b is quick.
+const overrunStep = (self, sleep) => `
+import { writeFileSync } from "node:fs";
+await new Promise(resolve => setTimeout(resolve, ${sleep}));
+writeFileSync("${self}.start", JSON.stringify({ shard: process.env.OMARKIE_VERIFY_SHARD }));
+`;
+
+function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDisplay, frames = false, overrun = false } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-parallel-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
@@ -46,6 +53,10 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
   const commands = ["a", "b"].map(name => `"${process.execPath}" ${name}.mjs`);
   writeFileSync(path.join(root, "a.mjs"), step("a", "b"));
   writeFileSync(path.join(root, "b.mjs"), step("b", "a"));
+  if (overrun) {
+    writeFileSync(path.join(root, "a.mjs"), overrunStep("a", 2500));
+    writeFileSync(path.join(root, "b.mjs"), overrunStep("b", 0));
+  }
   if (fail) writeFileSync(path.join(root, `fail-${fail}`), "");
   if (killDisplay) writeFileSync(path.join(root, `kill-display-${killDisplay}`), "");
   if (frames) {
@@ -62,7 +73,7 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
   }
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": commands.join(" && ") } }), "utf8");
   for (const [index, command] of commands.entries())
-    writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: 10 }), "utf8");
+    writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: overrun ? 0.001 : 10 }), "utf8");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
     cwd: root, encoding: "utf8",
     env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", ...env },
@@ -102,6 +113,17 @@ test("a failure in one shard fails the whole run and names that shard", t => {
   assert.ok(run.stderr.includes(`- [shard 2/2] ${commands[1]} (exit 1)`), run.stderr);
   assert.ok(run.stderr.includes("FAIL: b broke"), "the failing step's first error is reported");
   assert.deepEqual(result.failed.map(entry => [entry.shard, entry.command]), [["2/2", commands[1]]]);
+});
+
+test("a parallel shard step over its wall budget passes, the same overrun fails a serial run", t => {
+  const parallel = verifyParallel(t, { overrun: true });
+  assert.equal(parallel.run.status, 0, parallel.run.stdout + parallel.run.stderr);
+  assert.deepEqual([parallel.a.shard, parallel.b.shard].sort(), ["1/2", "2/2"]);
+  assert.deepEqual(parallel.result.failed, []);
+  const serial = verifyParallel(t, { overrun: true, args: ["--parallel", "1"] });
+  assert.equal(serial.run.status, 1, serial.run.stdout + serial.run.stderr);
+  assert.deepEqual(serial.result.failed.map(entry => [entry.kind, entry.command]), [["performance", serial.commands[0]]]);
+  assert.ok(serial.run.stderr.includes(`- ${serial.commands[0]} (performance budget)`), serial.run.stderr);
 });
 
 test("OMARKIE_VERIFY_PARALLEL sets the shard count and a bad count is refused", t => {

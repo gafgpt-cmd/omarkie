@@ -210,7 +210,7 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
   const runDir = mkdtempSync(path.join(os.tmpdir(), "omarkie-verify-"));
   console.log(`\nverify: ${plans.length} shards in parallel, then ${solo.length} timing-budget steps alone; logs in ${runDir}`);
   if (process.env.OMARKIE_TEST_DISPLAY) stopDisplaysOnExit();
-  const runShard = async (shard, name, steps) => {
+  const runShard = async (shard, name, steps, budgets = stepOptions.budgets) => {
     const dir = path.join(runDir, name);
     mkdirSync(dir);
     // Chromium's SingletonSocket lands under TMPDIR and a Unix socket path stops at 107 bytes: keep the shard TMPDIR one short level deep.
@@ -228,7 +228,7 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
       return;
     }
     try {
-      await runSteps(steps, results, { ...stepOptions, env: { ...env, ...display?.env }, prefix: `[${shard}] `, log, shard });
+      await runSteps(steps, results, { ...stepOptions, budgets, env: { ...env, ...display?.env }, prefix: `[${shard}] `, log, shard });
       const died = display?.died();
       if (died) results.failed.push({ command: "Xvfb", code: 1, signal: null, notes: [died], shard });
     } finally {
@@ -238,7 +238,8 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
     // Keep a failing shard's scratch for inspection; a passing shard's Electron profiles are only bulk.
     if (!results.failed.some(entry => entry.shard === shard)) rmSync(tmp, { recursive: true, force: true });
   };
-  await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps)));
+  // Per-step wall budgets are calibrated on a serial run: shards contending for CPU skip them; the solo lane keeps them.
+  await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
   if (solo.length) await runShard("solo", "solo", solo);
 }
 
