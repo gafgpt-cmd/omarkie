@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   mutation:
-    runs-on: [self-hosted, dell7]
+    runs-on: [self-hosted, mutation]
     timeout-minutes: 180
     env:
       TZ: UTC
