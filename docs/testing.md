@@ -89,7 +89,7 @@ Known-survivors baseline (`docs/mutation-baseline.json`):
 
 GitHub (`.github/workflows/mutation.yml`):
 
-- Runs only on the self-hosted runner labelled `dell7`. `runs-on` is fixed: no hosted, Ubicloud or variable-routed fallback. No runner online = job queues.
+- Runs only on the self-hosted runner carrying the label in the workflow's `runs-on`. `runs-on` is fixed: no hosted, Ubicloud or variable-routed fallback. No runner online = job queues.
 - Pull requests touching `shared/**` or `src/**`: diff-scoped scan against the base branch.
 - Manual: Actions > Mutation > Run workflow, mode `pr` (incremental, all modules) or `full`.
 - No job container: steps run in the runner's own environment with Node 26.13.1 (`setup-node`). `npm ci` keeps the Electron download (`tests/fold-route.test.mjs` imports it).
