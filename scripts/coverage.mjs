@@ -157,6 +157,8 @@ const gathered = scripts => [...scripts].map(([url, functions]) => ({ url, funct
 
 // Vite's SSR runner evaluates its transformed copy of a module and names it by bare path. Those V8 offsets describe
 // text that is not on disk, so each report is read against the captured text and Vite's inline source map.
+// A unit test that transpiles a source in a load hook captures its copy the same way (tests/coverage-capture.mjs):
+// under the source's own URL, the copy's offsets would be read against the file on disk and land on unrelated code.
 const transformed = entry => path.isAbsolute(entry.url);
 const loadable = /\.[cm]?[jt]s$/;
 const lineStarts = text => { const starts = [0]; for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1); return starts; };
@@ -197,17 +199,24 @@ async function placed(capture, entry) {
     }
     return undefined;
   };
-  const functions = [];
+  const functions = [], vite = text.startsWith("(async function anonymous(");
   let module = false;
-  for (const fn of entry.functions) {
+  copy: for (const fn of entry.functions) {
     const [outer] = fn.ranges;
     // The script holding Vite's wrapper and Vite's own export getters are not source code; the wrapper function is the module.
-    if (outer.startOffset === 0 && outer.endOffset === text.length && fn.ranges.length === 1) continue;
-    if (/__vite_ssr_exportName__\("[^"\n]*", $/.test(text.slice(Math.max(0, outer.startOffset - 256), outer.startOffset))) continue;
-    const wrapper = outer.startOffset === 1 && outer.endOffset === text.length - 1, ranges = [];
+    // A test's load hook hands Node a plain ES module instead, whose whole text is the module.
+    if (vite && outer.startOffset === 0 && outer.endOffset === text.length && fn.ranges.length === 1) continue;
+    if (vite && /__vite_ssr_exportName__\("[^"\n]*", $/.test(text.slice(Math.max(0, outer.startOffset - 256), outer.startOffset))) continue;
+    const wrapper = vite ? outer.startOffset === 1 && outer.endOffset === text.length - 1 : outer.startOffset === 0 && outer.endOffset === text.length, ranges = [];
     module ||= wrapper;
-    for (const range of fn.ranges) {
+    // The merge keeps only a function's range and its unrun stretches, so only those offsets move. A transpiler that
+    // reprints code (oxc, rolldown) changes whitespace and literals inside run code, where other range bounds can sit.
+    // A function that never ran clears no unrun text on merge, so one the transpiler moved, like the class field
+    // initializer oxc rebuilds, is left out and the source's other reports decide it.
+    const kept = outer.count === 0 ? [outer] : [outer, ...unrun(fn.ranges).map(([startOffset, endOffset]) => ({ startOffset, endOffset, count: 0 }))];
+    for (const range of kept) {
       const whole = wrapper && range === outer, startOffset = whole ? 0 : at(range.startOffset), endOffset = whole ? original.length : at(range.endOffset);
+      if ((startOffset === undefined || endOffset === undefined || startOffset >= endOffset) && outer.count === 0 && !wrapper) continue copy;
       if (startOffset === undefined || endOffset === undefined || startOffset >= endOffset) return undefined;
       ranges.push({ startOffset, endOffset, count: range.count });
     }
@@ -411,6 +420,15 @@ async function selfTest() {
   assert.deepEqual(settled.result[1].functions.map(fn => fn.ranges[0].count), [1, 1, 0, 1]);
   assert.deepEqual(settled["source-map-cache"][mapped.capture].data.sources, [view]);
   assert.deepEqual(Object.keys(settled["source-map-cache"]), [mapped.capture]);
+  // A load hook's ES module copy: the whole text is the module and its offsets land on the file on disk.
+  const esm = `${original}//# sourceURL=${module}\n//# sourceMappingURL=data:application/json;base64,e30=\n`;
+  const esmCapture = { data: { sources: [module], mappings: "AAAA;AACA;AACA" }, text: esm };
+  assert.deepEqual(await placed(esmCapture, { url: module, functions: [
+    { functionName: "", ranges: [block(0, esm.length, 1)] },
+    { functionName: "a", ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 2), block(original.indexOf("return"), original.indexOf("1;") + 2, 0)] },
+    { functionName: "moved", ranges: [block(original.length + 2, original.length + 9, 0)] }] }), { url: disk, functions: [
+    { functionName: "", ranges: [block(0, original.length, 1)] },
+    { functionName: "a", ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 2), block(original.indexOf("return"), original.indexOf("1;") + 2, 0)] }] });
   const chunk = path.join(scratch, "dist/assets/chunk.js"), chunkURL = pathToFileURL(chunk).href, renderer = path.join(scratch, "renderer");
   await mkdir(renderer);
   // A chunk holding both sources, with `export`, the parameter type and the unused `c` gone, as the printer emits it.

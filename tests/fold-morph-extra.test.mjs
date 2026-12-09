@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 
 // morph.ts uses parameter properties, which strip-only mode rejects: transpile it with the build's own transformer.
-// The inline source map lets coverage count this copy against morph.ts instead of leaving it out.
 register(`data:text/javascript,${encodeURIComponent(`
 import { readFile } from "node:fs/promises";
 import { transform } from ${JSON.stringify(import.meta.resolve("rolldown/utils"))};
+import { capture } from ${JSON.stringify(import.meta.resolve("./coverage-capture.mjs"))};
 export async function resolve(specifier, context, next) {
   try { return await next(specifier, context); } catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".")) throw error; return next(specifier + ".ts", context); }
 }
@@ -14,8 +14,7 @@ export async function load(url, context, next) {
   if (!url.endsWith("/fold/morph.ts")) return next(url, context);
   const { code, map, errors } = await transform(url, await readFile(new URL(url), "utf8"), { lang: "ts", sourcemap: true });
   if (errors.length) throw new Error(errors.map(error => error.message).join("; "));
-  const source = code + "\\n//# sourceMappingURL=data:application/json;base64," + Buffer.from(JSON.stringify({ ...map, sources: [url] })).toString("base64");
-  return { format: "module", shortCircuit: true, source };
+  return { format: "module", shortCircuit: true, source: capture(url, code, map) };
 }`)}`);
 const { JSDOM } = await import("jsdom");
 const dom = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true, url: "https://editor.test/" });

@@ -3,11 +3,11 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { transformWithOxc } from "vite";
+import { capture } from "./coverage-capture.mjs";
 
 const client = new URL("../src/voice/voice-client.ts", import.meta.url);
 const { code, map } = await transformWithOxc(readFileSync(client, "utf8"), client.pathname);
-// The inline source map lets coverage count this copy against voice-client.ts instead of leaving it out.
-const source = `${code}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify({ ...map, sources: [client.href] })).toString("base64")}`;
+const source = capture(client.href, code, map);
 const hook = registerHooks({
   load(url, context, next) {
     if (url !== client.href) return next(url, context);
