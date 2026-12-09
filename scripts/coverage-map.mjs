@@ -40,16 +40,22 @@ const typeOnly = node => ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclar
 const runtime = new Set([K.ExpressionStatement, K.VariableStatement, K.FunctionDeclaration, K.ClassDeclaration, K.IfStatement, K.ReturnStatement, K.ForStatement, K.ForInStatement, K.ForOfStatement, K.WhileStatement, K.DoStatement, K.SwitchStatement, K.ThrowStatement, K.TryStatement, K.BreakStatement, K.ContinueStatement, K.LabeledStatement, K.EnumDeclaration, K.ExportAssignment]);
 export function parse(file, text) {
   const kind = /\.tsx$/.test(file) ? ts.ScriptKind.TSX : /\.ts$/.test(file) ? ts.ScriptKind.TS : /\.jsx$/.test(file) ? ts.ScriptKind.JSX : ts.ScriptKind.JS;
-  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind), functions = [], statements = [];
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind), functions = [], statements = [], branches = [];
+  const logical = new Set([K.AmpersandAmpersandToken, K.BarBarToken, K.QuestionQuestionToken, K.AmpersandAmpersandEqualsToken, K.BarBarEqualsToken, K.QuestionQuestionEqualsToken]);
   const first = node => { let start = node.getStart(sf); for (const m of node.modifiers ?? []) { if (!erased.has(m.kind) || m.getStart(sf) !== start) break; start = ts.skipTrivia(text, m.end); } return start; };
   const last = node => { let at = node; while (ts.isAsExpression(at) || ts.isNonNullExpression(at) || ts.isSatisfiesExpression(at) || ts.isTypeAssertionExpression(at)) at = at.expression; return at.end; };
   const visit = node => {
-    if (ts.isFunctionLike(node) && node.body !== undefined) functions.push({ start: first(node), end: ts.isArrowFunction(node) && !ts.isBlock(node.body) ? last(node.body) : node.end });
+    if (ts.isFunctionLike(node) && node.body !== undefined) functions.push({ start: first(node), end: ts.isArrowFunction(node) && !ts.isBlock(node.body) ? last(node.body) : node.end, body: node.body.getStart(sf), source: true });
     if (ts.isClassLike(node)) {
       if (!node.members.some(m => ts.isConstructorDeclaration(m) && m.body)) functions.push({ start: first(node), end: node.end });
       const fields = node.members.filter(m => ts.isPropertyDeclaration(m) && !m.modifiers?.some(x => x.kind === K.StaticKeyword || x.kind === K.DeclareKeyword || x.kind === K.AbstractKeyword));
       if (fields.length) { const tail = fields.at(-1); functions.push({ start: first(fields[0]), end: tail.initializer ? last(tail.initializer) : tail.name.end }); }
     }
+    // Each arm is read at its first token, where V8 starts the block range it counts for that arm.
+    if (ts.isIfStatement(node)) branches.push([node.thenStatement, node.elseStatement].filter(Boolean).map(arm => arm.getStart(sf)));
+    if (ts.isConditionalExpression(node)) branches.push([node.whenTrue.getStart(sf), node.whenFalse.getStart(sf)]);
+    if (ts.isBinaryExpression(node) && logical.has(node.operatorToken.kind)) branches.push([node.left.getStart(sf), node.right.getStart(sf)]);
+    if (ts.isSwitchStatement(node)) branches.push(node.caseBlock.clauses.map(clause => (clause.statements[0] ?? clause).getStart(sf)));
     if (runtime.has(node.kind) && !typeOnly(node)) {
       const list = ts.isVariableStatement(node) ? node.declarationList.declarations : [];
       if (list.length > 1) for (const declaration of list) statements.push({ start: declaration.getStart(sf), end: declaration.end, node: declaration });
@@ -59,7 +65,7 @@ export function parse(file, text) {
   };
   visit(sf);
   functions.sort((a, b) => a.start - b.start || b.end - a.end);
-  return { text, lines: lineStarts(text), functions, statements, sf };
+  return { text, lines: lineStarts(text), functions, statements, branches: branches.filter(arms => arms.length), sf };
 }
 
 const below = (list, value) => { let low = 0, high = list.length; while (low < high) { const middle = (low + high) >> 1; if (list[middle] < value) low = middle + 1; else high = middle; } return low; };

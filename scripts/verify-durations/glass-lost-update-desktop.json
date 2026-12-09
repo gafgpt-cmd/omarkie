@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-lost-update-desktop.mjs",
-  "seconds": 7
+  "seconds": 6
 }

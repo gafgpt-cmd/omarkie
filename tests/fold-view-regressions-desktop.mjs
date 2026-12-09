@@ -87,8 +87,12 @@ async function seed(page, t) {
 }
 
 const STOPS = [["1", "full"], ["2", "brief"], ["3", "key"], ["4", "takeaway"], ["5", "topic"]];
+// Sections count as read after the reader rests READ_DWELL (personal.ts, 1 s) on them, and Topic marks the unread ones:
+// rest that long before Topic so its marks never depend on how fast the steps before it ran.
+const READ_REST = 1_250;
 const keyStop = async (page, key, name) => {
   const fromTopic = await page.locator(".fold-view").getAttribute("data-stop") === "topic";
+  if (name === "topic" && !fromTopic) await page.waitForTimeout(READ_REST);
   await page.locator(fromTopic ? ".fold-track" : ".fold-document").focus();
   await stop(page, key, name);
   await settle(page);
@@ -116,6 +120,8 @@ async function peekCheck(page, t, language, line) {
   await block.focus();
   await page.keyboard.press("?");
   await expect(page.getByRole("group", { name: t("Why this line?"), exact: true })).toBeVisible();
+  // The meaning check answers asynchronously; wait for it so the card always ends in the same state.
+  await expect(page.locator(".fold-ask-wait")).toHaveCount(0);
   await page.evaluate(axe.source);
   const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
   gate(order === 0, `F20 ${language}/key: axe heading-order violations with the card open: ${order}`);
@@ -326,12 +332,16 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
       return t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: t(label), percent, shown, total });
     };
     const keyText = await spokenAt("key", "Key"), briefText = await spokenAt("brief", "Brief");
+    // A held move prepares its segment one frame and shows it the next; let both land so every drag takes one path.
+    const frames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await page.mouse.move(full.x, full.y);
     await page.mouse.down();
     try {
       await page.mouse.move(key.x, key.y);
+      await frames();
       const toKey = await level();
       await page.mouse.move(brief.x, brief.y);
+      await frames();
       const backToBrief = await level();
       gate(toKey.value === "3" && toKey.spoken === keyText && toKey.committed === "full" &&
         backToBrief.value === "2" && backToBrief.spoken === briefText && backToBrief.committed === "full",
@@ -404,6 +414,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
       await page.locator(".fold-peek-open").first().click({ timeout: 5_000 });
       const card = page.getByRole("group", { name: t("Why this line?"), exact: true });
       await expect(card).toBeVisible({ timeout: 5_000 });
+      await expect(card.locator(".fold-ask-wait")).toHaveCount(0);
       await page.evaluate(axe.source);
       const order = await page.evaluate(async () => (await window.axe.run(".fold-view", { runOnly: ["heading-order"] })).violations.length);
       gate(order === 0, `F20 ward/key: axe heading-order violations with the card open: ${order}`);
@@ -411,6 +422,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
         await line.focus();
         await stop(page, key, name);
         await page.waitForTimeout(400);
+        await expect(card.locator(".fold-ask-wait")).toHaveCount(0);
         const label = (await page.locator(".fold-track .fold-stop[data-current] > span").textContent()).trim();
         const text = await card.textContent({ timeout: 2_000 }).catch(() => "");
         gate(text.includes(label), `F02 ward/${name}: the card names the current stop "${label}": ${JSON.stringify(text.slice(0, 120))}`);
@@ -458,6 +470,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     for (const [key, name] of [["1", "full"], ["5", "topic"]]) {
       try {
         // C before leaving, then try the same shortcut at each excluded stop.
+        if (name === "topic") await page.waitForTimeout(READ_REST);
         await stop(page, key, name);
         await expect(toggle).toBeDisabled({ timeout: 3_000 });
         await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout: 3_000 });

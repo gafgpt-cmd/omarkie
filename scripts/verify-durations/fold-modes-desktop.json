@@ -1,4 +1,4 @@
 {
   "command": "node tests/fold-modes-desktop.mjs",
-  "seconds": 20
+  "seconds": 10
 }

@@ -1,4 +1,4 @@
 {
   "command": "node tests/fold-course-desktop.mjs",
-  "seconds": 55
+  "seconds": 11
 }

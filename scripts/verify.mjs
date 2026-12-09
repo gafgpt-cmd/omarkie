@@ -6,15 +6,17 @@
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
 // `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs).
+// `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
+// seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 import { spawn } from "node:child_process";
 import { existsSync, globSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
+import { measuredDurations, parseShard, shardPlan, stepDurations, verifyPlan } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, durations: { type: "string" } } });
 
 function shardNeeds(steps) {
   const queue = [], seen = new Set(), tests = path.join(root, "tests") + path.sep;
@@ -160,10 +162,12 @@ async function verify() {
   }
 }
 
+const shardResults = dir => existsSync(dir)
+  ? readdirSync(dir, { recursive: true }).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+  : [];
+
 function summarize(dir) {
-  const results = existsSync(dir)
-    ? readdirSync(dir, { recursive: true }).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
-    : [];
+  const results = shardResults(dir);
   const count = Math.max(0, ...results.map(result => result.of));
   let ok = count > 0;
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
@@ -191,5 +195,19 @@ function summarize(dir) {
   if (!ok) process.exitCode = 1;
 }
 
+function recordDurations(dir) {
+  const slowest = measuredDurations(shardResults(dir)), directory = path.join(root, "scripts", "verify-durations");
+  if (!Object.keys(slowest).length) throw new Error(`no shard results in ${dir}`);
+  for (const file of readdirSync(directory).filter(file => file.endsWith(".json")).sort()) {
+    const entry = JSON.parse(readFileSync(path.join(directory, file), "utf8"));
+    if (entry.seconds === undefined || slowest[entry.command] === undefined) continue;
+    const seconds = Math.ceil(slowest[entry.command]);
+    if (seconds === entry.seconds) continue;
+    console.log(`${file}: ${entry.seconds} -> ${seconds} s`);
+    writeFileSync(path.join(directory, file), JSON.stringify({ ...entry, seconds }, null, 2) + "\n", "utf8");
+  }
+}
+
 if (options.summary !== undefined) summarize(options.summary);
+else if (options.durations !== undefined) recordDurations(options.durations);
 else await verify();

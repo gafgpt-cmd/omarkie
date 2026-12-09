@@ -6,14 +6,15 @@ import { register } from "node:module";
 register(`data:text/javascript,${encodeURIComponent(`
 import { readFile } from "node:fs/promises";
 import { transform } from ${JSON.stringify(import.meta.resolve("rolldown/utils"))};
+import { capture } from ${JSON.stringify(import.meta.resolve("./coverage-capture.mjs"))};
 export async function resolve(specifier, context, next) {
   try { return await next(specifier, context); } catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".")) throw error; return next(specifier + ".ts", context); }
 }
 export async function load(url, context, next) {
   if (!url.endsWith("/fold/morph.ts")) return next(url, context);
-  const { code: source, errors } = await transform(url, await readFile(new URL(url), "utf8"), { lang: "ts" });
+  const { code, map, errors } = await transform(url, await readFile(new URL(url), "utf8"), { lang: "ts", sourcemap: true });
   if (errors.length) throw new Error(errors.map(error => error.message).join("; "));
-  return { format: "module", shortCircuit: true, source };
+  return { format: "module", shortCircuit: true, source: capture(url, code, map) };
 }`)}`);
 const { JSDOM } = await import("jsdom");
 const dom = new JSDOM("<!doctype html><body></body>", { pretendToBeVisual: true, url: "https://editor.test/" });
@@ -384,7 +385,14 @@ test("a whole-page stop change flips far units' words in short tasks after it; a
   near(view, [middle]);
   flush();
   assert.equal(has(token(middle, "p30w2"), "fold-off"), true);
-  for (let round = 0; round < 50 && !has(token(far, "p40w2"), "fold-off"); round++) await tick();
+  // Each clock read costs 5 ms, so every task spends its 8 ms budget after two units on any host.
+  const now = performance.now, start = now.call(performance);
+  let reads = 0, rounds = 0;
+  performance.now = () => start + 5 * ++reads;
+  try {
+    for (; rounds < 50 && !has(token(far, "p40w2"), "fold-off"); rounds++) await tick();
+  } finally { performance.now = now; }
+  assert.ok(rounds > 2, `far words flipped over ${rounds} tasks`);
   assert.deepEqual(named(far, "fold-off").length, named(close, "fold-off").length);
   // Disposed before its catch-up ran, the engine flips nothing more.
   engine.switchTo(0);

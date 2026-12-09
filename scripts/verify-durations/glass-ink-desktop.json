@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-ink-desktop.mjs",
-  "seconds": 15
+  "seconds": 14
 }

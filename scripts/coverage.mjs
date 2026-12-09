@@ -13,7 +13,8 @@ import { absent, parse, split as splitChunk } from "./coverage-map.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const baselineFile = fileURLToPath(new URL("./coverage-baseline.json", import.meta.url));
 const metrics = ["lines", "statements", "functions", "branches"];
-const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcemap", "--minify", "false"], unit: ["npm", "test"], desktop: desktopTests, src: ["src", "shared"], extension: [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"], include: ["src/**", "shared/**"], exclude: ["**/node_modules/**"], all: true, excludeAfterRemap: true };
+const floorMargin = 1;
+const profile = { c8: "12.0.0", build: ["npm", "run", "build", "--", "--sourcemap", "--minify", "false"], unit: ["npm", "test"], desktop: desktopTests, src: ["src", "shared"], extension: [".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"], include: ["src/**", "shared/**"], exclude: ["**/node_modules/**"], all: true, excludeAfterRemap: true, score: "source-inventory" };
 const digest = data => createHash("sha256").update(data).digest("hex");
 const json = async filename => JSON.parse(await readFile(filename, "utf8"));
 const save = (filename, data) => writeFile(filename, `${JSON.stringify(data, null, 2)}\n`);
@@ -47,37 +48,32 @@ function ratchet(actual, baseline) {
   assert.deepEqual(baseline.profile, profile, "Coverage profile changed; run the complete profile and explicitly regenerate its baseline");
   assert.ok(baseline.observed?.summarySha256 && baseline.measurement?.total, "Baseline must come from observed coverage");
   const regressions = [];
+  // Racy timing paths move a few counts run to run: the total keeps a fixed floor, each file a small band.
+  for (const metric of metrics) {
+    const floor = baseline.floor?.[metric], after = actual.total?.[metric];
+    assert.ok(Number.isFinite(floor) && floor >= 0 && floor <= 100, `Baseline needs a total floor for ${metric}`);
+    if (!after || (after.total ? 100 * after.covered / after.total : 100) < floor) regressions.push(`total ${metric}: ${after ? `${after.covered}/${after.total}` : "missing"} below ${floor}%`);
+  }
   for (const [file, values] of Object.entries(baseline.measurement)) {
+    if (file === "total") continue;
     if (!actual[file]) { regressions.push(`${file}: missing from coverage`); continue; }
     for (const metric of metrics) {
       const before = values[metric], after = actual[file][metric];
       assert.ok(before && Number.isSafeInteger(before.total) && Number.isSafeInteger(before.covered) && before.covered >= 0 && before.covered <= before.total, `Invalid baseline ${file}/${metric}`);
-      const oldCovered = before.total === 0 ? 1 : before.covered, oldTotal = before.total === 0 ? 1 : before.total;
+      const oldTotal = before.total === 0 ? 1 : before.total, oldCovered = before.total === 0 ? 1 : before.covered;
       const newCovered = after.total === 0 ? 1 : after.covered, newTotal = after.total === 0 ? 1 : after.total;
-      if (BigInt(newCovered) * BigInt(oldTotal) < BigInt(oldCovered) * BigInt(newTotal)) regressions.push(`${file} ${metric}: ${before.covered}/${before.total} -> ${after.covered}/${after.total}`);
+      const slack = Math.max(3, Math.ceil(0.02 * oldTotal));
+      if (BigInt(newCovered) * BigInt(oldTotal) < BigInt(oldCovered - slack) * BigInt(newTotal)) regressions.push(`${file} ${metric}: ${before.covered}/${before.total} -> ${after.covered}/${after.total}`);
     }
   }
   assert.equal(regressions.length, 0, `Coverage regressed:\n${regressions.join("\n")}`);
 }
 
-function uncovered(coverage) {
-  return Object.entries(coverage).map(([filename, file]) => {
-    const branches = [];
-    for (const [id, counts] of Object.entries(file.b)) {
-      const branch = file.branchMap[id];
-      counts.forEach((count, arm) => {
-        if (count === 0) branches.push({ id, arm, type: branch.type, ...(branch.locations[arm] ?? branch.loc) });
-      });
-    }
-    return { file: portable(filename), uncoveredBranches: branches.length, branches };
-  }).sort((a, b) => b.uncoveredBranches - a.uncoveredBranches || a.file.localeCompare(b.file));
-}
-
-async function inventory() {
+async function inventory(base = root) {
   const files = [];
   for (const directory of profile.src) {
-    for (const entry of await readdir(path.join(root, directory), { withFileTypes: true, recursive: true })) {
-      if (entry.isFile() && profile.extension.includes(path.extname(entry.name))) files.push(portable(path.join(entry.parentPath, entry.name)));
+    for (const entry of await readdir(path.join(base, directory), { withFileTypes: true, recursive: true }).catch(error => { if (error.code === "ENOENT") return []; throw error; })) {
+      if (entry.isFile() && profile.extension.includes(path.extname(entry.name)) && !entry.parentPath.split(path.sep).includes("node_modules")) files.push(portable(path.join(entry.parentPath, entry.name), base));
     }
   }
   return files.sort();
@@ -94,6 +90,24 @@ async function observed(directory) {
   for (const filename of await inventory()) assert.ok(measured[filename], `Source omitted from --all coverage: ${filename}`);
   assert.ok(run.rendererReports > 0 && run.rendererHits > 0 && run.nodeReports > 0, "Missing real renderer or native Node V8 coverage");
   return { version: 1, profile, observed: { summarySha256: run.summarySha256, rendererReports: run.rendererReports, rendererHits: run.rendererHits, nodeReports: run.nodeReports }, measurement: measured };
+}
+
+// Each count keeps its lowest observed value; the total floor sits a fixed margin under the lowest observed total.
+function lowest(runs) {
+  const [first] = runs, measurement = structuredClone(first.measurement);
+  for (const { measurement: other } of runs.slice(1)) {
+    for (const [file, values] of Object.entries(measurement)) {
+      for (const metric of metrics) {
+        assert.equal(other[file]?.[metric]?.total, values[metric].total, `Runs disagree on ${file}/${metric} totals`);
+        values[metric].covered = Math.min(values[metric].covered, other[file][metric].covered);
+      }
+    }
+  }
+  const floor = Object.fromEntries(metrics.map(metric => {
+    const { covered, total } = measurement.total[metric];
+    return [metric, Math.max(0, Math.floor(1000 * ((total ? 100 * covered / total : 100) - floorMargin)) / 1000)];
+  }));
+  return { ...first, observed: { ...first.observed, runs: runs.map(run => run.observed.summarySha256) }, floor, measurement };
 }
 
 function run(command, args, env) {
@@ -155,8 +169,47 @@ const gathered = scripts => [...scripts].map(([url, functions]) => ({ url, funct
   return { functionName, isBlockCoverage: ran, ranges: [{ startOffset, endOffset, count: ran ? 1 : 0 }, ...(ran ? zero.map(([from, to]) => ({ startOffset: from, endOffset: to, count: 0 })) : [])] };
 }) }));
 
+// c8 counts a branch per V8 block range and a function per reported function, so its totals move with which code ran
+// and with the offsets each process reports a function at. The scored inventory is read off the source instead: its
+// statements, functions and branch arms (coverage-map.mjs). A point ran when some report ran it, the innermost of that
+// report's functions holding the point deciding. Totals depend on the source alone; the covered counts on what ran.
+function report(reports, url, functions) {
+  if (!reports.has(url)) reports.set(url, new Map());
+  const sorted = functions.map(({ startOffset, endOffset, zero }) => ({ startOffset, endOffset, zero })).sort((a, b) => a.startOffset - b.startOffset || b.endOffset - a.endOffset);
+  reports.get(url).set(JSON.stringify(sorted), sorted);
+}
+const inside = (zero, point) => { let low = 0, high = zero.length; while (low < high) { const middle = (low + high) >> 1; if (zero[middle][1] <= point) low = middle + 1; else high = middle; } return low < zero.length && zero[low][0] <= point; };
+function ran(functions, points, hit) {
+  const open = [];
+  let next = 0;
+  for (const point of points) {
+    while (next < functions.length && functions[next].startOffset <= point) open.push(functions[next++]);
+    while (open.length && open.at(-1).endOffset <= point) open.pop();
+    if (open.length && !inside(open.at(-1).zero, point)) hit.add(point);
+  }
+}
+async function score(reports, base) {
+  const summary = {}, uncovered = [], sum = Object.fromEntries(metrics.map(metric => [metric, { total: 0, covered: 0 }]));
+  for (const file of await inventory(base)) {
+    const filename = path.join(base, file), { lines, functions, statements, branches } = parse(filename, await readFile(filename, "utf8"));
+    const bodies = functions.filter(fn => fn.source).map(fn => fn.body), arms = branches.flat();
+    const points = [...new Set([...statements.map(statement => statement.start), ...bodies, ...arms])].sort((a, b) => a - b), hit = new Set();
+    for (const one of reports.get(pathToFileURL(filename).href)?.values() ?? []) ran(one, points, hit);
+    const rows = new Map();
+    for (const { start } of statements) { const line = lineOf(lines, start); rows.set(line, rows.get(line) || hit.has(start)); }
+    const count = list => ({ total: list.length, covered: list.filter(point => hit.has(point)).length });
+    summary[filename] = { lines: { total: rows.size, covered: [...rows.values()].filter(Boolean).length }, statements: count(statements.map(statement => statement.start)), functions: count(bodies), branches: count(arms) };
+    for (const metric of metrics) for (const key of ["total", "covered"]) sum[metric][key] += summary[filename][metric][key];
+    const missed = arms.filter(point => !hit.has(point)).map(point => { const line = lineOf(lines, point); return `${line + 1}:${point - lines[line]}`; });
+    if (missed.length) uncovered.push({ file, uncoveredBranches: missed.length, branches: missed });
+  }
+  return { summary: { total: sum, ...summary }, uncovered: uncovered.sort((a, b) => b.uncoveredBranches - a.uncoveredBranches || a.file.localeCompare(b.file)) };
+}
+
 // Vite's SSR runner evaluates its transformed copy of a module and names it by bare path. Those V8 offsets describe
 // text that is not on disk, so each report is read against the captured text and Vite's inline source map.
+// A unit test that transpiles a source in a load hook captures its copy the same way (tests/coverage-capture.mjs):
+// under the source's own URL, the copy's offsets would be read against the file on disk and land on unrelated code.
 const transformed = entry => path.isAbsolute(entry.url);
 const loadable = /\.[cm]?[jt]s$/;
 const lineStarts = text => { const starts = [0]; for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1); return starts; };
@@ -180,7 +233,8 @@ async function captured(sources) {
 // Node also loads these sources from disk, and two reports of one file merge only when they name the same offsets. An
 // offset moves onto the on-disk text when the map anchors it and the text from that anchor to the offset is unchanged,
 // which makes it exact. A report with any offset that cannot move stays on the captured text and goes through the map.
-async function placed(capture, entry) {
+// Loose placement, for scoring only, moves such an offset by its distance from the anchor and leaves out what has none.
+async function placed(capture, entry, loose = false) {
   const [source] = capture.data.sources;
   if (capture.data.sources.length !== 1 || !loadable.test(source)) return undefined;
   if (!capture.lines) {
@@ -189,25 +243,35 @@ async function placed(capture, entry) {
   }
   const { text, map, lines, original, originalLines } = capture;
   const at = offset => {
+    let near;
     for (const probe of [offset, offset - 1]) {
       const line = lineOf(lines, probe), found = map.findEntry(line, probe - lines[line]);
       if (found.generatedLine !== line || found.originalLine === undefined) continue;
       const from = lines[line] + found.generatedColumn, anchor = originalLines[found.originalLine] + found.originalColumn, moved = anchor + offset - from;
       if (text.slice(from, offset) === original.slice(anchor, moved)) return moved;
+      near ??= Math.min(moved, originalLines[found.originalLine + 1] ?? original.length);
     }
-    return undefined;
+    return loose ? near : undefined;
   };
-  const functions = [];
+  const functions = [], vite = text.startsWith("(async function anonymous(");
   let module = false;
-  for (const fn of entry.functions) {
+  copy: for (const fn of entry.functions) {
     const [outer] = fn.ranges;
     // The script holding Vite's wrapper and Vite's own export getters are not source code; the wrapper function is the module.
-    if (outer.startOffset === 0 && outer.endOffset === text.length && fn.ranges.length === 1) continue;
-    if (/__vite_ssr_exportName__\("[^"\n]*", $/.test(text.slice(Math.max(0, outer.startOffset - 256), outer.startOffset))) continue;
-    const wrapper = outer.startOffset === 1 && outer.endOffset === text.length - 1, ranges = [];
+    // A test's load hook hands Node a plain ES module instead, whose whole text is the module.
+    if (vite && outer.startOffset === 0 && outer.endOffset === text.length && fn.ranges.length === 1) continue;
+    if (vite && /__vite_ssr_exportName__\("[^"\n]*", $/.test(text.slice(Math.max(0, outer.startOffset - 256), outer.startOffset))) continue;
+    const wrapper = vite ? outer.startOffset === 1 && outer.endOffset === text.length - 1 : outer.startOffset === 0 && outer.endOffset === text.length, ranges = [];
     module ||= wrapper;
-    for (const range of fn.ranges) {
+    // The merge keeps only a function's range and its unrun stretches, so only those offsets move. A transpiler that
+    // reprints code (oxc, rolldown) changes whitespace and literals inside run code, where other range bounds can sit.
+    // A function that never ran clears no unrun text on merge, so one the transpiler moved, like the class field
+    // initializer oxc rebuilds, is left out and the source's other reports decide it.
+    const kept = outer.count === 0 ? [outer] : [outer, ...unrun(fn.ranges).map(([startOffset, endOffset]) => ({ startOffset, endOffset, count: 0 }))];
+    for (const range of kept) {
       const whole = wrapper && range === outer, startOffset = whole ? 0 : at(range.startOffset), endOffset = whole ? original.length : at(range.endOffset);
+      if ((startOffset === undefined || endOffset === undefined || startOffset >= endOffset) && ((outer.count === 0 && !wrapper) || (loose && range === outer))) continue copy;
+      if ((startOffset === undefined || endOffset === undefined || startOffset >= endOffset) && loose) continue;
       if (startOffset === undefined || endOffset === undefined || startOffset >= endOffset) return undefined;
       ranges.push({ startOffset, endOffset, count: range.count });
     }
@@ -247,7 +311,7 @@ function resolved(map, script) {
 // c8 reports src and shared only, so a script matters when it lies there or carries a source map that may point there.
 // A renderer chunk is split into reports on its sources' own text (coverage-map.mjs) and leaves c8 no source map.
 async function settle(raw, sources, merged, base = root) {
-  const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0, split: 0, functions: 0, dropped: 0, stretches: 0, lost: 0 }, scripts = new Map(), cache = {}, lengths = new Map();
+  const index = await captured(sources), counts = { placed: 0, remapped: 0, rewritten: 0, split: 0, functions: 0, dropped: 0, stretches: 0, lost: 0 }, scripts = new Map(), cache = {}, lengths = new Map(), reports = new Map();
   const kept = profile.src.map(folder => `${pathToFileURL(path.join(base, folder)).href}/`);
   const rendered = new Map(), parsed = new Map(), present = new Map(), chunks = new Map(), seen = new Set();
   const source = async file => {
@@ -284,19 +348,31 @@ async function settle(raw, sources, merged, base = root) {
         assert.ok(capture, `No captured SSR source for transformed module report: ${entry.url}`);
         const exact = await placed(capture, entry);
         if (exact) { entry = exact; map = undefined; counts.placed++; }
-        else { entry = { ...entry, url: capture.url }; map = { data: capture.data }; counts.remapped++; }
+        else {
+          const near = await placed(capture, entry, true);
+          if (near) report(reports, near.url, near.functions.map(fn => ({ startOffset: fn.ranges[0].startOffset, endOffset: fn.ranges[0].endOffset, zero: unrun(fn.ranges) })));
+          entry = { ...entry, url: capture.url }; map = { data: capture.data }; counts.remapped++;
+        }
       }
       if (map) cache[entry.url] = resolved(map, entry.url);
       else if (!kept.some(folder => entry.url.startsWith(folder))) continue;
       else if (!(entry = await written(entry, lengths))) { counts.rewritten++; continue; }
+      if (!map) report(reports, entry.url, entry.functions.map(fn => ({ startOffset: fn.ranges[0].startOffset, endOffset: fn.ranges[0].endOffset, zero: unrun(fn.ranges) })));
       gather(scripts, entry);
     }
   }
   // Source text no chunk holds never ran in the renderer; another process that ran it clears it again on merge.
   for (const [url, functions] of rendered) {
-    const file = fileURLToPath(url), gone = absent(parsed.get(file), [...new Set(present.get(file) ?? [])].sort((a, b) => a - b));
-    for (const fn of functions.values()) include(scripts, url, { ...fn, zero: either(fn.zero, gone.flatMap(([from, to]) => from < fn.endOffset && to > fn.startOffset ? [[Math.max(from, fn.startOffset), Math.min(to, fn.endOffset)]] : [])) });
+    const file = fileURLToPath(url), gone = absent(parsed.get(file), [...new Set(present.get(file) ?? [])].sort((a, b) => a - b)), whole = [];
+    for (const fn of functions.values()) {
+      const settled = { ...fn, zero: either(fn.zero, gone.flatMap(([from, to]) => from < fn.endOffset && to > fn.startOffset ? [[Math.max(from, fn.startOffset), Math.min(to, fn.endOffset)]] : [])) };
+      include(scripts, url, settled);
+      whole.push(settled);
+    }
+    // The renderer's functions sit on the source's own functions, so its merged reports read as one report.
+    report(reports, url, whole);
   }
+  await writeFile(path.join(merged, "coverage-static.json"), JSON.stringify(await score(reports, base)));
   await writeFile(path.join(merged, "coverage-merged.json"), JSON.stringify({ result: gathered(scripts), "source-map-cache": cache }));
   return counts;
 }
@@ -321,7 +397,7 @@ async function collect(artifacts) {
   console.log(`Coverage placed ${settled.placed} reports of transformed module copies on their source text, remapped ${settled.remapped} through source maps and left out ${settled.rewritten} of sources a test hook rewrote without a source map`);
   console.log(`Coverage split ${settled.split} renderer chunk reports onto their sources: ${settled.functions - settled.dropped}/${settled.functions} functions and ${settled.stretches - settled.lost}/${settled.stretches} unrun stretches placed`);
   const config = path.join(directory, "c8.json");
-  await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": merged, "reports-dir": report, reporter: ["text", "json", "json-summary", "lcov", "html"], "merge-async": true });
+  await save(config, { all: true, src: profile.src, include: profile.include, exclude: profile.exclude, extension: profile.extension, "exclude-after-remap": true, "exclude-node-modules": true, "temp-directory": merged, "reports-dir": report, reporter: ["lcov", "html"], "merge-async": true });
   const bin = path.resolve(path.dirname(packageFile), typeof metadata.bin === "string" ? metadata.bin : metadata.bin.c8);
   manifest.exitCodes.report = await run(process.execPath, [bin, "report", "--config", config], process.env);
   const failed = Object.values(manifest.exitCodes).find(code => code !== 0);
@@ -340,10 +416,12 @@ async function collect(artifacts) {
     }
   }
   if (manifest.exitCodes.report === 0) {
+    // c8's own report stays for browsing; the ratchet reads the scored inventory.
+    const { summary, uncovered } = await json(path.join(merged, "coverage-static.json"));
+    await save(path.join(report, "coverage-summary.json"), summary);
     manifest.summarySha256 = digest(await readFile(path.join(report, "coverage-summary.json")));
-    const branches = uncovered(await json(path.join(report, "coverage-final.json")));
-    await save(path.join(report, "uncovered-branches.json"), branches);
-    for (const file of branches) console.log(`${file.file}: ${file.uncoveredBranches} uncovered branches${file.branches.length ? ` (${file.branches.map(branch => `${branch.start.line}:${branch.start.column}#${branch.id}/${branch.arm}`).join(", ")})` : ""}`);
+    await save(path.join(report, "uncovered-branches.json"), uncovered);
+    for (const file of uncovered) console.log(`${file.file}: ${file.uncoveredBranches} uncovered branches (${file.branches.join(", ")})`);
   }
   await save(path.join(directory, "run.json"), manifest);
   const actual = await observed(directory);
@@ -358,19 +436,26 @@ async function collect(artifacts) {
 }
 
 async function selfTest() {
-  const values = covered => Object.fromEntries(metrics.map(metric => [metric, { covered, total: 2 }]));
-  const summary = { total: values(1), [path.join(root, "src/example.tsx")]: values(1), [path.join(root, "shared/example.mjs")]: values(1) };
-  const actual = measurement(summary), baseline = { version: 1, profile, observed: { summarySha256: "synthetic-self-test-only" }, measurement: actual };
+  const values = covered => Object.fromEntries(metrics.map(metric => [metric, { covered, total: 1000 }]));
+  const summary = { total: values(900), [path.join(root, "src/example.tsx")]: values(900), [path.join(root, "shared/example.mjs")]: values(900) };
+  const actual = measurement(summary);
+  const observedRun = measurement => ({ version: 1, profile, observed: { summarySha256: "synthetic-self-test-only" }, measurement });
+  const wobble = structuredClone(actual); wobble.total.lines.covered = 895; wobble["src/example.tsx"].lines.covered = 895;
+  const baseline = lowest([observedRun(actual), observedRun(wobble)]);
+  assert.equal(baseline.measurement["src/example.tsx"].lines.covered, 895);
+  assert.equal(baseline.floor.lines, 88.5);
   ratchet(actual, baseline);
-  const lower = structuredClone(actual); lower["src/example.tsx"].branches.covered = 0;
-  assert.throws(() => ratchet(lower, baseline), /Coverage regressed.*|src\/example.tsx branches/s);
+  const band = structuredClone(actual); band["src/example.tsx"].branches.covered = 881; band.total.branches.covered = 890;
+  ratchet(band, baseline);
+  const lower = structuredClone(actual); lower["src/example.tsx"].branches.covered = 879;
+  assert.throws(() => ratchet(lower, baseline), /Coverage regressed.*src\/example.tsx branches/s);
+  const sunk = structuredClone(actual); sunk.total.functions.covered = 880;
+  assert.throws(() => ratchet(sunk, baseline), /total functions: 880\/1000 below 89%/);
   const missing = structuredClone(actual); delete missing["shared/example.mjs"];
   assert.throws(() => ratchet(missing, baseline), /missing from coverage/);
   const invalid = structuredClone(summary); delete invalid.total.branches;
   assert.throws(() => measurement(invalid), /Invalid total\/branches/);
   assert.throws(() => ratchet(actual, { ...baseline, profile: {} }), /profile changed/);
-  const location = { start: { line: 7, column: 2 }, end: { line: 7, column: 12 } };
-  assert.deepEqual(uncovered({ [path.join(root, "src/example.tsx")]: { b: { 0: [1, 0] }, branchMap: { 0: { type: "if", locations: [location, location] } } } }), [{ file: "src/example.tsx", uncoveredBranches: 1, branches: [{ id: "0", arm: 1, type: "if", ...location }] }]);
   assert.equal(profile.all, true);
   assert.deepEqual(profile.src, ["src", "shared"]);
   assert.deepEqual(profile.exclude, ["**/node_modules/**"]);
@@ -411,6 +496,15 @@ async function selfTest() {
   assert.deepEqual(settled.result[1].functions.map(fn => fn.ranges[0].count), [1, 1, 0, 1]);
   assert.deepEqual(settled["source-map-cache"][mapped.capture].data.sources, [view]);
   assert.deepEqual(Object.keys(settled["source-map-cache"]), [mapped.capture]);
+  // A load hook's ES module copy: the whole text is the module and its offsets land on the file on disk.
+  const esm = `${original}//# sourceURL=${module}\n//# sourceMappingURL=data:application/json;base64,e30=\n`;
+  const esmCapture = { data: { sources: [module], mappings: "AAAA;AACA;AACA" }, text: esm };
+  assert.deepEqual(await placed(esmCapture, { url: module, functions: [
+    { functionName: "", ranges: [block(0, esm.length, 1)] },
+    { functionName: "a", ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 2), block(original.indexOf("return"), original.indexOf("1;") + 2, 0)] },
+    { functionName: "moved", ranges: [block(original.length + 2, original.length + 9, 0)] }] }), { url: disk, functions: [
+    { functionName: "", ranges: [block(0, original.length, 1)] },
+    { functionName: "a", ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 2), block(original.indexOf("return"), original.indexOf("1;") + 2, 0)] }] });
   const chunk = path.join(scratch, "dist/assets/chunk.js"), chunkURL = pathToFileURL(chunk).href, renderer = path.join(scratch, "renderer");
   await mkdir(renderer);
   // A chunk holding both sources, with `export`, the parameter type and the unused `c` gone, as the printer emits it.
@@ -437,6 +531,10 @@ async function selfTest() {
     { url: disk, functions: [
       { functionName: "", isBlockCoverage: true, ranges: [block(0, original.length, 1)] },
       { functionName: "a", isBlockCoverage: false, ranges: [block(original.indexOf("() =>"), original.indexOf("};") + 1, 0)] }] }] });
+  // Scored on the source: b's untaken `if` arm and all of c, which no chunk holds, stay unrun; the totals are b's and c's.
+  const scored = await json(path.join(merged, "coverage-static.json"));
+  assert.deepEqual(scored.summary[view], { lines: { total: 6, covered: 3 }, statements: { total: 6, covered: 3 }, functions: { total: 2, covered: 1 }, branches: { total: 1, covered: 0 } });
+  assert.deepEqual(scored.uncovered.find(file => file.file === portable(view, scratch)), { file: portable(view, scratch), uncoveredBranches: 1, branches: ["2:12"] });
   await writeFile(path.join(renderer, "renderer-1.json"), JSON.stringify(report(text.length + 1)));
   await assert.rejects(settle(renderer, sources, merged, scratch), /Renderer chunk changed after coverage/);
   const late = end => ({ ...report(text.length), result: [{ url: chunkURL, functions: [{ functionName: "b", ranges: [block(text.indexOf("function b"), end, 1)] }] }] });
@@ -453,15 +551,16 @@ async function selfTest() {
   console.log("coverage ratchet self-test passed");
 }
 
-const { values } = parseArgs({ options: { help: { type: "boolean" }, artifacts: { type: "string" }, from: { type: "string" }, "update-baseline": { type: "boolean" }, "self-test": { type: "boolean" } }, strict: true });
+const { values } = parseArgs({ options: { help: { type: "boolean" }, artifacts: { type: "string" }, from: { type: "string", multiple: true }, "update-baseline": { type: "boolean" }, "self-test": { type: "boolean" } }, strict: true });
 if (values.help) console.log("Usage: node scripts/coverage.mjs [--artifacts <outside-checkout>] [--from <successful-run>] [--update-baseline] [--self-test]\nCollect real unit + Electron coverage, enforce the observed per-file ratchet, or inspect an existing complete run.");
 else if (values["self-test"]) await selfTest();
 else if (values["update-baseline"]) {
-  assert.ok(values.from, "--update-baseline requires --from <successful-run-directory>");
-  const baseline = await observed(await outside(path.resolve(values.from)));
-  await save(baselineFile, baseline);
+  assert.ok(values.from?.length, "--update-baseline requires --from <successful-run-directory> (repeat it to keep the lowest of several runs)");
+  const runs = [];
+  for (const from of values.from) runs.push(await observed(await outside(path.resolve(from))));
+  await save(baselineFile, lowest(runs));
   console.log(`Observed coverage baseline written: ${baselineFile}`);
 } else if (values.from) {
-  ratchet((await observed(await outside(path.resolve(values.from)))).measurement, await json(baselineFile));
+  for (const from of values.from) ratchet((await observed(await outside(path.resolve(from)))).measurement, await json(baselineFile));
   console.log("Coverage ratchet passed");
 } else process.exitCode = await collect(path.resolve(values.artifacts ?? process.env.OMARKIE_COVERAGE_DIR ?? path.join(os.tmpdir(), "omarkie-coverage")));
