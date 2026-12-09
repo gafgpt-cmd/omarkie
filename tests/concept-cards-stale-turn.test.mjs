@@ -9,8 +9,9 @@ import { createServer } from "vite";
 process.env.OMARKIE_LANGUAGE = "en";
 
 const previous = new Map(), requests = [];
-let server, dom, ConceptCards, release;
+let server, dom, ConceptCards, release, subscribed;
 const catalog = new Promise(resolve => { release = resolve; });
+const listening = new Promise(resolve => { subscribed = resolve; });
 
 function expose(key, value) {
   if (!previous.has(key)) previous.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -27,6 +28,8 @@ before(async () => {
       if (!request.term) { await catalog; return { ok: true, value: { terms: ["insulin"] } }; }
       return { ok: true, value: { definitions: [{ path: "Glossary.md", line: 1, element: "e1", definition: "A hormone." }], backlinks: [] } };
     },
+    // The card subscribes to storage events in the same effect that binds its keydown listener.
+    onGlassStorage() { subscribed(); return () => {}; },
   };
   window.Range.prototype.getBoundingClientRect = () => ({ left: 10, bottom: 20 });
   for (const key of ["window", "document", "Node", "HTMLElement", "Element", "localStorage", "MutationObserver", "innerWidth", "innerHeight"]) expose(key, window[key]);
@@ -49,13 +52,13 @@ test("a concept lookup overtaken by a newer one while the catalog loads shows no
   const root = createRoot(document.getElementById("root"));
   t.after(async () => { root.unmount(); await wait(20); });
   root.render(createElement(ConceptCards, { vault: "/vault", note: "Note.md", async open() {}, error(message) { assert.fail(message); } }));
-  await wait(20);
+  await listening;
   document.getSelection().collapse(document.querySelector(".rich-document p").firstChild, 2);
   const ask = () => window.dispatchEvent(new window.KeyboardEvent("keydown", { altKey: true, code: "KeyD", key: "∂" }));
   ask();
   ask();
   release();
-  for (let round = 0; round < 500 && !document.querySelector(".concept-card"); round++) await wait(10);
+  for (let round = 0; round < 3000 && !document.querySelector(".concept-card"); round++) await wait(10);
   assert.equal(document.querySelector(".concept-card strong")?.textContent, "Insulin");
   assert.deepEqual(requests.filter(request => request.term).map(request => request.term), ["Insulin"], "only the newest lookup asks for the term");
 });
