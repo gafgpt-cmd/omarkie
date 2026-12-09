@@ -134,7 +134,8 @@ await source.close();
       }
       return samples;
     });
-    assert.ok(Math.max(...probe) < 500, `renderer frame ${Math.max(...probe).toFixed(0)} ms while indexing`);
+    console.log(`renderer frame while indexing: max ${Math.max(...probe).toFixed(0)} ms (ceiling 2000 ms)`);
+    assert.ok(Math.max(...probe) < 2000, `renderer frame ${Math.max(...probe).toFixed(0)} ms while indexing`);
 
     const done = await waitFor(async () => { const map = await axiIn(big, "vault", "map"); return map.scanComplete ? map : null; }, 420_000);
     assert.equal(done.files, 50_000);

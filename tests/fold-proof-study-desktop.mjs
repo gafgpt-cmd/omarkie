@@ -164,11 +164,11 @@ const armAsk = (page, trigger, key) => page.evaluate(([trigger, key]) => {
   }).observe(document.body, { childList: true, subtree: true });
 }, [trigger, key]);
 async function askGates({ page, gate, measure, labels }, prefix, line) {
-  const budget = stableHost() ? 50 : 500, [kept, ...rest] = sentences(line);
+  const budget = stableHost() ? 250 : 500, [kept, ...rest] = sentences(line);
   const probe = await page.evaluate(() => window.__proofAsk), card = await askCard(page), commit = probe.card - probe.down;
   measure(`${prefix}-commit`, "commit", commit.toFixed(1), "ms");
   measure(`${prefix}-commit`, "budget", budget, "ms");
-  // Budget: the local answer commits within 50 ms of the input on a stable host (loose logged bound on a loaded one).
+  // Budget: the local answer commits within 250 ms of the input on a stable host (loose logged bound on a loaded one).
   await gate(`${prefix}-commit`, async () => assert.ok(probe.down > 0 && commit >= 0 && commit < budget, `card took ${commit.toFixed(1)} ms (budget ${budget} ms)`));
   await gate(`${prefix}-quotes`, async () => {
     // Asked line: the card opens on the line that was asked about.

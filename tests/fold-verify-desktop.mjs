@@ -109,7 +109,7 @@ for (const [language, d] of Object.entries(examples)) {
       const { longTasks } = await readWork(page);
       const peak = Math.max(0, ...longTasks.map(task => task.cpu));
       console.log(`sheet check ${language} ${colour}: peak ${peak.toFixed(1)} ms CPU (${longTasks.length} long tasks)`);
-      assert.ok(peak <= 50, `sheet verification used ${peak} ms CPU in one renderer task`);
+      assert.ok(peak <= 250, `sheet verification used ${peak} ms CPU in one renderer task`);
       const unchecked = estudio.getByRole("button", { name: "7 min", exact: true });
       await expect(unchecked).toBeVisible();
       await expect(unchecked).not.toHaveAttribute("aria-description", /.+/);

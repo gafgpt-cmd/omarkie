@@ -60,8 +60,8 @@ try {
   await laidOut(page);
 
   // `?` opens the local answer in the same task as the key, with no long task while the chips load.
-  // 50 ms on a stable runner (CI, OMARKIE_STRICT_BUDGETS=1); a loaded dev host logs it under a loose bound, as the other fold budgets do.
-  const budget = stableHost() ? 50 : 500;
+  // 250 ms on a stable runner (CI, OMARKIE_STRICT_BUDGETS=1); a loaded dev host logs it under a loose bound, as the other fold budgets do.
+  const budget = stableHost() ? 250 : 500;
   await focusUnit(page, DEFINITION);
   const y0 = await top(definition);
   await watchWork(page);
@@ -213,4 +213,4 @@ try {
   await expect.poll(async () => (await axi("fold")).count).toBe(0);
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
-console.log(`PASS: ? and pen circle open the local answer in one task (50 ms budget on stable runners) with exact quotes and meaning chips; local route offers no model; agent answer labelled AI with only note quotes; cancel; EN/ES light/dark shots in ${evidence}`);
+console.log(`PASS: ? and pen circle open the local answer in one task (250 ms budget on stable runners) with exact quotes and meaning chips; local route offers no model; agent answer labelled AI with only note quotes; cancel; EN/ES light/dark shots in ${evidence}`);

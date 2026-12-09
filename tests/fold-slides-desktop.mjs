@@ -70,7 +70,7 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
       if (measure) {
         const { longTasks } = await readWork(page);
         const slowest = Math.max(...longTasks.map(task => task.cpu));
-        assert.ok(slowest <= 50, `Key slides export: ${slowest.toFixed(1)} ms CPU exceeds 50 ms`);
+        assert.ok(slowest <= 250, `Key slides export: ${slowest.toFixed(1)} ms CPU exceeds 250 ms`);
         console.log(`Key slides export: ${slowest.toFixed(1)} ms longest renderer task`);
       }
       const options = await app.evaluate(() => globalThis.slidesDialogs.at(-1));

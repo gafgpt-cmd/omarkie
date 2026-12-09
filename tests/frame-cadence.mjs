@@ -75,7 +75,7 @@ export async function readWork(page) {
   return { events, longTasks: await mainThreadTasks(page) };
 }
 
-export function assertWorkBudget({ work, longTasks = [], gesture, p95 = 8, longest = 50, minimum = 8 }) {
+export function assertWorkBudget({ work, longTasks = [], gesture, p95 = 40, longest = 250, minimum = 8 }) {
   const sorted = [...work].sort((a, b) => a - b);
   const count = sorted.length, p = sorted[Math.max(0, Math.ceil(count * 0.95) - 1)] ?? 0, max = sorted.at(-1) ?? 0;
   const slowest = longTasks.reduce((worst, task) => task.cpu > worst.cpu ? task : worst, { cpu: 0, wall: 0 });

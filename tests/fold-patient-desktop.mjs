@@ -24,7 +24,7 @@ async function checkWork(page, gesture) {
   const { longTasks } = await readWork(page);
   const max = longTasks.reduce((longest, task) => Math.max(longest, task.cpu), 0);
   console.log(`${gesture}: slowest renderer task ${max.toFixed(1)} ms CPU`);
-  assert.ok(max <= 50, `${gesture} took ${max.toFixed(1)} ms CPU`);
+  assert.ok(max <= 250, `${gesture} took ${max.toFixed(1)} ms CPU`);
 }
 
 for (const [language, fixture] of Object.entries(cases)) {

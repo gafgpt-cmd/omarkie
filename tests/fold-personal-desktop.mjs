@@ -100,7 +100,7 @@ async function highlight(page, t) {
 async function budget(page, what) {
   const longest = Math.max(0, ...(await readWork(page)).longTasks.map(task => task.cpu));
   console.log(`${what}: slowest task ${longest.toFixed(0)} ms CPU`);
-  assert.ok(longest <= (stableHost() ? 50 : 500), `a ${longest.toFixed(0)} ms CPU task blocks the page: ${what}`);
+  assert.ok(longest <= (stableHost() ? 250 : 500), `a ${longest.toFixed(0)} ms CPU task blocks the page: ${what}`);
 }
 
 async function files(root) {

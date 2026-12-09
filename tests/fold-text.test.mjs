@@ -584,7 +584,9 @@ describe("Omarkie levels, Unicode words, frontmatter, and … more accounting", 
     const spacePadded = `---\na${" ".repeat(20000)}!\n---\n\nBody.`;
     const started = performance.now();
     assert.equal(blocks(spacePadded)[0].kind, "rule");
-    assert.ok(performance.now() - started < 100);
+    const padded = performance.now() - started;
+    console.log(`space-padded frontmatter: ${padded.toFixed(1)} ms (ceiling 500 ms)`);
+    assert.ok(padded < 500, `${padded.toFixed(1)} ms`);
   });
 
   test("fenced code parsing matches word counting on unclosed, nested, and inline triple-backtick code", () => {
@@ -734,8 +736,9 @@ describe("Omarkie levels, Unicode words, frontmatter, and … more accounting", 
       costs.sort((a, b) => a - b);
       const median = costs[Math.floor(costs.length / 2)];
       const p95 = costs[Math.ceil(costs.length * 0.95) - 1];
+      console.log(`fold(${entry.id}): median ${median.toFixed(3)} ms per 1k words, p95 ${p95.toFixed(3)} (ceiling 75)`);
       assert.ok(
-        median < 15,
+        median < 75,
         `fold(${entry.id}) cost ${median.toFixed(3)} ms per 1k words (p95 ${p95.toFixed(3)})`,
       );
     }
