@@ -38,6 +38,8 @@ function installTrap(types) {
   const state = window.__foldProofPointer = { armed: false, seen: [] };
   for (const type of types) window.addEventListener(type, event => {
     if (!state.armed || (type === "click" && !event.pointerType)) return;
+    // The display's resting pointer: a window mapped under it gets a move with no movement and no button. Not input.
+    if (type.endsWith("move") && !event.movementX && !event.movementY && !event.buttons) return;
     state.seen.push(`${type}${event.pointerType ? `:${event.pointerType}` : ""}`);
   }, { capture: true, passive: true });
 }
