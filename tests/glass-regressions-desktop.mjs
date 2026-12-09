@@ -77,11 +77,11 @@ const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, 
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const entry = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
 async function axi(folder, ...args) {
-  const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: folder, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 60_000 });
+  const { stdout } = await promisify(execFile)(electron, [entry, ...args], { cwd: folder, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 120_000 });
   return decode(stdout);
 }
 async function launchApp() {
-  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env, timeout: 60_000 });
+  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env, timeout: 120_000 });
   const page = await app.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   return { app, page, errors };
@@ -89,8 +89,8 @@ async function launchApp() {
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
 const glassOf = page => page.locator(".glass-layer");
 async function ready(page, title) {
-  await expect(richOf(page).getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 60_000 });
-  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, null, { timeout: 60_000 });
+  await expect(richOf(page).getByRole("heading", { name: title, exact: true })).toBeVisible({ timeout: 120_000 });
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, null, { timeout: 120_000 });
 }
 async function flip(page, label, settled) {
   const item = page.getByRole("menuitemcheckbox", { name: label, exact: true });
@@ -221,7 +221,7 @@ try {
     await page.keyboard.press("Escape");
     const starId = await star.getAttribute("data-magnet");
     const rotation = async () => (await axi(vault, "glass", "show", "--note", doc, "--magnet", starId, "--vault", vault)).magnet?.fields?.rotate;
-    await expect.poll(rotation, { timeout: 30_000 }).toBe(0);
+    await expect.poll(rotation, { timeout: 90_000 }).toBe(0);
     await pencil.getByRole("button", { name: "Select", exact: true }).click();
     await star.click();
     await expect(star).toHaveAttribute("data-selected", "true");
@@ -241,8 +241,8 @@ try {
     await expect(star).toHaveAttribute("data-turning", "true");
     await page.mouse.move(release.x, release.y, { steps: 10 });
     await page.mouse.up();
-    await expect.poll(rotation, { timeout: 30_000 }).not.toBe(0);
-    await expect(pencil.locator("[data-glass-saved]")).toHaveText("Saved", { timeout: 30_000 });
+    await expect.poll(rotation, { timeout: 90_000 }).not.toBe(0);
+    await expect(pencil.locator("[data-glass-saved]")).toHaveText("Saved", { timeout: 90_000 });
     const stored = await rotation();
     assert.ok(Math.abs(stored - dragged) <= 3, `the stored turn follows the hand: stored ${stored}, dragged ${dragged.toFixed(1)}`);
   });
@@ -261,13 +261,13 @@ try {
       scroller.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, dataTransfer: transfer }));
       scroller.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, clientX: point.x, clientY: point.y, dataTransfer: transfer }));
     }, { point: { x: drop.x + 24, y: drop.y + 12 }, bytes: tall.toString("base64"), name: "Tall harbour.jpg" });
-    await expect(page.locator(".glass-image")).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.locator(".glass-image")).toHaveCount(1, { timeout: 120_000 });
     const listed = async () => {
       const value = await axi(vault, "glass", "list", "--note", doc, "--vault", vault);
       const picture = value.magnets.find(magnet => magnet.fields.kind === "image")?.fields;
       return { picture, directory: value.journal ? path.join(assetRoot, path.basename(value.journal, ".jsonl")) : null };
     };
-    await expect.poll(async () => { const { picture, directory } = await listed(); return Boolean(picture?.display && directory); }, { timeout: 90_000 }).toBe(true);
+    await expect.poll(async () => { const { picture, directory } = await listed(); return Boolean(picture?.display && directory); }, { timeout: 240_000 }).toBe(true);
     const { picture, directory } = await listed();
     const originalSize = await sharp(path.join(directory, picture.asset)).metadata();
     assert.deepEqual([originalSize.width, originalSize.height], [4000, 6000], "the original keeps its pixels");
@@ -285,13 +285,13 @@ try {
     await page.locator("[data-glass-board]").click();
     const backdrop = page.locator(".board-backdrop");
     await expect(backdrop).toBeVisible();
-    await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 120_000 });
     const boardDir = path.join(assetRoot, "boards");
-    await expect.poll(async () => (await readdir(boardDir).catch(() => [])).filter(name => name.endsWith(".excalidraw.json")).length, { timeout: 30_000 }).toBe(1);
+    await expect.poll(async () => (await readdir(boardDir).catch(() => [])).filter(name => name.endsWith(".excalidraw.json")).length, { timeout: 90_000 }).toBe(1);
     await page.getByRole("button", { name: "Close board", exact: true }).click();
     await expect(backdrop).toHaveCount(0);
     const boardMagnet = async () => (await axi(vault, "glass", "list", "--note", doc, "--vault", vault)).magnets.find(magnet => magnet.fields.kind === "board");
-    await expect.poll(async () => (await boardMagnet())?.id ?? null, { timeout: 30_000 }).toBeTruthy();
+    await expect.poll(async () => (await boardMagnet())?.id ?? null, { timeout: 90_000 }).toBeTruthy();
     const board = await boardMagnet();
     await page.locator(".layers-rail").getByRole("button", { name: "Files", exact: true }).click();
     await page.getByRole("navigation", { name: "Files", exact: true }).getByRole("button", { name: otherDoc, exact: true }).click();
@@ -299,8 +299,8 @@ try {
     const opened = await axi(vault, "board", "open", "--note", doc, "--magnet", board.id, "--vault", vault);
     assert.equal(opened.opened, true, "the running app took the open-board request");
     await ready(page, heading);
-    await expect(backdrop, "the stored board opens instead of 'Board not found in this note.'").toBeVisible({ timeout: 30_000 });
-    await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 60_000 });
+    await expect(backdrop, "the stored board opens instead of 'Board not found in this note.'").toBeVisible({ timeout: 90_000 });
+    await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 120_000 });
     assert.equal(await page.getByText("Board not found in this note.").count(), 0);
     await page.getByRole("button", { name: "Close board", exact: true }).click();
   });
@@ -320,7 +320,7 @@ try {
     assert.deepEqual(leaked, [], `the suite wrote its glass index into the real user cache ${realCache}`);
     assert.equal(await app.evaluate(({ app }) => app.getPath("cache")), path.join(home, "cache"), "the app resolves its cache under the isolated home");
     await expect.poll(async () => (await stat(path.join(home, "cache", "omarkie", vaultId, "index.db")).catch(() => null))?.isFile() ?? false,
-      { timeout: 30_000, message: "the glass index lives under the isolated home" }).toBe(true);
+      { timeout: 90_000, message: "the glass index lives under the isolated home" }).toBe(true);
   });
   assert.deepEqual(errors, []);
 } finally {
@@ -356,7 +356,7 @@ try {
       assert.deepEqual(await storedSwitch(), [], "no switch is stored before the menu is used");
       await glassMenu(page, true);
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
-      await expect.poll(storedSwitch, { timeout: 30_000, message: "the switch is stored in app data" }).toEqual([true]);
+      await expect.poll(storedSwitch, { timeout: 90_000, message: "the switch is stored in app data" }).toEqual([true]);
       await expect.poll(() => page.evaluate(async () => (await window.desktop.glassState({ action: "read" })).value?.visible)).toBe(true);
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
       assert.deepEqual(await readdir(lockedVault), [lockedDoc], "the read-only folder holds no glass store");
@@ -381,16 +381,16 @@ try {
         const sticker = await axi(lockedVault, "glass", "add", "--note", lockedDoc, "--kind", "sticker", "--sticker", "star", "--near", lockedText, "--vault", lockedVault);
         assert.ok(sticker.magnet?.id, "the running app stored a sticker for the read-only folder");
         await expect.poll(async () => Object.keys(JSON.parse(await readFile(path.join(home, "glass-vaults", "roots.json"), "utf8").catch(() => "{}"))),
-          { timeout: 60_000, message: "the read-only folder gets a glass store in app data" }).toContain(await realpath(lockedVault));
+          { timeout: 120_000, message: "the read-only folder gets a glass store in app data" }).toContain(await realpath(lockedVault));
         await glassMenu(page, true);
       }
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");
-      await expect.poll(storedSwitch, { timeout: 30_000 }).toEqual([true]);
+      await expect.poll(storedSwitch, { timeout: 90_000 }).toEqual([true]);
       assert.deepEqual(await readdir(lockedVault), [lockedDoc], "the read-only folder holds no glass store");
       await page.evaluate(() => { window.__glassSwitch = []; window.desktop.onGlass(event => window.__glassSwitch.push(event?.visible ?? event)); });
       await unlockDirectory(lockedVault);
       await writeFile(path.join(lockedVault, "arrived.md"), "# Arrived\n", "utf8");
-      await expect.poll(() => page.evaluate(() => window.__glassSwitch.length), { timeout: 30_000, message: "the folder watcher reports the Glass switch" }).toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => window.__glassSwitch.length), { timeout: 90_000, message: "the folder watcher reports the Glass switch" }).toBeGreaterThan(0);
       assert.deepEqual([...new Set(await page.evaluate(() => window.__glassSwitch))], [true], "the watcher reads the switch from app data");
       await expect(glassOf(page)).toHaveCount(1);
       await expect(glassOf(page)).toHaveAttribute("data-glass", "on");

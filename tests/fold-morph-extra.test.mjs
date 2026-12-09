@@ -385,7 +385,14 @@ test("a whole-page stop change flips far units' words in short tasks after it; a
   near(view, [middle]);
   flush();
   assert.equal(has(token(middle, "p30w2"), "fold-off"), true);
-  for (let round = 0; round < 50 && !has(token(far, "p40w2"), "fold-off"); round++) await tick();
+  // Each clock read costs 5 ms, so every task spends its 8 ms budget after two units on any host.
+  const now = performance.now, start = now.call(performance);
+  let reads = 0, rounds = 0;
+  performance.now = () => start + 5 * ++reads;
+  try {
+    for (; rounds < 50 && !has(token(far, "p40w2"), "fold-off"); rounds++) await tick();
+  } finally { performance.now = now; }
+  assert.ok(rounds > 2, `far words flipped over ${rounds} tasks`);
   assert.deepEqual(named(far, "fold-off").length, named(close, "fold-off").length);
   // Disposed before its catch-up ran, the engine flips nothing more.
   engine.switchTo(0);
