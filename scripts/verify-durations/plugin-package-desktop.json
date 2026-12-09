@@ -1,4 +1,4 @@
 {
   "command": "node tests/plugin-package-desktop.mjs",
-  "seconds": 7
+  "seconds": 8
 }

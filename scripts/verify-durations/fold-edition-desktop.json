@@ -1,4 +1,4 @@
 {
   "command": "node tests/fold-edition-desktop.mjs",
-  "seconds": 15
+  "seconds": 19
 }

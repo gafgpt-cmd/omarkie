@@ -167,6 +167,20 @@ test("a pen on a locked ink layer draws nothing, says so, and keeps the page fro
   assert.equal(ink.drawn(), 0);
 });
 
+test("closing the ink layer with a re-measure frame pending cancels that frame", async t => {
+  const store = await vaultOf("pending-frame", paragraphs);
+  t.after(() => store.service.close());
+  const ink = await openInk(store, "pen");
+  const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = globalThis, requested = [], cancelled = [];
+  globalThis.requestAnimationFrame = run => { const id = request(run); requested.push(id); return id; };
+  globalThis.cancelAnimationFrame = id => { cancelled.push(id); return cancel(id); };
+  t.after(() => Object.assign(globalThis, { requestAnimationFrame: request, cancelAnimationFrame: cancel }));
+  dom.window.dispatchEvent(new dom.window.Event("resize"));
+  assert.ok(requested.length, "the resize asked for a frame");
+  await ink.close();
+  assert.deepEqual(requested.filter(id => !cancelled.includes(id)), [], "the frame the resize asked for is cancelled with the layer");
+});
+
 test("one eraser gesture across two marks is one durable undo item", async t => {
   const store = await vaultOf("grouped-eraser", paragraphs);
   t.after(() => store.service.close());

@@ -496,6 +496,8 @@ test("D21 rendered, source and Clean surfaces have landmarks and reachable scrol
   findings.push(...(await audit()).map(issue => `Clean: ${issue}`));
   await page.keyboard.press("Escape");
   await expect(cleanScroll).toHaveCount(0);
+  // Closing Clean hands focus back on the next frame; let that frame run before the next test changes the window.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   pass("D21 quick actions have a landmark; Clean preview scrolls by keyboard");
   assert.deepEqual(findings, []);
 });

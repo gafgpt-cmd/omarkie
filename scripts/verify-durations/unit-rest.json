@@ -1,4 +1,4 @@
 {
   "command": "node --import ./tests/setup-language.mjs --test --test-concurrency=1 tests/[!a-g]*.test.mjs",
-  "seconds": 75
+  "seconds": 94
 }

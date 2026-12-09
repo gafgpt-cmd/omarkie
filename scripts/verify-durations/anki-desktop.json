@@ -1,4 +1,4 @@
 {
   "command": "node tests/anki-desktop.mjs",
-  "seconds": 12
+  "seconds": 9
 }

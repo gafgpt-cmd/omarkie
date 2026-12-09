@@ -3,19 +3,21 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { transformWithOxc } from "vite";
+import { capture } from "./coverage-capture.mjs";
 
 const client = new URL("../src/voice/voice-client.ts", import.meta.url);
-const { code } = await transformWithOxc(readFileSync(client, "utf8"), client.pathname);
+const { code, map } = await transformWithOxc(readFileSync(client, "utf8"), client.pathname);
+const source = capture(client.href, code, map);
 const hook = registerHooks({
   load(url, context, next) {
     if (url !== client.href) return next(url, context);
-    return { format: "module", source: code, shortCircuit: true };
+    return { format: "module", source, shortCircuit: true };
   },
 });
 const { VoiceRecorder } = await import(client.href).finally(() => hook.deregister());
 
-function microphone(t, getUserMedia, Recorder) {
-  for (const [name, value] of Object.entries({ navigator: { mediaDevices: { getUserMedia } }, MediaRecorder: Recorder, AudioContext: class {} })) {
+function microphone(t, getUserMedia, Recorder, Audio = class {}) {
+  for (const [name, value] of Object.entries({ navigator: { mediaDevices: { getUserMedia } }, MediaRecorder: Recorder, AudioContext: Audio })) {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, value });
     t.after(() => original ? Object.defineProperty(globalThis, name, original) : Reflect.deleteProperty(globalThis, name));
@@ -50,5 +52,21 @@ test("recording startup failure releases the microphone", async t => {
   });
   const capture = new VoiceRecorder();
   await assert.rejects(capture.start(), { name: "NotSupportedError" });
+  assert.equal(track.stop.mock.callCount(), 1);
+});
+
+test("recorded chunks that decode to no audio are reported as an empty recording", async t => {
+  const track = { stop: t.mock.fn() }, decoded = [];
+  microphone(t, async () => ({ getTracks: () => [track] }), class extends Recorder {
+    stop() {
+      super.stop();
+      for (const data of [new Blob([]), new Blob(["opus"])]) this.dispatchEvent(Object.assign(new Event("dataavailable"), { data }));
+      this.dispatchEvent(new Event("stop"));
+    }
+  }, class { async decodeAudioData(buffer) { decoded.push(buffer.byteLength); return { length: 0 }; } async close() {} });
+  const capture = new VoiceRecorder();
+  await capture.start();
+  await assert.rejects(capture.stop(), { message: "The recording was empty." });
+  assert.deepEqual(decoded, [4], "only the chunk with data is decoded");
   assert.equal(track.stop.mock.callCount(), 1);
 });

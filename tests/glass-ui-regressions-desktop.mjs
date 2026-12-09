@@ -308,6 +308,11 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await expect(selected).toBeHidden();
       await page.keyboard.press("Tab");
       await expect(selected).toHaveAttribute("data-element-selected", /.+/);
+      const first = await selected.getAttribute("data-element-selected");
+      await page.keyboard.press("Tab");
+      await expect(selected).not.toHaveAttribute("data-element-selected", first);
+      await page.keyboard.press("Shift+Tab");
+      await expect(selected).toHaveAttribute("data-element-selected", first);
       await page.keyboard.press("Shift+Tab");
       await expect(selected).toBeHidden();
       await rich.focus();

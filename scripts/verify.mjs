@@ -6,6 +6,8 @@
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
 // `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs).
+// `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
+// seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
 // cores and memory, `OMARKIE_VERIFY_PARALLEL`, 1 under CI). Each shard gets its own TMPDIR (so its own Electron
 // user data and singleton lock), its own Xvfb display when OMARKIE_TEST_DISPLAY is set, and its own log file.
@@ -16,10 +18,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
+import { measuredDurations, parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, parallel: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, parallel: { type: "string" }, durations: { type: "string" } } });
 
 // One shard holds one Electron app plus its Playwright driver and node test process.
 const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
@@ -300,10 +302,12 @@ async function verify() {
   }
 }
 
+const shardResults = dir => existsSync(dir)
+  ? readdirSync(dir, { recursive: true }).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
+  : [];
+
 function summarize(dir) {
-  const results = existsSync(dir)
-    ? readdirSync(dir, { recursive: true }).filter(file => file.endsWith(".json")).map(file => JSON.parse(readFileSync(path.join(dir, file), "utf8")))
-    : [];
+  const results = shardResults(dir);
   const count = Math.max(0, ...results.map(result => result.of));
   let ok = count > 0;
   if (!count) console.error(`VERIFY FAIL: no shard results in ${dir}`);
@@ -331,5 +335,19 @@ function summarize(dir) {
   if (!ok) process.exitCode = 1;
 }
 
+function recordDurations(dir) {
+  const slowest = measuredDurations(shardResults(dir)), directory = path.join(root, "scripts", "verify-durations");
+  if (!Object.keys(slowest).length) throw new Error(`no shard results in ${dir}`);
+  for (const file of readdirSync(directory).filter(file => file.endsWith(".json")).sort()) {
+    const entry = JSON.parse(readFileSync(path.join(directory, file), "utf8"));
+    if (entry.seconds === undefined || slowest[entry.command] === undefined) continue;
+    const seconds = Math.ceil(slowest[entry.command]);
+    if (seconds === entry.seconds) continue;
+    console.log(`${file}: ${entry.seconds} -> ${seconds} s`);
+    writeFileSync(path.join(directory, file), JSON.stringify({ ...entry, seconds }, null, 2) + "\n", "utf8");
+  }
+}
+
 if (options.summary !== undefined) summarize(options.summary);
+else if (options.durations !== undefined) recordDurations(options.durations);
 else await verify();

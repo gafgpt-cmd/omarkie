@@ -1,4 +1,4 @@
 {
   "command": "node tests/document-workflows-desktop.mjs",
-  "seconds": 13
+  "seconds": 14
 }

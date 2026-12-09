@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-moves-desktop.mjs",
-  "seconds": 15
+  "seconds": 18
 }

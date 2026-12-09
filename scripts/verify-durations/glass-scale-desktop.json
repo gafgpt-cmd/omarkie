@@ -1,4 +1,4 @@
 {
   "command": "node tests/glass-scale-desktop.mjs",
-  "seconds": 163
+  "seconds": 165
 }

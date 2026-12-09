@@ -1,4 +1,4 @@
 {
   "command": "node tests/learning-workspace-desktop.mjs",
-  "seconds": 5
+  "seconds": 6
 }
