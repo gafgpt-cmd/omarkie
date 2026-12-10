@@ -204,8 +204,17 @@ export class GlassService {
     if (settings) assertNoStoreSecrets(settings, "Glass settings");
     return goodVaultId(settings?.vaultId) && await directory(outside) ? settings : null;
   }
-  async loadExisting() {
-    if (this.initialized) return;
+  // A read looks for a store without taking the writer. Once a write opens the writer, setup() owns
+  // the store: reads wait for it, and setup waits for a read already loading, so notes.jsonl is never
+  // reloaded under a note the first write just named.
+  loadExisting() {
+    if (this.initialized) return Promise.resolve();
+    if (this.opening) return this.opening.then(() => {}, () => {});
+    this.existing ??= this.readExisting().finally(() => { this.existing = null; });
+    return this.existing;
+  }
+
+  async readExisting() {
     const settings = await this.findStore();
     if (!settings) return;
     this.vaultId = settings.vaultId;
@@ -224,7 +233,8 @@ export class GlassService {
 
   initialize() {
     this.assertWritable();
-    this.opening ??= this.setup().catch(error => { this.opening = null; throw error; });
+    this.opening ??= (this.existing ?? Promise.resolve()).catch(() => {}).then(() => this.setup())
+      .catch(error => { this.opening = null; throw error; });
     return this.opening;
   }
 
