@@ -3,13 +3,13 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import {
   Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
   useReactFlow,
-  type Connection, type Edge, type EdgeChangeset, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
+  type Connection, type Edge, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { BookOpen, ExternalLink, FileText, Group, Link2, Loader2, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
-  locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateNode,
+  locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
   type CanvasInspection, type CanvasIssue, type CanvasNode, type CanvasSide, type JsonCanvas,
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
@@ -17,7 +17,7 @@ import { host } from "../host";
 import { t } from "../i18n";
 import { renderMarkdown } from "../editor/markdown";
 import type { CanvasBoard, CanvasNote } from "../types";
-import { placeStudySheet, studySource, type StudySnapshot } from "./study-canvas";
+import { openSpot, placeStudySheet, studySource, type StudySnapshot } from "./study-canvas";
 import "./board.css";
 import "./canvas.css";
 
@@ -101,6 +101,7 @@ interface CardContext {
   notes: Record<string, NoteState>;
   edit(id: string | null): void;
   commitText(id: string, key: "text" | "label", value: string): void;
+  leave(id: string, text: string): void;
   resizeStart(): void;
   resized(id: string, rect: { x: number; y: number; width: number; height: number }): void;
   openFile(file: string, subpath?: string): void;
@@ -125,7 +126,11 @@ function Resizer({ id, selected }: { id: string; selected: boolean }) {
 function Editor({ id, value, field, multiline }: { id: string; value: string; field: "text" | "label"; multiline: boolean }) {
   const cards = useCards();
   const cancelled = useRef(false);
-  const finish = (text: string) => { cards.edit(null); if (!cancelled.current && text !== value) cards.commitText(id, field, text); };
+  const finish = (text: string) => {
+    cards.edit(null);
+    if (!cancelled.current && text !== value) cards.commitText(id, field, text);
+    cards.leave(id, cancelled.current ? value : text);
+  };
   const props = {
     className: "canvas-editor nodrag nowheel nopan", defaultValue: value, autoFocus: true, "aria-label": field === "text" ? t("Card text") : t("Group name"),
     onBlur: (event: { currentTarget: { value: string } }) => finish(event.currentTarget.value),
@@ -142,7 +147,18 @@ const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).cl
 
 function Markdown({ text, study }: { text: string; study?: boolean }) {
   const html = useMemo(() => cardHtml(text), [text]);
-  return <RenderedHtml className={`canvas-markdown nowheel${study ? " canvas-study-body" : ""}`} tabIndex={0}
+  // Only a body that scrolls keeps the wheel; over any other card the wheel zooms the board.
+  const body = useRef<HTMLElement>(null), [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const element = body.current;
+    if (!element) return;
+    const measure = () => setScrolls(element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [html]);
+  return <RenderedHtml ref={body} className={`canvas-markdown${scrolls ? " nowheel" : ""}${study ? " canvas-study-body" : ""}`} tabIndex={0}
     aria-label={study ? t("Estudio") : undefined} role={study ? "region" : undefined}
     onKeyDown={event => {
       const body = event.currentTarget;
@@ -294,6 +310,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const [conflict, setConflict] = useState(false);
   const [notes, setNotes] = useState<Record<string, NoteState>>({});
   const [preview, setPreview] = useState<string | null>(null);
+  const fresh = useRef<string | null>(null);
   const drag = useRef<{ start: Map<string, { x: number; y: number }>; followers: Map<string, string[]> } | null>(null);
   const resizing = useRef(false);
   const saving = useRef(false), queued = useRef(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -402,11 +419,10 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const center = box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
       commit(current => {
         const taken = canvasIds(current);
-        let next = current, offset = 0;
+        let next = current;
         for (const clip of clips) {
           const id = newCanvasId(taken); taken.add(id);
-          next = addNode(next, { ...clip, id, x: snapToGrid(center.x - clip.width / 2 + offset), y: snapToGrid(center.y - clip.height / 2 + offset) });
-          offset += canvasLimits.grid * 2;
+          next = addNode(next, { ...clip, id, ...openSpot(next, { x: snapToGrid(center.x - clip.width / 2), y: snapToGrid(center.y - clip.height / 2), width: clip.width, height: clip.height }) });
         }
         return next;
       });
@@ -566,14 +582,63 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     return false;
   }, [remove]);
 
-  const addText = useCallback(() => {
+  // A new card opens at the pointer (double-click) or mid-view, on the nearest free spot.
+  const addText = useCallback((at?: { x: number; y: number }) => {
     const box = document.querySelector(".canvas-flow")?.getBoundingClientRect();
-    const center = box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
+    const center = at ?? (box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 });
     const id = newCanvasId(canvasIds(historyRef.current.canvas));
     selection.current = [id];
-    commit(current => addNode(current, { id, type: "text", text: "", x: snapToGrid(center.x - 130), y: snapToGrid(center.y - 70), width: 260, height: 140 }));
+    fresh.current = id;
+    commit(current => addNode(current, { id, type: "text", text: "", width: 260, height: 140, ...openSpot(current, { x: snapToGrid(center.x - 130), y: snapToGrid(center.y - 70), width: 260, height: 140 }) }));
     setEditing(id);
   }, [commit, flow]);
+
+  const linkCards = useCallback((from: string, to: string) => {
+    commit(current => {
+      const byId = new Map(canvasNodes(current).map(node => [node.id, node]));
+      const a = byId.get(from), b = byId.get(to);
+      if (!a || !b) return current;
+      const [fromSide, toSide] = nearestSides(a, b);
+      return addEdge(current, { id: newCanvasId(canvasIds(current)), fromNode: from, fromSide, toNode: to, toSide });
+    });
+  }, [commit]);
+
+  // A link dropped anywhere on a card connects to it, not only on its small connection points.
+  const onConnectEnd = useCallback((event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+    if (state.isValid || !state.fromNode) return;
+    const point = "changedTouches" in event ? event.changedTouches[0] : event;
+    const target = point && document.elementFromPoint(point.clientX, point.clientY)?.closest(".react-flow__node")?.getAttribute("data-id");
+    const from = state.fromNode.id;
+    if (target && target !== from) linkCards(from, target);
+  }, [linkCards]);
+
+  // Connection labels edit in place, at the click or at the middle of the line.
+  const [labeling, setLabeling] = useState<{ id: string; x: number; y: number } | null>(null);
+  const labelingRef = useRef(labeling);
+  const labelEdge = useCallback((id: string, clientX: number, clientY: number) => {
+    const box = shell.current?.getBoundingClientRect();
+    if (!box) return;
+    labelingRef.current = { id, x: clientX - box.left, y: clientY - box.top };
+    setLabeling(labelingRef.current);
+  }, []);
+  // Enter or Escape ends the edit once; the blur that follows finds nothing left to finish.
+  const finishLabel = (text: string | null) => {
+    const target = labelingRef.current;
+    labelingRef.current = null;
+    if (!target) return;
+    setLabeling(null);
+    shell.current?.focus({ preventScroll: true });
+    if (text === null) return;
+    commit(current => updateEdge(current, target.id, { label: text.trim() ? text.trim() : undefined }));
+  };
+
+  const clearSelection = useCallback(() => {
+    selection.current = [];
+    setSelected([]);
+    setSelectedEdges([]);
+    setNodes(current => current.map(node => node.selected ? { ...node, selected: false } : node));
+    setEdges(current => current.map(edge => edge.selected ? { ...edge, selected: false } : edge));
+  }, []);
 
   const group = useCallback(() => {
     if (!selection.current.length) return;
@@ -584,19 +649,25 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
 
   const connect = useCallback(() => {
     const [from, to] = selection.current;
-    if (!from || !to) return;
-    commit(current => {
-      const byId = new Map(canvasNodes(current).map(node => [node.id, node]));
-      const a = byId.get(from), b = byId.get(to);
-      if (!a || !b) return current;
-      const [fromSide, toSide] = nearestSides(a, b);
-      return addEdge(current, { id: newCanvasId(canvasIds(current)), fromNode: from, fromSide, toNode: to, toSide });
-    });
-  }, [commit]);
+    if (from && to) linkCards(from, to);
+  }, [linkCards]);
 
   const cards = useMemo<CardContext>(() => ({
     readOnly, editing, notes, edit: setEditing,
     commitText: (id, key, value) => commit(current => updateNode(current, id, { [key]: value })),
+    // A new card left without text is not kept: its creation step leaves the history too.
+    leave: (id, text) => {
+      if (fresh.current !== id) return;
+      fresh.current = null;
+      if (!text) selection.current = selection.current.filter(item => item !== id);
+      const current = historyRef.current, before = current.past.at(-1);
+      if (text || !before || canvasNodes(before).some(node => node.id === id) || !canvasNodes(current.canvas).some(node => node.id === id)) return;
+      const next = { canvas: before, past: current.past.slice(0, -1), future: current.future };
+      historyRef.current = next;
+      setHistory(next);
+      setStatus("ready");
+      schedule();
+    },
     resizeStart: () => { resizing.current = true; },
     resized: (id, rect) => {
       resizing.current = false;
@@ -619,7 +690,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       if (!dismiss()) return;
       openNote(source.file, line);
     },
-  }), [readOnly, editing, notes, commit, dismiss, openNote]);
+  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
@@ -642,7 +713,18 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const node = canvasNodes(canvas).find(item => item.id === selection.current[0]);
       if (node && (node.type === "text" || node.type === "group")) { event.preventDefault(); setEditing(node.id); }
     }
-    else if (event.key === "Escape" && !selection.current.length && !preview) { event.preventDefault(); dismiss(); }
+    else if ((event.key === "Enter" || event.key === "F2") && !readOnly && !selection.current.length && selectedEdges.length === 1) {
+      const path = shell.current?.querySelector(`.react-flow__edge[data-id="${CSS.escape(selectedEdges[0])}"] .react-flow__edge-path`)?.getBoundingClientRect();
+      if (path) { event.preventDefault(); labelEdge(selectedEdges[0], path.left + path.width / 2, path.top + path.height / 2); }
+    }
+    else if (event.key === "Escape" && !preview) {
+      // Escape first lets go of the selection and keeps focus on the board; with nothing selected it closes the board.
+      event.preventDefault();
+      if ((event.target as HTMLElement).closest(".react-flow__node,.react-flow__edge") || selection.current.length || selectedEdges.length) {
+        clearSelection();
+        shell.current?.focus({ preventScroll: true });
+      } else dismiss();
+    }
   };
 
   const dangling = issues.some(issue => issue.kind === "dangling-edge");
@@ -683,6 +765,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
           <ReactFlow<Card> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
             onNodeDragStart={onNodeDragStart} onNodeDragStop={onNodeDragStop} onSelectionDragStart={(event, dragged) => onNodeDragStart(event, dragged[0], dragged)}
             onSelectionDragStop={(event, dragged) => dragged[0] && onNodeDragStop(event, dragged[0], dragged)}
+            onDoubleClick={event => { if (!readOnly && (event.target as HTMLElement).classList.contains("react-flow__pane")) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })); }}
+            onEdgeDoubleClick={(event, edge) => { if (!readOnly) labelEdge(edge.id, event.clientX, event.clientY); }} onConnectEnd={onConnectEnd}
             onSelectionChange={onSelectionChange} onConnect={onConnect} onBeforeDelete={onBeforeDelete} isValidConnection={connection => connection.source !== connection.target}
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
@@ -697,7 +781,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
             <MiniMap pannable zoomable />
             <Panel position="top-left" className="canvas-toolbar" aria-label={t("Board tools")}>
               {!readOnly && <>
-                <button type="button" onClick={addText} title={`${t("Add text card")} (Ctrl+Enter)`}><StickyNote size={15} />{t("Text card")}</button>
+                <button type="button" onClick={() => addText()} title={`${t("Add text card")} (Ctrl+Enter)`}><StickyNote size={15} />{t("Text card")}</button>
                 <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
                 <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
                 <button type="button" onClick={() => remove(selection.current, selectedEdges)} disabled={!selected.length && !selectedEdges.length} title={`${t("Delete")} (Delete)`} aria-label={t("Delete")}><Trash2 size={15} /></button>
@@ -709,6 +793,14 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
           </ReactFlow>
         </div>
       </Cards.Provider>
+      {labeling && <input className="canvas-editor canvas-edge-editor" style={{ left: labeling.x, top: labeling.y }} aria-label={t("Label text")} autoFocus
+        defaultValue={String(canvasEdges(canvas).find(edge => edge.id === labeling.id)?.label ?? "")}
+        onBlur={event => finishLabel(event.currentTarget.value)}
+        onKeyDown={event => {
+          event.stopPropagation();
+          if (event.key === "Escape") { event.preventDefault(); finishLabel(null); }
+          else if (event.key === "Enter") { event.preventDefault(); finishLabel(event.currentTarget.value); }
+        }} />}
       {preview !== null && <div className="canvas-preview" role="dialog" aria-modal="true" aria-label={t("Context sent to Tutor")}>
         <h3>{t("Context sent to Tutor")}</h3>
         <p className="board-hint">{t("Only these selected clips are shared. Nothing else on the board is sent.")}</p>

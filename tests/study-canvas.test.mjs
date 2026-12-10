@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { canvasLimits, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 import { estudioMarkdown } from "../shared/fold-export.mjs";
 import { ESTUDIO_BLOCKS } from "../shared/fold-format.mjs";
-import { placeStudySheet, studySource } from "../src/components/study-canvas.ts";
+import { openSpot, placeStudySheet, studySource } from "../src/components/study-canvas.ts";
 
 const card = { file: "Lecture/Lock.md", text: "# Lock · Estudio\n\n> AI · fixture\n\nCheck the gate." };
 
@@ -66,4 +66,19 @@ test("canvas Markdown retains localized headings, flow branches, and quoted auth
   assert.match(markdown, /- Log the crossing\.\[\^e4\]/);
   assert.match(markdown, /\[\^e1\]: Close the gate\./);
   assert.doesNotMatch(markdown, /```mermaid/);
+});
+
+test("new cards open on the nearest free spot: never on a card, never inside its margin", () => {
+  const size = { width: 260, height: 140 };
+  assert.deepEqual(openSpot({ nodes: [], edges: [] }, { x: 0, y: 0, ...size }), { x: 0, y: 0 });
+  let canvas = { nodes: [], edges: [] };
+  for (let index = 0; index < 6; index++) {
+    const spot = openSpot(canvas, { x: 0, y: 0, ...size });
+    canvas = { ...canvas, nodes: [...canvas.nodes, { id: `n${index}`, type: "text", text: "", ...spot, ...size }] };
+  }
+  const gap = canvasLimits.grid;
+  for (const [i, a] of canvas.nodes.entries()) for (const b of canvas.nodes.slice(i + 1))
+    assert.ok(a.x + a.width + gap <= b.x || b.x + b.width + gap <= a.x || a.y + a.height + gap <= b.y || b.y + b.height + gap <= a.y, `${a.id} and ${b.id} keep apart`);
+  const group = { nodes: [{ id: "g", type: "group", x: -400, y: -400, width: 800, height: 800 }], edges: [] };
+  assert.deepEqual(openSpot(group, { x: 0, y: 0, ...size }), { x: 0, y: 0 }, "a group frame is not in the way");
 });

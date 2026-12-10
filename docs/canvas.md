@@ -25,12 +25,45 @@ Viewport lives in local storage, not in the file.
 |---|---|
 | Tab, Enter / Space | focus, select a card |
 | Arrows (Shift = 4 steps) | move selected cards one grid step; one undo step each |
-| Enter / F2 | edit the selected text card or group name |
+| Enter / F2 | edit the selected text card, group name or link label |
 | Ctrl+Enter | new text card |
 | Ctrl+G / Ctrl+L | group selection / connect first to second selected |
 | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | undo, redo |
 | Delete | remove selection |
-| Escape | close (nothing selected) |
+| Escape | let go of the selection, focus stays on the board; nothing selected: close |
+
+## Mouse
+
+- Double-click empty board: new text card at the pointer.
+- New cards open on the nearest free spot; a new card closed empty is dropped (no undo step).
+- Drag a link from a card's connection point and drop it anywhere on the other card.
+- Double-click a link: edit its label (Enter saves, Escape cancels, empty removes it).
+- Wheel over a card zooms the board; a card whose text overflows scrolls its text instead.
+
+## Live UX check 2026-12-04
+
+Real study flow on the running app: new board, cards, links, labels, zoom/pan, reopen, Explode → board.
+Regression steps: `tests/canvas-desktop.mjs` (last run), `tests/study-canvas.test.mjs`.
+
+| # | Found | Status |
+|---|---|---|
+| D1 | New cards (toolbar, Ctrl+Enter) stacked on each other mid-view | fixed |
+| D2 | A new card closed without text stayed as an empty card | fixed |
+| D3 | Wheel did nothing over any card, so zoom died on a full board | fixed |
+| D4 | Escape on a card dropped focus out of the board; next Escape did nothing | fixed |
+| D5 | No double-click to add a card | fixed |
+| D6 | A link dropped on the card body (not the small point) was lost | fixed |
+| D7 | Links could not be labelled in the app | fixed |
+| L1 | Empty board shows no hint | left: needs a new UI string |
+| L2 | Minimap is an empty box on an empty board | left: minor |
+| L3 | No keyboard zoom keys (Controls buttons only) | left: minor |
+| L4 | Explode snapshot cards are short; long text scrolls inside them | left: by design, resize the card |
+
+Viewport reopen and Explode → board layout: no defect.
+
+| Before (D1, D2, D6: stacked cards, empty card, lost link) | After |
+|---|---|
+| ![before](images/canvas-qa-before.png) | ![after](images/canvas-qa-after-label.png) |
 
 ## Outside edits
 

@@ -1,7 +1,8 @@
 # Local test: targeted set (verify:steps + suites the diff reaches; full plan when unmapped).
 # Broad regression: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
 commands:
-  prepare: npm ci && npx playwright install chromium
+  # Electron fetches its binary on first use; fetch it here (as CI does) or parallel verify shards race (spawn ETXTBSY).
+  prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
   test: >-
     flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main'
   lint: npm run lint

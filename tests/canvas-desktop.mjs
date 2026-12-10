@@ -266,4 +266,102 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await expect(dialog.locator(".react-flow__node-file").filter({ hasText: "Indicaciones" })).toHaveCount(1);
   await capture("heading-card-dark");
 });
+// Live study workflow (2026-12-04): each step pins a defect found by hand on the running board.
+await run("en", async ({ page, L, dialog, node, disk, pickMapa }) => {
+  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
+  await pickMapa();
+  await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
+  const editor = dialog.getByRole("textbox", { name: L("Card text") });
+  const byText = async text => (await disk()).nodes.find(item => item.text === text);
+  const viewport = () => dialog.locator(".react-flow__viewport").evaluate(element => element.style.transform);
+  const center = async locator => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
+
+  // New cards added in a row land side by side, never stacked on each other or on old cards.
+  for (const text of ["Propofol", "Ketamina"]) {
+    await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+    await editor.fill(text);
+    await editor.press("Control+Enter");
+  }
+  await expect.poll(() => byText("Ketamina")).toBeTruthy();
+  const cards = (await disk()).nodes.filter(item => item.type !== "group");
+  assert.equal(cards.filter((a, i) => cards.some((b, j) => i < j && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height)).length, 0, "new cards do not overlap");
+
+  // A new card left empty is dropped and leaves no undo step behind.
+  await dialog.getByRole("button", { name: L("Text card"), exact: true }).click();
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await expect.poll(async () => (await disk()).nodes.length).toBe(board.nodes.length + 2);
+  await dialog.getByRole("button", { name: L("Undo"), exact: true }).click();
+  await expect.poll(() => byText("Ketamina")).toBeFalsy();
+  await dialog.getByRole("button", { name: L("Redo"), exact: true }).click();
+  await expect.poll(() => byText("Ketamina")).toBeTruthy();
+
+  // Double-click on empty board adds a card at the pointer.
+  const spot = await dialog.locator(".react-flow__pane").evaluate(pane => {
+    const box = pane.getBoundingClientRect();
+    for (let y = box.top + 80; y < box.bottom - 80; y += 40) for (let x = box.left + 80; x < box.right - 240; x += 40)
+      if (document.elementFromPoint(x, y) === pane) return { x, y };
+    return null;
+  });
+  assert.ok(spot, "the board shows empty space");
+  await page.mouse.dblclick(spot.x, spot.y);
+  await editor.fill("Doble clic");
+  await editor.press("Control+Enter");
+  await expect.poll(() => byText("Doble clic")).toBeTruthy();
+
+  // A link dropped on the body of a card connects, not only on its small handle.
+  const from = await byText("Propofol"), to = await byText("Ketamina");
+  await node(from.id).hover();
+  const handle = await center(node(from.id).locator('.react-flow__handle[data-handleid="right"]'));
+  const target = await center(node(to.id));
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(target.x, target.y, { steps: 12 });
+  await page.mouse.up();
+  await expect.poll(async () => (await disk()).edges.find(edge => edge.fromNode === from.id && edge.toNode === to.id)).toBeTruthy();
+  const link = (await disk()).edges.find(edge => edge.fromNode === from.id && edge.toNode === to.id);
+
+  // Links take a label: double-click edits it; Enter on a selected link edits it too, Escape cancels.
+  const path = dialog.locator(`.react-flow__edge[data-id="${link.id}"] .react-flow__edge-path`);
+  const middle = () => path.evaluate(line => { const m = line.getScreenCTM(), p = line.getPointAtLength(line.getTotalLength() / 2); return { x: p.x * m.a + m.e, y: p.y * m.d + m.f }; });
+  let mid = await middle();
+  await page.mouse.dblclick(mid.x, mid.y);
+  const label = dialog.getByRole("textbox", { name: L("Label text"), exact: true });
+  await label.fill("inhibe");
+  await label.press("Enter");
+  await expect.poll(async () => (await disk()).edges.find(edge => edge.id === link.id).label).toBe("inhibe");
+  mid = await middle();
+  await page.mouse.click(mid.x, mid.y);
+  await page.keyboard.press("Enter");
+  await label.fill("otro");
+  await label.press("Escape");
+  await expect(label).toHaveCount(0);
+  assert.equal((await disk()).edges.find(edge => edge.id === link.id).label, "inhibe", "Escape keeps the label");
+
+  // Wheel over a short card zooms the board; a long card still scrolls its own text.
+  const before = await viewport();
+  const short = await center(node(from.id));
+  await page.mouse.move(short.x, short.y);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(viewport).not.toBe(before);
+  const scroll = node("text1").locator(".canvas-markdown");
+  await expect(scroll).toHaveClass(/nowheel/);
+  // Fit is queued for a later frame: measure the card only once the zoomed view has moved.
+  const zoomed = await viewport();
+  await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
+  await expect.poll(viewport).not.toBe(zoomed);
+  const long = await center(scroll);
+  await page.mouse.move(long.x, long.y);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => scroll.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+
+  // Escape lets go of the selection and keeps focus on the board; the next Escape closes it.
+  await node(from.id).click({ position: { x: 12, y: 8 } });
+  await expect(node(from.id)).toHaveClass(/selected/);
+  await page.keyboard.press("Escape");
+  await expect(dialog.locator(".react-flow__node.selected")).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
 console.log("PASS: canvas boards and Papercut clips stayed local in EN and ES");
