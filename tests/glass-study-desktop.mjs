@@ -36,9 +36,9 @@ function session(folder, name, content) {
   return { version: 1, activeId: "fixture", folder, documents: [{ id: "fixture", path: file, name,
     content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
 }
-async function boot(data = home, text = source) {
+async function boot(data = home, text = source, folder = vault) {
   await mkdir(data, { recursive: true });
-  await writeFile(path.join(data, "session.json"), JSON.stringify(session(vault, doc, text)), "utf8");
+  await writeFile(path.join(data, "session.json"), JSON.stringify(session(folder, doc, text)), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: data, OMARKIE_LANGUAGE: "en" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -221,6 +221,57 @@ async function waitDue(folder, env, count) {
     await expect(page.locator("[data-label]")).toHaveAttribute("data-hidden", "true");
     const due = await axiIn(vault, env, "srs", "due", "--vault", ".");
     assert.equal(due.count, 0, "restart persists labels and leaves the graded card scheduled");
+  } finally { await app.close(); }
+}
+// Exam mode hides the facts a sentence turns on, not whole blocks: a definition, a key term, a number, a list item.
+{
+  const facts = path.join(home, "facts"), factsVault = path.join(facts, "vault");
+  const factSource = [`# ${heading}`, "", "**Carpal tunnel syndrome**: compression of the median nerve at the wrist.", "",
+    "The median nerve supplies the **thenar muscles**. Symptoms often start at night.", "",
+    "Nerve conduction is abnormal when distal motor latency is > 4.2 ms.", "", "Provocative tests:", "", "- Phalen", "- Tinel", "- Durkan", ""].join("\n");
+  await mkdir(factsVault, { recursive: true });
+  await writeFile(path.join(factsVault, doc), factSource, "utf8");
+  const { app, page, env, errors } = await boot(facts, factSource, factsVault);
+  try {
+    await resize(app, page, 1440);
+    await openGlass(page);
+    await page.locator("button[data-glass-tiles]").click();
+    await expect(page.locator(".glass-tile").first()).toBeVisible();
+    await page.locator("[data-exam-toggle]").click();
+    await expect(page.locator(".glass-tile"), "exam mode drops the sheet of ice over every block").toHaveCount(0);
+    const chips = page.locator("button.glass-exam-blank");
+    await expect(chips).toHaveCount(4);
+    assert.deepEqual(await chips.evaluateAll(buttons => buttons.map(button => button.dataset.kind)), ["definition", "term", "number", "list"]);
+    // A chip covers its fact and only its fact: the bold term sits under the term chip, the sentence around it stays clear.
+    const strong = await page.locator(".rich-document strong", { hasText: "thenar muscles" }).boundingBox();
+    const term = await chips.nth(1).boundingBox(), line = await page.locator(".rich-document p", { hasText: "supplies the" }).boundingBox();
+    assert.ok(term.x <= strong.x && term.x + term.width >= strong.x + strong.width && term.y <= strong.y && term.y + term.height >= strong.y + strong.height, "the chip covers the key term");
+    assert.ok(term.width < line.width / 2, "the chip is not a sheet over the block");
+    const exam = page.locator("[data-exam-panel]");
+    await expect(exam.locator("[data-exam-marked]")).not.toBeChecked();
+    await expect(exam.locator("[data-exam-cue]")).toHaveText("Fill the blank");
+    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Carpal tunnel syndrome: _____.");
+    await expect(chips.first()).toHaveAttribute("data-current", "true");
+    await page.screenshot({ path: path.join(shots, "g14-exam-blanks-light-1440.png") });
+    await page.keyboard.press("Space");
+    await expect(exam.locator("[data-exam-answer]")).toHaveText("compression of the median nerve at the wrist");
+    await expect(page.locator('.glass-exam-blank[data-kind="definition"]').first()).toHaveAttribute("data-revealed", "true");
+    await page.keyboard.press("3");
+    await page.keyboard.press("ArrowRight");
+    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("The median nerve supplies the _____.");
+    await page.keyboard.press("ArrowRight");
+    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Nerve conduction is abnormal when distal motor latency is _____ ms.");
+    await page.keyboard.press("ArrowRight");
+    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Provocative tests: Phalen; _____; Durkan");
+    // A click on the page thaws a chip too.
+    await page.locator('button.glass-exam-blank[data-kind="number"]').click();
+    await expect(page.locator('.glass-exam-blank[data-kind="number"]')).toHaveAttribute("data-revealed", "true");
+    await page.screenshot({ path: path.join(shots, "g14-exam-blanks-revealed-light-1440.png") });
+    assert.equal((await axiIn(factsVault, env, "srs", "due", "--vault", ".")).count, 0, "page blanks never schedule a card");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".glass-exam-blank")).toHaveCount(0);
+    await expect(page.locator(".glass-tile").first()).toBeVisible();
+    assert.deepEqual(errors, []);
   } finally { await app.close(); }
 }
 console.log(`glass study desktop ok · ${shots}`);
