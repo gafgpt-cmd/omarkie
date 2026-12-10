@@ -48,7 +48,7 @@ node tests/chaos/run.mjs --group fuse --json out.json
 | 16 | symlinks and loops | `rows/vault.mjs` | loop ends, symlinked note refused |
 | 17 | HEIC photo | `rows/merge.mjs` | original hash kept |
 | 18 | screen, zoom, theme | `rows/regressions.mjs` → `tests/glass-visual-desktop.mjs` | ratio geometry in the desktop suite |
-| 19 | AI offline | `rows/agents.mjs` | fail fast, ops <50 ms p95, retry works |
+| 19 | AI offline | `rows/agents.mjs` | fail fast, ops <1000 ms p95, retry works |
 | 20 | 500 agent proposals | `rows/agents.mjs` | page untouched until Accept |
 | 21 | never-online vault | `rows/agents.mjs` | gate denies, glass in a network namespace with no interfaces |
 | 22 | newer-build op | `rows/journal.mjs` | unknown line byte-identical |

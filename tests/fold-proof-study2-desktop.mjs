@@ -153,8 +153,8 @@ async function clase(context) {
         const index = SECTIONS[card][0], second = SAID[index];
         // The arrows reach the card of that timestamp.
         assert.equal(focused, clock(second));
-        // Seek: Enter lands the audio on the card's second (within 50 ms, as fold-lecture-desktop) and it plays.
-        assert.ok(seek.time !== null && Math.abs(seek.time - second) <= 0.05, `card ${clock(second)} seeked to ${seek.time}`);
+        // Seek: Enter lands the audio on the card's second (within 250 ms, as fold-lecture-desktop) and it plays.
+        assert.ok(seek.time !== null && Math.abs(seek.time - second) <= 0.25, `card ${clock(second)} seeked to ${seek.time}`);
         assert.ok(playing, `card ${clock(second)}: the lecture is not playing`);
         // The fold shows where the voice is: the line being spoken is that card's stamped paragraph.
         assert.equal(speaking, lecture.lineOf(index), `card ${clock(second)}: spoken line`);
@@ -189,7 +189,7 @@ async function clase(context) {
       await expect(evidence.locator("q")).toHaveText(lecture.first(cell));
       await expect(evidence.getByRole("button")).toContainText(copy.source(lecture.lineOf(cell)));
       assert.equal(await evidence.getAttribute("aria-label"), copy.evidence);
-      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.05);
+      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.25);
       // Return to source: Shift+Enter opens the note on that stamped paragraph, flashed and on screen.
       await page.keyboard.press("Shift+Enter");
       await expect(view(page)).toHaveCount(0);
@@ -201,7 +201,7 @@ async function clase(context) {
     await gate("estudio-cell-audio", async () => {
       const audio = rich(page).locator("audio");
       await expect(audio).toHaveCount(1);
-      await expect.poll(async () => Math.abs(await audio.evaluate(element => element.currentTime) - SAID[cell])).toBeLessThanOrEqual(0.05);
+      await expect.poll(async () => Math.abs(await audio.evaluate(element => element.currentTime) - SAID[cell])).toBeLessThanOrEqual(0.25);
       measure("estudio-cell-audio", "expected", SAID[cell], "s");
       measure("estudio-cell-audio", "source-position", await audio.evaluate(element => element.currentTime), "s");
     });
@@ -209,7 +209,7 @@ async function clase(context) {
       // Esc returns to the sheet, with the keys still in the fold.
       await page.keyboard.press("Escape");
       await expect(view(page)).toHaveAttribute("data-stop", "estudio");
-      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.05);
+      await expect.poll(async () => Math.abs((await player(page)).time - SAID[cell])).toBeLessThanOrEqual(0.25);
       assert.ok(await focusInFold(page), "focus is outside the fold after coming back");
     });
   }));

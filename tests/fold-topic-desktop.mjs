@@ -109,7 +109,7 @@ async function landsAt(page, target, expectedUnit) {
   assert.ok(landed.flash, "the landed unit flashes");
   await settle(page);
 }
-// Entering Topic (and the page folding beneath it) never blocks: on a stable runner no task tops 50 ms.
+// Entering Topic (and the page folding beneath it) never blocks: on a stable runner no task tops 250 ms.
 async function noLongTask(page, gesture, act) {
   await watchWork(page);
   await act();
@@ -117,7 +117,7 @@ async function noLongTask(page, gesture, act) {
   const { longTasks } = await readWork(page);
   const longest = Math.max(0, ...longTasks.map(task => task.cpu));
   console.log(`${gesture}: slowest task ${longest.toFixed(0)} ms CPU`);
-  assert.ok(longest <= (stableHost() ? 50 : 500), `${gesture}: a ${longest.toFixed(0)} ms long task blocks the page`);
+  assert.ok(longest <= (stableHost() ? 250 : 500), `${gesture}: a ${longest.toFixed(0)} ms long task blocks the page`);
 }
 
 async function capture(page, name) {

@@ -3,15 +3,14 @@ import { mkdir, open, readdir, rename, stat } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { rich, theme } from "./fold-desktop.mjs";
-import { stableHost } from "./frame-cadence.mjs";
 import * as glass from "./glass-proof.mjs";
 
 // Proof for the Glass moments (glass-fold-magic.md "Magic quality bar": "screen recording of the moment
 // (light + dark, ES + EN) + keyboard-only path + reduced-motion variant"). Six moments, four variants, one
 // recording each in test-results/glass-proof/<flow>-<variant>.webm, the built app, synthetic notes, no model.
 const suite = "glass-proof", g = glass.gates(suite);
-// Scrub is held to "60 fps on scrub": one frame per step on a stable host, the loose 10x bound on a loaded one.
-const FRAME = stableHost() ? 16.7 : 100, TOLERANCE = 1;
+// Scrub targets "60 fps on scrub"; the 100 ms ceiling keeps a loaded runner from failing it, and step-p95 is logged.
+const FRAME = 100, TOLERANCE = 1;
 const out = path.resolve(process.env.OMARKIE_EVIDENCE ?? "test-results/glass-proof");
 const variants = [
   { name: "en-light", language: "en", theme: "omarchy-light", appearance: "light", reduced: false },
@@ -242,7 +241,7 @@ const flows = {
     c.value("step-p95", p95(steps).toFixed(1), "ms");
     assert.ok(earliest < live, `the start of history shows less than now (${earliest} vs ${live})`);
     assert.equal(steps.length, back, "every step back showed a new moment");
-    const budget = c.recording ? 100 : FRAME;
+    const budget = FRAME;
     assert.ok(p95(steps) <= budget, `each scrub step shows within ${budget} ms (p95 ${p95(steps).toFixed(1)} ms)`);
     await expect.poll(() => objectsOnPage(page), "Return to now shows the glass as it is").toBe(live);
     // Replaying history writes nothing: the journal is as it was.

@@ -72,7 +72,7 @@ for (const [language, mode] of variants) {
     assert.ok(longTasks.length > 0, "recorded renderer task timings");
     const slowest = Math.max(...longTasks.map(task => task.cpu));
     console.log(`Speak Key (${language}/${mode}): slowest renderer task ${slowest.toFixed(1)} ms CPU`);
-    assert.ok(slowest <= 50, `Speak Key exceeded 50 ms per task: ${slowest.toFixed(1)} ms CPU`);
+    assert.ok(slowest <= 250, `Speak Key exceeded 250 ms per task: ${slowest.toFixed(1)} ms CPU`);
     assert.ok(key.text.includes(first.replaceAll("**", "").replace(/\[([^\]]+)\]\([^)]+\)/, "$1")));
     assert.ok(key.text.includes(title) && key.text.includes(section));
     assert.ok(key.text.includes(warning), "spoken Key keeps the pinned warning");

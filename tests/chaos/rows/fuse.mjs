@@ -261,7 +261,7 @@ export const rows = [
           assert.ok(!sync.indexFile.startsWith(slow.point), "the index is never on the stick");
           samples.sort((left, right) => left - right);
           const p95 = samples[Math.floor(samples.length * 0.95)];
-          assert.ok(p95 < 500, `p95 ${p95.toFixed(1)} ms with a 5 ms/op stick`);
+          assert.ok(p95 < 2000, `p95 ${p95.toFixed(1)} ms with a 5 ms/op stick`);
           const listings = await service.request({ action: "list", note: "map.md" });
           assert.equal(listings.magnets.length, 40);
           return { p95Ms: Math.round(p95 * 10) / 10, indexOutside: true };

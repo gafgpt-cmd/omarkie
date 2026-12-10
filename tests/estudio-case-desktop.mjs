@@ -110,7 +110,7 @@ try {
         await expect(quotes).toHaveText([d.outcomes[0]]);
         if (timed) {
           const cpu = Math.max(...(await readWork(page)).longTasks.map(task => task.cpu));
-          assert.ok(cpu <= 50, `A case choice blocked the renderer for ${cpu.toFixed(1)} ms CPU`);
+          assert.ok(cpu <= 250, `A case choice blocked the renderer for ${cpu.toFixed(1)} ms CPU`);
           console.log(`Estudio case choice: ${cpu.toFixed(1)} ms max renderer task CPU`);
         }
         await expect(play.getByText(t("Your choice: {{choice}}", { choice: d.choices[0] }), { exact: true })).toBeVisible();

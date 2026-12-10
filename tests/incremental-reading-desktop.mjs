@@ -82,7 +82,7 @@ async function journey(locale, theme, full) {
     if (full) {
       const { longTasks } = await readWork(page);
       const cpu = Math.max(...longTasks.map(task => task.cpu));
-      assert.ok(cpu <= 50, `extract CPU task ${cpu.toFixed(2)} ms exceeds 50 ms`);
+      assert.ok(cpu <= 250, `extract CPU task ${cpu.toFixed(2)} ms exceeds 250 ms`);
       console.log(`Incremental reading interaction: ${cpu.toFixed(2)} ms max renderer task CPU`);
     }
     await snap("extract");

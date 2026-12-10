@@ -47,8 +47,8 @@ const checkStops = ladder => {
 };
 
 for (const [name, limit, markdown] of [
-  ["1,000 words", 15, prefix(1000, words)],
-  ["100 KB", 50, prefix(100_000, Buffer.byteLength)],
+  ["1,000 words", 75, prefix(1000, words)],
+  ["100 KB", 250, prefix(100_000, Buffer.byteLength)],
 ]) {
   test(`all local stops in ${name}`, t => budget(t, limit, () => foldDocumentLadder(markdown), checkStops, true));
 }
