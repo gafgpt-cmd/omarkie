@@ -128,3 +128,23 @@ test("a Glass merge reload that lands while a switched-away note is still compos
   assert.equal(note.diskHash, "hash", "the note keeps the hash of the text its editor still holds");
   assert.equal(note.conflict, true, "the merge waits behind a conflict instead");
 });
+
+test("a Glass merge reload for a note never active during the reload applies while another note composes", async t => {
+  const other = { ...record, id: "/vault/other.md", path: "/vault/other.md", name: "other.md" };
+  const merged = { ...other, content: "merged", savedContent: "merged", diskHash: "merged-hash" };
+  const reload = deferred();
+  let composing = false;
+  const app = await openWindow(t, {
+    restore: async () => ({ documents: [record, other], activeId: record.id, folder: "/vault" }),
+    reload: () => reload.promise,
+  }, () => !composing);
+  let reloading;
+  await act(async () => { reloading = app.session().reload({ id: other.id, path: other.path, folder: "/vault" }); });
+  composing = true;
+  reload.resolve(merged);
+  await act(async () => { await reloading; });
+  const note = app.session().documents.find(item => item.id === other.id);
+  assert.equal(note.content, "merged");
+  assert.equal(note.diskHash, "merged-hash");
+  assert.equal(note.conflict, false);
+});

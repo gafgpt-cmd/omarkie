@@ -418,6 +418,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     );
     if (!record) return;
     if (target && record.content !== record.savedContent) return;
+    const activeAtStart = current.current.activeId;
     if (
       record.content !== record.savedContent &&
       !(await host.confirmDiscard(record.name))
@@ -426,11 +427,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     try {
       const reloaded = await host.reload(record.id);
       if (!target) { update(record.id, { ...reloaded, conflict: false }); return; }
-      // A note switched away from mid-composition keeps its editor mounted and composing: any composition defers.
-      const composing = !prepareEditor.current();
       flushSync(() => setDocuments(records => {
         if (current.current.folder !== target.folder) return records;
-        const defer = composing || !prepareEditor.current();
+        const defer = (target.id === activeAtStart || target.id === current.current.activeId) && !prepareEditor.current();
         return records.map(item => item.id !== target.id || item.path !== target.path ? item :
           defer || item.content !== record.content || item.savedContent !== record.savedContent || item.diskHash !== record.diskHash
             ? item.diskHash === reloaded.diskHash ? item : { ...item, conflict: true }
