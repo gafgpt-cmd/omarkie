@@ -8,18 +8,36 @@ const width = 480, gap = 60, laneStep = width + gap;
 
 export interface StudySnapshot { file: string; text: string }
 
+export interface Rect { x: number; y: number; width: number; height: number }
+
 // A new card lands on the free spot nearest the wanted one, so cards added in a row never pile up.
-export function openSpot(canvas: JsonCanvas, { x, y, width, height }: { x: number; y: number; width: number; height: number }) {
-  const cards = canvasNodes(canvas).filter(node => node.type !== "group");
+// With a view, the card stays inside it and clear of the board's own tools; a view too small or too full falls back to anywhere.
+export function openSpot(canvas: JsonCanvas, wanted: Rect, view?: { within: Rect; avoid: Rect[] }) {
+  const { width, height } = wanted;
+  const cards: Rect[] = canvasNodes(canvas).filter(node => node.type !== "group");
   const gap = canvasLimits.grid, step = canvasLimits.grid * 2;
-  const free = (left: number, top: number) => !cards.some(node => left < node.x + node.width + gap && node.x < left + width + gap && top < node.y + node.height + gap && node.y < top + height + gap);
-  for (let ring = 0; ring <= 40; ring++) {
-    const spots: [number, number][] = [];
-    for (let dx = -ring; dx <= ring; dx++) for (let dy = -ring; dy <= ring; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === ring) spots.push([dx, dy]);
-    spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-    for (const [dx, dy] of spots) if (free(x + dx * step, y + dy * step)) return { x: x + dx * step, y: y + dy * step };
+  const clear = (left: number, top: number, rects: Rect[]) => !rects.some(node => left < node.x + node.width + gap && node.x < left + width + gap && top < node.y + node.height + gap && node.y < top + height + gap);
+  const search = (x: number, y: number, fits: (left: number, top: number) => boolean) => {
+    for (let ring = 0; ring <= 40; ring++) {
+      const spots: [number, number][] = [];
+      for (let dx = -ring; dx <= ring; dx++) for (let dy = -ring; dy <= ring; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === ring) spots.push([dx, dy]);
+      spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+      for (const [dx, dy] of spots) if (fits(x + dx * step, y + dy * step)) return { x: x + dx * step, y: y + dy * step };
+    }
+    return null;
+  };
+  if (view) {
+    const { within } = view, snap = (value: number) => Math.round(value / canvasLimits.grid) * canvasLimits.grid;
+    const left = Math.ceil(within.x / canvasLimits.grid) * canvasLimits.grid, top = Math.ceil(within.y / canvasLimits.grid) * canvasLimits.grid;
+    const right = Math.floor((within.x + within.width - width) / canvasLimits.grid) * canvasLimits.grid, bottom = Math.floor((within.y + within.height - height) / canvasLimits.grid) * canvasLimits.grid;
+    if (left <= right && top <= bottom) {
+      const inside = (x: number, y: number) => x >= left && x <= right && y >= top && y <= bottom;
+      const spot = search(Math.min(right, Math.max(left, snap(wanted.x))), Math.min(bottom, Math.max(top, snap(wanted.y))),
+        (x, y) => inside(x, y) && clear(x, y, cards) && clear(x, y, view.avoid));
+      if (spot) return spot;
+    }
   }
-  return { x, y };
+  return search(wanted.x, wanted.y, (x, y) => clear(x, y, cards)) ?? { x: wanted.x, y: wanted.y };
 }
 
 export function studySource(node: CanvasNode) {

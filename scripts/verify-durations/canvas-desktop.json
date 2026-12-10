@@ -1,4 +1,4 @@
 {
   "command": "node tests/canvas-desktop.mjs",
-  "seconds": 19
+  "seconds": 30
 }

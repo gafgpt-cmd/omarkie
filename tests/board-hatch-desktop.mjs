@@ -54,6 +54,11 @@ try {
   assert.ok(focusCardId, "board should fly directly to the focused card");
   await expect(shell.locator(`.react-flow__node[data-id="${focusCardId}"]`)).toBeVisible();
   await expect(shell.locator(`.react-flow__node[data-id="${focusCardId}"]`)).toContainText("Weigh daily before round");
+  // Short snapshot cards float their chips so the text fits, not cut mid-line.
+  const compact = shell.locator(".canvas-compact .canvas-markdown");
+  assert.ok(await compact.count() > 0, "short snapshot cards are compact");
+  for (const fit of await compact.evaluateAll(items => items.map(item => item.scrollHeight <= item.clientHeight + 1)))
+    assert.ok(fit, "a short snapshot card shows its whole text");
 
   // Disk .canvas file matches and stays standard JSON Canvas.
   const canvasRaw = JSON.parse(await readFile(path.join(folder, "ward.canvas"), "utf8"));

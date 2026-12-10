@@ -267,8 +267,51 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await capture("heading-card-dark");
 });
 // Live study workflow (2026-12-04): each step pins a defect found by hand on the running board.
-await run("en", async ({ page, L, dialog, node, disk, pickMapa }) => {
+await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }) => {
+  // Live pass 2 (2026-12-10): an empty board says how to start, has no empty overview box, and a card
+  // added at the edge of the view lands whole inside it, clear of the toolbar, controls and overview.
   await page.getByRole("button", { name: "Canvas board", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+  await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Vacío");
+  await picker.getByRole("button", { name: L("New board"), exact: true }).click();
+  const empty = page.getByRole("dialog", { name: "Vacío.canvas", exact: true });
+  await expect(empty.getByText(L("Double-click the board or press Ctrl+Enter to add a card."), { exact: true })).toBeVisible();
+  await expect(empty.locator(".react-flow__minimap")).toHaveCount(0);
+  const box = async selector => empty.locator(selector).boundingBox();
+  const pane = await box(".react-flow__pane"), tools = await box(".canvas-toolbar"), zoom = await box(".react-flow__controls");
+  const textbox = empty.getByRole("textbox", { name: L("Card text") });
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const added = [];
+  for (const [text, x, y] of [["Arriba", pane.x + 20, tools.y + tools.height + 12], ["Abajo", zoom.x + zoom.width + 10, pane.y + pane.height - 20], ["Esquina", pane.x + pane.width - 330, pane.y + pane.height - 20]]) {
+    await page.mouse.dblclick(x, y);
+    await textbox.fill(text);
+    const card = await empty.locator(".react-flow__node:has(textarea)").boundingBox();
+    await textbox.press("Control+Enter");
+    assert.ok(card.x >= pane.x && card.y >= pane.y && card.x + card.width <= pane.x + pane.width && card.y + card.height <= pane.y + pane.height, `${text}: the new card is inside the view`);
+    for (const tool of [tools, zoom, ...added]) assert.ok(!overlaps(card, tool), `${text}: the new card clears the board tools and other cards`);
+    if (text === "Arriba") assert.ok(card.x - pane.x < 60 && card.y - (tools.y + tools.height) < 60, "the first card stays by the pointer, the view does not jump");
+    added.push(card);
+    const overview = await box(".react-flow__minimap");
+    if (overview) added.push(overview);
+  }
+  await expect(empty.getByText(L("Double-click the board or press Ctrl+Enter to add a card."), { exact: true })).toHaveCount(0);
+  await expect(empty.locator(".react-flow__minimap")).toHaveCount(1);
+  // + and - zoom from the keyboard; 0 fits the board.
+  const scale = () => empty.locator(".react-flow__viewport").evaluate(element => new DOMMatrix(element.style.transform).a);
+  await empty.locator(".canvas-shell").focus();
+  const start = await scale();
+  await page.keyboard.press("+");
+  await expect.poll(scale).toBeGreaterThan(start);
+  await page.keyboard.press("-");
+  await page.keyboard.press("-");
+  await expect.poll(scale).toBeLessThan(start);
+  await page.keyboard.press("0");
+  await expect.poll(scale).toBe(1);
+  await expect.poll(async () => JSON.parse(await readFile(`${vault}/Vacío.canvas`, "utf8")).nodes.length).toBe(3);
+  await empty.getByRole("button", { name: L("Close board"), exact: true }).click();
+  await expect(empty).toBeHidden();
+
+  await display("Canvas board…");
   await pickMapa();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   const editor = dialog.getByRole("textbox", { name: L("Card text") });
@@ -308,6 +351,13 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa }) => {
   await editor.fill("Doble clic");
   await editor.press("Control+Enter");
   await expect.poll(() => byText("Doble clic")).toBeTruthy();
+  // This view is full: the card goes just outside it and the view pans only enough to show it, clear of the toolbar.
+  {
+    const card = await node((await byText("Doble clic")).id).boundingBox(), pane = await dialog.locator(".react-flow__pane").boundingBox();
+    const bar = await dialog.locator(".canvas-toolbar").boundingBox();
+    assert.ok(card.x >= pane.x && card.y >= pane.y && card.x + card.width <= pane.x + pane.width && card.y + card.height <= pane.y + pane.height, "the double-clicked card is fully in view");
+    assert.ok(card.y >= bar.y + bar.height || card.x >= bar.x + bar.width, "the double-clicked card is clear of the toolbar");
+  }
 
   // A link dropped on the body of a card connects, not only on its small handle.
   const from = await byText("Propofol"), to = await byText("Ketamina");
