@@ -8,6 +8,20 @@ const width = 480, gap = 60, laneStep = width + gap;
 
 export interface StudySnapshot { file: string; text: string }
 
+// A new card lands on the free spot nearest the wanted one, so cards added in a row never pile up.
+export function openSpot(canvas: JsonCanvas, { x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+  const cards = canvasNodes(canvas).filter(node => node.type !== "group");
+  const gap = canvasLimits.grid, step = canvasLimits.grid * 2;
+  const free = (left: number, top: number) => !cards.some(node => left < node.x + node.width + gap && node.x < left + width + gap && top < node.y + node.height + gap && node.y < top + height + gap);
+  for (let ring = 0; ring <= 40; ring++) {
+    const spots: [number, number][] = [];
+    for (let dx = -ring; dx <= ring; dx++) for (let dy = -ring; dy <= ring; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === ring) spots.push([dx, dy]);
+    spots.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    for (const [dx, dy] of spots) if (free(x + dx * step, y + dy * step)) return { x: x + dx * step, y: y + dy * step };
+  }
+  return { x, y };
+}
+
 export function studySource(node: CanvasNode) {
   const file = node[sourceKey];
   return node.type === "text" && typeof file === "string" && file ? file : undefined;
