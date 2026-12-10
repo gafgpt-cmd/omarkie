@@ -346,7 +346,10 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa }) => {
   await expect.poll(viewport).not.toBe(before);
   const scroll = node("text1").locator(".canvas-markdown");
   await expect(scroll).toHaveClass(/nowheel/);
+  // Fit is queued for a later frame: measure the card only once the zoomed view has moved.
+  const zoomed = await viewport();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
+  await expect.poll(viewport).not.toBe(zoomed);
   const long = await center(scroll);
   await page.mouse.move(long.x, long.y);
   await page.mouse.wheel(0, 200);
