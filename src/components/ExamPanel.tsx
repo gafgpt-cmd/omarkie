@@ -12,7 +12,7 @@ export type ExamItem = {
   cue: string;
   answer: string;
   marked: boolean;
-} & ({ kind: "label" | "card" | "bubble" | "cell" } | {
+} & ({ kind: "label" | "card" | "bubble" | "cell" | "blank" } | {
   kind: "case"; clue: string; choices: readonly string[]; evidence: readonly { quote: string }[];
 });
 
@@ -137,7 +137,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   </> : <>
     <header className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
-      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
+      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "blank" ? t("Fill the blank") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
       {closeButton}
     </header>
     {vignette ? <>
@@ -158,9 +158,9 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
           </div>
         </>}
       </div>
-    </> : isRevealed
+    </> : <>{item.kind === "blank" && <p className="exam-blank-cue" data-exam-blank-cue>{item.cue}</p>}{isRevealed
       ? <p className="exam-answer" data-exam-answer>{item.answer || t("No answer stored.")}</p>
-      : <p className="exam-wait" data-exam-wait>{t("Press Space to reveal")}</p>}
+      : <p className="exam-wait" data-exam-wait>{t("Press Space to reveal")}</p>}</>}
     <div className="exam-actions">
       {!vignette && <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{t("Reveal")}</button>}
       <button type="button" data-exam-previous disabled={position === 0} onClick={() => { onIndex(position - 1); if (vignette) dialog.current?.focus(); }}>{t("Previous")}</button>

@@ -88,7 +88,7 @@
   "Read ink": "Llegeix la tinta",
   "Read a drawn stroke with the OCR hook": "Llegeix un traç amb el connector OCR",
   "Exam mode": "Mode examen",
-  "Exam mode: fold every bubble, card and label to a cue": "Mode examen: plega cada bombolla, targeta i etiqueta en una pista",
+  "Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue": "Mode examen: amaga les dades clau de la pàgina i plega cada bombolla, targeta i etiqueta en una pista",
   "Merge ink down": "Integra la tinta a la pàgina",
   "Merge the newest ink stroke into the page": "Integra l'últim traç a la pàgina",
   "Undo last merge": "Desfés l'última integració",
