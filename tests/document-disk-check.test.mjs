@@ -102,3 +102,29 @@ test("a disk change reported while a save of the same note is in flight is left 
   await act(async () => { await saving; });
   assert.equal(app.session().documents[0].diskHash, "saved-hash");
 });
+
+test("a Glass merge reload that lands while a switched-away note is still composing never lets autosave overwrite the merge", async t => {
+  const other = { ...record, id: "/vault/other.md", path: "/vault/other.md", name: "other.md" };
+  const merged = { ...record, content: "merged", savedContent: "merged", diskHash: "merged-hash" };
+  const reload = deferred();
+  let composing = false;
+  const app = await openWindow(t, {
+    restore: async () => ({ documents: [record, other], activeId: record.id, folder: "/vault" }),
+    reload: () => reload.promise,
+    save: async () => ({ path: record.path, name: record.name, diskHash: "overwritten" }),
+  }, () => !composing);
+  let reloading;
+  await act(async () => { reloading = app.session().reload({ id: record.id, path: record.path, folder: "/vault" }); });
+  composing = true;
+  await act(async () => app.session().setActiveId(other.id));
+  reload.resolve(merged);
+  await act(async () => { await reloading; });
+  composing = false;
+  await act(async () => app.session().update(record.id, { content: "saved中文" }));
+  await new Promise(resolve => setTimeout(resolve, 1400));
+  await turns();
+  const note = app.session().documents.find(item => item.id === record.id);
+  assert.deepEqual(app.called("save"), [], "autosave never writes the pre-merge text over the merge");
+  assert.equal(note.diskHash, "hash", "the note keeps the hash of the text its editor still holds");
+  assert.equal(note.conflict, true, "the merge waits behind a conflict instead");
+});
