@@ -17,7 +17,7 @@ import { host } from "../host";
 import { t } from "../i18n";
 import { renderMarkdown } from "../editor/markdown";
 import type { CanvasBoard, CanvasNote } from "../types";
-import { openSpot, placeStudySheet, studySource, type StudySnapshot } from "./study-canvas";
+import { openSpot, placeStudySheet, studySource, type Rect, type StudySnapshot } from "./study-canvas";
 import "./board.css";
 import "./canvas.css";
 
@@ -44,6 +44,7 @@ const editable = (target: EventTarget | null) => target instanceof HTMLElement &
 const viewportKey = (vault: string, file: string) => `omarkie-canvas-viewport:${vault}:${file}`;
 const fitPadding = { top: 36, right: 24, bottom: 24, left: 24 };
 export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
+const compactHeight = 100;
 const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].every(Number.isFinite);
 
 // Card bodies render through the note renderer, then lose every media element: a board never fetches.
@@ -172,11 +173,13 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
   const source = clipSource(node);
   const sheet = studySource(node);
   const moved = source && sourceMoved(source, cards.notes[source.file]);
-  return <div className="canvas-card canvas-text" style={{ "--card": tint(node.color) } as React.CSSProperties}
+  // A short snapshot (Explode lays one out per paragraph) keeps its whole height for the text; its source button floats in the corner.
+  const compact = !!source && node.height < compactHeight;
+  return <div className={`canvas-card canvas-text${compact ? " canvas-compact" : ""}`} style={{ "--card": tint(node.color) } as React.CSSProperties}
     onDoubleClick={event => { if (!cards.readOnly && !(sheet && (event.target as HTMLElement).closest("button"))) cards.edit(id); }}>
     <Resizer id={id} selected={selected} />
     {source && <div className="canvas-card-kind">
-      <span className="canvas-chip">{t("Snapshot")}</span>
+      {!compact && <span className="canvas-chip">{t("Snapshot")}</span>}
       {moved && <span className="canvas-chip canvas-chip-warning" role="status">{t("Source moved")}</span>}
       <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openSource(node)} aria-label={t("Jump to source")} title={t("Jump to source")}><BookOpen size={13} /></button>
     </div>}
@@ -406,6 +409,34 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const undo = useCallback(() => { const next = undoCanvas(historyRef.current); if (next !== historyRef.current) { historyRef.current = next; setHistory(next); setStatus("ready"); schedule(); } }, [schedule]);
   const redo = useCallback(() => { const next = redoCanvas(historyRef.current); if (next !== historyRef.current) { historyRef.current = next; setHistory(next); setStatus("ready"); schedule(); } }, [schedule]);
 
+  // The part of the board on screen, in board units, and the board tools floating over it: new cards land inside, clear of the tools.
+  const inView = useCallback(() => {
+    const pane = shell.current?.querySelector(".react-flow")?.getBoundingClientRect();
+    if (!pane?.width) return undefined;
+    const rect = (box: DOMRect, inset = 0) => {
+      const start = flow.screenToFlowPosition({ x: box.left + inset, y: box.top + inset }), end = flow.screenToFlowPosition({ x: box.right - inset, y: box.bottom - inset });
+      return { x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y };
+    };
+    const tools = [...shell.current!.querySelectorAll(".canvas-toolbar,.react-flow__controls,.react-flow__minimap")].map(element => rect(element.getBoundingClientRect()));
+    const within = rect(pane, 12), middle = within.y + within.height / 2;
+    // The band between the tools along the top edge and those along the bottom edge.
+    const top = Math.max(within.y, ...tools.filter(tool => tool.y < middle).map(tool => tool.y + tool.height + canvasLimits.grid));
+    const bottom = Math.min(within.y + within.height, ...tools.filter(tool => tool.y >= middle).map(tool => tool.y - canvasLimits.grid));
+    return { within, avoid: tools, clear: { x: within.x, y: top, width: within.width, height: Math.max(0, bottom - top) } };
+  }, [flow]);
+  // A full view has no room left: the card goes to the nearest free spot outside it, and the view pans just enough to show it clear of the tools.
+  const reveal = useCallback((card: Rect, view?: { within: Rect; avoid: Rect[]; clear: Rect }) => {
+    const box = view?.clear;
+    const over = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    if (!view || !box || (card.x >= view.within.x && card.y >= view.within.y && card.x + card.width <= view.within.x + view.within.width
+      && card.y + card.height <= view.within.y + view.within.height && !view.avoid.some(tool => over(card, tool)))) return;
+    const shift = (start: number, size: number, from: number, room: number) => start < from || size > room ? start - from : Math.max(0, start + size - from - room);
+    const dx = shift(card.x, card.width, box.x, box.width), dy = shift(card.y, card.height, box.y, box.height);
+    if (!dx && !dy) return;
+    const { x, y, zoom } = flow.getViewport();
+    void flow.setViewport({ x: x - dx * zoom, y: y - dy * zoom, zoom });
+  }, [flow]);
+
   // Clips from Learning arrive as one gesture, placed beside whatever is in view.
   const placed = useRef<CanvasNode[] | undefined>(undefined);
   useEffect(() => {
@@ -415,21 +446,23 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       if (!active) return;
       placed.current = clips;
       if (readOnly) { setNotice(t("This board is read-only; the clip was not added.")); return; }
-      const box = document.querySelector(".canvas-flow")?.getBoundingClientRect();
-      const center = box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 };
+      const view = inView(), center = view ? { x: view.within.x + view.within.width / 2, y: view.within.y + view.within.height / 2 } : { x: 0, y: 0 };
+      let last: CanvasNode | undefined;
       commit(current => {
         const taken = canvasIds(current);
         let next = current;
         for (const clip of clips) {
           const id = newCanvasId(taken); taken.add(id);
-          next = addNode(next, { ...clip, id, ...openSpot(next, { x: snapToGrid(center.x - clip.width / 2), y: snapToGrid(center.y - clip.height / 2), width: clip.width, height: clip.height }) });
+          last = { ...clip, id, ...openSpot(next, { x: snapToGrid(center.x - clip.width / 2), y: snapToGrid(center.y - clip.height / 2), width: clip.width, height: clip.height }, view) };
+          next = addNode(next, last);
         }
         return next;
       });
+      if (last) reveal(last, view);
       setNotice(t("Clip added to the board."));
     });
     return () => { active = false; };
-  }, [clips, commit, flow, readOnly]);
+  }, [clips, commit, inView, readOnly, reveal]);
 
   const reload = useCallback((board: CanvasBoard) => {
     const next = parseCanvas(board.text);
@@ -584,14 +617,16 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
 
   // A new card opens at the pointer (double-click) or mid-view, on the nearest free spot.
   const addText = useCallback((at?: { x: number; y: number }) => {
-    const box = document.querySelector(".canvas-flow")?.getBoundingClientRect();
-    const center = at ?? (box ? flow.screenToFlowPosition({ x: box.left + box.width / 2, y: box.top + box.height / 2 }) : { x: 0, y: 0 });
+    const view = inView();
+    const center = at ?? (view ? { x: view.within.x + view.within.width / 2, y: view.within.y + view.within.height / 2 } : { x: 0, y: 0 });
     const id = newCanvasId(canvasIds(historyRef.current.canvas));
     selection.current = [id];
     fresh.current = id;
-    commit(current => addNode(current, { id, type: "text", text: "", width: 260, height: 140, ...openSpot(current, { x: snapToGrid(center.x - 130), y: snapToGrid(center.y - 70), width: 260, height: 140 }) }));
+    let card: CanvasNode | undefined;
+    commit(current => addNode(current, card = { id, type: "text", text: "", width: 260, height: 140, ...openSpot(current, { x: snapToGrid(center.x - 130), y: snapToGrid(center.y - 70), width: 260, height: 140 }, view) }));
+    if (card) reveal(card, view);
     setEditing(id);
-  }, [commit, flow]);
+  }, [commit, inView, reveal]);
 
   const linkCards = useCallback((from: string, to: string) => {
     commit(current => {
@@ -706,6 +741,9 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     else if (mod && key === "g" && !readOnly) { event.preventDefault(); group(); }
     else if (mod && key === "l" && !readOnly) { event.preventDefault(); connect(); }
     else if (mod && key === "enter" && !readOnly) { event.preventDefault(); addText(); }
+    else if (!mod && !event.altKey && (event.key === "+" || event.key === "=")) { event.preventDefault(); void flow.zoomIn(); }
+    else if (!mod && !event.altKey && event.key === "-") { event.preventDefault(); void flow.zoomOut(); }
+    else if (!mod && !event.altKey && event.key === "0") { event.preventDefault(); void flow.fitView({ padding: fitPadding, maxZoom: 1 }); }
     else if ((event.key === "Enter" || event.key === "F2") && !readOnly && selection.current.length === 1 && !(event.target as HTMLElement).closest("button")) {
       // Enter on another focused card selects that card; it must not edit the one selected before.
       const focused = (event.target as HTMLElement).closest?.(".react-flow__node")?.getAttribute("data-id");
@@ -771,14 +809,15 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
             connectionMode={ConnectionMode.Loose} snapToGrid snapGrid={[canvasLimits.grid, canvasLimits.grid]} elevateNodesOnSelect={false} elevateEdgesOnSelect
             nodesDraggable={!readOnly} nodesConnectable={!readOnly} edgesReconnectable={false} deleteKeyCode={readOnly ? null : ["Backspace", "Delete"]}
             multiSelectionKeyCode={["Shift", "Meta", "Control"]} zoomOnDoubleClick={false} minZoom={0.1} maxZoom={4}
-            defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || !savedViewport}
+            defaultViewport={focusTarget ? undefined : savedViewport} fitView={!!focusTarget || (!savedViewport && !!canvasNodes(opening.history.canvas).length)}
             fitViewOptions={{ padding: fitPadding, maxZoom: 1, ...(focusTarget ? { nodes: [{ id: focusTarget }], duration: 240 } : {}) }}
             onlyRenderVisibleElements={hasStudy}
             onMoveEnd={(_, viewport) => localStorage.setItem(viewportKey(vault, meta.file), JSON.stringify(viewport))}
             forceColorMode={colorMode} ariaLabelConfig={aria} proOptions={{ hideAttribution: true }} aria-label={t("Board cards")}>
             <Background gap={canvasLimits.grid} />
             <Controls showInteractive={false} fitViewOptions={{ padding: fitPadding, maxZoom: 1 }} />
-            <MiniMap pannable zoomable />
+            {nodes.length > 0 && <MiniMap pannable zoomable />}
+            {!nodes.length && !readOnly && <p className="canvas-empty">{t("Double-click the board or press Ctrl+Enter to add a card.")}</p>}
             <Panel position="top-left" className="canvas-toolbar" aria-label={t("Board tools")}>
               {!readOnly && <>
                 <button type="button" onClick={() => addText()} title={`${t("Add text card")} (Ctrl+Enter)`}><StickyNote size={15} />{t("Text card")}</button>

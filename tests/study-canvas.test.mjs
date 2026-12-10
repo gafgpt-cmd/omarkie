@@ -82,3 +82,22 @@ test("new cards open on the nearest free spot: never on a card, never inside its
   const group = { nodes: [{ id: "g", type: "group", x: -400, y: -400, width: 800, height: 800 }], edges: [] };
   assert.deepEqual(openSpot(group, { x: 0, y: 0, ...size }), { x: 0, y: 0 }, "a group frame is not in the way");
 });
+
+test("a card added at the edge of the view lands fully inside it, clear of the board tools", () => {
+  const size = { width: 260, height: 140 }, within = { x: 0, y: 0, width: 1000, height: 700 };
+  const toolbar = { x: 0, y: 0, width: 480, height: 50 }, minimap = { x: 780, y: 540, width: 220, height: 160 };
+  const view = { within, avoid: [toolbar, minimap] };
+  const inside = spot => spot.x >= within.x && spot.y >= within.y && spot.x + size.width <= within.x + within.width && spot.y + size.height <= within.y + within.height;
+  const clearOf = (spot, rect) => spot.x >= rect.x + rect.width || rect.x >= spot.x + size.width || spot.y >= rect.y + rect.height || rect.y >= spot.y + size.height;
+  for (const wanted of [{ x: -110, y: -50 }, { x: 860, y: 620 }, { x: 100, y: 0 }, { x: -200, y: 640 }]) {
+    const spot = openSpot({ nodes: [], edges: [] }, { ...wanted, ...size }, view);
+    assert.ok(inside(spot), `${JSON.stringify(wanted)} -> ${JSON.stringify(spot)} stays in view`);
+    assert.ok(clearOf(spot, toolbar) && clearOf(spot, minimap), `${JSON.stringify(spot)} clears the tools`);
+  }
+  assert.deepEqual(openSpot({ nodes: [], edges: [] }, { x: 400, y: 300, ...size }, view), { x: 400, y: 300 }, "a free spot in view stays where it was asked");
+  const tiny = { within: { x: 0, y: 0, width: 100, height: 100 }, avoid: [] };
+  assert.deepEqual(openSpot({ nodes: [], edges: [] }, { x: 400, y: 300, ...size }, tiny), { x: 400, y: 300 }, "a view smaller than the card keeps the asked spot");
+  const full = { nodes: [{ id: "big", type: "text", text: "", x: -100, y: -100, width: 1200, height: 900 }], edges: [] };
+  const outside = openSpot(full, { x: 400, y: 300, ...size }, view);
+  assert.ok(!inside(outside) && clearOf(outside, full.nodes[0]), "a full view sends the card to the nearest free spot outside it");
+});

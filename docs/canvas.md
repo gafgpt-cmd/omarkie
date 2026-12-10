@@ -31,11 +31,15 @@ Viewport lives in local storage, not in the file.
 | Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y | undo, redo |
 | Delete | remove selection |
 | Escape | let go of the selection, focus stays on the board; nothing selected: close |
+| + / - | zoom in / out |
+| 0 | fit the board to the view |
 
 ## Mouse
 
+- Empty board: a hint says how to add a card; the minimap shows once there are cards.
 - Double-click empty board: new text card at the pointer.
-- New cards open on the nearest free spot; a new card closed empty is dropped (no undo step).
+- New cards open on the nearest free spot inside the view, clear of the toolbar, zoom buttons and minimap; a new card closed empty is dropped (no undo step).
+- View full: the card goes to the nearest free spot outside it and the view pans just enough to show it.
 - Drag a link from a card's connection point and drop it anywhere on the other card.
 - Double-click a link: edit its label (Enter saves, Escape cancels, empty removes it).
 - Wheel over a card zooms the board; a card whose text overflows scrolls its text instead.
@@ -54,16 +58,24 @@ Regression steps: `tests/canvas-desktop.mjs` (last run), `tests/study-canvas.tes
 | D5 | No double-click to add a card | fixed |
 | D6 | A link dropped on the card body (not the small point) was lost | fixed |
 | D7 | Links could not be labelled in the app | fixed |
-| L1 | Empty board shows no hint | left: needs a new UI string |
-| L2 | Minimap is an empty box on an empty board | left: minor |
-| L3 | No keyboard zoom keys (Controls buttons only) | left: minor |
-| L4 | Explode snapshot cards are short; long text scrolls inside them | left: by design, resize the card |
+| L1 | Empty board shows no hint | fixed: hint, 5 languages |
+| L2 | Minimap is an empty box on an empty board | fixed: hidden until there are cards |
+| L3 | No keyboard zoom keys (Controls buttons only) | fixed: + / - / 0 |
+| L4 | Explode snapshot cards are short; the chip row ate the height, text cut mid-line | fixed: short cards float the chips, text fits |
+| D8 | Double-click near the view edge: card half off-screen, under the toolbar, zoom buttons or minimap | fixed |
+| D9 | First card on an empty board jumped to mid-view, away from the pointer | fixed |
+| D10 | Clip / Heading to board on a full view: card landed off-view | fixed: view pans to it |
 
-Viewport reopen and Explode → board layout: no defect.
+Viewport reopen, close while editing, Explode → board layout: no defect.
+Left by design: Explode fly-to-focus centres the focused card, so neighbours can sit off-view.
 
 | Before (D1, D2, D6: stacked cards, empty card, lost link) | After |
 |---|---|
 | ![before](images/canvas-qa-before.png) | ![after](images/canvas-qa-after-label.png) |
+
+| Before (D8: edge cards under the tools) | After |
+|---|---|
+| ![before](images/canvas-edge-before.png) | ![after](images/canvas-edge-after.png) |
 
 ## Outside edits
 
