@@ -104,7 +104,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       # Baked runner images already carry these: skip apt. Mirror flakes retry instead of failing the release.
       - name: Install desktop runtime libraries
@@ -180,7 +180,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - name: Install conversion tools for actual DOC, RTF and media acceptance
         shell: pwsh
@@ -254,7 +254,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false
       - name: Check Apple Silicon runner
         run: node -e "if(process.platform !== 'darwin' || process.arch !== 'arm64') process.exit(1)"
       - run: npm ci
