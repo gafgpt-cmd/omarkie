@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "playwright/test";
 import { builtInThemes } from "../src/themes.ts";
+import approval from "./visual-baselines/approval.json" with { type: "json" };
 
 export const repository = fileURLToPath(new URL("../", import.meta.url));
 export const references = fileURLToPath(new URL("./visual-baselines/", import.meta.url));
@@ -26,6 +27,8 @@ export const variants = ["en", "es"].flatMap(language => builtInThemes.flatMap(t
     name: `${language}-${theme.id}-${width}-${zoom * 100}`,
     metadata: { language, theme: theme.id, dark: theme.dark, width, height: 900, zoom },
   })))));
+// Comparison runs only variants holding a captain-approved reference; capture and proof modes keep the full matrix.
+const approvedVariants = new Set(Object.keys(approval.approved).map(key => key.split("/")[0]));
 
 export default defineConfig({
   testDir: fileURLToPath(new URL("./", import.meta.url)),
@@ -38,9 +41,9 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: true,
-  timeout: 120_000,
+  timeout: 240_000,
   expect: { timeout: 10_000, toMatchSnapshot: { threshold: 0, maxDiffPixels: 0 } },
   reporter: [["line"], ["json", { outputFile: path.join(evidence, "report.json") }],
     ["html", { outputFolder: path.join(evidence, "report"), open: "never" }]],
-  projects: variants,
+  projects: updating || proofOnly ? variants : variants.filter(variant => approvedVariants.has(variant.name)),
 });

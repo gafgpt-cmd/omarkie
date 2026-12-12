@@ -40,6 +40,7 @@ export async function renderDiagrams(container: HTMLElement) {
       startOnLoad: false,
       securityLevel: "strict",
       htmlLabels: false,
+      handDrawnSeed: 1,
       ...diagramTheme(),
       flowchart: { htmlLabels: false },
     });

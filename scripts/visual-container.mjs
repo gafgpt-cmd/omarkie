@@ -39,7 +39,7 @@ function external(directory) {
 }
 async function main() {
   if (args.includes("--help") || args.includes("-h")) {
-    console.log(encode({ usage, purpose: "Run real Electron checks or the complete bench in the pinned canonical image", image: runtime.image, environment: ["OMARKIE_BENCH_DIR: external evidence directory", "OMARKIE_CONTAINER_STORAGE: external Podman storage", "OMARKIE_VISUAL_UPDATE=1: explicitly record first references", "OMARKIE_VISUAL_PROOF_ONLY=1: measurement only, never a visual-regression pass"], examples: ["npm run test:visual -- --list", "npm run test:visual -- --shard=1/17", "npm run test:bench"] }));
+    console.log(encode({ usage, purpose: "Run real Electron checks or the complete bench in the pinned canonical image", image: runtime.image, environment: ["OMARKIE_BENCH_DIR: external evidence directory", "OMARKIE_CONTAINER_STORAGE: external Podman storage", "OMARKIE_VISUAL_UPDATE=1: explicitly record first references", "OMARKIE_VISUAL_PROOF_ONLY=1: measurement only, never a visual-regression pass"], examples: ["npm run test:visual -- --list", "npm run test:visual -- --shard=1/3", "npm run test:bench"] }));
     return 0;
   }
   assert.equal(runtime.schemaVersion, 1);
@@ -48,8 +48,9 @@ async function main() {
   assert.equal(process.versions.node, runtime.nodeVersion, "Use the canonical visual runtime's pinned Node version");
   const complete = args[0] === "--bench";
   const referencePath = path.join(root, "tests/visual-baselines/capture.json");
-  const references = existsSync(referencePath);
-  const skipNotice = "visual gate skipped: no approved references (tests/visual-baselines/approval.json pending captain approval)";
+  const approvalPath = path.join(root, "tests/visual-baselines/approval.json");
+  const references = existsSync(referencePath) && Object.keys(JSON.parse(readFileSync(approvalPath, "utf8")).approved).length > 0;
+  const skipNotice = "visual gate skipped: no approved references (approval.json approved {} or capture.json absent)";
   if (complete) {
     assert.equal(args.length, 1, "The complete bench does not accept Playwright options");
     assert.notEqual(process.env.OMARKIE_VISUAL_UPDATE, "1", "Reference capture is not a complete bench pass");
@@ -78,7 +79,7 @@ async function main() {
   assert(!existsSync(path.join(toolchain, "bin", "sh")) && existsSync(path.join(toolchain, "lib", "node_modules", "npm", "bin", "npm-cli.js")), "Use a self-contained Node distribution; system prefixes are not mounted into the visual container");
   const podman = ["--root", path.join(storage, "storage"), "--runroot", path.join(storage, "run"), "--tmpdir", path.join(storage, "tmp"), "--events-backend=file", "--cgroup-manager=cgroupfs"];
   for (const name of ["storage", "run", "tmp"]) mkdirSync(path.join(storage, name), { recursive: true });
-  const command = [...podman, "run", "--cgroups=disabled", "--platform", runtime.platform,
+  const command = [...podman, "run", "--init", "--cgroups=disabled", "--platform", runtime.platform,
     "--volume", `${root}:${runtime.workspace}:rw`,
     "--volume", `${artifacts}:${runtime.artifacts}:rw`,
     "--volume", `${toolchain}:${runtime.toolchain}:ro`,

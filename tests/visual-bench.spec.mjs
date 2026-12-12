@@ -338,6 +338,8 @@ test("fold", async ({}, info) => {
     await unit.press("Enter");
     await page.getByRole("group", exact(t("Evidence"))).getByRole("button", exact(t("Open in editor"))).click();
     await expect(page.getByRole("button", exact(t("Back to fold · Esc")))).toBeVisible();
+    await expect(page.locator("[data-cid]:focus")).toHaveCount(1);
+    await expect(page.locator(".fold-reveal-flash")).toHaveCount(0);
     await capture("source-jump");
     await page.getByRole("button", exact(t("Back to fold · Esc"))).click();
     await expect(page.locator(".fold-view")).toBeVisible();
@@ -597,6 +599,7 @@ test("study", async ({}, info) => {
     await capture("board-empty");
     await board.getByRole("button", exact(t("Text card"))).click();
     await expect(board.locator(".react-flow__node")).toHaveCount(1);
+    await expect(board.getByText(t("Saved"), { exact: true })).toBeVisible();
     await capture("board-text");
     await board.getByRole("button", exact(t("Close board"))).click();
   } finally { await close(); }
@@ -1242,6 +1245,8 @@ test("swap", async ({}, info) => {
     await capture("replacement-redone");
     await page.locator("[data-glass-undo]").click();
     await expect.poll(() => readFile(path.join(folder, note), "utf8")).toBe(source);
+    await expect(page.locator("[data-glass-redo]")).toBeEnabled();
+    await expect(page.locator(".glass-notice")).toHaveCount(0, { timeout: 10_000 });
     await openSwap();
     await panel.locator("[data-swap-never-online]").check();
     await expect(panel.locator("[data-swap-online]")).toBeDisabled();

@@ -130,7 +130,7 @@ function FlowDiagram({ flow, title, onPick }: { flow: FlowNode; title: string; o
       try {
         // Static import would put Mermaid's 5.5 MB bundle in every session; a diagram loads only when asked.
         const { default: mermaid } = await import("mermaid");
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: dark ? "dark" : "neutral", flowchart: { htmlLabels: false } });
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, handDrawnSeed: 1, theme: dark ? "dark" : "neutral", flowchart: { htmlLabels: false } });
         const { svg } = await mermaid.render(`glass-flow-${crypto.getRandomValues(new Uint32Array(3)).join("-")}`, flowMermaid(flow, { title }));
         if (!alive) return;
         const sanitized = DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, RETURN_DOM_FRAGMENT: true });

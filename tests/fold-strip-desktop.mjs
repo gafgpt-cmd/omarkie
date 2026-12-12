@@ -78,6 +78,8 @@ async function states(app, page, t, language) {
       await page.locator(".fold-document").focus();
       await stop(page, "3", "key");
       if ((await adjust(page, t).getAttribute("aria-expanded")) !== "true") await adjust(page, t).click();
+      // A theme switch repaints Glass: the seeded arrow's group returns a moment later, so shoot once it is back.
+      await expect(check(page, "navigation")).toBeVisible();
       await capture(page, `strip-open-${language}-${scheme}-${width}`);
       await adjust(page, t).click();
       await capture(page, `strip-line-${language}-${scheme}-${width}`);
