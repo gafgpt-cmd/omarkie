@@ -57,6 +57,9 @@ export async function foldReady(page) {
 export async function openFold(page, t) {
   await rich(page).focus();
   await page.keyboard.press("Control+Shift+H");
+  // A long note builds its fold in one main-thread task; a role query polled meanwhile walks the whole accessibility tree
+  // on that same thread and slows it further. Wait for the view's own element first, then check its role.
+  await expect(page.locator(".fold-view")).toBeAttached();
   await expect(fold(page, t)).toBeVisible();
   await foldReady(page);
   await expect(page.locator(".document-editor:not([hidden])")).toHaveCount(0);

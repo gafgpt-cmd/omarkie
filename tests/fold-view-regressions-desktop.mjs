@@ -551,8 +551,18 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await stop(page, "]", "key");
     const selected = page.locator(`.fold-unit[data-line="${ASSESSMENT}"]`);
     await selected.scrollIntoViewIfNeeded();
+    // The flash class lives 1.2 s, less than a loaded runner can take to look once: record the block it lands on.
+    await page.evaluate(() => {
+      window.revealFlash = null;
+      const observer = new MutationObserver(() => {
+        const block = document.querySelector(".document-editor:not([hidden]) .rich-document .fold-reveal-flash[data-cid]");
+        if (block) { window.revealFlash = block.dataset.cid; observer.disconnect(); }
+      });
+      observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    });
     await selected.press("Shift+Enter");
-    const flashed = rich(page).locator(".fold-reveal-flash");
+    await expect.poll(() => page.evaluate(() => window.revealFlash)).not.toBeNull();
+    const flashed = rich(page).locator(`[data-cid="${await page.evaluate(() => window.revealFlash)}"]`);
     await expect(flashed).toBeFocused();
     gate(await flashed.isVisible() && (await flashed.textContent()).includes("Assess perfusion"),
       "F12 ward/key: Shift+Enter reveals, flashes and focuses the selected source block in the editor");
