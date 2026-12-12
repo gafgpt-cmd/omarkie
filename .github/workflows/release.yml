@@ -28,6 +28,8 @@ permissions:
 # Desktop acceptance tests assert the original Chinese UI labels.
 env:
   OMARKIE_LANGUAGE: zh
+  # Every job builds the triggering commit, not a later branch tip; tags stay refs so git describe sees them.
+  CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
 
 jobs:
   arch:
@@ -40,7 +42,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed git nodejs npm namcap
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       # makepkg refuses to run as root.
       - name: Build the Arch package on the shared Electron runtime
@@ -95,6 +97,7 @@ jobs:
             release/arch/*.pkg.tar.zst
             release/arch/SHA256SUMS-arch.txt
           if-no-files-found: error
+          retention-days: 7
 
   linux:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'release-ci')
@@ -103,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -179,7 +182,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -256,7 +259,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -295,7 +298,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -314,9 +317,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-bundle
-          path: |
-            release-assets/*
-            !release-assets/SHA256SUMS-*.txt
+          path: release-assets/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -331,6 +332,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: release-assets
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-bundle
