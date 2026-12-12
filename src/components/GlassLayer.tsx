@@ -819,7 +819,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const box = labelBox(label, places, elementBoxes.current);
       return box ? [label.id, Math.round(labelPoint(box, label.nx, label.ny).x), Math.round(labelPoint(box, label.nx, label.ny).y)] : [label.id, null];
     });
-    const examMounted = latest.current.study.exam ? blocks.current.flatMap(block => block.element ? [block.line] : []).join(",") : null;
+    const examMounted = latest.current.study.exam ? blocks.current.flatMap(block => {
+      if (!block.element) return [];
+      const rect = block.element.getBoundingClientRect();
+      return [`${block.line}:${Math.round(rect.left - frame.left)}:${Math.round(rect.top - frame.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`];
+    }).join(",") : null;
     const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
