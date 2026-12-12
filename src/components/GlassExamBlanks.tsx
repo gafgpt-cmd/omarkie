@@ -1,4 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import { htmlFragment } from "../editor/htmlFragment";
+import { renderMarkdownEach } from "../editor/markdown";
 import type { GlassBlock } from "../glass/anchor-map";
 import type { ExamBlank, ExamUnit } from "../glass/exam-blanks";
 import { t } from "../i18n";
@@ -42,29 +44,57 @@ function units(element: HTMLElement): HTMLElement[] {
   return [];
 }
 
-/** Readable units of the page in order: paragraphs, quotes, callouts and single list items. */
-export function examUnits(blocks: readonly GlassBlock[]): { units: ExamUnit[]; places: Map<string, HTMLElement> } {
-  const out: ExamUnit[] = [], places = new Map<string, HTMLElement>(), texts = new Map<HTMLElement, string>();
+const unread = new Set(["frontmatter", "toc"]);
+
+/** Readable units of the whole note in order: paragraphs, quotes, callouts and single list items. Read from each
+ * block's markdown, not the editor's DOM, so a windowed long note gives the same units however far it is scrolled. */
+export function examUnits(blocks: readonly GlassBlock[]): ExamUnit[] {
+  const out: ExamUnit[] = [], texts = new Map<Element, string>(), page = htmlFragment("");
   const own = (element: HTMLElement) => { let text = texts.get(element); if (text === undefined) { text = read(element).text; texts.set(element, text); } return text; };
-  for (const block of blocks) {
-    const element = block.element;
-    if (!element?.isConnected) continue;
+  const readable = blocks.filter(block => !unread.has(block.kind ?? ""));
+  const tops = renderMarkdownEach(readable.map(block => block.block)).map(html => {
+    const top = htmlFragment(html).firstElementChild as HTMLElement | null;
+    if (top) page.append(top);
+    return top;
+  });
+  for (const [order, block] of readable.entries()) {
+    const element = tops[order];
+    if (!element) continue;
     for (const [at, item] of units(element).entries()) {
       const { text, emphasis } = read(item), key = `${block.line}:${at}`;
       if (!text.trim()) continue;
-      places.set(key, item);
       if (item.tagName !== "LI" || !item.parentElement) { out.push({ key, text, emphasis }); continue; }
-      const list = item.parentElement, before = list.previousElementSibling;
-      const siblings = [...list.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === "LI");
-      const lead = before instanceof HTMLElement && before.matches("p") ? own(before) : block.headings.at(-1);
+      const list = item.parentElement, before = list.previousElementSibling as HTMLElement | null;
+      const siblings = [...list.children].filter(child => child.tagName === "LI") as HTMLElement[];
+      const lead = before?.matches("p") ? own(before) : block.headings.at(-1);
       out.push({ key, text, emphasis, list: { index: siblings.indexOf(item), items: siblings.map(own), ...(lead ? { lead: lead.slice(0, 120) } : {}) } });
     }
   }
-  return { units: out, places };
+  return out;
 }
 
-function rangeOf(element: HTMLElement, start: number, end: number) {
-  const { pieces } = read(element);
+/** Where each unit sits on screen now: only blocks the editor has mounted, keyed like `examUnits`. */
+export function examPlaces(blocks: readonly GlassBlock[]): Map<string, HTMLElement> {
+  const places = new Map<string, HTMLElement>();
+  for (const block of blocks) {
+    if (unread.has(block.kind ?? "") || !block.element?.isConnected) continue;
+    for (const [at, item] of units(block.element).entries()) places.set(`${block.line}:${at}`, item);
+  }
+  return places;
+}
+
+/** The blank's span in the mounted unit: its own offsets when the text agrees, else the nearest copy of its answer. */
+function rangeOf(element: HTMLElement, blank: ExamBlank) {
+  const { text, pieces } = read(element);
+  let start = blank.start;
+  if (text.slice(start, blank.end) !== blank.answer) {
+    let best = -1;
+    for (let at = text.indexOf(blank.answer); at >= 0 && blank.answer; at = text.indexOf(blank.answer, at + 1))
+      if (best < 0 || Math.abs(at - blank.start) < Math.abs(best - blank.start)) best = at;
+    if (best < 0) return undefined;
+    start = best;
+  }
+  const end = start + blank.answer.length;
   const at = (offset: number, closing: boolean) => {
     for (const piece of pieces) {
       const length = piece.node.data.length;
@@ -94,7 +124,7 @@ export default memo(function GlassExamBlanks({ blanks, places, layer, tick, reve
     if (!layer) return;
     const frame = layer.getBoundingClientRect(), next: Chip[] = [];
     for (const blank of blanks) {
-      const element = places.get(blank.key), range = element?.isConnected ? rangeOf(element, blank.start, blank.end) : undefined;
+      const element = places.get(blank.key), range = element?.isConnected ? rangeOf(element, blank) : undefined;
       if (!range) continue;
       const boxes = [...range.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1)
         .map(rect => ({ x: Math.round(rect.left - frame.left) - 2, y: Math.round(rect.top - frame.top) - 1, w: Math.round(rect.width) + 4, h: Math.round(rect.height) + 2 }));

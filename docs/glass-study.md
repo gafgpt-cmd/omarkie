@@ -63,10 +63,13 @@ Export (`.apkg`, opens in Anki 2.1 and later):
 **Exam mode** folds every bubble, card and label on the note to a cue. The panel walks cues one by one:
 Space reveals, arrows move, `1`-`4` preview the next interval.
 Preview grades write nothing, so a mock exam never moves a due date. **Quiz only what I marked** filters to ★ items.
+It starts on and keeps your last choice between opens.
 
-Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.
+Untick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.
+Ticked, page blanks are neither walked nor frosted.
 Picks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.
 Same page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.
+Blanks are picked from the note itself, so a long note gives the same set and count however far it is scrolled; a chip shows once its block is on screen.
 Glass tiles hide while the exam is open.
 
 ## Memory fold
