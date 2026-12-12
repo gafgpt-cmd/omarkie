@@ -65,9 +65,7 @@ async function main() {
     if (complete) {
       for (const gate of ["verify", "test:coverage", "test:mutation", ...(references ? ["test:visual"] : []), "test:regressions", "test:flakes"]) {
         const code = await run("npm", ["run", gate]);
-        // Report-only until render determinism lands: approved views still differ by a few pixels run to run.
-        if (code !== 0 && gate === "test:visual") console.error("visual differences reported, not blocking (render determinism pending)");
-        else if (code !== 0) return code;
+        if (code !== 0) return code;
       }
       return 0;
     }

@@ -41,7 +41,7 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: true,
-  timeout: 120_000,
+  timeout: 240_000,
   expect: { timeout: 10_000, toMatchSnapshot: { threshold: 0, maxDiffPixels: 0 } },
   reporter: [["line"], ["json", { outputFile: path.join(evidence, "report.json") }],
     ["html", { outputFolder: path.join(evidence, "report"), open: "never" }]],

@@ -49,7 +49,7 @@ function MermaidPreview({ source }: { source: string }) {
       try {
         // Mermaid is a heavy renderer: load it only when a diagram is compared, as the editor does.
         const { default: mermaid } = await import("mermaid");
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, theme: "neutral" });
+        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", htmlLabels: false, handDrawnSeed: 1, theme: "neutral" });
         const { svg } = await mermaid.render(`swap-flow-${crypto.getRandomValues(new Uint32Array(2)).join("-")}`, source);
         if (alive) { setMarkup(svg); setProblem(""); }
       } catch (error) { if (alive) { setMarkup(""); setProblem(message(error)); } }
