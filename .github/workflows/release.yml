@@ -1,7 +1,7 @@
 name: Desktop release
 
 # Every main push that touches the app builds and tests the Linux, Arch and Windows packages and
-# bundles them with one SHA256SUMS.txt, so a release tag ships packages main already proved.
+# bundles them with one SHA256SUMS.txt, so a release tag rebuilds with the same recipe main already proved.
 # Also: workflow_dispatch, release tags, or a PR labelled release-ci.
 on:
   push:

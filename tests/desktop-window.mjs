@@ -22,7 +22,7 @@ export async function isolatedEnvironment(environment) {
   // mise shims (e.g. pandoc) refuse to run when their trust store moves with the isolated XDG dirs, so keep mise on the real user dirs.
   const home = environment.HOME || homedir();
   const userDirs = { config: environment.XDG_CONFIG_HOME || path.join(home, ".config"), state: environment.XDG_STATE_HOME || path.join(home, ".local", "state"), data: environment.XDG_DATA_HOME || path.join(home, ".local", "share") };
-  Object.assign(isolated, { MISE_CONFIG_DIR: path.join(userDirs.config, "mise"), MISE_STATE_DIR: path.join(userDirs.state, "mise"), MISE_DATA_DIR: path.join(userDirs.data, "mise") });
+  Object.assign(isolated, { MISE_CONFIG_DIR: environment.MISE_CONFIG_DIR ?? path.join(userDirs.config, "mise"), MISE_STATE_DIR: environment.MISE_STATE_DIR ?? path.join(userDirs.state, "mise"), MISE_DATA_DIR: environment.MISE_DATA_DIR ?? path.join(userDirs.data, "mise") });
   for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY"]) delete isolated[key];
   if (display) {
     isolated.DISPLAY = display;
