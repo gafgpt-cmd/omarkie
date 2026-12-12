@@ -1,11 +1,5 @@
 import { spawn } from "node:child_process";
-import { connect } from "node:net";
 import { setTimeout } from "node:timers/promises";
-// Readiness is a loopback TCP probe: the dev server is up once its port accepts a connection.
-const listening = (host, port) => new Promise(resolve => {
-  const socket = connect({ host, port }, () => { socket.destroy(); resolve(true); });
-  socket.on("error", () => resolve(false));
-});
 const children = new Set();
 const child = (command, args, options = {}) => {
   const process = spawn(command, args, { stdio: "inherit", ...options });
@@ -24,7 +18,7 @@ const server = child(process.execPath, [
 let available = false;
 for (let attempt = 0; attempt < 60; attempt++) {
   try {
-    if (await listening("127.0.0.1", 5186)) {
+    if ((await fetch("http://127.0.0.1:5186")).ok) {
       available = true;
       break;
     }
