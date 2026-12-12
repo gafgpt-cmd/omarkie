@@ -56,7 +56,7 @@ export function examUnits(blocks: readonly GlassBlock[]): { units: ExamUnit[]; p
       if (item.tagName !== "LI" || !item.parentElement) { out.push({ key, text, emphasis }); continue; }
       const list = item.parentElement, before = list.previousElementSibling;
       const siblings = [...list.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.tagName === "LI");
-      const lead = before?.matches("p") ? before.textContent ?? undefined : block.headings.at(-1);
+      const lead = before instanceof HTMLElement && before.matches("p") ? own(before) : block.headings.at(-1);
       out.push({ key, text, emphasis, list: { index: siblings.indexOf(item), items: siblings.map(own), ...(lead ? { lead: lead.slice(0, 120) } : {}) } });
     }
   }

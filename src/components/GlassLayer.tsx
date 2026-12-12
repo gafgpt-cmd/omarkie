@@ -33,7 +33,7 @@ import { cardAnchor, cardFieldsOf, cardFromMagnet, newCardId, pillPlacement, typ
 import GlassCardView, { NewCardDialog } from "./GlassCard";
 import GlassPrompt from "./GlassPrompt";
 import GlassLabelView from "./GlassLabel";
-import ExamPanel, { type ExamItem } from "./ExamPanel";
+import ExamPanel, { examPosition, examShown, type ExamItem } from "./ExamPanel";
 import GlassExamBlanks, { examUnits } from "./GlassExamBlanks";
 import { examBlanks } from "../glass/exam-blanks";
 import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type GlassLabel } from "../glass/label-model";
@@ -1921,8 +1921,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     }
     return items;
   }, [examPage, labels, cards, comments]);
-  const examShown = examMarkedOnly ? examItems.filter(item => item.marked) : examItems;
-  const examCurrent = examOpen ? examShown[Math.max(0, Math.min(examIndex, examShown.length - 1))]?.id : undefined;
+  const examQueue = examShown(examItems, examMarkedOnly);
+  const examCurrent = examOpen ? examQueue[examPosition(examQueue, examIndex)]?.id : undefined;
 
   // Exam grades are previews only: no review record, so due dates do not move.
   const previewGrade = useCallback((grade: SrsGrade, item: ExamItem) => {
