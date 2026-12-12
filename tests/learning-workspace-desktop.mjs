@@ -95,6 +95,16 @@ try {
   await expect(rail).toBeVisible();
   await expect.poll(marked).toEqual([paragraph]);
   assert.equal(await readFile(file, "utf8"), source);
+  // A frame-late focus hand-off once sent the next toggle Enter into the editor, replacing the selected paragraph.
+  assert.equal(await toggle.evaluate(async button => {
+    button.focus(); button.click();
+    await Promise.resolve(); await Promise.resolve();
+    return !!document.activeElement?.closest(".document-editor");
+  }), true, "turning Learning mode off hands focus to the editor before the next key");
+  await expect(rail).toBeHidden();
+  await toggle.press("Enter");
+  await expect(rail).toBeVisible();
+  await expect.poll(marked).toEqual([paragraph]);
   await page.keyboard.press("ControlOrMeta+,");
   const options = page.getByRole("dialog", { name: "Preferences" });
   if (process.platform === "linux") {

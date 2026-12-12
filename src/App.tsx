@@ -803,6 +803,15 @@ export default function App() {
   useLayoutEffect(() => { const remove = installCurrentTheme(); void refreshDiagrams().catch(() => {}); return remove; }, [theme, customThemeCss, omarchy]);
   const installCurrentFonts = useEffectEvent(() => applyFonts(preferences, omarchy?.font ?? null));
   useLayoutEffect(() => installCurrentFonts(), [preferences.documentFont, preferences.headingFont, preferences.codeFont, preferences.interfaceFont, omarchy?.font]);
+  // Turning Learning mode off hands stranded focus to the editor in the same commit. A frame-delayed
+  // hand-off could land after the next key reached the toggle and send it into the editor instead.
+  const learningOffFocus = useRef<Element | null | undefined>(undefined);
+  useLayoutEffect(() => {
+    const previousFocus = learningOffFocus.current;
+    if (previousFocus === undefined || learningEnabled) return;
+    learningOffFocus.current = undefined;
+    if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
+  }, [learningEnabled, editor]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
@@ -852,11 +861,11 @@ export default function App() {
     if (learningEnabled) {
       closeFlashcards();
       setTutor(null);
-      const previousFocus = document.activeElement;
-      requestAnimationFrame(() => {
-        if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
-      });
-    } else setFocus(false);
+      learningOffFocus.current = document.activeElement;
+    } else {
+      learningOffFocus.current = undefined;
+      setFocus(false);
+    }
   }
   function openSidebar() {
     if (readingVisible && halfTile) {
