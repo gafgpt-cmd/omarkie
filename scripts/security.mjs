@@ -139,8 +139,12 @@ function environment() {
   return { ...env, SEMGREP_SEND_METRICS: "off", SEMGREP_ENABLE_VERSION_CHECK: "0", SEMGREP_LOG_FILE: devNull, SEMGREP_LOG_JSON_FILE: devNull };
 }
 
-function run(command, args, project) {
-  const result = spawnSync(command, args, { cwd: root, env: environment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "pipe"] });
+// Whole-run bound, same as the CI bench-static job limit: a hung scan fails loud and releases the host lock.
+const semgrepRunLimit = 30 * 60 * 1000;
+
+function run(command, args, project, limit) {
+  const result = spawnSync(command, args, { cwd: root, env: environment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "pipe"], timeout: limit, killSignal: "SIGKILL" });
+  if (result.error?.code === "ETIMEDOUT") return { code: 124, findings: [diagnostic(`${project}.run-timeout`)] };
   const status = result.status ?? (result.signal ? 128 + (constants.signals[result.signal] ?? 0)
     : result.error?.code === "ENOENT" ? 127 : result.error?.code === "EACCES" ? 126 : 2);
   if (result.error || result.signal) return { code: status || 2, findings: [diagnostic(`${project}.execution-error`)] };
@@ -154,7 +158,8 @@ function run(command, args, project) {
 function scanArguments(config, local) {
   const configs = config.rulesets.map(ruleset => local ? path.resolve(local, `${ruleset.slice(2)}.yml`) : ruleset);
   return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--max-target-bytes=0",
-    ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]), "."];
+    // Per-rule timeout is wall clock: host load cut rules short on large files and skipped the rest. semgrepRunLimit bounds a real hang.
+    "--timeout=0", ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]), "."];
 }
 
 const emptyIgnore = text => text.split(/\r?\n/).every(line => !line.trim() || line.trimStart().startsWith("#"));
@@ -162,7 +167,7 @@ const emptyIgnore = text => text.split(/\r?\n/).every(line => !line.trim() || li
 function scan(config) {
   // An absent .semgrepignore silently excludes tests through Semgrep's implicit defaults.
   assert.ok(emptyIgnore(readFileSync(new URL("../.semgrepignore", import.meta.url), "utf8")));
-  const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
+  const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep", semgrepRunLimit);
   return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions()) : result;
 }
 
@@ -203,6 +208,7 @@ function selfTest(manifest) {
     expected, { file: entry.file, line: 8, rule: "semgrep.partial-parsing", severity: "WARNING" },
   ] });
   assert.equal(JSON.stringify(partial).includes("SOURCE_MUST_NOT_APPEAR"), false);
+  // A rule semgrep still reports as timed out (so skipped on that file) fails the gate.
   assert.deepEqual(semgrepReport({ results: [], errors: [{
     path: "src/example.ts", type: "Timeout", rule_id: "security.example", level: "warn",
   }] }, 0, config, hashes), { code: 2, findings: [
@@ -237,6 +243,8 @@ function selfTest(manifest) {
   const args = scanArguments(manifest);
   assert.equal(args.filter(arg => arg === "--config").length, requiredRulesets.length);
   for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only"]) assert.ok(args.includes(flag));
+  // A scan that outlives the whole-run bound is killed and fails with its own diagnostic.
+  assert.deepEqual(run(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], "semgrep", 200), { code: 124, findings: [diagnostic("semgrep.run-timeout")] });
   const localArgs = scanArguments(manifest, path.join(root, "local-security-rules"));
   for (const ruleset of requiredRulesets) assert.ok(localArgs.includes(path.join(root, "local-security-rules", `${ruleset.slice(2)}.yml`)));
   assert.ok(!localArgs.some(arg => arg.startsWith("p/")));
@@ -269,7 +277,7 @@ try {
   else if (command === "suppress") {
     // Records every current finding as known; review the diff before committing it.
     const config = loadManifest(), hashes = sourceHashes(config);
-    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
+    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep", semgrepRunLimit);
     const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
     const audited = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
     assert.ok(scanned.data && audited.data);
