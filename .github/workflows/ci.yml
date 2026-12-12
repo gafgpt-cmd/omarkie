@@ -415,13 +415,13 @@ jobs:
           SHARD: ${{ matrix.shard }}
           TOTAL: ${{ strategy.job-total }}
           NODE_OPTIONS: --max-old-space-size=1024
-          OMARKIE_BENCH_DIR: ${{ runner.temp }}/omarkie-bench/visual
+          OMARKIE_BENCH_DIR: /artifacts
         run: xvfb-run -a --server-args="-screen 0 1440x900x24 -dpi 96" npm run test:visual -- --shard="$SHARD/$TOTAL"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: bench-visual-${{ matrix.shard }}
-          path: ${{ runner.temp }}/omarkie-bench/visual/
+          path: /artifacts/
           if-no-files-found: error
           retention-days: 7
 
