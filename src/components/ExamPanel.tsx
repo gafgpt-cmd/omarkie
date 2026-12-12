@@ -16,6 +16,14 @@ export type ExamItem = {
   kind: "case"; clue: string; choices: readonly string[]; evidence: readonly { quote: string }[];
 });
 
+export function examShown(items: readonly ExamItem[], markedOnly: boolean) {
+  return items.filter(item => !markedOnly || item.marked);
+}
+
+export function examPosition(shown: readonly ExamItem[], index: number) {
+  return Math.max(0, Math.min(index, shown.length - 1));
+}
+
 // Exam grades are previews; only the review queue schedules a card.
 export default function ExamPanel({ items, revealed, index, markedOnly, onIndex, onReveal, onMarkedOnly, onGrade, onClose, cellGrades, caseMode = false }: {
   items: readonly ExamItem[]; revealed: ReadonlySet<string>; index: number; markedOnly: boolean;
@@ -24,12 +32,12 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   cellGrades?: ReadonlyMap<string, SrsGrade>;
   caseMode?: boolean;
 }) {
-  const shown = useMemo(() => items.filter(item => !markedOnly || item.marked), [items, markedOnly]);
+  const shown = useMemo(() => examShown(items, markedOnly), [items, markedOnly]);
   const modal = !!cellGrades;
   const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLDivElement>(null);
   const [selections, setSelections] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [previews, setPreviews] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
-  const position = Math.max(0, Math.min(index, shown.length - 1));
+  const position = examPosition(shown, index);
   const item = shown[position];
   const vignette = item?.kind === "case" ? item : undefined;
   const choice = item && selections.get(item.id);
