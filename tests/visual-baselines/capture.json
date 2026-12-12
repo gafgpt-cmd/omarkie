@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "epoch": 1796510027,
   "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
-  "status": "pending-captain-eye-approval",
+  "status": "approved",
   "runtime": {
     "image": "mcr.microsoft.com/playwright:v1.64.0-noble@sha256:bc72a8df40831ded821e3cbc79c318c21b44d6e51dff9fd89ace7a8249c5b462",
     "platform": "linux",
