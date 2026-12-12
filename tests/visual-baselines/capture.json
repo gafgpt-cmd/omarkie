@@ -77,7 +77,17 @@
     "userspace": "PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"\nNAME=\"Ubuntu\"\nVERSION_ID=\"24.04\"\nVERSION=\"24.04.5 LTS (Noble Numbat)\"\nVERSION_CODENAME=noble\nID=ubuntu\nID_LIKE=debian\nHOME_URL=\"https://www.ubuntu.com/\"\nSUPPORT_URL=\"https://help.ubuntu.com/\"\nBUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"\nPRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"\nUBUNTU_CODENAME=noble\nLOGO=ubuntu-logo\n",
     "packageDatabaseSha256": "23841e99894ba25587056d720a9fc7bdfb968b8a996b506e9ee879dc7a478632",
     "rendering": {
-      "disableGpu": true,
+      "switches": [
+        "--disable-gpu",
+        "--disable-partial-raster",
+        "--num-raster-threads=1",
+        "--disable-lcd-text",
+        "--force-color-profile=srgb",
+        "--force-device-scale-factor=1",
+        "--disable-checker-imaging",
+        "--disable-threaded-animation",
+        "--disable-threaded-scrolling"
+      ],
       "ozone": "headless"
     },
     "fonts": [
@@ -2815,5 +2825,5 @@
       }
     ]
   },
-  "runtimeHash": "df308233695a26c005575fa50af532675004bfb131954a20a476c8f327ab70b0"
+  "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
 }
