@@ -88,6 +88,9 @@ try {
   assert.deepEqual(replayed, original);
   await toggle.press("Enter");
   await expect(rail).toBeHidden();
+  // Leaving Learning mode hands focus from the toggle to the editor a frame later; on a slow runner that frame
+  // lands between the next press's focus and its Enter, so the Enter types into the note instead.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest(".document-editor"))).toBe(true);
   await toggle.press("Enter");
   await expect(rail).toBeVisible();
   await expect.poll(marked).toEqual([paragraph]);
