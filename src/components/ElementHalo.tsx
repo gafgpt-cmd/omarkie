@@ -235,6 +235,8 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
     scroller.addEventListener("click", onClick, true);
     scroller.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
+    // An image that finishes loading resizes its block without a DOM mutation.
+    root.addEventListener("load", schedule, true);
     document.addEventListener("keydown", onKeyDown, true);
     const observer = new MutationObserver(() => schedule());
     observer.observe(root, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-line"] });
@@ -247,6 +249,7 @@ export default function ElementHalo({ root, editor }: { root: HTMLElement; edito
       scroller.removeEventListener("click", onClick, true);
       scroller.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
+      root.removeEventListener("load", schedule, true);
       document.removeEventListener("keydown", onKeyDown, true);
       observer.disconnect();
     };

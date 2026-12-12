@@ -48,7 +48,11 @@
 - Comparison runs only variants holding an approved reference, and pixel-compares only approved views. Unapproved views stay listed and audited, not compared.
 - Later comparisons reuse the captured epoch. Do not substitute the current date.
 - `OMARKIE_VISUAL_PROOF_ONLY=1` measures actual UI without comparing references. It is not a visual-regression pass.
-- Only active audio counters may be masked. Raw evidence stays unmasked.
+- Only audio durations may be masked: active counters and a just-saved memo's recorded length. Raw evidence stays unmasked.
+- Deterministic capture (`tests/bench-ui.mjs`):
+  - software raster, one raster thread, no LCD text, DPR 1, sRGB (switches recorded in `capture.json` runtime);
+  - before each shot: fonts, images and finite animations settle, infinite animations pause at 0, caret hidden, two frames painted;
+  - steps wait out app timers (autosave, notices) before capture.
 - Recording stop, save, cancel, playback and persistence remain functional assertions.
 - Fonts, colors, target sizes, focus, overflow and contrast remain audited.
 - Physical refresh-rate claims require appropriate hardware evidence, not a software-rendered frame average.
@@ -86,7 +90,6 @@
 - `bench-deep` (coverage ratchet, sharded regressions with fix-ref fetch, sharded flakes) runs on every PR, main push, nightly and manual dispatch, and must pass for `checks`: a PR that would turn main red fails its own checks.
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists and `approval.json` holds at least one approved reference. `checks` fails on a failed or cancelled visual shard; a skipped one passes.
-- Pixel differences are report-only (shard warning with the count of differing approved views + artifact; `test:bench` prints a notice): temporary until om-visual-render-determinism lands; that task restores blocking (removes the compare step continue-on-error and the test:bench visual swallow). Approved views still flake by a few pixels run to run. Setup or infrastructure failures still fail the shard.
 - `bench-core` and `bench-deep` prefer the heavy runner route (`CI_ROUTE_H`), falling back to `CI_ROUTE_M`; other jobs use `CI_ROUTE_M`.
 - Each battery shard resolves its own tools transitively across local imports (`verify.mjs --shard N/M --needs`): Pandoc, LibreOffice, poppler, Playwright `ffmpeg` (`recordVideo`), and Chromium install only on shards whose suites use them.
 - With `CI=true`, a step that exits 0 but overruns its PERF budget retries once; functional failures never retry.
