@@ -119,7 +119,7 @@ export default memo(function GlassExamBlanks({ blanks, places, layer, tick, reve
   revealed: ReadonlySet<string>; current?: string; onReveal(id: string): void;
 }) {
   const [chips, setChips] = useState<Chip[]>([]);
-  const host = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null), scrolled = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
     if (!layer) return;
     const frame = layer.getBoundingClientRect(), next: Chip[] = [];
@@ -133,8 +133,12 @@ export default memo(function GlassExamBlanks({ blanks, places, layer, tick, reve
     setChips(next);
   }, [blanks, places, layer, tick]);
   useLayoutEffect(() => {
-    if (!current) return;
-    host.current?.querySelector<HTMLElement>(`[data-exam-blank="${CSS.escape(current)}"]`)?.scrollIntoView?.({ block: "center", behavior: "instant" as ScrollBehavior });
+    if (!current) { scrolled.current = undefined; return; }
+    if (scrolled.current === current) return;
+    const chip = host.current?.querySelector<HTMLElement>(`[data-exam-blank="${CSS.escape(current)}"]`);
+    if (!chip) return;
+    scrolled.current = current;
+    chip.scrollIntoView?.({ block: "center", behavior: "instant" as ScrollBehavior });
   }, [current, chips]);
   return <div className="glass-exam-blanks" ref={host} data-exam-blanks={chips.length}>
     {chips.map((chip, order) => chip.boxes.map((box, part) => {
