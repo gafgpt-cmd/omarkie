@@ -41,9 +41,23 @@ globalThis.ResizeObserver = class { constructor(run) { this.run = run; resizes.p
 
 // A fake layout: a 400x300 viewport; units stack; words flow ten per 20 px row, 40 px apart; raw units are 40 px.
 const layout = { scroller: null, container: null, shiftX: 0 };
-const hiddenEl = element => { for (let at = element; at; at = at.parentElement) if (at.hidden || at.classList?.contains("fold-off")) return true; return false; };
-const visibleTokens = root => [...root.querySelectorAll(".fold-w")].filter(token => !hiddenEl(token));
-const unitHeight = root => hiddenEl(root) ? 0 : root.querySelector(".fold-variant") ? 40 : Math.ceil(visibleTokens(root).length / 10) * 20;
+// `stop` bounds the ancestor walk: a caller that already knows `stop` and everything above it is shown passes it.
+const hiddenEl = (element, stop = null) => { for (let at = element; at && at !== stop; at = at.parentElement) if (at.hidden || at.classList?.contains("fold-off")) return true; return false; };
+// Each unit's shown words and height are measured once per DOM state: any element, class or hidden change drops them all.
+const shapes = new Map(), changes = new dom.window.MutationObserver(() => shapes.clear());
+changes.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "hidden"] });
+function shapeOf(root) {
+  if (changes.takeRecords().length) shapes.clear();
+  let shape = shapes.get(root);
+  if (!shape) {
+    const tokens = hiddenEl(root) ? [] : [...root.querySelectorAll(".fold-w")].filter(token => !hiddenEl(token, root));
+    shape = { tokens, height: hiddenEl(root) ? 0 : root.querySelector(".fold-variant") ? 40 : Math.ceil(tokens.length / 10) * 20 };
+    shapes.set(root, shape);
+  }
+  return shape;
+}
+const visibleTokens = root => shapeOf(root).tokens;
+const unitHeight = root => shapeOf(root).height;
 const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
 function unitTop(root) {
   let top = -layout.scroller.scrollTop;
@@ -52,8 +66,7 @@ function unitTop(root) {
 }
 function rectOf(element) {
   if (element === layout.scroller) return box(0, 0, 400, 300);
-  const total = [...layout.container.children].reduce((sum, child) => sum + unitHeight(child), 0);
-  if (element === layout.container) return box(0, -layout.scroller.scrollTop, 400, total);
+  if (element === layout.container) return box(0, -layout.scroller.scrollTop, 400, [...layout.container.children].reduce((sum, child) => sum + unitHeight(child), 0));
   const root = element.closest?.(".fold-unit");
   if (!root || hiddenEl(element)) return box(0, 0, 0, 0);
   const top = unitTop(root);
@@ -75,6 +88,8 @@ const page = (count = 30) => ({ byUnit: [entry(1, ["# Title"], { kind: "heading"
 
 function engineOf(ladder) {
   frames = []; animations = []; layout.shiftX = 0;
+  // One page in the document at a time: jsdom rescans the whole tree for named properties after every insertion.
+  layout.scroller?.remove();
   const scroller = document.createElement("div"), container = document.createElement("article");
   let scrollTop = 0;
   Object.defineProperty(scroller, "scrollTop", { get: () => scrollTop, set: value => { scrollTop = value; }, configurable: true });

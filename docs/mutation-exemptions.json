@@ -18,5 +18,17 @@
     "shared/plugin-loader.js": "DOM/plugin runtime adapter, not pure core.",
     "renderer": "Explicit pure algorithm modules in scripts/stryker.config.mjs. No Electron UI, React components, DOM layout, editor rendering, workers or host adapters are mutated. Native node:test files only; no Vitest shim or custom test runner."
   },
-  "exemptions": []
+  "exemptions": [
+    {
+      "file": "shared/parser-context.mjs",
+      "sourceHash": "1a17f62081f88bacb08113f991b0e57ac55cb6d5763ca72bcaaa60ce4ff68525",
+      "mutatorName": "ArithmeticOperator",
+      "replacement": "last + 1",
+      "location": { "end": { "column": 30, "line": 20 }, "start": { "column": 22, "line": 20 } },
+      "category": "equivalent",
+      "reason": "boundCursor cache lower bound becomes offsets[last + 1], which empties the cached range so every lookup falls through to upperBound.",
+      "contract": "boundCursor(offsets)(at) === upperBound(offsets, at) for every at.",
+      "evidence": "Both callers pass strictly increasing offsets (each entry adds line length + 1), so offsets[last + 1] > offsets[last] = to and from <= at < to is never true; an undefined bound also fails the compare. The cursor then always returns upperBound(offsets, at), the unmutated answer; only speed changes."
+    }
+  ]
 }

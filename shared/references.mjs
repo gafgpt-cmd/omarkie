@@ -117,8 +117,8 @@ export function referenceIndex(snapshot, options = {}) {
     unused: snapshot.assets.filter(asset => !referencedPaths.has(asset.relative)),
   };
 }
-export function bundlePlan(snapshot, date = new Date().toISOString().slice(0, 10), options = {}) {
-  const index = referenceIndex(snapshot, options);
+// `index` lets a caller that already ran referenceIndex on this snapshot and options skip indexing it twice.
+export function bundlePlan(snapshot, date = new Date().toISOString().slice(0, 10), options = {}, index = referenceIndex(snapshot, options)) {
   if (snapshot.truncated) throw new Error("清点不完整，已拒绝导出。");
   const portable = relative => "notes/" + relative.replaceAll("\\", "/").replace(/\.(md|markdown|mdown)$/i, ".md").replace(/(^|\/)(index|log)\.md$/i, "$1_$2.md");
   const destinations = index.notes.map(note => portable(note.relative));

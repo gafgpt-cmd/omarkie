@@ -153,7 +153,7 @@ test("supported inventory bounds select referenced assets without timing budgets
   const value = { notes: Array.from({ length: 1000 }, (_, noteIndex) => note(`note-${noteIndex}.md`, Array.from({ length: 50 }, (_, index) => `![image](image-${noteIndex * 50 + index}.png)`).join("\n"))), assets: Array.from({ length: 50000 }, (_, index) => ({ relative: `image-${index}.png` })), truncated: false };
   const index = referenceIndex(value);
   assert.equal(index.edges.length, 50000); assert.equal(index.unused.length, 0); assert.equal(index.broken.length, 0);
-  const plan = bundlePlan(value); assert.equal(plan.assets.length, 50000); assert.equal(plan.notes.length, 1000);
+  const plan = bundlePlan(value, undefined, undefined, index); assert.equal(plan.assets.length, 50000); assert.equal(plan.notes.length, 1000);
 });
 
 test("one large note bounds range visits and prefix splitting while preserving results", () => {

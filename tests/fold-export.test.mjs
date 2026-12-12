@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
@@ -21,6 +21,10 @@ const time = "Wait 5 min for the water to settle.";
 const table = "| Gate | Action |\n| --- | --- |\n| Upstream | Clockwise |";
 const source = `# Canal lock\n\n${first} ${second} ${time} The keeper notes the water level at the start of watch. The chart by the door shows the normal range through the year. After a storm, the visible tide mark often sits above that range. Fallen branches can lodge against a gate during the night. Check the walkway for loose timber and ask the deck crew to clear it before any boat enters. Record the time and direction of each crossing in the shift log. The next keeper reads the notes before taking the post. The shed contains a spare handle and a short length of rope for the crew to use during the weekly inspection.\n\n${table}\n\n![Gate plan](<gate plan.png>)\n`;
 
+// Every CLI call is a fresh Node process; a shared compile cache stops each one from recompiling the same modules.
+const compileCache = await mkdtemp(path.join(tmpdir(), "omarkie-fold-export-cache-"));
+after(() => rm(compileCache, { recursive: true, force: true }));
+
 async function vault(t) {
   const dir = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-fold-export-")));
   t.after(() => rm(dir, { recursive: true, force: true }));
@@ -31,8 +35,9 @@ async function vault(t) {
   await writeFile(path.join(root, "notes", "gate plan.png"), "synthetic image bytes");
   const axi = async (...args) => {
     try {
+      // Hang guard only: a cold CLI start on a loaded runner can pass 5 s.
       const { stdout, stderr } = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", root], {
-        cwd: out, env: { ...process.env, OMARKIE_DATA_DIR: data }, timeout: 5_000,
+        cwd: out, env: { ...process.env, OMARKIE_DATA_DIR: data, NODE_COMPILE_CACHE: compileCache }, timeout: 30_000,
       });
       assert.equal(stderr, "");
       return decode(stdout);

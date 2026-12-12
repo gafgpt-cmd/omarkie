@@ -59,7 +59,7 @@ declare module "*shared/references.mjs" {
     unused: { relative: string }[];
   }
   export function referenceIndex(snapshot: import("./types").VaultSnapshot, options?: Partial<import("./preferences").Preferences>): ReferenceIndex;
-  export function bundlePlan(snapshot: import("./types").VaultSnapshot, date?: string, options?: Partial<import("./preferences").Preferences>): import("./types").BundlePayload;
+  export function bundlePlan(snapshot: import("./types").VaultSnapshot, date?: string, options?: Partial<import("./preferences").Preferences>, index?: ReferenceIndex): import("./types").BundlePayload;
 }
 declare module "markdown-it-mark" { const plugin: import("markdown-it").PluginSimple; export default plugin; }
 declare module "markdown-it-sub" { const plugin: import("markdown-it").PluginSimple; export default plugin; }
