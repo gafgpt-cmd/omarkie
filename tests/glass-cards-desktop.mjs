@@ -190,9 +190,9 @@ async function foldState(page, kind, open) {
     await answer(page, vault, env, "Why does mass matter for kerma?", cueAgain, "Card agent two");
     await expect(ai.locator("[data-card-answer]")).toContainText("Cue again");
     await expect(ai.locator("[data-card-cache]")).toBeVisible();
-    const listed = await axiIn(vault, env, "glass", "list", "--note", doc);
-    const aiMagnet = listed.magnets.find(magnet => magnet.fields?.card === "ai");
-    assert.equal(aiMagnet.fields.answer, cueAgain, "the answer is cached in the journal");
+    await expect.poll(async () => (await axiIn(vault, env, "glass", "list", "--note", doc)).magnets
+      .find(magnet => magnet.fields?.card === "ai")?.fields.answer, { message: "the answer is cached in the journal", timeout: 10_000 })
+      .toBe(cueAgain);
     await ai.locator("[data-card-pill]").click();
     await expect(ai).toHaveAttribute("data-folded", "true");
     await ai.locator("[data-card-pill]").click();
