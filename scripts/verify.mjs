@@ -103,7 +103,9 @@ function testClosure(steps) {
 
 function shardNeeds(steps) {
   let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
-  for (const source of testClosure(steps).values()) {
+  for (const raw of testClosure(steps).values()) {
+    // Only code counts: a comment or prose mention of a tool does not make a shard install it.
+    const source = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;])\/\/.*$/gm, "$1");
     if (/\bchromium\.launch\b/.test(source)) chromium = true;
     if (/\brecordVideo\b/.test(source)) ffmpeg = true;
     if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
