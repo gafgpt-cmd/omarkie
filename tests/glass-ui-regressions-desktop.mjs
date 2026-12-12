@@ -967,8 +967,10 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         await page.mouse.down();
         await page.mouse.move(rect.x + 300, rect.y + Math.min(rect.height - 2, 28), { steps: 5 });
         await page.mouse.up();
-        await expect.poll(async () => (await listed(page)).filter(mark => mark.fields.kind === "cutout" && !before.has(mark.id)).length).toBe(1);
-        const cutout = (await listed(page)).find(mark => mark.fields.kind === "cutout" && !before.has(mark.id));
+        // Wait for the whole record: on a slow runner the cutout is listed before its source lands.
+        const fresh = mark => mark.fields.kind === "cutout" && !before.has(mark.id);
+        await expect.poll(async () => (await listed(page)).filter(mark => fresh(mark) && mark.fields.source).length).toBe(1);
+        const cutout = (await listed(page)).find(fresh);
         await expect(page.locator(`[data-magnet="${cutout.id}"] .glass-cutout-badge`),
           "a real page cutout renders its human default title").toHaveText("Page cutout");
         await expect(page.locator(`[data-magnet="${cutout.id}"]`)).toHaveAttribute("title", `Jump to source on line ${cutout.fields.source.line}`);

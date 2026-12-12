@@ -94,7 +94,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `.github/ISSUE_TEMPLATE/bug_report.yml` | Omarkie naming and fields | Fork issue intake |
 | `.github/ISSUE_TEMPLATE/config.yml` | Point release link to `gafgpt-cmd/omarkie`; drop upstream parity link | Fork release/issue routing |
 | `.github/ISSUE_TEMPLATE/feature_request.yml` | Omarkie naming | Fork issue intake |
-| `.github/workflows/release.yml` | Add Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming | Fork multi-platform release pipeline |
+| `.github/workflows/release.yml` | Add Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming, desktop runtime apt retry + skip when baked, no npm cache restore | Fork multi-platform release pipeline |
 
 #### `design/` (2)
 
