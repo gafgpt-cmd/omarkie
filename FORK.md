@@ -69,7 +69,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | Modified upstream files (seams) | 125 | Listed below by directory |
 | Removed upstream files | 21 | Upstream brand/presentation/zh-only docs/samples; listed below |
 | Unchanged upstream files | 36 | Byte-identical to `7882902e70` |
-| Fork-only files | 515 | Own mods across `.` (4), `.github` (1), `design` (1), `docs` (32), `electron` (40), `native` (4), `packaging` (4), `scripts` (7), `shared` (82), `skills` (1), `src` (122), `tests` (209), `third-party` (8) |
+| Fork-only files | 515 | Snapshot only; files added after `9939ec2` (e.g. `scripts/release-bundle.mjs`, `tests/release-bundle.test.mjs`, `tests/release-apt.test.mjs`) not counted. Own mods across `.` (4), `.github` (1), `design` (1), `docs` (32), `electron` (40), `native` (4), `packaging` (4), `scripts` (7), `shared` (82), `skills` (1), `src` (122), `tests` (209), `third-party` (8) |
 
 ### Modified upstream files (125)
 
