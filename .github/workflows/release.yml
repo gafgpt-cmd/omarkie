@@ -106,11 +106,36 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Baked runner images already carry these: skip apt. Mirror flakes retry instead of failing the release.
       - name: Install desktop runtime libraries
         run: |
-          sudo apt-get update
+          # Ubuntu 24.04 renamed some libraries with a t64 suffix (libgtk-3-0t64, libasound2t64).
+          installed() {
+            for name in "$1" "$1t64"; do
+              [ "$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null)" = installed ] && return 0
+            done
+            return 1
+          }
+          apt_retry() {
+            for attempt in 1 2 3; do
+              sudo apt-get -o Acquire::Retries=3 "$@" && return 0
+              [ "$attempt" -lt 3 ] || return 1
+              echo "::warning::apt-get $1 failed (attempt $attempt/3), retrying"
+              sleep $((attempt * 15))
+            done
+          }
+          missing=()
+          for pkg in rpm libarchive-tools xvfb libgtk-3-0 libnss3 libgbm1 libxss1 libxtst6 xdg-utils desktop-file-utils fonts-noto-cjk libreoffice-writer; do
+            installed "$pkg" || missing+=("$pkg")
+          done
+          installed libasound2 || missing+=(asound)
+          if [ ${#missing[@]} -eq 0 ]; then
+            echo "Desktop runtime libraries already present; skipping apt"
+            exit 0
+          fi
+          apt_retry update
           asound=$(apt-cache show libasound2t64 >/dev/null 2>&1 && echo libasound2t64 || echo libasound2)
-          sudo apt-get install -y rpm libarchive-tools xvfb libgtk-3-0 libnss3 "$asound" libgbm1 libxss1 libxtst6 xdg-utils desktop-file-utils fonts-noto-cjk libreoffice-writer
+          apt_retry install -y "${missing[@]/#asound/$asound}"
       - name: Install the latest Pandoc, verified against its release digest
         run: bash scripts/install-pandoc.sh
         env:
