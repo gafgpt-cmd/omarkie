@@ -153,7 +153,8 @@ function run(command, args, project) {
 
 function scanArguments(config, local) {
   const configs = config.rulesets.map(ruleset => local ? path.resolve(local, `${ruleset.slice(2)}.yml`) : ruleset);
-  return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--timeout=60", "--max-target-bytes=0",
+  // Semgrep's per-rule timeout is wall clock, so host load cut rules short on large files; the CI job timeout bounds a real hang.
+  return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--max-target-bytes=0", "--timeout=0",
     ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]), "."];
 }
 
@@ -236,7 +237,7 @@ function selfTest(manifest) {
   }
   const args = scanArguments(manifest);
   assert.equal(args.filter(arg => arg === "--config").length, requiredRulesets.length);
-  for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only"]) assert.ok(args.includes(flag));
+  for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only", "--timeout=0"]) assert.ok(args.includes(flag));
   const localArgs = scanArguments(manifest, path.join(root, "local-security-rules"));
   for (const ruleset of requiredRulesets) assert.ok(localArgs.includes(path.join(root, "local-security-rules", `${ruleset.slice(2)}.yml`)));
   assert.ok(!localArgs.some(arg => arg.startsWith("p/")));
