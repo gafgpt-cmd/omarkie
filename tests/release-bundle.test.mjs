@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -38,8 +37,13 @@ test("a main build merges every platform checksum into one verified SHA256SUMS.t
   const names = await bundleRelease(directory, { version: "0.3.0" });
   assert.equal(names.length, 6);
   const manifest = await readFile(path.join(directory, "SHA256SUMS.txt"), "utf8");
-  assert.equal(manifest.trimEnd().split("\n").length, 6);
-  execFileSync("sha256sum", ["--check", "--strict", "--quiet", "SHA256SUMS.txt"], { cwd: directory });
+  const lines = manifest.trimEnd().split("\n");
+  assert.equal(lines.length, 6);
+  // sha256sum --check format: "<hash>  <name>", each hash matching the file on disk.
+  for (const line of lines) {
+    const [, hash, name] = /^([0-9a-f]{64}) {2}(\S+)$/.exec(line);
+    assert.equal(sha(await readFile(path.join(directory, name))), hash, name);
+  }
 });
 
 test("the release manifest carries exactly the asset names the dotfiles installer fetches", async () => {
