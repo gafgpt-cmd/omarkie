@@ -63,8 +63,8 @@ Export (`.apkg`, opens in Anki 2.1 and later):
 **Exam mode** folds every bubble, card and label on the note to a cue. The panel walks cues one by one:
 Space reveals, arrows move, `1`-`4` preview the next interval.
 Preview grades write nothing, so a mock exam never moves a due date. **Quiz only what I marked** filters to ★ items.
-It starts on and keeps your last choice between opens.
 
+**Quiz only what I marked** starts on and keeps your last choice between opens.
 Untick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.
 Ticked, page blanks are neither walked nor frosted.
 Picks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.
