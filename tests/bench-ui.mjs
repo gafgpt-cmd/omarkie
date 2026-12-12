@@ -68,6 +68,9 @@ function publicIdentifierSites() {
   return { file, sites };
 }
 
+// Deterministic capture: software raster on one thread, grayscale text, fixed DPR and color profile.
+const renderSwitches = ["--disable-gpu", "--disable-partial-raster", "--num-raster-threads=1", "--disable-lcd-text", "--force-color-profile=srgb",
+  "--force-device-scale-factor=1", "--disable-checker-imaging", "--disable-threaded-animation", "--disable-threaded-scrolling"];
 async function canonicalRuntime(page, app) {
   const image = process.env.OMARKIE_VISUAL_CANONICAL_IMAGE;
   assert.equal(image, captureRuntime.image, "Use the approved canonical image digest");
@@ -89,7 +92,7 @@ async function canonicalRuntime(page, app) {
     driverVersions: process.versions, electronVersions: await app.evaluate(() => process.versions),
     userspace: await readFile("/etc/os-release", "utf8"),
     packageDatabaseSha256: createHash("sha256").update(await readFile("/var/lib/dpkg/status")).digest("hex"),
-    rendering: { disableGpu: true, ozone: process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless" }, fonts };
+    rendering: { switches: renderSwitches, ozone: process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless" }, fonts };
 }
 function sourceFor(language, flow) {
   const d = copy[language];
@@ -225,7 +228,7 @@ export async function launchBench(testInfo, flow) {
   await chmod(electronLauncher, 0o700);
   const media = recording ? ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
     `--use-file-for-fake-audio-capture=${path.join(home, "microphone.wav")}%noloop`] : [];
-  const app = await _electron.launch({ executablePath: electronLauncher, args: [repository, ...headlessArguments, "--disable-gpu", ...media], cwd: repository, env,
+  const app = await _electron.launch({ executablePath: electronLauncher, args: [repository, ...headlessArguments, ...renderSwitches, ...media], cwd: repository, env,
     locale: variant.language, timezoneId: "UTC", artifactsDir: testInfo.outputPath("artifacts"),
     recordVideo: { dir: testInfo.outputPath("video"), size: { width: variant.width, height: variant.height } } });
   try {
@@ -320,7 +323,8 @@ export async function launchBench(testInfo, flow) {
   async function capture(view) {
     assert.ok(declaredViews.includes(view), `Unlisted view ${flow}/${view}`);
     assert.ok(!captured.includes(view), `Duplicate view ${flow}/${view}`);
-    const liveCounter = flow === "recording" && ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked"].includes(view);
+    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked"],
+      "recording-save": ["dictation-recording", "memo-recording", "memo-saved"] }[flow]?.includes(view) ?? false;
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].filter(image => image.getClientRects().length).map(image => image.decode()));
@@ -354,9 +358,10 @@ export async function launchBench(testInfo, flow) {
     await writeFile(testInfo.outputPath(`${flow}-${view}-theme.json`), JSON.stringify(styleViolations, null, 2), "utf8");
     expect.soft(styleViolations, `${flow}/${view}: actual theme tokens, fonts, contrast and source ink`).toEqual([]);
     // Presentation-only screenshot instrumentation: no selection, focus, controls or app state changes.
-    const presentation = await page.evaluateHandle(() => {
+    // Settles again after the audits, then waits two frames so the injected style is painted before capture.
+    const presentation = await page.evaluateHandle(async () => {
       const caret = document.createElement("style");
-      caret.textContent = "*{caret-color:transparent!important}";
+      caret.textContent = "*,*::before,*::after{caret-color:transparent!important}";
       document.head.append(caret);
       const animations = document.getAnimations().filter(animation => animation instanceof CSSAnimation && animation.effect?.getTiming().iterations === Infinity)
         .map(animation => {
@@ -364,19 +369,39 @@ export async function launchBench(testInfo, flow) {
           animation.pause(); animation.currentTime = 0;
           return { animation, currentTime, running };
         });
+      await document.fonts.ready;
+      await Promise.all([...document.images].filter(image => image.getClientRects().length).map(image => image.decode().catch(() => {})));
+      await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       return { caret, animations };
     });
     let png, rawPng;
     try {
-      png = Buffer.from(await app.evaluate(async ({ BrowserWindow }) =>
-        (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64")), "base64");
+      // A frame counts once two consecutive captures match: capturePage can return a frame presented before the last paint.
+      for (let attempt = 0, previous; ; attempt++) {
+        png = Buffer.from(await app.evaluate(async ({ BrowserWindow }) =>
+          (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64")), "base64");
+        if (previous?.equals(png)) break;
+        assert.ok(attempt < 10, `${flow}/${view}: rendering never settled on two identical frames`);
+        previous = png;
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      }
       rawPng = png;
       if (liveCounter) {
         const mode = view.split("-")[0];
-        const counter = page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"] [data-voice-clock]`);
-        await expect(counter).toHaveCount(1);
-        await expect(counter).toBeVisible();
-        png = await page.screenshot({ mask: [counter], maskColor: "#FF00FF", scale: "device", caret: "hide" });
+        // A saved memo shows its wall-clock recorded length, which varies like the live counter.
+        const counter = view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
+          : page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"] [data-voice-clock]`);
+        if (view.endsWith("-saved")) await expect.poll(() => counter.count()).toBeGreaterThan(0);
+        else await expect(counter).toHaveCount(1);
+        await expect(counter.first()).toBeVisible();
+        // Mask the stable frame itself; 2px padding covers glyph ink that overhangs the layout box.
+        const boxes = await counter.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+        png = await sharp(rawPng).composite(boxes.map(([left, top, right, bottom]) => {
+          const x = Math.max(0, Math.floor(left * renderer.dpr) - 2), y = Math.max(0, Math.floor(top * renderer.dpr) - 2);
+          const width = Math.min(variant.width, Math.ceil(right * renderer.dpr) + 2) - x, height = Math.min(variant.height, Math.ceil(bottom * renderer.dpr) + 2) - y;
+          return { input: { create: { width, height, channels: 4, background: "#FF00FF" } }, left: x, top: y };
+        })).png().toBuffer();
       }
     } finally {
       await presentation.evaluate(({ caret, animations }) => {
@@ -393,9 +418,12 @@ export async function launchBench(testInfo, flow) {
     await writeFile(testInfo.outputPath(`${flow}-${view}-raw.png`), rawPng);
     if (liveCounter) await writeFile(testInfo.outputPath(`${flow}-${view}-comparison.png`), png);
     const key = `${testInfo.project.name}/${name}`;
-    inventory.push({ reference: functional ? null : key, surface: `${flow}/${view}`, status: functional ? "functional-evidence-no-pixel-comparison" : proofOnly ? "measurement-only-no-visual-regression-pass" : "pending-captain-eye-approval", epoch, seed, runtimeHash, comparisonMask: liveCounter ? "captain019-active-audio-counter-only" : null, rawSha256: createHash("sha256").update(rawPng).digest("hex"), sha256: createHash("sha256").update(png).digest("hex") });
+    inventory.push({ reference: functional ? null : key, surface: `${flow}/${view}`, status: functional ? "functional-evidence-no-pixel-comparison" : proofOnly ? "measurement-only-no-visual-regression-pass" : !updating && Object.hasOwn(approval.approved, key) ? "captain-approved-pixel-compared" : "pending-captain-eye-approval", epoch, seed, runtimeHash, comparisonMask: liveCounter ? view.endsWith("-saved") ? "saved-memo-duration-only" : "captain019-active-audio-counter-only" : null, rawSha256: createHash("sha256").update(rawPng).digest("hex"), sha256: createHash("sha256").update(png).digest("hex") });
     await writeFile(testInfo.outputPath(functional ? "functional-evidence.json" : proofOnly ? "measurements.json" : "pending-approval.json"), JSON.stringify(inventory, null, 2), "utf8");
-    if (!updating && !proofOnly && !functional) {
+    const compared = !updating && !proofOnly && !functional && Object.hasOwn(approval.approved, key);
+    if (!updating && !proofOnly && !functional && !compared)
+      testInfo.annotations.push({ type: "pending-captain-eye-approval", description: `${key}: listed, not pixel-compared` });
+    if (compared) {
       let baseline;
       try { baseline = await readFile(path.join(references, key)); }
       catch (error) { if (error.code !== "ENOENT") throw error; }
@@ -410,7 +438,7 @@ export async function launchBench(testInfo, flow) {
         expect.soft(exactPixels, `${key}: every decoded RGBA pixel must match, including antialiasing`).toBe(true);
       }
     }
-    if (!proofOnly && !functional) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
+    if ((updating && !functional) || compared) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
     captured.push(view);
   }
   async function close() {
