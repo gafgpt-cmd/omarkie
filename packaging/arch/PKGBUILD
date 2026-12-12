@@ -3,9 +3,12 @@ pkgname=omarkie
 pkgver=@PKGVER@
 pkgrel=1
 pkgdesc="@DESCRIPTION@"
-arch=('any')
+# Ships prebuilt x86_64 native modules (file watcher, FFI), so the package is not 'any'.
+arch=('x86_64')
 url="https://github.com/gafgpt-cmd/omarkie"
 license=('MIT')
+# Prebuilt npm binaries carry no debug symbols; ship them as published.
+options=('!debug' '!strip')
 depends=('bash' 'electron' 'hicolor-icon-theme' 'xdg-utils')
 optdepends=('noto-fonts-emoji: color emoji'
             'ttf-jetbrains-mono-nerd: the Omarchy monospace font'
