@@ -67,6 +67,8 @@ test("shell", async ({}, info) => {
       await rich(page).focus();
       await command(page, t, action);
       await expect(page.getByRole("dialog")).toBeVisible();
+      if (action === "about") await expect(page.locator(".about-details"), "About must show the harness-pinned version, not package.json")
+        .toContainText(`${process.env.VITE_OMARKIE_VISUAL_VERSION} (dev)`);
       await capture(name);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);
