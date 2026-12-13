@@ -12,6 +12,7 @@ import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin
 import { centroid, classifyGesture, gestureDefaults } from "../../../shared/glass-gestures.mjs";
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import { embedURL, speechText } from "../../editor/markdown";
+import { renderDiagrams } from "../../editor/diagrams";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
@@ -132,6 +133,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
+  const hasDiagrams = useMemo(() => ladder.units.some(u => u.raw === "code" && /^(mermaid|sequence|flow)$/.test(u.language ?? "")), [ladder]);
   const modelState = ladderModel.offline ? null : ladderModel.state;
   const failedUnits = ladderModel.run?.failedUnits;
   const modelLines = useMemo(() => projectLadder(modelState, units, failedUnits), [modelState, units, failedUnits]);
@@ -252,6 +254,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       const active = document.activeElement, waiting = active === root || active === document.body;
       if (!strip.contains(active) && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
       void renderMath(root).catch(() => {});
+      if (root.querySelector(".mermaid-block")) void renderDiagrams(root).catch(() => {});
       setReady(engineView);
     });
     sliced = true;
@@ -337,11 +340,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (wasEditing.current) {
       wasEditing.current = false;
       view.jump(index);
+      if (hasDiagrams) queueMicrotask(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); });
       syncTabLine(view, active);
       if (!target && !mark) { dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
     }
     if (!target) {
       view.switchTo(index);
+      if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
       syncTabLine(view, active);
       dropHiddenPeek(view);
       // Out of fold: the jump lands on the first mark it brought back.
@@ -350,6 +355,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       return;
     }
     const landed = view.reveal(index, target.unit, target.top);
+    if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
     syncTabLine(view, active);
     dropHiddenPeek(view);
     if (!landed) return;
