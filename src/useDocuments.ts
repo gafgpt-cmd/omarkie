@@ -298,7 +298,9 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   async function openToken(token: string) {
     try {
       const added = await add(await host.openToken(token));
-      setRecent(await host.recent());
+      // The note is on screen now: hand it back before the recent-list round trip, or a caller's line jump lands
+      // late and moves the caret while the user is already typing.
+      void host.recent().then(setRecent, notify);
       return added;
     } catch (error) {
       notify(error);

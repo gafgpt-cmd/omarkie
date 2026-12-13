@@ -305,7 +305,10 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     await expect(firstFrame.locator("[data-glass-image-tape]")).toHaveCount(1);
     await firstFrame.locator("[data-glass-lock]").click();
     await expect(firstFrame.locator("[data-glass-handle]")).toHaveCount(0);
-    const locked = (await axiIn(vault, env, "glass", "list", "--note", doc)).magnets.find(magnet => magnet.id === id).fields;
+    // The frame repaints first; the queued journal writes land after. Read the store once they have.
+    await expect.poll(async () => { const fields = await storedFields(); return fields.tape === true && fields.locked === true; },
+      { timeout: 15_000 }).toBe(true);
+    const locked = await storedFields();
     assert.equal(locked.tape, true);
     assert.equal(locked.locked, true);
     await pointerDrag(page, firstFrame.locator("[data-glass-image-body]"), 60, 30);
