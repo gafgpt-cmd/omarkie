@@ -105,7 +105,7 @@ try {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
   }, pdf);
   const pdfStarted = Date.now();
-  await menu(page, "导出 PDF");
+  await menu(page, "导出 PDF…");
   await waitForFile(pdf, (text) => text.startsWith("%PDF-"), 30000);
   console.log(`PDF export completed in ${Date.now() - pdfStarted} ms`);
   assert.ok((await readFile(pdf)).length > 10_000);
@@ -120,7 +120,7 @@ try {
       filePaths: [file],
     });
   }, crlfFile);
-  await menu(page, "打开文件");
+  await menu(page, "打开文件…");
   await expect(
     page.getByRole("button", { name: "CRLF.md", exact: true }),
   ).toBeVisible();
@@ -183,7 +183,7 @@ try {
   ].join("\n");
   await writeFile(pictureFile, pictureSource);
   await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, pictureFile);
-  await menu(page, "打开文件");
+  await menu(page, "打开文件…");
   const pictureEditor = page.locator(".document-editor:not([hidden])");
   for (const alt of ["raw-space image", "picture with spaces.png", "absolute image", "HTML image"]) {
     const image = pictureEditor.getByRole("img", { name: alt, exact: true });
