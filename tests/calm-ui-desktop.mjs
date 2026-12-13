@@ -63,7 +63,7 @@ try {
 
   // Q12: Fold underline is hidden at rest and appears on hover.
   await rail.locator(".fold-toggle").click();
-  await expect(page.locator(".fold-view")).toBeVisible();
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-ready", "true");
   const restDeco = await page.evaluate(() => {
     const w = [...document.querySelectorAll(".fold-document .fold-w:not(.fold-added, .fold-atom)")].find(el => el.getClientRects().length > 0);
     return w && getComputedStyle(w).textDecorationLine;

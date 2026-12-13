@@ -35,7 +35,7 @@ import { FoldPatient } from "./FoldPatient";
 import { FoldRecall } from "./FoldRecall";
 import type { FoldGrowth as GrowthData, FoldMark, FoldMarks } from "./fold-marks";
 import { FoldTopic, saveTopicView, savedTopicView, warmTopic, type TopicView } from "./FoldTopic";
-import { FoldEngine, sameLadder, showing, type FoldUnitView, type WordUnit } from "./morph";
+import { buildInSlices, FoldEngine, sameLadder, showing, type FoldUnitView, type WordUnit } from "./morph";
 import { useFoldSqueeze } from "./FoldSqueeze";
 import { READ_DWELL, usePersonal } from "./personal";
 import { PreFoldStrip } from "./PreFoldStrip";
@@ -221,43 +221,60 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const setPeek = (next: Peek | null) => { peekRef.current = next; setPeekState(next); };
   // The last build's rendered HTML: a rebuild for new pins re-renders only the units they changed.
   const rendered = useRef<ReadonlyMap<string, string>>(undefined);
+  // The engine once its units are built: a long note builds them in slices after the fold shell paints.
+  const [ready, setReady] = useState<FoldEngine | null>(null);
   useLayoutEffect(() => () => {
     const view = engine.current;
-    if (view) latest.current.leave(view.topLine(), !!section.current?.contains(document.activeElement));
+    latest.current.leave(view ? view.topLine() : latest.current.start.line, !!section.current?.contains(document.activeElement));
   }, []);
   useLayoutEffect(() => {
     const root = article.current!, first = strip.parentNode !== root;
     const pane = section.current;
     if (first) root.prepend(strip);
-    const view = new FoldEngine(scroller.current!, root, ladder, id, rendered.current);
-    rendered.current = view.rendered;
-    const glass = new FoldRails(view, root, ladder, () => { setPainted(count => count + 1); squeezeLatest.current?.paintHits(); });
-    glass.setHints(latest.current.hints);
-    glass.setMarks(latest.current.shown);
-    engine.current = view; rails.current = glass; view.riders = tiles ? tileRiders(glass, () => view.units) : glass;
-    setTicks(glass.ticks());
-    view.jump(latest.current.index);
-    const { line, y, focus } = latest.current.start;
-    const unit = view.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
-    setTabLine((unit ?? view.units.find(item => !item.root.classList.contains("fold-off")))?.root);
-    // Opening on the first line opens at the top, the strip above it in view.
-    if (first && unit === view.units.find(showing)) scroller.current!.scrollTop = 0;
-    if (!strip.contains(document.activeElement)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
+    let view: FoldEngine | null = null, glass: FoldRails | null = null, sliced = false;
+    const cancel = buildInSlices(ladder, id, rendered.current, built => {
+      // A rebuild keeps the last build's units on the page until the new ones are whole.
+      while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
+      const engineView = view = new FoldEngine(scroller.current!, root, ladder, id, rendered.current, built);
+      rendered.current = engineView.rendered;
+      const rail = glass = new FoldRails(engineView, root, ladder, () => { setPainted(count => count + 1); squeezeLatest.current?.paintHits(); });
+      rail.setHints(latest.current.hints);
+      rail.setMarks(latest.current.shown);
+      engine.current = engineView; rails.current = rail; engineView.riders = tiles ? tileRiders(rail, () => engineView.units) : rail;
+      setTicks(rail.ticks());
+      engineView.jump(latest.current.index);
+      const { line, y, focus } = latest.current.start;
+      const unit = engineView.scrollToLine(line, y === undefined ? 0 : y - scroller.current!.getBoundingClientRect().top);
+      setTabLine((unit ?? engineView.units.find(item => !item.root.classList.contains("fold-off")))?.root);
+      // Opening on the first line opens at the top, the strip above it in view.
+      if (first && unit === engineView.units.find(showing)) scroller.current!.scrollTop = 0;
+      // Built in slices, the reader may have moved on meanwhile: only the page's own focus moves to the unit.
+      const active = document.activeElement, waiting = active === root || active === document.body;
+      if (!strip.contains(active) && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
+      void renderMath(root).catch(() => {});
+      setReady(engineView);
+    });
+    sliced = true;
+    // Keys reach the page while its units build.
+    if (!view && !strip.contains(document.activeElement)) root.focus({ preventScroll: true });
     // A caret left behind in the hidden editor is still the page selection, and the browser re-walks that whole
     // hidden page for it on every frame.
     const caret = getSelection();
     if (caret?.anchorNode && !pane?.contains(caret.anchorNode)) caret.removeAllRanges();
-    void renderMath(root).catch(() => {});
     return () => {
-      // A rebuild (new pins) reopens at the same line, same height, same focus.
-      const focused = pane?.contains(document.activeElement) ? view.unitOf(document.activeElement) : undefined;
-      const kept = focused && showing(focused) ? focused : view.unitAtLine(view.topLine());
-      latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: view.topLine() };
-      glass.dispose();
-      view.dispose();
+      cancel();
+      const built = view as FoldEngine | null;
+      if (built && glass) {
+        // A rebuild (new pins) reopens at the same line, same height, same focus.
+        const focused = pane?.contains(document.activeElement) ? built.unitOf(document.activeElement) : undefined;
+        const kept = focused && showing(focused) ? focused : built.unitAtLine(built.topLine());
+        latest.current.start = kept ? { line: kept.unit.line, y: kept.root.getBoundingClientRect().top, focus: kept === focused } : { line: built.topLine() };
+        (glass as FoldRails).dispose();
+        built.dispose();
+      }
       engine.current = null; rails.current = null;
       tabLine.current = null;
-      while (root.lastChild && root.lastChild !== strip) root.lastChild.remove();
+      setReady(null);
       setPeek(null); setLens(null); setCut(false); setPicking(null); setDeck(null); setGrip(null); setMenu(null);
     };
   }, [ladder, id, strip, tiles]);
@@ -355,7 +372,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const settleRead = useRef(() => {});
   const recordRead = useEffectEvent((found: readonly string[]) => { if (!topicShown && !estudioShown && !editing) personal.read(found); });
   useEffect(() => {
-    const view = engine.current, frame = scroller.current;
+    const view = ready, frame = scroller.current;
     if (!view || !frame) return;
     const seen = new Set<Element>();
     let timer = 0;
@@ -376,7 +393,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     for (const unit of view.units) observer.observe(unit.root);
     settleRead.current = settle;
     return () => { observer.disconnect(); window.clearTimeout(timer); settleRead.current = () => {}; };
-  }, [ladder, id, sectionKeys]);
+  }, [ready, sectionKeys]);
   useEffect(() => settleRead.current(), [index, topicShown, estudioShown, editing]);
   useEffect(() => short ? undefined : warmTopic(topic, id), [topic, id, short]);
   // Follow-along: the paragraph being heard carries data-speaking, found by its start second.
@@ -1027,7 +1044,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const topicOut = topicShown ? [...rails.current?.marks ?? shown].sort((a, b) => (a.line ?? Infinity) - (b.line ?? Infinity)) : [];
   const markLine = (mark: FoldMark) => <><span className="fold-pop-kind">{markKind(mark)}</span>{(mark.quote || mark.text) && <span className="fold-pop-text">{mark.quote || mark.text}</span>}</>;
   const listenLabel = speaking ? t("停止朗读") : t("Listen to Key");
-  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined} data-tiles={tiles ? "on" : undefined}
+  return <section ref={section} className="fold-view" aria-label={t("Fold view")} data-stop={estudioShown ? "estudio" : STOPS[index]} data-cut={cut || undefined} data-growth={moment ? "" : undefined} data-tiles={tiles ? "on" : undefined} data-ready={ready ? "true" : undefined}
     onBlurCapture={event => {
       if (deck && event.relatedTarget !== deck.chip && !event.currentTarget.querySelector(".fold-deck-pop")?.contains(event.relatedTarget))
         setDeck(null);

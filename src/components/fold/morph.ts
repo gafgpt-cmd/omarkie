@@ -18,6 +18,8 @@ const SETTLE_MS = 500;
 const CATCH_UP_MS = 8;
 // The browser lays out content-visibility:auto units near the viewport, not only on it: words within two screens stay current.
 const RENDER_SCREENS = 2;
+// Opening a long note builds its units a slice at a time: each slice stays well under a 50 ms long task.
+const BUILD_SLICE_MS = 12;
 // Elements that are one token: their text is not the author's running prose, or not text at all.
 const ATOM = "img,video,iframe,code,.mathjax-node";
 const BLOCK = "p,li,h1,h2,h3,h4,h5,h6,blockquote,tr,dt,dd,figure,pre,aside,details";
@@ -85,72 +87,110 @@ function fragment(html: string) {
 }
 
 // `rendered` collects this build's Markdown → HTML; `reuse` is the last build's, so a pin change re-renders only what it changed.
-export function buildUnits(container: HTMLElement, ladder: FoldDocumentLadder, documentId: string, rendered: Map<string, string>, reuse?: ReadonlyMap<string, string>): FoldUnitView[] {
-  const html = (markdown: string) => {
+function renderer(documentId: string, rendered: Map<string, string>, reuse?: ReadonlyMap<string, string>) {
+  return (markdown: string) => {
     let value = rendered.get(markdown);
     if (value === undefined) rendered.set(markdown, value = reuse?.get(markdown) ?? (markdown ? renderMarkdown(markdown, documentId) : ""));
     return value;
   };
-  const units: FoldUnitView[] = [];
-  for (const { unit, stops } of ladder.byUnit) {
-    const texts = STOPS.map(stop => stops[stop] ?? "");
-    const root = document.createElement("div");
-    root.className = "fold-unit"; root.tabIndex = -1;
-    Object.assign(root.dataset, { unit: unit.elementId, line: String(unit.line), kind: unit.kind });
-    const present = texts.reduce((mask, text, index) => text ? mask | 1 << index : mask, 0);
-    if (unit.raw) {
-      const byText = new Map<string, HTMLElement>();
-      const variants = texts.map(text => {
-        let variant = byText.get(text);
-        if (!variant) {
-          variant = document.createElement("div");
-          variant.className = "fold-variant"; variant.replaceChildren(fragment(html(text))); variant.hidden = byText.size > 0;
-          byText.set(text, variant); root.append(variant);
-        }
-        return variant;
-      });
-      units.push({ kind: "raw", unit, root, present, stop: 0, variants });
-    } else {
-      root.replaceChildren(fragment(html(texts[0])));
-      const { keys, nodes } = scan(root, true);
-      const tokens = [...nodes], bits = nodes.map(() => 1), index = new Map<HTMLElement, number>(nodes.map((node, i) => [node, i]));
-      const added = new Map<string, HTMLElement>();
-      for (let stop = 1; stop < STOPS.length; stop++) {
-        if (texts[stop] === texts[0]) { for (let i = 0; i < nodes.length; i++) bits[i] |= 1 << stop; continue; }
-        const target = texts[stop] ? scan(fragment(html(texts[stop])), false) : { keys: [] as string[], atoms: new Map<number, Element>() };
-        const plan = morphPlan(keys, target.keys);
-        plan.kept.forEach((kept, i) => { if (kept) bits[i] |= 1 << stop; });
-        let position = 0;
-        const tails = new Map<number, Element>();
-        for (const { after, token } of plan.added) {
-          const id = `${after}\u0000${token}`;
-          let span = added.get(id);
-          if (!span) {
-            const atom = target.atoms.get(target.keys.indexOf(token, position));
-            span = (atom ? atom.cloneNode(true) : document.createElement("span")) as HTMLElement;
-            if (!atom) span.textContent = token;
-            span.classList.add("fold-w", "fold-added", "fold-off");
-            if (after >= 0) (tails.get(after) ?? nodes[after]).after(" ", span);
-            else if (nodes[0]) nodes[0].before(span, " ");
-            else (root.querySelector(BLOCK) ?? root).append(span);
-            added.set(id, span); index.set(span, tokens.length); tokens.push(span); bits.push(0);
-          }
-          bits[index.get(span)!] |= 1 << stop;
-          if (after >= 0) tails.set(after, span);
-          position = Math.max(position, target.keys.indexOf(token, position) + 1);
-        }
-      }
-      const blocks = [...root.querySelectorAll<HTMLElement>(BLOCK)];
-      const blockBits = blocks.map(block => {
-        let mask = 0;
-        for (const token of block.querySelectorAll<HTMLElement>(".fold-w")) mask |= bits[index.get(token) ?? -1] ?? 0;
-        return mask || ALL;
-      });
-      units.push({ kind: "words", unit, root, present: tokens.length ? present : present || ALL, stop: 0, shown: 0, tokens, bits: Uint8Array.from(bits), blocks, blockBits: Uint8Array.from(blockBits) });
+}
+
+export function buildUnits(container: HTMLElement, ladder: FoldDocumentLadder, documentId: string, rendered: Map<string, string>, reuse?: ReadonlyMap<string, string>): FoldUnitView[] {
+  const html = renderer(documentId, rendered, reuse);
+  return ladder.byUnit.map(entry => {
+    const built = buildUnit(entry, html);
+    container.append(built.root);
+    return built;
+  });
+}
+
+export interface BuiltUnits { units: FoldUnitView[]; rendered: Map<string, string> }
+
+// Runs as its own task, after pending input and paint, without waiting for an idle frame. Returns a cancel.
+function nextTask(run: () => void) {
+  const tasks = (globalThis as { scheduler?: { postTask(run: () => void, options: { signal: AbortSignal }): Promise<void> } }).scheduler;
+  if (!tasks) { const timer = setTimeout(run, 0); return () => clearTimeout(timer); }
+  const abort = new AbortController();
+  tasks.postTask(run, { signal: abort.signal }).catch(() => {});
+  return () => abort.abort();
+}
+
+/** Builds the ladder's units off the page, one slice now and the rest in later tasks, so a long note never holds the
+ * main thread for its whole build. `done` gets every unit in order, unplaced. Returns a cancel. */
+export function buildInSlices(ladder: FoldDocumentLadder, documentId: string, reuse: ReadonlyMap<string, string> | undefined, done: (built: BuiltUnits) => void) {
+  const rendered = new Map<string, string>(), html = renderer(documentId, rendered, reuse), units: FoldUnitView[] = [], total = ladder.byUnit.length;
+  let cancel: (() => void) | null = null;
+  const slice = () => {
+    cancel = null;
+    const start = performance.now();
+    while (units.length < total) {
+      units.push(buildUnit(ladder.byUnit[units.length], html));
+      if (performance.now() - start >= BUILD_SLICE_MS) break;
     }
-    container.append(root);
+    performance.measure("omarkie:fold-build-slice", { start, end: performance.now() });
+    if (units.length < total) cancel = nextTask(slice);
+    else done({ units, rendered });
+  };
+  slice();
+  return () => { cancel?.(); cancel = null; };
+}
+
+function buildUnit({ unit, stops }: FoldDocumentLadder["byUnit"][number], html: (markdown: string) => string): FoldUnitView {
+  const texts = STOPS.map(stop => stops[stop] ?? "");
+  const root = document.createElement("div");
+  root.className = "fold-unit"; root.tabIndex = -1;
+  Object.assign(root.dataset, { unit: unit.elementId, line: String(unit.line), kind: unit.kind });
+  const present = texts.reduce((mask, text, index) => text ? mask | 1 << index : mask, 0);
+  if (unit.raw) {
+    const byText = new Map<string, HTMLElement>();
+    const variants = texts.map(text => {
+      let variant = byText.get(text);
+      if (!variant) {
+        variant = document.createElement("div");
+        variant.className = "fold-variant"; variant.replaceChildren(fragment(html(text))); variant.hidden = byText.size > 0;
+        byText.set(text, variant); root.append(variant);
+      }
+      return variant;
+    });
+    return { kind: "raw", unit, root, present, stop: 0, variants };
+  } else {
+    root.replaceChildren(fragment(html(texts[0])));
+    const { keys, nodes } = scan(root, true);
+    const tokens = [...nodes], bits = nodes.map(() => 1), index = new Map<HTMLElement, number>(nodes.map((node, i) => [node, i]));
+    const added = new Map<string, HTMLElement>();
+    for (let stop = 1; stop < STOPS.length; stop++) {
+      if (texts[stop] === texts[0]) { for (let i = 0; i < nodes.length; i++) bits[i] |= 1 << stop; continue; }
+      const target = texts[stop] ? scan(fragment(html(texts[stop])), false) : { keys: [] as string[], atoms: new Map<number, Element>() };
+      const plan = morphPlan(keys, target.keys);
+      plan.kept.forEach((kept, i) => { if (kept) bits[i] |= 1 << stop; });
+      let position = 0;
+      const tails = new Map<number, Element>();
+      for (const { after, token } of plan.added) {
+        const id = `${after}\u0000${token}`;
+        let span = added.get(id);
+        if (!span) {
+          const atom = target.atoms.get(target.keys.indexOf(token, position));
+          span = (atom ? atom.cloneNode(true) : document.createElement("span")) as HTMLElement;
+          if (!atom) span.textContent = token;
+          span.classList.add("fold-w", "fold-added", "fold-off");
+          if (after >= 0) (tails.get(after) ?? nodes[after]).after(" ", span);
+          else if (nodes[0]) nodes[0].before(span, " ");
+          else (root.querySelector(BLOCK) ?? root).append(span);
+          added.set(id, span); index.set(span, tokens.length); tokens.push(span); bits.push(0);
+        }
+        bits[index.get(span)!] |= 1 << stop;
+        if (after >= 0) tails.set(after, span);
+        position = Math.max(position, target.keys.indexOf(token, position) + 1);
+      }
+    }
+    const blocks = [...root.querySelectorAll<HTMLElement>(BLOCK)];
+    const blockBits = blocks.map(block => {
+      let mask = 0;
+      for (const token of block.querySelectorAll<HTMLElement>(".fold-w")) mask |= bits[index.get(token) ?? -1] ?? 0;
+      return mask || ALL;
+    });
+    return { kind: "words", unit, root, present: tokens.length ? present : present || ALL, stop: 0, shown: 0, tokens, bits: Uint8Array.from(bits), blocks, blockBits: Uint8Array.from(blockBits) };
   }
-  return units;
 }
 
 const shows = (mask: number, stop: number) => (mask >> stop & 1) === 1;
@@ -195,7 +235,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 export class FoldEngine {
   readonly units: FoldUnitView[];
   // Markdown → HTML of this build; the next build of the same note reuses it.
-  readonly rendered = new Map<string, string>();
+  readonly rendered: Map<string, string>;
   readonly wordMorph: boolean;
   stop = 0;
   value = 0;
@@ -237,8 +277,10 @@ export class FoldEngine {
   private cutX = 0;
   private cuts = new Map<FoldUnitView, CutGeometry>();
 
-  constructor(private scroller: HTMLElement, private container: HTMLElement, private ladder: FoldDocumentLadder, private documentId: string, reuse?: ReadonlyMap<string, string>) {
-    this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
+  constructor(private scroller: HTMLElement, private container: HTMLElement, private ladder: FoldDocumentLadder, private documentId: string, reuse?: ReadonlyMap<string, string>, built?: BuiltUnits) {
+    this.rendered = built?.rendered ?? new Map();
+    if (built) { container.append(...built.units.map(unit => unit.root)); this.units = built.units; }
+    else this.units = buildUnits(container, ladder, documentId, this.rendered, reuse);
     this.wordMorph = this.units.length <= WORD_MORPH_LIMIT;
     this.units.forEach((unit, at) => { this.byRoot.set(unit.root, unit); this.unitIndex.set(unit, at); });
     this.observer = new IntersectionObserver(entries => this.steady(() => {

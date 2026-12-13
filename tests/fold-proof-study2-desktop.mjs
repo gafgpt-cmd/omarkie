@@ -8,7 +8,7 @@ import electron from "electron";
 import { expect } from "playwright/test";
 import { ESTUDIO_BLOCKS } from "../shared/fold-format.mjs";
 import { isolatedEnvironment } from "./desktop-window.mjs";
-import { laidOut, rich, settle } from "./fold-desktop.mjs";
+import { foldReady, laidOut, rich, settle } from "./fold-desktop.mjs";
 import { arrowToLine, tabTo, variants } from "./fold-proof.mjs";
 import { ASSESSMENT, DEFINITION, TREATMENT, focusInFold, intoFold, proofSuite, sampled, themed, unit, view, ward, wardLines } from "./fold-proof-study-desktop.mjs";
 import { speechWav } from "./lecture-audio.mjs";
@@ -316,6 +316,7 @@ async function arrastra(context) {
     });
     await page.keyboard.press("Control+Shift+H");
     await expect(view(page)).toBeVisible();
+    await foldReady(page);
     let loose;
     await gate("send-undo", async () => {
       // Undo: a line sent to the loose tray shows there with its evidence, then Tab, Enter on Undo peels it off again.
@@ -385,6 +386,7 @@ async function arrastra(context) {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:glass-ready").length > 0);
   await page.keyboard.press("Control+Shift+H");
   await expect(view(page)).toBeVisible();
+  await foldReady(page);
   await gate("drag-card", async () => {
     await sampled(context, "reduced-motion-card", async () => { await drag(page, ASSESSMENT, unit(page, DEFINITION)); await expect(notice).toBeVisible(); });
     await expect(notice.locator("span").first()).toHaveText(copy.pinned(ASSESSMENT));
@@ -415,7 +417,7 @@ async function arrastra(context) {
   // glass-fold-magic "Arrastra el significado": "drag a fold line or Estudio cell onto the page". The cell, by pointer.
   pointerOnly("estudio-cell-drag");
   await gate("estudio-cell-drag", async () => {
-    if (!(await view(page).count())) { await page.keyboard.press("Control+Shift+H"); await expect(view(page)).toBeVisible(); }
+    if (!(await view(page).count())) { await page.keyboard.press("Control+Shift+H"); await expect(view(page)).toBeVisible(); await foldReady(page); }
     const row = rowOf(first(TREATMENT)), pane = await writeSheet(context, copy.write, [row]);
     const cell = pane.locator("th .fold-estudio-trigger", { hasText: row.label });
     await cell.scrollIntoViewIfNeeded();

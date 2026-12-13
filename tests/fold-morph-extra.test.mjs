@@ -64,7 +64,7 @@ function rectOf(element) {
 dom.window.Element.prototype.getBoundingClientRect = function getBoundingClientRect() { return rectOf(this); };
 dom.window.Element.prototype.getClientRects = function getClientRects() { return hiddenEl(this) ? [] : [rectOf(this)]; };
 
-const { FoldEngine, buildUnits, applyStop, scan } = await import("../src/components/fold/morph.ts");
+const { FoldEngine, buildUnits, buildInSlices, applyStop, scan } = await import("../src/components/fold/morph.ts");
 const STOPS = ["full", "brief", "key", "takeaway", "topic"];
 const stopsOf = list => Object.fromEntries(STOPS.map((stop, at) => [stop, list[Math.min(at, list.length - 1)]]));
 const entry = (line, list, unit = {}) => ({ unit: { elementId: `u${line}`, line, endLine: line, kind: "paragraph", ...unit }, pinned: [], stops: stopsOf(list) });
@@ -532,4 +532,44 @@ test("dispose stops observing and no longer lets a scroll reset the held line", 
   engine.units[0].root.hidden = true;
   settle.run();
   assert.equal(scroller.scrollTop, 50);
+});
+
+test("a long note builds in slices across tasks to the same units, a short one at once, and a cancel stops it", () => {
+  const clock = performance.now, pending = new Map();
+  let now = 0, handles = 0;
+  // Every unit costs 5 ms: a 12 ms slice holds three.
+  performance.now = () => now += 5;
+  globalThis.scheduler = { postTask(run, { signal }) {
+    const handle = ++handles;
+    pending.set(handle, run); signal.addEventListener("abort", () => pending.delete(handle));
+    return new Promise(() => {});
+  } };
+  const nextSlice = () => { const [[handle, run]] = pending; pending.delete(handle); run(); };
+  try {
+    const rendered = new Map(), whole = buildUnits(document.createElement("div"), page(), "doc", rendered);
+    let built = null, slices = 1;
+    buildInSlices(page(), "doc", undefined, done => { built = done; });
+    assert.equal(built, null, "a long note leaves the rest of its build to later tasks");
+    while (!built) { nextSlice(); slices++; }
+    assert.ok(slices > 2);
+    assert.equal(pending.size, 0);
+    assert.deepEqual(built.units.map(unit => unit.root.outerHTML), whole.map(unit => unit.root.outerHTML));
+    assert.deepEqual(built.units.map(unit => unit.present), whole.map(unit => unit.present));
+    assert.deepEqual([...built.rendered], [...rendered]);
+    assert.ok(built.units.every(unit => !unit.root.isConnected), "units are built off the page");
+
+    let short = null;
+    buildInSlices({ byUnit: [entry(1, ["Note"])] }, "doc", undefined, done => { short = done; });
+    assert.equal(short?.units.length, 1, "a note that fits one slice builds at once");
+
+    let cancelled = null;
+    const cancel = buildInSlices(page(), "doc", undefined, done => { cancelled = done; });
+    assert.equal(pending.size, 1);
+    cancel();
+    assert.equal(pending.size, 0);
+    assert.equal(cancelled, null);
+  } finally {
+    performance.now = clock;
+    delete globalThis.scheduler;
+  }
 });
