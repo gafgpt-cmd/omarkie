@@ -189,6 +189,26 @@ async function editing(kind, folderOf) {
   await expect(landmarkEye).toHaveAttribute("aria-pressed", "true");
   pass("layer rows", "Alt+digit toggles and solos a row; Exam blanks and Landmarks rows switch their overlays");
 
+  // Presets: one click sets Fold, study sheets and Glass together; each changes the page.
+  const preset = name => rail.locator(`[data-preset="${name}"]`);
+  await preset("clean").click();
+  await expect(preset("clean")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-glass-tray]")).toHaveCount(0);
+  await expect(page.locator(".fold-document")).toHaveCount(0);
+  await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
+  await shot("preset-clean");
+  await preset("study").click();
+  await expect(page.locator(".toolbar .toolbar-fold")).toBeVisible();
+  await expect(preset("clean")).toHaveAttribute("aria-pressed", "false");
+  await shot("preset-study");
+  await preset("annotate").click();
+  await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
+  await expect(page.locator("[data-glass-tray]")).toBeVisible();
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
+  await shot("preset-annotate");
+  pass("presets", "Clean reader hides Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
+
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (target, ring) => {
     const at = await target.boundingBox();
