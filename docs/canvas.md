@@ -8,6 +8,26 @@
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.
 
+## Note board = Board layer
+
+Each note has one paired board. It is a layer, on top of the Layers stack.
+
+| Where | Does |
+|---|---|
+| Layers panel, **Board** row | eye: board cards float beside the text they came from; slider: their opacity; **Spread**: the whole board |
+| Ctrl+wheel out on the page (Board eye on) | Spread |
+| **Display → Note board** | the note's board |
+| Explode **Open free board** | lays the pages out on the same board |
+| Selection popup **Send to board** | quote card, linked back |
+| Glass: select a sticky, sticker, AI card or image → **Send to board** | element card, linked back |
+
+- Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
+- First sent card adds the note itself as a card; sent cards stack to its right.
+- Link: `x-omarkie-link` on the card (note, line, layer, element id). Obsidian ignores it.
+- Card click (page or board **Jump to source**): goes to its place in the note; Glass elements get selected.
+- Delete on the board: board only. Delete in the note: card stays, marked **Gone from note**.
+- Board toolbar: show/hide cards per source layer (Note text, Ink, Notes, Media, Cards, Comments). Page cards also hide with their Glass layer.
+- Old paths kept: **Canvas board…** picker, **Clip to board**, **Heading to board**, rail **Canvas board**.
 ## Round-trip rules
 
 | Kept as is | How |

@@ -112,6 +112,20 @@ await runMenuAudit(async () => {
   await command("autosave", "toolbar"); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
   await expect.poll(() => readFile(autosaveFile, "utf8")).toBe("Audit text paused resumed\n");
   pass("More > Autosave Existing Files", "Off pauses disk saves and survives reload; manual Save works; On resumes saving");
+  for (const expected of ["false", "true"]) {
+    await command("autosave");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
+    await expect(autosave).toHaveAttribute("aria-checked", expected); await page.keyboard.press("Escape");
+  }
+  pass("autosave: menu", "Menu command toggles Autosave off and back on");
+  await rich().getByText("Audit text paused resumed", { exact: true }).click({ force: true });
+  await command("tts-paragraph");
+  await expect(page.getByText(t("未配置朗读：请设置 OMARKIE_TTS。")).first()).toBeVisible();
+  await command("tts-cursor");
+  await expect(page.getByText(t("未配置朗读：请设置 OMARKIE_TTS。")).first()).toBeVisible();
+  await command("tts-stop");
+  pass("tts: menu", "Read aloud without a configured voice says so; Stop is safe");
   await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
   await page.locator(".more-menu:not(.menu-bar-panel)").getByRole("menuitem", { name: /^About Omarkie/ }).click({ force: true });
   await expect(page.getByRole("dialog")).toContainText(manifest.version);
@@ -530,6 +544,13 @@ await runMenuAudit(async () => {
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');
+  }
+  for (const route of ['menu', 'native']) {
+    await command('note-board', route);
+    const board = page.locator('.canvas-backdrop');
+    await expect(board).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(board).toBeHidden();
+    pass(`note-board: ${route}`, "This note's board opens; Escape closes it");
   }
   const foldView = page.getByRole('region', { name: t('Fold view'), exact: true });
   for (const route of ['menu', 'native', 'toolbar', 'shortcut']) {

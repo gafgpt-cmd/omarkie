@@ -285,5 +285,9 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .rail-fold-level select { font: inherit; font-size: 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 4px; padding: 1px 3px; }
 .rail-fold-hint { flex-basis: 100%; color: var(--muted); font-size: 11px; }
 .glass-layer-chips { flex-wrap: wrap; overflow-x: visible; }
+.glass-layer-spread { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }
+.glass-layer-spread:hover, .glass-layer-spread:focus-visible { color: var(--accent); }
+.glass-layer-row .glass-layer-spread { grid-area: 1 / 5; }
+.board-layer-row { margin-bottom: 4px; border-style: dashed; }
 
 .fold-toggle, .explode-toggle { display: flex; align-items: center; gap: 6px; }

@@ -652,7 +652,13 @@ const handlers = {
     throw new Error("Sync action must be status, configure, token, clear-token or now.");
   },
   // A broad folder lists only its pinned notes; its boards are never searched for.
-  canvas: async (_, request) => store.pinned && request?.action === "list" ? { files: [], truncated: false } : (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
+  canvas: async (_, request) => {
+    if (store.pinned && request?.action === "list") return { files: [], truncated: false };
+    // A pinned folder or one whose stores live in app data keeps note boards there too.
+    const root = store.folder && await realpath(store.folder).catch(() => null), home = root && await settleHome(root);
+    const away = !!store.pinned || !!home && home !== path.join(root, ".omarkie");
+    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, { home, away, loose: !!store.pinned });
+  },
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
