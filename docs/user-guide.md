@@ -37,7 +37,61 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 
 ---
 
-## 3. Learning Mode (Left Rail)
+## 3. Layers
+
+Left rail = a stack of layers over the note.
+Bottom layer = **Original note** (L0): the text itself, always on, locked.
+Every other layer only draws over it. Your Markdown never changes.
+Launch = **Clean reader**: every layer off.
+
+### Presets (top of the rail)
+
+| Preset | What it turns on |
+| --- | --- |
+| **Clean reader** | Nothing. Plain note. |
+| **Study** | Fold at **Key** + every study sheet. Same as the old Learning mode view. |
+| **Annotate** | Glass: tray, ink, notes and cards over the note. |
+| **Custom** | Shows by itself when you change any row by hand. |
+
+One click sets Fold, study sheets and Glass together.
+Each note keeps its own layer state.
+
+### Rows
+
+| Row | Shows | Key |
+| --- | --- | --- |
+| **Board** | Cards on the board linked to this note | `Alt+0` |
+| **Glass layers** (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`) | What you drew or added on Glass | `Alt+1`, `Alt+2`… top down |
+| **Exam blanks** | Hides the key facts; folds bubbles, cards and labels to a cue | next `Alt` digit |
+| **Landmarks** | Pins that mark where you are in a long note | next `Alt` digit |
+| **Learning: study sheets** | Every study sheet at once; open the row to see each sheet | Study preset |
+| **Fold** | A shorter note at the chosen level | `Ctrl+Shift+H` |
+| **Original note** | **Live Preview** eye; **Clean converted text** eye fixes PDF/OCR leftovers | `Ctrl+/` (Live Preview) |
+
+Every row:
+- Eye = on / off.
+- Small number = how many items the layer holds.
+- **Alt-click** the eye = show only this layer. Alt-click again = all back.
+- `Alt+digit` = eye on / off. `Alt+Shift+digit` = show only this layer.
+- `Alt` keys work while Glass is open. Hover the eye to see its key.
+
+### Fold as a layer
+
+- Fold row: pick the level (Full, Key, …). The rail shows where the fold is written and if the source changed.
+- While Fold is on: **Marks** and **Hits** sit in the Fold row.
+  - **Marks** (`M`): keep only marked passages.
+  - **Hits** (`/`): keep only search hits.
+- Editing and the Glass toolbar work on the full page. **Show full page** gets back to it.
+
+### Live Preview
+
+- Eye on the **Original note** row.
+- Off = Markdown source. On = rendered page.
+- Remembered per note.
+
+---
+
+## 4. Learning Mode (Left Rail)
 
 Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
 
@@ -77,7 +131,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 
 ---
 
-## 4. Glass Toolbar (Bottom Pencil Case)
+## 5. Glass Toolbar (Bottom Pencil Case)
 
 How to open:
 1. Enter **Learning mode** (`Ctrl+Shift+Y`).
@@ -99,13 +153,13 @@ How to open:
 | **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
 | **Ask** | `Alt+?` or **Ask** | Drop a comment bubble at the pointer and ask a connected local agent. |
 | **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
-| **Card** | **Card** button | Create a margin **Glass card** (see §5). |
+| **Card** | **Card** button | Create a margin **Glass card** (see §6). |
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |
 | **Undo / Redo / Trash** | Tray right side | Undo/redo Glass edits or restore deleted Glass marks from Trash. |
 
 ---
 
-## 5. Cards & Spaced Repetition
+## 6. Cards & Spaced Repetition
 
 Omarkie has two complementary card tools:
 
@@ -138,7 +192,7 @@ Open from bottom-left **Study plan** icon:
 
 ---
 
-## 6. Fold View & Explode View
+## 7. Fold View & Explode View
 
 ### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
 - Switches between **Full (100%)**, **Key (80%)**, **Takeaway (45%)**, and **Topic (10%)**.
@@ -159,7 +213,7 @@ Open from bottom-left **Study plan** icon:
 
 ---
 
-## 7. Tutor & Local Agent
+## 8. Tutor & Local Agent
 
 - Open **Tutor** from the top-right header (in Learning mode) or press `A` on selected text.
 - Connects locally over `omarkie-axi` (no cloud API required; your vault stays local).
@@ -168,7 +222,7 @@ Open from bottom-left **Study plan** icon:
 
 ---
 
-## 8. High-Yield Keyboard Shortcuts
+## 9. High-Yield Keyboard Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
