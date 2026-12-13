@@ -110,6 +110,8 @@ omarkie-axi exam off --note review.md
 - `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
+- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.
+- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
 - `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.
 - `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.
@@ -119,8 +121,9 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs
+node --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs
 node tests/glass-study-desktop.mjs
+node tests/glass-exam-blanks-desktop.mjs
 node tests/leech-rescue-desktop.mjs
 node tests/anki-desktop.mjs
 node tests/generate-b3-desktop.mjs
@@ -130,5 +133,6 @@ npm run test:review
 Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,
 reviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,
 checks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.
+Exam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.
 
 Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.
