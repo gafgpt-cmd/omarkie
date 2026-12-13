@@ -105,7 +105,8 @@ try {
   await page.getByRole("button", { name: "Live Preview", exact: true }).click();
   await page.getByRole("button", { name: "Learning mode", exact: true }).click();
   await expect(button).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tutor", exact: true })).toHaveCount(0);
+  // A loose note's folder is adopted, so its Learning session offers the Tutor too.
+  await expect(page.getByRole("button", { name: "Tutor", exact: true })).toHaveCount(1);
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(page.locator("html")).toHaveAttribute("data-study-selection", "ready");
   await paragraph.selectText();

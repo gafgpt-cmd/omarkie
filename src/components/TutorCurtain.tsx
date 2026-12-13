@@ -8,6 +8,7 @@ import { t } from "../i18n";
 import type { Preferences } from "../preferences";
 import type { TutorSource } from "../types";
 import { PayloadNotice, payloadConnection, renderPayload, renderPayloadInline, validPayloadSource } from "./payload-controls";
+import { useRightPanel } from "./right-panel";
 import { renderTutorAnswer } from "./tutor-citations";
 import type { LiveTutor } from "./tutor-live";
 import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
@@ -32,6 +33,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   makeCard(reply?: TutorReply): void; openSource(source: TutorSource): Promise<boolean>;
 }) {
   const panel = useRef<HTMLElement>(null), input = useRef<HTMLInputElement>(null), active = useRef(false), pending = useRef(false);
+  const side = useRightPanel("tutor");
   const [question, setQuestion] = useState(draft?.text ?? ""), [payloadBusy, setBusy] = useState(false);
   const [mode, setMode] = useState<TutorVerb>(draft?.verb ?? "answer"), [context, setContext] = useState(draft);
   const [previousDraft, setPreviousDraft] = useState(draft);
@@ -92,10 +94,12 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
     if (!pinned.has(reply.id) && await save(reply) && active.current) setPinned(ids => new Set(ids).add(reply.id));
   }
   const prompt = mode === "answer" ? "Ask one question about this text" : mode === "check" ? "Your correction" : mode === "explain" ? "Your explanation" : mode === "grade" ? "Your answer" : "Instructions (optional)";
-  return <aside className="payload-panel tutor-panel" ref={panel} tabIndex={-1} aria-label={t("Tutor")}
+  return <aside className="payload-panel tutor-panel" ref={panel} tabIndex={-1} aria-label={t("Tutor")} {...side.attributes}
     onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); close(); } }}>
+    {side.edge}
     <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small></h2>
-      <button type="button" className="icon-button" aria-label={t("Close Tutor")} onClick={close}><X size={16} /></button></header>
+      <div className="right-panel-actions">{side.toggle}
+        <button type="button" className="icon-button" aria-label={t("Close Tutor")} title={t("Close Tutor")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       {live && <div className="study-actions tutor-routes" role="group" aria-label={t("Tutor route")}>
         <button type="button" aria-pressed={localRoute} onClick={() => { setRoute("local"); setError(""); }}>{t("Local agent")}</button>

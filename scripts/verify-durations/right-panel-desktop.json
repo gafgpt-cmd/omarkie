@@ -1,0 +1,4 @@
+{
+  "command": "node tests/right-panel-desktop.mjs",
+  "seconds": 10
+}

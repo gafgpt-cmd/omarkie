@@ -1,0 +1,19 @@
+/* Right panels sit in the page grid, so the page reflows around them; the edge resizes, the toggle folds to a strip. */
+[data-right-panel] { position: relative; box-sizing: border-box; }
+.right-panel-edge {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-start: -3px;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.right-panel-edge:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+.right-panel-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-inline-start: auto; }
+[data-right-panel][data-collapsed] { width: 40px !important; min-width: 40px; overflow: hidden; }
+[data-right-panel][data-collapsed] > :not(header) { display: none !important; }
+[data-right-panel][data-collapsed] > header { flex-direction: column; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 0; }
+[data-right-panel][data-collapsed] > header h2 { writing-mode: vertical-rl; white-space: nowrap; }
+[data-right-panel][data-collapsed] .right-panel-actions { flex-direction: column; order: -1; margin: 0; }
+@media print { .right-panel-edge, .right-panel-actions { display: none; } }

@@ -1370,6 +1370,7 @@ export default function App() {
                 if (match.line != null) jumpTo(record.id, match.line);
                 return true;
               }}
+              closeCards={closeFlashcards}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
                 id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}

@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Expand, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
+import { BookOpen, Expand, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -45,6 +45,7 @@ import type { SrsCard } from "../glass/srs-model";
 import { squash } from "../../shared/fold-project.mjs";
 import { foldDragType, foldWikiLink, type FoldOut, type FoldPayload, type FoldSent, type FoldTarget } from "./fold/drag";
 import { cardAnchor, newCardId } from "../glass/card-model";
+import { useRightPanel } from "./right-panel";
 import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
@@ -96,9 +97,9 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
 }
 
-export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
+export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
   id: string; content: string; editor(): EditorHandle | undefined; note?: string; vault: string | null; saved: boolean; ready: boolean; rendered: boolean;
-  sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode;
+  sheetsRoot: HTMLElement | null; canWrite: boolean; openFiles(): void; openCard(target?: ReadingTarget, answer?: FlashcardPanel["answer"], highlights?: FlashcardPanel["highlights"]): void; openSearchHit(match: StudySearchMatch): Promise<boolean>; cards: ReactNode; closeCards?(): void;
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
@@ -119,6 +120,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [chipsExpanded, setChipsExpanded] = useState(false);
   const [dailyReading, setDailyReading] = useState<ReadingContext>();
   const [dragging, setDragging] = useState<string>();
+  const side = useRightPanel("study");
+  // Closed until something new lands in the tray: a drag, a pick, or another loose scrap.
+  const [sideClosedAt, setSideClosedAt] = useState<string>();
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
   const [tutorDraft, setTutorDraft] = useState<TutorDraft>();
   const tutorOpen = tutor?.open ?? false;
@@ -713,6 +717,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (line == null || !rendered) looseInk.push(item);
     else { const notes = ink.get(line); if (notes) notes.push(item); else ink.set(line, [item]); atLine(line); }
   }
+  const sideState = `${loose.length + looseInk.length}:${picking?.id ?? ""}:${dragging ?? ""}`;
   // The evidence block the line was cut from, as the page reads it now.
   function foldAnchor(payload: FoldPayload): ReadingTarget | null {
     const context = editor()?.readingContext();
@@ -1031,14 +1036,19 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}
     {tutorView}
-    {saved && !peek && !tutor?.open && (loose.length > 0 || looseInk.length > 0 || picking || dragging || cards) && <div className="layers-right study-right" data-drop-only={!!dragging && !loose.length && !looseInk.length && !cards || undefined}>
-      {(loose.length > 0 || looseInk.length > 0 || picking || dragging) && <aside className="study-tray" aria-label={t("Loose scraps")} data-dragging={!!dragging || undefined} data-fold-drop="tray">
-        <h2>{t("Loose scraps")} <small>{loose.length + looseInk.length}</small></h2>
-        {picking && <button type="button" disabled={busy} onClick={() => move(picking, null)}>{t("Move to tray")}</button>}
-        {loose.map(scrap => scrap.image ? imageCard(scrap) : scrapCard(scrap))}
-        {looseInk.map(inkCard)}
-      </aside>}
-      {cards}
+    {saved && !peek && !tutor?.open && (loose.length > 0 || looseInk.length > 0 || picking || dragging || cards) && (cards || sideClosedAt !== sideState) && <div className="layers-right study-right" data-drop-only={!!dragging && !loose.length && !looseInk.length && !cards || undefined} {...side.attributes}>
+      {side.edge}
+      <header className="right-panel-head"><div className="right-panel-actions">{side.toggle}
+        <button type="button" className="icon-button" aria-label={t("Close panel")} title={t("Close panel")} onClick={() => { setSideClosedAt(sideState); closeCards?.(); }}><X size={16} aria-hidden="true" /></button></div></header>
+      <div className="right-panel-body">
+        {(loose.length > 0 || looseInk.length > 0 || picking || dragging) && <aside className="study-tray" aria-label={t("Loose scraps")} data-dragging={!!dragging || undefined} data-fold-drop="tray">
+          <h2>{t("Loose scraps")} <small>{loose.length + looseInk.length}</small></h2>
+          {picking && <button type="button" disabled={busy} onClick={() => move(picking, null)}>{t("Move to tray")}</button>}
+          {loose.map(scrap => scrap.image ? imageCard(scrap) : scrapCard(scrap))}
+          {looseInk.map(inkCard)}
+        </aside>}
+        {cards}
+      </div>
     </div>}
     {remote && <Dialog title={t("Download dropped image?")} close={() => setRemote(undefined)}>
       <p className="dialog-note">{t("Download one image from {{origin}}. No note text is sent.", { origin: remote.url.origin })}</p>
