@@ -82,6 +82,9 @@ test("a corrupted, unlisted, duplicated or missing package fails the bundle", as
   const noDeb = await assets(t, { ...build, "SHA256SUMS-linux-x64.txt": ["Omarkie-0.3.0+r4.gabc1234-linux-x64.AppImage"] });
   await assert.rejects(bundleRelease(noDeb, { version: "0.3.0" }), /Debian package/);
 
+  const anyArch = await assets(t, { ...build, "SHA256SUMS-arch.txt": ["omarkie-0.3.0.r4.gabc1234-1-any.pkg.tar.zst"] });
+  await assert.rejects(bundleRelease(anyArch, { version: "0.3.0" }), /Arch package/);
+
   const none = await assets(t, {});
   await assert.rejects(bundleRelease(none, { version: "0.3.0" }), /No per-platform/);
 });

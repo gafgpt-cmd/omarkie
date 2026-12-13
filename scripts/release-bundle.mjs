@@ -32,7 +32,7 @@ export async function bundleRelease(directory, { version, tag } = {}) {
   // A tagged release must carry the plain version; a build past the tag carries r<N>.g<hash>.
   const past = separator => tag === undefined ? `(?:\\${separator}r\\d+\\.g[0-9a-f]+)?` : "";
   const deb = new RegExp(`^Omarkie-${escape(version)}${past("+")}-linux-x64\\.deb$`);
-  const arch = new RegExp(`^omarkie-${escape(version)}${past(".")}-\\d+-(?:any|x86_64)\\.pkg\\.tar\\.zst$`);
+  const arch = new RegExp(`^omarkie-${escape(version)}${past(".")}-\\d+-x86_64\\.pkg\\.tar\\.zst$`);
   if (![...sums.keys()].some(name => deb.test(name))) throw new Error(`Missing the Debian package the installer fetches for ${version}`);
   if (![...sums.keys()].some(name => arch.test(name))) throw new Error(`Missing the Arch package the installer fetches for ${version}`);
   const manifest = [...sums].sort(([a], [b]) => a.localeCompare(b, "en")).map(([name, hash]) => `${hash}  ${name}`).join("\n") + "\n";
