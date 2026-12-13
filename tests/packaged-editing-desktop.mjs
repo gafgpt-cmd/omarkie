@@ -1,5 +1,7 @@
 // Packaged-app editing smoke: what a user does on the installed app, on the Electron it really runs on.
 // OMARKIE_EXECUTABLE = installed launcher or Electron binary (default: repository Electron); OMARKIE_APP = app path for a bare Electron.
+// OMARKIE_SHOTS = optional folder for one screenshot per profile and stage.
+// Profiles: "folder" opens a folder; "loose" opens one note on its own; "home" opens a note sitting directly in Home.
 import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -11,16 +13,14 @@ import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 // Packaged runs skip the Electron download, so the repository binary loads only when it is the target.
 const executablePath = process.env.OMARKIE_EXECUTABLE || (await import("electron")).default;
 const app = process.env.OMARKIE_APP || (process.env.OMARKIE_EXECUTABLE ? undefined : ".");
-const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-packaged-editing-")), vault = path.join(home, "vault"), file = path.join(vault, "note.md");
-await mkdir(vault);
-const source = "# Editing\n\nBeta blockers reduce heart rate.\n\nSecond paragraph keeps the highlight.\n";
-await writeFile(file, source);
-await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "n", folder: vault, documents: [{ id: "n", path: file, name: "note.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" }] }));
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0" });
-delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const args = [...(app ? [app] : []), ...headlessArguments, "--enable-features=CDPScreenshotNewSurface", ...(process.env.OMARKIE_NO_SANDBOX === "1" ? ["--no-sandbox"] : [])];
-let application, page;
-const pass = (name, detail) => console.log(`ok ${name}: ${detail}`);
+const shots = process.env.OMARKIE_SHOTS;
+if (shots) await mkdir(shots, { recursive: true });
+const source = "# Editing\n\nBeta blockers reduce heart rate.\n\nSecond paragraph keeps the highlight.\n";
+const sha = text => createHash("sha256").update(text).digest("hex");
+let application, page, env, profile;
+const pass = (name, detail) => console.log(`ok ${profile} ${name}: ${detail}`);
+const shot = name => shots ? page.screenshot({ path: path.join(shots, `${profile}-${name}.png`) }) : undefined;
 const rich = () => page.locator(".rich-document:visible").first();
 const learning = () => page.getByTestId("learning-mode-toggle");
 const paragraph = index => rich().locator("p").nth(index);
@@ -30,22 +30,51 @@ async function launch() {
   page.setDefaultTimeout(15000);
   await rich().waitFor({ timeout: 60000 });
 }
+const wide = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
 async function more(label) {
   await page.locator(".quick-actions").getByRole("button", { name: "More actions", exact: true }).click();
   await page.locator(".more-menu").getByRole("menuitem", { name: new RegExp(`^${label}`) }).first().click();
 }
+// Every file under a folder with its bytes: a loose note's folder must gain nothing.
+async function tree(folder) {
+  const out = {};
+  for (const entry of await readdir(folder, { recursive: true, withFileTypes: true }))
+    if (entry.isFile()) out[path.relative(folder, path.join(entry.parentPath, entry.name))] = sha(await readFile(path.join(entry.parentPath, entry.name)));
+  return out;
+}
+async function setUp(kind, folderOf) {
+  profile = kind;
+  const home = await mkdtemp(path.join(os.tmpdir(), `omarkie-packaged-${kind}-`));
+  const folder = folderOf(home), file = path.join(folder, "note.md");
+  await mkdir(folder, { recursive: true });
+  await writeFile(file, source);
+  await writeFile(path.join(folder, "sibling.md"), "# Sibling\n");
+  await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "n", folder: kind === "folder" ? folder : null,
+    documents: [{ id: "n", path: file, name: "note.md", content: source, savedContent: source, diskHash: sha(source), lineEnding: "\n" }] }));
+  env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0", ...(kind === "home" ? { HOME: folder } : {}) });
+  delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+  return { folder, file };
+}
 
-try {
+async function editing(kind, folderOf) {
+  const { folder, file } = await setUp(kind, folderOf);
+  const before = await tree(folder);
   // Tiling window managers map the window small, then grow it: the sidebar must show once it fits.
   await launch();
   assert.ok(await page.evaluate(() => innerWidth <= 760), "the window starts narrow, like a tiling compositor's first map");
-  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
+  await wide();
   await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
   await expect(page.locator("aside.sidebar")).toBeVisible();
   pass("sidebar", "visible after the window grows past the drawer width");
 
-  // Every bottom-bar button reacts.
+  // A launch opens a clean reader: Learning mode off, no Learning rail, the page writable.
   await expect(learning()).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".study-rail")).toHaveCount(0);
+  await expect(rich()).toHaveAttribute("contenteditable", "true");
+  await shot("launch");
+  pass("launch", "clean reader: Learning mode off, page writable");
+
+  // Every bottom-bar button reacts.
   await page.locator(".quick-actions").getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
   await expect(page.locator(".app-shell")).toHaveClass(/sidebar-hidden/);
   await page.locator(".quick-actions").getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
@@ -61,9 +90,12 @@ try {
   }
   pass("bottom bar", "sidebar toggles, every panel button opens and closes");
 
-  // Learning mode on, as a returning user has it: an edit command must act, not do nothing.
+  // Learning mode on: the note gets its layers however it was opened, and an edit command acts.
   await learning().click();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".study-rail .study-sheet-heading")).toBeVisible();
+  await expect(page.getByText(/open a folder/i)).toHaveCount(0);
+  pass("layers", "Learning rail shows the study sheets; no folder prompt anywhere");
   await paragraph(0).getByText("heart", { exact: false }).dblclick();
   await more("Bold");
   await expect(learning()).toHaveAttribute("aria-pressed", "false");
@@ -97,19 +129,81 @@ try {
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.pending)).toBe(0);
   await application.close();
 
-  // Glass survives a restart, even when the rebuildable index is torn.
+  // Glass survives a restart, even when the rebuildable index is torn; Learning mode comes back as it was left.
   const cache = path.join(env.XDG_CACHE_HOME, "omarkie");
   const [vaultCache] = await readdir(cache);
   const index = path.join(cache, vaultCache, "index.db");
   await truncate(index, Math.floor((await stat(index)).size / 2));
   await writeFile(`${index}-wal`, "torn write-ahead log");
   await launch();
-  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
+  await wide();
   await expect(learning()).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-glass-toggle]:visible").first()).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".glass-ink path")).toHaveCount(1, { timeout: 30000 });
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.index?.scanComplete), { timeout: 30000 }).toBe(true);
-  pass("restart", "Learning mode, Glass and the highlight persist; a torn index rebuilds");
+  pass("restart", "Glass and the highlight persist; a torn index rebuilds");
+
+  // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
+  const lostAltKeyup = async (target, ring) => {
+    const at = await target.boundingBox();
+    await page.mouse.move(at.x + 20, at.y + at.height / 2);
+    await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", code: "AltLeft", altKey: true, bubbles: true })));
+    await expect(page.locator(ring)).toHaveCount(1);
+    await page.mouse.move(at.x + 60, at.y + at.height / 2);
+    await expect(page.locator(ring)).toHaveCount(0);
+  };
+  await lostAltKeyup(paragraph(1), ".glass-lens");
+  await page.locator(".rail-read-controls button:visible").filter({ hasText: /^Fold/ }).first().click();
+  const unit = page.locator(".fold-document .fold-unit:visible").filter({ hasText: "keeps" }).first();
+  await lostAltKeyup(unit, ".fold-lens-ring");
+  pass("lenses", "no Glass or Fold circle follows the pointer once Alt is no longer held");
+
+  // Fold is a layer: while it is on, the rail says where editing and the Glass toolbar went, and one click brings them back.
+  const foldNote = page.locator(".rail-fold-note:visible");
+  await expect(foldNote).toContainText("Glass toolbar");
+  await shot("fold");
+  await foldNote.getByRole("button", { name: "Show full page" }).click();
+  await expect(page.locator(".fold-document")).toHaveCount(0);
+  await expect(page.locator("[data-glass-tray]")).toBeVisible();
+  pass("fold layer", "Fold on names the paused toolbars; Show full page brings the Glass toolbar back");
+
+  // The right panel: Study cards open beside the page.
+  await page.locator(".study-rail").getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(page.locator(".layers-right .layers-cards h2")).toHaveText("Study cards");
+  await shot("right-panel");
+  pass("right panel", "Study cards open in the right panel");
+  await application.close();
+
+  if (kind === "loose") {
+    const after = await tree(folder);
+    assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort(), "a loose note's folder gains no files");
+    for (const name of Object.keys(before)) if (name !== "note.md") assert.equal(after[name], before[name], `${name} is untouched`);
+    pass("folder untouched", "Glass, sheets and cards live in app data; the note's folder gains no file");
+  }
+}
+
+// A note directly in Home: its siblings are never scanned and Home gains no file.
+async function inHome() {
+  const { folder } = await setUp("home", home => path.join(home, "home"));
+  const before = await tree(folder);
+  await launch();
+  await wide();
+  assert.equal((await page.evaluate(() => window.desktop.adoptFolder("n"))).value, null, "Home is never adopted for one note");
+  assert.equal((await page.evaluate(() => window.desktop.scan())).value?.folder ?? null, null);
+  await learning().click();
+  await expect(page.locator(".study-rail")).toContainText("own folder");
+  await shot("learning");
+  await application.close();
+  // Chromium keeps its own dot-folders in Home (.pki); the note's neighbours and an .omarkie store are what matter.
+  const visible = files => Object.fromEntries(Object.entries(files).filter(([name]) => !name.startsWith(".") || name.startsWith(".omarkie")));
+  assert.deepEqual(visible(await tree(folder)), visible(before), "Home gains no file");
+  pass("not scanned", "a note in Home keeps Home unscanned and untouched, and says how to get layers");
+}
+
+try {
+  await editing("folder", home => path.join(home, "vault"));
+  await editing("loose", home => path.join(home, "loose"));
+  await inHome();
 } finally {
   await application?.close().catch(() => {});
 }
