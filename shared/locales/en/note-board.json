@@ -22,5 +22,6 @@
   "Show cards from the {{layer}} layer": "Show cards from the {{layer}} layer",
   "Spread board": "Spread board",
   "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)",
-  "Note board": "Note board"
+  "Note board": "Note board",
+  "Alt-click: show only this layer.": "Alt-click: show only this layer."
 }

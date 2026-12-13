@@ -22,5 +22,6 @@
   "Show cards from the {{layer}} layer": "显示{{layer}}图层的卡片",
   "Spread board": "展开画板",
   "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "展开：打开此笔记的完整画板，笔记位于中央（Ctrl+滚轮缩小）",
-  "Note board": "笔记画板"
+  "Note board": "笔记画板",
+  "Alt-click: show only this layer.": "Alt+点击：只显示此图层。"
 }

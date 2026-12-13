@@ -22,5 +22,6 @@
   "Show cards from the {{layer}} layer": "Arată cardurile din stratul {{layer}}",
   "Spread board": "Desfă tabla",
   "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Desfă: deschide toată tabla acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
-  "Note board": "Tabla notei"
+  "Note board": "Tabla notei",
+  "Alt-click: show only this layer.": "Alt+clic: arată doar acest strat."
 }
