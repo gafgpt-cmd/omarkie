@@ -1,7 +1,7 @@
 // Packaged-app editing smoke: what a user does on the installed app, on the Electron it really runs on.
 // OMARKIE_EXECUTABLE = installed launcher or Electron binary (default: repository Electron); OMARKIE_APP = app path for a bare Electron.
 // OMARKIE_SHOTS = optional folder for one screenshot per profile and stage.
-// Profiles: "folder" opens a folder; "loose" opens one note on its own; "home" opens a note sitting directly in Home.
+// Profiles: "folder" opens a folder; "loose" opens one note on its own; "home" and "downloads" open a note sitting directly in Home or Downloads.
 import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -42,6 +42,7 @@ async function tree(folder) {
     if (entry.isFile()) out[path.relative(folder, path.join(entry.parentPath, entry.name))] = sha(await readFile(path.join(entry.parentPath, entry.name)));
   return out;
 }
+const broad = kind => kind === "home" || kind === "downloads";
 async function setUp(kind, folderOf) {
   profile = kind;
   const home = await mkdtemp(path.join(os.tmpdir(), `omarkie-packaged-${kind}-`));
@@ -49,10 +50,10 @@ async function setUp(kind, folderOf) {
   await mkdir(folder, { recursive: true });
   await writeFile(file, source);
   await writeFile(path.join(folder, "sibling.md"), "# Sibling\n");
-  if (kind === "home") { await mkdir(path.join(folder, "sub")); await writeFile(path.join(folder, "sub", "deep.md"), "# Deep\n"); }
+  if (broad(kind)) { await mkdir(path.join(folder, "sub")); await writeFile(path.join(folder, "sub", "deep.md"), "# Deep\n"); }
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "n", folder: kind === "folder" ? folder : null,
     documents: [{ id: "n", path: file, name: "note.md", content: source, savedContent: source, diskHash: sha(source), lineEnding: "\n" }] }));
-  env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0", ...(kind === "home" ? { HOME: folder } : {}) });
+  env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0", ...(kind === "home" ? { HOME: folder } : kind === "downloads" ? { HOME: path.dirname(folder) } : {}) });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   return { folder, file };
 }
@@ -67,10 +68,10 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
   await expect(page.locator("aside.sidebar")).toBeVisible();
   pass("sidebar", "visible after the window grows past the drawer width");
-  if (kind === "home") {
-    // Home is never scanned: it lists only the note opened on its own, and its layers live in app data.
+  if (broad(kind)) {
+    // Home and Downloads are never scanned: it lists only the note opened on its own, and its layers live in app data.
     await expect.poll(() => page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))).toEqual(["note.md"]);
-    pass("home pinned", "Home lists only the note; siblings and subfolders are never scanned");
+    pass(`${kind} pinned`, "the folder lists only the note; siblings and subfolders are never scanned");
   }
 
   // A launch opens a clean reader: Learning mode off, no Learning rail, the page writable.
@@ -148,7 +149,7 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".glass-ink path")).toHaveCount(1, { timeout: 30000 });
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.index?.scanComplete), { timeout: 30000 }).toBe(true);
   pass("restart", "Glass and the highlight persist; a torn index rebuilds");
-  if (kind === "home") assert.deepEqual((await page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))), ["note.md"], "Home stays pinned to the note after a restart");
+  if (broad(kind)) assert.deepEqual((await page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))), ["note.md"], "Home and Downloads stay pinned to the note after a restart");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (target, ring) => {
@@ -195,6 +196,7 @@ try {
   await editing("folder", home => path.join(home, "vault"));
   await editing("loose", home => path.join(home, "loose"));
   await editing("home", home => path.join(home, "home"));
+  await editing("downloads", home => path.join(home, "home", "Downloads"));
 } finally {
   await application?.close().catch(() => {});
 }

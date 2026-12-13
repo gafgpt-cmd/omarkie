@@ -985,7 +985,9 @@ const handlers = {
     if (!folder || (store.pinned ? store.pinned.has(file) : store.folder && path.relative(store.folder, file).split(path.sep)[0] !== "..")) return null;
     // Home, Downloads, Desktop, temp, the file system root and crowded folders are never scanned for one note:
     // the folder lists only the notes opened on their own, and their layers live in app data.
-    const named = ["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } });
+    // Without an XDG user-dirs entry, Electron reports Home for Downloads: also name the default folders.
+    const named = [...["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } }),
+      ...["Downloads", "Desktop"].map(name => path.join(os.homedir(), name))];
     const broad = await Promise.all([...named, os.tmpdir(), "/tmp", path.parse(folder).root].filter(Boolean)
       .map(place => realpath(place).catch(() => place)));
     const pin = broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit;
