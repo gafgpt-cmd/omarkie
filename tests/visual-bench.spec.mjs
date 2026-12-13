@@ -548,6 +548,9 @@ test("study", async ({}, info) => {
   const { page, t, capture, close } = await launchBench(info, "study");
   try {
     await learning(page, t);
+    // The page counts canal.md's visible sections as read after a real-time dwell; open the cockpit once that landed.
+    await expect.poll(() => page.evaluate(() => Object.keys(localStorage)
+      .some(key => key.startsWith("omarkie-fold-read:") && key.endsWith('canal.md"]') && JSON.parse(localStorage.getItem(key)).length > 0))).toBe(true);
     await page.getByRole("button", exact(t("Study cockpit"))).click();
     await expect(page.getByRole("dialog", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
