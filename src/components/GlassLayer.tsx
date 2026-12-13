@@ -1143,7 +1143,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   const patchCard = useCallback((id: string, patch: Partial<GlassCard>, persist = true) => {
     setCards(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
-    if (!persist) return;
+    if (!persist) return Promise.resolve(undefined);
     const fields: Record<string, unknown> = {};
     if (patch.folded !== undefined) fields.folded = patch.folded;
     if (patch.answer !== undefined) fields.answer = patch.answer;
@@ -1151,7 +1151,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (patch.title !== undefined) fields.title = patch.title;
     if (patch.proposed !== undefined) fields.proposed = patch.proposed;
     if (patch.marked !== undefined) fields.marked = patch.marked;
-    if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
+    return Object.keys(fields).length ? send({ action: "set", magnet: id, fields }) : Promise.resolve(undefined);
   }, [send]);
 
   useEffect(() => {

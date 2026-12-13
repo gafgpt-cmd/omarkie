@@ -42,7 +42,7 @@ function brokenText(state: StaticState) {
 // The wrapper stays mounted across fold/unfold, so keyboard focus survives; the body's state only exists while open.
 function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, onMerge, onMark, onAccept }: {
   card: GlassCard; place: Place; note: string; live?: LiveTutor;
-  onToggle(): void; onCached(answer: string, answerAt: string): void; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void;
+  onToggle(): void; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void;
 }) {
   // Inputs stay in the session, not the journal; folding the card must not wipe what was typed.
   const [calcValues, setCalcValues] = useState<CalcValues>({});
@@ -90,7 +90,7 @@ export default memo(GlassCardView, (previous, next) =>
   && previous.place.x === next.place.x && previous.place.y === next.place.y && previous.place.width === next.place.width);
 
 function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAccept, calcValues, onCalcChange }: {
-  card: GlassCard; note: string; live?: LiveTutor; onCached(answer: string, answerAt: string): void; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
+  card: GlassCard; note: string; live?: LiveTutor; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
   onAccept(): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
 }) {
   const [staticState, setStaticState] = useState<StaticState>({ status: "ok" });
@@ -155,8 +155,10 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
     const reply = await live.send({ anchor: { block: block?.block ?? "", quote: (block?.block ?? "").slice(0, 240),
       line: block?.line ?? 0, headings: block?.headings ?? [] }, verb: "answer", context: undefined }, card.question, "bubble");
     if (!mounted.current) return;
-    if (reply) onCached(reply.body, new Date().toISOString());
-    else setError(t("No agent replied. The cached answer stays."));
+    if (reply) {
+      await onCached(reply.body, new Date().toISOString());
+      if (!mounted.current) return;
+    } else setError(t("No agent replied. The cached answer stays."));
     setAsking(false);
   }
 
