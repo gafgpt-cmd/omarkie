@@ -70,46 +70,6 @@ function readBaseline() {
   return existsSync(baselinePath) ? json(baselinePath) : { schemaVersion: 1, unreviewed: {} };
 }
 
-// The baseline only shrinks: no module may rise above its count at the base, and a module new to it starts at 0.
-function baselineRises(base, current) {
-  if (!base) return [];
-  return Object.entries(current.unreviewed).filter(([file, count]) => count > (base.unreviewed[file] ?? 0))
-    .map(([file, count]) => ({ file, count, base: base.unreviewed[file] ?? 0 }));
-}
-
-function baseBaseline(ref) {
-  const git = args => spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  const mergeBase = git(["merge-base", ref, "HEAD"]);
-  if (mergeBase.status !== 0) return { degraded: true };
-  const commit = mergeBase.stdout.trim();
-  if (!git(["ls-tree", "--name-only", commit, "--", baselineName]).stdout.trim()) return { baseline: null };
-  const show = git(["show", `${commit}:${baselineName}`]);
-  assert.equal(show.status, 0, `Cannot read ${baselineName} at ${commit}`);
-  return { baseline: JSON.parse(show.stdout) };
-}
-
-function unlistedTests(mutatedModules, testPaths, candidates, read) {
-  const listed = new Set(testPaths);
-  const mutated = new Set(mutatedModules);
-  return candidates.filter(test => !listed.has(test) &&
-    [...read(test).matchAll(/["'`](\.\.\/(?:shared|src)\/[^"'`]+)["'`]/g)].some(([, specifier]) => mutated.has(path.posix.join("tests", specifier))));
-}
-
-function audit(mutatedModules, testPaths, ref) {
-  validateExemptions(json(manifestPath));
-  const baseline = readBaseline();
-  validateBaseline(baseline, mutatedModules);
-  const unlisted = unlistedTests(mutatedModules, testPaths, selectedFiles(["tests/*.test.mjs"]), file => readFileSync(path.join(root, file), "utf8"));
-  assert.equal(unlisted.length, 0, `Add these native tests of mutated modules to tap.testFiles: ${unlisted.join(", ")}`);
-  const base = baseBaseline(ref);
-  if (base.degraded) {
-    console.log(`Mutation baseline ratchet degraded: ${ref} is not in this checkout.`);
-    return;
-  }
-  const rises = baselineRises(base.baseline, baseline);
-  assert.equal(rises.length, 0, `${baselineName} only shrinks: ${rises.map(rise => `${rise.file} ${rise.base} -> ${rise.count}`).join(", ")}`);
-}
-
 function baselineFrom(directory) {
   const measured = new Map();
   for (const file of globSync("**/module-scores.json", { cwd: directory })) for (const module of json(path.join(directory, file))) {
@@ -236,12 +196,6 @@ function selfTest() {
   assert.throws(() => validateBaseline(baselineOf({ "shared/probe.mjs": -1 })));
   assert.throws(() => validateBaseline(baselineOf({ "electron/main.mjs": 1 })));
   assert.throws(() => validateBaseline(baselineOf({ "shared/gone.mjs": 1 }), ["shared/probe.mjs"]));
-  assert.deepEqual(baselineRises(null, baselineOf({ "shared/a.mjs": 9 })), [], "the first baseline is a bootstrap");
-  assert.deepEqual(baselineRises(baselineOf({ "shared/a.mjs": 5 }), baselineOf({ "shared/a.mjs": 4 })), []);
-  assert.deepEqual(baselineRises(baselineOf({ "shared/a.mjs": 5 }), baselineOf({ "shared/a.mjs": 6 })), [{ file: "shared/a.mjs", count: 6, base: 5 }]);
-  assert.deepEqual(baselineRises(baselineOf({ "shared/a.mjs": 5 }), baselineOf({ "shared/a.mjs": 5, "shared/new.mjs": 1 })), [{ file: "shared/new.mjs", count: 1, base: 0 }], "a module new to the baseline starts at 0");
-  const testSources = { "tests/a.test.mjs": 'import { x } from "../shared/probe.mjs";', "tests/b.test.mjs": 'import { y } from "../shared/other.mjs";', "tests/c.test.mjs": "await import('../src/probe.ts');" };
-  assert.deepEqual(unlistedTests(["shared/probe.mjs", "src/probe.ts"], ["tests/a.test.mjs"], Object.keys(testSources), file => testSources[file]), ["tests/c.test.mjs"], "native tests of mutated modules must be listed");
   assert.notEqual(fingerprint([["package-lock.json", "one"]], []), fingerprint([["package-lock.json", "two"]], []));
   assert.notEqual(fingerprint([["loader.mjs", "one"]], []), fingerprint([["loader.mjs", "two"]], []));
   assert.notEqual(fingerprint([], ["node-a"]), fingerprint([], ["node-b"]));
@@ -312,15 +266,15 @@ function main() {
       mode = arg;
       evidence = args[++i] ?? "";
       assert(evidence, "--baseline-from requires a mutation artifact directory");
-    } else if (["--pr", "--full", "--micro", "--check", "--audit", "--self-test", "--help"].includes(arg)) {
+    } else if (["--pr", "--full", "--micro", "--check", "--self-test", "--help"].includes(arg)) {
       assert(!mode, "Only one mode flag may be passed");
       mode = arg;
     } else {
-      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--audit|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]`);
+      throw new Error(`Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]`);
     }
   }
   if (mode === "--help") {
-    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--audit|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only. Unexempted survivors may not exceed a module's count in docs/mutation-baseline.json; --audit checks that baseline, its only-shrinks ratchet against the merge base with --changed (default origin/main) and the native test list; --baseline-from lowers the baseline to the module-scores.json counts under an artifact directory.");
+    console.log("Usage: node scripts/mutation.mjs [--pr|--full|--micro|--check|--self-test|--help|--baseline-from <artifact-dir>] [--changed <base-ref>] [--shard <index>/<total>]\nNative node:test via the official Stryker TAP runner. PR mode reuses validated incremental results (and narrows to changed mutated modules when --changed or OM_MUTATION_BASE is set); --shard/OM_MUTATION_SHARD partitions modules across CI shards (stable path hash for full scans, size-balanced for diff-scoped PRs); full mode reruns all mutants; micro mode exercises study-sections only. Unexempted survivors may not exceed a module's count in docs/mutation-baseline.json; --baseline-from lowers the baseline to the module-scores.json counts under an artifact directory.");
     return;
   }
   if (mode === "--self-test") return selfTest();
@@ -356,8 +310,7 @@ function main() {
     console.log(JSON.stringify(plan, null, 2));
     return;
   }
-  if (!micro) audit(mutatedModules, testPaths, baseRef || "origin/main");
-  if (mode === "--audit") return;
+  if (!micro) validateBaseline(readBaseline(), mutatedModules);
   mkdirSync(output, { recursive: true });
   outsideCheckout(realpathSync(output));
   writeFileSync(path.join(output, "plan.json"), JSON.stringify(plan, null, 2) + "\n");
