@@ -28,6 +28,9 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   await expect(rich.getByRole("heading", { name: "Protocol" })).toBeVisible();
   await expect(rich.locator("p").first().locator("br")).toHaveCount(0);
+  // The soft break draws as one space: the two wrapped words never glue.
+  await expect(rich.locator("p").first()).toHaveText("Step 1 is wrapped at a fixed column by its author.");
+  assert.ok(await rich.locator("p").first().locator(".md-softbreak").evaluate(node => node.getBoundingClientRect().width > 0), "soft break has no width");
   const box = locator => locator.evaluate(node => { const r = node.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; });
   const pageBox = () => box(page.locator(".document-editor:not([hidden])"));
 
