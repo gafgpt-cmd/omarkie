@@ -259,3 +259,21 @@ test("NFD document paths in the reading store migrate cleanly against NFC vault 
   assert.equal(due.due[0].note.normalize("NFC"), nfc);
   assert.equal((await service.request({ action: "srs-note", note: nfc })).cards.length, 1);
 });
+
+test("an NFD path that realpaths to its stored NFC name resolves to that name, other realpath changes stay refused", async t => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-deck-queue-"))), folder = path.join(root, "vault");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const nfc = "Café.md", nfd = nfc.normalize("NFD");
+  await mkdir(path.join(folder, "Linked"), { recursive: true });
+  await writeFile(path.join(folder, nfc), "# Café\n");
+  await writeFile(path.join(folder, nfd), "# Café\n");
+  await writeFile(path.join(folder, "Linked", "Note.md"), "# Note\n");
+  // APFS: lstat finds the NFD path, realpath reports the stored NFC name. Anything else is a real redirect.
+  const faults = { realpath: async file => file.endsWith(nfd) ? path.join(folder, nfc) : file.includes("Linked") ? path.join(folder, "Elsewhere", "Note.md") : file };
+  const service = await new GlassService({ root: folder, appData: path.join(root, "app"), device: "fixture", faults }).open({ passive: true });
+  t.after(() => service.close());
+
+  assert.deepEqual(await service.validateNote(nfd), { note: nfc, file: path.join(folder, nfc) });
+  assert.equal((await service.identify(nfd)).path, nfc);
+  await assert.rejects(service.validateNote("Linked/Note.md"), /Markdown symlinks are not allowed/);
+});
