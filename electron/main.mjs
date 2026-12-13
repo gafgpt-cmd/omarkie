@@ -348,7 +348,15 @@ function scheduleGlassRetry(folder) {
   }, 1_000);
   glassRetry.unref?.();
 }
+// Closes still in flight: a quit must wait for them, or the process exits with a native watcher
+// unsubscribe pending and @parcel/watcher aborts it (napi_fatal_error, core dump).
+const glassClosing = new Set();
 async function closeGlassRuntime() {
+  const closing = closeGlassRuntimeNow();
+  glassClosing.add(closing);
+  try { await closing; } finally { glassClosing.delete(closing); }
+}
+async function closeGlassRuntimeNow() {
   if (glassRetry) { clearTimeout(glassRetry); glassRetry = null; }
   glassRetries = 0;
   const current = glassRuntime, fold = foldRuntime;
@@ -1183,12 +1191,13 @@ app
     });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     let quitAfterGlass = false;
+    // A second quit (window-all-closed, app:close) while that close runs must wait too: the runtime already reads empty then.
     app.on("before-quit", event => {
-      if (!glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
+      if (!quitAfterGlass && !glassClosing.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
       if (quitAfterGlass) return;
       quitAfterGlass = true;
-      void closeGlassRuntime().catch(() => {}).then(() => { quitAfterGlass = false; app.quit(); });
+      void closeGlassRuntime().catch(() => {}).then(() => Promise.allSettled(glassClosing)).then(() => { quitAfterGlass = false; app.quit(); });
     });
     protocol.handle("omarkie", async request => {
       try {

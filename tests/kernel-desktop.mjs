@@ -146,7 +146,7 @@ try {
   await mode(true);
   assert.deepEqual(errors, []);
   passed.push("no renderer errors");
-  const qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-kernel-qa";
+  const qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-kernel-qa");
   await mkdir(qa, { recursive: true });
   await page.screenshot({ path: path.join(qa, "kernel-desktop.png") });
   await writeFile(

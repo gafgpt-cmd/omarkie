@@ -19,7 +19,7 @@ const state = path.join(directory, "state"); await mkdir(path.join(state, "omarc
 await writeFile(path.join(state, "omarchy", "current", "theme", "colors.toml"), 'background = "#1a1b26"\nforeground = "#a9b1d6"\naccent = "#7aa2f7"\n');
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, XDG_STATE_HOME: state, OMARKIE_LANGUAGE: "zh" }); delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
-const page = await application.firstWindow(), errors = [], passed = [], qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-features-qa";
+const page = await application.firstWindow(), errors = [], passed = [], qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-features-qa");
 page.on("pageerror", error => errors.push(error.message));
 await fullSize(application, page);
 const rich = page.locator(".document-editor:not([hidden]) .rich-document"), source = page.locator(".document-editor:not([hidden]) .source-surface .cm-content");

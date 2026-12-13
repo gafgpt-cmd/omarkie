@@ -101,7 +101,8 @@ jobs:
       - name: Verify this shard
         run: |
           # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
-          flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --json test-results/verify/verify-shard-${{ matrix.shard }}.json'
+          # The gate first: local verify runs (scripts/verify-lock.mjs) then queue behind this shard instead of starving it.
+          flock -w 1800 /tmp/omarkie-electron.lock.gate flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --json test-results/verify/verify-shard-${{ matrix.shard }}.json'
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
       - uses: actions/upload-artifact@v4

@@ -4,7 +4,7 @@ commands:
   # Electron fetches its binary on first use; fetch it here (as CI does) or parallel verify shards race (spawn ETXTBSY).
   prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
   test: >-
-    flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main'
+    xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main'
   lint: npm run lint
 review:
   path_instructions:

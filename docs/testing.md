@@ -19,6 +19,10 @@
   - per shard: own `TMPDIR` (`$TMPDIR/omvXXXXXX`: Electron profiles, singleton lock, scratch; kept short for the Unix socket path limit), own Xvfb display + X cookie when `OMARKIE_TEST_DISPLAY` is set, own log under `$TMPDIR/omarkie-verify-*/shard-K/verify.log`.
   - console lines carry `[K/N]`; one merged PASS/FAIL, each failure tagged `[shard K/N]`.
   - a passing shard's scratch is removed; a failing shard's stays for inspection.
+  - host lock (`scripts/verify-lock.mjs`, `/tmp/omarkie-electron.lock`, override `OMARKIE_ELECTRON_LOCK`): every worktree and gate on the machine shares it.
+    - each shard takes one of N host slots: half the cores, capped by total memory (1.5 GiB per slot): 4 on 8 cores, 6 on 12. Override `OMARKIE_VERIFY_SLOTS=N`.
+    - build steps hold it shared; the solo lane and serial runs hold it alone. Waiting prints one line; no lock in 30 min fails as step `lock`.
+    - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`. Never wrap a local run in `flock` on it: the run would wait on itself.
   - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
 - Run `npm run verify -- --changed origin/main` for the targeted set (the local no-mistakes `test` command):
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).

@@ -12,6 +12,11 @@ import { glassStateFile, readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
+// A quit that races the Glass close exits with the native watcher's unsubscribe pending: SIGABRT, not exit 0.
+const exitStatus = () => {
+  const child = application.process();
+  return new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));
+};
 await runMenuAudit(async () => {
   await auditEdits(blockEdits);
   for (const kind of ["html", "pdf", "docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs"]) {
@@ -578,10 +583,11 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "native", "shortcut"]) {
     await application.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 2 }); });
-    const closed = application.waitForEvent("close");
+    const closed = application.waitForEvent("close"), exited = exitStatus();
     await command("close-window", route);
     await closed;
-    pass(`Close Window: ${route}`, "Application window actually closes");
+    assert.deepEqual(await exited, { code: 0, signal: null });
+    pass(`Close Window: ${route}`, "Application window actually closes and the app exits cleanly");
     await launch();
     if (chosenPandoc) {
       assert.equal(await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc), chosenPandoc);
@@ -590,11 +596,12 @@ await runMenuAudit(async () => {
   }
   for (const item of inventory.find(item => item.role === "windowmenu")?.submenu || []) checks.push({ item: `Native Window > ${item.label}`, expected: "Native window role changes window state", observed: "Native desktop window state is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
   checks.push({ item: "Native Quit shortcut", expected: "Ctrl+Q quits through the native accelerator", observed: "Native accelerator dispatch is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
-  const closed = application.waitForEvent("close");
+  const closed = application.waitForEvent("close"), exited = exitStatus();
   await application.evaluate(({ Menu, BrowserWindow }, label) => {
     const item = Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === label);
     item.click(item, BrowserWindow.getAllWindows()[0]);
   }, t("退出 Omarkie"));
   await closed; quitted();
-  pass("Native Quit menu", "Application actually exits");
+  assert.deepEqual(await exited, { code: 0, signal: null });
+  pass("Native Quit menu", "Application actually exits cleanly");
 });

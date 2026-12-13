@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -52,7 +52,9 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
   const tmp = path.join(root, "tmp");
   mkdirSync(tmp);
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
-  for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
+  symlinkSync(path.join(scripts, "..", "node_modules"), path.join(root, "node_modules"), "junction");
   const commands = ["a", "b"].map(name => `"${process.execPath}" ${name}.mjs`);
   writeFileSync(path.join(root, "a.mjs"), step("a", "b"));
   writeFileSync(path.join(root, "b.mjs"), step("b", "a"));
@@ -79,7 +81,7 @@ function verifyParallel(t, { args = ["--parallel", "2"], env = {}, fail, killDis
     writeFileSync(path.join(root, "scripts", "verify-durations", `${index}.json`), JSON.stringify({ command, seconds: overrun ? 0.001 : 10 }), "utf8");
   const run = spawnSync(process.execPath, [path.join(root, "scripts", "verify.mjs"), "--json", path.join(root, "result.json"), ...args], {
     cwd: root, encoding: "utf8",
-    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", TMPDIR: tmp, TEMP: tmp, TMP: tmp, ...env },
+    env: { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_VERIFY_PARALLEL: "", OMARKIE_TEST_DISPLAY: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), TMPDIR: tmp, TEMP: tmp, TMP: tmp, ...env },
   });
   const started = name => existsSync(path.join(root, `${name}.start`)) ? JSON.parse(readFileSync(path.join(root, `${name}.start`), "utf8")) : undefined;
   const result = existsSync(path.join(root, "result.json")) ? JSON.parse(readFileSync(path.join(root, "result.json"), "utf8")) : undefined;
