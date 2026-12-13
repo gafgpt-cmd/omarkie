@@ -125,6 +125,14 @@ try {
     await close();
     await page.locator("[data-glass-undo]").click();
   }
+  // Undo writes the bytes first; the renderer then reloads the note and rebuilds every block. Selecting in
+  // between grabs a node about to be replaced, so wait until the page itself shows the original note.
+  async function pageRestored() {
+    await expect(rich.locator(".md-footnote-definition")).toHaveCount(0, { timeout: 20_000 });
+    await expect(rich.locator("p[data-cid]", { hasText: first })).toHaveCount(1, { timeout: 20_000 });
+    await expect(rich.locator('img[alt="Badge"][src$="badge.png"]')).toHaveCount(1, { timeout: 20_000 });
+    await expect(rich.locator(".md-fence .fence-body")).toContainText("A[Start] --> B[End]", { timeout: 20_000 });
+  }
   async function chooseVaultPicture() {
     await select(rich.locator('img[alt="Badge"]'));
     await chip("find");
@@ -171,6 +179,7 @@ try {
   await undo();
   await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "undo restores the exact bytes");
+  await pageRestored();
 
   // 2b. Shared Undo warns once after an external edit, then restores only on an explicit second press.
   await chooseVaultPicture();
@@ -186,6 +195,7 @@ try {
   await undo();
   await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true, "the second Undo forces the original bytes back");
+  await pageRestored();
   await close();
 
   // 3. Voice complaint fills the box; offline search stays behind the explicit click.
@@ -224,6 +234,7 @@ try {
     await assert.rejects(readFile(localPicture), { code: "ENOENT" });
     assert.deepEqual(await readFile(file), original, "GT-07: Undo restores the original Markdown bytes");
     assert.deepEqual(await readFile(path.join(vault, "median-nerve.png")), better, "a pre-existing picture stays in the vault");
+    await pageRestored();
   }
   await close();
 
@@ -244,6 +255,7 @@ try {
   await undo();
   await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
+  await pageRestored();
   await close();
 
   // 5. Diagram: Redraw renders the Mermaid candidate under securityLevel strict, then replaces.
@@ -259,6 +271,7 @@ try {
   await undo();
   await expect.poll(async () => (await readFile(file)).equals(original)).toBe(true);
   assert.equal((await readFile(file)).equals(original), true);
+  await pageRestored();
   await close();
 
   // 6. Background proposals wait as cards and dismiss without touching the note.
@@ -308,6 +321,7 @@ try {
   await expect(panel.locator("[data-swap-history]")).toBeVisible({ timeout: 20_000 });
   await undo();
   await expect.poll(async () => (await readFile(file, "utf8")).includes(proposedCue)).toBe(false, { timeout: 20_000 });
+  await pageRestored();
   await close();
 
   // 7. Narrow width and dark theme keep the rail inside the screen.
