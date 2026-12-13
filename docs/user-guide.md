@@ -12,6 +12,8 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Write / edit live | Click anywhere in page | — |
 | Toggle raw Markdown source | Bottom-left `</>` icon | `Ctrl+/` (`Cmd+/`) |
 | Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
+| Pick a layer preset | Left rail top: **Clean reader** / **Study** / **Annotate** | — |
+| Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Glass open) |
 | Open Glass annotation toolbar | Left rail **Glass** or **Open Glass toolbar** | `G` (outside text) |
 | Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
 | Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
@@ -231,6 +233,8 @@ Open from bottom-left **Study plan** icon:
 | `Ctrl+Shift+Y` | Toggle Learning mode |
 | `G` (outside text) | Toggle Glass overlay & bottom toolbar |
 | `Ctrl+Shift+H` | Toggle Fold view |
+| `Alt+0`…`Alt+9` (Glass open) | Layer eye on / off: Board `0`, then the stack top down |
+| `Alt+Shift+0`…`Alt+Shift+9` (Glass open) | Show only that layer; again = all back |
 | `X` (outside text) | Toggle Explode view |
 | `Alt+Enter` | Open Selection actions menu |
 | `N` / `P` / `H` / `E` (in Glass) | Sticky / Pen / Highlighter / Eraser |
