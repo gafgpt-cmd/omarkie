@@ -201,7 +201,7 @@ export function Toolbar(props: Props) {
               >
                 <span className="menu-check" />
                 <span>{t("关于 Omarkie")}</span>
-                <kbd>{version}</kbd>
+                <kbd>{import.meta.env.VITE_OMARKIE_VISUAL_VERSION || version}</kbd>
               </button>
             </div>
           )}

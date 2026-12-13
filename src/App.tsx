@@ -1459,7 +1459,7 @@ export default function App() {
             <h2>Omarkie</h2>
             <p>{t("让文字，回到文字。")}</p>
             <p className="about-details">
-              {appVersion} ({document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content || "dev"}) · {t("本地 Markdown 写作空间")}
+              {import.meta.env.VITE_OMARKIE_VISUAL_VERSION || appVersion} ({document.querySelector<HTMLMetaElement>('meta[name="omarkie-build"]')?.content || "dev"}) · {t("本地 Markdown 写作空间")}
               <br />
               {t("MIT 开源 · 独立实现")}
             </p>
