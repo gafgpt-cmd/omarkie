@@ -31,7 +31,7 @@ export async function refreshDiagrams() {
 export async function renderDiagrams(container: HTMLElement) {
   const targets = [
     ...container.querySelectorAll<HTMLElement>(".mermaid-block"),
-  ].filter((element) => !element.dataset.ready && !element.closest("[hidden], .fold-off"));
+  ].filter((element) => !element.dataset.ready);
   if (!targets.length) return;
   loader ??= import("mermaid");
   const { default: mermaid } = await loader;
