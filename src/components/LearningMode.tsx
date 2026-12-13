@@ -919,6 +919,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     aria-label={`${t("Fold view")}: ${foldLabel}`} title={t("Local fold · model lines when you choose")}>{shownStop === null ? foldLabel : `${t("Fold")} · ${foldLabel}`}</button>;
   const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}
     title={`${t("Glass overlay")} (G)`}><PenTool size={14} aria-hidden="true" />{t("Glass")}</button>;
+  // Fold is a layer over the page: while it is on, the editing and Glass toolbars wait on the full page, and say so.
+  const foldNote = fold.open && <p className="rail-fold-note" role="status">{t("Fold layer on: editing and the Glass toolbar work on the full page.")}
+    <button type="button" onClick={fold.toggle}>{t("Show full page")}</button></p>;
   const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
   const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
     onClick={() => exploded === undefined ? openExplode() : closeExplode()}
@@ -975,6 +978,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
         <div className="rail-read-controls">{foldButton}{glassButton}{explodeButton}{saved && peekButton}</div>
+        {foldNote}
         <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
         <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <>
@@ -999,6 +1003,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
+      {foldNote}
       <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
       {error && !tutorOpen && <p role="alert">{error}</p>}

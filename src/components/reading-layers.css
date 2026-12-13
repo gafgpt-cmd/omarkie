@@ -92,6 +92,8 @@
 .rail-read-controls { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .rail-read-controls > button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font: inherit; background: var(--paper); color: var(--ink); }
 .rail-read-controls > button[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+.rail-fold-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--muted); font-size: 12px; }
+.rail-fold-note button { border: 1px solid var(--border); border-radius: 6px; padding: 3px 7px; font: inherit; background: var(--paper); color: var(--ink); }
 .rail-source-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; font-size: 12px; color: var(--muted); }
 .rail-source-row > button { padding: 3px 7px; border: 1px solid var(--border); border-radius: 5px; font: inherit; }
 .rail-source-row > button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
