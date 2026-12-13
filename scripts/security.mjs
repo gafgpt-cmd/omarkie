@@ -180,7 +180,7 @@ function scanScope(config, base = process.env.OMARKIE_SECURITY_CHANGED, rules = 
 }
 
 function wholeScan(changed, deleted, config, rules) {
-  const inputs = new Set(["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore",
+  const inputs = new Set(["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore", ".github/workflows/ci.yml",
     ...Object.keys(config.reviewedSources), ...config.triage.flatMap(entry => [entry.file, ...(entry.dependencies ?? [])]),
     ...(rules ? config.rulesets.map(ruleset => path.relative(root, path.resolve(rules, `${ruleset.slice(2)}.yml`)).split(path.sep).join("/")) : [])]);
   return deleted.length > 0 || changed.some(file => inputs.has(file));
@@ -277,7 +277,7 @@ function selfTest(manifest) {
   assert.ok(Array.isArray(scope.untracked) && (Array.isArray(scope.changed) || !Object.hasOwn(scope, "changed")) && !Object.hasOwn(scanScope(manifest, ""), "changed"));
   const reviewed = { rulesets: requiredRulesets, reviewedSources: { "src/sanitizer.ts": "safe" }, triage: [{ file: "src/example.ts", dependencies: ["src/sanitizer.ts"] }] };
   assert.equal(wholeScan(["src/a.ts", "tests/b.mjs"], [], reviewed), false);
-  for (const input of ["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore"]) assert.equal(wholeScan(["src/a.ts", input], [], reviewed), true, input);
+  for (const input of ["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore", ".github/workflows/ci.yml"]) assert.equal(wholeScan(["src/a.ts", input], [], reviewed), true, input);
   assert.equal(wholeScan(["local-security-rules/secrets.yml"], [], reviewed), false);
   assert.equal(wholeScan(["local-security-rules/secrets.yml"], [], reviewed, path.join(root, "local-security-rules")), true);
   assert.equal(wholeScan(["src/sanitizer.ts"], [], reviewed), true);
