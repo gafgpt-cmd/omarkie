@@ -11,6 +11,7 @@ import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
 import type { EditorHandle, EditorRange } from "./editor/MarkdownEditor";
+import { selectionActions } from "./editor/selectionCommands";
 import { ConceptCards } from "./components/ConceptCards";
 import { fontFacesReady } from "./fontFaces.ts";
 import { loadHighlighting, extractHeadings, renderMarkdown, setMarkdownOptions } from "./editor/markdown";
@@ -813,6 +814,14 @@ export default function App() {
     learningOffFocus.current = undefined;
     if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
   }, [learningEnabled, editor]);
+  // An edit command that turned Learning mode off runs once the editor is writable again.
+  const learningEdit = useRef<Command | null>(null);
+  useEffect(() => {
+    const pending = learningEdit.current;
+    if (!pending || learningEnabled) return;
+    learningEdit.current = null;
+    commands.current(pending);
+  }, [learningEnabled]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
@@ -868,12 +877,21 @@ export default function App() {
       setFocus(false);
     }
   }
+  // Tiling window managers map the window small, then grow it: show the sidebar once it fits, unless the user chose.
+  const sidebarChosen = useRef(false);
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const grown = () => { if (narrow.matches || sidebarChosen.current) return; sidebarChosen.current = true; setSidebar(true); };
+    narrow.addEventListener("change", grown);
+    return () => narrow.removeEventListener("change", grown);
+  }, []);
   function openSidebar() {
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   function toggleSidebar() {
+    sidebarChosen.current = true;
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
@@ -939,6 +957,13 @@ export default function App() {
     if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.canUndo) void feed.undo(); return; }
     const context = commandsByAction.get(action)?.context;
     if (readOnly && ((context && context !== "document") || ["delete-word", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
+    // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.
+    if (learningEnabled && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
+      learningEdit.current = { action };
+      toggleReading();
+      session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
+      return;
+    }
     if (context && !active) return;
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
     if (action === "notice") { if (message) session.setMessage(message); }
