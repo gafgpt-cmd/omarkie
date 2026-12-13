@@ -537,6 +537,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const move = (event: PointerEvent) => {
       const box = element.getBoundingClientRect();
       pointer = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom ? { x: event.clientX, y: event.clientY } : null;
+      // The menu bar or the compositor can swallow Alt's keyup: the pointer says whether Alt is still held.
+      if (alt && !event.altKey) { alt = false; update(); }
       if (stroke?.id === event.pointerId && !pen?.on) trace(event, stroke);
       if (pen && event.pointerId === pen.id) {
         if (!pen.on) { if (Math.hypot(event.clientX - pen.x, event.clientY - pen.y) > HOLD_SLOP) cancelPen(); return; }

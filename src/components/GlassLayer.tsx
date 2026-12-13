@@ -2620,6 +2620,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   useEffect(() => {
     const onMove = (event: PointerEvent) => {
       pointer.current = { x: event.clientX, y: event.clientY };
+      // The menu bar or the compositor can swallow Alt's keyup: the pointer says whether Alt is still held.
+      if (lensOn && !event.altKey) { setLensOn(false); return; }
       if (!lensOn || latest.current.tool !== "select" || dragging.current || lensFrame.current) return;
       lensFrame.current = requestAnimationFrame(() => {
         lensFrame.current = 0;
