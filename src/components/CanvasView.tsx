@@ -845,7 +845,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
               <p>{t("Add a card, drag connection handles between ideas, or clip passages straight from Learning mode.")}</p>
-              <button type="button" onClick={addText}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
+              <button type="button" onClick={() => addText()}><StickyNote size={14} aria-hidden="true" />{t("Add text card")}</button>
             </div>
           </div>}
         </div>

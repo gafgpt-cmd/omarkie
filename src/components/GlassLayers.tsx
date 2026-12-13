@@ -65,12 +65,12 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
     const reload = reloadLayers.current;
     setPulse(layer);
     try {
-      const list = await window.desktop?.glass?.({ note, vault, action: "list" }).catch(() => undefined);
+      const list = await window.desktop?.glass?.<DesktopReply<{ magnets?: unknown[] }>>({ note, vault, action: "list" }).catch(() => undefined);
       const magnets = (list?.ok && Array.isArray(list.value?.magnets) ? list.value.magnets : []) as { id?: string; kind?: string; fields?: { kind?: string } }[];
       const targets = magnets.filter(m => typeof m.id === "string" && glassLayerOf((m.fields?.kind ?? m.kind) ?? "") === layer);
       let lastHistory: unknown;
       for (const target of targets) {
-        const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.({ note, vault, action: "delete", magnet: target.id })).catch(() => undefined);
+        const reply = await queueGlassWrite(scope, async () => window.desktop?.glass?.<DesktopReply<{ undoState?: unknown }>>({ note, vault, action: "delete", magnet: target.id })).catch(() => undefined);
         if (reply?.ok && reply.value?.undoState) lastHistory = reply.value.undoState;
       }
       if (reloadLayers.current !== reload) return;
