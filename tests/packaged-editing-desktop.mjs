@@ -49,6 +49,7 @@ async function setUp(kind, folderOf) {
   await mkdir(folder, { recursive: true });
   await writeFile(file, source);
   await writeFile(path.join(folder, "sibling.md"), "# Sibling\n");
+  if (kind === "home") { await mkdir(path.join(folder, "sub")); await writeFile(path.join(folder, "sub", "deep.md"), "# Deep\n"); }
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "n", folder: kind === "folder" ? folder : null,
     documents: [{ id: "n", path: file, name: "note.md", content: source, savedContent: source, diskHash: sha(source), lineEnding: "\n" }] }));
   env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: "0", ...(kind === "home" ? { HOME: folder } : {}) });
@@ -66,6 +67,11 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
   await expect(page.locator("aside.sidebar")).toBeVisible();
   pass("sidebar", "visible after the window grows past the drawer width");
+  if (kind === "home") {
+    // Home is never scanned: it lists only the note opened on its own, and its layers live in app data.
+    await expect.poll(() => page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))).toEqual(["note.md"]);
+    pass("home pinned", "Home lists only the note; siblings and subfolders are never scanned");
+  }
 
   // A launch opens a clean reader: Learning mode off, no Learning rail, the page writable.
   await expect(learning()).toHaveAttribute("aria-pressed", "false");
@@ -142,6 +148,7 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".glass-ink path")).toHaveCount(1, { timeout: 30000 });
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.index?.scanComplete), { timeout: 30000 }).toBe(true);
   pass("restart", "Glass and the highlight persist; a torn index rebuilds");
+  if (kind === "home") assert.deepEqual((await page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))), ["note.md"], "Home stays pinned to the note after a restart");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (target, ring) => {
@@ -174,36 +181,20 @@ async function editing(kind, folderOf) {
   pass("right panel", "Study cards open in the right panel");
   await application.close();
 
-  if (kind === "loose") {
-    const after = await tree(folder);
-    assert.deepEqual(Object.keys(after).sort(), Object.keys(before).sort(), "a loose note's folder gains no files");
-    for (const name of Object.keys(before)) if (name !== "note.md") assert.equal(after[name], before[name], `${name} is untouched`);
+  if (kind !== "folder") {
+    // Chromium keeps its own dot-folders in Home (.pki); the note's neighbours and an .omarkie store are what matter.
+    const visible = files => Object.fromEntries(Object.entries(files).filter(([name]) => !name.startsWith(".") || name.startsWith(".omarkie")));
+    const after = visible(await tree(folder));
+    assert.deepEqual(Object.keys(after).sort(), Object.keys(visible(before)).sort(), "a loose note's folder gains no files");
+    for (const name of Object.keys(after)) if (name !== "note.md") assert.equal(after[name], before[name], `${name} is untouched`);
     pass("folder untouched", "Glass, sheets and cards live in app data; the note's folder gains no file");
   }
-}
-
-// A note directly in Home: its siblings are never scanned and Home gains no file.
-async function inHome() {
-  const { folder } = await setUp("home", home => path.join(home, "home"));
-  const before = await tree(folder);
-  await launch();
-  await wide();
-  assert.equal((await page.evaluate(() => window.desktop.adoptFolder("n"))).value, null, "Home is never adopted for one note");
-  assert.equal((await page.evaluate(() => window.desktop.scan())).value?.folder ?? null, null);
-  await learning().click();
-  await expect(page.locator(".study-rail")).toContainText("own folder");
-  await shot("learning");
-  await application.close();
-  // Chromium keeps its own dot-folders in Home (.pki); the note's neighbours and an .omarkie store are what matter.
-  const visible = files => Object.fromEntries(Object.entries(files).filter(([name]) => !name.startsWith(".") || name.startsWith(".omarkie")));
-  assert.deepEqual(visible(await tree(folder)), visible(before), "Home gains no file");
-  pass("not scanned", "a note in Home keeps Home unscanned and untouched, and says how to get layers");
 }
 
 try {
   await editing("folder", home => path.join(home, "vault"));
   await editing("loose", home => path.join(home, "loose"));
-  await inHome();
+  await editing("home", home => path.join(home, "home"));
 } finally {
   await application?.close().catch(() => {});
 }

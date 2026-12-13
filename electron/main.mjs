@@ -399,7 +399,7 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`) });
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
@@ -651,7 +651,8 @@ const handlers = {
     }
     throw new Error("Sync action must be status, configure, token, clear-token or now.");
   },
-  canvas: async (_, request) => (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
+  // A broad folder lists only its pinned notes; its boards are never searched for.
+  canvas: async (_, request) => store.pinned && request?.action === "list" ? { files: [], truncated: false } : (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
@@ -978,18 +979,20 @@ const handlers = {
   scan: () => store.scan(),
   // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
   adoptFolder: async (_, id) => {
-    const file = store.require(id).path;
-    if (!file || isPdf(file)) return null;
-    const folder = await realpath(path.dirname(file)).catch(() => null);
-    if (!folder || store.folder && path.relative(store.folder, await realpath(file).catch(() => file)).split(path.sep)[0] !== "..") return null;
-    // Home, Downloads, Desktop, temp and the file system root are never scanned for one note, nor is a crowded folder.
+    const record = store.require(id).path;
+    if (!record || isPdf(record)) return null;
+    const file = await realpath(record).catch(() => record), folder = await realpath(path.dirname(file)).catch(() => null);
+    if (!folder || (store.pinned ? store.pinned.has(file) : store.folder && path.relative(store.folder, file).split(path.sep)[0] !== "..")) return null;
+    // Home, Downloads, Desktop, temp, the file system root and crowded folders are never scanned for one note:
+    // the folder lists only the notes opened on their own, and their layers live in app data.
     const named = ["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } });
     const broad = await Promise.all([...named, os.tmpdir(), "/tmp", path.parse(folder).root].filter(Boolean)
       .map(place => realpath(place).catch(() => place)));
-    if (broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit) return null;
+    const pin = broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit;
     await keepStoresAway(folder);
-    const scanned = await store.scan(folder);
-    void workspace.remember(scanned.folder, true).catch(showError);
+    const scanned = await store.scan(folder, pin ? [...store.folder === folder && store.pinned || [], file] : null);
+    if (!pin) void workspace.remember(scanned.folder, true).catch(showError);
+    else void glassRuntime.sync?.scan("pinned").catch(() => {});
     prioritizeGlass(file);
     return scanned;
   },

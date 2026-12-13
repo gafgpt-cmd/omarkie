@@ -15,6 +15,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const [files, setFiles] = useState<FileEntry[]>([]),
     [folder, setFolder] = useState<string | null>(null);
   const [inventoryIncomplete, setInventoryIncomplete] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [ready, setReady] = useState(false),
     [message, setMessage] = useState(""),
     [saving, setSaving] = useState(false);
@@ -37,6 +38,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     setMessage(error instanceof Error ? error.message : String(error));
   function reportFolderScan(result: FolderResult) {
     setInventoryIncomplete(!!(result.truncated || result.skipped));
+    setPinned(!!result.pinned);
     const notices = [];
     if (result.readingRecoveryWarning) notices.push(t("Could not confirm reading history recovery."));
     if (result.truncated) notices.push(t("目录显示前 1000 项，或最多 8 层子目录。"));
@@ -81,7 +83,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const activePath = documents.find(record => record.id === activeId)?.path;
   useEffect(() => {
     // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
-    if (!ready || !activePath || folder && inside(folder, activePath)) return;
+    // A broad folder (home, Downloads) lists only the notes opened on their own: each new one joins it.
+    if (!ready || !activePath || folder && inside(folder, activePath) && (!pinned || files.some(file => file.path === activePath))) return;
     let stale = false;
     void host.adoptFolder(activeId).then(result => {
       if (stale || !result) return;
@@ -89,7 +92,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       setFolder(result.folder); setFiles(result.files); reportFolderScan(result);
     }).catch(notify);
     return () => { stale = true; };
-  }, [ready, activeId, activePath, folder]);
+  }, [ready, activeId, activePath, folder, pinned, files]);
   useEffect(() => {
     if (!ready) return;
     // Large drafts are serialized whole; wait for a longer pause before writing them.

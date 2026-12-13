@@ -37,13 +37,15 @@ async function coarseFilesystem(root) {
 
 // One index, one watcher and one mover per open vault.
 export class GlassSync {
-  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {} }) {
+  constructor({ service, cacheDir, appData, watcherFactory = createWatcher, indexFactory = GlassIndex, trace = () => {}, only = () => null }) {
     if (!service?.root || !cacheDir || !appData) throw new Error("Glass sync needs a service, a cache folder and app data.");
     this.service = service;
     this.root = service.root;
     this.cacheDir = cacheDir;
     this.watcherFactory = watcherFactory;
     this.indexFactory = indexFactory;
+    // only(): the notes a broad folder lists (home, Downloads); null walks the whole folder.
+    this.only = only;
     // trace(step, ms): startup step durations for the app's debug log.
     this.trace = trace;
     this.finder = new GlassFinder({ file: path.join(appData, "glass-finder.jsonl") });
@@ -80,7 +82,7 @@ export class GlassSync {
     void this.scanTask.then(() => this.trace("scan", Math.round(performance.now() - scanFrom)));
     this.queue = this.scanTask;
     this.mode = null;
-    this.watcher = await this.watcherFactory({ root: this.root, onBatch: events => this.handleBatch(events),
+    this.watcher = await this.watcherFactory({ root: this.root, only: this.only, onBatch: events => this.handleBatch(events),
       onMode: mode => { this.mode = mode; this.notify(); } }).catch(error => {
       this.watcherError = error.message;
       return null;
@@ -151,7 +153,14 @@ export class GlassSync {
   }
 
   async walk() {
-    const entries = [];
+    const entries = [], only = this.only();
+    if (only) {
+      for (const file of only) {
+        const metadata = path.dirname(file) === this.root && await lstat(file).catch(() => null);
+        if (metadata?.isFile()) entries.push({ path: path.basename(file), size: metadata.size, mtime: metadata.mtimeMs, kind: kindOf(file) });
+      }
+      return entries;
+    }
     async function visit(folder, relative) {
       let directory;
       try { directory = await opendir(folder, { bufferSize: 128 }); } catch { return; }

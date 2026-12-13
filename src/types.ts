@@ -53,6 +53,7 @@ export interface FolderResult {
   files: FileEntry[];
   truncated: boolean;
   skipped?: number;
+  pinned?: boolean;
 }
 export interface Recovery {
   readingRecoveryWarning?: boolean;
