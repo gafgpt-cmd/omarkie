@@ -33,7 +33,9 @@ import { cardAnchor, cardFieldsOf, cardFromMagnet, newCardId, pillPlacement, typ
 import GlassCardView, { NewCardDialog } from "./GlassCard";
 import GlassPrompt from "./GlassPrompt";
 import GlassLabelView from "./GlassLabel";
-import ExamPanel, { type ExamItem } from "./ExamPanel";
+import ExamPanel, { examPosition, examShown, type ExamItem } from "./ExamPanel";
+import GlassExamBlanks, { examPlaces, examUnits } from "./GlassExamBlanks";
+import { examBlanks } from "../glass/exam-blanks";
 import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type GlassLabel } from "../glass/label-model";
 import type { SrsGrade, StudyState } from "../glass/srs-model";
 import GlassImageFrame from "./GlassImage";
@@ -817,7 +819,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const box = labelBox(label, places, elementBoxes.current);
       return box ? [label.id, Math.round(labelPoint(box, label.nx, label.ny).x), Math.round(labelPoint(box, label.nx, label.ny).y)] : [label.id, null];
     });
-    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null]);
+    const examMounted = latest.current.study.exam ? blocks.current.flatMap(block => {
+      if (!block.element) return [];
+      const rect = block.element.getBoundingClientRect();
+      return [`${block.line}:${Math.round(rect.left - frame.left)}:${Math.round(rect.top - frame.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`];
+    }).join(",") : null;
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
     setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, ...(tileList ? { tiles: tileList } : {}) });
@@ -1888,10 +1895,18 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   const revealItem = useCallback((id: string) => setRevealed(values => new Set(values).add(id)), []);
 
+  // Exam mode hides the facts the page turns on (definitions, key terms, numbers, list items), picked from the
+  // note's markdown so the same page always hides the same spans; chips sit only on the blocks mounted now.
+  const examSource = useMemo(() => study.exam && layout.loaded
+    ? blocks.current.map(block => `${block.line}\u0000${block.kind ?? ""}\u0000${block.block}`).join("\u0001") : "", [study.exam, layout]);
+  const examBlankList = useMemo(() => examSource ? examBlanks(examUnits(blocks.current)) : [], [examSource]);
+  const examPlaceMap = useMemo(() => study.exam && layout.loaded ? examPlaces(blocks.current) : undefined, [study.exam, layout]);
+
   const examItems = useMemo<ExamItem[]>(() => {
-    const items: ExamItem[] = labels.map((label, position) => ({
-      id: label.id, kind: "label", cue: labelCue(position), answer: label.text || "No label text", marked: label.marked,
-    }));
+    const items: ExamItem[] = examBlankList.map(blank => ({ id: blank.id, kind: "blank", cue: blank.cue, answer: blank.answer, marked: false }));
+    items.push(...labels.map((label, position) => ({
+      id: label.id, kind: "label" as const, cue: labelCue(position), answer: label.text || "No label text", marked: label.marked,
+    })));
     for (const card of cards) {
       if (card.card === "prompt") continue;
       const answer = card.card === "menu" ? card.choices.map(choice => `${choice.label}: ${choice.body}`.trim()).join(" · ")
@@ -1909,12 +1924,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       items.push({ id: magnet.id, kind: "bubble", cue: text || headings.at(-1) || "Comment", answer, marked: fields.marked === true });
     }
     return items;
-  }, [labels, cards, comments]);
+  }, [examBlankList, labels, cards, comments]);
+  const examQueue = examShown(examItems, examMarkedOnly);
+  const examCurrent = examOpen ? examQueue[examPosition(examQueue, examIndex)]?.id : undefined;
 
   // Exam grades are previews only: no review record, so due dates do not move.
   const previewGrade = useCallback((grade: SrsGrade, item: ExamItem) => {
     const path = latest.current.note;
-    if (!path || !scope) return;
+    if (!path || !scope || item.kind === "blank") return;
     void queueGlassWrite(scope, () => glassCall({ note: path, action: "srs-answer", magnet: item.id, grade, preview: true, create: false })).catch(() => undefined);
   }, [glassCall, scope]);
 
@@ -3254,7 +3271,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-labels-hide aria-pressed={study.labelsHidden} aria-label={t(study.labelsHidden ? "Show labels" : "Hide labels")}
       title={t(study.labelsHidden ? "Show labels" : "Hide labels: quiz yourself on the pinned names")}
       onClick={() => setStudyMode({ labelsHidden: !study.labelsHidden })}>{study.labelsHidden ? <Eye size={15} /> : <EyeOff size={15} />}</button>
-    <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: fold every bubble, card and label to a cue")}
+    <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
       onClick={() => {
         if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
         setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
@@ -3566,7 +3583,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }}
       onBlurCapture={() => setFocusedMagnet(undefined)}
       data-glass-scrub={scrub ? "on" : undefined} data-glass-lens={lensOn && lens ? "on" : undefined}>
-      {tilesOn && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
+      {examPlaceMap && !examMarkedOnly && <GlassExamBlanks blanks={examBlankList} places={examPlaceMap} layer={layer.current} tick={layout}
+        revealed={revealed} current={examCurrent} onReveal={revealItem} />}
+      {tilesOn && !study.exam && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
         onSelect={setSelectedTile} onShape={shapeTile} onReset={resetTile} />}
       {grid.on && <div className="glass-grid" aria-hidden="true" data-glass-grid={grid.size} />}
       <div className="glass-guides" ref={guidesEl} aria-hidden="true" data-snap="off">

@@ -12,9 +12,17 @@ export type ExamItem = {
   cue: string;
   answer: string;
   marked: boolean;
-} & ({ kind: "label" | "card" | "bubble" | "cell" } | {
+} & ({ kind: "label" | "card" | "bubble" | "cell" | "blank" } | {
   kind: "case"; clue: string; choices: readonly string[]; evidence: readonly { quote: string }[];
 });
+
+export function examShown(items: readonly ExamItem[], markedOnly: boolean) {
+  return items.filter(item => !markedOnly || item.marked);
+}
+
+export function examPosition(shown: readonly ExamItem[], index: number) {
+  return Math.max(0, Math.min(index, shown.length - 1));
+}
 
 // Exam grades are previews; only the review queue schedules a card.
 export default function ExamPanel({ items, revealed, index, markedOnly, onIndex, onReveal, onMarkedOnly, onGrade, onClose, cellGrades, caseMode = false }: {
@@ -24,12 +32,12 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   cellGrades?: ReadonlyMap<string, SrsGrade>;
   caseMode?: boolean;
 }) {
-  const shown = useMemo(() => items.filter(item => !markedOnly || item.marked), [items, markedOnly]);
+  const shown = useMemo(() => examShown(items, markedOnly), [items, markedOnly]);
   const modal = !!cellGrades;
   const dialog = useRef<HTMLDialogElement>(null), aside = useRef<HTMLDivElement>(null);
   const [selections, setSelections] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [previews, setPreviews] = useState<ReadonlyMap<string, SrsGrade>>(() => new Map());
-  const position = Math.max(0, Math.min(index, shown.length - 1));
+  const position = examPosition(shown, index);
   const item = shown[position];
   const vignette = item?.kind === "case" ? item : undefined;
   const choice = item && selections.get(item.id);
@@ -124,7 +132,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const body = !item ? <>
     <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : t(markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet.")}</p>
     {modal && markedOnly && <button type="button" onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : "Show all cells")}</button>}
-    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
+    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button>{!modal && markedOnly && filter}</div>
   </> : quick ? <>
     <header className="exam-head">
       <strong>{shown.length}</strong>
@@ -137,7 +145,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   </> : <>
     <header className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
-      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
+      <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "blank" ? t("Fill the blank") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
       {closeButton}
     </header>
     {vignette ? <>
@@ -158,9 +166,9 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
           </div>
         </>}
       </div>
-    </> : isRevealed
+    </> : <>{item.kind === "blank" && <p className="exam-blank-cue" data-exam-blank-cue>{item.cue}</p>}{isRevealed
       ? <p className="exam-answer" data-exam-answer>{item.answer || t("No answer stored.")}</p>
-      : <p className="exam-wait" data-exam-wait>{t("Press Space to reveal")}</p>}
+      : <p className="exam-wait" data-exam-wait>{t("Press Space to reveal")}</p>}</>}
     <div className="exam-actions">
       {!vignette && <button type="button" data-exam-reveal disabled={isRevealed} onClick={() => { onReveal(item.id); dialog.current?.focus(); }}>{t("Reveal")}</button>}
       <button type="button" data-exam-previous disabled={position === 0} onClick={() => { onIndex(position - 1); if (vignette) dialog.current?.focus(); }}>{t("Previous")}</button>

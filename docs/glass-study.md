@@ -64,6 +64,14 @@ Export (`.apkg`, opens in Anki 2.1 and later):
 Space reveals, arrows move, `1`-`4` preview the next interval.
 Preview grades write nothing, so a mock exam never moves a due date. **Quiz only what I marked** filters to ★ items.
 
+**Quiz only what I marked** turns on whenever the note has ★ items on open. It does not remember your last choice between opens.
+Untick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.
+Ticked, page blanks are neither walked nor frosted.
+Picks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.
+Same page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.
+Blanks are picked from the note blocks currently loaded. A note over 400 blocks loads only a window, so on such a note the set follows what is loaded and can change as you scroll. A chip shows once its block is on screen.
+Glass tiles hide while the exam is open.
+
 ## Memory fold
 
 - Open **Memory fold** in the Fold bar. Recall hidden author text from Topic, then Takeaway, then Key.
@@ -102,6 +110,8 @@ omarkie-axi exam off --note review.md
 - `src/components/LeechRescue.tsx`: rescue preview, confirm, cancel.
 - `src/glass/review-plan.ts`: minutes-today queue, note interleave, stability order. Pure.
 - `src/components/ExamPanel.tsx`: cue walk and preview grades.
+- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.
+- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.
 - `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.
 - `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.
 - `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.
@@ -111,8 +121,9 @@ omarkie-axi exam off --note review.md
 ## Proof
 
 ```sh
-node --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs
+node --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs
 node tests/glass-study-desktop.mjs
+node tests/glass-exam-blanks-desktop.mjs
 node tests/leech-rescue-desktop.mjs
 node tests/anki-desktop.mjs
 node tests/generate-b3-desktop.mjs
@@ -122,5 +133,6 @@ npm run test:review
 Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,
 reviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,
 checks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.
+Exam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.
 
 Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.
