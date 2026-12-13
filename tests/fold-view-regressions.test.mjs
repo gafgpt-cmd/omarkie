@@ -14,7 +14,7 @@ const borrowed = ["window", "document", "navigator", "Node", "NodeFilter", "HTML
   "getComputedStyle", "localStorage", "CSS", "Event", "KeyboardEvent", "MouseEvent", "CustomEvent", "DOMRect", "SVGElement",
   "HTMLInputElement", "HTMLTextAreaElement", "HTMLImageElement", "HTMLDialogElement", "HTMLTableCellElement", "HTMLTableRowElement", "DOMParser", "MutationObserver", "getSelection",
   "requestAnimationFrame", "cancelAnimationFrame"];
-const stubbed = ["Worker", "IntersectionObserver", "ResizeObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback", "IS_REACT_ACT_ENVIRONMENT"];
+const stubbed = ["Worker", "IntersectionObserver", "ResizeObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback", "scheduler", "IS_REACT_ACT_ENVIRONMENT"];
 const previous = new Map();
 let server, dom, FoldView, createFoldMarks, FoldEngine, FoldRails, FoldEstudio, projectEstudio, FoldRecall, FoldTeachBack, gradeTeachBack, EditionPicker, RichEditor, MarkdownDocument, t;
 
@@ -39,6 +39,8 @@ before(async () => {
   window.matchMedia = query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
   window.requestIdleCallback = () => 0;
   window.cancelIdleCallback = () => {};
+  // A posted task runs before the act() that posted it returns: a fold build sliced across tasks is whole after each render.
+  window.scheduler = { postTask: (run, { signal }) => Promise.resolve().then(() => { if (!signal.aborted) run(); }) };
   window.Element.prototype.animate = () => ({ cancel() {}, finished: Promise.resolve(), addEventListener() {} });
   window.Element.prototype.getAnimations = () => [];
   window.Element.prototype.scrollIntoView = () => {};

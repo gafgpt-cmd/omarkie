@@ -12,7 +12,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 const borrowed = ["window", "document", "navigator", "Node", "NodeFilter", "HTMLElement", "Element", "DocumentFragment", "Range", "Text",
   "getComputedStyle", "localStorage", "CSS", "Event", "KeyboardEvent", "MouseEvent", "CustomEvent", "DOMRect", "SVGElement",
   "HTMLInputElement", "HTMLTextAreaElement", "HTMLImageElement", "HTMLDialogElement", "HTMLTableCellElement", "HTMLTableRowElement", "DOMParser", "MutationObserver", "getSelection",
-  "requestAnimationFrame", "cancelAnimationFrame", "Worker", "IntersectionObserver", "ResizeObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback"];
+  "requestAnimationFrame", "cancelAnimationFrame", "Worker", "IntersectionObserver", "ResizeObserver", "matchMedia", "requestIdleCallback", "cancelIdleCallback", "scheduler"];
 const previous = new Map(), pending = new Set();
 let server, dom, FoldView, createFoldMarks, t, service;
 
@@ -38,6 +38,8 @@ before(async () => {
   window.matchMedia = query => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
   window.requestIdleCallback = () => 0;
   window.cancelIdleCallback = () => {};
+  // A posted task runs before the act() that posted it returns: a fold build sliced across tasks is whole after each render.
+  window.scheduler = { postTask: (run, { signal }) => Promise.resolve().then(() => { if (!signal.aborted) run(); }) };
   window.Element.prototype.animate = () => ({ cancel() {}, finished: Promise.resolve(), addEventListener() {} });
   window.Element.prototype.getAnimations = () => [];
   window.Element.prototype.scrollIntoView = () => {};

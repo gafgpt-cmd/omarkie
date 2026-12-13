@@ -50,10 +50,15 @@ export async function theme(page, t, value) {
   await options.getByRole("combobox", { name: t("主题"), exact: true }).selectOption(value);
   await options.getByRole("button", { name: t("完成"), exact: true }).click();
 }
+// The fold shell paints first and builds its units after: ready means every unit is built and live.
+export async function foldReady(page) {
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-ready", "true");
+}
 export async function openFold(page, t) {
   await rich(page).focus();
   await page.keyboard.press("Control+Shift+H");
   await expect(fold(page, t)).toBeVisible();
+  await foldReady(page);
   await expect(page.locator(".document-editor:not([hidden])")).toHaveCount(0);
 }
 export async function closeFold(page) {
@@ -71,6 +76,7 @@ export async function settle(page) {
 }
 // Units on screen lay out fully once the observer marks them near; measure layout after that.
 export async function laidOut(page) {
+  await foldReady(page);
   await expect.poll(() => page.evaluate(() => {
     const view = document.querySelector(".fold-scroller").getBoundingClientRect();
     return [...document.querySelectorAll(".fold-scroller .fold-unit:not(.fold-off)")].filter(unit => {
