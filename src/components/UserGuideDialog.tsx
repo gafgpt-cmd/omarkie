@@ -27,7 +27,7 @@ export default function UserGuideDialog({ close }: { close(): void }) {
       entries: [
         { feature: t("即时渲染"), open: `${t("底部栏")} · ${shortcutLabel("Mod-/")}`, detail: t("Edit Markdown directly with live formatting, or toggle raw source mode anytime.") },
         { feature: t("Quick open & search"), open: `${shortcutLabel("Mod-P")} / ${shortcutLabel("Mod-Shift-F")}`, detail: t("Jump to any file in your folder or search text across every note.") },
-        { feature: t("专注模式"), open: "F8 / F9", detail: t("Dim everything outside the active paragraph (Focus) or keep your cursor centered (Typewriter).") },
+        { feature: t("专注模式"), open: `${t("Bottom-left")} → ${t("专注模式")} · F8 / F9`, detail: t("Dim everything outside the active paragraph (Focus) or keep your cursor centered (Typewriter).") },
         { feature: t("Export & sync"), open: `${t("文件")} / ${t("Sync")}`, detail: t("Export PDF, HTML, DOCX, PNG, or Anki decks; sync your vault with git from the bottom-left cloud icon.") },
       ],
     },

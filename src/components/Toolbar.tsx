@@ -2,15 +2,7 @@ import {
   PanelLeft,
   MoreHorizontal,
   Check,
-  FilePlus2,
-  FolderOpen,
-  FileOutput,
-  Search,
   ScanLine,
-  Copy,
-  Save,
-  Bold,
-  Italic,
   Code2,
   Sparkles,
   Layers,
@@ -41,6 +33,7 @@ interface Props {
   sync?: { open: boolean; show(): void; companion?: boolean };
   children: ReactNode;
 }
+const onBar = ["sidebar", "source", "focus", "close-window"];
 export function Toolbar(props: Props) {
   const [open, setOpen] = useState(false),
     root = useRef<HTMLDivElement>(null);
@@ -61,18 +54,8 @@ export function Toolbar(props: Props) {
       document.removeEventListener("keydown", keyboard);
     };
   }, [open]);
-  const items = [
-    { action: "new", icon: FilePlus2, label: t("新建文档"), shortcut: shortcutLabel("Mod-N") },
-    { action: "open", icon: FolderOpen, label: t("打开文件"), shortcut: shortcutLabel("Mod-O") },
-    { action: "save", icon: Save, label: t("保存"), shortcut: shortcutLabel("Mod-S") },
-    { action: "saveAs", icon: Copy, label: t("另存为…"), shortcut: shortcutLabel("Mod-Shift-S") },
-    { action: "find", icon: Search, label: t("查找与替换"), shortcut: shortcutLabel("Mod-F") },
-    { action: "bold", icon: Bold, label: t("粗体"), shortcut: shortcutLabel("Mod-B") },
-    { action: "italic", icon: Italic, label: t("斜体"), shortcut: shortcutLabel("Mod-I") },
-    { action: "code", icon: Code2, label: t("代码块"), shortcut: "" },
-    { action: "focus", icon: ScanLine, label: t("专注模式"), shortcut: "F8" },
-    { action: "pdf", icon: FileOutput, label: t("导出 PDF"), shortcut: "" },
-  ];
+  // One job per bottom-bar button; its tooltip names the shortcut.
+  const tip = (label: string, action: string) => { const command = commandsByAction.get(action), key = command && shortcutLabel(commandKey(command)); return key ? `${label} (${key})` : label; };
   return (
     <>
       <header className="toolbar">
@@ -96,12 +79,13 @@ export function Toolbar(props: Props) {
       <nav className="quick-actions" aria-label={t("编辑操作")}>
         <button
           className="icon-button sidebar-toggle"
-          title={t("切换侧栏")}
+          title={tip(t("切换侧栏"), "sidebar")}
           aria-label={t("切换侧栏")}
           onClick={props.sidebar}
         >
           <PanelLeft size={17} />
         </button>
+        <span className="quick-divider" aria-hidden="true" />
         <button
           className="icon-button source-toggle"
           aria-label={props.rendered ? t("源码") : t("即时渲染")}
@@ -112,15 +96,20 @@ export function Toolbar(props: Props) {
         >
           <Code2 size={16} />
         </button>
-        {props.payload && <button type="button" className="icon-button" disabled={props.disabled} aria-label={t("Payload")} aria-expanded={props.payload.open} title={t("Payload")} onClick={props.payload.show}><Sparkles size={16} /></button>}
+        <button type="button" className="icon-button focus-toggle" aria-label={t("专注模式")} title={tip(t("专注模式"), "focus")}
+          aria-pressed={!!props.checked?.focus} disabled={props.disabled} onClick={() => props.command("focus")}><ScanLine size={16} /></button>
+        {(props.cockpit || props.payload) && <span className="quick-divider" aria-hidden="true" />}
         {props.cockpit && <button type="button" className="icon-button" aria-label={t("Study cockpit")}
           aria-haspopup="dialog" aria-expanded={props.cockpit.open} title={t("Study cockpit")} onClick={props.cockpit.show}><NotebookTabs size={17} /></button>}
+        {props.payload && <button type="button" className="icon-button" disabled={props.disabled} aria-label={t("Payload")} aria-expanded={props.payload.open} title={t("Payload")} onClick={props.payload.show}><Sparkles size={16} /></button>}
+        {props.sync && <span className="quick-divider" aria-hidden="true" />}
         {props.sync && <button type="button" className="icon-button" data-testid="sync-button" aria-label={props.sync.companion ? t("Phone companion") : t("Sync")} aria-expanded={props.sync.open} title={props.sync.companion ? t("Phone companion: import and export a vault") : t("Sync with your git remote")} onClick={props.sync.show}>{props.sync.companion ? <Smartphone size={16} /> : <Cloud size={16} />}</button>}
         <div className="menu-container" ref={root}>
           <button
             onMouseDown={event => { if (window.desktop?.readAloud) event.preventDefault(); }}
             className="icon-button"
             aria-label={t("更多操作")}
+            title={t("更多操作")}
             aria-expanded={open}
             onClick={() => setOpen(!open)}
           >
@@ -134,64 +123,14 @@ export function Toolbar(props: Props) {
                 controls[next]?.focus();
               }
             }}>
-              {items.map(({ action, icon: Icon, label, shortcut }) => (
-                <button
-                  role={action in (props.checked || {}) ? "menuitemcheckbox" : "menuitem"}
-                  aria-checked={props.checked?.[action]}
-                  aria-label={label}
-                  disabled={
-                    !props.rendered &&
-                    ["bold", "italic", "code"].includes(action)
-                  }
-                  key={action}
-                  onClick={() => {
-                    setOpen(false);
-                    props.command(action);
-                  }}
-                >
-                  {props.checked?.[action] ? <Check size={16} /> : <Icon size={16} />}
-                  <span>{label}</span>
-                  <kbd aria-hidden="true">{shortcut}</kbd>
-                </button>
-              ))}
-              {window.desktop?.readAloud && <section className="command-group">
-                <div className="menu-divider" />
-                {([
-                  ["tts-paragraph", t("朗读选区或段落")],
-                  ["tts-cursor", t("从光标处朗读")],
-                  ["tts-stop", t("停止朗读")],
-                ] as const).map(([action, label]) => <button key={action} role="menuitem" disabled={props.disabled && action !== "tts-stop"}
-                  onMouseDown={event => event.preventDefault()} onClick={() => { setOpen(false); props.command(action); }}>
-                  <span className="menu-check" /><span>{label}</span>
-                </button>)}
-              </section>}
-              {commandGroups.filter(group => ["段落", "表格", "格式", "显示", "编辑", "文件", "帮助"].includes(group.title)).map(group => {
-                const extra = group.items.filter(item => !item.selector && !items.some(quick => quick.action === item.action) && !["theme", "folder", "sidebar", "source", "close-window"].includes(item.action) && (!["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction) && (!["reading-layers", "fold"].includes(item.action) || props.learning !== undefined));
-                return <section className="command-group" key={group.title}><div className="menu-divider" /><p>{t(group.title)}</p>{extra.map(item => <button key={item.action} role={item.action in (props.checked || {}) ? "menuitemcheckbox" : "menuitem"} aria-checked={props.checked?.[item.action]} aria-label={t(item.label)} disabled={
+              {/* The menu bar's menus, in its order: the bottom bar's own buttons are not repeated here. */}
+              {commandGroups.map((group, index) => {
+                const extra = group.items.filter(item => !item.selector && !onBar.includes(item.action) && (!["newWindow", "newTab"].includes(item.action) || window.desktop?.windowAction) && (!["reading-layers", "fold"].includes(item.action) || props.learning !== undefined) && (!item.action.startsWith("tts-") || window.desktop?.readAloud));
+                return <section className="command-group" key={group.title}>{index > 0 && <div className="menu-divider" />}<p>{t(group.title)}</p>{extra.map(item => <button key={item.action} role={item.action in (props.checked || {}) ? "menuitemcheckbox" : "menuitem"} aria-checked={props.checked?.[item.action]} aria-label={t(item.label)} disabled={
                   !!item.context && (props.disabled || (["rich", "table"].includes(item.context) && !props.rendered) || (item.context === "table" && props.context !== "table_open"))
-                } onClick={() => { setOpen(false); props.command(item.action); }}><span className="menu-check">{props.checked?.[item.action] && <Check size={16} />}</span><span>{t(item.label)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button>)}</section>;
+                } onMouseDown={event => { if (item.action.startsWith("tts-")) event.preventDefault(); }} onClick={() => { if (item.action !== "autosave") setOpen(false); props.command(item.action); }}><span className="menu-check">{props.checked?.[item.action] && <Check size={16} />}</span><span>{t(item.label)}</span><kbd>{shortcutLabel(commandKey(item))}</kbd></button>)}</section>;
               })}
               <div className="menu-divider" />
-              <button
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false);
-                  props.command("theme");
-                }}
-              >
-                <span className="menu-check" />
-                <span>{t("切换明暗主题")}</span>
-              </button>
-              <button
-                role="menuitemcheckbox"
-                aria-checked={props.autosave}
-                onClick={() => props.command("autosave")}
-              >
-                <span className="menu-check">
-                  {props.autosave && <Check size={16} />}
-                </span>
-                <span>{t("自动保存已有文件")}</span>
-              </button>
               <button
                 role="menuitem"
                 onClick={() => {
