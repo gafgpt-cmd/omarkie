@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -62,4 +62,20 @@ test("a waiting run says so once, and a lock held by a killed run frees itself",
   holder.kill("SIGKILL");
   (await waiting)();
   assert.deepEqual(said, [`verify: waiting for one of 2 Electron slots on ${file} (another run holds it)`]);
+});
+
+test("a run inside the caller's flock(1) on the lock runs under it; a run beside a holder still waits", { skip: process.platform !== "linux" && "reads /proc/locks" }, async t => {
+  const file = lockFile(t), module = fileURLToPath(new URL("../scripts/verify-lock.mjs", import.meta.url));
+  writeFileSync(file, "");
+  const take = ["--input-type=module", "-e", `const { verifyLock } = await import(${JSON.stringify(module)});
+const release = await verifyLock({ file: ${JSON.stringify(file)}, slots: 1, timeout: 500, poll: 10 }).exclusive(); release(); console.log("granted");`];
+  const inside = spawnSync("flock", [file, process.execPath, ...take], { encoding: "utf8", timeout: 20_000 });
+  assert.equal(inside.status, 0, inside.stdout + inside.stderr);
+  assert.match(inside.stdout, /verify: running under the caller's exclusive lock on .*electron\.lock\ngranted/);
+  const holder = spawn("flock", [file, "sh", "-c", "echo held; sleep 30"], { stdio: ["ignore", "pipe", "inherit"] });
+  t.after(() => holder.kill("SIGKILL"));
+  await new Promise(resolve => holder.stdout.on("data", chunk => { if (String(chunk).includes("held")) resolve(); }));
+  const beside = spawnSync(process.execPath, take, { encoding: "utf8", timeout: 20_000 });
+  assert.notEqual(beside.status, 0);
+  assert.match(beside.stderr, /gave up waiting for the exclusive lock/);
 });

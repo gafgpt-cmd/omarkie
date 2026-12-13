@@ -22,7 +22,7 @@
   - host lock (`scripts/verify-lock.mjs`, `/tmp/omarkie-electron.lock`, override `OMARKIE_ELECTRON_LOCK`): every worktree and gate on the machine shares it.
     - each shard takes one of N host slots: half the cores, capped by total memory (1.5 GiB per slot): 4 on 8 cores, 6 on 12. Override `OMARKIE_VERIFY_SLOTS=N`.
     - build steps hold it shared; the solo lane and serial runs hold it alone. Waiting prints one line; no lock in 30 min fails as step `lock`.
-    - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`. Never wrap a local run in `flock` on it: the run would wait on itself.
+    - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`. A run already inside a `flock` on it (older gate configs) runs under that lock instead of waiting on itself.
   - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
 - Run `npm run verify -- --changed origin/main` for the targeted set (the local no-mistakes `test` command):
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).

@@ -5,7 +5,7 @@
 // An exclusive taker holds `<lock>.gate` while it waits and runs; shared takers pass the gate first, so they queue
 // behind it instead of starving it. CI shards take the same two files with `flock(1)`, so both kinds exclude each other.
 // The kernel drops a lock when its holder dies, so a killed run never leaves a stale lock.
-import { closeSync, constants, fchmodSync, openSync } from "node:fs";
+import { closeSync, constants, fchmodSync, openSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 
 const LOCK_SH = 1, LOCK_EX = 2, LOCK_NB = 4;
@@ -36,9 +36,29 @@ function openLock(file) {
   }
 }
 
+// A caller that already holds the lock exclusive with flock(1) (an older gate config, a manual wrapper) runs verify
+// inside it: taking it again would wait on itself. /proc/locks names the holder's PID; any ancestor of this process counts.
+export function heldByAncestor(file, pid = process.pid) {
+  let inode, locks;
+  try { inode = statSync(file).ino; locks = readFileSync("/proc/locks", "utf8"); } catch { return false; }
+  // "1: FLOCK  ADVISORY  WRITE 1234 00:1f:5678 0 EOF"; a waiter's line has "->" after the id, so it never matches.
+  // Inode only: btrfs reports a subvolume device to stat but the superblock device here.
+  const holders = new Set(locks.split("\n").map(line => line.trim().split(/\s+/))
+    .filter(fields => fields[1] === "FLOCK" && fields[3] === "WRITE" && Number(fields[5]?.split(":")[2]) === inode)
+    .map(fields => Number(fields[4])));
+  // Ancestors only: a lock this process took itself is its own run, not a caller's.
+  const parent = id => { try { return Number(readFileSync(`/proc/${id}/stat`, "utf8").split(") ").at(-1).split(" ")[1]); } catch { return 0; } };
+  for (let current = parent(pid); current > 1; current = parent(current)) if (holders.has(current)) return true;
+  return false;
+}
+
 export function verifyLock({ file = process.env.OMARKIE_ELECTRON_LOCK || "/tmp/omarkie-electron.lock", slots = slotCount(), timeout = 1800_000, poll = 250, say = console.log } = {}) {
   const free = async () => () => {};
   if (process.platform === "win32") return { shared: free, shard: free, exclusive: free };
+  if (heldByAncestor(file)) {
+    say(`verify: running under the caller's exclusive lock on ${file}`);
+    return { shared: free, shard: free, exclusive: free };
+  }
   const gate = `${file}.gate`, slotFiles = Array.from({ length: slots }, (_, index) => `${file}.slot-${index + 1}`);
   // Polls until `attempt` returns fds to keep; one waiting line, then a clear failure at the deadline.
   const wait = async (what, attempt, until = Date.now() + timeout) => {
