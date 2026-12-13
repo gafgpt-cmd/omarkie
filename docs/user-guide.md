@@ -61,7 +61,55 @@ Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its t
 
 ## 4. Layers
 
-<!-- Owner fills this section: Layers panel, Fold as a layer, presets, Learning mode. -->
+Left rail = a stack of layers over the note.
+Bottom layer = **Original note** (L0): the text itself, always on, locked.
+Every other layer only draws over it. Your Markdown never changes.
+Launch = **Clean reader**: every layer off.
+
+### Presets (top of the rail)
+
+| Preset | What it turns on |
+| --- | --- |
+| **Clean reader** | Nothing. Plain note. |
+| **Study** | Fold at **Key** + every study sheet. Same as the old Learning mode view. |
+| **Annotate** | Glass: tray, ink, notes and cards over the note. |
+| **Custom** | Shows by itself when you change any row by hand. |
+
+One click sets Fold, study sheets and Glass together.
+Each note keeps its own layer state.
+
+### Rows
+
+| Row | Shows | Key |
+| --- | --- | --- |
+| **Board** | Cards on the board linked to this note | `Alt+0` |
+| **Glass layers** (`Ink`, `Notes & stickers`, `Media`, `AI cards`, `Comments`) | What you drew or added on Glass | `Alt+1`, `Alt+2`… top down |
+| **Exam blanks** | Hides the key facts; folds bubbles, cards and labels to a cue | next `Alt` digit |
+| **Landmarks** | Pins that mark where you are in a long note | next `Alt` digit |
+| **Learning: study sheets** | Every study sheet at once; open the row to see each sheet | Study preset |
+| **Fold** | A shorter note at the chosen level | `Ctrl+Shift+H` |
+| **Original note** | **Live Preview** eye; **Clean converted text** eye fixes PDF/OCR leftovers | `Ctrl+/` (Live Preview) |
+
+Every row:
+- Eye = on / off.
+- Small number = how many items the layer holds.
+- **Alt-click** the eye = show only this layer. Alt-click again = all back.
+- `Alt+digit` = eye on / off. `Alt+Shift+digit` = show only this layer.
+- `Alt` keys work while Glass is open. Hover the eye to see its key.
+
+### Fold as a layer
+
+- Fold row: pick the level (Full, Key, …). The rail shows where the fold is written and if the source changed.
+- While Fold is on: **Marks** and **Hits** sit in the Fold row.
+  - **Marks** (`M`): keep only marked passages.
+  - **Hits** (`/`): keep only search hits.
+- Editing and the Glass toolbar work on the full page. **Show full page** gets back to it.
+
+### Live Preview
+
+- Eye on the **Original note** row.
+- Off = Markdown source. On = rendered page.
+- Remembered per note.
 
 ---
 

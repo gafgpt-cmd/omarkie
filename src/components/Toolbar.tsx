@@ -61,7 +61,7 @@ export function Toolbar(props: Props) {
           {props.name || "Omarkie"}
           {props.edited && <span className="title-edited"> — {t("已编辑")}</span>}
         </span>
-        {props.fold && <span className="toolbar-fold" role="status">{t("Fold on · {{stop}}", { stop: props.fold.stop })}
+        {props.fold && <span className="toolbar-fold">{t("Fold on · {{stop}}", { stop: props.fold.stop })}
           <button type="button" onClick={props.fold.close}>{t("Show full page")}</button></span>}
         {props.learning !== undefined && <div className="study-toolbar">
           {props.tutor && <button type="button" className="reading-layers-toggle tutor-toggle"
