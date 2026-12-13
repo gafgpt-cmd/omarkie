@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, Expand, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Expand, Eye, EyeOff, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -28,7 +28,8 @@ import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
-import { stopLabel, type FoldStop } from "./fold/stops";
+import { STOPS, stopLabel, type FoldStop, type Stop } from "./fold/stops";
+import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
 import { boardFileForNote, explodeToCanvas } from "./explode/explode-canvas";
@@ -102,7 +103,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
   openBoard?(clips?: CanvasNode[], options?: { file?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -117,6 +118,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const [solo, setSolo] = useState<string>();
   const [searching, setSearching] = useState(false);
   const [chipsExpanded, setChipsExpanded] = useState(false);
+  const [learningOpen, setLearningOpen] = useState(true);
   const [dailyReading, setDailyReading] = useState<ReadingContext>();
   const [dragging, setDragging] = useState<string>();
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
@@ -911,18 +913,40 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   for (const item of study.entries) if ("sheet" in item) counts.set(item.sheet, (counts.get(item.sheet) ?? 0) + 1);
   const studyCounts: Partial<Record<GlassLayerId, number>> = {};
   for (const [sheet, count] of counts) { const layer = studySheetLayer(sheet); studyCounts[layer] = (studyCounts[layer] ?? 0) + count; }
-  const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}>{t("即时渲染")}</button>;
-  const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}>{t("清理转换文本…")}</button>;
+  const keyOf = (action: string) => { const command = commandsByAction.get(action); return command ? shortcutLabel(commandKey(command)) : ""; };
+  const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}
+    title={`${t("Live Preview: show the note formatted. Off shows the Markdown source.")} (${keyOf("source")})`}>{t("即时渲染")}</button>;
+  const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}
+    title={t("Clean converted text: fix broken lines and leftovers from PDF or OCR conversion.")}>{t("清理转换文本…")}</button>;
   const shownStop = fold.open ? fold.stop : fold.nextStop;
   const foldLabel = shownStop === null ? t("Too short to fold") : stopLabel(shownStop);
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}
-    aria-label={`${t("Fold view")}: ${foldLabel}`} title={t("Local fold · model lines when you choose")}>{shownStop === null ? foldLabel : `${t("Fold")} · ${foldLabel}`}</button>;
+    aria-label={`${t("Fold view")}: ${foldLabel}`} title={`${t("Fold: show a shorter version of the note at the chosen level.")} (${keyOf("fold")})`}>{shownStop === null ? foldLabel : t("Fold: shorten the note")}</button>;
+  const foldHints: Record<Stop, string> = {
+    full: "Every line, as written.",
+    brief: "Every line, in fewer words.",
+    key: "The key points, about 80% of the note.",
+    takeaway: "The main takeaways, about 45%.",
+    topic: "One line per topic, about 10%.",
+  };
+  const levelStop = shownStop && shownStop !== "estudio" ? shownStop : undefined;
+  const foldLevel = fold.setStop && levelStop && <label className="rail-fold-level" title={t("The level Fold opens at and shows now.")}>
+    <span>{t("Shorten to")}</span>
+    <select value={levelStop} onChange={event => fold.setStop?.(event.target.value as Stop)}>
+      {STOPS.map(stop => <option key={stop} value={stop}>{stopLabel(stop)}</option>)}
+    </select>
+  </label>;
+  const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
+    {foldButton}{foldLevel}
+    {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}</small>}
+  </div>;
   const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}
-    title={`${t("Glass overlay")} (G)`}><PenTool size={14} aria-hidden="true" />{t("Glass")}</button>;
+    title={`${t("Glass: write notes, ink and cards over the note.")} (${keyOf("glass")})`}><PenTool size={14} aria-hidden="true" />{t("Glass")}</button>;
   // Fold is a layer over the page: while it is on, the editing and Glass toolbars wait on the full page, and say so.
   const foldNote = fold.open && <p className="rail-fold-note" role="status">{t("Fold layer on: editing and the Glass toolbar work on the full page.")}
     <button type="button" onClick={fold.toggle}>{t("Show full page")}</button></p>;
-  const baseLayer = <span className="layers-canvas"><LockKeyhole size={14} /><small>L0</small>{t("源文档")}</span>;
+  const baseLayer = <span className="layers-canvas" title={t("Original note: the text itself, always on and locked. Live Preview or Source only change how it shows.")}>
+    <LockKeyhole size={14} /><small>L0</small>{t("Original note")}</span>;
   const explodeButton = <button type="button" className="explode-toggle" aria-pressed={exploded !== undefined} disabled={!context} data-explode-open
     onClick={() => exploded === undefined ? openExplode() : closeExplode()}
     onDragOver={event => { if (saved && note && window.desktop?.glass && event.dataTransfer.types.includes(foldDragType)) event.preventDefault(); }}
@@ -934,24 +958,29 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         if (parsed.text?.trim()) { event.preventDefault(); pullDroppedExcerpt(parsed.text.trim(), parsed.line); }
       } catch { /* not a fold payload */ }
     }}
-    title={`${t("Explode the note")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
+    title={`${t("Explode the note: spread every part into cards you can move.")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
   const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
     setSolo(undefined);
     setActiveSheet(sheet.id);
   }
+  const sheetsShown = sheets.some(sheet => sheet.visible);
+  async function showSheets(visible: boolean) {
+    setSolo(undefined);
+    for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet)) return;
+  }
   const sheetButtons = sheets.map(sheet => {
     const count = counts.get(sheet.id) ?? 0;
     return <li key={sheet.id} className="study-sheet-row" data-fold-drop="sheet" data-sheet={sheet.id}><button type="button" className="study-sheet" data-colour={sheet.colour}
-      aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} onClick={event => {
+      aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} title={t("Show or hide this sheet. Alt-click: show only this sheet.")} onClick={event => {
         if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
         setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
-      }}><span className="study-swatch" />{t(sheet.name)}<small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
+      }}><span className="study-swatch" />{t(sheet.name)}<small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
   });
-  const peekButton = <button type="button" aria-pressed={peek} title={t("Hold to peek at the page")} onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setPeek(true); }}
+  const peekButton = <button type="button" aria-pressed={peek} title={t("Hold to hide study notes and see the bare page.")} onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setPeek(true); }}
     onPointerUp={() => setPeek(false)} onLostPointerCapture={() => setPeek(false)}
-    onKeyDown={event => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); setPeek(true); } }} onKeyUp={() => setPeek(false)} onBlur={() => setPeek(false)}>{t("Peek")}</button>;
+    onKeyDown={event => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); setPeek(true); } }} onKeyUp={() => setPeek(false)} onBlur={() => setPeek(false)}>{t("Hold: bare page")}</button>;
   const practiceButtons = <>
     <button type="button" onClick={() => openCard()}>{t("学习卡片")}</button>
     <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
@@ -977,15 +1006,27 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
-        <div className="rail-read-controls">{foldButton}{glassButton}{explodeButton}{saved && peekButton}</div>
-        {foldNote}
-        <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
-        <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
-        {saved ? <>
-          <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
-          <ul className="study-sheet-list">{sheetButtons}</ul>
+        <div className="rail-read-controls">{glassButton}{explodeButton}{saved && peekButton}</div>
+        <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} openBoard={note && saved ? openBoard : undefined} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
+        {saved ? <div className="rail-learning-group" data-layer-row="learning">
+          <div className="rail-layer-row rail-learning-row">
+            <button type="button" className="rail-learning-open" aria-expanded={learningOpen} onClick={() => setLearningOpen(value => !value)}
+              title={t("Learning: your study sheets, one layer each. Open to see them.")}>
+              {learningOpen ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}<span>{t("Learning: study sheets")}</span>
+            </button>
+            <button type="button" className="glass-layer-eye" aria-pressed={sheetsShown} disabled={busy}
+              aria-label={t(sheetsShown ? "Hide all study sheets" : "Show all study sheets")} title={t("Show or hide every study sheet at once.")}
+              onClick={() => void showSheets(!sheetsShown)}>{sheetsShown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
+          </div>
+          {learningOpen && <>
+            <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
+            <ul className="study-sheet-list">{sheetButtons}</ul>
+          </>}
           {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
-        </> : <p>{t("请先打开文件夹并保存文档。")}</p>}
+        </div> : <p>{t("请先打开文件夹并保存文档。")}</p>}
+        {foldRow}
+        {foldNote}
+        <div className="rail-layer-row rail-source-row" data-layer-row="original">{baseLayer}{previewButton}{cleanButton}</div>
       </section>
       {saved && <>
         <section className="rail-group" data-rail-group="practice" aria-label={t("Practice")}>

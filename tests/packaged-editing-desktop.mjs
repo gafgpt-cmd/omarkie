@@ -161,7 +161,7 @@ async function editing(kind, folderOf) {
     await expect(page.locator(ring)).toHaveCount(0);
   };
   await lostAltKeyup(paragraph(1), ".glass-lens");
-  await page.locator(".rail-read-controls button:visible").filter({ hasText: /^Fold/ }).first().click();
+  await page.locator(".rail-fold-row .fold-toggle:visible").first().click();
   const unit = page.locator(".fold-document .fold-unit:visible").filter({ hasText: "keeps" }).first();
   await lostAltKeyup(unit, ".fold-lens-ring");
   pass("lenses", "no Glass or Fold circle follows the pointer once Alt is no longer held");

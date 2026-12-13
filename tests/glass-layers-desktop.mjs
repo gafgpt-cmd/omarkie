@@ -215,6 +215,61 @@ try {
   await notes.getByRole("button", { name: "Show Notes & stickers layer", exact: true }).click();
   await expect(page.locator(".glass-note").first()).toBeVisible();
   await notes.getByRole("button", { name: "Unlock Notes & stickers layer", exact: true }).click();
+  await expect(notes.getByRole("button", { name: "Lock Notes & stickers layer", exact: true })).toBeVisible();
+
+  // Manual layer: create, rename, move a sticky onto it, reorder, hide and lock; all of it rides the journal.
+  await rail.getByRole("button", { name: "New layer", exact: true }).click();
+  await rail.getByRole("textbox", { name: "Name of the new layer", exact: true }).fill("Exam");
+  await page.keyboard.press("Enter");
+  const mine = rail.locator(".glass-layer-row[data-manual]");
+  await expect(mine).toHaveCount(1);
+  await expect(mine.locator(".glass-layer-name")).toHaveText("Exam");
+  await expect(mine.getByRole("button", { name: "Draw on Exam", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await mine.locator(".glass-layer-name").dblclick();
+  await rail.getByRole("textbox", { name: "New name for this layer", exact: true }).fill("Exam prep");
+  await page.keyboard.press("Enter");
+  await expect(mine.locator(".glass-layer-name")).toHaveText("Exam prep");
+  const sticky = page.locator(".glass-note").first();
+  await sticky.hover();
+  await page.locator('[data-move-layer="m-sticky"]').selectOption({ label: "Exam prep" });
+  await expect(mine.locator("small")).toHaveText("1");
+  await expect(notes.locator("small")).toHaveText("1");
+  const rowIds = () => rail.locator("[data-glass-layer-row]").evaluateAll(rows => rows.map(row => row.dataset.manual ? "mine" : row.dataset.glassLayerRow));
+  await expect.poll(rowIds).toEqual(["mine", "ink", "notes", "media", "cards", "comments"]);
+  await mine.getByRole("button", { name: "Hide Exam prep layer", exact: true }).focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect.poll(rowIds).toEqual(["ink", "mine", "notes", "media", "cards", "comments"]);
+  await mine.getByRole("button", { name: "Hide Exam prep layer", exact: true }).click();
+  await expect(sticky).toBeHidden();
+  await mine.getByRole("button", { name: "Lock Exam prep layer", exact: true }).click();
+  await expect(mine.getByRole("button", { name: "Delete Exam prep layer", exact: true })).toBeDisabled();
+  assert.deepEqual(errors, []);
+} finally { await app.close(); }
+
+// Restart: the manual layer keeps its name, place, eye, lock and member; deleting it sends the sticky home.
+relaunch = await launchApp();
+({ app, page, errors } = relaunch);
+try {
+  await resize(app, page, 1440);
+  await page.reload();
+  await ready(page);
+  await learning(page);
+  const rail = railOf(page);
+  const mine = rail.locator(".glass-layer-row[data-manual]");
+  await expect(mine.locator(".glass-layer-name")).toHaveText("Exam prep");
+  await expect.poll(() => rail.locator("[data-glass-layer-row]").evaluateAll(rows => rows.map(row => row.dataset.manual ? "mine" : row.dataset.glassLayerRow)))
+    .toEqual(["ink", "mine", "notes", "media", "cards", "comments"]);
+  await expect(mine.locator("small")).toHaveText("1");
+  await expect(mine.getByRole("button", { name: "Show Exam prep layer", exact: true })).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Unlock Exam prep layer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".glass-note").first()).toBeHidden();
+  await mine.getByRole("button", { name: "Unlock Exam prep layer", exact: true }).click();
+  await mine.getByRole("button", { name: "Delete Exam prep layer", exact: true }).click();
+  await mine.getByRole("button", { name: "Confirm delete Exam prep layer", exact: true }).click();
+  await expect(mine).toHaveCount(0);
+  await expect(page.locator(".glass-note").first()).toBeVisible();
+  const notes = rail.locator('[data-glass-layer-row="notes"]');
+  await expect(notes.locator("small")).toHaveText("2");
 
   // Budget: 500 magnets on one layer, then the eye toggle must land under 250 ms.
   const bulk = await page.evaluate(async ({ anchor }) => {
@@ -244,4 +299,4 @@ try {
   await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Show Notes & stickers layer", exact: true }).click();
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
-console.log("PASS: five auto layers, eye, lock, opacity, Sheets migration, restart persistence, and a 500-magnet toggle under 250 ms.");
+console.log("PASS: five auto layers, eye, lock, opacity, Sheets migration, restart persistence, a manual layer (create, rename, move, reorder, hide, lock, restart, delete), and a 500-magnet toggle under 250 ms.");
