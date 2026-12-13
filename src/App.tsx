@@ -639,8 +639,14 @@ export default function App() {
     if (!target.replaceRange(source.length, source.length, (source ? eol.repeat(2) : "") + callout + eol, "", true)) throw new Error(t("当前不可编辑"));
   }
   const [learningViews, setLearningViews] = useState<Record<string, boolean>>({});
-  const renderedFor = (id: string) => learningEnabled ? learningViews[id] ?? rendered : rendered;
-  const renderedView = active ? renderedFor(active.id) : rendered;
+  // The Live Preview layer is remembered per note on this computer.
+  const previewKey = (path: string | null) => path ? `omarkie:live-preview:${path}` : undefined;
+  const storedPreview = (path: string | null) => {
+    const key = previewKey(path);
+    try { const value = key ? localStorage.getItem(key) : null; return value === null ? undefined : value === "1"; } catch { return undefined; }
+  };
+  const renderedFor = (record: DocumentRecord) => learningEnabled ? learningViews[record.id] ?? storedPreview(record.path) ?? rendered : rendered;
+  const renderedView = active ? renderedFor(active) : rendered;
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
   useInsertionEffect(() => {
@@ -648,8 +654,11 @@ export default function App() {
     setMarkdownOptions({ ...preferences, remoteImages });
   }, [preferences, remoteImages]);
   function setRenderedView(value: boolean) {
-    if (learningEnabled && active) setLearningViews(previous => ({ ...previous, [active.id]: value }));
-    else setRendered(value);
+    if (learningEnabled && active) {
+      setLearningViews(previous => ({ ...previous, [active.id]: value }));
+      const key = previewKey(active.path);
+      try { if (key) localStorage.setItem(key, value ? "1" : "0"); } catch { /* storage unavailable */ }
+    } else setRendered(value);
   }
   const [mountedScope, setMountedScope] = useState<{ id: string; documents: DocumentRecord[] }>();
   const documents = session.documents;
@@ -1281,7 +1290,7 @@ export default function App() {
                     } else editors.current.delete(record.id);
                   }}
                   document={record}
-                  rendered={renderedFor(record.id)}
+                  rendered={renderedFor(record)}
                   active={record.id === session.activeId}
                   readOnly={readOnly}
                   reading={learningEnabled}

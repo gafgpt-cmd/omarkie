@@ -51,7 +51,7 @@
   display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border);
   border-radius: 5px; padding: 5px 7px; text-align: start; font: inherit;
 }
-.study-layer-view { border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; text-align: start; font: inherit; }
+.study-layer-view { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); border-radius: 5px; padding: 5px 7px; text-align: start; font: inherit; }
 .study-layer-view[aria-pressed="true"] { background: var(--selected); }
 .study-sheet-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
 .study-sheet-list .study-sheet-row { margin-bottom: 0; gap: 1px; min-width: 0; }

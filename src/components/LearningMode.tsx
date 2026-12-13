@@ -937,9 +937,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   for (const [sheet, count] of counts) { const layer = studySheetLayer(sheet); studyCounts[layer] = (studyCounts[layer] ?? 0) + count; }
   const keyOf = (action: string) => { const command = commandsByAction.get(action); return command ? shortcutLabel(commandKey(command)) : ""; };
   const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}
-    title={`${t("Live Preview: show the note formatted. Off shows the Markdown source.")} (${keyOf("source")})`}>{t("即时渲染")}</button>;
+    title={`${t("Live Preview: show the note formatted. Off shows the Markdown source.")} (${keyOf("source")})`}>
+    {preview ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{t("即时渲染")}</button>;
   const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}
-    title={t("Clean converted text: fix broken lines and leftovers from PDF or OCR conversion.")}>{t("清理转换文本…")}</button>;
+    title={t("Clean converted text: fix broken lines and leftovers from PDF or OCR conversion.")}>
+    {cleanVisible ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{t("清理转换文本…")}</button>;
   const shownStop = fold.open ? fold.stop : fold.nextStop;
   const foldLabel = shownStop === null ? t("Too short to fold") : stopLabel(shownStop);
   const foldButton = <button type="button" className="fold-toggle" aria-pressed={fold.open} onClick={fold.toggle}

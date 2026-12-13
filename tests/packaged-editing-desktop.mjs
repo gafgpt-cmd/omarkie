@@ -23,6 +23,7 @@ const pass = (name, detail) => console.log(`ok ${profile} ${name}: ${detail}`);
 const shot = name => shots ? page.screenshot({ path: path.join(shots, `${profile}-${name}.png`) }) : undefined;
 const rich = () => page.locator(".rich-document:visible").first();
 const learning = () => page.getByTestId("learning-mode-toggle");
+const livePreview = () => page.locator(".study-rail .rail-source-row").getByRole("button", { name: "Live Preview", exact: true });
 const paragraph = index => rich().locator("p").nth(index);
 async function launch() {
   application = await electron.launch({ executablePath, args, env, timeout: 60000 });
@@ -134,6 +135,12 @@ async function editing(kind, folderOf) {
   pass("highlight menu", "the selection menu sits above the Glass tray");
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.pending)).toBe(0);
+  // Live Preview is a per-note layer, stored for this note; on again before the restart.
+  await livePreview().click();
+  await expect(livePreview()).toHaveAttribute("aria-pressed", "false");
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("omarkie:live-preview:")).map(key => [key.endsWith("note.md"), localStorage.getItem(key)])), [[true, "0"]]);
+  await livePreview().click();
+  await expect(livePreview()).toHaveAttribute("aria-pressed", "true");
   await application.close();
 
   // Glass survives a restart, even when the rebuildable index is torn; Learning mode comes back as it was left.
