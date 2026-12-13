@@ -2560,19 +2560,11 @@
       "build": "renderer"
     },
     {
-      "id": "fold-ui-reading-line-9",
+      "id": "fold-ui-reading-line-10",
       "fix": "current-ui",
       "runner": "gates",
       "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-brief#1",
-      "build": "renderer"
-    },
-    {
-      "id": "fold-ui-reading-line-11",
-      "fix": "current-ui",
-      "runner": "gates",
-      "file": "tests/fold-view-regressions-desktop.mjs",
-      "name": "R9 chapter@0.4/to-takeaway#1",
+      "name": "R9 chapter@0.4/to-key#1",
       "build": "renderer"
     },
     {

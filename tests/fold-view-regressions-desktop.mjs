@@ -270,7 +270,13 @@ const steadiest = (before, after) => before.reduce((best, entry) => {
   const now = after.find(other => other.line === entry.line);
   return now && (!best || Math.abs(now.top - entry.top) < best.shift) ? { line: entry.line, shift: Math.abs(now.top - entry.top) } : best;
 }, null);
-const atRest = async page => { await settle(page); await page.waitForTimeout(250); await settle(page); };
+// At rest once two real frames have rendered: settle's timeout stands in for a frame, and a hidden window renders only
+// now and then, so a timed wait read the page before the units a switch brought near had laid out.
+const atRest = async page => {
+  await settle(page);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await settle(page);
+};
 const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1] ?? null;
 
 // ---------- Ward guide with marks (EN) ----------
