@@ -83,8 +83,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const activePath = documents.find(record => record.id === activeId)?.path;
   useEffect(() => {
     // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
-    // A broad folder (home, Downloads) lists only the notes opened on their own: each new one joins it.
-    if (!ready || !activePath || folder && inside(folder, activePath) && (!pinned || files.some(file => file.path === activePath))) return;
+    // A folder the user opened stays open. A broad folder (home, Downloads) lists only the notes opened on their own.
+    if (!ready || !activePath || folder && !pinned || pinned && files.some(file => file.path === activePath)) return;
     let stale = false;
     void host.adoptFolder(activeId).then(result => {
       if (stale || !result) return;
