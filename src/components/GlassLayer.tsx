@@ -53,9 +53,9 @@ import GlassTiles, { type TileShape } from "./GlassTiles";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
-import { glassLayerOf, layerCounts, type GlassLayerId } from "../../shared/glass-layers.mjs";
+import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
-import { glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
@@ -74,6 +74,7 @@ import {
 import { encodeVoiceWav, lectureDefaults, timestampLabel, voiceDefaults, voiceKeyMatches, type Utterance } from "../../shared/voice.mjs";
 import GlassSwapPanel from "./GlassSwapPanel";
 import type { MeasureMode } from "./ImageVisuals";
+import MoveToLayer from "./MoveToLayer";
 import { t } from "../i18n";
 import "./glass.css";
 import "./board.css";
@@ -138,6 +139,8 @@ interface GlassReply extends GlassHistoryState {
   magnets?: GlassMagnet[];
   trash?: GlassMagnet[];
   magnet?: GlassMagnet | null;
+  stack?: GlassStackEntry[];
+  members?: Record<string, string>;
   promptDue?: Record<string, number>;
   due?: number;
   graded?: boolean;
@@ -265,10 +268,10 @@ const magnetLabel = (magnet: GlassMagnet) => {
 };
 
 // One sticky note: paper, six colours, fold to a dot, delete to the trash, typing saved as it settles.
-function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, onFold, onColor, onDelete, onMerge, onJump, onNudge }: {
+function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, onFold, onColor, onDelete, onMerge, onJump, onNudge, onLayer }: {
   note: StickyNote; place: GlassPlacement; selected: boolean; editing: boolean; onSelect(): void; onEdit(editing: boolean): void;
   onText(text: string): void; onFold(folded: boolean): void; onColor(color: StickyNote["color"]): void; onDelete(): void;
-  onMerge(): void; onJump?(): void; onNudge(dx: number, dy: number): void;
+  onMerge(): void; onJump?(): void; onNudge(dx: number, dy: number): void; onLayer(layer: string): void;
 }) {
   const [draft, setDraft] = useState(note.text);
   const committed = useRef(note.text), latest = useRef(note.text), text = useRef<HTMLTextAreaElement>(null);
@@ -319,6 +322,7 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
         <button type="button" className="glass-note-tool" aria-label={t("Fold note")} title={t("Fold note")} onClick={() => onFold(true)}>–</button>
         {onJump && note.source && <button type="button" className="glass-note-tool" data-glass-jump aria-label={t("Jump to source")} title={t("Jump to source")} onClick={onJump}>↩</button>}
         <button type="button" className="glass-note-tool" data-glass-merge={note.id} aria-label={t("Merge down")} title={t("Merge down into the page")} onClick={onMerge}>⇩</button>
+        <MoveToLayer magnet={note.id} home="notes" onMove={onLayer} />
         <button type="button" className="glass-note-tool" aria-label={t("Move note to trash")} title={t("Move to trash")} onClick={onDelete}>×</button>
       </div>
       <span className="glass-note-grip glass-note-grip-right" data-grip="right" aria-hidden="true" />
@@ -842,7 +846,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!path || !scope) return;
     void queueGlassRead(scope, () => owner.current === scope && path === latest.current.note, async fresh => {
       const value = await glassCall({ note: path, action: "layers" }).catch(() => undefined);
-      if (fresh() && value?.layers) publishGlassLayers(scope, value.layers, value.counts);
+      if (fresh() && value?.layers) publishGlassLayers(scope, value.layers, value.counts, { stack: value.stack, members: value.members });
     });
   }, [glassCall, scope]);
 
@@ -853,6 +857,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!path || !scope) return Promise.resolve(undefined);
     if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
     const mutation: Record<string, unknown> = { note: path, ...request };
+    // The pencil on a layer a person made sends new marks there; ink keeps its shared surface.
+    const active = activeGlassLayer(scope);
+    const fields = request.fields as Record<string, unknown> | undefined;
+    if (request.action === "add" && active && fields && typeof fields === "object" && !manualLayerId(fields.layer)) {
+      const home = glassLayerOf(String(fields.kind ?? ""));
+      if (home && home !== "ink") mutation.fields = { ...fields, layer: active };
+    }
     const group = request.historyGroup ?? historyGroup.current;
     if (group) mutation.historyGroup = group;
     const chipAtSend = chipGroup.current;
@@ -865,7 +876,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         if (Array.isArray(value.trash)) setTrash(value.trash);
         pendingWrites.current = Math.max(0, pendingWrites.current - 1);
         if (pendingWrites.current === 0) setSaved("saved");
-        if (["add", "delete", "restore", "voice-memo"].includes(String(request.action))) recount();
+        if (["add", "delete", "restore", "voice-memo"].includes(String(request.action)) || (request.action === "set" && fields && "layer" in fields)) recount();
         return value;
       } catch (error) {
         pendingWrites.current = Math.max(0, pendingWrites.current - 1);
@@ -993,7 +1004,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         applyMagnets(value.magnets ?? []);
         setPromptDue(value.promptDue);
         setTrash(value.trash ?? []);
-        publishGlassLayers(scope, value.layers, layerCounts(value.magnets ?? []));
+        publishGlassLayers(scope, value.layers, value.counts ?? layerCounts(value.magnets ?? []), { stack: value.stack, members: value.members ?? layerMembers(value.magnets ?? []) });
         setSaved("saved");
         const studyState = await glassCall({ note: path, action: "study-state" }).catch(() => undefined);
         if (!fresh()) return;
@@ -3670,6 +3681,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           setMagnets(current => current.map(item => item.id === stickie.id ? { ...item, x, y } : item));
           void send({ action: "set", magnet: stickie.id, fields: { x, y } });
         }}
+        onLayer={layer => void send({ action: "set", magnet: stickie.id, fields: { layer } })}
         onMerge={() => void openMerge(stickie.id)}
         {...(stickie.source ? { onJump: () => jumpToSource(stickie.source!) } : {})}
         onDelete={() => removeMark(stickie.id)} />)}
@@ -3703,6 +3715,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           onCached={(answer, answerAt) => patchCard(card.id, { answer, answerAt })}
           onMark={marked => patchCard(card.id, { marked })}
           onAccept={() => patchCard(card.id, { proposed: false })}
+          onLayer={layer => void send({ action: "set", magnet: card.id, fields: { layer } })}
           onDelete={() => removeMark(card.id)} onMerge={() => void openMerge(card.id)} />; })}
       {compares.map(compare => { const place = layout.places[compare.id];
         if (place?.status !== "resolved" || !note) return null;

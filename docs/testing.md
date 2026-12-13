@@ -35,7 +35,7 @@
 - One desktop worker per job. No retries hiding failures.
 - Keep evidence outside the checkout with `OMARKIE_BENCH_DIR`.
 - Local canonical runs need rootless Podman and a self-contained Node distribution.
-- `tests/visual-runtime.json` pins the image digest, architecture and Node version.
+- `tests/visual-runtime.json` pins the image digest, architecture, Node version and About version (bench and regression-proof builds).
 - The complete local bench mounts linked-worktree Git metadata read-only for parent-commit proof.
 
 ## Glass and Fold

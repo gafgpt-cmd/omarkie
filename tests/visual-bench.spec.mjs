@@ -5,6 +5,7 @@ import { test, expect } from "playwright/test";
 import axe from "axe-core";
 import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
 import { appReady } from "./app-readiness.mjs";
+import visualRuntime from "./visual-runtime.json" with { type: "json" };
 
 const exact = name => ({ name, exact: true });
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
@@ -68,7 +69,7 @@ test("shell", async ({}, info) => {
       await command(page, t, action);
       await expect(page.getByRole("dialog")).toBeVisible();
       if (action === "about") await expect(page.locator(".about-details"), "About must show the harness-pinned version, not package.json")
-        .toContainText(`${process.env.VITE_OMARKIE_VISUAL_VERSION} (dev)`);
+        .toContainText(`${visualRuntime.aboutVersion} (dev)`);
       await capture(name);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -34,7 +34,13 @@ await runMenuAudit(async () => {
   await command("source");
   await expect.poll(() => application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("bold").enabled)).toBe(true);
   pass("Native context availability", "Rich formatting is disabled while source mode is active");
-  for (const action of ["focus", "typewriter"]) {
+  // Focus is a bottom-bar toggle: its pressed state is the mark; More no longer repeats it.
+  await command("focus", "shortcut");
+  await expect(page.locator(".quick-actions .focus-toggle")).toHaveAttribute("aria-pressed", "true");
+  await command("focus", "toolbar");
+  await expect(page.locator(".quick-actions .focus-toggle")).toHaveAttribute("aria-pressed", "false");
+  pass("Bottom bar Focus toggle", "Shortcut and the bottom-bar button share one pressed state");
+  for (const action of ["typewriter"]) {
     await command(action, "shortcut");
     const group = groups.find(entry => entry.items.some(item => item.action === action));
     const opener = page.locator(".menu-bar").getByRole("button", { name: t(group.title), exact: true });

@@ -99,7 +99,8 @@ for (const language of ["en", "es"]) {
     // An imported card is answered like any other: the grade lands in the study journal.
     const answers = (await journal()).reviews.length;
     await panel.locator("[data-srs-grade='good']").click();
-    await expect(front).not.toHaveText("Morphine: main receptor?");
+    // The answer moves on: to the next card, or to "Session finished" when this card was the plan's last.
+    await expect(front.filter({ hasText: "Morphine: main receptor?" })).toHaveCount(0);
     assert.equal((await journal()).reviews.length, answers + 1);
     assert.deepEqual(errors, []);
   } finally { await app.close(); await rm(home, { recursive: true, force: true }); }

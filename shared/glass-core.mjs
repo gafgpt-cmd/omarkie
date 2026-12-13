@@ -238,7 +238,7 @@ export function replayJournalText(text) {
       if (typeof record.layer !== "string" || !record.layer || record.layer.length > 40) { invalid += 1; quarantined.push({ reason: "invalid-layer", line }); continue; }
       const hlc = record.hlc, device = typeof record.device === "string" ? record.device : "";
       if (!parseClock(hlc)) { invalid += 1; quarantined.push({ reason: "invalid-clock", line }); continue; }
-      if (!["visible", "locked", "opacity"].includes(record.field)) { invalid += 1; quarantined.push({ reason: "invalid-layer", line }); continue; }
+      if (!["visible", "locked", "opacity", "name", "order", "removed"].includes(record.field)) { invalid += 1; quarantined.push({ reason: "invalid-layer", line }); continue; }
       clocks.push(hlc);
       let fields = layers.get(record.layer);
       if (!fields) { fields = new Map(); layers.set(record.layer, fields); }

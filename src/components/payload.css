@@ -1,24 +1,30 @@
-.app-shell.payload-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) min(32vw, 420px); }
-.app-shell.sidebar-hidden.payload-open { grid-template-columns: 0 minmax(0, 1fr) min(38vw, 420px); }
+.app-shell.payload-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto; }
+.app-shell.sidebar-hidden.payload-open { grid-template-columns: 0 minmax(0, 1fr) auto; }
 .payload-panel {
   grid-area: 2 / 3;
+  width: min(var(--right-panel-width, min(32vw, 420px)), 60vw);
   min-height: 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   background: var(--paper);
   border-inline-start: 1px solid var(--border);
   font-size: 13px;
 }
+.sidebar-hidden > .payload-panel { width: min(var(--right-panel-width, min(38vw, 420px)), 60vw); }
 .payload-panel > header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
   border-bottom: 1px solid var(--border);
 }
 .payload-panel h2 { margin: 0; font-size: 14px; }
-.payload-body { padding: 16px 16px 36px; overflow: auto; overflow-wrap: anywhere; }
+/* The body is the only scroller: it can shrink, so the header stays on screen however long the answer is. */
+.payload-body { flex: 1 1 auto; min-height: 0; padding: 16px 16px 36px; overflow: auto; overflow-wrap: anywhere; }
 .payload-body p { line-height: 1.45; }
 .payload-notice { border-inline-start: 2px solid var(--accent); padding-inline-start: 10px; margin-bottom: 14px; }
 .payload-notice p { margin: 0 0 6px; }
@@ -36,8 +42,9 @@
 .tutor-sources button { display: grid; gap: 3px; width: 100%; padding: 6px 0; text-align: start; border-block-end: 1px solid var(--border); overflow-wrap: anywhere; }
 .tutor-sources span, .tutor-uncited { color: var(--muted); }
 @media (max-width: 800px) {
-  .app-shell.payload-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-  .app-shell.sidebar-hidden.payload-open { grid-template-columns: 0 minmax(0, 1fr); }
-  .payload-panel { grid-area: 2 / 2; justify-self: end; width: min(100%, 360px); z-index: 8; }
+  .app-shell .payload-panel { width: min(var(--right-panel-width, 320px), 50vw); }
+}
+@media (max-width: 760px) {
+  .app-shell.payload-open { grid-template-columns: 0 minmax(0, 1fr) auto; }
 }
 @media print { .payload-panel { display: none; } }

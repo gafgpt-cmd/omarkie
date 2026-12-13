@@ -438,7 +438,9 @@ function tokenInlineHtml(
     if (token.type === "softbreak" || token.type === "hardbreak") {
       const end = raw.indexOf("\n", cursor);
       const before = end < 0 ? "" : raw.slice(cursor, end);
-      append(meta(before) + '<span class="md-newline">\n</span><br />');
+      // CommonMark: a lone newline inside a paragraph is a soft break and reads as a space; an alert title keeps its own line.
+      const soft = token.type === "softbreak" && !(environment.alertType && /^\[![\w-]+\][+-]?[ \t]*$/.test(raw.slice(0, cursor)));
+      append(meta(before) + (soft ? '<span class="md-newline md-softbreak">\n</span>' : '<span class="md-newline">\n</span><br />'));
       cursor = end < 0 ? cursor : end + 1;
       continue;
     }
