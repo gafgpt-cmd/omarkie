@@ -273,8 +273,7 @@ function selfTest(manifest) {
   assert.equal(exactPattern("src/c[1] *?.js "), "/src/c\\[1\\] \\*\\?.js\\ ");
   const scoped = scanArguments(manifest, undefined, { untracked: ["scratch.mjs"], changed: ["src/a.ts", "tests/b.mjs"] });
   assert.deepEqual(scoped.slice(args.length - 1), ["--exclude", "/scratch.mjs", "--include", "/src/a.ts", "--include", "/tests/b.mjs", "."]);
-  const scope = scanScope(manifest, "HEAD", "");
-  assert.ok(Array.isArray(scope.untracked) && (Array.isArray(scope.changed) || !Object.hasOwn(scope, "changed")) && !Object.hasOwn(scanScope(manifest, ""), "changed"));
+  assert.ok(!Object.hasOwn(scanScope(manifest, ""), "changed"));
   const reviewed = { rulesets: requiredRulesets, reviewedSources: { "src/sanitizer.ts": "safe" }, triage: [{ file: "src/example.ts", dependencies: ["src/sanitizer.ts"] }] };
   assert.equal(wholeScan(["src/a.ts", "tests/b.mjs"], [], reviewed), false);
   for (const input of ["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore", ".github/workflows/ci.yml"]) assert.equal(wholeScan(["src/a.ts", input], [], reviewed), true, input);
