@@ -21,7 +21,8 @@ import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
 import { atomicWrite, DocumentStore } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
-import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import { launchFiles, launchLinks } from "./launch-files.mjs";
 import { readOmarchyTheme, watchOmarchyTheme } from "./omarchy.mjs";
 import { languages, resolveLanguage } from "../shared/i18n.mjs";
@@ -31,8 +32,11 @@ import { openShowcase, showcaseDocuments, showcaseFolderName, showcaseSource } f
 import { dictionaryDownloadURL, dictionarySource, seedDictionaries } from "./spellcheck.mjs";
 import { convertPdf, isPdf, pdfConverter } from "./pdf.mjs";
 import { ttsTextLimit } from "../shared/tts.mjs";
+import { keepStoresAway, settleHome, storeHome, storeHomesIn } from "./store-home.mjs";
 // Feature modules load on first use, not before the window (launch budget, tests/perf-budgets.json).
 // Asset modules a first document needs are warmed once the window's page has loaded.
+// A loose note adopts its folder only when that folder is small enough to scan whole.
+const adoptEntryLimit = 500;
 const interchange = () => import("./interchange.mjs");
 const documentWorkflows = () => import("./document-workflows.mjs");
 const pluginHost = () => import("./plugins.mjs");
@@ -111,6 +115,7 @@ if (process.env.OMARKIE_DATA_DIR)
   app.setPath("userData", process.env.OMARKIE_DATA_DIR);
 app.setName("Omarkie");
 seedDictionaries(dictionarySource(root), app.getPath("userData"));
+storeHomesIn(app.getPath("userData"));
 protocol.registerSchemesAsPrivileged([
   { scheme: "omarkie", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   {
@@ -293,7 +298,7 @@ function announceGlass(request, result, folder) {
 let deckQueue = { service: null, dirty: true, signature: null, run: Promise.resolve() };
 const deckReads = /^(?:srs-|study-cards$)/;
 function deckSignature(root) {
-  return stat(path.join(root, ".omarkie", "store.jsonl"), { bigint: true })
+  return stat(path.join(storeHome(root), "store.jsonl"), { bigint: true })
     .then(info => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`, error => error.code === "ENOENT" ? "" : null);
 }
 function markDeck() {
@@ -384,6 +389,7 @@ async function syncGlassNow(folder) {
     const [{ GlassService }, { GlassSync }] = await Promise.all([import("./glass-service.mjs"), import("./glass-sync.mjs")]);
     step("import");
     if (glassRuntime.folder !== folder) return;
+    await settleHome(root);
     const service = await new GlassService({ root, appData: app.getPath("userData"), t, trashItem: file => shell.trashItem(file) }).open({ passive: true });
     step("service-open");
     if (glassRuntime.folder !== folder) { await service.close(); return; }
@@ -970,6 +976,23 @@ const handlers = {
     return scanned;
   },
   scan: () => store.scan(),
+  // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
+  adoptFolder: async (_, id) => {
+    const file = store.require(id).path;
+    if (!file || isPdf(file)) return null;
+    const folder = await realpath(path.dirname(file)).catch(() => null);
+    if (!folder || store.folder && path.relative(store.folder, await realpath(file).catch(() => file)).split(path.sep)[0] !== "..") return null;
+    // Home, Downloads, Desktop, temp and the file system root are never scanned for one note, nor is a crowded folder.
+    const named = ["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } });
+    const broad = await Promise.all([...named, os.tmpdir(), "/tmp", path.parse(folder).root].filter(Boolean)
+      .map(place => realpath(place).catch(() => place)));
+    if (broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit) return null;
+    await keepStoresAway(folder);
+    const scanned = await store.scan(folder);
+    void workspace.remember(scanned.folder, true).catch(showError);
+    prioritizeGlass(file);
+    return scanned;
+  },
   token: async (_, token) => { const record = await store.openToken(token); void workspace.remember(record.path).catch(showError); prioritizeGlass(record.path); return record; },
   reopen: (_, id) => store.reload(id),
   writeClipboard: (_, text) => clipboard.writeText(String(text)),

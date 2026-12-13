@@ -199,6 +199,7 @@ export interface Host {
   open(): Promise<DocumentRecord | null>;
   openFolder(): Promise<FolderResult | null>;
   scan(): Promise<FolderResult>;
+  adoptFolder(id: string): Promise<FolderResult | null>;
   fileOperation(operation: FileOperation): Promise<PathChange | null>;
   onFileOperation(callback: (phase: string, change: PathChange) => Promise<boolean>): () => void;
   recent(): Promise<RecentEntry[]>;

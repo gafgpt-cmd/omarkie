@@ -78,6 +78,18 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       disposed = true;
     };
   }, []);
+  const activePath = documents.find(record => record.id === activeId)?.path;
+  useEffect(() => {
+    // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
+    if (!ready || !activePath || folder && inside(folder, activePath)) return;
+    let stale = false;
+    void host.adoptFolder(activeId).then(result => {
+      if (stale || !result) return;
+      current.current = { ...current.current, folder: result.folder };
+      setFolder(result.folder); setFiles(result.files); reportFolderScan(result);
+    }).catch(notify);
+    return () => { stale = true; };
+  }, [ready, activeId, activePath, folder]);
   useEffect(() => {
     if (!ready) return;
     // Large drafts are serialized whole; wait for a longer pause before writing them.

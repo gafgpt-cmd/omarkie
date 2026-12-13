@@ -7,6 +7,7 @@ import { t } from "./i18n.mjs";
 import readingCore from "../shared/reading-core.cjs";
 import { atomicWrite, digest } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
+import { settleHome, storeHome } from "./store-home.mjs";
 
 const { validate, putDocument, checkMove, checkPending, tracked, validPath, readJournal, applyRow, pending, badRows, hasTrash, query, readingMarkdown, imageType, imageItem, maxImageBytes } = readingCore(digest, t);
 export { readingMarkdown };
@@ -72,7 +73,7 @@ async function directoryAt(root, directory, create = false) {
     }
     metadata ??= await info(directory);
   }
-  if (metadata && (!metadata.isDirectory() || await realpath(directory) !== path.join(root, ".omarkie"))) throw unsafe();
+  if (metadata && (!metadata.isDirectory() || await realpath(directory) !== storeHome(root))) throw unsafe();
   return metadata !== null;
 }
 
@@ -138,7 +139,7 @@ async function acquire(lock) {
 }
 
 async function locked(root, create, run) {
-  const directory = path.join(root, ".omarkie"), lock = path.join(directory, "journal.lock");
+  const directory = await settleHome(root), lock = path.join(directory, "journal.lock");
   if (!await directoryAt(root, directory, create)) return run(false);
   const uninitialized = async () => !await info(path.join(directory, "store.jsonl")) && !await info(lock);
   if (!create && await uninitialized()) return run(false);
@@ -191,7 +192,7 @@ async function moveFingerprint(root, prefix, files, skipMissing = false) {
 }
 
 async function transaction(root, writing, run) {
-  const log = path.join(root, ".omarkie", "store.jsonl");
+  const log = path.join(storeHome(root), "store.jsonl");
   const metadata = regular(await info(log));
   if (!metadata && !writing) return run(null);
   const flags = (writing ? constants.O_CREAT : 0) | constants.O_RDWR | constants.O_APPEND;
@@ -292,7 +293,7 @@ export async function moveReadingEntries(folder, execute, trashPath) {
     if (trashed) {
       try { await append({ purgeTrash: trashed.id }); }
       catch {
-        const marker = await open(path.join(root, ".omarkie", `purge-${trashed.id}`), "wx", 0o600);
+        const marker = await open(path.join(storeHome(root), `purge-${trashed.id}`), "wx", 0o600);
         await marker.close();
       }
     }
@@ -301,7 +302,7 @@ export async function moveReadingEntries(folder, execute, trashPath) {
 }
 
 async function imagePath(root, hash, create) {
-  const dir = path.join(root, ".omarkie", "scraps");
+  const dir = path.join(await settleHome(root), "scraps");
   if (create) await mkdir(dir, { mode: 0o700 }).catch(error => { if (error.code !== "EEXIST") throw error; });
   if (await realpath(dir) !== dir || !(await lstat(dir)).isDirectory()) throw unsafe();
   const file = path.join(dir, hash);

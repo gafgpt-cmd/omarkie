@@ -52,6 +52,7 @@ import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
 } from "../shared/voice.mjs";
+import { storeHome } from "./store-home.mjs";
 import { GlassHistory, recordsHistory } from "./glass-history.mjs";
 import { createTranslator, resolveLanguage } from "../shared/i18n.mjs";
 
@@ -1226,7 +1227,7 @@ export class GlassService {
 
   // A vault whose only picture store is Learning mode's scraps still opens the glass and migrates them.
   async legacyScraps(name) {
-    const store = path.join(this.root, ".omarkie", "store.jsonl");
+    const store = path.join(storeHome(this.root), "store.jsonl");
     const metadata = await info(store).catch(() => null);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return false;
     const text = await readFile(store, "utf8").catch(() => "");
@@ -1242,7 +1243,7 @@ export class GlassService {
   // Learning mode's image scraps become glass images in place; scraps and their blobs are left alone.
   async importScraps(note) {
     if (this.readOnly || !this.initialized) return 0;
-    const store = path.join(this.root, ".omarkie", "store.jsonl");
+    const store = path.join(storeHome(this.root), "store.jsonl");
     const metadata = await info(store);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return 0;
     const signature = `${metadata.size}:${metadata.mtimeMs}`;
@@ -1263,7 +1264,7 @@ export class GlassService {
     const file = this.journalFor(note), directory = this.assetDir(file);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const taken = await this.takenAssets(directory);
-    const replay = await this.readJournal(file), source = path.join(this.root, ".omarkie", "scraps");
+    const replay = await this.readJournal(file), source = path.join(storeHome(this.root), "scraps");
     let imported = 0;
     for (const scrap of scraps) {
       const id = scrapImageMagnet({ scrap, asset: "image.png" }).id;
