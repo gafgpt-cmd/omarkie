@@ -220,7 +220,8 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
     const log = createWriteStream(path.join(dir, "verify.log"));
     log.on("error", error => console.warn(`verify shard ${shard}: log write failed: ${error.message}`));
     console.log(`verify shard ${shard}: ${steps.length} steps, TMPDIR ${tmp}, log ${path.join(dir, "verify.log")}`);
-    const env = { ...process.env, TMPDIR: tmp, OMARKIE_VERIFY_SHARD: shard };
+    // Windows reads TEMP and TMP, not TMPDIR.
+    const env = { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp, OMARKIE_VERIFY_SHARD: shard };
     let display;
     try {
       if (process.env.OMARKIE_TEST_DISPLAY) display = await startDisplay(dir);

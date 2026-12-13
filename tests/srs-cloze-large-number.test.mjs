@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
 process.env.OMARKIE_LANGUAGE = "en";
 const { cardDrafts } = await import("../src/plugins/ports/srs-cards.ts");
@@ -21,7 +20,8 @@ test("a gap in cloze numbers adds no card", () => {
 // The work must not grow with the number itself: a note that numbers a cloze with a long digit run used to keep the
 // renderer busy for ever. A child process bounds the run without a deadline inside this one.
 test("a cloze numbered with a very long digit run still finishes", () => {
-  const module = fileURLToPath(new URL("../src/plugins/ports/srs-cards.ts", import.meta.url));
+  // A URL, not a path: on Windows import() reads a bare D:\ path as a "d:" URL scheme.
+  const module = new URL("../src/plugins/ports/srs-cards.ts", import.meta.url).href;
   const script = `
     process.env.OMARKIE_LANGUAGE = "en";
     const { cardDrafts } = await import(${JSON.stringify(module)});
