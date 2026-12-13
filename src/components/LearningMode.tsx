@@ -133,7 +133,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const element = popup.current;
     if (element && selection) element.style.top = `${Math.max(4, Math.min(selection.y + 6, window.innerHeight - element.offsetHeight - 4))}px`;
   });
-  const pending = useRef(false);
+  const pending = useRef({ queue: Promise.resolve(true), count: 0 });
   const studiedNodes = useRef<NonNullable<ReturnType<EditorHandle["readingContext"]>>["nodes"]>(undefined);
   const writable = useRef(canWrite);
   useLayoutEffect(() => {
@@ -178,18 +178,23 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     select(undefined); setDraft(undefined);
     if (restore) editor()?.focus();
   }
-  async function change(run: () => Promise<StudyHistory | undefined>, focus = false) {
-    if (pending.current) return false;
-    pending.current = true; setBusy(true); setError("");
-    try {
-      const nextHistory = await run();
-      invalidate(value => value + 1);
-      setHistory(nextHistory);
-      setPicking(undefined);
-      dismiss(focus);
-      return true;
-    } catch (err) { setError(t((err as Error).message)); return false; }
-    finally { pending.current = false; setBusy(false); }
+  // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
+  function change(run: () => Promise<StudyHistory | undefined>, focus = false) {
+    pending.current.count += 1; setBusy(true);
+    const turn = pending.current.queue.then(async () => {
+      setError("");
+      try {
+        const nextHistory = await run();
+        invalidate(value => value + 1);
+        setHistory(nextHistory);
+        setPicking(undefined);
+        dismiss(focus);
+        return true;
+      } catch (err) { setError(t((err as Error).message)); return false; }
+      finally { if (--pending.current.count === 0) setBusy(false); }
+    });
+    pending.current.queue = turn;
+    return turn;
   }
   function write(item: StudyItem, previous?: StudyItem, focus = false) {
     return change(async () => {

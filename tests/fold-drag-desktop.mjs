@@ -31,7 +31,8 @@ async function menuFor(page, t, line) {
   return menu;
 }
 // The grip's drag, as the browser fires it: dragstart fills one DataTransfer, the drop reads it back.
-async function dragLine(page, line, target) {
+// `undo`: the sent notice's Undo label, clicked in the drop's own task, so the drop lands while Undo's write is in flight.
+async function dragLine(page, line, target, undo) {
   await unit(page, line).hover({ position: { x: 40, y: 8 } });
   await expect(page.locator(".fold-grip")).toBeVisible();
   const types = await page.locator(".fold-grip").evaluate(grip => {
@@ -45,14 +46,19 @@ async function dragLine(page, line, target) {
     const grip = document.querySelector(".fold-grip").getBoundingClientRect(), box = element.getBoundingClientRect();
     return grip.right <= box.left && Math.abs(grip.top - box.top) <= 1;
   })).toBe(true);
-  await target.evaluate(zone => {
+  await target.evaluate((zone, undo) => {
     const dataTransfer = window.omarkieDrag;
+    if (undo) {
+      const button = [...document.querySelectorAll(".fold-sent button")].find(candidate => candidate.textContent === undo);
+      if (!button) throw new Error("the sent notice has no Undo");
+      button.click();
+    }
     const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer });
     zone.dispatchEvent(over);
     if (!over.defaultPrevented) throw new Error("the zone refused the fold line");
     zone.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
     document.querySelector(".fold-grip")?.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer }));
-  });
+  }, undo);
   await expect(page.locator(".fold-view")).not.toHaveAttribute("data-dragging", "true");
   return types;
 }
@@ -82,22 +88,6 @@ try {
   const kept = tray(page).locator(".study-scrap", { has: page.locator(".study-fold-line") }).first();
   await expect(kept.locator("q")).toHaveText(definition);
 
-  // A study sheet: the scrap is anchored to the evidence paragraph; Undo peels it off.
-  menu = await menuFor(page, t, ASSESSMENT);
-  const doubts = menu.locator('[data-fold-target="sheet"][data-sheet="doubts"]');
-  // The sheet's row count is the store's settled state: Undo's write is still in flight when the notice closes,
-  // so wait for the count to return before the next write (a write during another is refused).
-  const doubtsCount = page.locator('.study-sheet-row[data-sheet="doubts"] .study-sheet small').first();
-  const doubtsBefore = await doubtsCount.textContent();
-  await doubts.focus();
-  await page.keyboard.press("Enter");
-  await expect(notice(page)).toContainText(t("Added to {{sheet}}", { sheet: t("Doubts") }));
-  await expect(notice(page).getByRole("button", { name: t("Show on page"), exact: true })).toBeVisible();
-  await expect(doubtsCount).not.toHaveText(doubtsBefore ?? "");
-  await notice(page).getByRole("button", { name: t("撤销"), exact: true }).click();
-  await expect(notice(page)).toHaveCount(0);
-  await expect(doubtsCount).toHaveText(doubtsBefore ?? "");
-
   // Ctrl+C and the menu's copy put the same four types on the clipboard.
   await page.evaluate(() => document.addEventListener("copy", event => {
     window.omarkieCopied = Object.fromEntries(event.clipboardData.types.map(type => [type, event.clipboardData.getData(type)]));
@@ -108,9 +98,26 @@ try {
   const copied = await page.evaluate(() => window.omarkieCopied);
   assert.deepEqual(Object.keys(copied).sort(), ["application/x-omarkie-fold+json", "text/markdown", "text/plain", "text/uri-list"]);
 
+  // A study sheet: the scrap is anchored to the evidence paragraph; Undo peels it off.
+  menu = await menuFor(page, t, ASSESSMENT);
+  const doubts = menu.locator('[data-fold-target="sheet"][data-sheet="doubts"]');
+  // The sheet's row count is the store's settled state.
+  const doubtsCount = page.locator('.study-sheet-row[data-sheet="doubts"] .study-sheet small').first();
+  const doubtsBefore = await doubtsCount.textContent();
+  await doubts.focus();
+  await page.keyboard.press("Enter");
+  await expect(notice(page)).toContainText(t("Added to {{sheet}}", { sheet: t("Doubts") }));
+  await expect(notice(page).getByRole("button", { name: t("Show on page"), exact: true })).toBeVisible();
+  await expect(doubtsCount).not.toHaveText(doubtsBefore ?? "");
+
   // The grip's drag onto the tray carries the four types: plain words, a linked excerpt, the payload, the way back.
-  const types = await dragLine(page, ASSESSMENT, tray(page));
+  // It lands in the same task as Undo, while Undo's write is in flight: both writes are kept, in order.
+  const foldScraps = tray(page).locator(".study-scrap", { has: page.locator(".study-fold-line") });
+  const foldScrapsBefore = await foldScraps.count();
+  const types = await dragLine(page, ASSESSMENT, tray(page), t("撤销"));
   await expect(notice(page)).toHaveText(new RegExp(`^${t("Added to loose scraps")}`));
+  await expect(doubtsCount).toHaveText(doubtsBefore ?? "");
+  await expect(foldScraps).toHaveCount(foldScrapsBefore + 1);
   assert.deepEqual(Object.keys(types).sort(), ["application/x-omarkie-fold+json", "text/markdown", "text/plain", "text/uri-list"]);
   assert.equal(types["text/uri-list"], `omarkie://open?note=ward.md&line=${ASSESSMENT}&stop=key`);
   assert.match(types["text/markdown"], new RegExp(`> — \\[\\[ward#[^\\]]+\\]\\] · L${ASSESSMENT}\\n$`));
