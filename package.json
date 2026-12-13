@@ -1,6 +1,6 @@
 {
   "name": "omarkie",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "A local Markdown writing space with live rendering and lossless source editing.",
   "private": true,
   "type": "module",
