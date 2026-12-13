@@ -1,7 +1,7 @@
 // Menu audit, part 3 of 3: block formatting, exports, sidebar views, insert dialogs, find, files, images, workflows, language and quit.
 import { expect } from "playwright/test";
 import assert from "node:assert/strict";
-import { readFile, readdir, writeFile, mkdir, stat, symlink } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, stat, chmod } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { createServer } from "node:http";
@@ -402,7 +402,10 @@ await runMenuAudit(async () => {
   await command("preferences");
   const pandoc = await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc);
   if (pandoc) {
-    chosenPandoc = path.join(data, "selected-pandoc"); await symlink(pandoc, chosenPandoc);
+    // A wrapper, not a symlink: version managers (mise shims) dispatch by argv[0] name and reject a renamed link.
+    chosenPandoc = path.join(data, "selected-pandoc");
+    await writeFile(chosenPandoc, `#!/bin/sh\nexec '${pandoc.replaceAll("'", "'\\''")}' "$@"\n`);
+    await chmod(chosenPandoc, 0o755);
     await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, chosenPandoc);
     await preferences().getByRole("button", { name: t("选择 Pandoc…"), exact: true }).click({ force: true });
     await expect(preferences()).toContainText(chosenPandoc);
