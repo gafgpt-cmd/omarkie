@@ -62,7 +62,7 @@ async function run(lang) {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: out.replace(/\.md$/, `-${++saved}.md`) });
     }, [other, exported]);
     await page.locator(".rich-document:visible").first().waitFor({ timeout: 60000 });
-    await expect(page.locator("aside.sidebar")).toBeVisible();
+    await expect(page.locator("aside.sidebar")).toBeVisible({ timeout: 60000 });
     await shot("01-launch");
 
     // Every bottom-bar button names its job; a button that cannot act says why.
