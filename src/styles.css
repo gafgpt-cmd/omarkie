@@ -1102,6 +1102,11 @@ body:has(.glass-banner) .toast {
   font-size: 0;
   line-height: 0;
 }
+.rich-document .md-newline.md-softbreak {
+  font-size: inherit;
+  line-height: inherit;
+  white-space: normal;
+}
 .rich-document code {
   font:
     0.9em/1.6 Menlo,
