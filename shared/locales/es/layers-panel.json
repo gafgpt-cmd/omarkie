@@ -52,5 +52,14 @@
   "The level Fold opens at and shows now.": "El nivel al que abre Plegar y que muestra ahora.",
   "The main takeaways, about 45%.": "Las ideas principales, cerca del 45%.",
   "Unlock the layer to delete it.": "Desbloquea la capa para borrarla.",
-  "Your layer. Move a note or card here from its menu.": "Tu capa. Mueve aquí una nota o tarjeta desde su menú."
+  "Your layer. Move a note or card here from its menu.": "Tu capa. Mueve aquí una nota o tarjeta desde su menú.",
+  "Presets": "Ajustes rápidos",
+  "Clean reader": "Lectura limpia",
+  "Study": "Estudio",
+  "Annotate": "Anotar",
+  "Custom": "Personalizado",
+  "Clean reader: Fold, study sheets and Glass off.": "Lectura limpia: Fold, hojas de estudio y Glass apagados.",
+  "Study: Fold at Key with your study sheets.": "Estudio: Fold en Clave con tus hojas de estudio.",
+  "Annotate: Glass on to write over the note.": "Anotar: Glass encendido para escribir sobre la nota.",
+  "Custom: your own mix of layers.": "Personalizado: tu propia mezcla de capas."
 }

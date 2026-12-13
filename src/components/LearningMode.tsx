@@ -975,6 +975,34 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setSolo(undefined);
     for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet)) return;
   }
+  // One click sets Fold, study sheets and Glass together; any other mix of rows shows as Custom.
+  type Preset = "clean" | "study" | "annotate";
+  const presetOf = (): Preset | null => {
+    if (!fold.open && !sheetsShown && !glass) return "clean";
+    if (fold.open && fold.stop === "key" && (sheetsShown || !sheets.length) && !glass) return "study";
+    if (!fold.open && !sheetsShown && glass) return "annotate";
+    return null;
+  };
+  const preset = presetOf();
+  function applyPreset(next: Preset) {
+    const wantFold = next === "study";
+    if (wantFold && !fold.open) fold.toggle();
+    if (wantFold) fold.setStop?.("key");
+    if (!wantFold && fold.open) fold.toggle();
+    if (glass !== (next === "annotate")) toggleGlass?.();
+    if (saved && sheetsShown !== wantFold) void showSheets(wantFold);
+  }
+  const presetHints: Record<Preset, string> = {
+    clean: "Clean reader: Fold, study sheets and Glass off.",
+    study: "Study: Fold at Key with your study sheets.",
+    annotate: "Annotate: Glass on to write over the note.",
+  };
+  const presetNames: Record<Preset, string> = { clean: "Clean reader", study: "Study", annotate: "Annotate" };
+  const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
+    {(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
+      disabled={busy || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => applyPreset(name)}>{t(presetNames[name])}</button>)}
+    {!preset && <span className="rail-preset-custom" data-preset-custom title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>}
+  </div>;
   const sheetButtons = sheets.map(sheet => {
     const count = counts.get(sheet.id) ?? 0;
     return <li key={sheet.id} className="study-sheet-row" data-fold-drop="sheet" data-sheet={sheet.id}><button type="button" className="study-sheet" data-colour={sheet.colour}
@@ -1009,6 +1037,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   return <>
     {sheetsRoot && createPortal(<section className="layers-rail study-rail" aria-label={t("Layers")}>
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
+      {presetBar}
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
         <div className="rail-read-controls">{glassButton}{explodeButton}{saved && peekButton}</div>
@@ -1048,6 +1077,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     </section>, sheetsRoot)}
     <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
+      {presetBar}
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
       {foldNote}
       <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />

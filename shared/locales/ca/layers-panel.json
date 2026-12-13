@@ -52,5 +52,14 @@
   "The level Fold opens at and shows now.": "El nivell al qual obre Plegar i que mostra ara.",
   "The main takeaways, about 45%.": "Les idees principals, prop del 45%.",
   "Unlock the layer to delete it.": "Desbloqueja la capa per esborrar-la.",
-  "Your layer. Move a note or card here from its menu.": "La teva capa. Mou-hi una nota o targeta des del seu menú."
+  "Your layer. Move a note or card here from its menu.": "La teva capa. Mou-hi una nota o targeta des del seu menú.",
+  "Presets": "Ajustos ràpids",
+  "Clean reader": "Lectura neta",
+  "Study": "Estudi",
+  "Annotate": "Anotar",
+  "Custom": "Personalitzat",
+  "Clean reader: Fold, study sheets and Glass off.": "Lectura neta: Fold, fulls d'estudi i Glass apagats.",
+  "Study: Fold at Key with your study sheets.": "Estudi: Fold a Clau amb els teus fulls d'estudi.",
+  "Annotate: Glass on to write over the note.": "Anotar: Glass encès per escriure sobre la nota.",
+  "Custom: your own mix of layers.": "Personalitzat: la teva pròpia barreja de capes."
 }

@@ -52,5 +52,14 @@
   "The level Fold opens at and shows now.": "The level Fold opens at and shows now.",
   "The main takeaways, about 45%.": "The main takeaways, about 45%.",
   "Unlock the layer to delete it.": "Unlock the layer to delete it.",
-  "Your layer. Move a note or card here from its menu.": "Your layer. Move a note or card here from its menu."
+  "Your layer. Move a note or card here from its menu.": "Your layer. Move a note or card here from its menu.",
+  "Presets": "Presets",
+  "Clean reader": "Clean reader",
+  "Study": "Study",
+  "Annotate": "Annotate",
+  "Custom": "Custom",
+  "Clean reader: Fold, study sheets and Glass off.": "Clean reader: Fold, study sheets and Glass off.",
+  "Study: Fold at Key with your study sheets.": "Study: Fold at Key with your study sheets.",
+  "Annotate: Glass on to write over the note.": "Annotate: Glass on to write over the note.",
+  "Custom: your own mix of layers.": "Custom: your own mix of layers."
 }
