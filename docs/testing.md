@@ -76,6 +76,9 @@
 
 - Semgrep uses maintained JavaScript, TypeScript, React, Node, secrets and Electron rules.
 - Metrics and version checks are disabled. Parser errors and timeouts fail closed.
+- Scan covers tracked files only; untracked files are excluded.
+- PR CI (`OMARKIE_SECURITY_CHANGED=HEAD^1`) scans only the PR's changed files. Full scan instead when the PR deletes a file or touches a scan input (`scripts/security.mjs`, `scripts/semgrep.yml`, suppressions, `.semgrepignore`, `ci.yml` scanner pin, triage/reviewed sources, local rules). Push to main and nightly scan everything.
+- No-mistakes `lint` holds the same host lock as `test`: scan never shares the CPU with a verify run.
 - Security reports retain finding metadata, not matched secret text.
 - Dependency audit findings outside the lint ratchet's recorded counts fail the gate.
 - `docs/spec-traceability.json` links original requirements to consumer assertions or explicit gaps.

@@ -85,7 +85,9 @@ function suppressor(suppressions) {
     if (count > 0) left.set(key, count - 1);
     return count > 0;
   };
-  known.stale = audited => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited))
+  // A changed-files scan only proves suppressions stale for the files it scanned.
+  known.stale = (audited, scanned) => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited)
+    && (!scanned || scanned.includes(key.split("\0")[0])))
     .map(([key]) => finding(key.split("\0")[0], 1, "security.stale-suppression", "ERROR"));
   return known;
 }
@@ -93,7 +95,7 @@ function suppressor(suppressions) {
 // Exit 1 means findings and 3 means unparsable targets; both are judged item by item.
 const judged = status => status === 1 || status === 3;
 
-function semgrepReport(data, status, config, hashes, suppressions = {}) {
+function semgrepReport(data, status, config, hashes, suppressions = {}, scanned) {
   if (!data || !Array.isArray(data.results) || !Array.isArray(data.errors)) return { code: status || 2, findings: [diagnostic("semgrep.invalid-output")] };
   const findings = data.results.map(result => finding(result.path, result.start?.line, result.check_id, result.extra?.severity));
   const errors = data.errors.map(error => {
@@ -104,7 +106,7 @@ function semgrepReport(data, status, config, hashes, suppressions = {}) {
   });
   const known = suppressor(suppressions);
   const unreviewed = findings.filter(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources))).filter(item => !known(item)).length;
-  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false);
+  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false, scanned);
   if (judged(status) && !unreviewed && !failed && !stale.length) return { code: 0, findings: [...findings, ...errors] };
   return { code: status || (failed ? 2 : unreviewed || stale.length ? 1 : 0), findings: [...findings, ...errors, ...stale] };
 }
@@ -151,10 +153,37 @@ function run(command, args, project) {
   return { data, status };
 }
 
-function scanArguments(config, local) {
+function scanArguments(config, local, scope = { untracked: [] }) {
   const configs = config.rulesets.map(ruleset => local ? path.resolve(local, `${ruleset.slice(2)}.yml`) : ruleset);
   return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--timeout=60", "--max-target-bytes=0",
-    ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]), "."];
+    ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]),
+    ...scope.untracked.flatMap(file => ["--exclude", exactPattern(file)]), ...(scope.changed ?? []).flatMap(file => ["--include", exactPattern(file)]), "."];
+}
+
+// Gitignore-syntax pattern matching exactly one repository path, as Semgrep's --include/--exclude read it.
+const exactPattern = file => `/${file.replace(/[\\*?[\]]/g, "\\$&").replace(/ $/, "\\ ")}`;
+
+function gitFiles(args) {
+  const result = spawnSync("git", ["-c", "core.quotePath=false", args[0], "-z", ...args.slice(1)], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "ignore"] });
+  assert.equal(result.status, 0);
+  return result.stdout.split("\0").filter(Boolean);
+}
+
+// Tracked files only: Semgrep also scans untracked, unignored files. With OMARKIE_SECURITY_CHANGED=<git ref>
+// (PR CI) only files changed since that ref are scanned; the scheduled and main-branch runs scan everything.
+function scanScope(config, base = process.env.OMARKIE_SECURITY_CHANGED, rules = process.env.SEMGREP_RULES_DIR) {
+  const untracked = gitFiles(["ls-files", "--others", "--exclude-standard"]);
+  if (!base) return { untracked };
+  const changed = gitFiles(["diff", "--name-only", "--no-renames", "--diff-filter=d", base, "--"]);
+  const deleted = gitFiles(["diff", "--name-only", "--no-renames", "--diff-filter=D", base, "--"]);
+  return wholeScan(changed, deleted, config, rules) ? { untracked } : { untracked, changed };
+}
+
+function wholeScan(changed, deleted, config, rules) {
+  const inputs = new Set(["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore", ".github/workflows/ci.yml",
+    ...Object.keys(config.reviewedSources), ...config.triage.flatMap(entry => [entry.file, ...(entry.dependencies ?? [])]),
+    ...(rules ? config.rulesets.map(ruleset => path.relative(root, path.resolve(rules, `${ruleset.slice(2)}.yml`)).split(path.sep).join("/")) : [])]);
+  return deleted.length > 0 || changed.some(file => inputs.has(file));
 }
 
 const emptyIgnore = text => text.split(/\r?\n/).every(line => !line.trim() || line.trimStart().startsWith("#"));
@@ -162,8 +191,11 @@ const emptyIgnore = text => text.split(/\r?\n/).every(line => !line.trim() || li
 function scan(config) {
   // An absent .semgrepignore silently excludes tests through Semgrep's implicit defaults.
   assert.ok(emptyIgnore(readFileSync(new URL("../.semgrepignore", import.meta.url), "utf8")));
-  const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
-  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions()) : result;
+  const scope = scanScope(config);
+  // No --include would mean every file: a change that touches no file Semgrep reads has nothing to scan.
+  if (scope.changed && !scope.changed.length) return { code: 0, findings: [] };
+  const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR, scope), "semgrep");
+  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions(), scope.changed) : result;
 }
 
 function audit() {
@@ -237,6 +269,19 @@ function selfTest(manifest) {
   const args = scanArguments(manifest);
   assert.equal(args.filter(arg => arg === "--config").length, requiredRulesets.length);
   for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only"]) assert.ok(args.includes(flag));
+  assert.ok(!args.includes("--include"));
+  assert.equal(exactPattern("src/c[1] *?.js "), "/src/c\\[1\\] \\*\\?.js\\ ");
+  const scoped = scanArguments(manifest, undefined, { untracked: ["scratch.mjs"], changed: ["src/a.ts", "tests/b.mjs"] });
+  assert.deepEqual(scoped.slice(args.length - 1), ["--exclude", "/scratch.mjs", "--include", "/src/a.ts", "--include", "/tests/b.mjs", "."]);
+  assert.ok(!Object.hasOwn(scanScope(manifest, ""), "changed"));
+  const reviewed = { rulesets: requiredRulesets, reviewedSources: { "src/sanitizer.ts": "safe" }, triage: [{ file: "src/example.ts", dependencies: ["src/sanitizer.ts"] }] };
+  assert.equal(wholeScan(["src/a.ts", "tests/b.mjs"], [], reviewed), false);
+  for (const input of ["scripts/security.mjs", "scripts/semgrep.yml", "scripts/security-suppressions.json", ".semgrepignore", ".github/workflows/ci.yml"]) assert.equal(wholeScan(["src/a.ts", input], [], reviewed), true, input);
+  assert.equal(wholeScan(["local-security-rules/secrets.yml"], [], reviewed), false);
+  assert.equal(wholeScan(["local-security-rules/secrets.yml"], [], reviewed, path.join(root, "local-security-rules")), true);
+  assert.equal(wholeScan(["src/sanitizer.ts"], [], reviewed), true);
+  assert.equal(wholeScan(["src/example.ts"], [], reviewed), true);
+  assert.equal(wholeScan([], ["src/old.ts"], reviewed), true);
   const localArgs = scanArguments(manifest, path.join(root, "local-security-rules"));
   for (const ruleset of requiredRulesets) assert.ok(localArgs.includes(path.join(root, "local-security-rules", `${ruleset.slice(2)}.yml`)));
   assert.ok(!localArgs.some(arg => arg.startsWith("p/")));
@@ -259,6 +304,9 @@ function selfTest(manifest) {
   const fixedFinding = semgrepReport({ results: [], errors: [] }, 0, none, hashes, { ...known, "package-lock.json": { "npm.advisory.123": 1 } });
   assert.equal(fixedFinding.code, 1);
   assert.deepEqual(fixedFinding.findings.map(item => item.file), ["src/example.ts", "src/other.ts", "src/vendor.d.ts"]);
+  // A changed-files scan judges suppressions only for the files it scanned.
+  assert.deepEqual(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, ["src/other.ts", "src/new.ts"]).findings.map(item => item.file), ["src/other.ts"]);
+  assert.equal(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, []).code, 0);
   console.log("security self-test passed");
 }
 
@@ -269,7 +317,7 @@ try {
   else if (command === "suppress") {
     // Records every current finding as known; review the diff before committing it.
     const config = loadManifest(), hashes = sourceHashes(config);
-    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep");
+    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR, scanScope(config, "")), "semgrep");
     const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
     const audited = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
     assert.ok(scanned.data && audited.data);
