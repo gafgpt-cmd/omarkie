@@ -37,7 +37,7 @@ try {
   await expect.poll(()=>page.evaluate(()=>!!window.imeProbe)).toBe(true);
   await page.getByRole('dialog',{name:'插件管理',exact:true}).getByRole('button',{name:'完成',exact:true}).click();
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);
-  await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name:'打开文件',exact:true}).click();
+  await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name:'打开文件…',exact:true}).click();
   const surface=page.locator('.document-editor:not([hidden])'), root=surface.locator('.rich-document');
   await expect(root.getByRole('heading',{name:'IME acceptance',exact:true})).toBeVisible({ timeout: 15_000 });
   const fixtureLoads=()=>page.evaluate(files=>window.imeProbe.loads.filter(path=>files.includes(path)),[file,repeatFile]);
@@ -93,7 +93,7 @@ try {
   await page.getByRole('button',{name:'即时渲染',exact:true}).click();
   const prefix='# Replacement\n\n',repeatSource=prefix+'同\n\n同\n';await writeFile(repeatFile,repeatSource);
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},repeatFile);
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'打开文件',exact:true}).click();
+  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'打开文件…',exact:true}).click();
   await expect(root.getByRole('heading',{name:'Replacement',exact:true})).toBeVisible({ timeout: 15_000 });
   for(const candidate of ['同','同同','中文😀']) {
     await root.evaluate(root=>{const nodes=root.querySelectorAll(':scope > p');root.focus();getSelection().setBaseAndExtent(nodes[0].firstChild,0,nodes[1].firstChild,1);document.dispatchEvent(new Event('selectionchange'));});

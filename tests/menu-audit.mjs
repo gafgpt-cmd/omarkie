@@ -197,8 +197,8 @@ const owned = {
 
 function assertCoverage() {
   // Export opens a person-facing dialog and shared glass needs a second device; both have their
-  // own suites (glass-export, shared-glass), so the in-app inventory audit leaves them out.
-  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass"].includes(item.action)).map(item => item.action);
+  // own suites (glass-export, shared-glass), and read-aloud needs a speech hook (tts-desktop), so the in-app inventory audit leaves them out.
+  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass", "tts-paragraph", "tts-cursor", "tts-stop"].includes(item.action)).map(item => item.action);
   const required = owned[name] ?? visible.filter(action => !Object.values(owned).flat().includes(action));
   assert.deepEqual(required.filter(action => !invokedActions.has(action)), []);
   pass("Menu inventory coverage", "Every supported shared command this suite owns was invoked in the built app", `${required.length} of ${visible.length} supported commands; unsupported window/tab entries hidden`);
