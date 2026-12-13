@@ -86,7 +86,10 @@
 ## CI
 
 - Required PR jobs (`checks`): existing battery shards and strict static checks + mutation harness self-test (`bench-static`).
-- `bench-core` (8-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/8`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels on paid/foreign runners), keeping the strict zero-unreviewed-survivor assertion (`docs/mutation-exemptions.json`); multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- `bench-core` (16-way sharded Stryker mutation, `OM_MUTATION_SHARD=N/16`) runs only on manual `workflow_dispatch` (never on push to main, schedule, or PR labels on paid/foreign runners); multi-day mutation runs execute locally via `scripts/mutation.mjs`.
+- Survivor ratchet: a module fails when its unexempted survivors (`docs/mutation-exemptions.json`) exceed its count in `docs/mutation-baseline.json`; a module absent there allows 0.
+- The baseline only shrinks: `npm run lint` (`mutation.mjs --audit`) fails when a count rises above the merge base with `origin/main`, or a native test importing a mutated module is missing from Stryker's `tap.testFiles`.
+- Tests killed mutants: `node scripts/mutation.mjs --baseline-from <dir>` lowers the baseline to the `module-scores.json` counts in downloaded `bench-mutation-*` artifacts; commit the result.
 - `bench-deep` (coverage ratchet, sharded regressions with fix-ref fetch, sharded flakes) runs on main push, nightly and manual dispatch, never on PRs, and is not part of `checks`. A main or nightly failure opens or updates one open issue labelled `bench-deep-failure` with the run URL (`bench-deep-report`); it never blocks merges.
 - New pushes cancel the in-progress run of the same PR; main runs are never cancelled.
 - `detect-visual` gates `bench-visual`: visual shards and the visual part of `test:bench` skip with a notice until `tests/visual-baselines/capture.json` exists and `approval.json` holds at least one approved reference. `checks` fails on a failed or cancelled visual shard; a skipped one passes.
