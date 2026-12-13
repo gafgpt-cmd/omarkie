@@ -94,6 +94,24 @@ omarkie-axi export --note <note.md> --mode cheatsheet --out <out.md> --vault <va
 | `import --bundle <folder>` | Import a portable Omarkie bundle | `--vault <dir>` |
 | `board add` / `board open` | Pin or open an Excalidraw board magnet | `--note <note.md> --near <quote>` |
 
+## Where the User Sees It (Omarkie Window)
+
+Use these names when telling the user where to click. Same names as the menu bar and tooltips.
+
+| CLI result | Window entry |
+|---|---|
+| `glass --on` | **Display → Glass overlay**, or Learning mode → **Glass** (`G`) |
+| `glass layers …` | **Layers** panel (Learning mode rail) |
+| `propose`, `glass card add` (proposed) | Accept / Reject on the paragraph or card |
+| `glass merge-down` | **Merge down** on the mark |
+| `fold show --stop <s>` | Fold bar stops: Full · Brief · Key · Takeaway · Topic · Estudio |
+| `export --mode fold\|slides` | Fold bar **Compare and export** → **Markdown** / **Marp** |
+| `srs due`, `srs review` | Bottom bar **Study** → **Study plan** → Review due cards |
+| `poll` asks | Toolbar **Tutor**, or comment bubbles (**Ask**, `Alt+?`) |
+| Vault sync | Bottom bar **Sync** |
+
+- Bottom bars: one job per button; dimmed = cannot run yet, tooltip says why. Full map: `docs/feature-coverage.md`.
+
 ## Real Gotchas (Verified Live)
 
 | Trap | Fact / Fix |

@@ -42,14 +42,15 @@ await runMenuAudit(async () => {
   pass("Bottom bar Focus toggle", "Shortcut and the bottom-bar button share one pressed state");
   for (const action of ["typewriter"]) {
     await command(action, "shortcut");
-    const opener = page.getByRole("button", { name: t("更多操作"), exact: true });
+    const group = groups.find(entry => entry.items.some(item => item.action === action));
+    const opener = page.locator(".menu-bar").getByRole("button", { name: t(group.title), exact: true });
     await opener.press("Enter");
-    const label = t(groups.flatMap(group => group.items).find(item => item.action === action).label);
-    const toggle = page.locator(".more-menu:not(.menu-bar-panel)").getByRole("menuitemcheckbox", { name: label, exact: true });
+    const label = t(group.items.find(item => item.action === action).label);
+    const toggle = page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: label, exact: true });
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await expect(toggle.locator(".lucide-check")).toHaveCount(1);
+    await expect(toggle).toContainText("✓");
     await opener.press("Enter"); await command(action, "shortcut");
-    pass(`More checked mark: ${action}`, "Visible checkmark and ARIA state match the active writing mode");
+    pass(`Menu bar checked mark: ${action}`, "Visible checkmark and ARIA state match the active writing mode");
   }
   await fixture("# Other document\n");
   await menu(t("帮助"), t("展示示例"));
@@ -149,10 +150,8 @@ await runMenuAudit(async () => {
   assert.equal(await application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("newWindow") != null), false);
   assert.equal(await application.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("newTab") != null), false);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText(t("新建窗口"), { exact: true })).toHaveCount(0);
-  await expect(page.locator(".more-menu:not(.menu-bar-panel)").getByText(t("新建标签页"), { exact: true })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".quick-actions").getByRole("button", { name: t("新建窗口"), exact: true })).toHaveCount(0);
+  await expect(page.locator(".quick-actions").getByRole("button", { name: t("新建标签页"), exact: true })).toHaveCount(0);
   pass("Unsupported Electron window/tab commands", "Unavailable native window controls are hidden");
   for (const [action, key, className] of [["focus", "F8", "focus-mode"], ["typewriter", "F9", "typewriter-mode"], ["sidebar", "Control+Shift+l", "sidebar-hidden"]]) {
     for (const route of ["menu", "toolbar", "native", "shortcut"]) {

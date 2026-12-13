@@ -31,7 +31,7 @@ for (const [language, fixture] of Object.entries(cases)) {
   const { app, page, errors, t, folder } = await launch(language, { "visit.md": fixture.text });
   const target = path.join(output, `patient-${language}.html`);
   const name = t("Patient handout"), modal = page.getByRole("dialog", { name, exact: true });
-  const actions = fold(page, t).locator(".fold-actions-toggle");
+  const actions = fold(page, t).locator(".fold-patient-open");
   const preview = modal.getByRole("button", { name: t("Preview handout"), exact: true });
   const save = modal.getByRole("button", { name: t("Save printable handout"), exact: true });
   const review = modal.getByRole("checkbox", { name: t("I checked the wording, instructions, and private details."), exact: true });

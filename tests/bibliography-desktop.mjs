@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-citations-ui-"));
@@ -47,8 +47,7 @@ try {
   const suggestions = page.getByRole("listbox", { name: "Citation suggestions" });
   const bibliography = panel.getByLabel("CSL JSON bibliography");
   async function writing() {
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Document tools…", exact: true }).click();
+    await menuCommand(page, "Document tools…");
     await panel.getByRole("button", { name: "Writing and export" }).click();
   }
   async function dismiss() { await page.keyboard.press("Escape"); await expect(panel).toBeHidden(); }

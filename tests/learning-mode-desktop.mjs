@@ -73,7 +73,7 @@ try {
   } else await toggle.click();
   await expect(sheets).toBeVisible();
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await expect(key("AI summary")).toHaveCount(0);
+  await expect(key("AI summary")).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("ControlOrMeta+,");
   const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
   const remote = preferences.getByRole("checkbox", { name: "Show remote images", exact: true });

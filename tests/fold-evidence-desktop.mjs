@@ -286,10 +286,8 @@ try {
   await settle(page);
   assert.equal(await page.locator(".fold-cut, .fold-cut-gone, .fold-cut-block").count(), 0);
   assert.deepEqual(new Set((await words(page)).filter(word => word.shown).map(word => word.index)), keyShown);
-  await view.locator(".fold-actions-toggle").click();
   await page.getByRole("button", { name: t("Corte"), exact: true }).click();
   await expect(view).toHaveAttribute("data-cut", "true");
-  await view.locator(".fold-actions-toggle").click();
   await page.getByRole("button", { name: t("Corte"), exact: true }).click();
   await expect(view).not.toHaveAttribute("data-cut", "true");
 
@@ -312,9 +310,7 @@ try {
   await page.keyboard.press("Enter");
   await expect(card.locator(".fold-peek-role")).toHaveText("Bandera roja");
   await page.keyboard.press("Escape");
-  await page.locator(".fold-actions-toggle").click();
   await expect(page.getByRole("button", { name: "Corte", exact: true })).toHaveAttribute("title", "Comparar con Completo · C");
-  await page.locator(".fold-actions-toggle").press("Escape");
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await app.close(); }

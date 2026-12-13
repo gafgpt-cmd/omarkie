@@ -10,7 +10,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Goal | Click | Shortcut |
 | --- | --- | --- |
 | Write / edit live | Click anywhere in page | — |
-| Toggle raw Markdown source | Bottom-left `</>` icon | `Ctrl+/` (`Cmd+/`) |
+| Toggle raw Markdown source | Bottom bar **View** → **Source code mode** | `Ctrl+/` (`Cmd+/`) |
 | Open Learning rail | Top-right **Learning mode** | `Ctrl+Shift+Y` |
 | Pick a layer preset | Left rail top: **Clean reader** / **Study** / **Annotate** | — |
 | Show / hide one layer | Eye on its row (Alt-click = only this one) | `Alt+0`…`Alt+9` (Glass open) |
@@ -18,7 +18,8 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
 | Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
 | Study cards & review | Left rail **Study cards** | — |
-| Vault progress & Mastery map | Bottom-left **Study plan** icon | — |
+| Vault progress & Mastery map | Bottom bar **Study** → **Study plan** | — |
+| AI summary of the note | Bottom bar **Study** → **AI summary** | — |
 | Ask local AI Tutor | Top-right **Tutor** (in Learning mode) | `A` (on selection) |
 | Open this guide in-app | **Help → User guide** | `F1` |
 
@@ -28,18 +29,39 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 
 | Feature | How to use | Notes |
 | --- | --- | --- |
-| **Live Preview / Source** | Bottom-left `</>` button or `Ctrl+/` | Lossless round-trip; raw Markdown stays clean. |
-| **Sidebar (Files / Tree / Outline)** | Bottom-left sidebar icon or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
+| **Live Preview / Source** | Bottom bar **View** → **Source code mode** or `Ctrl+/` | Lossless round-trip; raw Markdown stays clean. |
+| **Sidebar (Files / Tree / Outline)** | Bottom bar **View** → **Show/hide sidebar** or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
 | **Quick open** | `Ctrl+P` | Jump to any note in the folder. |
-| **Search in note / folder** | `Ctrl+F` (note) / `Ctrl+Shift+F` (vault) | Includes replace inside the active note. |
-| **Focus / Typewriter** | Bottom-left focus icon or `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
+| **Search in note / folder** | `Ctrl+F` (note) / Sidebar **Navigate** → **Search folder contents** or `Ctrl+Shift+F` | Includes replace inside the active note. |
+| **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
+| **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
-| **Git Sync / Phone companion** | Bottom-left cloud icon | Syncs the vault folder with your git remote. |
+| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote. Browser: phone companion. |
 | **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
 ---
 
-## 3. Layers
+## 3. Bottom Bars
+
+One job per button. Grouped by purpose. Every command also sits in the menu bar; the bars never repeat it as a menu.
+Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its tooltip says why (e.g. *Open a folder first.*).
+
+| Bar | Group | Buttons |
+| --- | --- | --- |
+| Sidebar footer | **Navigate** | Search folder contents (`Ctrl+Shift+F`) · Recent files and folders · Open folder |
+| Bottom-left | **View** | Show/hide sidebar (`Ctrl+Shift+L`) · Source code mode (`Ctrl+/`) · Focus mode (`F8`) · Toggle light/dark theme |
+| Bottom-left | **Study** | Study plan · AI summary |
+| Bottom-left | **Sync** | Sync (desktop) / Phone companion (browser) |
+| Fold bar | **Compare and export** | Corte (`C`) · Growth (`T`) · Edition (`E`) · Markdown · Marp · Recall · Handout |
+
+- File operations: **File** menu only.
+- Formatting: **Format** / **Paragraph** menus only.
+- `Esc` closes any open panel or menu and returns focus to the button that opened it.
+- Full map of every command and desktop feature to its entry: [feature-coverage.md](feature-coverage.md).
+
+---
+
+## 4. Layers
 
 Left rail = a stack of layers over the note.
 Bottom layer = **Original note** (L0): the text itself, always on, locked.
@@ -93,7 +115,7 @@ Every row:
 
 ---
 
-## 4. Learning Mode (Left Rail)
+## 5. Learning Mode (Left Rail)
 
 Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
 
@@ -133,7 +155,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 
 ---
 
-## 5. Glass Toolbar (Bottom Pencil Case)
+## 6. Glass Toolbar (Bottom Pencil Case)
 
 How to open:
 1. Enter **Learning mode** (`Ctrl+Shift+Y`).
@@ -155,13 +177,13 @@ How to open:
 | **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
 | **Ask** | `Alt+?` or **Ask** | Drop a comment bubble at the pointer and ask a connected local agent. |
 | **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
-| **Card** | **Card** button | Create a margin **Glass card** (see §6). |
+| **Card** | **Card** button | Create a margin **Glass card** (see §7). |
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |
 | **Undo / Redo / Trash** | Tray right side | Undo/redo Glass edits or restore deleted Glass marks from Trash. |
 
 ---
 
-## 6. Cards & Spaced Repetition
+## 7. Cards & Spaced Repetition
 
 Omarkie has two complementary card tools:
 
@@ -187,23 +209,28 @@ Open from **Glass toolbar → Card**:
 - **Review prompt**: inline FSRS recall prompt pinned right above a paragraph.
 
 ### C. Study plan (vault dashboard)
-Open from bottom-left **Study plan** icon:
+Open from bottom bar **Study** → **Study plan** (needs an open folder):
 - **Retention & Streak**: 7 / 30 / 90-day pass rate and active streak.
 - **Mastery map**: per-section status (`Solid`, `Shaky`, `Weak`, `Unseen`) for the current note; click any section to jump directly to it.
 - **Lanes**: **Due cards** (click **Review due cards**), **Weak spots**, and **Unread sections** across the entire vault.
 
 ---
 
-## 7. Fold View & Explode View
+## 8. Fold View & Explode View
 
 ### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
 - Switches between **Full (100%)**, **Key (80%)**, **Takeaway (45%)**, and **Topic (10%)**.
 - Keeps cards and red-flag callouts visible (click **Adjust** at the top to toggle).
-- Bottom bar tools:
+- Fold bar, top row:
   - **Estudio**: structured table/comparison study mode and practice cases.
   - **Audio**: listen to the folded level read aloud.
   - **Marks (`M`)** / **Hits (`/`)**: filter to marked blocks or search hits.
-  - **More (`…`)**: Corte (`C`), Growth (`T`), Edition diff (`E`), Recall, Patient Handout, Export Markdown / Marp slides.
+- Fold bar, **Compare and export** row (always visible):
+  - **Corte** (`C`): compare this level with Full.
+  - **Growth** (`T`): replay how the note grew.
+  - **Edition** (`E`): compare with an earlier edition.
+  - **Markdown** / **Marp**: export the current level as Markdown or Marp slides (Marp: Key or Estudio only).
+  - **Recall**: memory fold. **Handout** (`P`): patient handout.
 
 ### Explode View (`X` or **Explode the note**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
@@ -215,7 +242,7 @@ Open from bottom-left **Study plan** icon:
 
 ---
 
-## 8. Tutor & Local Agent
+## 9. Tutor & Local Agent
 
 - Open **Tutor** from the top-right header (in Learning mode) or press `A` on selected text.
 - Connects locally over `omarkie-axi` (no cloud API required; your vault stays local).
@@ -224,7 +251,7 @@ Open from bottom-left **Study plan** icon:
 
 ---
 
-## 9. High-Yield Keyboard Shortcuts
+## 10. High-Yield Keyboard Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
@@ -241,4 +268,5 @@ Open from bottom-left **Study plan** icon:
 | `Alt+?` (in Glass) | Ask bubble at pointer |
 | `Space` / `1–4` (in Review / Exam) | Reveal answer / Grade (Again, Hard, Good, Easy) |
 | `F8` / `F9` | Focus mode / Typewriter mode |
-| `Ctrl+P` / `Ctrl+Shift+F` | Quick open / Search folder |
+| `Ctrl+P` / `Ctrl+Shift+F` | Quick open / Search folder contents |
+| `Esc` | Close the open panel or menu |

@@ -26,6 +26,7 @@ import { compareEditions } from "./edition";
 import { FoldAsk } from "./FoldAsk";
 import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
+import { FoldExtras } from "./FoldExtras";
 import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldPayload, type FoldTarget } from "./drag";
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
@@ -173,8 +174,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // Glass tiles ride Fold as panes on every unit; the setting is the Glass toggle, read once per open.
   const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
-  const actionsButton = useRef<HTMLButtonElement>(null), [patient, setPatient] = useState(false);
-  // The Fold row in the Layers panel carries Cut, Growth, Edition and the exports too; the bar's ⋯ menu keeps them.
+  const extrasGroup = useRef<HTMLDivElement>(null), [patient, setPatient] = useState(false);
+  // The Fold row in the Layers panel carries Cut, Growth, Edition and the exports too.
   const rowExtras = useSyncExternalStore(watchRowExtras, findRowExtras);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
@@ -624,7 +625,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const element = scroller.current!;
     const at = (unit: FoldUnitView): Grip => {
       const box = element.getBoundingClientRect(), rect = unit.root.getBoundingClientRect();
-      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(rect.left - box.left + element.scrollLeft - 28)) };
+      // The grip stands left of the line's start rail, so it never covers the line's ★ or other start marks.
+      const rail = unit.root.querySelector(":scope > .fold-rail-start")?.getBoundingClientRect(), start = rail?.width ? Math.min(rect.left, rail.left - 4) : rect.left;
+      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(start - box.left + element.scrollLeft - 28)) };
     };
     const place = (target: EventTarget | null) => {
       const unit = target instanceof Element ? engine.current?.unitOf(target) : undefined;
@@ -954,6 +957,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
 
   const exportLevel = estudioShown ? "estudio" : STOPS[index];
   const exportDisabled = exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines);
+  const exportReason = !note ? t("Open the folder that holds this note first.") : content !== savedContent ? t("Save the note first.") : edition ? t("Close the edition comparison first.") : estudioShown && !sheet?.checks.lines ? t("Nothing to export at Estudio yet.") : undefined;
   async function exportStop(mode: "fold" | "slides") {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
@@ -1230,22 +1234,23 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     </>, rowExtras)}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
-      cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
-      edition={editing} toggleEdition={editions ? toggleEdition : undefined}
-      actionsButton={actionsButton} modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
+      modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
       listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}
         aria-label={listenLabel} title={`${listenLabel} · Enter`} onClick={listenToKey}>
         {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
       </button>}
-      exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, run: () => void exportStop("fold") } : undefined}
-      exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
-        ? { disabled: exportDisabled || short, run: () => void exportStop("slides") } : undefined}
-      recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
-        aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
-        <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
-      patient={!edition && !choosing && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
-        aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
-        <FileText size={15} aria-hidden="true" /><span>{t("Handout")}</span></button>}
+      extras={<FoldExtras group={extrasGroup} index={estudioShown ? STOPS.length : index} disabled={short && !edition}
+        cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
+        edition={editing} toggleEdition={editions ? toggleEdition : undefined}
+        exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, reason: exportReason, run: () => void exportStop("fold") } : undefined}
+        exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
+          ? { disabled: exportDisabled || short, reason: exportReason ?? (short ? t("Too short to fold") : undefined), run: () => void exportStop("slides") } : undefined}
+        recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle fold-recall-open" aria-haspopup="dialog"
+          aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
+          <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
+        patient={!edition && !choosing && <button type="button" className="fold-recall-toggle fold-patient-open" aria-haspopup="dialog"
+          aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
+          <FileText size={15} aria-hidden="true" /><span>{t("Handout")}</span></button>} />}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         const settled = snapStop(value, merged);
@@ -1261,9 +1266,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     </FoldBar>
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
-      close={() => { setRecall(null); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
+      close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
     {patient && <FoldPatient content={content} units={units}
-      close={() => { setPatient(false); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
+      close={() => { setPatient(false); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-patient-open")?.focus({ preventScroll: true })); }} />}
     {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
       const position = resumeLecture.current;
       resumeLecture.current = undefined;

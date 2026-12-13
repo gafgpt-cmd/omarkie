@@ -907,7 +907,8 @@ export default function App() {
       else openSidebar();
     } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
   }
-  function closeDialog() { setDialog(null); queueMicrotask(() => editor()?.focus()); }
+  // The dialog hands focus back to its opener; the editor takes it only when that opener is gone (a menu item).
+  function closeDialog() { setDialog(null); setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) editor()?.focus(); }); }
   function closeAbout() { setAbout(false); if (aboutOpener.current?.isConnected) aboutOpener.current.focus(); }
   function changePreferences(next: typeof preferences) {
     if (next.foldDefaultStop !== preferences.foldDefaultStop) setNextFoldDefault(next.foldDefaultStop);
@@ -1177,15 +1178,17 @@ export default function App() {
         setRendered={setRenderedView}
         sidebar={toggleSidebar}
         command={(action) => commands.current({ action })}
-        autosave={session.autosave}
         disabled={!active}
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
-        cockpit={window.desktop?.glass && session.folder ? { open: cockpitOpen, show: () => setCockpitVault(session.folder) } : undefined}
-        sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
+        theme={theme}
+        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
+        cockpit={window.desktop?.glass ? { open: cockpitOpen, show: () => { if (session.folder) setCockpitVault(session.folder); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
-        payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
+        payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
+          reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
       {glassOffer && (
         <div className="glass-banner" role="status">
@@ -1215,8 +1218,6 @@ export default function App() {
         refresh={session.refresh}
         close={session.close}
         jump={(line) => editor()?.jump(line)}
-        theme={theme}
-        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>

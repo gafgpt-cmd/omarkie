@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import { installPlugin } from "../electron/plugins.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, readinessReport, saved as savedFile } from "./app-readiness.mjs";
 
 const data=await realpath(await mkdtemp(path.join(os.tmpdir(),"omarkie-ime-")));
@@ -32,12 +32,12 @@ try {
   console.log('IME: launched');
   await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible({ timeout: 30_000 });
   await appReady(app,page); console.log('IME: app ready');
-  await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name:'插件管理…',exact:true}).click();
+  await menuCommand(page,'插件管理…');
   await page.getByRole('checkbox',{name:'启用IME-probe',exact:true}).check();
   await expect.poll(()=>page.evaluate(()=>!!window.imeProbe)).toBe(true);
   await page.getByRole('dialog',{name:'插件管理',exact:true}).getByRole('button',{name:'完成',exact:true}).click();
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},file);
-  await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name:'打开文件…',exact:true}).click();
+  await menuCommand(page,'打开文件…');
   const surface=page.locator('.document-editor:not([hidden])'), root=surface.locator('.rich-document');
   await expect(root.getByRole('heading',{name:'IME acceptance',exact:true})).toBeVisible({ timeout: 15_000 });
   const fixtureLoads=()=>page.evaluate(files=>window.imeProbe.loads.filter(path=>files.includes(path)),[file,repeatFile]);
@@ -64,14 +64,14 @@ try {
   await code.press(mod==='Meta'?'Meta+ArrowLeft':'Home'); await code.press('ArrowRight'); await code.press('ArrowRight'); await code.press('ArrowRight');
   await mark('zhong'); await mark('zhongwen'); await page.waitForTimeout(50); await saved(original.replace('代码：end','代码：中文end'), () => cdp.send('Input.insertText',{text:'中文'})); await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Local CodeMirror composition updates form one undo transaction');
-  await root.getByRole('heading',{name:'IME acceptance',exact:true}).click(); await page.getByRole('button',{name:'源码',exact:true}).click();
+  await root.getByRole('heading',{name:'IME acceptance',exact:true}).click(); await page.locator('.source-toggle[aria-pressed="false"]').click();
   const source=surface.locator('.source-surface .cm-content'); await expect(source).toBeVisible();
   await source.press(mod==='Meta'?'Meta+ArrowUp':'Control+Home'); await source.press(mod==='Meta'?'Meta+ArrowRight':'End');
   await mark('zhong'); await mark('zhongwen'); await page.waitForTimeout(50);
   const editsBeforeCommit=await page.evaluate(()=>window.imeProbe.edits);
   await mark('zhongwenzi'); await page.waitForTimeout(50);
   assert.equal(await page.evaluate(()=>window.imeProbe.edits),editsBeforeCommit,'Plugins must not observe provisional source edits');
-  await page.getByRole('button',{name:'即时渲染',exact:true}).evaluate(button=>button.click());
+  await page.locator('.source-toggle[aria-pressed="true"]').evaluate(button=>button.click());
   await expect(source).toBeVisible();
   await page.waitForTimeout(60);
   assert.equal(await source.evaluate(element=>element.contains(getSelection()?.anchorNode)),true,'Hidden documents must not steal the active composition selection');
@@ -79,7 +79,7 @@ try {
   await expect(root).toBeVisible();
   await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Source composition delays mode switching until commit and remains one undo transaction');
-  await page.getByRole('button',{name:'源码',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="false"]').click();
   await expect(source).toBeVisible(); await expect(source).toBeFocused();
   await source.press(mod==='Meta'?'Meta+ArrowUp':'Control+Home');
   await page.waitForTimeout(60);
@@ -90,10 +90,10 @@ try {
   checks.push('Cancelling source composition preserves the existing redo stack');
   await expect.poll(()=>page.evaluate(()=>window.imeProbe.edits)).toBeGreaterThan(0);
   await expect.poll(fixtureLoads).toEqual([file]);
-  await page.getByRole('button',{name:'即时渲染',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="true"]').click();
   const prefix='# Replacement\n\n',repeatSource=prefix+'同\n\n同\n';await writeFile(repeatFile,repeatSource);
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},repeatFile);
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'打开文件…',exact:true}).click();
+  await menuCommand(page,'打开文件…');
   await expect(root.getByRole('heading',{name:'Replacement',exact:true})).toBeVisible({ timeout: 15_000 });
   for(const candidate of ['同','同同','中文😀']) {
     await root.evaluate(root=>{const nodes=root.querySelectorAll(':scope > p');root.focus();getSelection().setBaseAndExtent(nodes[0].firstChild,0,nodes[1].firstChild,1);document.dispatchEvent(new Event('selectionchange'));});

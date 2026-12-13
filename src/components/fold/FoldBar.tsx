@@ -1,13 +1,12 @@
-import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Download, MoreHorizontal, Presentation } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { t } from "../../i18n";
 import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
-// Five local stops, then Estudio. Playback and fold modes stay reachable independently of the actions disclosure.
+// Five local stops, then Estudio. Playback, fold modes and the extras group each keep their own place.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber or fold-mode row takes the hint's row.
-export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, cut, toggleCut, growing, toggleGrowth, edition, toggleEdition, exportFold, exportSlides, player, listen, actionsButton, recall, patient, modes, children }: {
+export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, children }: {
   index: number;
   percents: number[];
   // A stop that shows the same as the one before it: hidden, and the slider steps over it.
@@ -19,31 +18,16 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   scrub(value: number): void;
   release(value: number): void;
   study: { available: boolean; reason: string; shown: number; total: number };
-  cut: boolean;
-  toggleCut(): void;
-  growing: boolean;
-  toggleGrowth(): void;
-  // The stops fold what changed since an earlier edition; absent when no other note can be one.
-  edition: boolean;
-  toggleEdition?(): void;
-  exportFold?: { disabled: boolean; run(): void };
-  exportSlides?: { disabled: boolean; run(): void };
   player?: ReactNode;
   listen?: ReactNode;
-  actionsButton: RefObject<HTMLButtonElement | null>;
-  recall?: ReactNode;
-  patient?: ReactNode;
+  // Compare and export (FoldExtras): its own row under the stops.
+  extras?: ReactNode;
   // Fold modes that keep only some passages (marked ones, search hits), beside the stops.
   modes?: ReactNode;
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false), actionsId = useId();
-  const closeActions = () => {
-    actionsButton.current?.focus({ preventScroll: true });
-    setActionsOpen(false);
-  };
   // Piecewise between stop label centres, so the thumb lands on a label at each whole stop.
   const valueAt = (x: number) => {
     const shown = [...track.current!.querySelectorAll<HTMLElement>(study.available ? "[data-stop]:not([data-merged])" : "[data-stop]:not(.fold-estudio):not([data-merged])")];
@@ -115,44 +99,7 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
         <span className="fold-listen-slot">{listen}</span>
         {modes}
       </div>
-      <div className="fold-actions" onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setActionsOpen(false);
-      }} onKeyDown={event => {
-        if (event.key !== "Escape" || !actionsOpen) return;
-        event.preventDefault();
-        event.stopPropagation();
-        closeActions();
-      }}>
-        <button ref={actionsButton} type="button" className="fold-actions-toggle" aria-label={t("更多操作")} title={t("更多操作")}
-          aria-expanded={actionsOpen} aria-controls={actionsId} onClick={() => setActionsOpen(!actionsOpen)}>
-          <MoreHorizontal size={18} aria-hidden="true" />
-        </button>
-        <div id={actionsId} className="fold-actions-panel" hidden={!actionsOpen} onClick={event => {
-          if ((event.target as Element).closest('button:not(:disabled):not([aria-disabled="true"])')) closeActions();
-        }}>
-          <button type="button" className="fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy || index === 0 || index === STOPS.length - 1} title={t("Compare with Full · C")} onClick={toggleCut}>
-            <span>{t("Corte")}</span><kbd aria-hidden="true">C</kbd>
-          </button>
-          <button type="button" className="fold-cut-toggle fold-growth-toggle" aria-pressed={growing} disabled={disabled || edition || isStudy} aria-label={t("How it grew")} title={t("How it grew · T")} onClick={toggleGrowth}>
-            <span>{t("Growth")}</span><kbd aria-hidden="true">T</kbd>
-          </button>
-          <button type="button" className="fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
-            <span>{t("Edition")}</span><kbd aria-hidden="true">E</kbd>
-          </button>
-          {exportFold && <button type="button" className="fold-export" aria-disabled={exportFold.disabled || undefined}
-            title={`${t("Export {{level}} as Markdown", { level: label })} · Enter`} onClick={() => { if (!exportFold.disabled) exportFold.run(); }}>
-            <Download size={16} aria-hidden="true" /><span>{t("Export {{level}} as Markdown", { level: label })}</span>
-          </button>}
-          <button type="button" className="fold-export" data-unavailable={!exportSlides || undefined}
-            aria-disabled={!exportSlides || exportSlides.disabled || undefined}
-            title={`${t("Export {{level}} as Marp slides", { level: label })} · Enter`}
-            onClick={() => { if (exportSlides && !exportSlides.disabled) exportSlides.run(); }}>
-            <Presentation size={16} aria-hidden="true" /><span>{t("Export {{level}} as Marp slides", { level: label })}</span>
-          </button>
-          {recall}
-          {patient}
-        </div>
-      </div>
     </div>
+    {extras}
   </div>;
 }

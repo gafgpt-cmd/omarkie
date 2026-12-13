@@ -745,7 +745,6 @@ async function offlineFirst(language, fx) {
     const next = dialog.getByRole("button", { name: new RegExp(`^(${[t("Next"), t("Next round"), t("Finish")].map(escape).join("|")})$`) });
     const done = dialog.getByText(t("Recall complete"), { exact: true }), source = wordsOf(fx.markdown);
     const round = async answers => {
-      await fold(page, t).locator(".fold-actions-toggle").press("Enter");
       await memory.focus();
       await page.keyboard.press("Enter");
       const seen = [];
@@ -986,8 +985,6 @@ async function reversible(language, fx, other) {
     before = await steadyState(page);
     const memory = fold(page, t).getByRole("button", { name: t("Memory fold"), exact: true }), dialog = page.getByRole("dialog", { name: t("Memory fold"), exact: true });
     const box = dialog.getByRole("textbox", { name: t("Your answer"), exact: true }), covered = dialog.getByRole("img", { name: t("Answer covered"), exact: true });
-    const actions = fold(page, t).locator(".fold-actions-toggle");
-    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     await expect(covered).toBeVisible();
@@ -999,7 +996,6 @@ async function reversible(language, fx, other) {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     const foldBack = await returns(page, before);
-    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     const again = { cue: await dialog.locator(".fold-recall-cue").innerText(), covered: await covered.count(), answer: await box.inputValue(), graded: await dialog.locator(".fold-recall-grade").count() };

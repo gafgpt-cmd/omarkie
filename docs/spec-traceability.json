@@ -33339,7 +33339,7 @@
         "expect(dialog).toContainText(t(\"Unexpected: {{tokens}}\", { tokens: example.wrong }))",
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -33948,7 +33948,7 @@
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog.locator(\"li[data-grade=pass]\")).toHaveCount(3)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -35892,7 +35892,7 @@
         "expect(dialog.getByRole(\"alert\")).toHaveText(t(\"Could not transcribe locally. Try again or type your explanation.\"))",
         "assert.ok(!(await readdir(home)).includes(\"voice-failed\"))",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)",
         "assert.deepEqual(errors, [])"
       ]
@@ -36756,7 +36756,7 @@
       "file": "tests/fold-export-language.test.mjs",
       "case": "Estudio export headings use the UI language with the pane's own strings",
       "assertions": [
-        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · ${t(\"Payload\")} · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
+        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · Payload · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
         "assert.ok(markdown.split(\"\\n\").includes(line), line)",
         "assert.ok(slides.split(\"\\n\").includes(\"## Evidencia\"))",
         "assert.match(marpSlides(slides, title, \"model\", t), /\\nfooter: 'IA · Estudio'\\n/)"
@@ -36843,7 +36843,7 @@
       "case": "<module entry>",
       "assertions": [
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()"
+        "expect(recallOpen).toBeFocused()"
       ]
     },
     {

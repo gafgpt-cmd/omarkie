@@ -19,7 +19,7 @@ try {
   page.on("request", request => { if (/\/reading-collector-[^/]+\.js$/.test(request.url())) collectorChunks.push(request.url()); });
   await page.goto(server.resolvedUrls.local[0]);
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
-  await expect(page.getByRole("button", { name: "Más acciones", exact: true })).toBeVisible();
+  await expect(page.locator(".menu-bar").getByRole("button", { name: "Archivo", exact: true })).toBeVisible();
   const active = page.locator(".document-editor:not([hidden])");
   await expect(active.getByRole("heading", { name: "Seven Days on the Lighthouse Coast 🌄", exact: true })).toBeVisible();
   for (const name of notes.keys()) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -66,7 +66,7 @@ try {
   const recovered = () => page.evaluate(() => JSON.parse(localStorage.getItem("omarkie-session-v1")));
   await expect.poll(async () => (await recovered()).documents.find(record => record.id === after.activeId)?.content).toContain(excerpt.trim());
   const source = (await recovered()).documents.find(record => record.id === after.activeId);
-  await page.getByRole("button", { name: "Más acciones", exact: true }).click();
+  await page.locator(".menu-bar").getByRole("button", { name: "Archivo", exact: true }).click();
   await page.getByRole("menuitem", { name: "Recopilar resaltados y avisos", exact: true }).click();
   await expect(page.locator(".document-title")).toHaveAttribute("title", "Resumen de lectura.md");
   await expect.poll(async () => {

@@ -44,9 +44,9 @@ test("shell", async ({}, info) => {
     await page.locator(".sidebar-switcher").click();
     await capture("sidebar-switcher");
     await escape(page, ".sidebar-switcher-menu");
-    await page.getByRole("button", exact(t("更多操作"))).click();
+    await page.locator(".menu-bar > .menu-bar-item > button").first().click();
     await capture("more-actions");
-    await escape(page, ".more-menu");
+    await escape(page, ".menu-bar-panel");
     // Under 760 px the open sidebar overlays the text (by design), so focus the editor instead of clicking under it.
     await rich(page).focus();
     await page.keyboard.press("Control+f");
@@ -263,9 +263,6 @@ test("fold", async ({}, info) => {
     await capture("keeps-changed");
     await choice.setChecked(checked);
     await adjust.press("Escape");
-    const actions = page.locator(".fold-actions-toggle");
-    const openActions = async () => { if (await actions.count()) await actions.click(); };
-    await openActions();
     await page.getByRole("button", exact(t("How it grew"))).click();
     const history = page.getByRole("group", exact(t("How it grew")));
     await expect(history.getByRole("slider", exact(t("Fold history")))).toBeVisible();
@@ -285,13 +282,11 @@ test("fold", async ({}, info) => {
     await expect(page.locator(".fold-sent")).toHaveCount(0);
     await capture("undo-send");
     const cut = page.getByRole("button", exact(t("Corte")));
-    await openActions();
     await cut.click();
     const divider = page.locator(".fold-view [data-compare-handle]");
     await divider.press("ArrowRight");
     await capture("corte");
     await divider.press("Escape");
-    await openActions();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const memory = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(memory).toBeVisible();
@@ -314,7 +309,6 @@ test("fold", async ({}, info) => {
     await expect(teach.locator(".fold-teach-report")).toBeVisible();
     await capture("teach-back-report");
     await page.keyboard.press("Escape");
-    await openActions();
     await page.getByRole("button", exact(t("Patient handout"))).click();
     await expect(page.getByRole("dialog", exact(t("Patient handout")))).toBeVisible();
     await capture("patient-draft");
@@ -347,7 +341,6 @@ test("fold", async ({}, info) => {
     await page.getByRole("button", exact(t("Back to fold · Esc"))).click();
     await expect(page.locator(".fold-view")).toBeVisible();
     await capture("back-to-fold");
-    await openActions();
     await page.getByRole("button", exact(t("Edition"))).click();
     const picker = page.getByRole("dialog", exact(t("Compare with an earlier edition")));
     await expect(picker).toBeVisible();
@@ -1070,8 +1063,6 @@ test("recall-date", async ({}, info) => {
     await openFold(page, t);
     await page.locator(".fold-unit").first().hover();
     await expect(page.locator(".fold-grip")).toBeVisible();
-    const actions = page.locator(".fold-actions-toggle");
-    if (await actions.count()) await actions.click();
     await page.getByRole("button", exact(t("Memory fold"))).click();
     const recall = page.getByRole("dialog", exact(t("Memory fold")));
     await expect(recall.getByRole("textbox", exact(t("Your answer")))).toBeVisible();
