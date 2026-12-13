@@ -80,13 +80,9 @@ async function run(lang) {
     }
     pass("labels", `${count} buttons named, disabled ones give a reason`);
 
-    // Navigate: Search and Recent open panels; Open folder lists the vault.
+    // Navigate: Search and Recent open panels; Open folder runs last, after the Fold exports.
     await opensAndEscapes(footer().getByRole("button").nth(0), "02-search");
     await opensAndEscapes(footer().getByRole("button").nth(1), "03-recent");
-    await footer().getByRole("button").nth(2).click();
-    await expect(page.locator("aside.sidebar").getByText("third.md")).toBeVisible();
-    await shot("04-folder");
-    pass("open folder", "the chosen folder lists in the sidebar");
 
     // View: sidebar, source, focus, theme.
     const view = quick().locator(".quick-group").first();
@@ -176,6 +172,27 @@ async function run(lang) {
         pass(`fold ${name}`, "writes the export file");
       }
     }
+    assert.equal(exports, 2, "Markdown and Marp both exported");
+
+    await page.keyboard.press("Control+Shift+H");
+    await expect(extras).toHaveCount(0);
+    // Fold left Learning mode on, so the sidebar shows Layers: read the open folder from the app.
+    const listed = () => page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name));
+    await footer().getByRole("button").nth(2).click();
+    await expect.poll(listed).toEqual(["third.md"]);
+    // The chosen folder stays, even though the open note lives elsewhere.
+    await page.waitForTimeout(2000);
+    assert.deepEqual(await listed(), ["third.md"]);
+    await shot("13-folder");
+    pass("open folder", "the chosen folder opens and stays open");
+    // The open note now sits outside the open folder: export waits and says why.
+    await page.locator(".rich-document:visible").first().click();
+    await page.keyboard.press("Control+Shift+H");
+    await expect(extras).toBeVisible({ timeout: 30000 });
+    const markdown = extras.locator(".fold-export").first();
+    await expect(markdown).toHaveAttribute("aria-disabled", "true");
+    assert.ok(await markdown.getAttribute("aria-description"), "export says why it waits");
+    pass("fold export outside folder", `disabled: ${await markdown.getAttribute("title")}`);
   } finally {
     await application.close();
   }

@@ -947,6 +947,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
 
   const exportLevel = estudioShown ? "estudio" : STOPS[index];
   const exportDisabled = exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines);
+  const exportReason = !note ? t("Open the folder that holds this note first.") : content !== savedContent ? t("Save the note first.") : edition ? t("Close the edition comparison first.") : estudioShown && !sheet?.checks.lines ? t("Nothing to export at Estudio yet.") : undefined;
   async function exportStop(mode: "fold" | "slides") {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
@@ -1214,9 +1215,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       extras={<FoldExtras group={extrasGroup} index={estudioShown ? STOPS.length : index} disabled={short && !edition}
         cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
         edition={editing} toggleEdition={editions ? toggleEdition : undefined}
-        exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, run: () => void exportStop("fold") } : undefined}
+        exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, reason: exportReason, run: () => void exportStop("fold") } : undefined}
         exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
-          ? { disabled: exportDisabled || short, run: () => void exportStop("slides") } : undefined}
+          ? { disabled: exportDisabled || short, reason: exportReason ?? (short ? t("Too short to fold") : undefined), run: () => void exportStop("slides") } : undefined}
         recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle fold-recall-open" aria-haspopup="dialog"
           aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
           <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
