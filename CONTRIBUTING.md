@@ -62,7 +62,7 @@ Platform package checks run in the [release workflow](#publish-a-release).
 Linux CI-equivalent invocation:
 
 ```sh
-OMARKIE_REQUIRE_CONVERTERS=1 xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
+OMARKIE_REQUIRE_CONVERTERS=1 xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
 ```
 
 Focused suites:

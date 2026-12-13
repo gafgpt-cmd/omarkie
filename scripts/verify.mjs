@@ -211,15 +211,16 @@ async function locked(take, results, body, shard) {
     release = await take();
   } catch (error) {
     results.failed.push({ command: "lock", code: 1, signal: null, notes: [String(error.message)], ...(shard && { shard }) });
-    return;
+    return false;
   }
   try { await body(); } finally { release(); }
+  return true;
 }
 
 // Build steps write dist/ that desktop suites load, so they run first; the rest split into shards that run at once.
 async function runParallel(list, count, results, { scripts, secondsByStep, lock, ...stepOptions }) {
   const build = new Set(scripts.build === undefined ? [] : verifySteps(scripts, "build"));
-  await locked(lock.shared, results, () => runSteps(list.filter(command => build.has(command)), results, stepOptions));
+  if (!await locked(lock.shared, results, () => runSteps(list.filter(command => build.has(command)), results, stepOptions))) return;
   const rest = list.filter(command => !build.has(command));
   const solo = rest.filter(measuresTime);
   const plans = shardPlan(rest.filter(command => !solo.includes(command)), count, secondsByStep).filter(plan => plan.steps.length);
@@ -257,8 +258,8 @@ async function runParallel(list, count, results, { scripts, secondsByStep, lock,
     if (!results.failed.some(entry => entry.shard === shard)) rmSync(tmp, { recursive: true, force: true });
   }, shard);
   // Per-step wall budgets are calibrated on a serial run: shards contending for CPU skip them; the solo lane keeps them.
-  await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
-  if (solo.length) await runShard("solo", "solo", solo);
+  const granted = await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
+  if (solo.length && granted.every(Boolean)) await runShard("solo", "solo", solo);
 }
 
 async function verify() {
