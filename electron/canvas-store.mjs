@@ -1,6 +1,6 @@
 // JSON Canvas boards inside the open vault: list, read, atomic whole-board save with a base revision.
 // Every path is vault-relative, never a symlink and never hidden; the host re-checks the board shape.
-import { lstat, readFile, readdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { atomicWrite, digest } from "./store.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
@@ -122,9 +122,40 @@ async function note(root, relative) {
   return { file: resolved.relative, text: decode(bytes), hash: digest(bytes) };
 }
 
-export async function canvasRequest(folder, request) {
+// A note's own board sits beside it as <note>.canvas. A folder that keeps its stores away (a loose note in
+// Downloads, a crowded folder) gets it in the app-data store home instead, under boards/, like its Glass.
+const boardsFolder = "boards";
+async function pair(root, request, store) {
+  if (typeof request.note !== "string" || !noteFile.test(request.note)) throw failure("Choose a Markdown note.");
+  const note = request.note.replace(/\\/g, "/");
+  await resolve(root, note, noteFile, false);
+  const away = !!store?.away && !!store.home;
+  if (away) await mkdir(path.join(store.home, boardsFolder), { recursive: true, mode: 0o700 });
+  const base = away ? await realpath(store.home) : root;
+  const relative = away ? `${boardsFolder}/${note.replace(noteFile, "").replaceAll("/", " - ")}.canvas` : note.replace(noteFile, ".canvas");
+  const { file, metadata } = await resolve(base, relative, boardFile, false);
+  if (!metadata)
+    await atomicWrite(file, Buffer.from(serializeCanvas(emptyCanvas()), "utf8"), async () => { if (await currentHash(file) !== null) throw failure("exists", "EEXIST"); })
+      .catch(error => { if (error.code !== "EEXIST") throw error; });
+  return { ...await read(base, relative), note, home: away };
+}
+
+// store: { home, away, loose } from the host; boards flagged `home`, and new boards for a loose note, live in the store home.
+export async function canvasRequest(folder, request, store) {
   if (!request || typeof request !== "object") throw failure("Unknown board action.");
   const root = await vault(folder);
+  if (request.action === "pair") return pair(root, request, store);
+  if (request.home === true || store?.loose && request.action === "create") {
+    if (!store?.away || !store.home) throw failure("The board path is not valid.");
+    const home = await realpath(store.home);
+    if (request.action === "read") return { ...await read(home, request.file), home: true };
+    if (request.action === "save") return { ...await save(home, request), home: true };
+    if (request.action === "create") {
+      await mkdir(path.join(home, boardsFolder), { recursive: true, mode: 0o700 });
+      return { ...await create(home, { ...request, folder: boardsFolder }), home: true };
+    }
+    throw failure("Unknown board action.");
+  }
   switch (request.action) {
     case "list": return list(root);
     case "read": return read(root, request.file);

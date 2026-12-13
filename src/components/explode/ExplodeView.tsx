@@ -451,7 +451,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       <button type="button" onClick={() => move(old => ({ ...old, level: "note" }))} aria-pressed={focus.level === "note"} title={t("Whole note")}><MapIcon size={14} />{t("Whole note")}</button>
       <button ref={dial} type="button" data-explode-side onClick={turnDial} aria-keyshortcuts="D"
         title={t(sideLabel[side])}><Columns2 size={14} />{t(sideLabel[side])}</button>
-      {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Open free board")}><LayoutDashboard size={14} />{t("Open free board")}</button>}
+      {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Lay these pages out on this note's board and open it")}><LayoutDashboard size={14} aria-hidden="true" />{t("Open free board")}</button>}
       <p className="explode-hint">{t("Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page")}</p>
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
     </header>

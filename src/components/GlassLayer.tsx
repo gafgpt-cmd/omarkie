@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -59,6 +59,9 @@ import { glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGla
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
+import { elementCard } from "../../shared/board-links.mjs";
+import { sendToBoard } from "../board/note-board";
+import { host } from "../host";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
 import { compareDirection, measurePrecisions, measureUnits, scaleFromLine, type MeasurePrecision, type MeasureUnit, type Point2, type TraceTool } from "../../shared/glass-visual.mjs";
 import {
@@ -2486,6 +2489,31 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setXray({ id, label: text, kind: element.kind, bundle, payload, flags: findIdentifiers(payloadText(payload), { limit: Infinity }) });
   }, [arrows, cards, editor, images, magnets, note, pageElements, stickers]);
 
+  // Send to board: a live card on this note's board that jumps back here. Deleting either side keeps the other.
+  const sendMark = useCallback((id: string) => {
+    if (!note || !host.canvas) return;
+    const sticky = magnets.find(item => item.id === id), sticker = stickers.find(item => item.id === id);
+    const card = cards.find(item => item.id === id), image = images.find(item => item.id === id);
+    const mark = sticky ?? sticker ?? card ?? image;
+    if (!mark) return;
+    const kind = sticky ? "sticky" : sticker ? "sticker" : card ? "card" : "image";
+    const text = sticky ? sticky.text : card ? [card.title, card.question].filter(Boolean).join("\n") : sticker ? t(stickerName(sticker)) : image?.name;
+    const label = t(sticky ? "Sticky note" : sticker ? "Sticker" : card ? "Card" : "Image");
+    const line = matchIndexed(index.current, mark.anchor) ?? mark.anchor.landmarks.find(landmark => landmark.kind === "block")?.line;
+    void sendToBoard(vault, note, elementCard({ file: note, id, kind, text, line: line ?? 1 }, label))
+      .then(() => setNotice("Sent to this note's board."), (failure: Error) => setNotice(failure.message));
+  }, [cards, images, magnets, note, stickers, vault]);
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent<{ note?: string; id?: string }>).detail;
+      if (!detail?.id || detail.note !== note) return;
+      setSelected(detail.id);
+      requestAnimationFrame(() => scroller.querySelector<HTMLElement>(`[data-magnet="${CSS.escape(detail.id!)}"]`)?.scrollIntoView({ block: "center" }));
+    };
+    window.addEventListener("omarkie:glass-focus", focus);
+    return () => window.removeEventListener("omarkie:glass-focus", focus);
+  }, [note, scroller]);
+
   const ocrPick = useCallback(async (pick: InkPick) => {
     const png = inkApi.current?.pngOf(pick.stroke.id);
     if (!png) { setNotice("That stroke is not on screen to read."); return; }
@@ -3423,6 +3451,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
       onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
+    {selected && note && host.canvas && [...magnets, ...stickers, ...cards, ...images].some(item => item.id === selected) && <button type="button" data-glass-send-board={selected}
+      title={t("Put this mark on this note's board as a card that links back here")} onClick={() => sendMark(selected)}><LayoutDashboard size={14} aria-hidden="true" /> {t("Send to board")}</button>}
   </div>}{openTrash && <div className="glass-trash" ref={measureTrash} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>

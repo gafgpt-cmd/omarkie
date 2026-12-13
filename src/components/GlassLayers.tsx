@@ -1,9 +1,10 @@
-import { Eye, EyeOff, Lock, Trash2, Unlock } from "lucide-react";
+import { Eye, EyeOff, LayoutDashboard, Lock, Maximize2, Trash2, Unlock } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { glassLayerIds, glassLayerNames, glassLayerOf, layerCreated, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import { glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayerCounts, useGlassLayers } from "../glass/layers";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
+import { setBoardLayer, useBoardLayer } from "../board/note-board";
 
 interface Props {
   note?: string;
@@ -14,11 +15,13 @@ interface Props {
   compact: boolean;
   studyCounts: Partial<Record<GlassLayerId, number>>;
   onNotice(message: string): void;
+  // Opens the full note board with the note as its central card.
+  onSpread?(): void;
 }
 
 // Five shared layers, auto-made on first use. The rail row owns eye, lock, opacity and count;
 // the compact chip keeps the same controls reachable at 720 px.
-export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved, compact, studyCounts, onNotice }: Props) {
+export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved, compact, studyCounts, onNotice, onSpread }: Props) {
   const scope = glassScope(vault, note);
   const layers = useGlassLayers(scope);
   const counts = useGlassLayerCounts(scope);
@@ -102,7 +105,9 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
   };
 
   if (!note) return null;
+  const board = <ul className={compact ? "glass-layer-chips" : "glass-layer-list"}><BoardRow note={note} vault={vault} onSpread={onSpread} compact={compact} /></ul>;
   if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
+    {board}
     {onToggleGlass ? <button type="button" className="glass-layers-open" data-glass-open-button onClick={onToggleGlass}>
       <span>{t("Open Glass toolbar")}</span><kbd aria-hidden="true">G</kbd>
     </button> : <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>}
@@ -133,6 +138,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
   };
   const total = (id: GlassLayerId) => (counts[id] ?? 0) + (studyCounts[id] ?? 0);
   return <section className="glass-layers" aria-label={t("Glass layers")}>
+    {board}
     {shown.length === 0
       ? <p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>
       : compact
@@ -150,4 +156,35 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, saved
               onClick={() => void clearLayer(id)}><Trash2 size={13} aria-hidden="true" /></button>}
           </li>)}</ul>}
   </section>;
+}
+
+// The Board layer sits on top of the stack: eye shows the board's cards beside the text they came
+// from, opacity fades them, Spread opens the whole board with the note in the middle.
+function BoardRow({ note, vault, onSpread, compact }: { note: string; vault: string | null; onSpread?(): void; compact: boolean }) {
+  const layer = useBoardLayer(vault, note);
+  const [draft, setDraft] = useState<number>();
+  const commit = () => {
+    if (draft !== undefined && draft !== layer.opacity) setBoardLayer(vault, note, { opacity: draft });
+    setDraft(undefined);
+  };
+  const name = t("Board");
+  return <li className={compact ? undefined : "glass-layer-row board-layer-row"} data-board-layer-row aria-label={t("Board layer")}>
+    <button type="button" className="glass-layer-eye" aria-pressed={layer.visible}
+      aria-label={t(layer.visible ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: name })}
+      title={t(layer.visible ? "Hide board cards on the page" : "Show board cards beside the text they came from")}
+      onClick={() => setBoardLayer(vault, note, { visible: !layer.visible })}>
+      {layer.visible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+    </button>
+    <LayoutDashboard size={13} aria-hidden="true" className="glass-layer-lock" />
+    <label className="glass-layer-opacity">
+      <input type="range" min="10" max="100" step="1" value={draft ?? layer.opacity} aria-label={t("{{layer}} opacity", { layer: name })}
+        onChange={event => setDraft(Number(event.target.value))}
+        onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+    </label>
+    <span className="glass-layer-name">{name}</span>
+    {onSpread && <button type="button" className="glass-layer-spread" data-board-spread onClick={onSpread}
+      aria-label={t("Spread board")} title={t("Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)")}>
+      <Maximize2 size={13} aria-hidden="true" />
+    </button>}
+  </li>;
 }

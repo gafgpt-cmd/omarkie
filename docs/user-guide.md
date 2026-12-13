@@ -70,7 +70,8 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
 - **Pull excerpt**: pull the selected quote into Explode view with a live tether.
-- **Clip to board / Heading to board**: send the quote or section to your Canvas board.
+- **Clip to board / Heading to board**: send the quote or section to a Canvas board you pick.
+- **Send to board**: put the quote on this note's own board (Board layer). See [canvas](canvas.md).
 - **Comment**: open a Glass comment bubble on this block.
 - **Ask Tutor** (`A`): open Tutor with this paragraph as context (`A` answer, `E` explain, `Q` quiz, `P` propose rewrite).
 

@@ -28,10 +28,13 @@ import type { FlashcardPanel } from "./Flashcards";
 import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
+import { linkKey, selectionCard } from "../../shared/board-links.mjs";
+import { sendToBoard } from "../board/note-board";
+import BoardCards from "./BoardCards";
 import { stopLabel, type FoldStop } from "./fold/stops";
 import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
-import { boardFileForNote, explodeToCanvas } from "./explode/explode-canvas";
+import { explodeToCanvas } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
@@ -104,7 +107,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   askPayload?(source: string): void;
   cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
-  openBoard?(clips?: CanvasNode[], options?: { file?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
+  openBoard?(clips?: CanvasNode[], options?: { file?: string; note?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
   tutor?: { open: boolean; root: HTMLElement | null; preferences: Preferences; configure(): void; show(): void; close(): void };
 }) {
@@ -229,6 +232,16 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     boardTutor.current = tutorRequest.at;
     openBoardTutor(tutorRequest.text.slice(0, 24_000));
   }, [tutorRequest]);
+  const spreadBoard = () => { if (note) openBoard?.(undefined, { note }); };
+  // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
+  function sendSelection(heading: boolean) {
+    if (!selection || !note || !host.canvas) return;
+    const { target } = selection;
+    const card = heading ? { ...headingNode({ file: note, headings: target.headings }), [linkKey]: { file: note, layer: "text", kind: "heading", line: target.line } }
+      : selectionCard({ file: note, quote: target.quote, line: target.line, headings: target.headings }, t("Snapshot"));
+    void sendToBoard(vault, note, card).catch((failure: Error) => setError(t(failure.message)));
+    dismiss();
+  }
   function clipToBoard(heading: boolean) {
     if (!selection || !note || !openBoard) return;
     const { target } = selection;
@@ -619,25 +632,21 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       ?? blocks.find(b => b.block.includes(quote.trim()));
     if (block) void pullExcerpt({ ...block, quote: quote.trim().slice(0, 240) }, true);
   }
-  // OM-154: Free-board escape hatch: open current 3-page layout in the paired .canvas file and fly to the focused card.
+  // OM-154: Explode spreads onto the note's own board (the Board layer) and flies to the focused card.
   async function openExplodeBoard(layout: ExplodeLayout, focusId?: string) {
     if (!note || !host.canvas || !openBoard) return;
-    const targetFile = boardFileForNote(note);
     try {
-      const board: { file: string; text: string; hash: string } | null = await host.canvas({ action: "read", file: targetFile }).catch((failure: { code?: string }) => {
-        if (failure?.code === "ENOENT") return null;
-        throw failure;
-      });
-      const parsed = board ? parseCanvas(board.text) : null;
-      if (board && !parsed?.editable) {
+      const board = await host.canvas({ action: "pair", note });
+      const parsed = parseCanvas(board.text);
+      if (!parsed.editable) {
         setExploded(undefined);
-        openBoard(undefined, { file: board.file });
+        openBoard(undefined, { note });
         return;
       }
-      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, parsed?.canvas);
-      const written = await host.canvas({ action: "save", file: board?.file ?? targetFile, text: serializeCanvas(merged), base: board?.hash ?? null });
+      const { canvas: merged, focusMap } = explodeToCanvas(layout, note, parsed.canvas);
+      await host.canvas({ action: "save", file: board.file, text: serializeCanvas(merged), base: board.hash, ...(board.home ? { home: true } : {}) });
       setExploded(undefined);
-      openBoard(undefined, { file: written.file, focusId: focusId ? focusMap[focusId] : undefined });
+      openBoard(undefined, { note, focusId: focusId ? focusMap[focusId] : undefined });
     } catch (failure) {
       setError(t((failure as Error).message));
     }
@@ -980,7 +989,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <div className="rail-read-controls">{foldButton}{glassButton}{explodeButton}{saved && peekButton}</div>
         {foldNote}
         <div className="rail-source-row">{baseLayer}{previewButton}{cleanButton}</div>
-        <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
+        <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} onSpread={openBoard && note ? spreadBoard : undefined} />
         {saved ? <>
           <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
           <ul className="study-sheet-list">{sheetButtons}</ul>
@@ -1004,7 +1013,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
       {foldNote}
-      <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
+      <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} onSpread={openBoard && note ? spreadBoard : undefined} />
       {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
       {error && !tutorOpen && <p role="alert">{error}</p>}
     </div>
@@ -1023,6 +1032,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         tutorAt(target, "answer");
       } : undefined}
       onClose={closeExplode} /></Suspense>, writingArea)}
+    {root && note && host.canvas && <BoardCards key={`board:${id}:${note}`} root={root} editor={editor} note={note} vault={vault} spread={openBoard ? spreadBoard : undefined} />}
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
@@ -1058,6 +1068,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><Highlighter size={15} aria-hidden="true" />{t("Capture")}</button>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}><SquareStack size={15} aria-hidden="true" />{t("制作卡片")}<kbd className="layers-key" aria-hidden="true">C</kbd></button>
         {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt onClick={() => void pullExcerpt(selection.target)}><Expand size={15} aria-hidden="true" />{t("Pull excerpt")}</button>}
+        {host.canvas && note && <button type="button" data-send-to-board title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={15} aria-hidden="true" />{t("Send to board")}</button>}
         {openBoard && note && <button type="button" title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={15} aria-hidden="true" />{t("Clip to board")}</button>}
         {openBoard && note && selection.target.headings.length > 0 && <button type="button" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={15} aria-hidden="true" />{t("Heading to board")}</button>}
         {saved && <button type="button" onClick={() => {

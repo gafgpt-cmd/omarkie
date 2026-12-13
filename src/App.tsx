@@ -602,18 +602,19 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
-  async function openCanvasNote(file: string, line: number) {
+  async function openCanvasNote(file: string, line: number, focus?: string) {
     setCanvasRequest(null);
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
     setFoldId(null);
     jumpTo(record.id, line);
+    if (focus) window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note: file, id: focus } })), 300);
   }
   function openFilesRail() {
     setShowFiles(true);
@@ -1009,6 +1010,7 @@ export default function App() {
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
     else if (action === "canvas-boards") openCanvas();
+    else if (action === "note-board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
       if (!preferences.boardEnabled) { session.setMessage(t("Enable the Board add-on in Settings first.")); return; }
@@ -1351,7 +1353,7 @@ export default function App() {
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
-              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
@@ -1448,7 +1450,7 @@ export default function App() {
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });
-        }} openNote={(file, line) => void openCanvasNote(file, line)}
+        }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
