@@ -16,7 +16,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | Compress long note (Fold) | Left rail **Fold · Key** | `Ctrl+Shift+H` |
 | Spatial map (Explode) | Left rail **Explode the note** | `X` (outside text) |
 | Study cards & review | Left rail **Study cards** | — |
-| Vault progress & Mastery map | Bottom-left **Study cockpit** icon | — |
+| Vault progress & Mastery map | Bottom-left **Study plan** icon | — |
 | Ask local AI Tutor | Top-right **Tutor** (in Learning mode) | `A` (on selection) |
 | Open this guide in-app | **Help → User guide** | `F1` |
 
@@ -30,8 +30,8 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Sidebar (Files / Tree / Outline)** | Bottom-left sidebar icon or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
 | **Quick open** | `Ctrl+P` | Jump to any note in the folder. |
 | **Search in note / folder** | `Ctrl+F` (note) / `Ctrl+Shift+F` (vault) | Includes replace inside the active note. |
-| **Focus / Typewriter** | `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
-| **Export** | **File → Export…** or **More (`…`)** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
+| **Focus / Typewriter** | Bottom-left focus icon or `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
+| **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
 | **Git Sync / Phone companion** | Bottom-left cloud icon | Syncs the vault folder with your git remote. |
 | **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
@@ -129,8 +129,8 @@ Open from **Glass toolbar → Card**:
 - **Decision flow**: interactive clinical/branching Yes/No algorithm with mandatory citation.
 - **Review prompt**: inline FSRS recall prompt pinned right above a paragraph.
 
-### C. Study Cockpit (Vault Dashboard)
-Open from bottom-left **Study cockpit** icon:
+### C. Study plan (vault dashboard)
+Open from bottom-left **Study plan** icon:
 - **Retention & Streak**: 7 / 30 / 90-day pass rate and active streak.
 - **Mastery map**: per-section status (`Solid`, `Shaky`, `Weak`, `Unseen`) for the current note; click any section to jump directly to it.
 - **Lanes**: **Due cards** (click **Review due cards**), **Weak spots**, and **Unread sections** across the entire vault.

@@ -114,11 +114,12 @@ export async function command(action, route = "menu") {
   } else if (route === "toolbar") {
     if (action === "source") { await page.locator(".source-toggle").click({ force: true }); return; }
     if (action === "sidebar") { await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click({ force: true }); return; }
+    if (action === "focus") { await page.locator(".quick-actions .focus-toggle").click({ force: true }); return; }
     const expanded = page.locator('.menu-bar button[aria-haspopup="menu"][aria-expanded="true"]');
     if (await expanded.count()) await expanded.press("Enter");
     const opener = page.getByRole("button", { name: t("更多操作"), exact: true });
     if (await opener.getAttribute("aria-expanded") !== "true") await opener.press("Enter");
-    const label = t(({ new: "新建文档", open: "打开文件", pdf: "导出 PDF" })[action] || item.label);
+    const label = t(item.label);
     const panel = page.locator(".more-menu:not(.menu-bar-panel)");
     const button = panel.getByRole("menuitem", { name: label, exact: true }).or(panel.getByRole("menuitemcheckbox", { name: label, exact: true }));
     await expect(button).toBeEnabled(); await button.click({ force: true });
