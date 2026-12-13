@@ -28,8 +28,6 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   useLayoutEffect(() => { current.current = { documents, activeId, folder }; }, [documents, activeId, folder]);
   const inFlight = useRef(new Map<string, Promise<unknown>>());
   const closing = useRef(false);
-  // The note on screen when the user picked a folder: that choice stands until another note comes up.
-  const chosenFor = useRef<string | null | undefined>(undefined);
   const closed = useRef<{ id: string; name: string }[]>([]);
   const update = (id: string, patch: Partial<DocumentRecord>) =>
     setDocuments((records) => {
@@ -85,8 +83,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const activePath = documents.find(record => record.id === activeId)?.path;
   useEffect(() => {
     // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
-    // A broad folder (home, Downloads) lists only the notes opened on their own: each new one joins it.
-    if (!ready || !activePath || chosenFor.current === activePath || folder && inside(folder, activePath) && (!pinned || files.some(file => file.path === activePath))) return;
+    // A folder the user opened stays open. A broad folder (home, Downloads) lists only the notes opened on their own.
+    if (!ready || !activePath || folder && !pinned || pinned && files.some(file => file.path === activePath)) return;
     let stale = false;
     void host.adoptFolder(activeId).then(result => {
       if (stale || !result) return;
@@ -290,7 +288,6 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     try {
       const result = await host.openFolder();
       if (result) {
-        chosenFor.current = activePath;
         setFiles(result.files);
         setFolder(result.folder);
         setRecent(await host.recent());
@@ -390,7 +387,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   async function recentAction(action: string, path?: string) {
     const result = await host.recentAction(action, path);
     if (result && !Array.isArray(result)) {
-      if ("files" in result) { chosenFor.current = activePath; setFiles(result.files); setFolder(result.folder); reportFolderScan(result); }
+      if ("files" in result) { setFiles(result.files); setFolder(result.folder); reportFolderScan(result); }
       else await add(result);
     }
     setRecent(await host.recent());
