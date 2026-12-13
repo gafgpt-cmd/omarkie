@@ -36,9 +36,9 @@ function session(folder, name, content) {
   return { version: 1, activeId: "fixture", folder, documents: [{ id: "fixture", path: file, name,
     content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" }] };
 }
-async function boot(data = home, text = source, folder = vault) {
+async function boot(data = home, text = source) {
   await mkdir(data, { recursive: true });
-  await writeFile(path.join(data, "session.json"), JSON.stringify(session(folder, doc, text)), "utf8");
+  await writeFile(path.join(data, "session.json"), JSON.stringify(session(vault, doc, text)), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: data, OMARKIE_LANGUAGE: "en" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -221,100 +221,6 @@ async function waitDue(folder, env, count) {
     await expect(page.locator("[data-label]")).toHaveAttribute("data-hidden", "true");
     const due = await axiIn(vault, env, "srs", "due", "--vault", ".");
     assert.equal(due.count, 0, "restart persists labels and leaves the graded card scheduled");
-  } finally { await app.close(); }
-}
-// Exam mode hides the facts a sentence turns on, not whole blocks: a definition, a key term, a number, a list item.
-{
-  const facts = path.join(home, "facts"), factsVault = path.join(facts, "vault");
-  const factSource = [`# ${heading}`, "", "**Carpal tunnel syndrome**: compression of the median nerve at the wrist.", "",
-    "The median nerve supplies the **thenar muscles**. Symptoms often start at night.", "",
-    "Nerve conduction is abnormal when distal motor latency is > 4.2 ms.", "", "Provocative tests:", "", "- Phalen", "- Tinel", "- Durkan", ""].join("\n");
-  await mkdir(factsVault, { recursive: true });
-  await writeFile(path.join(factsVault, doc), factSource, "utf8");
-  const { app, page, env, errors } = await boot(facts, factSource, factsVault);
-  try {
-    await resize(app, page, 1440);
-    await openGlass(page);
-    await page.locator("button[data-glass-tiles]").click();
-    await expect(page.locator(".glass-tile").first()).toBeVisible();
-    await page.locator("[data-exam-toggle]").click();
-    await expect(page.locator(".glass-tile"), "exam mode drops the sheet of ice over every block").toHaveCount(0);
-    const exam = page.locator("[data-exam-panel]");
-    const chips = page.locator("button.glass-exam-blank");
-    await expect(exam.locator("[data-exam-marked]"), "Quiz only what I marked starts on").toBeChecked();
-    await expect(page.locator(".glass-exam-blank"), "marked-only walks no page blank, so none is frosted").toHaveCount(0);
-    await exam.locator("[data-exam-marked]").uncheck();
-    await exam.focus();
-    await expect(chips).toHaveCount(4);
-    assert.deepEqual(await chips.evaluateAll(buttons => buttons.map(button => button.dataset.kind)), ["definition", "term", "number", "list"]);
-    // A chip covers its fact and only its fact: the bold term sits under the term chip, the sentence around it stays clear.
-    const strong = await page.locator(".rich-document strong", { hasText: "thenar muscles" }).boundingBox();
-    const term = await chips.nth(1).boundingBox(), line = await page.locator(".rich-document p", { hasText: "supplies the" }).boundingBox();
-    assert.ok(term.x <= strong.x && term.x + term.width >= strong.x + strong.width && term.y <= strong.y && term.y + term.height >= strong.y + strong.height, "the chip covers the key term");
-    assert.ok(term.width < line.width / 2, "the chip is not a sheet over the block");
-    await expect(exam.locator("[data-exam-cue]")).toHaveText("Fill the blank");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Carpal tunnel syndrome: _____.");
-    await expect(chips.first()).toHaveAttribute("data-current", "true");
-    await page.screenshot({ path: path.join(shots, "g14-exam-blanks-light-1440.png") });
-    await page.keyboard.press("Space");
-    await expect(exam.locator("[data-exam-answer]")).toHaveText("compression of the median nerve at the wrist");
-    await expect(page.locator('.glass-exam-blank[data-kind="definition"]').first()).toHaveAttribute("data-revealed", "true");
-    await page.keyboard.press("3");
-    await page.keyboard.press("ArrowRight");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("The median nerve supplies the _____.");
-    await page.keyboard.press("ArrowRight");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Nerve conduction is abnormal when distal motor latency is _____ ms.");
-    await page.keyboard.press("ArrowRight");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Provocative tests: Phalen; _____; Durkan");
-    // A click on the page thaws a chip too.
-    await page.locator('button.glass-exam-blank[data-kind="number"]').click();
-    await expect(page.locator('.glass-exam-blank[data-kind="number"]')).toHaveAttribute("data-revealed", "true");
-    await page.screenshot({ path: path.join(shots, "g14-exam-blanks-revealed-light-1440.png") });
-    assert.equal((await axiIn(factsVault, env, "srs", "due", "--vault", ".")).count, 0, "page blanks never schedule a card");
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".glass-exam-blank")).toHaveCount(0);
-    await expect(page.locator(".glass-tile").first()).toBeVisible();
-    await page.locator("[data-exam-toggle]").click();
-    await expect(exam.locator("[data-exam-marked]"), "reopening keeps the last marked-only choice").not.toBeChecked();
-    await expect(chips).toHaveCount(4);
-    await page.keyboard.press("Escape");
-    assert.deepEqual(errors, []);
-  } finally { await app.close(); }
-}
-// A note past the editor's 400-block window: the blanks come from the note, not from what is mounted, so scrolling
-// never changes the set, the count or the current question.
-{
-  const long = path.join(home, "long"), longVault = path.join(long, "vault");
-  const longSource = [`# ${heading}`, "", ...Array.from({ length: 480 }, (_, at) => [`Drug ${at + 1} is dosed at ${at + 11} mg per kilogram of weight.`, ""]).flat()].join("\n");
-  await mkdir(longVault, { recursive: true });
-  await writeFile(path.join(longVault, doc), longSource, "utf8");
-  const { app, page, errors } = await boot(long, longSource, longVault);
-  try {
-    await resize(app, page, 1440);
-    await openGlass(page);
-    await expect(page.locator(".rich-document .md-window-spacer").first(), "the note is windowed").toBeAttached();
-    await page.locator("[data-exam-toggle]").click();
-    const exam = page.locator("[data-exam-panel]");
-    await exam.locator("[data-exam-marked]").uncheck();
-    await exam.focus();
-    for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
-    const count = exam.locator("strong", { hasText: " / " });
-    // 480 one-sentence facts, at most 60 blanks a page: the fifth question is the fifth paragraph's dose.
-    await expect(count).toHaveText("5 / 60");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Drug 5 is dosed at _____ per kilogram of weight.");
-    const scroller = page.locator(".document-editor:not([hidden]) .rich-document");
-    const scrollTo = top => scroller.evaluate((element, top) => { let box = element; while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement; box.scrollTop = top < 0 ? box.scrollHeight : top; }, top);
-    await scrollTo(-1);
-    await expect(page.locator(".rich-document p", { hasText: "Drug 480 is dosed" })).toBeAttached();
-    await expect(page.locator(".rich-document p", { hasText: /^Drug 5 is dosed/ })).toHaveCount(0);
-    await expect(count).toHaveText("5 / 60");
-    await expect(exam.locator("[data-exam-blank-cue]")).toHaveText("Drug 5 is dosed at _____ per kilogram of weight.");
-    await expect(page.locator('button.glass-exam-blank[data-current="true"]'), "no chip floats over the unmounted current block").toHaveCount(0);
-    await scrollTo(0);
-    await expect(page.locator(".rich-document p", { hasText: /^Drug 5 is dosed/ })).toBeAttached();
-    await expect(count).toHaveText("5 / 60");
-    await expect(page.locator('button.glass-exam-blank[data-current="true"]'), "the chip comes back as its block mounts").toHaveCount(1);
-    assert.deepEqual(errors, []);
   } finally { await app.close(); }
 }
 console.log(`glass study desktop ok · ${shots}`);

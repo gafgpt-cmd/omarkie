@@ -20571,7 +20571,7 @@
           "scope": "Per-sentence and per-paragraph caps; same page gives the same blanks."
         },
         {
-          "file": "tests/glass-study-desktop.mjs",
+          "file": "tests/glass-exam-blanks-desktop.mjs",
           "case": "<module entry>",
           "evidence": "ASSERT-7385380661f86f04",
           "scope": "Real exam starts marked-only with no chips and keeps the last choice; unticked it frosts definition, term, number and list facts only, hides tiles, walks Fill the blank cues, reveals by Space and click, keeps FSRS untouched; a note past the 400-block window keeps the same count and question while scrolling."
@@ -30630,7 +30630,7 @@
     },
     {
       "id": "ASSERT-7385380661f86f04",
-      "file": "tests/glass-study-desktop.mjs",
+      "file": "tests/glass-exam-blanks-desktop.mjs",
       "case": "<module entry>",
       "assertions": [
         "expect(page.locator(\".glass-tile\"), \"exam mode drops the sheet of ice over every block\").toHaveCount(0)",
