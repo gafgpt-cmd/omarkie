@@ -127,27 +127,22 @@ async function peekCheck(page, t, language, line) {
   gate(order === 0, `F20 ${language}/key: axe heading-order violations with the card open: ${order}`);
   await page.keyboard.press("Escape");
 }
-// Stops must not slide out from under the pointer when actions appear at Key.
+// Stops must not slide out from under the pointer as the level changes; the Compare and export group stays in view.
 async function barChecks(page, subject, compact = false) {
   let starts;
-  const actions = page.locator(".fold-actions-toggle");
-  const pill = page.locator(".fold-bar");
   for (const [key, name] of STOPS) {
     await page.locator(".fold-track").focus();
     await stop(page, key, name);
     await settle(page);
-    const closed = await pill.boundingBox();
-    const hasActions = await actions.count() > 0;
-    if (hasActions) await actions.press("Enter");
     const bar = await page.evaluate(() => {
       const bar = document.querySelector(".fold-bar"), box = bar.getBoundingClientRect(), status = document.querySelector(".statusbar")?.getBoundingClientRect();
       const ox = status ? Math.min(box.right, status.right) - Math.max(box.left, status.left) : 0, oy = status ? Math.min(box.bottom, status.bottom) - Math.max(box.top, status.top) : 0;
       const stops = [...bar.querySelectorAll(".fold-track .fold-stop")], stopSize = stops[0] ? getComputedStyle(stops[0]).fontSize : "";
-      const menu = bar.querySelector(".fold-actions-panel"), menuBox = menu?.getBoundingClientRect() ?? null;
+      const menu = bar.querySelector(".fold-extras"), menuBox = menu?.getBoundingClientRect() ?? null;
       const text = [...(menu ?? bar).querySelectorAll("button > span")].filter(label => label.getClientRects().length);
       const children = [...(bar.querySelector(".fold-bar-row") ?? bar).children];
       return { overlap: ox > 0 && oy > 0 ? `${ox.toFixed(1)}x${oy.toFixed(1)}` : null, width: box.width.toFixed(1), stopSize,
-        menuInside: Boolean(menuBox && menuBox.width > 0 && menuBox.left >= 0 && menuBox.right <= innerWidth && menuBox.top >= 0 && menuBox.bottom <= box.top),
+        menuInside: Boolean(menuBox && menuBox.width > 0 && menuBox.left >= 0 && menuBox.right <= innerWidth && menuBox.top >= 0 && menuBox.bottom <= innerHeight),
         sizes: text.map(label => `${label.textContent.trim()}=${getComputedStyle(label).fontSize}`),
         centres: stops.map(stop => { const rect = stop.getBoundingClientRect(); return rect.left + rect.width / 2; }),
         rows: new Set(children.map(child => Math.round(child.getBoundingClientRect().top))).size };
@@ -155,11 +150,7 @@ async function barChecks(page, subject, compact = false) {
     gate(bar.overlap === null, `F08 ${subject}/${name}: the status bar covers ${bar.overlap ?? "none"} px of the level bar (bar ${bar.width} px wide)`);
     gate(bar.stopSize === (compact ? "11px" : "12px") && bar.sizes.length > 0 && bar.sizes.every(size => size.endsWith(`=${bar.stopSize}`)),
       `F11 ${subject}/${name}: action labels ${bar.sizes.join(", ")} vs stops ${bar.stopSize}`);
-    gate(bar.menuInside, `F29 ${subject}/${name}: actions open above the unchanged level row and fit the viewport`);
-    if (hasActions) {
-      assert.deepEqual(await pill.boundingBox(), closed, "opening actions does not move or resize the level pill");
-      await actions.press("Escape");
-    }
+    gate(bar.menuInside, `F29 ${subject}/${name}: the Compare and export group is in view and fits the viewport`);
     if (!compact) {
       starts ??= bar.centres;
       const move = Math.max(...bar.centres.map((x, at) => Math.abs(x - starts[at])));
@@ -174,7 +165,6 @@ async function compactReading(page, app, t, language) {
   if (evidence) await mkdir(evidence, { recursive: true });
   await zoom(app, page, 2);
   const layers = page.locator(".study-chips-toggle"), adjust = page.locator(".fold-strip-adjust");
-  const actions = page.locator(".fold-actions-toggle");
   if (await layers.getAttribute("aria-expanded") === "false") await layers.press("Enter");
   await expect(layers).toHaveAttribute("aria-expanded", "true");
   for (const value of ["omarchy-light", "omarchy-dark"]) {
@@ -197,14 +187,12 @@ async function compactReading(page, app, t, language) {
         (stopName === "topic" || boxes.strip > 0 && boxes.strip <= boxes.viewport * 0.281) &&
         boxes.pane <= boxes.bar + 1 && boxes.end <= boxes.status + 1,
       `F22 ${language}/${value}/${stopName}: expanded Layers and Fold at real 200%; ${JSON.stringify(boxes)}`);
-      await actions.press("Enter");
-      const bounds = await page.locator(".fold-actions-panel").evaluate(panel => {
+      const bounds = await page.locator(".fold-extras").evaluate(panel => {
         const rect = panel.getBoundingClientRect();
-        return { visible: rect.width > 0 && rect.height > 0, left: rect.left, top: rect.top, right: innerWidth - rect.right };
+        return { visible: rect.width > 0 && rect.height > 0, left: rect.left, top: rect.top, right: innerWidth - rect.right, bottom: innerHeight - rect.bottom };
       });
-      gate(bounds.visible && bounds.left >= 0 && bounds.top >= 0 && bounds.right >= 0,
-        `F29 ${language}/${value}/${stopName}: actions remain reachable at real 200%; ${JSON.stringify(bounds)}`);
-      await actions.press("Escape");
+      gate(bounds.visible && bounds.left >= 0 && bounds.top >= 0 && bounds.right >= 0 && bounds.bottom >= 0,
+        `F29 ${language}/${value}/${stopName}: the Compare and export group remains reachable at real 200%; ${JSON.stringify(bounds)}`);
       if (evidence) {
         const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString("base64"));
         await writeFile(`${evidence}/fold-${language}-${value}-${stopName}-200.png`, Buffer.from(png, "base64"));
@@ -609,15 +597,13 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
       gate(false, `T03 long: ${error.message.split("\n")[0]}`);
     }
     try {
-      const actions = page.locator(".fold-actions-toggle");
-      await expect(actions).toBeVisible({ timeout: 3_000 });
-      await actions.press("Enter");
       const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
+      await expect(memory).toBeVisible({ timeout: 3_000 });
       await expect(memory).toHaveAttribute("title", `${t("Memory fold")} · Enter`, { timeout: 3_000 });
       await memory.press("Enter");
       await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
-      await expect(actions).toBeFocused();
+      await expect(memory).toBeFocused();
       gate(true, "T11 long: Memory fold names Enter, opens through it and returns focus after Escape");
     } catch (error) {
       gate(false, `T11 long: ${error.message.split("\n")[0]}`);

@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, mkdir, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-alignment-")));
 const file = path.join(directory, "对齐验收.md"), content = '# 对齐验收\n\nA12 a34\n\n**bold *middle* tail**\n\n| A | B |\n| --- | --- |\n| C | D |\n\n![图](.assets/pixel.png)\n\n> [!NOTE]\n> 提示内容\n\n<div><strong>HTML 预览</strong></div>\n';
 await mkdir(path.join(directory, ".assets")); await mkdir(path.join(directory, "空目录"));
@@ -19,7 +19,7 @@ const originalPush = passed.push.bind(passed); passed.push = (...values) => { co
 page.on("pageerror", error => errors.push(error.message)); await mkdir(qa, { recursive: true });
 await fullSize(application, page);
 const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-async function menu(name) { await page.getByRole("button", { name: "更多操作", exact: true }).click(); await page.getByRole("menuitem", { name, exact: true }).or(page.getByRole("menuitemcheckbox", { name, exact: true })).click(); }
+async function menu(name) { await menuCommand(page, name); }
 // CodeMirror loads lazily: wait until the source lines render and two consecutive reads agree.
 async function source() { if (await page.locator(".source-toggle").getAttribute("aria-pressed") !== "true") await page.locator(".source-toggle").click(); const lines = page.locator(".document-editor:not([hidden]) .source-surface .cm-line"); await expect(lines.first()).toBeVisible(); let text = ""; await expect.poll(async () => { const previous = text; text = (await lines.allTextContents()).join("\n"); return text.trim() !== "" && text === previous; }, { intervals: [50] }).toBe(true); return text; }
 async function richMode() { if (await page.locator(".source-toggle").getAttribute("aria-pressed") === "true") await page.locator(".source-toggle").click(); await expect(rich).toBeVisible(); }

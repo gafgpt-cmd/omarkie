@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, mkdir, realpath, rename } from "node:fs/p
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, photoDecoded, readinessReport, saved } from "./app-readiness.mjs";
 const root = process.cwd(),
   qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-qa";
@@ -30,8 +30,7 @@ async function launch() {
   return page;
 }
 async function menu(page, name) {
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  await menuCommand(page, name);
 }
 async function mode(page, rendered) {
   const toggle = page.locator(".source-toggle");
@@ -105,7 +104,7 @@ try {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: file });
   }, pdf);
   const pdfStarted = Date.now();
-  await menu(page, "导出 PDF");
+  await menu(page, "导出 PDF…");
   await waitForFile(pdf, (text) => text.startsWith("%PDF-"), 30000);
   console.log(`PDF export completed in ${Date.now() - pdfStarted} ms`);
   assert.ok((await readFile(pdf)).length > 10_000);
@@ -120,7 +119,7 @@ try {
       filePaths: [file],
     });
   }, crlfFile);
-  await menu(page, "打开文件");
+  await menu(page, "打开文件…");
   await expect(
     page.getByRole("button", { name: "CRLF.md", exact: true }),
   ).toBeVisible();
@@ -183,7 +182,7 @@ try {
   ].join("\n");
   await writeFile(pictureFile, pictureSource);
   await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, pictureFile);
-  await menu(page, "打开文件");
+  await menu(page, "打开文件…");
   const pictureEditor = page.locator(".document-editor:not([hidden])");
   for (const alt of ["raw-space image", "picture with spaces.png", "absolute image", "HTML image"]) {
     const image = pictureEditor.getByRole("img", { name: alt, exact: true });
@@ -226,11 +225,7 @@ try {
   await fresh.fill("# 新文档\n\n这是一份真实保存的 Markdown。\n");
   await saved(application, target, (text) => text.includes("真实保存"), () => menu(page, "保存"));
   passed.push("New document Save uses native file persistence");
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page
-    .getByRole("menuitemcheckbox", { name: "自动保存已有文件" })
-    .click();
-  await page.getByRole("button", { name: "更多操作" }).click();
+  await menuCommand(page, "自动保存已有文件");
   await fresh.click();
   await fresh.press("ControlOrMeta+End");
   await page.keyboard.insertText("未保存的修改\n");

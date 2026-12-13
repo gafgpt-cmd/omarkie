@@ -1,7 +1,7 @@
 import {_electron as electron,expect} from "playwright/test";
 import {mkdtemp,writeFile,readFile,mkdir,rename} from "node:fs/promises";
 import sharp from "sharp";
-import {fullSize,headlessArguments,isolatedEnvironment} from "./desktop-window.mjs";
+import {fullSize,headlessArguments,isolatedEnvironment,menuCommand} from "./desktop-window.mjs";
 import path from "node:path";
 import os from "node:os";
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ try {
   application=await electron.launch({args:[process.cwd(),...headlessArguments],env,timeout:30000});let page=await application.firstWindow();
   await fullSize(application,page);
   await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'偏好设置…',exact:true}).click();
+  await menuCommand(page,'偏好设置…');
   const actualFormats = { png: (await sharp({create:{width:16,height:16,channels:4,background:'#96abc1'}}).png().toBuffer()).toString('base64'), ...formats };
   for(const [format,encoded] of Object.entries(actualFormats)) {
     const file=path.join(directory,'actual.'+format);await writeFile(file,Buffer.from(encoded,'base64'));
@@ -27,8 +27,8 @@ try {
   const opacity=page.getByRole('slider',{name:'背景不透明度',exact:true});await opacity.press('Home');for(let i=0;i<4;i++)await opacity.press('PageUp');
   await page.getByRole('combobox',{name:'背景位置',exact:true}).selectOption('top');
   await page.getByRole('button',{name:'关闭偏好设置',exact:true}).click();
-  await page.getByRole('button',{name:'源码',exact:true}).click();await expect(page.locator('.document-editor:not([hidden]) .source-surface>.cm-editor')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await page.getByRole('button',{name:'即时渲染',exact:true}).click();await application.close();await rename(path.join(directory,'actual.webp'),path.join(directory,'original.webp'));
+  await page.locator('.source-toggle[aria-pressed="false"]').click();await expect(page.locator('.document-editor:not([hidden]) .source-surface>.cm-editor')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await page.locator('.source-toggle[aria-pressed="true"]').click();await application.close();await rename(path.join(directory,'actual.webp'),path.join(directory,'original.webp'));
   application=await electron.launch({args:[process.cwd(),...headlessArguments],env,timeout:30000});page=await application.firstWindow();
   await fullSize(application,page);
   await expect(page.locator('.editor-background')).toHaveCSS('opacity','0.4');await expect(page.locator('.editor-background')).toHaveCSS('background-position','50% 0%');
@@ -39,11 +39,11 @@ try {
   await application.evaluate(({dialog,BrowserWindow},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});BrowserWindow.getAllWindows()[0].webContents.send("app:command",{action:"open"});},documentFile);
   await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toContainText(exportText);
   const exported=path.join(directory,'export.html');await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},exported);
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'导出 HTML…',exact:true}).click();
+  await menuCommand(page,'导出 HTML…');
   await expect.poll(async()=>{try{return await readFile(exported,'utf8');}catch{return '';}},{timeout:30000}).toContain(exportText);
   const html=await readFile(exported,'utf8');assert.ok(!html.includes('data:image/webp')&&!html.includes('data-editor-background'));
   console.log('PASS: actual Electron HTML export excludes the personal background');
-  await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'偏好设置…',exact:true}).click();
+  await menuCommand(page,'偏好设置…');
   const blur = page.getByRole('slider', { name: '背景模糊', exact: true });
   await blur.press('Home'); for (let index = 0; index < 15; index++) await blur.press('ArrowRight');
   await expect(page.locator('.editor-background')).toHaveCSS('filter', 'blur(15px)');

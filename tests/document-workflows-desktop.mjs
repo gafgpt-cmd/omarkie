@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -35,7 +35,7 @@ await fullSize(application, page);
 const rich = page.locator('.document-editor:not([hidden]) .rich-document');
 const dialog = page.getByRole("dialog", { name: "Document tools", exact: true });
 const qa = process.env.OMARKIE_QA_DIR || output; await mkdir(qa, { recursive: true });
-async function menu(name) { await page.getByRole("button", { name: "More actions", exact: true }).click(); await page.getByRole("menuitem", { name, exact: true }).click(); }
+async function menu(name) { await menuCommand(page, name); }
 async function close() { await page.keyboard.press("Escape"); await expect(dialog).toBeHidden(); }
 async function start() { await page.getByTitle(await realpath(file), { exact: true }).click(); await expect(rich.getByRole("heading", { name: "Start", exact: true })).toBeVisible(); }
 async function text() { const toggle = page.locator(".source-toggle"); if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click(); const source = page.locator('.document-editor:not([hidden]) .source-surface:not([hidden]) .cm-content'); await expect(source).toBeVisible(); await expect(source.locator('.cm-line').first()).toBeVisible(); return (await source.locator('.cm-line').allTextContents()).join("\n"); }

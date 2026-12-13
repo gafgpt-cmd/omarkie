@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { appReady, saved } from "./app-readiness.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 import { createTranslator } from "../shared/i18n.mjs";
@@ -64,8 +64,6 @@ export async function typeDocument(before, text) {
 }
 export async function menu(group, name) {
   await page.mouse.move(0, 0);
-  const more = page.getByRole("button", { name: t("更多操作"), exact: true });
-  if (await more.getAttribute("aria-expanded") === "true") await more.press("Enter");
   const opener = page.locator(".menu-bar").getByRole("button", { name: group, exact: true });
   if (await opener.getAttribute("aria-expanded") !== "true") await opener.press("Enter");
   await expect(opener).toHaveAttribute("aria-expanded", "true");
@@ -117,12 +115,7 @@ export async function command(action, route = "menu") {
     if (action === "focus") { await page.locator(".quick-actions .focus-toggle").click({ force: true }); return; }
     const expanded = page.locator('.menu-bar button[aria-haspopup="menu"][aria-expanded="true"]');
     if (await expanded.count()) await expanded.press("Enter");
-    const opener = page.getByRole("button", { name: t("更多操作"), exact: true });
-    if (await opener.getAttribute("aria-expanded") !== "true") await opener.press("Enter");
-    const label = t(item.label);
-    const panel = page.locator(".more-menu:not(.menu-bar-panel)");
-    const button = panel.getByRole("menuitem", { name: label, exact: true }).or(panel.getByRole("menuitemcheckbox", { name: label, exact: true }));
-    await expect(button).toBeEnabled(); await button.click({ force: true });
+    await menuCommand(page, t(item.label));
   } else if (route === "native") {
     await application.evaluate(({ Menu, BrowserWindow }, { action, label }) => {
       const find = menu => menu.items.find(item => item.label === label) || menu.items.map(item => item.submenu && find(item.submenu)).find(Boolean);

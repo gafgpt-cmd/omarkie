@@ -49,7 +49,7 @@ async function journey(locale, theme, full) {
     const rich = page.locator(".document-editor:not([hidden]) .rich-document");
     await expect(rich.getByText(excerpt, { exact: true })).toBeVisible();
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-    if (await page.locator("html").getAttribute("data-appearance") !== theme) await press(page, "切换主题");
+    if (await page.locator("html").getAttribute("data-appearance") !== theme) await page.locator(".quick-actions .theme-toggle").press("Enter");
     await expect(page.locator("html")).toHaveAttribute("data-appearance", theme);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await press(page, "Learning mode");

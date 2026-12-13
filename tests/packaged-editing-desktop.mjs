@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 // Packaged runs skip the Electron download, so the repository binary loads only when it is the target.
 const executablePath = process.env.OMARKIE_EXECUTABLE || (await import("electron")).default;
@@ -32,8 +32,7 @@ async function launch() {
 }
 const wide = () => application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1400, height: 900 }));
 async function more(label) {
-  await page.locator(".quick-actions").getByRole("button", { name: "More actions", exact: true }).click();
-  await page.locator(".more-menu").getByRole("menuitem", { name: new RegExp(`^${label}`) }).first().click();
+  await menuCommand(page, new RegExp(`^${label}`));
 }
 // Every file under a folder with its bytes: a loose note's folder must gain nothing.
 async function tree(folder) {
@@ -86,15 +85,16 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".app-shell")).toHaveClass(/sidebar-hidden/);
   await page.locator(".quick-actions").getByRole("button", { name: "Show/hide sidebar", exact: true }).click();
   await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
-  for (const name of ["Study cockpit", "Sync", "More actions"]) {
+  for (const name of ["Study plan", "Sync"]) {
     const button = page.locator(".quick-actions").getByRole("button", { name, exact: true });
     if (!await button.count()) continue;
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(name === "More actions" ? page.locator(".more-menu") : page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(button).toHaveAttribute("aria-expanded", "false");
   }
+  await expect(page.locator('.quick-actions [aria-haspopup="menu"]')).toHaveCount(0);
   pass("bottom bar", "sidebar toggles, every panel button opens and closes");
 
   // Learning mode on: the note gets its layers however it was opened, and an edit command acts.

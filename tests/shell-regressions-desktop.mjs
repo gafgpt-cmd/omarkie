@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 
@@ -70,17 +70,23 @@ async function theme(id) {
   await page.evaluate(id => { localStorage.setItem("omarkie-theme", id); localStorage.setItem("omarkie-theme-chosen", "true"); }, id);
   await page.reload(); await page.waitForFunction(id => document.documentElement.dataset.theme === id && performance.getEntriesByName("omarkie:first-document-painted").length > 0, id);
 }
-// Every footer and quick-action control is clickable at its centre, none overlaps another, and the bottom row shares one baseline.
+// Every Navigate and quick-action control is clickable at its centre, none overlaps another, and the bottom row shares one baseline.
+// Quick actions are View/Study/Sync groups of one-job buttons (no menus); the sidebar footer is one Navigate row.
 async function footerClear(label) {
   const result = await page.evaluate(() => {
-    const quick = [...document.querySelectorAll(".quick-actions > button, .quick-actions > .menu-container > button")].map(element => element.getBoundingClientRect());
+    const groups = [...document.querySelectorAll(".quick-actions > *")].map(group => group.matches('[role="group"].quick-group') ? group.getAttribute("aria-label") : `stray ${group.tagName}`);
+    const menus = document.querySelectorAll('.quick-actions button[aria-haspopup="menu"]').length;
+    const navigate = document.querySelector('.sidebar-footer[role="group"]')?.getAttribute("aria-label") ?? null;
+    const quick = [...document.querySelectorAll(".quick-actions button")].map(element => element.getBoundingClientRect());
     const footer = [...document.querySelectorAll(".sidebar-footer button")].map(element => element.getBoundingClientRect());
+    const footerRows = new Set(footer.map(box => Math.round(box.top))).size;
     const overlaps = quick.flatMap(a => footer.filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
     const bottom = Math.max(...footer.map(box => box.bottom));
     const misaligned = footer.filter(box => Math.abs(box.bottom - bottom) < 1).concat(quick).filter(box => Math.abs(box.bottom - quick[0].bottom) > 1).length;
-    return { overlaps, misaligned, covered: window.__covered(".quick-actions > button, .quick-actions > .menu-container > button, .sidebar-footer button") };
+    return { groups, menus, navigate, footerRows, overlaps, misaligned, covered: window.__covered(".quick-actions button, .sidebar-footer button") };
   });
-  assert.deepEqual(result, { overlaps: 0, misaligned: 0, covered: [] }, label);
+  assert.ok(result.groups.length > 0 && result.groups.every(name => [t("View"), t("Study"), t("Sync")].includes(name)) && result.groups[0] === t("View"), `${label}: quick-action groups ${JSON.stringify(result.groups)}`);
+  assert.deepEqual({ ...result, groups: undefined }, { groups: undefined, menus: 0, navigate: t("Navigate"), footerRows: 1, overlaps: 0, misaligned: 0, covered: [] }, label);
 }
 
 beforeEach(async context => {
@@ -212,7 +218,7 @@ test("D8 menu items are not covered by quick actions", async () => {
 });
 
 test("D14a menu keyboard navigation returns focus to each opener", async () => {
-  // D14a: Esc from inside a menu-bar menu, the sidebar switcher or More actions returns focus to its trigger.
+  // D14a: Esc from inside a menu-bar menu or the sidebar switcher returns focus to its trigger; the bottom bar holds no menu to escape from.
   const fileMenu = page.locator(".menu-bar-item > button").nth(1);
   await fileMenu.focus(); await page.keyboard.press("Enter");
   await expect(page.locator(".menu-bar-panel button:not([disabled])").first()).toBeFocused();
@@ -231,11 +237,8 @@ test("D14a menu keyboard navigation returns focus to each opener", async () => {
   await switcher.focus(); await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
   assert.equal(await focused(".sidebar-switcher-menu button"), true);
   await page.keyboard.press("Escape"); await expect(page.locator(".sidebar-switcher-menu")).toHaveCount(0); await expect(switcher).toBeFocused();
-  const more = page.getByRole("button", { name: t("更多操作"), exact: true });
-  await more.focus(); await page.keyboard.press("Enter"); await page.keyboard.press("Tab");
-  assert.equal(await focused(".more-menu button"), true);
-  await page.keyboard.press("Escape"); await expect(page.locator(".more-menu")).toHaveCount(0); await expect(more).toBeFocused();
-  pass("D14a Esc returns focus to the menu-bar trigger, the sidebar switcher and More actions");
+  await expect(page.locator('.quick-actions [aria-haspopup="menu"], .sidebar-footer [aria-haspopup="menu"]')).toHaveCount(0);
+  pass("D14a Esc returns focus to the menu-bar trigger and the sidebar switcher; the bottom bar has no menus");
 });
 
 test("D7 About Escape returns focus to its opener", async () => {
@@ -445,8 +448,7 @@ test("D28 source tokens meet contrast without treating YAML as a heading", async
 });
 
 test("D20 vault graph labels fit and nodes open by keyboard", async () => {
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Document tools…", exact: true }).click();
+  await menuCommand(page, "Document tools…");
   const graphTools = page.getByRole("dialog", { name: "Document tools", exact: true });
   await graphTools.getByRole("button", { name: "Vault graph", exact: true }).click();
   await graphTools.getByRole("button", { name: "Refresh vault index", exact: true }).click();
@@ -486,8 +488,7 @@ test("D21 rendered, source and Clean surfaces have landmarks and reachable scrol
   findings.push(...(await audit()).map(issue => `Source: ${issue}`));
   await page.keyboard.press("Control+/");
   await expect(page.getByRole("navigation", { name: t("Quick actions"), exact: true })).toHaveClass("quick-actions");
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Clean converted text…", exact: true }).click();
+  await menuCommand(page, "Clean converted text…");
   const cleanScroll = page.locator(".clean-layer-scroll");
   await expect(cleanScroll).toBeVisible();
   await cleanScroll.focus();
@@ -589,9 +590,6 @@ test("ES D27 Glass and background preview use Spanish", async () => {
   // D27: Glass overlay and the background preview line are translated.
   await page.locator(".menu-bar-item > button").nth(6).click();
   await expect(page.locator(".menu-bar-panel").getByRole("menuitem", { name: es["Glass overlay"], exact: true }).or(page.locator(".menu-bar-panel").getByRole("menuitemcheckbox", { name: es["Glass overlay"], exact: true }))).toHaveCount(1);
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: createTranslator("es")("更多操作"), exact: true }).click();
-  await expect(page.locator(".more-menu").getByText(es["Glass overlay"], { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+,");
   await expect(page.locator(".background-preview-text strong")).toHaveText(es["A quieter place to write."]);

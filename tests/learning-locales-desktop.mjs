@@ -6,7 +6,7 @@ import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { languages } from "../shared/languages.mjs";
 import { learningLabels, localeOrder } from "./fixtures/learning-labels.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const origin = "http://127.0.0.1:11434";
 const pendingNotice = {
@@ -53,8 +53,7 @@ for (const [language] of languages) {
     await expect(page.locator("html")).toHaveAttribute("lang", language);
     await expect(rich.getByRole("heading", { name: "Locale fixture", exact: true })).toBeVisible();
     const panel = page.getByRole("complementary", { name: label("Payload"), exact: true });
-    await page.locator(".menu-container > button").click();
-    await page.getByRole("menuitem", { name: label("清理转换文本…"), exact: true }).click();
+    await menuCommand(page, label("清理转换文本…"));
     const clean = page.getByRole("region", { name: label("清理图层预览"), exact: true });
     await expect(clean.getByText("A reconstruction.", { exact: true })).toBeVisible();
     await button(clean, "查看差异").click();
@@ -128,19 +127,16 @@ for (const [language] of languages) {
     const grammar = page.getByRole("dialog", { name: label("Send to LanguageTool?"), exact: true });
     await expect(button(grammar, "Send note")).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.locator(".menu-container > button").click();
-    await page.getByRole("menuitem", { name: label("朗读选区或段落"), exact: true }).click();
+    await menuCommand(page, label("朗读选区或段落"));
     await expect(page.locator(".toast")).toContainText(label("未配置朗读：请设置 OMARKIE_TTS。"));
-    await page.locator(".menu-container > button").click();
-    await page.getByRole("menuitem", { name: label("文档工具…"), exact: true }).click();
+    await menuCommand(page, label("文档工具…"));
     const tools = page.getByRole("dialog", { name: label("文档工具"), exact: true });
     await button(tools, "写作与导出").click();
     await expect(button(tools, "关联 Zotero 自动导出")).toBeEnabled();
     await expect(button(tools, "导出项目为 {{format}}", { format: "DOCX" })).toBeEnabled();
     await expect(tools.getByRole("heading", { name: label("项目导出"), exact: true })).toBeVisible();
     await page.keyboard.press("Escape");
-    await page.locator(".menu-container > button").click();
-    await page.getByRole("menuitem", { name: label("Collect highlights and callouts"), exact: true }).click();
+    await menuCommand(page, label("Collect highlights and callouts"));
     await expect(rich.getByRole("heading", { name: label("Reading summary"), exact: true })).toBeVisible();
     assert.equal(await readFile(file, "utf8"), content);
     console.log(`PASS: ${language} learning and reader controls match expected public labels`);

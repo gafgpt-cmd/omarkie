@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { JSDOM } from "jsdom";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { pandocPath } from "../electron/interchange.mjs";
 const t = createTranslator("en");
@@ -50,8 +50,7 @@ async function launch() {
 }
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 async function manager() {
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: t("插件管理…"), exact: true }).click();
+  await menuCommand(page, t("插件管理…"));
   return page.getByRole("dialog", { name: "Plugin Manager", exact: true });
 }
 async function toggle(name, enabled) {
@@ -71,7 +70,7 @@ async function preferences() {
 }
 try {
   await launch();
-  await page.getByRole("button", { name: "More actions", exact: true }).click(); await page.getByRole("menuitemcheckbox", { name: "Auto-save existing files", exact: true }).click();
+  await menuCommand(page, "Auto-save existing files");
   assert.equal(await sourceText(), original);
   await page.evaluate(() => localStorage.setItem('omarkie-plugins-v1', JSON.stringify({ read_only: { enabled: true } })));
   await page.reload();
@@ -150,7 +149,7 @@ try {
   }
   const contextWord = path.join(exportDirectory, 'parser-context.docx');
   await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, contextWord);
-  await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: 'Export Word…', exact: true }).click();
+  await menuCommand(page, "Export Word…");
   await expect.poll(async () => readFile(contextWord).then(bytes => bytes.subarray(0, 2).toString(), () => ''), { timeout: 30000 }).toBe('PK');
   assert.equal(await readFile(mixedFile, 'utf8'), mixedOriginal);
   await page.locator('.sidebar').getByRole('button', { name: 'reading.md', exact: true }).click();
@@ -186,7 +185,7 @@ try {
   for (const format of ['html', 'pdf']) {
     const target = path.join(exportDirectory, `reading.${format}`);
     await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, target);
-    await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: format === 'pdf' ? 'Export PDF' : 'Export HTML…', exact: true }).click();
+    await menuCommand(page, format === "pdf" ? "Export PDF…" : "Export HTML…");
     await expect.poll(async () => { try { return (await readFile(target)).length; } catch { return 0; } }, { timeout: 30000 }).toBeGreaterThan(1000);
     await expect(page.locator('body')).not.toHaveClass(/printing/);
     if (format === 'pdf') assert.equal((await readFile(target)).subarray(0, 5).toString(), '%PDF-');
