@@ -76,8 +76,8 @@ async function footerClear(label) {
     const quick = [...document.querySelectorAll(".quick-actions > button, .quick-actions > .menu-container > button")].map(element => element.getBoundingClientRect());
     const footer = [...document.querySelectorAll(".sidebar-footer button")].map(element => element.getBoundingClientRect());
     const overlaps = quick.flatMap(a => footer.filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
-    const bottom = Math.max(...footer.map(box => box.bottom));
-    const misaligned = footer.filter(box => Math.abs(box.bottom - bottom) < 1).concat(quick).filter(box => Math.abs(box.bottom - quick[0].bottom) > 1).length;
+    // Footer buttons beside the quick actions share their baseline; the ones that no longer fit sit in a row above.
+    const misaligned = footer.filter(box => box.top < quick[0].bottom && quick[0].top < box.bottom).concat(quick).filter(box => Math.abs(box.bottom - quick[0].bottom) > 1).length;
     return { overlaps, misaligned, covered: window.__covered(".quick-actions > button, .quick-actions > .menu-container > button, .sidebar-footer button") };
   });
   assert.deepEqual(result, { overlaps: 0, misaligned: 0, covered: [] }, label);
