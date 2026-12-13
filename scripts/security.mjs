@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { constants, devNull } from "node:os";
 import path from "node:path";
@@ -85,7 +85,9 @@ function suppressor(suppressions) {
     if (count > 0) left.set(key, count - 1);
     return count > 0;
   };
-  known.stale = audited => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited))
+  // A changed-files scan only proves suppressions stale for the files it scanned.
+  known.stale = (audited, scanned) => [...left].filter(([key, count]) => count > 0 && (key.startsWith("package-lock.json\0") === audited)
+    && (!scanned || scanned.includes(key.split("\0")[0])))
     .map(([key]) => finding(key.split("\0")[0], 1, "security.stale-suppression", "ERROR"));
   return known;
 }
@@ -93,7 +95,7 @@ function suppressor(suppressions) {
 // Exit 1 means findings and 3 means unparsable targets; both are judged item by item.
 const judged = status => status === 1 || status === 3;
 
-function semgrepReport(data, status, config, hashes, suppressions = {}) {
+function semgrepReport(data, status, config, hashes, suppressions = {}, scanned) {
   if (!data || !Array.isArray(data.results) || !Array.isArray(data.errors)) return { code: status || 2, findings: [diagnostic("semgrep.invalid-output")] };
   const findings = data.results.map(result => finding(result.path, result.start?.line, result.check_id, result.extra?.severity));
   const errors = data.errors.map(error => {
@@ -104,7 +106,7 @@ function semgrepReport(data, status, config, hashes, suppressions = {}) {
   });
   const known = suppressor(suppressions);
   const unreviewed = findings.filter(item => !config.triage.some(entry => accepted(item, entry, hashes, config.reviewedSources))).filter(item => !known(item)).length;
-  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false);
+  const failed = errors.filter(item => !known(item)).length, stale = known.stale(false, scanned);
   if (judged(status) && !unreviewed && !failed && !stale.length) return { code: 0, findings: [...findings, ...errors] };
   return { code: status || (failed ? 2 : unreviewed || stale.length ? 1 : 0), findings: [...findings, ...errors, ...stale] };
 }
@@ -139,41 +141,8 @@ function environment() {
   return { ...env, SEMGREP_SEND_METRICS: "off", SEMGREP_ENABLE_VERSION_CHECK: "0", SEMGREP_LOG_FILE: devNull, SEMGREP_LOG_JSON_FILE: devNull };
 }
 
-// Whole-run bound, same as the CI bench-static job limit: a hung scan fails loud and releases the host lock.
-const semgrepRunLimit = 30 * 60 * 1000;
-
-// The child leads its own process group so the bound, an oversized output or our own SIGINT/SIGTERM
-// kills every process it started (semgrep's wrapper spawns semgrep-core), not just the wrapper.
-function spawnGroup(command, args, limit) {
-  return new Promise(resolve => {
-    const child = spawn(command, args, { cwd: root, env: environment(), shell: false, stdio: ["ignore", "pipe", "ignore"], detached: true });
-    const chunks = [];
-    let size = 0, error, timedOut = false;
-    const killGroup = () => { try { process.kill(-child.pid, "SIGKILL"); } catch { /* group already gone */ } };
-    const forward = signal => { killGroup(); process.exit(128 + constants.signals[signal]); };
-    const timer = limit && setTimeout(() => { timedOut = true; killGroup(); }, limit);
-    process.once("SIGINT", forward).once("SIGTERM", forward);
-    let settled = false;
-    const settle = (status, signal) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      process.off("SIGINT", forward).off("SIGTERM", forward);
-      resolve({ status, signal, error, timedOut, stdout: Buffer.concat(chunks).toString("utf8") });
-    };
-    child.stdout.on("data", chunk => {
-      size += chunk.length;
-      if (size > 32 * 1024 * 1024) { error = new Error("output too large"); killGroup(); } else chunks.push(chunk);
-    });
-    child.on("exit", killGroup);
-    child.on("error", spawnError => { error = spawnError; settle(null, null); });
-    child.on("close", settle);
-  });
-}
-
-async function run(command, args, project, limit) {
-  const result = await spawnGroup(command, args, limit);
-  if (result.timedOut) return { code: 124, findings: [diagnostic(`${project}.run-timeout`)] };
+function run(command, args, project) {
+  const result = spawnSync(command, args, { cwd: root, env: environment(), encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "pipe"] });
   const status = result.status ?? (result.signal ? 128 + (constants.signals[result.signal] ?? 0)
     : result.error?.code === "ENOENT" ? 127 : result.error?.code === "EACCES" ? 126 : 2);
   if (result.error || result.signal) return { code: status || 2, findings: [diagnostic(`${project}.execution-error`)] };
@@ -184,29 +153,48 @@ async function run(command, args, project, limit) {
   return { data, status };
 }
 
-function scanArguments(config, local) {
+function scanArguments(config, local, scope = { untracked: [] }) {
   const configs = config.rulesets.map(ruleset => local ? path.resolve(local, `${ruleset.slice(2)}.yml`) : ruleset);
-  return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--max-target-bytes=0",
-    // Per-rule timeout is wall clock: host load cut rules short on large files and skipped the rest. semgrepRunLimit bounds a real hang.
-    "--timeout=0", ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]), "."];
+  return ["scan", "--oss-only", "--json", "--quiet", "--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--no-rewrite-rule-ids", "--jobs=1", "--max-memory=256", "--timeout=60", "--max-target-bytes=0",
+    ...configs.flatMap(file => ["--config", file]), ...config.exclude.flatMap(pattern => ["--exclude", pattern]),
+    ...scope.untracked.flatMap(file => ["--exclude", exactPattern(file)]), ...(scope.changed ?? []).flatMap(file => ["--include", exactPattern(file)]), "."];
+}
+
+// Gitignore-syntax pattern matching exactly one repository path, as Semgrep's --include/--exclude read it.
+const exactPattern = file => `/${file.replace(/[\\*?[\]]/g, "\\$&").replace(/ $/, "\\ ")}`;
+
+function gitFiles(args) {
+  const result = spawnSync("git", ["-c", "core.quotePath=false", args[0], "-z", ...args.slice(1)], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, shell: false, stdio: ["ignore", "pipe", "ignore"] });
+  assert.equal(result.status, 0);
+  return result.stdout.split("\0").filter(Boolean);
+}
+
+// Tracked files only: Semgrep also scans untracked, unignored files. With OMARKIE_SECURITY_CHANGED=<git ref>
+// (PR CI) only files changed since that ref are scanned; the scheduled and main-branch runs scan everything.
+function scanScope(base = process.env.OMARKIE_SECURITY_CHANGED) {
+  const untracked = gitFiles(["ls-files", "--others", "--exclude-standard"]);
+  return base ? { untracked, changed: gitFiles(["diff", "--name-only", "--no-renames", "--diff-filter=d", base, "--"]) } : { untracked };
 }
 
 const emptyIgnore = text => text.split(/\r?\n/).every(line => !line.trim() || line.trimStart().startsWith("#"));
 
-async function scan(config) {
+function scan(config) {
   // An absent .semgrepignore silently excludes tests through Semgrep's implicit defaults.
   assert.ok(emptyIgnore(readFileSync(new URL("../.semgrepignore", import.meta.url), "utf8")));
-  const result = await run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep", semgrepRunLimit);
-  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions()) : result;
+  const scope = scanScope();
+  // No --include would mean every file: a change that touches no file Semgrep reads has nothing to scan.
+  if (scope.changed && !scope.changed.length) return { code: 0, findings: [] };
+  const result = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR, scope), "semgrep");
+  return result.data ? semgrepReport(result.data, result.status, config, sourceHashes(config), loadSuppressions(), scope.changed) : result;
 }
 
-async function audit() {
+function audit() {
   const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
-  const result = await (process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm"));
+  const result = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
   return result.data ? auditReport(result.data, result.status, loadSuppressions()) : result;
 }
 
-async function selfTest(manifest) {
+function selfTest(manifest) {
   const entry = { file: "src/example.ts", lines: [7], rules: ["security.example"], sha256: "reviewed", dependencies: ["src/sanitizer.ts"] };
   const config = { triage: [entry], reviewedSources: { "src/sanitizer.ts": "safe" } };
   const hashes = new Map([[entry.file, "reviewed"], ["src/sanitizer.ts", "safe"]]);
@@ -237,7 +225,6 @@ async function selfTest(manifest) {
     expected, { file: entry.file, line: 8, rule: "semgrep.partial-parsing", severity: "WARNING" },
   ] });
   assert.equal(JSON.stringify(partial).includes("SOURCE_MUST_NOT_APPEAR"), false);
-  // A rule semgrep still reports as timed out (so skipped on that file) fails the gate.
   assert.deepEqual(semgrepReport({ results: [], errors: [{
     path: "src/example.ts", type: "Timeout", rule_id: "security.example", level: "warn",
   }] }, 0, config, hashes), { code: 2, findings: [
@@ -272,15 +259,13 @@ async function selfTest(manifest) {
   const args = scanArguments(manifest);
   assert.equal(args.filter(arg => arg === "--config").length, requiredRulesets.length);
   for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only"]) assert.ok(args.includes(flag));
-  // A scan that outlives the whole-run bound is killed and fails with its own diagnostic.
-  assert.deepEqual(await run(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], "semgrep", 200), { code: 124, findings: [diagnostic("semgrep.run-timeout")] });
-  // Like semgrep's wrapper and semgrep-core: when the parent exits, the child it started is killed too.
-  const tree = await spawnGroup(process.execPath, ["-e", `const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); console.log(process.pid, child.pid); process.exit(0);`]);
-  const pids = tree.stdout.trim().split(" ").map(Number);
-  assert.ok(!tree.timedOut && tree.status === 0 && pids.length === 2 && pids.every(pid => pid > 0));
-  const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
-  for (let tries = 0; tries < 40 && pids.some(alive); tries++) await new Promise(resolve => setTimeout(resolve, 50));
-  assert.deepEqual(pids.filter(alive), []);
+  assert.ok(!args.includes("--include"));
+  assert.equal(exactPattern("src/c[1] *?.js "), "/src/c\\[1\\] \\*\\?.js\\ ");
+  const scoped = scanArguments(manifest, undefined, { untracked: ["scratch.mjs"], changed: ["src/a.ts", "tests/b.mjs"] });
+  assert.deepEqual(scoped.slice(args.length - 1), ["--exclude", "/scratch.mjs", "--include", "/src/a.ts", "--include", "/tests/b.mjs", "."]);
+  for (const file of ["release/linux-unpacked/omarkie", "scripts/verify-durations/anki-desktop.json"]) assert.ok(manifest.exclude.some(pattern => path.matchesGlob(file, pattern)), `generated path scanned: ${file}`);
+  const scope = scanScope("HEAD");
+  assert.ok(Array.isArray(scope.untracked) && Array.isArray(scope.changed) && !Object.hasOwn(scanScope(""), "changed"));
   const localArgs = scanArguments(manifest, path.join(root, "local-security-rules"));
   for (const ruleset of requiredRulesets) assert.ok(localArgs.includes(path.join(root, "local-security-rules", `${ruleset.slice(2)}.yml`)));
   assert.ok(!localArgs.some(arg => arg.startsWith("p/")));
@@ -303,19 +288,22 @@ async function selfTest(manifest) {
   const fixedFinding = semgrepReport({ results: [], errors: [] }, 0, none, hashes, { ...known, "package-lock.json": { "npm.advisory.123": 1 } });
   assert.equal(fixedFinding.code, 1);
   assert.deepEqual(fixedFinding.findings.map(item => item.file), ["src/example.ts", "src/other.ts", "src/vendor.d.ts"]);
+  // A changed-files scan judges suppressions only for the files it scanned.
+  assert.deepEqual(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, ["src/other.ts", "src/new.ts"]).findings.map(item => item.file), ["src/other.ts"]);
+  assert.equal(semgrepReport({ results: [], errors: [] }, 0, none, hashes, known, []).code, 0);
   console.log("security self-test passed");
 }
 
 try {
   const command = process.argv[2] ?? "all";
   assert.ok(process.argv.length <= 3 && ["all", "semgrep", "audit", "self-test", "suppress"].includes(command));
-  if (command === "self-test") await selfTest(loadManifest());
+  if (command === "self-test") selfTest(loadManifest());
   else if (command === "suppress") {
     // Records every current finding as known; review the diff before committing it.
     const config = loadManifest(), hashes = sourceHashes(config);
-    const scanned = await run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR), "semgrep", semgrepRunLimit);
+    const scanned = run(process.env.SEMGREP_BIN || "semgrep", scanArguments(config, process.env.SEMGREP_RULES_DIR, scanScope("")), "semgrep");
     const args = ["audit", "--json", "--audit-level=low", "--ignore-scripts", "--fund=false", "--logs-max=0"];
-    const audited = await (process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm"));
+    const audited = process.env.npm_execpath ? run(process.execPath, [process.env.npm_execpath, ...args], "npm") : run("npm", args, "npm");
     assert.ok(scanned.data && audited.data);
     const reports = [semgrepReport(scanned.data, judged(scanned.status) ? 0 : scanned.status, config, hashes), auditReport(audited.data, audited.status === 1 ? 0 : audited.status)];
     assert.ok(reports.every(report => !report.findings.some(item => item.file === "scripts/security.mjs")));
@@ -323,8 +311,8 @@ try {
     writeFileSync(suppressionsFile, `${JSON.stringify(counts(reports.flatMap(report => report.findings).filter(item => !triaged(item))), null, 2)}\n`);
   } else {
     const reports = [];
-    if (command === "all" || command === "semgrep") reports.push(await scan(loadManifest()));
-    if (command === "all" || command === "audit") reports.push(await audit());
+    if (command === "all" || command === "semgrep") reports.push(scan(loadManifest()));
+    if (command === "all" || command === "audit") reports.push(audit());
     for (const report of reports) for (const item of report.findings) console.log(JSON.stringify(item));
     process.exitCode = reports.find(report => report.code)?.code ?? 0;
   }

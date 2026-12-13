@@ -16,6 +16,9 @@ exclude:
   - coverage/**
   - test-results/**
   - playwright-report/**
+  # Generated output: packaged builds and verify.mjs timing records.
+  - release/**
+  - scripts/verify-durations/**
   # Never open credential stores, even when scanning for source-code secrets.
   - '**/.env'
   - '**/.env.*'
