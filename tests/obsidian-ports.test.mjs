@@ -132,7 +132,7 @@ test("port access ends on dispose, including calls already in flight", async () 
 
 test("ports without a desktop folder explain why, and Spaced Repetition can only propose cards", async () => {
   const offline = portHost({ name: "Spaced Repetition", capabilities: ["note:read", "cards:draft"] });
-  assert.throws(() => offline.api.note.active(), /Open a folder in the desktop app to use Spaced Repetition\./);
+  assert.throws(() => offline.api.note.active(), /Save the note in its own folder in the desktop app to use Spaced Repetition\./);
   const host = provider(), port = portHost({ name: "Spaced Repetition", capabilities: ["note:read", "cards:draft"] }, host);
   await assert.rejects(port.api.vault.snapshot(), /no permission to: Read notes in the open folder/);
   assert.throws(() => port.api.cards.save, /cards\.save is not available: Ports only propose cards/);
