@@ -35,9 +35,8 @@ async function vault(t) {
   await writeFile(path.join(root, "notes", "gate plan.png"), "synthetic image bytes");
   const axi = async (...args) => {
     try {
-      // Hang guard only: a cold CLI start on a loaded runner can pass 5 s.
       const { stdout, stderr } = await promisify(execFile)(process.execPath, [cli, ...args, "--vault", root], {
-        cwd: out, env: { ...process.env, OMARKIE_DATA_DIR: data, NODE_COMPILE_CACHE: compileCache }, timeout: 30_000,
+        cwd: out, env: { ...process.env, OMARKIE_DATA_DIR: data, NODE_COMPILE_CACHE: compileCache }, timeout: 5_000,
       });
       assert.equal(stderr, "");
       return decode(stdout);
