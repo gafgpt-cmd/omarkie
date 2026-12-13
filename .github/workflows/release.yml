@@ -1,9 +1,13 @@
 name: Desktop release
 
-# Packaging runs on demand only: workflow_dispatch, release tags, or a PR labelled release-ci.
+# Every main push that touches the app builds and tests the Linux, Arch and Windows packages and
+# bundles them with one SHA256SUMS.txt, so a release tag rebuilds with the same recipe main already proved.
+# Also: workflow_dispatch, release tags, or a PR labelled release-ci.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+    paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
   pull_request:
     types: [opened, synchronize, reopened, labeled]
     paths: ["native/**", "electron/**", "src/**", "shared/**", "scripts/**", "tests/**", "packaging/**", "design/icon.svg", "package*.json", ".github/workflows/release.yml"]
@@ -24,6 +28,8 @@ permissions:
 # Desktop acceptance tests assert the original Chinese UI labels.
 env:
   OMARKIE_LANGUAGE: zh
+  # Every job builds the triggering commit, not a later branch tip; tags stay refs so git describe sees them.
+  CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
 
 jobs:
   arch:
@@ -36,7 +42,7 @@ jobs:
         run: pacman -Syu --noconfirm --needed git nodejs npm namcap
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       # makepkg refuses to run as root.
       - name: Build the Arch package on the shared Electron runtime
@@ -50,7 +56,7 @@ jobs:
           pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool
           pacman -U --noconfirm release/arch/*.pkg.tar.zst
           pacman -Q electron
-          grep -qx 'Exec=omarkie %F' /usr/share/applications/omarkie.desktop
+          grep -qx 'Exec=omarkie %U' /usr/share/applications/omarkie.desktop
           su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
       - name: Install locked Electron as a shared runtime for the smoke test
         run: |
@@ -91,6 +97,7 @@ jobs:
             release/arch/*.pkg.tar.zst
             release/arch/SHA256SUMS-arch.txt
           if-no-files-found: error
+          retention-days: 7
 
   linux:
     if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'release-ci')
@@ -99,7 +106,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -175,7 +182,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -213,6 +220,9 @@ jobs:
             $install = Start-Process msiexec.exe -ArgumentList @('/i', "`"$installer`"", '/qn', '/norestart', 'ALLUSERS=1') -Wait -PassThru
             if ($install.ExitCode -ne 0 -and $install.ExitCode -ne 3010) { throw ($package.Name + ' install failed: ' + $install.ExitCode) }
           }
+          # electron/interchange.mjs loads the generated locale catalogs.
+          node scripts/locales.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Locale generation failed' }
           node --input-type=module -e "import {pandocPath,libreOfficePath} from './electron/interchange.mjs'; if (!(await pandocPath()) || !(await libreOfficePath())) process.exit(1)"
           if ($LASTEXITCODE -ne 0) { throw 'Installed conversion tools were not found' }
           exit 0
@@ -249,7 +259,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -276,9 +286,44 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # One verified SHA256SUMS.txt over every package, with the asset names the dotfiles installer fetches.
+  # A skipped macOS job (non-tag runs) is allowed; any failed or cancelled platform blocks the bundle.
+  bundle:
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.linux.result == 'success' }}
+    needs: [macos, windows, linux, arch]
+    runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
+    timeout-minutes: 15
+    env:
+      RELEASE_TAG: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.tag != '') && (inputs.tag || github.ref_name) || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: release-assets
+      - name: Merge and verify every package checksum
+        run: |
+          node scripts/release-bundle.mjs release-assets "$RELEASE_TAG"
+          cd release-assets
+          sha256sum --check --strict SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-bundle
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
-    needs: [macos, windows, linux, arch]
+    needs: [bundle]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     permissions:
       contents: write
@@ -287,21 +332,17 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.tag || github.ref }}
-          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: '*-packages'
           merge-multiple: true
           path: release-assets
-      - name: Verify version and every release checksum
-        run: |
-          test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
-          cd release-assets
-          cat SHA256SUMS-*.txt | sort -k2 > SHA256SUMS.txt
-          sha256sum --check SHA256SUMS.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          path: release-assets
+      - name: Re-verify the bundle before upload
+        run: cd release-assets && sha256sum --check --strict SHA256SUMS.txt
       - name: Publish desktop packages, including the lightweight Arch build
         run: |
           set -euo pipefail

@@ -61,7 +61,7 @@ Done once when adopted, and again for every graft.
 
 Own mods live in fork-only files. Each upstream-file edit is minimal where possible and listed here in the same change (label `divergence`).
 
-### Accounting (`7882902e70`; fork-only snapshot at `9939ec2`)
+### Accounting (`7882902e70`; fork-only counts recomputed at current head)
 
 | Category | Count | Notes |
 |---|---:|---|
@@ -69,7 +69,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | Modified upstream files (seams) | 125 | Listed below by directory |
 | Removed upstream files | 21 | Upstream brand/presentation/zh-only docs/samples; listed below |
 | Unchanged upstream files | 36 | Byte-identical to `7882902e70` |
-| Fork-only files | 515 | Own mods across `.` (4), `.github` (1), `design` (1), `docs` (32), `electron` (40), `native` (4), `packaging` (4), `scripts` (7), `shared` (82), `skills` (1), `src` (122), `tests` (209), `third-party` (8) |
+| Fork-only files | 1636 | Recomputed from `git ls-files` at current head minus upstream-kept (`9939ec2` files minus its fork-only count). `.` (6), `.github` (5), `design` (1), `docs` (47), `electron` (53), `native` (4), `packaging` (4), `scripts` (170), `shared` (336), `skills` (1), `src` (219), `tests` (776), `third-party` (14) |
 
 ### Modified upstream files (125)
 
@@ -94,7 +94,7 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `.github/ISSUE_TEMPLATE/bug_report.yml` | Omarkie naming and fields | Fork issue intake |
 | `.github/ISSUE_TEMPLATE/config.yml` | Point release link to `gafgpt-cmd/omarkie`; drop upstream parity link | Fork release/issue routing |
 | `.github/ISSUE_TEMPLATE/feature_request.yml` | Omarkie naming | Fork issue intake |
-| `.github/workflows/release.yml` | Add Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming, desktop runtime apt retry + skip when baked, no npm cache restore | Fork multi-platform release pipeline |
+| `.github/workflows/release.yml` | Add Arch package job, Linux RPM/DEB/AppImage checks, digest-verified Pandoc, Omarkie naming, desktop runtime apt retry + skip when baked, no npm cache restore, main-push package builds, `release-bundle` checksum job | Fork multi-platform release pipeline |
 
 #### `design/` (2)
 

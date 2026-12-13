@@ -6,7 +6,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 
 export default defineConfig([
   {
-    ignores: ["dist/**", "dist-demo/**", "build/**", "coverage/**", "test-results/**", "playwright-report/**", "third-party/**", ".venv/**"],
+    ignores: ["dist/**", "dist-demo/**", "build/**", "release/**", "coverage/**", "test-results/**", "playwright-report/**", "third-party/**", ".venv/**"],
   },
   // The macOS host runs this file as the body of an async function, so it cannot parse as a script or module.
   { ignores: ["tests/webkit.js"] },
