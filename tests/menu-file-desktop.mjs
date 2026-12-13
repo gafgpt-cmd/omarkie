@@ -109,7 +109,7 @@ await runMenuAudit(async () => {
   await command("save"); await expect.poll(() => readFile(autosaveFile, "utf8")).toBe("Audit text paused\n");
   await rich().getByText("Audit text paused", { exact: true }).click({ force: true }); await page.keyboard.press("End"); await typeDocument("Audit text paused", " resumed");
   await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
+  await command("autosave", "toolbar"); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
   await expect.poll(() => readFile(autosaveFile, "utf8")).toBe("Audit text paused resumed\n");
   pass("More > Autosave Existing Files", "Off pauses disk saves and survives reload; manual Save works; On resumes saving");
   for (const expected of ["false", "true"]) {
@@ -167,7 +167,7 @@ await runMenuAudit(async () => {
     pass(`Open: ${route}`, "Selected file is displayed");
   }
   await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
+  await command("autosave", "toolbar"); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     await fixture("Audit text\n"); await rich().click({ force: true }); await page.keyboard.press("End"); await page.keyboard.type(" changed");
     await command("undo", route); await expect(rich()).not.toContainText("changed");

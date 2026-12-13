@@ -186,7 +186,7 @@ try {
   for (const format of ['html', 'pdf']) {
     const target = path.join(exportDirectory, `reading.${format}`);
     await application.evaluate(({ dialog }, filePath) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath }); }, target);
-    await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: format === 'pdf' ? 'Export PDF' : 'Export HTML…', exact: true }).click();
+    await page.getByRole('button', { name: 'More actions', exact: true }).click(); await page.getByRole('menuitem', { name: format === 'pdf' ? 'Export PDF…' : 'Export HTML…', exact: true }).click();
     await expect.poll(async () => { try { return (await readFile(target)).length; } catch { return 0; } }, { timeout: 30000 }).toBeGreaterThan(1000);
     await expect(page.locator('body')).not.toHaveClass(/printing/);
     if (format === 'pdf') assert.equal((await readFile(target)).subarray(0, 5).toString(), '%PDF-');

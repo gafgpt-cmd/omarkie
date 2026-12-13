@@ -119,7 +119,7 @@ try {
   const order = await Promise.all([sheets, rich, tray].map(locator => locator.boundingBox()));
   assert.ok(order[0].x + order[0].width < order[1].x + 1 && order[1].x + order[1].width <= order[2].x);
   if (qa) await capture("1440");
-  await key("Peek").focus();
+  await key("Hold: bare page").focus();
   await page.keyboard.down("Space");
   await expect(tab(one)).toHaveCount(0);
   assert.equal(await page.evaluate(() => CSS.highlights.has("study-amber")), false);

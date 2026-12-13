@@ -103,7 +103,7 @@ test("a caret inside bold expands only that inline and edits its text without di
   assert.equal(f.model.toMarkdown(), source);
   f.close();
 });
-test("Enter creates a paragraph, Shift-Enter inserts a soft break, and undo restores exact content", () => {
+test("Enter creates a paragraph, Shift-Enter inserts a hard break, and undo restores exact content", () => {
   const f = fixture("第一段\n");
   point(f.editor, 3);
   input(f.root, "insertParagraph");
@@ -111,7 +111,7 @@ test("Enter creates a paragraph, Shift-Enter inserts a soft break, and undo rest
   assert.equal(f.model.text, "第一段\n\n第二段\n");
   input(f.root, "insertLineBreak");
   input(f.root, "insertText", "下一行");
-  assert.equal(f.model.text, "第一段\n\n第二段\n下一行\n");
+  assert.equal(f.model.text, "第一段\n\n第二段\\\n下一行\n");
   f.editor.undo();
   f.editor.undo();
   assert.equal(f.model.text, "第一段\n\n第二段\n");
@@ -719,6 +719,23 @@ test("alerts and raw HTML previews retain exact source while stripping active ma
     assert.equal(value.root.querySelector("[onclick],script,[data-leaf=forged]"), null);
     assert.equal(value.model.toMarkdown(), original);
     assert.ok(!renderMarkdown(original).includes("<script>"));
+  } finally { value.close(); }
+});
+test("a lone newline is a soft break (space); hard breaks and alert titles keep their line", async () => {
+  const { renderMarkdown } = await import("../src/editor/markdown.ts");
+  const original = "uno dos\ntres\n\n- item que sigue\n  en la línea\n\nduro\\\nlínea  \nfinal\n\n> [!NOTE]\n> cuerpo\n> partido\n";
+  const value = fixture(original);
+  try {
+    const paragraph = value.root.querySelector("p");
+    assert.equal(paragraph.querySelectorAll("br").length, 0);
+    assert.equal(paragraph.querySelectorAll(".md-softbreak").length, 1);
+    assert.equal(value.root.querySelector("li").querySelectorAll("br").length, 0);
+    assert.equal(value.root.querySelectorAll("p")[1].querySelectorAll("br").length, 2);
+    const alert = value.root.querySelector(".markdown-alert-note");
+    assert.equal(alert.querySelectorAll("br").length, 1); assert.equal(alert.querySelectorAll(".md-softbreak").length, 1);
+    assert.equal(value.model.toMarkdown(), original);
+    const html = renderMarkdown(original);
+    assert.ok(!/dos<br\s*\/?>/.test(html) && /dos\ntres/.test(html)); assert.equal((html.match(/<br\s*\/?>/g) || []).length, 2);
   } finally { value.close(); }
 });
 test("image sizing syntax preserves alt text and exact paths", async () => {

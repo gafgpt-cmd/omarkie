@@ -27,7 +27,7 @@ export function topicMarkdown(title, ladder) {
 
 export function estudioMarkdown(title, { estudio: sheet, meta }, stale, { slides = false, canvasLabel, t } = {}) {
   const label = canvasLabel ?? t ?? (key => key);
-  const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? label("Payload"))} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
+  const blocks = [`# ${inline(title)} · ${label("Estudio")}`, `> ${label("AI")} · ${inline(meta.agent ?? "Payload")} · ${inline(meta.model)}${stale ? ` · ${label("Some sections changed")}` : ""}`];
   const notes = new Map();
   const sources = entries => entries.map(({ elementId, start, end, quote }) => {
     const key = JSON.stringify([elementId, start, end, quote]);

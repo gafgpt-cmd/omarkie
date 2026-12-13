@@ -35726,7 +35726,7 @@
         "expect(note).toHaveText(t(\"{{count}} cards exported\", { count: 7 }))",
         "assert.equal(pack.cards.length, 7)",
         "assert.equal((await pack.media(\"mu receptor.png\")).toString(\"latin1\", 1, 4), \"PNG\")",
-        "expect(front).not.toHaveText(\"Morphine: main receptor?\")",
+        "expect(front.filter({ hasText: \"Morphine: main receptor?\" })).toHaveCount(0)",
         "assert.equal((await journal()).reviews.length, answers + 1)"
       ]
     },

@@ -60,7 +60,7 @@ async function session(directory, body) {
   async function open(name, bytes) {
     const file = path.join(vault, name); await writeFile(file, bytes);
     await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, file);
-    await page.getByRole("button", { name: "更多操作", exact: true }).click(); await page.getByRole("menuitem", { name: "打开文件", exact: true }).click();
+    await page.getByRole("button", { name: "更多操作", exact: true }).click(); await page.getByRole("menuitem", { name: "打开文件…", exact: true }).click();
     await expect(page.locator(".document-title")).toContainText(name);
     return file;
   }

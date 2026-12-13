@@ -272,7 +272,7 @@ export function Sidebar(props: Props) {
         {/* The sort controls are form fields, which a role=menu may not own, so they sit beside the menu. */}
         <hr /><div role="group" aria-label={t("排序")}><label>{t("排序")}<select aria-label={t("文件排序")} value={sort} onChange={e => setSort(e.target.value as FileSort)}><option value="natural">{t("自然名称")}</option><option value="name">{t("字母顺序")}</option><option value="modified">{t("修改时间")}</option><option value="created">{t("创建时间")}</option></select></label><label><input type="checkbox" checked={descending} onChange={e => setDescending(e.target.checked)} />{t("降序")}</label><label><input type="checkbox" checked={foldersFirst} onChange={e => setFoldersFirst(e.target.checked)} />{t("文件夹优先")}</label></div>
       </div>}
-      <div className="sidebar-footer" ref={footer}><button className="icon-button" aria-label={t("搜索文件夹")} title={`${t("搜索文件夹")} ${shortcutLabel("Mod-Shift-F")}`} onClick={props.search}><Search size={16} /></button><button className="icon-button" aria-label={t("最近项目")} onClick={props.recent}><History size={16} /></button>
+      <div className="sidebar-footer" ref={footer}><span className="sidebar-footer-reserve" aria-hidden="true" /><button className="icon-button" aria-label={t("搜索文件夹")} title={`${t("搜索文件夹")} ${shortcutLabel("Mod-Shift-F")}`} onClick={props.search}><Search size={16} /></button><button className="icon-button" aria-label={t("最近项目")} onClick={props.recent}><History size={16} /></button>
         <button
           className="icon-button"
           aria-label={t("打开文件夹")}

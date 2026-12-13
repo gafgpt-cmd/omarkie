@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   glassLayerDefaults, glassLayerIds, glassLayerOf, glassLayerNames, layerCounts, layerCreated, layerPatch,
-  layerState, layerStates, studySheetLayer, validGlassLayer,
+  layerMembers, layerMeta, layerStack, layerState, layerStates, magnetLayerOf, manualLayerId, manualLayers, newManualLayerId,
+  studySheetLayer, validGlassLayer, validLayerId,
 } from "../shared/glass-layers.mjs";
 
 test("every magnet kind joins one of five shared layers, never its own", () => {
@@ -70,4 +71,56 @@ test("saved fields decode to defaults and clamp opacity", () => {
   assert.deepEqual(layerState(saved, "media"), { ...glassLayerDefaults });
   assert.deepEqual(layerStates(saved).ink, { ...glassLayerDefaults });
   assert.deepEqual(layerState({ notes: { opacity: { value: 42.6 } } }, "notes"), { visible: true, locked: false, opacity: 43 });
+});
+
+test("manual layers get user- ids, names, an order and can be removed", () => {
+  const id = newManualLayerId();
+  assert.equal(manualLayerId(id), true);
+  assert.equal(validLayerId(id), true);
+  assert.equal(validLayerId("notes"), true);
+  assert.equal(manualLayerId("notes"), false);
+  assert.equal(manualLayerId("user-"), false);
+  assert.equal(manualLayerId(`user-${"x".repeat(33)}`), false);
+  assert.deepEqual(layerPatch({ name: "  Exam  ", order: 5.5 }), { name: "Exam", order: 5.5 });
+  assert.deepEqual(layerPatch({ removed: true }), { removed: true });
+  assert.throws(() => layerPatch({ name: " " }), /1-60 characters/);
+  assert.throws(() => layerPatch({ name: "x".repeat(61) }), /1-60 characters/);
+  assert.throws(() => layerPatch({ order: Infinity }), /order must be a number/);
+  assert.throws(() => layerPatch({ order: 2e6 }), /order must be a number/);
+  assert.throws(() => layerPatch({ removed: "yes" }), /true or false/);
+});
+
+test("the stack lists every layer top first and a manual layer sits where its order puts it", () => {
+  assert.deepEqual(layerStack(new Map()).map(entry => entry.id), ["ink", "notes", "media", "cards", "comments"]);
+  const saved = {
+    "user-top": { name: { value: "Top" }, order: { value: 5 } },
+    "user-mid": { name: { value: "Middle" }, order: { value: 2.5 } },
+    "user-gone": { name: { value: "Gone" }, order: { value: 9 }, removed: { value: true } },
+    "user-noname": { order: { value: 7 } },
+  };
+  const stack = layerStack(saved);
+  assert.deepEqual(stack.map(entry => entry.id), ["user-top", "ink", "notes", "user-mid", "media", "cards", "comments"]);
+  assert.deepEqual(stack.filter(entry => entry.manual).map(entry => entry.name), ["Top", "Middle"]);
+  assert.deepEqual(manualLayers(saved).map(layer => layer.id), ["user-top", "user-mid"]);
+  assert.deepEqual(Object.keys(layerStates(saved)), ["ink", "notes", "media", "cards", "comments", "user-top", "user-mid"]);
+  assert.equal(layerMeta(saved, "notes").name, glassLayerNames.notes);
+  assert.equal(layerCreated("user-mid", glassLayerDefaults, 0), true);
+});
+
+test("a moved magnet sits on its manual layer until that layer is deleted; ink never moves", () => {
+  const saved = { "user-a": { name: { value: "A" } }, "user-b": { name: { value: "B" }, removed: { value: true } } };
+  const magnets = [
+    { id: "s1", kind: "sticky", fields: { layer: "user-a" } },
+    { id: "c1", fields: { kind: "card", layer: "user-a" } },
+    { id: "s2", kind: "sticky", fields: { layer: "user-b" } },
+    { id: "i1", kind: "ink", fields: { layer: "user-a" } },
+    { id: "m1", kind: "image", fields: { layer: "notes" } },
+  ];
+  assert.equal(magnetLayerOf(magnets[0], saved), "user-a");
+  assert.equal(magnetLayerOf(magnets[2], saved), "notes");
+  assert.equal(magnetLayerOf(magnets[2]), "user-b");
+  assert.equal(magnetLayerOf(magnets[3], saved), "ink");
+  assert.equal(magnetLayerOf(magnets[4], saved), "media");
+  assert.deepEqual(layerCounts(magnets, saved), { ink: 1, notes: 1, media: 1, cards: 0, comments: 0, "user-a": 2 });
+  assert.deepEqual(layerMembers(magnets, saved), { s1: "user-a", c1: "user-a" });
 });

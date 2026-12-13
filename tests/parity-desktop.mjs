@@ -29,7 +29,7 @@ try {
   await appReady(application, page); mark('app ready');
   await application.evaluate(({dialog},file) => {dialog.showOpenDialog = async () => ({canceled:false,filePaths:[file]});},file);
   const menu = async name => {await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name,exact:true}).click();};
-  await menu('打开文件');
+  await menu('打开文件…');
   const surface = page.locator('.document-editor:not([hidden])'), root = surface.locator('.rich-document');
   await expect(root.getByRole('heading',{name:'Editing parity',exact:true})).toBeVisible({ timeout: 15_000 });
   const point = async (start,end=start,offset=0) => root.evaluate((element,{start,end,offset}) => {
@@ -131,7 +131,7 @@ try {
   const headerFile=path.join(data,'Table header.md'), header='# Table header\n\n| Name | 中文 |';
   await writeFile(headerFile,header);
   await application.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},headerFile);
-  await menu('打开文件'); await expect(root.getByRole('heading',{name:'Table header',exact:true})).toBeVisible();
+  await menu('打开文件…'); await expect(root.getByRole('heading',{name:'Table header',exact:true})).toBeVisible();
   await point('| Name | 中文 |','| Name | 中文 |','| Name | 中文 |'.length);
   const emptyTable=header+'\n| --- | --- |\n|  |  |';
   await savedFile(application, headerFile, emptyTable, () => page.keyboard.press('Enter'));
