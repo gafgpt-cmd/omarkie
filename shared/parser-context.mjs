@@ -10,6 +10,18 @@ export function upperBound(offsets, at) {
   }
   return low;
 }
+// Same answer as upperBound; lookups cluster on one line, so the previous answer is reused while `at` stays in its range.
+// `from`..`to` is that range; NaN or a missing bound fails the compare, so those lookups always search.
+function boundCursor(offsets) {
+  let last = 0, from = NaN, to = NaN;
+  return at => {
+    if (!(from <= at && at < to)) {
+      last = upperBound(offsets, at);
+      from = offsets[last - 1]; to = offsets[last];
+    }
+    return last;
+  };
+}
 export function rangeCursor(ranges) {
   const merged = [];
   for (const [from, to] of [...ranges].sort((a, b) => a[0] - b[0])) {
@@ -115,13 +127,14 @@ export function parserContext(md, source, initial = {}) {
         const sourceLine = token.map[0] + index;
         return offsets[sourceLine] + Math.max(0, lines[sourceLine].indexOf(line));
       });
-      position = at => { const line = upperBound(inlineOffsets, at) - 1; return view(starts[line] + at - inlineOffsets[line]); };
+      const inlineLine = boundCursor(inlineOffsets);
+      position = at => { const line = inlineLine(at) - 1; return view(starts[line] + at - inlineOffsets[line]); };
     } else continue;
     const children = token.children || md.parseInline(content, { ...environment, fragment: true })[0].children || [];
     for (const child of children) {
       if (["image", "link_open"].includes(child.type) && child.meta?.labelTo >= 0) {
-        excluded.push([position(child.meta.labelTo + 1), position(child.meta.sourceTo)]);
         const image = child.type === "image", from = position(child.meta.sourceFrom), to = position(child.meta.sourceTo), labelTo = child.meta.labelTo;
+        excluded.push([position(labelTo + 1), to]);
         const destination = inlineDestination(md, content, labelTo + 1, child.meta.sourceTo);
         const range = destination ? [destination.from, destination.to] : [labelTo + 1, child.meta.sourceTo];
         const use = { from, to, image, alias: content.slice(child.meta.sourceFrom + (image ? 2 : 1), labelTo), url: destination?.target ?? child.attrGet(image ? "src" : "href"), destinationRange: range.map(at => position(at) - from), referenceStyle: !destination, title: child.attrGet("title") };
@@ -155,7 +168,8 @@ export function parserContext(md, source, initial = {}) {
     const ending = match[1].toLowerCase() === "plaintext" ? null : close.exec(text);
     opaqueEnd = ending ? ending.index + ending[0].length : text.length; excluded.push([at, opaqueEnd]);
   }
-  const originalOffset = at => { const line = upperBound(offsets, at) - 1; return sourceOffsets[line] + at - offsets[line]; };
+  const sourceLine = boundCursor(offsets);
+  const originalOffset = at => { const line = sourceLine(at) - 1; return sourceOffsets[line] + at - offsets[line]; };
   const sourceOffset = at => originalOffset(at + upperBound(removedView, at - 1));
   const blockCursor = () => {
     const common = rangeCursor(excluded.filter(range => !range[2])), markdown = rangeCursor(excluded.filter(range => range[2]));
@@ -165,7 +179,7 @@ export function parserContext(md, source, initial = {}) {
       return (at - before) % 2 !== 0;
     };
   };
-  const lineNumber = at => upperBound(offsets, at + upperBound(removedView, at - 1));
+  const lineNumber = at => sourceLine(at + upperBound(removedView, at - 1));
   for (const token of tokens) if (token.meta?.sourceCell) token.meta.sourceCell = token.meta.sourceCell.map(originalOffset);
   return { text, environment, tokens, excluded, imageUses, linkUses, htmlTags, sourceOffset, lineNumber, blockCursor, viewOffset: at => view(offsets[at]), tableCursor: () => rangeCursor(environment.sourceTables.map(([from, to]) => [view(from), view(to)])) };
 }
