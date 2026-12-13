@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { glassLayerIds, glassLayerNames, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { boardChangedEvent, linkedCards, useBoardLayer, type LinkedCard } from "../board/note-board";
+import { boardChangedEvent, boardSolo, linkedCards, useBoardLayer, type LinkedCard } from "../board/note-board";
 import type { EditorHandle } from "../editor/MarkdownEditor";
-import { glassScope, useGlassLayers } from "../glass/layers";
+import { glassScope, useGlassLayerSnapshot } from "../glass/layers";
 import { t } from "../i18n";
 import "./board-cards.css";
 
@@ -24,7 +24,9 @@ const cardWords = (card: LinkedCard) => String(card.node.text ?? card.link.file)
 // came from. A card from a hidden Glass layer hides with it.
 export default function BoardCards({ root, editor, note, vault, spread }: Props) {
   const layer = useBoardLayer(vault, note);
-  const glass = useGlassLayers(glassScope(vault, note));
+  const { layers: glass, solo } = useGlassLayerSnapshot(glassScope(vault, note));
+  // Solo on another layer hides the board; solo on the board shows every card, whatever its Glass layer.
+  const shown = layer.visible && (!solo || solo === boardSolo);
   const [cards, setCards] = useState<LinkedCard[]>([]);
   const [placed, setPlaced] = useState<{ items: Placed[]; left: number }>({ items: [], left: 0 });
   const [error, setError] = useState("");
@@ -46,9 +48,9 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
     if (!scroller) return;
     const room = scroller.clientWidth - (root.offsetLeft + root.offsetWidth) - gap * 2;
     const left = room >= cardWidth ? root.offsetLeft + root.offsetWidth + gap : Math.max(0, scroller.clientWidth - cardWidth - gap * 2);
-    const shown = cards.filter(card => !(glassLayerIds as readonly string[]).includes(card.link.layer) || glass[card.link.layer as GlassLayerId]?.visible !== false);
+    const kept = cards.filter(card => solo === boardSolo || !(glassLayerIds as readonly string[]).includes(card.link.layer) || glass[card.link.layer as GlassLayerId]?.visible !== false);
     let floor = 0;
-    const items = shown.map(card => ({ card, want: editor()?.topOfLine(card.link.line) ?? null }))
+    const items = kept.map(card => ({ card, want: editor()?.topOfLine(card.link.line) ?? null }))
       .filter((item): item is { card: LinkedCard; want: number } => item.want !== null)
       .sort((a, b) => a.want - b.want)
       .map(({ card, want }) => {
@@ -57,7 +59,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
         return { card, top };
       });
     setPlaced({ items, left });
-  }, [cards, glass, root, scroller, editor]);
+  }, [cards, glass, solo, root, scroller, editor]);
   // The observer fires once on observe, so this also places the cards after each load.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(place);
@@ -77,7 +79,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
     return () => scroller.removeEventListener("wheel", wheel);
   }, [layer.visible, scroller, spread]);
 
-  if (!layer.visible || !scroller) return null;
+  if (!shown || !scroller) return null;
   const jump = (card: LinkedCard) => {
     editor()?.jump(card.link.line);
     if (card.link.id) window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note, id: card.link.id } }));

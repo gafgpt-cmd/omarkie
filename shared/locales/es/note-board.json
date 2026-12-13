@@ -22,5 +22,6 @@
   "Show cards from the {{layer}} layer": "Mostrar tarjetas de la capa {{layer}}",
   "Spread board": "Desplegar tablero",
   "Spread: open this note's whole board, with the note in the middle (Ctrl+wheel out)": "Desplegar: abre el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",
-  "Note board": "Tablero de la nota"
+  "Note board": "Tablero de la nota",
+  "Alt-click: show only this layer.": "Alt+clic: muestra solo esta capa."
 }

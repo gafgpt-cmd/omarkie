@@ -7,6 +7,8 @@ import { host } from "../host";
 export interface BoardLayerState { visible: boolean; opacity: number }
 const changedEvent = "omarkie:board-layer";
 export const boardChangedEvent = "omarkie:board-changed";
+// The Board row solos through the shared layer solo, under the reserved row id.
+export const boardSolo = "board";
 const storageKey = (vault: string | null, note: string) => `omarkie:board-layer:${vault ?? ""}\0${note}`;
 
 function readRaw(vault: string | null, note: string | undefined) {
