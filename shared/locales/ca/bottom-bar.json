@@ -10,5 +10,9 @@
   "Compare and export": "Compara i exporta",
   "Markdown": "Markdown",
   "Marp": "Marp",
-  "Move to Key or Estudio first.": "Passa primer a Clau o Estudi."
+  "Move to Key or Estudio first.": "Passa primer a Clau o Estudi.",
+  "Close the edition comparison first.": "Tanca primer la comparació d'edicions.",
+  "Not available in Estudio.": "No disponible a Estudi.",
+  "Pick a middle level first.": "Tria primer un nivell intermedi.",
+  "No earlier edition of this note here.": "No hi ha cap edició anterior d'aquesta nota aquí."
 }

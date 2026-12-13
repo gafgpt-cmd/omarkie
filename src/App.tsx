@@ -897,7 +897,8 @@ export default function App() {
       else openSidebar();
     } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
   }
-  function closeDialog() { setDialog(null); queueMicrotask(() => editor()?.focus()); }
+  // The dialog hands focus back to its opener; the editor takes it only when that opener is gone (a menu item).
+  function closeDialog() { setDialog(null); setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) editor()?.focus(); }); }
   function closeAbout() { setAbout(false); if (aboutOpener.current?.isConnected) aboutOpener.current.focus(); }
   function changePreferences(next: typeof preferences) {
     if (next.foldDefaultStop !== preferences.foldDefaultStop) setNextFoldDefault(next.foldDefaultStop);

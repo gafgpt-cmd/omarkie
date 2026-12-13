@@ -20,14 +20,19 @@ export function FoldExtras({ index, disabled, cut, toggleCut, growing, toggleGro
   group?: Ref<HTMLDivElement>;
 }) {
   const isStudy = index === STOPS.length, level = isStudy ? stopLabel("estudio") : stopLabel(STOPS[index]);
+  // A disabled button says why in its tooltip and to screen readers.
+  const blocked = disabled ? t("Too short to fold") : edition ? t("Close the edition comparison first.") : isStudy ? t("Not available in Estudio.") : undefined;
+  const cutReason = blocked ?? (index === 0 || index === STOPS.length - 1 ? t("Pick a middle level first.") : undefined);
+  const editionReason = isStudy ? t("Not available in Estudio.") : toggleEdition ? undefined : t("No earlier edition of this note here.");
+  const tip = (label: string, reason?: string) => reason ? `${label}: ${reason}` : label;
   return <div ref={group} role="group" className="fold-extras" aria-label={t("Compare and export")}>
-    <button type="button" className="fold-cut-toggle" aria-pressed={cut} disabled={disabled || edition || isStudy || index === 0 || index === STOPS.length - 1} title={t("Compare with Full · C")} onClick={toggleCut}>
+    <button type="button" className="fold-cut-toggle" aria-pressed={cut} disabled={!!cutReason} aria-description={cutReason} title={tip(t("Compare with Full · C"), cutReason)} onClick={toggleCut}>
       <span>{t("Corte")}</span><kbd aria-hidden="true">C</kbd>
     </button>
-    <button type="button" className="fold-cut-toggle fold-growth-toggle" aria-pressed={growing} disabled={disabled || edition || isStudy} aria-label={t("How it grew")} title={t("How it grew · T")} onClick={toggleGrowth}>
+    <button type="button" className="fold-cut-toggle fold-growth-toggle" aria-pressed={growing} disabled={!!blocked} aria-description={blocked} aria-label={t("How it grew")} title={tip(t("How it grew · T"), blocked)} onClick={toggleGrowth}>
       <span>{t("Growth")}</span><kbd aria-hidden="true">T</kbd>
     </button>
-    <button type="button" className="fold-edition-toggle" aria-pressed={edition} disabled={!toggleEdition || isStudy} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>
+    <button type="button" className="fold-edition-toggle" aria-pressed={edition} disabled={!!editionReason} aria-description={editionReason} title={tip(t("Compare with an earlier edition · E"), editionReason)} onClick={toggleEdition}>
       <span>{t("Edition")}</span><kbd aria-hidden="true">E</kbd>
     </button>
     {exportFold && <button type="button" className="fold-export" aria-disabled={exportFold.disabled || undefined}
