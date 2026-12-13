@@ -253,7 +253,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .glass-layer-row small { grid-area: 1 / 5; }
 .glass-layer-row :is(.glass-layer-clear, .glass-layer-manual-tools) { grid-area: 1 / 6; }
 .glass-layer-row .glass-layer-opacity { grid-area: 2 / 2 / 3 / -1; width: auto; }
-.glass-layer-row[data-empty] :is(.glass-layer-name, .glass-layer-opacity) { opacity: 0.55; }
+.glass-layer-row[data-empty] .glass-layer-opacity { opacity: 0.55; }
 .glass-layer-row[data-dragging] { opacity: 0.5; }
 .glass-layer-row[data-manual] { border-style: dashed; }
 .glass-layer-eye[data-solo] { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
