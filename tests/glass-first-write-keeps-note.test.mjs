@@ -28,17 +28,17 @@ test("reads racing the first write keep a new note in one journal", async () => 
     const service = await new GlassService({ root: folder, appData: data, device: "test-device" }).open({ passive: true });
     try {
       let writing = true;
-      const reads = [];
+      // One pair of reads in flight at a time: an unbounded flood outruns a slow disk (Windows CI)
+      // and starves the writes it races, so the round never ends.
       const reader = (async () => {
         while (writing) {
-          reads.push(service.request({ action: "list", note: "ward.md" }).catch(() => null),
-            service.request({ action: "reading-state", note: "ward.md" }).catch(() => null));
-          await new Promise(resolve => setImmediate(resolve));
+          await Promise.all([service.request({ action: "list", note: "ward.md" }).catch(() => null),
+            service.request({ action: "reading-state", note: "ward.md" }).catch(() => null)]);
         }
       })();
       try {
         for (const magnet of ["clip-1", "clip-2", "clip-3"]) await service.request({ action: "add", note: "ward.md", magnet, text: magnet });
-      } finally { writing = false; await reader; await Promise.all(reads); }
+      } finally { writing = false; await reader; }
       const listed = await service.request({ action: "list", note: "ward.md" });
       assert.deepEqual(listed.magnets.map(magnet => magnet.id).sort(), ["clip-1", "clip-2", "clip-3"], `round ${round}`);
       const notes = (await readFile(path.join(folder, ".omarkie", "notes.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line));

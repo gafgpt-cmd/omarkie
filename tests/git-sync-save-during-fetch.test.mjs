@@ -140,7 +140,8 @@ for (const flow of ["fast-forward", "merge", "first-pull", "push-retry"]) {
 test("a save queued during checkout waits and detects the remote edit", async t => {
   let duringWrite = null;
   const filesystem = { promises: { ...nodeFs.promises, writeFile: async (...args) => {
-    if (duringWrite && String(args[0]).endsWith(`${path.sep}one.md`)) {
+    // isomorphic-git joins with "/" even on Windows.
+    if (duringWrite && /[\\/]one\.md$/.test(String(args[0]))) {
       const run = duringWrite;
       duringWrite = null;
       await run();
