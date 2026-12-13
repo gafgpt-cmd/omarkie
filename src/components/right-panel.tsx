@@ -18,6 +18,12 @@ function read(name: string) {
 
 export function useRightPanel(name: string) {
   const [state, setState] = useState(() => read(name));
+  // No saved width: the separator still reports the panel's laid-out width.
+  const [laidOut, setLaidOut] = useState<number>();
+  const measure = (edge: HTMLDivElement | null) => {
+    const width = edge?.parentElement ? Math.round(edge.parentElement.getBoundingClientRect().width) : 0;
+    if (width && width !== laidOut) setLaidOut(width);
+  };
   const save = (next: { width: number | undefined; collapsed: boolean }) => {
     setState(next);
     try { localStorage.setItem(storeKey(name), JSON.stringify(next)); } catch { /* storage full or off: the panel still works */ }
@@ -65,8 +71,8 @@ export function useRightPanel(name: string) {
       "data-collapsed": state.collapsed || undefined,
       style: state.width ? { "--right-panel-width": `${state.width}px` } as CSSProperties : undefined,
     },
-    edge: !state.collapsed && <div className="right-panel-edge" role="separator" aria-orientation="vertical" tabIndex={0}
-      aria-label={t("Resize panel")} title={t("Resize panel")} aria-valuemin={rightPanelMin} aria-valuenow={state.width}
+    edge: !state.collapsed && <div ref={measure} className="right-panel-edge" role="separator" aria-orientation="vertical" tabIndex={0}
+      aria-label={t("Resize panel")} title={t("Resize panel")} aria-valuemin={rightPanelMin} aria-valuenow={state.width ?? laidOut ?? rightPanelMin}
       onPointerDown={drag} onKeyDown={keys} onDoubleClick={() => save({ width: undefined, collapsed: state.collapsed })} />,
     toggle: <button type="button" className="icon-button right-panel-toggle" aria-expanded={!state.collapsed}
       aria-label={t(state.collapsed ? "Expand panel" : "Collapse panel")} title={t(state.collapsed ? "Expand panel" : "Collapse panel")} onClick={toggle}>

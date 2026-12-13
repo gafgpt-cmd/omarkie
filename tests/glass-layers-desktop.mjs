@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as launch, expect } from "playwright/test";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
@@ -47,7 +47,9 @@ async function capture(page, name) {
 }
 
 async function launchApp() {
-  const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
+  // OMARKIE_EXECUTABLE = an installed launcher, so the same flow runs against a built package.
+  const installed = process.env.OMARKIE_EXECUTABLE;
+  const app = await launch.launch({ executablePath: installed || undefined, args: installed ? packagedScreenshotArguments : [process.cwd(), ...headlessArguments], env });
   const page = await app.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   return { app, page, errors };

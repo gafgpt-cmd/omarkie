@@ -132,6 +132,7 @@
     {"label":"源码模式","action":"source","key":"Mod-/","context":"document"},
     {"label":"Learning mode","action":"reading-layers","key":"Mod-Shift-Y"},
     {"label":"Canvas board…","action":"canvas-boards"},
+    {"label":"Note board","action":"note-board"},
     {"label":"Fold view","action":"fold","key":"Mod-Shift-H","context":"document"},
     {"label":"Glass overlay","action":"glass","key":"G"},
     {"label":"显示他人的玻璃","action":"shared-glass"},

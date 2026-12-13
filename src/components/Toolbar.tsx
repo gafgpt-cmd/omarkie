@@ -31,6 +31,8 @@ interface Props {
   theme: string;
   toggleTheme(): void;
   tutor?: { open: boolean; show(): void };
+  // Fold on: the page shows a shorter version, so editing waits on the full page.
+  fold?: { stop: string; close(): void };
   payload?: Panel;
   cockpit?: Panel;
   sync?: Panel & { companion?: boolean };
@@ -59,6 +61,8 @@ export function Toolbar(props: Props) {
           {props.name || "Omarkie"}
           {props.edited && <span className="title-edited"> — {t("已编辑")}</span>}
         </span>
+        {props.fold && <span className="toolbar-fold" role="status">{t("Fold on · {{stop}}", { stop: props.fold.stop })}
+          <button type="button" onClick={props.fold.close}>{t("Show full page")}</button></span>}
         {props.learning !== undefined && <div className="study-toolbar">
           {props.tutor && <button type="button" className="reading-layers-toggle tutor-toggle"
             aria-label={t("Tutor")} title={t("Tutor")} aria-expanded={props.tutor.open} onClick={props.tutor.show}><Sparkles size={14} /><span className="toolbar-label">{t("Tutor")}</span></button>}

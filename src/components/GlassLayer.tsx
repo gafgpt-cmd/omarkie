@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -12,6 +12,7 @@ import { centroid, classifyGesture } from "../../shared/glass-gestures.mjs";
 import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
+import { registerLayerRow } from "../glass/layer-rows";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -55,10 +56,13 @@ import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, t
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
+import { elementCard } from "../../shared/board-links.mjs";
+import { sendToBoard } from "../board/note-board";
+import { host } from "../host";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
 import { compareDirection, measurePrecisions, measureUnits, scaleFromLine, type MeasurePrecision, type MeasureUnit, type Point2, type TraceTool } from "../../shared/glass-visual.mjs";
 import {
@@ -182,6 +186,31 @@ function readGlassGrid(): GlassGrid {
 }
 function readGlassMagic(): boolean {
   try { return localStorage.getItem(glassMagicKey) !== "off"; } catch { return true; }
+}
+function readHidden(key: string): boolean {
+  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+}
+// A Glass overlay shown as a Layers panel row: eye (Alt-click shows only it), name and live count.
+function OverlayRow({ id, scope, name, shown, count, hint, shortcut, toggle }: {
+  id: string; scope?: string; name: string; shown: boolean; count: number; hint: string; shortcut?: number; toggle(): void;
+}) {
+  const { solo } = useGlassLayerSnapshot(scope);
+  const click = (event: ReactMouseEvent) => {
+    if (!event.altKey || !scope) { toggle(); return; }
+    soloGlassLayer(scope, solo === id ? undefined : id);
+    if (solo !== id && !shown) toggle();
+  };
+  return <div className="glass-layer-row glass-layer-overlay" data-layer-row={id} data-empty={!count || undefined}
+    aria-label={t("{{layer}} layer, {{count}} marks", { layer: name, count })} title={`${name}: ${hint}`}>
+    <button type="button" className="glass-layer-eye" aria-pressed={shown} data-solo={solo === id || undefined}
+      data-layer-key={shortcut} aria-keyshortcuts={shortcut === undefined ? undefined : `Alt+${shortcut}`}
+      title={`${t("Show or hide this layer. Alt-click: show only this layer.")}${shortcut === undefined ? "" : ` · Alt+${shortcut}`}`}
+      aria-label={t(shown ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: name })} onClick={click}>
+      {shown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+    </button>
+    <span className="glass-layer-name">{name}</span>
+    <small aria-hidden="true">{count || ""}</small>
+  </div>;
 }
 interface MagicChip {
   kind: "bubble" | "highlight" | "connector";
@@ -1941,6 +1970,32 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const examQueue = examShown(examItems, examMarkedOnly);
   const examCurrent = examOpen ? examQueue[examPosition(examQueue, examIndex)]?.id : undefined;
 
+  const toggleExam = () => {
+    if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
+    if (examItems.length > 0 && !examItems.some(item => item.marked)) setExamMarkedOnly(false);
+    setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
+  };
+  const toggleExamRef = useRef(toggleExam);
+  useLayoutEffect(() => { toggleExamRef.current = toggleExam; });
+  // Landmarks hide per note on this computer; Exam blanks keep their own per-note study state.
+  const landmarksKey = `omarkie:landmarks-hidden:${vault ?? ""}:${note ?? ""}`;
+  const [landmarksHidden, setLandmarksHidden] = useState<Record<string, boolean>>({});
+  const landmarksShown = !(landmarksHidden[landmarksKey] ?? readHidden(landmarksKey));
+  const toggleLandmarks = useCallback(() => {
+    setLandmarksHidden(current => {
+      const hidden = !(current[landmarksKey] ?? readHidden(landmarksKey));
+      try { if (hidden) localStorage.setItem(landmarksKey, "1"); else localStorage.removeItem(landmarksKey); } catch { /* storage unavailable */ }
+      return { ...current, [landmarksKey]: hidden };
+    });
+  }, [landmarksKey]);
+  useEffect(() => registerLayerRow("exam", context => <OverlayRow id="exam" scope={scope} name={t("Exam blanks")} shown={study.exam} count={examItems.length}
+    hint={t("Hide the key facts on the page and fold every bubble, card and label to a cue.")} shortcut={context.shortcut} toggle={() => toggleExamRef.current()} />),
+  [scope, study.exam, examItems.length]);
+  useEffect(() => registerLayerRow("landmarks", context => <OverlayRow id="landmarks" scope={scope} name={t("Landmarks")} shown={landmarksShown} count={landmarks.length}
+    hint={t("Pins that mark where you are in a long note.")} shortcut={context.shortcut} toggle={toggleLandmarks} />),
+  [scope, landmarksShown, landmarks.length, toggleLandmarks]);
+  const { solo } = useGlassLayerSnapshot(scope);
+
   // Exam grades are previews only: no review record, so due dates do not move.
   const previewGrade = useCallback((grade: SrsGrade, item: ExamItem) => {
     const path = latest.current.note;
@@ -2496,6 +2551,31 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!bundle || !payload) { setNotice("That mark's paragraph is gone."); return; }
     setXray({ id, label: text, kind: element.kind, bundle, payload, flags: findIdentifiers(payloadText(payload), { limit: Infinity }) });
   }, [arrows, cards, editor, images, magnets, note, pageElements, stickers]);
+
+  // Send to board: a live card on this note's board that jumps back here. Deleting either side keeps the other.
+  const sendMark = useCallback((id: string) => {
+    if (!note || !host.canvas) return;
+    const sticky = magnets.find(item => item.id === id), sticker = stickers.find(item => item.id === id);
+    const card = cards.find(item => item.id === id), image = images.find(item => item.id === id);
+    const mark = sticky ?? sticker ?? card ?? image;
+    if (!mark) return;
+    const kind = sticky ? "sticky" : sticker ? "sticker" : card ? "card" : "image";
+    const text = sticky ? sticky.text : card ? [card.title, card.question].filter(Boolean).join("\n") : sticker ? t(stickerName(sticker)) : image?.name;
+    const label = t(sticky ? "Sticky note" : sticker ? "Sticker" : card ? "Card" : "Image");
+    const line = matchIndexed(index.current, mark.anchor) ?? mark.anchor.landmarks.find(landmark => landmark.kind === "block")?.line;
+    void sendToBoard(vault, note, elementCard({ file: note, id, kind, text, line: line ?? 1 }, label))
+      .then(() => setNotice("Sent to this note's board."), (failure: Error) => setNotice(failure.message));
+  }, [cards, images, magnets, note, stickers, vault]);
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent<{ note?: string; id?: string }>).detail;
+      if (!detail?.id || detail.note !== note) return;
+      setSelected(detail.id);
+      requestAnimationFrame(() => scroller.querySelector<HTMLElement>(`[data-magnet="${CSS.escape(detail.id!)}"]`)?.scrollIntoView({ block: "center" }));
+    };
+    window.addEventListener("omarkie:glass-focus", focus);
+    return () => window.removeEventListener("omarkie:glass-focus", focus);
+  }, [note, scroller]);
 
   const ocrPick = useCallback(async (pick: InkPick) => {
     const png = inkApi.current?.pngOf(pick.stroke.id);
@@ -3287,11 +3367,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       title={t(study.labelsHidden ? "Show labels" : "Hide labels: quiz yourself on the pinned names")}
       onClick={() => setStudyMode({ labelsHidden: !study.labelsHidden })}>{study.labelsHidden ? <Eye size={15} /> : <EyeOff size={15} />}</button>
     <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
-      onClick={() => {
-        if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
-        if (examItems.length > 0 && !examItems.some(item => item.marked)) setExamMarkedOnly(false);
-        setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
-      }}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
+      onClick={toggleExam}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-undo aria-label={t("Undo Glass change")} title={t("Undo Glass change")} disabled={!historyState.canUndo}
       onClick={() => void changeHistory("undo")}><Undo2 size={15} /></button>
@@ -3434,6 +3510,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
       onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
+    {selected && note && host.canvas && [...magnets, ...stickers, ...cards, ...images].some(item => item.id === selected) && <button type="button" data-glass-send-board={selected}
+      title={t("Put this mark on this note's board as a card that links back here")} onClick={() => sendMark(selected)}><LayoutDashboard size={14} aria-hidden="true" /> {t("Send to board")}</button>}
   </div>}{openTrash && <div className="glass-trash" ref={measureTrash} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
     <strong>{t("Glass trash")}</strong>
     {trash.length ? <ul>{trash.map(magnet => <li key={magnet.id}>
@@ -3532,8 +3610,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div>;
 
   return <>
-    <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
-      saved={documentSaved} magnets={landmarks} seeds={seeds} />
+    {landmarksShown && (!solo || solo === "landmarks") && <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
+      saved={documentSaved} magnets={landmarks} seeds={seeds} />}
     {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} live={live} pin={pinCard} magnets={comments} reload={reloadAfterMutation}
       onDelete={removeMark} exam={study.exam} reveal={revealItem} />}
     {createPortal(<>

@@ -23,6 +23,7 @@ const pass = (name, detail) => console.log(`ok ${profile} ${name}: ${detail}`);
 const shot = name => shots ? page.screenshot({ path: path.join(shots, `${profile}-${name}.png`) }) : undefined;
 const rich = () => page.locator(".rich-document:visible").first();
 const learning = () => page.getByTestId("learning-mode-toggle");
+const livePreview = () => page.locator(".study-rail .rail-source-row").getByRole("button", { name: "Live Preview", exact: true });
 const paragraph = index => rich().locator("p").nth(index);
 async function launch() {
   application = await electron.launch({ executablePath, args, env, timeout: 60000 });
@@ -134,6 +135,12 @@ async function editing(kind, folderOf) {
   pass("highlight menu", "the selection menu sits above the Glass tray");
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.pending)).toBe(0);
+  // Live Preview is a per-note layer, stored for this note; on again before the restart.
+  await livePreview().click();
+  await expect(livePreview()).toHaveAttribute("aria-pressed", "false");
+  assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("omarkie:live-preview:")).map(key => [key.endsWith("note.md"), localStorage.getItem(key)])), [[true, "0"]]);
+  await livePreview().click();
+  await expect(livePreview()).toHaveAttribute("aria-pressed", "true");
   await application.close();
 
   // Glass survives a restart, even when the rebuildable index is torn; Learning mode comes back as it was left.
@@ -150,6 +157,57 @@ async function editing(kind, folderOf) {
   await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "status" })).value?.index?.scanComplete), { timeout: 30000 }).toBe(true);
   pass("restart", "Glass and the highlight persist; a torn index rebuilds");
   if (broad(kind)) assert.deepEqual((await page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))), ["note.md"], "Home and Downloads stay pinned to the note after a restart");
+
+  // Layer rows: the Ink row's Alt+digit hides and shows the highlight; Alt+Shift+digit shows only it;
+  // Exam blanks and Landmarks are rows with an eye and a count.
+  const rail = page.locator(".study-rail");
+  const inkEye = rail.locator('[data-glass-layer-row="ink"] .glass-layer-eye');
+  const inkKey = await inkEye.getAttribute("data-layer-key");
+  assert.match(inkKey ?? "", /^[1-9]$/, "the Ink row has an Alt+digit shortcut");
+  await expect(inkEye).toHaveAttribute("aria-keyshortcuts", `Alt+${inkKey}`);
+  await page.keyboard.press(`Alt+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(0);
+  await page.keyboard.press(`Alt+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
+  await page.keyboard.press(`Alt+Shift+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("data-solo", "true");
+  await page.keyboard.press(`Alt+Shift+${inkKey}`);
+  await expect(inkEye).not.toHaveAttribute("data-solo", "true");
+  const examEye = rail.locator('[data-layer-row="exam"] .glass-layer-eye');
+  await expect(examEye).toHaveAttribute("aria-pressed", "false");
+  await examEye.click();
+  await expect(page.locator("[data-exam-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await examEye.click();
+  await expect(page.locator("[data-exam-toggle]")).toHaveAttribute("aria-pressed", "false");
+  const landmarkEye = rail.locator('[data-layer-row="landmarks"] .glass-layer-eye');
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "true");
+  await landmarkEye.click();
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "false");
+  await landmarkEye.click();
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "true");
+  pass("layer rows", "Alt+digit toggles and solos a row; Exam blanks and Landmarks rows switch their overlays");
+
+  // Presets: one click sets Fold, study sheets and Glass together; each changes the page.
+  const preset = name => rail.locator(`[data-preset="${name}"]`);
+  await preset("clean").click();
+  await expect(preset("clean")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-glass-tray]")).toHaveCount(0);
+  await expect(page.locator(".fold-document")).toHaveCount(0);
+  await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
+  await shot("preset-clean");
+  await preset("study").click();
+  await expect(page.locator(".toolbar .toolbar-fold")).toBeVisible();
+  await expect(preset("clean")).toHaveAttribute("aria-pressed", "false");
+  await shot("preset-study");
+  await preset("annotate").click();
+  await expect(preset("annotate")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".toolbar .toolbar-fold")).toHaveCount(0);
+  await expect(page.locator("[data-glass-tray]")).toBeVisible();
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
+  await shot("preset-annotate");
+  pass("presets", "Clean reader hides Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (target, ring) => {
@@ -169,6 +227,16 @@ async function editing(kind, folderOf) {
   // Fold is a layer: while it is on, the rail says where editing and the Glass toolbar went, and one click brings them back.
   const foldNote = page.locator(".rail-fold-note:visible");
   await expect(foldNote).toContainText("Glass toolbar");
+  const foldStatus = page.locator(".rail-fold-row:visible .rail-fold-status");
+  await expect(foldStatus).toHaveAttribute("data-fold-stop", /^(full|brief|key|takeaway|topic|none)$/);
+  await expect(foldStatus).toHaveAttribute("data-fold-route", "local");
+  await expect(foldStatus).toHaveAttribute("data-fold-age", "fresh");
+  await expect(foldStatus.locator(".rail-fold-state")).toHaveText("local");
+  const foldTools = page.getByRole("group", { name: "Fold tools", exact: true });
+  for (const name of ["Corte", "Growth", "Edition"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
+  await expect(foldTools.getByRole("button", { name: /^Fold view: Export .+ as Markdown$/ })).toBeVisible();
+  for (const name of ["Marks", "Hits"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
+  await expect(page.locator(".toolbar .toolbar-fold")).toContainText("Fold on · ");
   await shot("fold");
   await foldNote.getByRole("button", { name: "Show full page" }).click();
   await expect(page.locator(".fold-document")).toHaveCount(0);

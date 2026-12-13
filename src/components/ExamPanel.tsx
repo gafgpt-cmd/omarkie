@@ -134,20 +134,20 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     {markedOnly && items.length > 0 && <button type="button" data-exam-show-all onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : modal ? "Show all cells" : "Show all items")}</button>}
     <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
   </> : quick ? <>
-    <header className="exam-head">
+    <div className="exam-head">
       <strong>{shown.length}</strong>
       <span className="exam-cue">{quickLabel}</span>
       {closeButton}
-    </header>
+    </div>
     <QuickReview label={quickLabel} items={sheet}
       note={t("Answers shown · nothing graded · ↑↓ move")} />
     <div className="exam-actions">{quickToggle}{filter}</div>
   </> : <>
-    <header className="exam-head">
+    <div className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
       <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "blank" ? t("Fill the blank") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
       {closeButton}
-    </header>
+    </div>
     {vignette ? <>
       <small className="exam-wait">{t("From the study sheet")}</small>
       <p data-exam-cue>{vignette.cue}</p>

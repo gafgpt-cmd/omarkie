@@ -47,7 +47,7 @@ const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
 const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
-import { STOPS, type FoldStart, type FoldStop } from "./components/fold/stops";
+import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./components/fold/stops";
 import { useLadder } from "./components/fold/useLadder";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
@@ -602,18 +602,19 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
-  async function openCanvasNote(file: string, line: number) {
+  async function openCanvasNote(file: string, line: number, focus?: string) {
     setCanvasRequest(null);
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
     setFoldId(null);
     jumpTo(record.id, line);
+    if (focus) window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note: file, id: focus } })), 300);
   }
   function openFilesRail() {
     setShowFiles(true);
@@ -638,8 +639,14 @@ export default function App() {
     if (!target.replaceRange(source.length, source.length, (source ? eol.repeat(2) : "") + callout + eol, "", true)) throw new Error(t("当前不可编辑"));
   }
   const [learningViews, setLearningViews] = useState<Record<string, boolean>>({});
-  const renderedFor = (id: string) => learningEnabled ? learningViews[id] ?? rendered : rendered;
-  const renderedView = active ? renderedFor(active.id) : rendered;
+  // The Live Preview layer is remembered per note on this computer.
+  const previewKey = (path: string | null) => path ? `omarkie:live-preview:${path}` : undefined;
+  const storedPreview = (path: string | null) => {
+    const key = previewKey(path);
+    try { const value = key ? localStorage.getItem(key) : null; return value === null ? undefined : value === "1"; } catch { return undefined; }
+  };
+  const renderedFor = (record: DocumentRecord) => learningEnabled ? learningViews[record.id] ?? storedPreview(record.path) ?? rendered : rendered;
+  const renderedView = active ? renderedFor(active) : rendered;
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
   useInsertionEffect(() => {
@@ -647,8 +654,11 @@ export default function App() {
     setMarkdownOptions({ ...preferences, remoteImages });
   }, [preferences, remoteImages]);
   function setRenderedView(value: boolean) {
-    if (learningEnabled && active) setLearningViews(previous => ({ ...previous, [active.id]: value }));
-    else setRendered(value);
+    if (learningEnabled && active) {
+      setLearningViews(previous => ({ ...previous, [active.id]: value }));
+      const key = previewKey(active.path);
+      try { if (key) localStorage.setItem(key, value ? "1" : "0"); } catch { /* storage unavailable */ }
+    } else setRendered(value);
   }
   const [mountedScope, setMountedScope] = useState<{ id: string; documents: DocumentRecord[] }>();
   const documents = session.documents;
@@ -1010,6 +1020,7 @@ export default function App() {
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
     else if (action === "canvas-boards") openCanvas();
+    else if (action === "note-board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
       if (!preferences.boardEnabled) { session.setMessage(t("Enable the Board add-on in Settings first.")); return; }
@@ -1175,6 +1186,7 @@ export default function App() {
         cockpit={window.desktop?.glass ? { open: cockpitOpen, show: () => { if (session.folder) setCockpitVault(session.folder); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
+        fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
         payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
           reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
@@ -1279,7 +1291,7 @@ export default function App() {
                     } else editors.current.delete(record.id);
                   }}
                   document={record}
-                  rendered={renderedFor(record.id)}
+                  rendered={renderedFor(record)}
                   active={record.id === session.activeId}
                   readOnly={readOnly}
                   reading={learningEnabled}
@@ -1352,7 +1364,7 @@ export default function App() {
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
-              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
@@ -1450,7 +1462,7 @@ export default function App() {
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });
-        }} openNote={(file, line) => void openCanvasNote(file, line)}
+        }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
