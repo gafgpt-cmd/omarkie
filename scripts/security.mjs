@@ -274,10 +274,10 @@ async function selfTest(manifest) {
   for (const flag of ["--strict", "--metrics=off", "--disable-version-check", "--disable-nosem", "--oss-only"]) assert.ok(args.includes(flag));
   // A scan that outlives the whole-run bound is killed and fails with its own diagnostic.
   assert.deepEqual(await run(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], "semgrep", 200), { code: 124, findings: [diagnostic("semgrep.run-timeout")] });
-  // Like semgrep's wrapper and semgrep-core: the bound kills the parent and the child it started.
-  const tree = await spawnGroup(process.execPath, ["-e", `const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); console.log(process.pid, child.pid); setTimeout(() => {}, 60000);`], 1000);
+  // Like semgrep's wrapper and semgrep-core: when the parent exits, the child it started is killed too.
+  const tree = await spawnGroup(process.execPath, ["-e", `const child = require("node:child_process").spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" }); console.log(process.pid, child.pid); process.exit(0);`]);
   const pids = tree.stdout.trim().split(" ").map(Number);
-  assert.ok(tree.timedOut && pids.length === 2 && pids.every(pid => pid > 0));
+  assert.ok(!tree.timedOut && tree.status === 0 && pids.length === 2 && pids.every(pid => pid > 0));
   const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
   for (let tries = 0; tries < 40 && pids.some(alive); tries++) await new Promise(resolve => setTimeout(resolve, 50));
   assert.deepEqual(pids.filter(alive), []);
