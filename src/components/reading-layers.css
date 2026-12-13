@@ -283,6 +283,10 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .rail-fold-row > .fold-toggle[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
 .rail-fold-level { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .rail-fold-level select { font: inherit; font-size: 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--border); border-radius: 4px; padding: 1px 3px; }
+.rail-fold-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink); }
+.rail-fold-route { border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
+.rail-fold-age { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
+.rail-fold-status[data-fold-age="stale"] .rail-fold-age { background: var(--warning); }
 .rail-fold-hint { flex-basis: 100%; color: var(--muted); font-size: 11px; }
 .glass-layer-chips { flex-wrap: wrap; overflow-x: visible; }
 .glass-layer-spread { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }

@@ -34,6 +34,7 @@ import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
 import { STOPS, stopLabel, type FoldStop, type Stop } from "./fold/stops";
+import { foldRowState } from "../../shared/fold-row.mjs";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
@@ -957,8 +958,20 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       {STOPS.map(stop => <option key={stop} value={stop}>{stopLabel(stop)}</option>)}
     </select>
   </label>;
+  const row = foldRowState(fold.ladder);
+  const routeAgent = fold.ladder.state?.route.agent;
+  const routeText = row.route === "agent" ? routeAgent ?? t("Local agent") : row.route === "payload" ? t("Payload") : t("local");
+  const stateText = row.state === "writing" ? row.total ? t("Writing · {{done}}/{{total}}", { done: row.done, total: row.total }) : t("Writing model fold…")
+    : row.state === "stale" ? t("Some sections changed") : t("local");
+  const foldStatus = <span className="rail-fold-status" data-fold-stop={shownStop ?? "none"} data-fold-route={row.route} data-fold-age={row.age} data-fold-state={row.state}>
+    {!levelStop && shownStop && <span className="rail-fold-stop">{stopLabel(shownStop)}</span>}
+    <span className="rail-fold-route" title={t("Where the model fold is written.")}>{routeText}</span>
+    <span className="rail-fold-age" title={row.age === "stale" ? t("Source changed") : t("Up to date")} aria-label={row.age === "stale" ? t("Source changed") : t("Up to date")} />
+    <span className="rail-fold-state">{stateText}</span>
+  </span>;
   const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
     {foldButton}{foldLevel}
+    {foldStatus}
     {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}</small>}
   </div>;
   const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}

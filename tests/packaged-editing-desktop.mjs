@@ -169,6 +169,11 @@ async function editing(kind, folderOf) {
   // Fold is a layer: while it is on, the rail says where editing and the Glass toolbar went, and one click brings them back.
   const foldNote = page.locator(".rail-fold-note:visible");
   await expect(foldNote).toContainText("Glass toolbar");
+  const foldStatus = page.locator(".rail-fold-row:visible .rail-fold-status");
+  await expect(foldStatus).toHaveAttribute("data-fold-stop", /^(full|brief|key|takeaway|topic)$/);
+  await expect(foldStatus).toHaveAttribute("data-fold-route", "local");
+  await expect(foldStatus).toHaveAttribute("data-fold-age", "fresh");
+  await expect(foldStatus.locator(".rail-fold-state")).toHaveText("local");
   await shot("fold");
   await foldNote.getByRole("button", { name: "Show full page" }).click();
   await expect(page.locator(".fold-document")).toHaveCount(0);
