@@ -36756,7 +36756,7 @@
       "file": "tests/fold-export-language.test.mjs",
       "case": "Estudio export headings use the UI language with the pane's own strings",
       "assertions": [
-        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · ${t(\"Payload\")} · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
+        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · Payload · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
         "assert.ok(markdown.split(\"\\n\").includes(line), line)",
         "assert.ok(slides.split(\"\\n\").includes(\"## Evidencia\"))",
         "assert.match(marpSlides(slides, title, \"model\", t), /\\nfooter: 'IA · Estudio'\\n/)"

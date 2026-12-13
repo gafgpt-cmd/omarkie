@@ -40,7 +40,6 @@ test("Estudio export headings use the UI language with the pane's own strings", 
   // The same keys FoldEstudio.tsx renders as headings.
   assert.deepEqual(headings(markdown), [
     `# ${title} · ${t("Estudio")}`,
-    // The file names the agent as stored, so pinned exports stay byte-stable.
     `> ${t("AI")} · Payload · fixture · ${t("Some sections changed")}`,
     `## ${t("Typical case")}`,
     `## ${t("Flow")} · Crisis`,
