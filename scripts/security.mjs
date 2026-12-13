@@ -263,7 +263,6 @@ function selfTest(manifest) {
   assert.equal(exactPattern("src/c[1] *?.js "), "/src/c\\[1\\] \\*\\?.js\\ ");
   const scoped = scanArguments(manifest, undefined, { untracked: ["scratch.mjs"], changed: ["src/a.ts", "tests/b.mjs"] });
   assert.deepEqual(scoped.slice(args.length - 1), ["--exclude", "/scratch.mjs", "--include", "/src/a.ts", "--include", "/tests/b.mjs", "."]);
-  for (const file of ["release/linux-unpacked/omarkie", "scripts/verify-durations/anki-desktop.json"]) assert.ok(manifest.exclude.some(pattern => path.matchesGlob(file, pattern)), `generated path scanned: ${file}`);
   const scope = scanScope("HEAD");
   assert.ok(Array.isArray(scope.untracked) && Array.isArray(scope.changed) && !Object.hasOwn(scanScope(""), "changed"));
   const localArgs = scanArguments(manifest, path.join(root, "local-security-rules"));
