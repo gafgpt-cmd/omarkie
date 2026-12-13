@@ -287,9 +287,9 @@ jobs:
           retention-days: 7
 
   # One verified SHA256SUMS.txt over every package, with the asset names the dotfiles installer fetches.
-  # A skipped macOS job (non-tag runs) is allowed; any failed or cancelled platform blocks the bundle.
+  # Linux, Windows and Arch must succeed. macOS never blocks: success adds the DMG/ZIP, failure or skip leaves them out.
   bundle:
-    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.linux.result == 'success' }}
+    if: ${{ always() && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.arch.result == 'success' }}
     needs: [macos, windows, linux, arch]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 15
@@ -321,8 +321,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # always(): a failed macOS job upstream of bundle would otherwise skip publish.
   publish:
-    if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+    if: ${{ always() && needs.bundle.result == 'success' && (startsWith(github.ref, 'refs/tags/') || inputs.tag != '') }}
     needs: [bundle]
     runs-on: ${{ fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     permissions:
