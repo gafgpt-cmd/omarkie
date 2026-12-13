@@ -70,7 +70,7 @@ async function theme(id) {
   await page.evaluate(id => { localStorage.setItem("omarkie-theme", id); localStorage.setItem("omarkie-theme-chosen", "true"); }, id);
   await page.reload(); await page.waitForFunction(id => document.documentElement.dataset.theme === id && performance.getEntriesByName("omarkie:first-document-painted").length > 0, id);
 }
-// Every Navigate and quick-action control is clickable at its centre, none overlaps another, and the bottom row shares one baseline.
+// Every Navigate and quick-action control is clickable at its centre, none overlaps another, and each row shares one baseline.
 // Quick actions are View/Study/Sync groups of one-job buttons (no menus); the sidebar footer is one Navigate row.
 async function footerClear(label) {
   const result = await page.evaluate(() => {
@@ -81,8 +81,8 @@ async function footerClear(label) {
     const footer = [...document.querySelectorAll(".sidebar-footer button")].map(element => element.getBoundingClientRect());
     const footerRows = new Set(footer.map(box => Math.round(box.top))).size;
     const overlaps = quick.flatMap(a => footer.filter(b => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
-    const bottom = Math.max(...footer.map(box => box.bottom));
-    const misaligned = footer.filter(box => Math.abs(box.bottom - bottom) < 1).concat(quick).filter(box => Math.abs(box.bottom - quick[0].bottom) > 1).length;
+    // Navigate sits one row above the View/Study/Sync row: each row keeps its own baseline.
+    const misaligned = quick.filter(box => Math.abs(box.bottom - quick[0].bottom) > 1).length + footer.filter(box => Math.abs(box.bottom - footer[0].bottom) > 1).length;
     return { groups, menus, navigate, footerRows, overlaps, misaligned, covered: window.__covered(".quick-actions button, .sidebar-footer button") };
   });
   assert.ok(result.groups.length > 0 && result.groups.every(name => [t("View"), t("Study"), t("Sync")].includes(name)) && result.groups[0] === t("View"), `${label}: quick-action groups ${JSON.stringify(result.groups)}`);

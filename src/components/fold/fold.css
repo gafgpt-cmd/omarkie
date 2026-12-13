@@ -459,8 +459,10 @@
 @media (max-width: 820px) and (max-height: 600px) {
   .fold-strip-list { max-height: 28dvh; overflow-y: auto; box-sizing: border-box; }
   /* Short window (200% zoom): Compare and export keeps one line and scrolls sideways, so the page keeps its height. */
-  .fold-extras { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
-  .fold-extras button { min-block-size: 22px; padding: 1px 6px; white-space: nowrap; }
+  .fold-bar { gap: 0; padding: 2px 4px; }
+  .fold-stop { padding-block: 1px; line-height: 1.1; }
+  .fold-extras { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding-block-start: 0; }
+  .fold-extras button { min-block-size: 20px; padding: 0 6px; white-space: nowrap; }
   .fold-extras kbd { display: none; }
 }
 /* Drag-out (D8): one grip beside the hovered or focused line; D opens the same targets as a menu. */
