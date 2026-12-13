@@ -617,7 +617,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const element = scroller.current!;
     const at = (unit: FoldUnitView): Grip => {
       const box = element.getBoundingClientRect(), rect = unit.root.getBoundingClientRect();
-      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(rect.left - box.left + element.scrollLeft - 28)) };
+      // The grip stands left of the line's start rail, so it never covers the line's ★ or other start marks.
+      const rail = unit.root.querySelector(":scope > .fold-rail-start")?.getBoundingClientRect(), start = rail?.width ? Math.min(rect.left, rail.left - 4) : rect.left;
+      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(start - box.left + element.scrollLeft - 28)) };
     };
     const place = (target: EventTarget | null) => {
       const unit = target instanceof Element ? engine.current?.unitOf(target) : undefined;
