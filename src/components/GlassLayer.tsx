@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
 import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
@@ -12,6 +12,7 @@ import { centroid, classifyGesture } from "../../shared/glass-gestures.mjs";
 import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
+import { registerLayerRow } from "../glass/layer-rows";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -55,7 +56,7 @@ import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, t
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
@@ -185,6 +186,31 @@ function readGlassGrid(): GlassGrid {
 }
 function readGlassMagic(): boolean {
   try { return localStorage.getItem(glassMagicKey) !== "off"; } catch { return true; }
+}
+function readHidden(key: string): boolean {
+  try { return localStorage.getItem(key) === "1"; } catch { return false; }
+}
+// A Glass overlay shown as a Layers panel row: eye (Alt-click shows only it), name and live count.
+function OverlayRow({ id, scope, name, shown, count, hint, shortcut, toggle }: {
+  id: string; scope?: string; name: string; shown: boolean; count: number; hint: string; shortcut?: number; toggle(): void;
+}) {
+  const { solo } = useGlassLayerSnapshot(scope);
+  const click = (event: ReactMouseEvent) => {
+    if (!event.altKey || !scope) { toggle(); return; }
+    soloGlassLayer(scope, solo === id ? undefined : id);
+    if (solo !== id && !shown) toggle();
+  };
+  return <div className="glass-layer-row glass-layer-overlay" data-layer-row={id} data-empty={!count || undefined}
+    aria-label={t("{{layer}} layer, {{count}} marks", { layer: name, count })} title={`${name}: ${hint}`}>
+    <button type="button" className="glass-layer-eye" aria-pressed={shown} data-solo={solo === id || undefined}
+      data-layer-key={shortcut} aria-keyshortcuts={shortcut === undefined ? undefined : `Alt+${shortcut}`}
+      title={`${t("Show or hide this layer. Alt-click: show only this layer.")}${shortcut === undefined ? "" : ` · Alt+${shortcut}`}`}
+      aria-label={t(shown ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: name })} onClick={click}>
+      {shown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+    </button>
+    <span className="glass-layer-name">{name}</span>
+    <small aria-hidden="true">{count || ""}</small>
+  </div>;
 }
 interface MagicChip {
   kind: "bubble" | "highlight" | "connector";
@@ -1944,6 +1970,32 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const examQueue = examShown(examItems, examMarkedOnly);
   const examCurrent = examOpen ? examQueue[examPosition(examQueue, examIndex)]?.id : undefined;
 
+  const toggleExam = () => {
+    if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
+    if (examItems.length > 0 && !examItems.some(item => item.marked)) setExamMarkedOnly(false);
+    setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
+  };
+  const toggleExamRef = useRef(toggleExam);
+  useLayoutEffect(() => { toggleExamRef.current = toggleExam; });
+  // Landmarks hide per note on this computer; Exam blanks keep their own per-note study state.
+  const landmarksKey = `omarkie:landmarks-hidden:${vault ?? ""}:${note ?? ""}`;
+  const [landmarksHidden, setLandmarksHidden] = useState<Record<string, boolean>>({});
+  const landmarksShown = !(landmarksHidden[landmarksKey] ?? readHidden(landmarksKey));
+  const toggleLandmarks = useCallback(() => {
+    setLandmarksHidden(current => {
+      const hidden = !(current[landmarksKey] ?? readHidden(landmarksKey));
+      try { if (hidden) localStorage.setItem(landmarksKey, "1"); else localStorage.removeItem(landmarksKey); } catch { /* storage unavailable */ }
+      return { ...current, [landmarksKey]: hidden };
+    });
+  }, [landmarksKey]);
+  useEffect(() => registerLayerRow("exam", context => <OverlayRow id="exam" scope={scope} name={t("Exam blanks")} shown={study.exam} count={examItems.length}
+    hint={t("Hide the key facts on the page and fold every bubble, card and label to a cue.")} shortcut={context.shortcut} toggle={() => toggleExamRef.current()} />),
+  [scope, study.exam, examItems.length]);
+  useEffect(() => registerLayerRow("landmarks", context => <OverlayRow id="landmarks" scope={scope} name={t("Landmarks")} shown={landmarksShown} count={landmarks.length}
+    hint={t("Pins that mark where you are in a long note.")} shortcut={context.shortcut} toggle={toggleLandmarks} />),
+  [scope, landmarksShown, landmarks.length, toggleLandmarks]);
+  const { solo } = useGlassLayerSnapshot(scope);
+
   // Exam grades are previews only: no review record, so due dates do not move.
   const previewGrade = useCallback((grade: SrsGrade, item: ExamItem) => {
     const path = latest.current.note;
@@ -3315,11 +3367,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       title={t(study.labelsHidden ? "Show labels" : "Hide labels: quiz yourself on the pinned names")}
       onClick={() => setStudyMode({ labelsHidden: !study.labelsHidden })}>{study.labelsHidden ? <Eye size={15} /> : <EyeOff size={15} />}</button>
     <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
-      onClick={() => {
-        if (latest.current.study.exam) { setStudyMode({ exam: false }); setExamOpen(false); setRevealed(new Set()); return; }
-        if (examItems.length > 0 && !examItems.some(item => item.marked)) setExamMarkedOnly(false);
-        setStudyMode({ exam: true }); setExamIndex(0); setRevealed(new Set()); setExamOpen(true);
-      }}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
+      onClick={toggleExam}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-undo aria-label={t("Undo Glass change")} title={t("Undo Glass change")} disabled={!historyState.canUndo}
       onClick={() => void changeHistory("undo")}><Undo2 size={15} /></button>
@@ -3562,8 +3610,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div>;
 
   return <>
-    <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
-      saved={documentSaved} magnets={landmarks} seeds={seeds} />
+    {landmarksShown && (!solo || solo === "landmarks") && <GlassLandmarks editor={editor} root={root} nodes={nodes} groups={promptGroups} note={note}
+      saved={documentSaved} magnets={landmarks} seeds={seeds} />}
     {note && !scrub && <BubbleLayer editor={editor} root={root} note={note} live={live} pin={pinCard} magnets={comments} reload={reloadAfterMutation}
       onDelete={removeMark} exam={study.exam} reveal={revealItem} />}
     {createPortal(<>

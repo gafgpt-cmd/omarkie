@@ -68,5 +68,9 @@
   "Markdown": "Markdown",
   "Slides": "Diapositivas",
   "Fold on · {{stop}}": "Plegado activo · {{stop}}",
-  "This computer": "Este ordenador"
+  "This computer": "Este ordenador",
+  "Exam blanks": "Huecos de examen",
+  "Landmarks": "Hitos",
+  "Pins that mark where you are in a long note.": "Marcas que indican dónde estás en una nota larga.",
+  "Hide the key facts on the page and fold every bubble, card and label to a cue.": "Oculta los datos clave de la página y pliega cada burbuja, tarjeta y etiqueta a una pista."
 }

@@ -68,5 +68,9 @@
   "Markdown": "Markdown",
   "Slides": "幻灯片",
   "Fold on · {{stop}}": "折叠已开 · {{stop}}",
-  "This computer": "本机"
+  "This computer": "本机",
+  "Exam blanks": "考试填空",
+  "Landmarks": "地标",
+  "Pins that mark where you are in a long note.": "标出你在长笔记中位置的图钉。",
+  "Hide the key facts on the page and fold every bubble, card and label to a cue.": "隐藏页面上的关键事实，并把每个气泡、卡片和标签折叠为提示。"
 }

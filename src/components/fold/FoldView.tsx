@@ -1226,6 +1226,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         aria-label={`${t("Fold view")}: ${t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })}`}
         title={t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })} onClick={() => { if (!exportDisabled && !short) void exportStop("slides"); }}>
         <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
+      {squeezed.buttons(editing || estudioShown || !!growth, true)}
     </>, rowExtras)}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}

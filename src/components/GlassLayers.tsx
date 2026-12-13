@@ -1,5 +1,5 @@
 import { Eye, EyeOff, GripVertical, LayoutDashboard, Lock, PencilLine, Plus, Trash2, Unlock, X } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
 import {
   glassLayerIds, glassLayerNames, magnetLayerOf, newManualLayerId, validGlassLayer,
   type GlassLayerId, type GlassLayerPatch, type GlassStackEntry,
@@ -176,6 +176,26 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     void change(id, { visible: !layers[id].visible });
   };
 
+  // Alt+digit toggles a row's eye and Alt+Shift+digit shows only that row: Board 0, the stack top down, then Exam blanks and Landmarks.
+  const order = ["board", ...stack.filter(entry => layers[entry.id]).map(entry => entry.id), "exam", "landmarks"];
+  const shortcutOf = (id: string) => { const at = order.indexOf(id); return at >= 0 && at <= 9 ? at : undefined; };
+  useEffect(() => {
+    if (!glassOn) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      const digit = /^Digit(\d)$/.exec(event.code)?.[1];
+      if (!digit || (event.target instanceof Element && event.target.closest("input, textarea"))) return;
+      const eyes = [...document.querySelectorAll<HTMLButtonElement>(`.glass-layers [data-layer-key="${digit}"]`)];
+      const eye = eyes.find(button => button.getClientRects().length) ?? eyes[0];
+      if (!eye) return;
+      // Both the rail and the compact chips listen; the first one to act marks the key as handled.
+      event.preventDefault();
+      if (!eye.disabled) eye.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, altKey: event.shiftKey }));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [glassOn]);
+
   if (!note) return null;
   if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
     {onToggleGlass ? <button type="button" className="glass-layers-open" data-glass-open-button onClick={onToggleGlass}>
@@ -187,12 +207,13 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
   const total = (id: string) => (counts[id] ?? 0) + (validGlassLayer(id) ? studyCounts[id] ?? 0 : 0);
   const why = !saved ? t("Save the note to change its layers.") : "";
   const controls = (entry: GlassStackEntry) => {
-    const { id } = entry, name = nameOf(entry), layer = layers[id];
+    const { id } = entry, name = nameOf(entry), layer = layers[id], key = shortcutOf(id);
     if (!layer) return null;
     return <>
       <button type="button" className="glass-layer-eye" aria-pressed={layer.visible} data-solo={solo === id || undefined}
+        data-layer-key={key} aria-keyshortcuts={key === undefined ? undefined : `Alt+${key}`}
         aria-label={t(layer.visible ? "Hide {{layer}} layer" : "Show {{layer}} layer", { layer: name })}
-        title={why || t("Show or hide this layer. Alt-click: show only this layer.")} disabled={!editable}
+        title={why || `${t("Show or hide this layer. Alt-click: show only this layer.")}${key === undefined ? "" : ` · Alt+${key}`}`} disabled={!editable}
         onClick={event => eyeClick(event, id)}>
         {layer.visible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
       </button>
@@ -224,7 +245,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     onChange={event => setNaming(current => current && { ...current, value: event.target.value })}
     onBlur={() => void commitName()}
     onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void commitName(); } if (event.key === "Escape") { event.preventDefault(); setNaming(null); } }} />;
-  const board = rows.board?.({ note, vault, saved });
+  const board = rows.board?.({ note, vault, saved, shortcut: shortcutOf("board") });
   const allEmpty = glassLayerIds.every(id => !total(id));
   return <section className="glass-layers" aria-label={t("Glass layers")}>
     <div className="glass-layer-board" data-layer-row="board">
@@ -267,6 +288,8 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
           onClick={() => void clearLayer(id as GlassLayerId)}><Trash2 size={13} aria-hidden="true" /></button>}
       </li>;
     })}</ul>
-    {allEmpty && <p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}
+    {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
+    {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
+    {allEmpty &&<p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}
   </section>;
 }
