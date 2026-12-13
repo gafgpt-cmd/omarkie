@@ -10,7 +10,7 @@ type Piece = { node: Text; from: number };
 type Read = { text: string; pieces: Piece[]; emphasis: ExamUnit["emphasis"] };
 
 // Nested lists are their own units; markdown markers and editor chrome are not read text.
-const skipped = "ul, ol, pre, script, style, [aria-hidden='true'], .md-meta, .md-object-source, .md-newline, .md-ui";
+const skipped = "ul, ol, pre, script, style, [aria-hidden='true'], .md-meta, .md-object-source, .md-newline, .md-ui, .markdown-alert-title";
 
 /** The unit's own text in reading order, with its bold and highlighted spans; nested lists are their own units. */
 function read(element: HTMLElement): Read {

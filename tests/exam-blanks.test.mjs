@@ -24,6 +24,12 @@ test("a long definition body hides the term instead", () => {
   assert.ok(blank.cue.startsWith("_____: a long explanation"));
 });
 
+test("a definition term never spans a soft line break", () => {
+  const body = "a long explanation that keeps going well past what anyone could recall word for word in an exam answer";
+  const blanks = examBlanks([unit("1", `Muscle relaxants for RSI\nRocuronium: ${body}.`)]);
+  assert.ok(blanks.every(blank => !blank.answer.includes("\n") && !blank.answer.includes("RSI Rocuronium")));
+});
+
 test("highlight beats bold; label words and bold lead-ins are never the blank", () => {
   const text = "Note: the median nerve runs through the carpal tunnel to the thenar muscles.";
   const blanks = examBlanks([unit("1", text, [bold(text, "Note"), bold(text, "carpal tunnel"), bold(text, "median nerve", true)])]);

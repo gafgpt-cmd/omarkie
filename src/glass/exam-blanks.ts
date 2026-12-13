@@ -29,7 +29,7 @@ export const examBlankDefaults = { limit: 60, perUnit: 3, minSentence: 12, maxAn
 
 const UNIT = String.raw`%|°C|°F|mg\/kg\/h|mg\/kg\/min|mcg\/kg\/min|µg\/kg\/min|mg\/kg|mcg\/kg|µg\/kg|mL\/kg\/h|mL\/kg|ml\/kg|mg\/dL|mmol\/L|mEq\/L|g\/dL|mmHg|cmH2O|L\/min|lpm|bpm|rpm|mg|mcg|µg|mL|ml|mmol|mEq|kg|g|UI|IU|U|L|min|h|s|días|dias|days|day|años|years|year|semanas|weeks|meses|months|horas|hours|cm|mm|m`;
 const NUMBER = new RegExp(String.raw`(?<![\p{L}\p{N}.,])([<>≤≥~±]\s*)?\d+(?:[.,]\d+)?(\s*(?:[-–—]|to|a|y|and)\s*\d+(?:[.,]\d+)?)?(\s*(?:${UNIT}))?(?![\p{L}\p{N}])`, "gu");
-const DEFINITION = /^(\s*)([^:—–]{2,60}?)\s*(?::|\s[—–-])\s+(\S.*)$/su;
+const DEFINITION = /^(\s*)([^:—–\n]{2,60}?)\s*(?::|\s[—–-])\s+(\S.*)$/su;
 const LABEL_WORDS = new Set(["note", "nota", "tip", "truco", "ojo", "important", "importante", "warning", "atención", "atencion", "aviso", "caution", "q", "a", "p", "r", "ej", "eg", "e.g", "ex", "example", "ejemplo"]);
 
 const trimSpan = (text: string, start: number, end: number) => {
