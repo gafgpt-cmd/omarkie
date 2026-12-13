@@ -371,12 +371,21 @@ svg {
   color: var(--muted);
 }
 .sidebar-footer {
+  min-height: 37px;
   flex-shrink: 0;
   display: flex;
-  align-items: center;
+  /* Rows stack upward: the bottom row starts with a spacer as wide as the fixed quick actions (Sidebar measures
+     them into --quick-actions-right), and buttons that no longer fit beside it move to a full-width row above. */
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  align-items: flex-start;
+  align-content: flex-start;
   gap: 2px;
-  /* The fixed quick actions own the bottom row; this Navigate group sits on its own row above them. */
-  padding: 0 10px 38px;
+  padding: 0 8px 5px 0;
+}
+.sidebar-footer-reserve {
+  flex: 0 0 var(--quick-actions-right, 0px);
+  height: 28px;
 }
 .sidebar-footer .icon-button {
   opacity: 0.5;
