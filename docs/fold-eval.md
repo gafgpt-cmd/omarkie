@@ -2,7 +2,7 @@
 
 **Release bar not cleared.** Motion passes the strict desktop battery on Xvfb. Blind Claude rating fails: Estudio 2.4/5 vs hand-made 4.1/5. Real-display cadence and the reviewer trial are open.
 
-- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.
+- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.
 - Criteria: [OM-120 plan](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/plan.md#fold), [§5.3 Quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#53-quality-bar), [§9.6 Magic quality bar](https://github.com/gafgpt-cmd/planning/blob/main/plans/omarkie/fold-design.md#96-magic-quality-bar-every-moment).
 - **Pass / Fail** = observed on the stated scope. **Unmeasured** = no result for the full criterion. Desktop test names are rerun targets, not passing evidence.
 

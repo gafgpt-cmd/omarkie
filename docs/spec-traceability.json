@@ -30,7 +30,7 @@
       "id": "fold-eval",
       "path": "docs/fold-eval.md",
       "origin": "repository/docs/fold-eval.md",
-      "sha256": "2f07107b283ef98e88a15992ca7a885e73fdbc2984cace85582a4e5446e214a5"
+      "sha256": "3d7a21845317e947762c180bf71d945fd016508af329bf07f8af1b2887b2e4b2"
     },
     {
       "id": "glass-anchors",
@@ -15372,7 +15372,7 @@
       "gaps": []
     },
     {
-      "id": "fold-eval-8b8d5b4606fe711f",
+      "id": "fold-eval-4ec73d1b31b4378d",
       "source": "fold-eval",
       "section": "OM-120 · Fold eval",
       "lines": [
@@ -15380,8 +15380,8 @@
         5
       ],
       "kind": "prose",
-      "text": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.",
-      "sourceText": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live model or human trial.",
+      "text": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.",
+      "sourceText": "- Baseline: OM-119 `0e83d50`; later observations are labelled desktop (Linux/Electron, isolated Xvfb). No live generation model; Claude judge only (§5.3); no human trial.",
       "classification": "evidence",
       "classificationReason": "Evaluation status, historical measurement, fixture description or reproduction guidance; not an additional product requirement.",
       "tests": [],
