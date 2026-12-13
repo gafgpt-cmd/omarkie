@@ -135,6 +135,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          # A PR checks out its merge commit; depth 2 keeps the base tip (HEAD^1) for the changed-files security scan.
+          fetch-depth: 2
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: "26.13.1"
@@ -163,6 +165,8 @@ jobs:
         shell: bash
         env:
           NODE_OPTIONS: --max-old-space-size=1024
+          # PRs scan only the files they change; push to main and the nightly schedule scan everything.
+          OMARKIE_SECURITY_CHANGED: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: |
           mkdir -p "$RUNNER_TEMP/omarkie-security"
           npm run lint 2>&1 | tee "$RUNNER_TEMP/omarkie-security/checks.log"
