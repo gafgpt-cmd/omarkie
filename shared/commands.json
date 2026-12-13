@@ -13,6 +13,7 @@
     {"label":"撤销文件操作","action":"undo-file"},
     {"label":"保存","action":"save","key":"Mod-S","context":"document"},
     {"label":"另存为…","action":"saveAs","key":"Mod-Shift-S","context":"document"},
+    {"label":"自动保存已有文件","action":"autosave"},
     {"label":"文本编码…","action":"encoding","context":"document"},
     {"label":"文档工具…","action":"document-tools","context":"document"},
     {"label":"导出…","action":"glass-export","context":"document"},
@@ -54,7 +55,10 @@
     {"label":"查找与替换","action":"find","key":"Mod-F","context":"document"},
     {"label":"查找下一个","action":"find-next","pcKey":"F3","key":"Mod-G","context":"document"},
     {"label":"查找上一个","action":"find-previous","pcKey":"Shift-F3","key":"Mod-Shift-G","context":"document"},
-    {"label":"搜索文件夹内容…","action":"global-search","key":"Mod-Shift-F"}
+    {"label":"搜索文件夹内容…","action":"global-search","key":"Mod-Shift-F"},
+    {"label":"朗读选区或段落","action":"tts-paragraph","context":"document"},
+    {"label":"从光标处朗读","action":"tts-cursor","context":"document"},
+    {"label":"停止朗读","action":"tts-stop"}
   ]},
   {"title":"段落","items":[
     {"label":"一级标题","action":"heading-1","key":"Mod-1","context":"rich"},

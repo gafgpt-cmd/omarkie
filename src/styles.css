@@ -203,7 +203,15 @@ svg {
 .quick-actions:focus-within .icon-button {
   opacity: 1;
 }
-.source-toggle[aria-pressed="true"] {
+.quick-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border);
+  opacity: 0.6;
+}
+.source-toggle[aria-pressed="true"],
+.focus-toggle[aria-pressed="true"] {
   opacity: 1;
   background: var(--selected);
 }

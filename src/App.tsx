@@ -782,8 +782,8 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = useMemo(() => ({ source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
-    [renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
+  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);

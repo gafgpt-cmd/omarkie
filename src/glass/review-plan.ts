@@ -3,7 +3,7 @@ import type { SrsCard } from "./srs-model";
 export function reviewPlan(due: readonly SrsCard[], budgetMs: number) {
   const cards: SrsCard[] = [];
   if (!Number.isFinite(budgetMs) || budgetMs <= 0) return { cards, estimatedMs: 0 };
-  const priority = (card: SrsCard) => (86_400_000 - card.dueIn) / Math.max(1, card.stability);
+  const priority = (card: SrsCard) => (86_400_000 - card.dueIn) / Math.max(0.01, card.stability);
   const ranked = due.filter(card => card.dueIn <= 0).sort((a, b) => priority(b) - priority(a) || a.id.localeCompare(b.id));
   const topics = new Map<string, SrsCard[]>();
   for (const card of ranked) {

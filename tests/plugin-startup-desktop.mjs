@@ -1,6 +1,7 @@
 import { _electron as electron } from 'playwright/test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, realpath } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -56,10 +57,12 @@ try {
   await verifyPaint(page, 'rich', true);
   const implementations = new RegExp(`(?:${bundledPlugins.map(plugin => plugin.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})-[^/]+\\.js`);
   const pluginResources = async () => requested.filter(name => implementations.test(name));
-  const nodeListeners = () => application.evaluate(() => {
+  // A note opened on its own serves its folder's Glass to local agents over that vault's own bridge sockets; nothing else listens.
+  const glassBridge = `${createHash('sha256').update(await realpath(directory)).digest('hex').slice(0, 32)}${path.sep}`;
+  const nodeListeners = () => application.evaluate((_, glassBridge) => {
     const { Server } = process.getBuiltinModule('node:net');
-    return process._getActiveHandles().filter(handle => handle instanceof Server && handle.listening).length;
-  });
+    return process._getActiveHandles().filter(handle => handle instanceof Server && handle.listening && !String(handle.address()).includes(glassBridge)).length;
+  }, glassBridge);
   assert.equal(await nodeListeners(), 0, 'no Learning mode listener when disabled');
   assert.ok(!requested.some(url => /LearningMode-/.test(url)));
   assert.deepEqual(await pluginResources(), []);
