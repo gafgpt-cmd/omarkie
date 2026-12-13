@@ -151,6 +151,37 @@ async function editing(kind, folderOf) {
   pass("restart", "Glass and the highlight persist; a torn index rebuilds");
   if (broad(kind)) assert.deepEqual((await page.evaluate(async () => (await window.desktop.scan()).value?.files.map(entry => entry.name))), ["note.md"], "Home and Downloads stay pinned to the note after a restart");
 
+  // Layer rows: the Ink row's Alt+digit hides and shows the highlight; Alt+Shift+digit shows only it;
+  // Exam blanks and Landmarks are rows with an eye and a count.
+  const rail = page.locator(".study-rail");
+  const inkEye = rail.locator('[data-glass-layer-row="ink"] .glass-layer-eye');
+  const inkKey = await inkEye.getAttribute("data-layer-key");
+  assert.match(inkKey ?? "", /^[1-9]$/, "the Ink row has an Alt+digit shortcut");
+  await expect(inkEye).toHaveAttribute("aria-keyshortcuts", `Alt+${inkKey}`);
+  await page.keyboard.press(`Alt+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(0);
+  await page.keyboard.press(`Alt+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".glass-ink path:visible")).toHaveCount(1);
+  await page.keyboard.press(`Alt+Shift+${inkKey}`);
+  await expect(inkEye).toHaveAttribute("data-solo", "true");
+  await page.keyboard.press(`Alt+Shift+${inkKey}`);
+  await expect(inkEye).not.toHaveAttribute("data-solo", "true");
+  const examEye = rail.locator('[data-layer-row="exam"] .glass-layer-eye');
+  await expect(examEye).toHaveAttribute("aria-pressed", "false");
+  await examEye.click();
+  await expect(page.locator("[data-exam-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await examEye.click();
+  await expect(page.locator("[data-exam-toggle]")).toHaveAttribute("aria-pressed", "false");
+  const landmarkEye = rail.locator('[data-layer-row="landmarks"] .glass-layer-eye');
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "true");
+  await landmarkEye.click();
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "false");
+  await landmarkEye.click();
+  await expect(landmarkEye).toHaveAttribute("aria-pressed", "true");
+  pass("layer rows", "Alt+digit toggles and solos a row; Exam blanks and Landmarks rows switch their overlays");
+
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
   const lostAltKeyup = async (target, ring) => {
     const at = await target.boundingBox();
@@ -177,6 +208,7 @@ async function editing(kind, folderOf) {
   const foldTools = page.getByRole("group", { name: "Fold tools", exact: true });
   for (const name of ["Corte", "Growth", "Edition"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
   await expect(foldTools.getByRole("button", { name: /^Fold view: Export .+ as Markdown$/ })).toBeVisible();
+  for (const name of ["Marks", "Hits"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
   await expect(page.locator(".toolbar .toolbar-fold")).toContainText("Fold on · ");
   await shot("fold");
   await foldNote.getByRole("button", { name: "Show full page" }).click();

@@ -8,6 +8,7 @@ import {
   glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, setActiveGlassLayer, soloGlassLayer, useGlassLayerSnapshot,
 } from "../glass/layers";
 import { useLayerRows } from "../glass/layer-rows";
+import { commandForKey } from "../commands";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
 
@@ -184,7 +185,8 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       const digit = /^Digit(\d)$/.exec(event.code)?.[1];
-      if (!digit || (event.target instanceof Element && event.target.closest("input, textarea"))) return;
+      // An app command on the same chord (Alt+Shift+5 is strikethrough on Linux and Windows) keeps it.
+      if (!digit || commandForKey(event) || (event.target instanceof Element && event.target.closest("input, textarea"))) return;
       const eyes = [...document.querySelectorAll<HTMLButtonElement>(`.glass-layers [data-layer-key="${digit}"]`)];
       const eye = eyes.find(button => button.getClientRects().length) ?? eyes[0];
       if (!eye) return;
@@ -192,8 +194,9 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       event.preventDefault();
       if (!eye.disabled) eye.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, altKey: event.shiftKey }));
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture: the rich editor keeps Alt+digit from bubbling.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [glassOn]);
 
   if (!note) return null;

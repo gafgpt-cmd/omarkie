@@ -246,7 +246,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const openBoardRef = useRef(openBoard);
   useLayoutEffect(() => { openBoardRef.current = openBoard; });
   useEffect(() => registerLayerRow("board", context => context.note && context.saved && host.canvas
-    ? <BoardRow note={context.note} vault={context.vault} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
+    ? <BoardRow note={context.note} vault={context.vault} shortcut={context.shortcut} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
   // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
   function sendSelection(heading: boolean) {
     if (!selection || !note || !host.canvas) return;
