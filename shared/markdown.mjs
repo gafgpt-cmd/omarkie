@@ -9,7 +9,7 @@ import emojiReplace from "markdown-it-emoji/lib/replace.mjs";
 import { configureMath } from "./math-syntax.mjs";
 import { configureDocumentSyntax } from "./document-syntax.mjs";
 export function createMarkdown(options = {}) {
-  const md = new MarkdownIt({ html: true, linkify: true, breaks: true, ...options })
+  const md = new MarkdownIt({ html: true, linkify: true, breaks: false, ...options })
     .use(taskLists, { enabled: false, label: true }).use(configureMath)
     .use(mark).use(sub).use(sup).use(emoji)
     .use(configureDocumentSyntax).disable("html_inline");
