@@ -287,6 +287,10 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .rail-fold-route { border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; }
 .rail-fold-age { width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
 .rail-fold-status[data-fold-age="stale"] .rail-fold-age { background: var(--warning); }
+.rail-fold-extras { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; }
+.rail-fold-extra { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; border: 1px solid var(--border); border-radius: 5px; padding: 1px 7px; font: inherit; font-size: 12px; background: var(--paper); color: var(--ink); }
+.rail-fold-extra[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); }
+.rail-fold-extra[aria-disabled="true"] { opacity: .6; }
 .rail-fold-hint { flex-basis: 100%; color: var(--muted); font-size: 11px; }
 .glass-layer-chips { flex-wrap: wrap; overflow-x: visible; }
 .glass-layer-spread { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }
@@ -295,3 +299,5 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .board-layer-row { margin-bottom: 4px; border-style: dashed; }
 
 .fold-toggle, .explode-toggle { display: flex; align-items: center; gap: 6px; }
+.toolbar-fold { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; padding: 1px 4px 1px 8px; border: 1px solid var(--accent); border-radius: 999px; font-size: 12px; white-space: nowrap; color: var(--ink); background: var(--selected); }
+.toolbar-fold > button { border: 0; border-radius: 999px; padding: 1px 8px; font: inherit; color: var(--ink); background: var(--paper); }

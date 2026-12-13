@@ -170,10 +170,14 @@ async function editing(kind, folderOf) {
   const foldNote = page.locator(".rail-fold-note:visible");
   await expect(foldNote).toContainText("Glass toolbar");
   const foldStatus = page.locator(".rail-fold-row:visible .rail-fold-status");
-  await expect(foldStatus).toHaveAttribute("data-fold-stop", /^(full|brief|key|takeaway|topic)$/);
+  await expect(foldStatus).toHaveAttribute("data-fold-stop", /^(full|brief|key|takeaway|topic|none)$/);
   await expect(foldStatus).toHaveAttribute("data-fold-route", "local");
   await expect(foldStatus).toHaveAttribute("data-fold-age", "fresh");
   await expect(foldStatus.locator(".rail-fold-state")).toHaveText("local");
+  const foldTools = page.getByRole("group", { name: "Fold tools", exact: true });
+  for (const name of ["Corte", "Growth", "Edition"]) await expect(foldTools.getByRole("button", { name: `Fold view: ${name}`, exact: true })).toBeVisible();
+  await expect(foldTools.getByRole("button", { name: /^Fold view: Export .+ as Markdown$/ })).toBeVisible();
+  await expect(page.locator(".toolbar .toolbar-fold")).toContainText("Fold on · ");
   await shot("fold");
   await foldNote.getByRole("button", { name: "Show full page" }).click();
   await expect(page.locator(".fold-document")).toHaveCount(0);

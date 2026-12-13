@@ -63,5 +63,10 @@
   "Annotate: Glass on to write over the note.": "Anotar: Glass encendido para escribir sobre la nota.",
   "Custom: your own mix of layers.": "Personalizado: tu propia mezcla de capas.",
   "Up to date": "Al día",
-  "Where the model fold is written.": "Dónde se escribe el plegado del modelo."
+  "Where the model fold is written.": "Dónde se escribe el plegado del modelo.",
+  "Fold tools": "Herramientas de plegado",
+  "Markdown": "Markdown",
+  "Slides": "Diapositivas",
+  "Fold on · {{stop}}": "Plegado activo · {{stop}}",
+  "This computer": "Este ordenador"
 }

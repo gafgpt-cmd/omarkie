@@ -63,5 +63,10 @@
   "Annotate: Glass on to write over the note.": "批注：打开 Glass，在笔记上书写。",
   "Custom: your own mix of layers.": "自定义：你自己组合的图层。",
   "Up to date": "已是最新",
-  "Where the model fold is written.": "模型折叠写在哪里。"
+  "Where the model fold is written.": "模型折叠写在哪里。",
+  "Fold tools": "折叠工具",
+  "Markdown": "Markdown",
+  "Slides": "幻灯片",
+  "Fold on · {{stop}}": "折叠已开 · {{stop}}",
+  "This computer": "本机"
 }

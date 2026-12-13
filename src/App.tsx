@@ -47,7 +47,7 @@ const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
 const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
-import { STOPS, type FoldStart, type FoldStop } from "./components/fold/stops";
+import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./components/fold/stops";
 import { useLadder } from "./components/fold/useLadder";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
@@ -1175,6 +1175,7 @@ export default function App() {
         cockpit={window.desktop?.glass && session.folder ? { open: cockpitOpen, show: () => setCockpitVault(session.folder) } : undefined}
         sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
+        fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
         payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
       >
       {glassOffer && (

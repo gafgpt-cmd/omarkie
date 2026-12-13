@@ -960,7 +960,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   </label>;
   const row = foldRowState(fold.ladder);
   const routeAgent = fold.ladder.state?.route.agent;
-  const routeText = row.route === "agent" ? routeAgent ?? t("Local agent") : row.route === "payload" ? t("Payload") : t("local");
+  const routeText = row.route === "agent" ? routeAgent ?? t("Local agent") : row.route === "payload" ? t("Payload") : t("This computer");
   const stateText = row.state === "writing" ? row.total ? t("Writing · {{done}}/{{total}}", { done: row.done, total: row.total }) : t("Writing model fold…")
     : row.state === "stale" ? t("Some sections changed") : t("local");
   const foldStatus = <span className="rail-fold-status" data-fold-stop={shownStop ?? "none"} data-fold-route={row.route} data-fold-age={row.age} data-fold-state={row.state}>
@@ -973,6 +973,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {foldButton}{foldLevel}
     {foldStatus}
     {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}</small>}
+    {fold.open && <div className="rail-fold-extras" data-fold-extras role="group" aria-label={t("Fold tools")} />}
   </div>;
   const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}
     title={`${t("Glass: write notes, ink and cards over the note.")} (${keyOf("glass")})`}><PenTool size={14} aria-hidden="true" />{t("Glass")}</button>;
