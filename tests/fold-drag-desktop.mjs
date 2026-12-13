@@ -85,12 +85,18 @@ try {
   // A study sheet: the scrap is anchored to the evidence paragraph; Undo peels it off.
   menu = await menuFor(page, t, ASSESSMENT);
   const doubts = menu.locator('[data-fold-target="sheet"][data-sheet="doubts"]');
+  // The sheet's row count is the store's settled state: Undo's write is still in flight when the notice closes,
+  // so wait for the count to return before the next write (a write during another is refused).
+  const doubtsCount = page.locator('.study-sheet-row[data-sheet="doubts"] .study-sheet small').first();
+  const doubtsBefore = await doubtsCount.textContent();
   await doubts.focus();
   await page.keyboard.press("Enter");
   await expect(notice(page)).toContainText(t("Added to {{sheet}}", { sheet: t("Doubts") }));
   await expect(notice(page).getByRole("button", { name: t("Show on page"), exact: true })).toBeVisible();
+  await expect(doubtsCount).not.toHaveText(doubtsBefore ?? "");
   await notice(page).getByRole("button", { name: t("撤销"), exact: true }).click();
   await expect(notice(page)).toHaveCount(0);
+  await expect(doubtsCount).toHaveText(doubtsBefore ?? "");
 
   // Ctrl+C and the menu's copy put the same four types on the clipboard.
   await page.evaluate(() => document.addEventListener("copy", event => {
