@@ -1166,14 +1166,16 @@ export default function App() {
         setRendered={setRenderedView}
         sidebar={toggleSidebar}
         command={(action) => commands.current({ action })}
-        autosave={session.autosave}
         disabled={!active}
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
-        cockpit={window.desktop?.glass && session.folder ? { open: cockpitOpen, show: () => setCockpitVault(session.folder) } : undefined}
-        sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
+        theme={theme}
+        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
+        cockpit={window.desktop?.glass ? { open: cockpitOpen, show: () => { if (session.folder) setCockpitVault(session.folder); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
-        payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
+        payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
+          reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
       {glassOffer && (
         <div className="glass-banner" role="status">
@@ -1203,8 +1205,6 @@ export default function App() {
         refresh={session.refresh}
         close={session.close}
         jump={(line) => editor()?.jump(line)}
-        theme={theme}
-        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>

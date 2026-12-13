@@ -203,13 +203,24 @@ svg {
 .quick-actions:focus-within .icon-button {
   opacity: 1;
 }
-.quick-divider {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--border);
-  opacity: 0.6;
+.quick-group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
+.quick-actions .quick-group + .quick-group {
+  margin-left: 5px;
+  padding-left: 5px;
+  border-left: 1px solid var(--border);
+}
+.icon-button[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.icon-button[aria-disabled="true"]:hover {
+  background: transparent;
+}
+.quick-actions .icon-button[aria-expanded="true"],
 .source-toggle[aria-pressed="true"],
 .focus-toggle[aria-pressed="true"] {
   opacity: 1;
@@ -360,16 +371,12 @@ svg {
   color: var(--muted);
 }
 .sidebar-footer {
-  min-height: 37px;
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: flex-end;
-  align-content: flex-end;
+  align-items: center;
   gap: 2px;
-  /* The fixed quick actions sit over this row's left end: Sidebar measures them into --quick-actions-right. */
-  padding: 0 8px 5px var(--quick-actions-right, 0px);
+  /* The fixed quick actions own the bottom row; this Navigate group sits on its own row above them. */
+  padding: 0 10px 38px;
 }
 .sidebar-footer .icon-button {
   opacity: 0.5;

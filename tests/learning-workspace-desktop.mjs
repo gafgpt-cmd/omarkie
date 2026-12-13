@@ -42,7 +42,7 @@ try {
   const reply = panel.getByRole("region", { name: "Tutor answer" });
   const selection = page.getByRole("group", { name: "Selection actions" });
   const look = page.getByRole("group", { name: "Layers", exact: true });
-  const tutor = button(page, "Tutor"), toggle = button(page, "Learning mode"), toggleSidebar = button(page, "Toggle Sidebar");
+  const tutor = button(page, "Tutor"), toggle = button(page, "Learning mode"), toggleSidebar = button(page, "Show/hide sidebar");
   const qa = process.env.OMARKIE_QA_DIR;
   async function screenshot(name) { if (qa) await page.screenshot({ path: path.join(qa, `learning-workspace-${name}.png`) }); }
   async function resize(width) {

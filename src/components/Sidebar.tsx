@@ -3,8 +3,6 @@ import {
   FolderOpen,
   Plus,
   RefreshCw,
-  Moon,
-  Sun,
   X,
   ChevronDown, MoreHorizontal, Search, History,
 } from "lucide-react";
@@ -15,6 +13,7 @@ import { FileTree, sortFiles } from "./FileTree";
 import type { FileSort } from "./FileTree";
 import { host } from "../host";
 import { shortcutLabel } from "../commands";
+import { tip } from "./Toolbar";
 import { t } from "../i18n";
 interface Props {
   documents: DocumentRecord[];
@@ -32,8 +31,6 @@ interface Props {
   refresh(): void;
   close(id: string): void;
   jump(line: number): void;
-  theme: string;
-  toggleTheme(): void;
   operation(operation: FileOperation): void;
   search(): void;
   recent(): void;
@@ -77,19 +74,7 @@ export function Sidebar(props: Props) {
     props.operation({ action, path: ["new-file", "new-folder"].includes(action) ? parent : file?.path, name: action === "new-file" ? t("未命名.md") : action === "new-folder" ? t("新文件夹") : action === "duplicate" ? file?.name.replace(/(\.[^.]+)$/, ` ${t("副本")}$1`) : file?.name }); setMenu(null);
   }
   const [switcher, setSwitcher] = useState(false);
-  const heading = useRef<HTMLDivElement>(null), switcherButton = useRef<HTMLButtonElement>(null), footer = useRef<HTMLDivElement>(null);
-  // The fixed quick actions overlap this footer's row: reserve their width so no control covers another.
-  useEffect(() => {
-    const quick = document.querySelector<HTMLElement>(".quick-actions");
-    if (!quick || typeof ResizeObserver === "undefined") return;
-    const reserve = () => footer.current?.style.setProperty("--quick-actions-right", `${Math.ceil(quick.getBoundingClientRect().right) + 4}px`);
-    const observer = new ResizeObserver(reserve);
-    observer.observe(quick);
-    // A hidden window runs no rendering steps, so no resize is delivered; an added or removed action still is.
-    const actions = new MutationObserver(reserve);
-    actions.observe(quick, { childList: true, subtree: true });
-    return () => { observer.disconnect(); actions.disconnect(); };
-  }, []);
+  const heading = useRef<HTMLDivElement>(null), switcherButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!switcher) return;
     const dismiss = (event: MouseEvent) => {
@@ -272,23 +257,10 @@ export function Sidebar(props: Props) {
         {/* The sort controls are form fields, which a role=menu may not own, so they sit beside the menu. */}
         <hr /><div role="group" aria-label={t("排序")}><label>{t("排序")}<select aria-label={t("文件排序")} value={sort} onChange={e => setSort(e.target.value as FileSort)}><option value="natural">{t("自然名称")}</option><option value="name">{t("字母顺序")}</option><option value="modified">{t("修改时间")}</option><option value="created">{t("创建时间")}</option></select></label><label><input type="checkbox" checked={descending} onChange={e => setDescending(e.target.checked)} />{t("降序")}</label><label><input type="checkbox" checked={foldersFirst} onChange={e => setFoldersFirst(e.target.checked)} />{t("文件夹优先")}</label></div>
       </div>}
-      <div className="sidebar-footer" ref={footer}><button className="icon-button" aria-label={t("搜索文件夹")} title={`${t("搜索文件夹")} ${shortcutLabel("Mod-Shift-F")}`} onClick={props.search}><Search size={16} /></button><button className="icon-button" aria-label={t("最近项目")} onClick={props.recent}><History size={16} /></button>
-        <button
-          className="icon-button"
-          aria-label={t("打开文件夹")}
-          title={t("打开文件夹")}
-          onClick={props.openFolder}
-        >
-          <FolderOpen size={16} />
-        </button>
-        <button
-          className="icon-button"
-          title={t("切换主题")}
-          aria-label={t("切换主题")}
-          onClick={props.toggleTheme}
-        >
-          {props.theme === "dark" ? <Moon size={19} /> : <Sun size={19} />}
-        </button>
+      <div className="sidebar-footer quick-group" role="group" aria-label={t("Navigate")}>
+        <button className="icon-button" aria-label={t("搜索文件夹内容…").replace(/…$/, "")} title={tip(t("搜索文件夹内容…").replace(/…$/, ""), "global-search")} onClick={props.search}><Search size={16} /></button>
+        <button className="icon-button" aria-label={t("最近文件与文件夹…").replace(/…$/, "")} title={tip(t("最近文件与文件夹…").replace(/…$/, ""), "recent")} onClick={props.recent}><History size={16} /></button>
+        <button className="icon-button" aria-label={t("打开文件夹…").replace(/…$/, "")} title={tip(t("打开文件夹…").replace(/…$/, ""), "folder")} onClick={props.openFolder}><FolderOpen size={16} /></button>
       </div>
     </aside>
   );

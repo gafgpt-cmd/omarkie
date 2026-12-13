@@ -82,9 +82,9 @@ async function editing(kind, folderOf) {
   pass("launch", "clean reader: Learning mode off, page writable");
 
   // Every bottom-bar button reacts.
-  await page.locator(".quick-actions").getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
+  await page.locator(".quick-actions").getByRole("button", { name: "Show/hide sidebar", exact: true }).click();
   await expect(page.locator(".app-shell")).toHaveClass(/sidebar-hidden/);
-  await page.locator(".quick-actions").getByRole("button", { name: "Toggle Sidebar", exact: true }).click();
+  await page.locator(".quick-actions").getByRole("button", { name: "Show/hide sidebar", exact: true }).click();
   await expect(page.locator(".app-shell")).not.toHaveClass(/sidebar-hidden/);
   for (const name of ["Study cockpit", "Sync", "More actions"]) {
     const button = page.locator(".quick-actions").getByRole("button", { name, exact: true });

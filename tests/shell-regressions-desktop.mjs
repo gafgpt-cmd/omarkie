@@ -485,7 +485,7 @@ test("D21 rendered, source and Clean surfaces have landmarks and reachable scrol
   await expect(page.locator(".document-editor:not([hidden]) .source-surface .cm-content")).toBeVisible();
   findings.push(...(await audit()).map(issue => `Source: ${issue}`));
   await page.keyboard.press("Control+/");
-  await expect(page.getByRole("navigation", { name: t("编辑操作"), exact: true })).toHaveClass("quick-actions");
+  await expect(page.getByRole("navigation", { name: t("Quick actions"), exact: true })).toHaveClass("quick-actions");
   await page.getByRole("button", { name: "More actions", exact: true }).click();
   await page.getByRole("menuitem", { name: "Clean converted text…", exact: true }).click();
   const cleanScroll = page.locator(".clean-layer-scroll");

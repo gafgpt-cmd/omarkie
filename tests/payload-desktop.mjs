@@ -121,7 +121,7 @@ try {
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(720, 900));
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
   const sidebar = page.locator(".sidebar");
-  const drawer = page.getByRole("button", { name: "Toggle Sidebar", exact: true });
+  const drawer = page.getByRole("button", { name: "Show/hide sidebar", exact: true });
   await drawer.click();
   await expect(sidebar).toBeVisible();
   await expect(panel).toHaveCount(0);
