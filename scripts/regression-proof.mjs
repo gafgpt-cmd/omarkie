@@ -6,6 +6,7 @@ import path from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs, stripVTControlCharacters } from "node:util";
+import visualRuntime from "../tests/visual-runtime.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const self = fileURLToPath(import.meta.url);
@@ -496,6 +497,8 @@ export async function prepare(manifest, scratch, baselines) {
     const renderer = entries.some(entry => entry.build === "renderer");
     const result = await command(renderer ? "npm" : process.execPath, renderer ? ["run", "build"] : ["scripts/locales.mjs"], target, directory, `${key}-build`, {
       npm_config_cache: path.join(directory, "npm-cache"), SWC_NATIVE_BINDING_CACHE: path.join(directory, "swc-cache"),
+      // The bench pins the About version so approved references never change with a package.json bump.
+      VITE_OMARKIE_VISUAL_VERSION: visualRuntime.aboutVersion,
     });
     assert.equal(result.exit, 0, `official ${renderer ? "build" : "locale compilation"} failed; see ${result.stderr}; not regression evidence`);
   }

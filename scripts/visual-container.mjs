@@ -70,7 +70,7 @@ async function main() {
       return 0;
     }
     // Pinned About version: approved references never change with a package.json bump.
-    process.env.VITE_OMARKIE_VISUAL_VERSION = "0.2.3";
+    process.env.VITE_OMARKIE_VISUAL_VERSION = runtime.aboutVersion;
     const built = await run("npm", ["run", "build"]);
     if (built !== 0) return built;
     return run(process.execPath, ["node_modules/playwright/cli.js", "test", "--config", "tests/bench.config.mjs", ...args]);
