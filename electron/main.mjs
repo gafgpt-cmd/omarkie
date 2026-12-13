@@ -99,6 +99,8 @@ if (debugLogFile) {
 }
 // Tests hold Glass startup back after the bridge binds to model a slow machine.
 const testGlassDelay = Number(process.env.OMARKIE_TEST_GLASS_DELAY_MS) || 0;
+// Tests hold the Glass close back before the watcher unsubscribes to model a close still in flight at quit.
+const testGlassCloseDelay = Number(process.env.OMARKIE_TEST_GLASS_CLOSE_DELAY_MS) || 0;
 // Tests hold app Glass replies to model slow IPC: with this set, a test installs globalThis.omarkieTestGlassHold in the main process.
 const testGlassHold = process.env.OMARKIE_TEST_GLASS_HOLD === "1";
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -325,10 +327,21 @@ function syncDeck() {
 }
 
 let glassQueue = Promise.resolve();
+// Glass starts and closes still in flight. A quit waits for every one: a process that exits with a native
+// watcher subscribe or unsubscribe pending is aborted by @parcel/watcher (napi_fatal_error, core dump).
+const glassWork = new Set();
+let glassQuitting = false;
+function trackGlass(work) {
+  const done = () => { glassWork.delete(work); };
+  glassWork.add(work);
+  work.then(done, done);
+  return work;
+}
 function syncGlass(folder = store?.folder ?? null) {
+  if (glassQuitting) return Promise.resolve();
   // Marked before the queued run starts: a caller answered by this IPC must already see Glass as starting.
   if (folder !== glassRuntime.folder && readinessState.glass !== "starting") readiness.update({ glass: folder ? "starting" : "off", glassError: "" });
-  const run = glassQueue.then(() => syncGlassNow(folder));
+  const run = trackGlass(glassQueue.then(() => glassQuitting ? undefined : syncGlassNow(folder)));
   glassQueue = run.catch(() => {});
   return run;
 }
@@ -353,14 +366,7 @@ function scheduleGlassRetry(folder) {
   }, 1_000);
   glassRetry.unref?.();
 }
-// Closes still in flight: a quit must wait for them, or the process exits with a native watcher
-// unsubscribe pending and @parcel/watcher aborts it (napi_fatal_error, core dump).
-const glassClosing = new Set();
-async function closeGlassRuntime() {
-  const closing = closeGlassRuntimeNow();
-  glassClosing.add(closing);
-  try { await closing; } finally { glassClosing.delete(closing); }
-}
+function closeGlassRuntime() { return trackGlass(closeGlassRuntimeNow()); }
 async function closeGlassRuntimeNow() {
   if (glassRetry) { clearTimeout(glassRetry); glassRetry = null; }
   glassRetries = 0;
@@ -370,8 +376,10 @@ async function closeGlassRuntimeNow() {
   glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
   await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
+  if (testGlassCloseDelay) await new Promise(resolve => setTimeout(resolve, testGlassCloseDelay));
   await current.sync?.close().catch(() => {});
   await current.service?.close().catch(() => {});
+  if (current.folder) debugLog("glass closed");
 }
 async function syncGlassNow(folder) {
   if (glassRuntime.folder === folder) {
@@ -1224,15 +1232,23 @@ app
       void Promise.all(preferenceWrites).then(() => { quitAfterPreferences = false; app.quit(); });
     });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
-    let quitAfterGlass = false;
-    // A second quit (window-all-closed, app:close) while that close runs must wait too: the runtime already reads empty then.
-    app.on("before-quit", event => {
-      if (!quitAfterGlass && !glassClosing.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
+    // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
+    // (window-all-closed, right after app:close) arrives while the first one's close runs and the runtime
+    // already reads empty; will-quit is the last gate for work that began after before-quit let go.
+    let quitAfterGlass = null;
+    const holdQuitForGlass = event => {
+      if (!quitAfterGlass && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
-      if (quitAfterGlass) return;
-      quitAfterGlass = true;
-      void closeGlassRuntime().catch(() => {}).then(() => Promise.allSettled(glassClosing)).then(() => { quitAfterGlass = false; app.quit(); });
-    });
+      quitAfterGlass ??= (async () => {
+        // No Glass start while the quit runs: a renderer request would reopen it and hold the next quit, forever.
+        glassQuitting = true;
+        await closeGlassRuntime().catch(() => {});
+        while (glassWork.size) await Promise.allSettled([...glassWork]);
+        quitAfterGlass = null;
+        app.quit();
+      })();
+    };
+    app.on("before-quit", holdQuitForGlass);
     protocol.handle("omarkie", async request => {
       try {
         const url = new URL(request.url);
@@ -1430,7 +1446,26 @@ app
       );
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       const contents = created.webContents;
-      contents.on("render-process-gone", () => { stopSpeech(); detachTutor(contents); });
+      // A dead renderer leaves the window blank in its paper colour, and a dirty flag it can no longer clear
+      // would keep that window from closing. Say why it died, then load the page again from the saved session;
+      // a renderer that keeps dying is left alone after three tries in a minute.
+      let reloads = [];
+      contents.on("render-process-gone", (_event, details) => {
+        stopSpeech(); detachTutor(contents);
+        console.error(`Omarkie renderer gone: ${details.reason} (exit ${details.exitCode})`);
+        debugLog("renderer gone", details.reason, details.exitCode);
+        rendererReady = false;
+        if (dirty) { dirty = false; readiness.update({ dirty: false }); }
+        if (details.reason === "clean-exit" || closing || created.isDestroyed()) return;
+        const now = Date.now();
+        reloads = reloads.filter(at => now - at < 60_000);
+        if (reloads.length >= 3) return;
+        reloads.push(now);
+        debugLog("renderer reload");
+        contents.reload();
+      });
+      created.on("unresponsive", () => { console.error("Omarkie window unresponsive"); debugLog("window unresponsive"); });
+      created.on("responsive", () => { console.error("Omarkie window responsive again"); debugLog("window responsive"); });
       contents.on("did-start-navigation", details => { if (details.isMainFrame && !details.isSameDocument) detachTutor(contents); });
       window.webContents.on("will-navigate", (event) => event.preventDefault());
       if (process.platform === "linux") window.setMenuBarVisibility(false);
@@ -1440,6 +1475,8 @@ app
         if (!closing && dirty) {
           event.preventDefault();
           send("quit");
+          // The unsaved note keeps the app open: Glass, closed for the quit, comes back.
+          if (glassQuitting) { glassQuitting = false; void syncGlass(store?.folder ?? null).catch(() => { /* scheduleGlassRetry retries it */ }); }
         }
       });
       window.on("focus", () => { void glassRuntime.sync?.focus().catch(() => {}); });
@@ -1485,10 +1522,20 @@ app
         createWindow();
       }
     });
+    // GPU, network and other helper processes: Chromium restarts them itself, the line says which one went and why.
+    app.on("child-process-gone", (_event, details) => {
+      console.error(`Omarkie ${details.type} process gone: ${details.reason} (exit ${details.exitCode})`);
+      debugLog("child gone", details.type, details.reason, details.exitCode);
+    });
     app.on("window-all-closed", () => {
       if (process.platform !== "darwin") app.quit();
     });
-    app.on("will-quit", () => { void closeGlassRuntime(); void tutorSessions?.closeAll?.().catch(() => {}); });
+    app.on("will-quit", event => {
+      holdQuitForGlass(event);
+      if (event.defaultPrevented) return;
+      glassQuitting = true;
+      void tutorSessions?.closeAll?.().catch(() => {});
+    });
   })
   .catch((error) => {
     console.error(error);
