@@ -81,9 +81,9 @@ async function openGlass(page) {
     await expect(page.locator(".glass-tile"), "exam mode drops the sheet of ice over every block").toHaveCount(0);
     const exam = page.locator("[data-exam-panel]");
     const chips = page.locator("button.glass-exam-blank");
-    await expect(exam.locator("[data-exam-marked]"), "Quiz only what I marked starts on").toBeChecked();
+    await expect(exam.locator("[data-exam-show-all]"), "Quiz only what I marked starts on, with nothing marked").toHaveText("Show all items");
     await expect(page.locator(".glass-exam-blank"), "marked-only walks no page blank, so none is frosted").toHaveCount(0);
-    await exam.locator("[data-exam-marked]").uncheck();
+    await exam.locator("[data-exam-show-all]").click();
     await exam.focus();
     await expect(chips).toHaveCount(4);
     assert.deepEqual(await chips.evaluateAll(buttons => buttons.map(button => button.dataset.kind)), ["definition", "term", "number", "list"]);
@@ -135,7 +135,7 @@ async function openGlass(page) {
     await expect(page.locator(".rich-document .md-window-spacer").first(), "the note is windowed").toBeAttached();
     await page.locator("[data-exam-toggle]").click();
     const exam = page.locator("[data-exam-panel]");
-    await exam.locator("[data-exam-marked]").uncheck();
+    await exam.locator("[data-exam-show-all]").click();
     await exam.focus();
     for (let step = 0; step < 4; step++) await page.keyboard.press("ArrowRight");
     const count = exam.locator("strong", { hasText: " / " });

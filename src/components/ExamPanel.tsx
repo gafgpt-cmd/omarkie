@@ -131,8 +131,8 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const closeButton = <button type="button" className="exam-close" data-exam-close aria-label={t("Leave exam mode")} onClick={onClose}>×</button>;
   const body = !item ? <>
     <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : t(markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet.")}</p>
-    {modal && markedOnly && <button type="button" onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : "Show all cells")}</button>}
-    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button>{!modal && markedOnly && filter}</div>
+    {markedOnly && items.length > 0 && <button type="button" data-exam-show-all onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : modal ? "Show all cells" : "Show all items")}</button>}
+    <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
   </> : quick ? <>
     <header className="exam-head">
       <strong>{shown.length}</strong>
