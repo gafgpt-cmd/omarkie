@@ -54,7 +54,7 @@
       "id": "glass-study",
       "path": "docs/glass-study.md",
       "origin": "repository/docs/glass-study.md",
-      "sha256": "6ec4b90799345350435ad60be1d40db654bc1f235269bdfccef2029f2ef1bd42"
+      "sha256": "02f52ad9070b84f3b092856728f31916b54c13af729b16a55bdcede740099073"
     },
     {
       "id": "glass-swap",
@@ -20545,7 +20545,7 @@
       ]
     },
     {
-      "id": "glass-study-bad41fc11708a93c",
+      "id": "glass-study-9cef6db4a7408e15",
       "source": "glass-study",
       "section": "Glass study / Exam mode",
       "lines": [
@@ -20553,8 +20553,8 @@
         73
       ],
       "kind": "prose",
-      "text": "**Quiz only what I marked** starts on and keeps your last choice between opens.\nUntick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.\nTicked, page blanks are neither walked nor frosted.\nPicks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.\nSame page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.\nBlanks are picked from the note itself, so a long note gives the same set and count however far it is scrolled; a chip shows once its block is on screen.\nGlass tiles hide while the exam is open.",
-      "sourceText": "**Quiz only what I marked** starts on and keeps your last choice between opens.\nUntick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.\nTicked, page blanks are neither walked nor frosted.\nPicks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.\nSame page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.\nBlanks are picked from the note itself, so a long note gives the same set and count however far it is scrolled; a chip shows once its block is on screen.\nGlass tiles hide while the exam is open.",
+      "text": "**Quiz only what I marked** turns on whenever the note has ★ items on open. It does not remember your last choice between opens.\nUntick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.\nTicked, page blanks are neither walked nor frosted.\nPicks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.\nSame page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.\nBlanks are picked from the note blocks currently loaded. A note over 400 blocks loads only a window, so on such a note the set follows what is loaded and can change as you scroll. A chip shows once its block is on screen.\nGlass tiles hide while the exam is open.",
+      "sourceText": "**Quiz only what I marked** turns on whenever the note has ★ items on open. It does not remember your last choice between opens.\nUntick it and Exam mode also hides the key facts on the page under frosted chips, not ice over whole blocks; the rest of each sentence stays readable as the question.\nTicked, page blanks are neither walked nor frosted.\nPicks: a short definition body (a long one hides its term), a highlighted then bold term, a number with a unit, comparator or range, and every second plain list item.\nSame page, same blanks: at most one per sentence, three per paragraph, 60 per page. Each chip is a **Fill the blank** cue; a click or Space reveals it, and blanks never touch FSRS.\nBlanks are picked from the note blocks currently loaded. A note over 400 blocks loads only a window, so on such a note the set follows what is loaded and can change as you scroll. A chip shows once its block is on screen.\nGlass tiles hide while the exam is open.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -21126,8 +21126,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        113,
-        113
+        115,
+        115
       ],
       "kind": "prose",
       "text": "- `electron/glass-service.mjs`: label fields, `study.jsonl`, `srs-*`, `study-*`.",
@@ -21142,8 +21142,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        114,
-        114
+        116,
+        116
       ],
       "kind": "prose",
       "text": "- `electron/deck-queue.mjs`: syncs `.omarkie/store.jsonl` study cards into `study.jsonl`.",
@@ -21158,8 +21158,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        115,
-        115
+        117,
+        117
       ],
       "kind": "prose",
       "text": "- `electron/anki-format.mjs`: Anki templates, cloze, HTML to card text and back, answer log to grades. Pure.",
@@ -21174,8 +21174,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        116,
-        116
+        118,
+        118
       ],
       "kind": "prose",
       "text": "- `electron/anki-package.mjs`: read `.apkg`/`.colpkg` (zip, zstd, SQLite), write `.apkg`.",
@@ -21190,8 +21190,8 @@
       "source": "glass-study",
       "section": "Glass study / Code",
       "lines": [
-        117,
-        117
+        119,
+        119
       ],
       "kind": "prose",
       "text": "- `electron/anki.mjs`: import into notes, media and `study.jsonl`; export from them.",
@@ -21206,8 +21206,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        119,
-        119
+        121,
+        121
       ],
       "kind": "heading",
       "text": "## Proof",
@@ -21218,37 +21218,37 @@
       "gaps": []
     },
     {
-      "id": "glass-study-23afad252cf02aba",
+      "id": "glass-study-3eefac1f9ce736bc",
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        121,
-        128
+        123,
+        131
       ],
       "kind": "fence",
-      "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
-      "sourceText": "```sh\nnode --test tests/glass-labels.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
+      "text": "```sh\nnode --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/glass-exam-blanks-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
+      "sourceText": "```sh\nnode --test tests/glass-labels.test.mjs tests/exam-blanks.test.mjs tests/srs-core.test.mjs tests/deck-queue.test.mjs tests/review-plan.test.mjs tests/leech-rescue.test.mjs tests/anki.test.mjs tests/generate-b3.test.mjs\nnode tests/glass-study-desktop.mjs\nnode tests/glass-exam-blanks-desktop.mjs\nnode tests/leech-rescue-desktop.mjs\nnode tests/anki-desktop.mjs\nnode tests/generate-b3-desktop.mjs\nnpm run test:review\n```",
       "classification": "example",
       "classificationReason": "Illustrative source/schema/command/layout example; normative prose and table contracts are traced separately.",
       "tests": [],
       "gaps": []
     },
     {
-      "id": "glass-study-f397141a92e41dc9",
+      "id": "glass-study-eecbf2015fa54c2a",
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        130,
-        132
+        133,
+        136
       ],
       "kind": "prose",
-      "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.",
-      "sourceText": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.",
+      "text": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.\nExam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.",
+      "sourceText": "Desktop proof pins a label on a dropped picture, hides and reveals it, misses it into a due card,\nreviews with Space and `3`, marks it, folds the note to a cue in exam mode without moving due dates,\nchecks label hide/reveal and exam on/off through the CLI, and restarts to prove state persists.\nExam blanks (chips, choice persistence, FSRS) are proved in `tests/glass-exam-blanks-desktop.mjs`.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [],
       "gaps": [
-        "GAP-glass-study-f397141a92e41dc9"
+        "GAP-glass-study-eecbf2015fa54c2a"
       ]
     },
     {
@@ -21256,8 +21256,8 @@
       "source": "glass-study",
       "section": "Glass study / Proof",
       "lines": [
-        134,
-        134
+        138,
+        138
       ],
       "kind": "prose",
       "text": "Anki fixtures in `tests/fixtures/anki/` are written by Anki's own library; `make-fixtures.py` rebuilds them.",
@@ -26947,6 +26947,38 @@
       "gaps": [
         "GAP-glass-storage-9122b2eb92fc23f9"
       ]
+    },
+    {
+      "id": "glass-study-f4451f5f7815b897",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        113,
+        113
+      ],
+      "kind": "prose",
+      "text": "- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.",
+      "sourceText": "- `src/glass/exam-blanks.ts`: which key facts become blanks, caps and stable ids. Pure.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-study-6ea8e5686c7255d7",
+      "source": "glass-study",
+      "section": "Glass study / Code",
+      "lines": [
+        114,
+        114
+      ],
+      "kind": "prose",
+      "text": "- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.",
+      "sourceText": "- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.",
+      "classification": "context",
+      "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
     }
   ],
   "gaps": [
@@ -29801,8 +29833,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-study-f397141a92e41dc9",
-      "requirement": "glass-study-f397141a92e41dc9",
+      "id": "GAP-glass-study-eecbf2015fa54c2a",
+      "requirement": "glass-study-eecbf2015fa54c2a",
       "kind": "assertion-trace",
       "reason": "No inspected named test/assertion establishes this exact behavior/operation combination. The complete quoted source row remains mandatory: this is missing coverage evidence, not an approved omission or a demonstrated app failure.",
       "resolution": "Inspect the production consumers of the quoted requirement, then link the named test case and exact assertions covering every clause. If the original requirement is intentionally superseded, record its authoritative decision instead of deleting the source text.",
