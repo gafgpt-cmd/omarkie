@@ -553,7 +553,13 @@ export class GlassService {
     if (metadata?.isSymbolicLink()) throw new Error("Markdown symlinks are not allowed.");
     if (!metadata?.isFile()) throw new Error("Note not found in this vault.");
     // The vault root is already resolved, so any symlinked folder along the way changes this path.
-    if (await realpath(file) !== file) throw new Error("Markdown symlinks are not allowed.");
+    const real = await (this.faults.realpath ?? realpath)(file);
+    if (real !== file) {
+      // APFS finds an NFD path to an NFC file but realpath reports the stored name: adopt it.
+      if (real.normalize("NFC") !== file.normalize("NFC")) throw new Error("Markdown symlinks are not allowed.");
+      file = real;
+      resolvedNote = path.relative(this.root, real).split(path.sep).join("/");
+    }
     return { note: resolvedNote, file };
   }
 
