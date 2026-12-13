@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import { checkShot } from "./fold-desktop.mjs";
+import { checkShot, foldReady } from "./fold-desktop.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { lectureNote, transcriptStamp } from "../shared/voice.mjs";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -122,6 +122,7 @@ async function openFold(page, t) {
   await rich(page).focus();
   await page.keyboard.press("Control+Shift+H");
   await expect(fold(page, t)).toBeVisible();
+  await foldReady(page);
 }
 async function stop(page, key, name) {
   await page.keyboard.press(key);

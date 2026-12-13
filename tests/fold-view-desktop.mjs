@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
-import { closeFold, fold, launch as launchWith, learning, openFold, resize, rich, settle, shooter, slider, stop, theme, watchMotion } from "./fold-desktop.mjs";
+import { closeFold, fold, foldReady, launch as launchWith, learning, openFold, resize, rich, settle, shooter, slider, stop, theme, watchMotion } from "./fold-desktop.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
 
@@ -178,6 +178,7 @@ try {
   await page.keyboard.press("Control+Shift+H");
   await expect(page.locator(".app-shell.focus-mode")).toHaveCount(0);
   await expect(view).toBeVisible();
+  await foldReady(page);
   await page.locator(".fold-scroller").evaluate(element => { element.scrollTop = element.scrollHeight / 2; });
   await page.locator(".fold-document").focus();
   await quickOpen(page, t, "chapter.md");

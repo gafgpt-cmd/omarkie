@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
-import { fold, launch, learning, openFold, rich, settle, shooter, stop, theme } from "./fold-desktop.mjs";
+import { fold, foldReady, launch, learning, openFold, rich, settle, shooter, stop, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
 // OM-123 Nueva edición: two editions of a protocol folded to what changed, keyboard only, local stops, no model.
@@ -152,6 +152,7 @@ try {
   await rich(page).focus();
   await page.keyboard.press("Control+Shift+H");
   await expect(fold(page, t)).toBeVisible({ timeout: 30_000 });
+  await foldReady(page);
   await settle(page);
   // Playwright's waits run on the page's thread (locator engine, injected poller); here each check is one evaluate, 150 ms apart.
   const until = async (predicate, arg) => {
