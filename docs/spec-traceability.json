@@ -33339,7 +33339,7 @@
         "expect(dialog).toContainText(t(\"Unexpected: {{tokens}}\", { tokens: example.wrong }))",
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -33948,7 +33948,7 @@
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog.locator(\"li[data-grade=pass]\")).toHaveCount(3)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -35892,7 +35892,7 @@
         "expect(dialog.getByRole(\"alert\")).toHaveText(t(\"Could not transcribe locally. Try again or type your explanation.\"))",
         "assert.ok(!(await readdir(home)).includes(\"voice-failed\"))",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)",
         "assert.deepEqual(errors, [])"
       ]
@@ -36843,7 +36843,7 @@
       "case": "<module entry>",
       "assertions": [
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()"
+        "expect(recallOpen).toBeFocused()"
       ]
     },
     {

@@ -108,7 +108,8 @@ try {
   await page.locator(".source-toggle[aria-pressed=\"true\"]").click();
   await page.getByRole("button", { name: "Learning mode", exact: true }).click();
   await expect(button).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tutor", exact: true })).toHaveCount(0);
+  // A note opened on its own adopts its folder, so Learning mode offers the Tutor too.
+  await expect(page.getByRole("button", { name: "Tutor", exact: true })).toBeVisible();
   await expect(rich).toHaveAttribute("contenteditable", "false");
   await expect(page.locator("html")).toHaveAttribute("data-study-selection", "ready");
   await paragraph.selectText();
