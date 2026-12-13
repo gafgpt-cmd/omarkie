@@ -5,5 +5,6 @@
   "nodeVersion": "26.13.1",
   "workspace": "/workspace",
   "artifacts": "/artifacts",
-  "toolchain": "/toolchain"
+  "toolchain": "/toolchain",
+  "aboutVersion": "0.2.3"
 }
