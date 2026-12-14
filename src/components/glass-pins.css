@@ -1,0 +1,28 @@
+/* OM-202: pinned pieces sit on their own words. */
+.glass-pin { box-sizing: border-box; overflow: visible; cursor: grab; outline: 0; }
+.glass-pin .glass-pin-row {
+  position: absolute; box-sizing: border-box; white-space: pre; overflow: hidden; color: transparent;
+  border-radius: 2px; box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--accent, #2f6fb5) 55%, transparent);
+}
+.glass-pin[data-pin="sticker"] .glass-pin-row {
+  color: var(--text, #222); background: color-mix(in srgb, var(--paper, #fff) 92%, #f3e3a0);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+.glass-pin[data-pin-moved] .glass-pin-row { color: var(--text, #222); background: color-mix(in srgb, var(--paper, #fff) 94%, #c9dcf2); }
+.glass-pin[data-pin="sticker"][data-pin-moved] .glass-pin-row { background: color-mix(in srgb, var(--paper, #fff) 92%, #f3e3a0); }
+.glass-pin[data-pin-hidden] .glass-pin-row { color: transparent; background: var(--accent, #2f6fb5); box-shadow: none; cursor: pointer; }
+.glass-pin[data-selected] .glass-pin-row { outline: 1px dashed var(--accent, #2f6fb5); outline-offset: 1px; }
+.glass-pin-actions {
+  position: absolute; left: 0; bottom: calc(100% + 4px); display: flex; gap: 2px; padding: 2px;
+  border-radius: 6px; background: var(--paper, #fff); box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
+}
+.glass-pin-actions button { min-width: 24px; min-height: 24px; display: grid; place-items: center; border: 0; background: none; border-radius: 4px; }
+.glass-pin-actions button:hover:not(:disabled), .glass-pin-actions button:focus-visible { background: color-mix(in srgb, var(--accent, #2f6fb5) 14%, transparent); }
+.glass-pin-actions button[aria-pressed="true"] { color: var(--accent, #2f6fb5); }
+.glass-pin-home { position: absolute; z-index: 2; pointer-events: none; }
+.glass-pin-hole { position: absolute; border-radius: 2px; background: rgb(0 0 0 / 0.08); outline: 1px dashed rgb(0 0 0 / 0.25); }
+.glass-pin-tether { position: absolute; z-index: 2; overflow: visible; pointer-events: none; }
+.glass-pin-tether line { stroke: var(--accent, #2f6fb5); stroke-width: 1.5; stroke-dasharray: 4 3; pointer-events: stroke; cursor: pointer; }
+[data-appearance="dark"] .glass-pin[data-pin="sticker"] .glass-pin-row,
+[data-appearance="dark"] .glass-pin[data-pin-moved] .glass-pin-row { background: #3b352a; color: #eee; }
+[data-appearance="dark"] .glass-pin-hole { background: rgb(255 255 255 / 0.08); outline-color: rgb(255 255 255 / 0.25); }

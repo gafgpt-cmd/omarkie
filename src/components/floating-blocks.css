@@ -1,0 +1,68 @@
+/* Floating blocks: a paragraph lifted off the page with its words. The ghost dims the words at home,
+   a thin thread ties them to the piece. Only the moving piece animates, by transform. */
+.floating-blocks { position: absolute; inset: 0; pointer-events: none; }
+.floating-threads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.floating-threads line { stroke: color-mix(in srgb, var(--accent, #3b82f6) 55%, transparent); stroke-width: 1.25; stroke-dasharray: 4 3; }
+.floating-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed color-mix(in srgb, var(--accent, #3b82f6) 35%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--paper, #fff) 72%, transparent);
+  pointer-events: none;
+}
+.floating-block {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, #3b82f6) 30%, rgb(148 170 200 / 40%));
+  border-radius: 7px;
+  background: var(--paper, #fff);
+  box-shadow: 0 6px 20px rgb(20 40 70 / 14%), 0 1px 2px rgb(20 40 70 / 10%);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.floating-block[data-lifting] { cursor: grabbing; box-shadow: 0 14px 34px rgb(20 40 70 / 22%); z-index: 2; }
+.floating-block[data-copy] { border-style: dashed; }
+.floating-block:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent, #3b82f6) 60%, transparent); outline-offset: 2px; }
+.floating-block > .floating-words { max-width: none; min-height: 0; margin: 0; padding: 0; pointer-events: none; }
+.floating-block > .floating-words > :first-child { margin-top: 0; }
+.floating-block > .floating-words > :last-child { margin-bottom: 0; }
+.floating-home {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border, #d8dde5);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  color: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+.floating-block:hover .floating-home,
+.floating-block:focus-within .floating-home,
+.floating-home:focus-visible { opacity: 1; }
+.floating-grip {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.floating-grip:hover,
+.floating-grip:focus-visible { background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent); color: inherit; }

@@ -116,7 +116,6 @@ try {
       await learning(page, t);
       await page.keyboard.press("ControlOrMeta+,");
       const prefs = page.getByRole("dialog", { name: t("偏好设置"), exact: true });
-      await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
       await prefs.getByLabel(t("Payload model"), { exact: true }).fill("fixture");
       await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(origin);
       await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -138,8 +137,9 @@ try {
           await resize(app, page, width);
           await expect.poll(() => view.evaluate(root => {
             const toast = root.querySelector(".fold-toast")?.getBoundingClientRect();
-            const bar = root.querySelector(".fold-bar").getBoundingClientRect();
-            return toast ? bar.top - toast.bottom : null;
+            const bar = root.querySelector(".fold-corner") ?? root.querySelector(".fold-bar");
+            const top = Math.min(bar.getBoundingClientRect().top, root.querySelector(".fold-bar").getBoundingClientRect().top);
+            return toast ? top - toast.bottom : null;
           }), "UiFoldStudy:D8 highlight toast stays at a small gap above the real bar").toBeCloseTo(8, 0);
         }
         await resize(app, page, 1440);

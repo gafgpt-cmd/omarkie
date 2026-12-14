@@ -29,6 +29,7 @@ import type { CanvasBoard, CanvasNote } from "../types";
 import { openSpot, placeStudySheet, studySource, type Rect, type StudySnapshot } from "./study-canvas";
 import "./board.css";
 import "./canvas.css";
+import { HelpButton } from "./HelpButton";
 
 type Card = Node<{ node: CanvasNode }>;
 type NoteState = { loading?: boolean; text?: string; missing?: boolean; error?: string };
@@ -1182,7 +1183,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown} onKeyDownCapture={onKeyDownCapture}>
     <section ref={shell} className={`board-shell canvas-shell${corcho ? " canvas-corcho" : ""}${simple ? " canvas-simple" : ""}`} tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
-        <div><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong>
+        <div><span className="board-title-row"><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} /></span>
           <span className="board-hint">{initial.home ? t("Kept with this note's layers in app data") : meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
           {status === "saving" && <Loader2 size={14} className="board-spin" />}
@@ -1347,7 +1348,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
     } catch (failure) { setError(errorText(failure)); }
     finally { pending.current = false; setBusy(false); }
   }
-  const title = study ? t("Memory palace") : t("Canvas board");
+  const title = study ? t("Memory palace") : t("Canvas");
   const dismiss = () => { if (!pending.current) close(); };
   return <div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) dismiss(); }} onKeyDown={event => { if (event.key === "Escape") dismiss(); }}>
     <section ref={picker} className="board-picker canvas-picker" role="dialog" aria-modal="true" aria-label={title} aria-busy={busy}>

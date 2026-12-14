@@ -103,7 +103,6 @@ try {
   await button(panel, t("Payload")).click();
   await expect(send).toBeDisabled();
   await button(panel, "Preferences").click();
-  await preferences.getByLabel(t("Enable Payload")).check();
   await preferences.getByLabel(t("Payload model")).fill("fixture");
   await preferences.getByLabel(t("Payload base URL")).fill("https://inference.example.invalid/v1");
   if (qa) await preferences.getByRole("combobox", { name: "Theme", exact: true }).selectOption("omarchy-dark");

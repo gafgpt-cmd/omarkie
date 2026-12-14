@@ -47,6 +47,11 @@ try {
   }).toPass();
   await actions.locator("[data-pull-excerpt]").click();
 
+  // OM-202: the excerpt stays pinned on its words; Explode is a lens opened by choice.
+  await expect(page.locator('.glass-pin[data-pin="excerpt"]')).toHaveCount(1);
+  await expect(page.locator(".explode-view")).toHaveCount(0);
+  await page.locator("[data-explode-open]").filter({ visible: true }).first().click();
+
   const view = page.locator(".explode-view");
   await expect(view).toHaveAttribute("data-ready", "true");
   const excerptCard = view.locator('.explode-artefact[data-explode-kind="clip"]').first();

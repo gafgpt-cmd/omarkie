@@ -52,7 +52,7 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
     <header><h2>{t("Payload")}</h2><div className="right-panel-actions">{side.toggle}
       <button type="button" className="icon-button" aria-label={t("Close Payload")} title={t("Close Payload")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
-      <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} selection={selection} configure={configure} />
+      <PayloadNotice origin={connection?.confirmedOrigin} selection={selection} configure={configure} />
       {!validSource && <p className="form-error">{t("Select non-empty text up to 24 KB to use Payload.")}</p>}
       {mode === "summary" && !summary && <button type="button" className="primary-button" aria-describedby="payload-send-notice" disabled={!connection || !validSource || busy} onClick={() => void send(false)}>{t("Send text for summary")}</button>}
       {summary && <section aria-label={t("Payload summary")}>

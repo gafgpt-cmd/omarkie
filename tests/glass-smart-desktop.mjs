@@ -280,12 +280,18 @@ try {
   await expect(page.locator("[data-arrow]")).toHaveCount(1);
   await app.close();
 
-  // Without OMARKIE_OCR the button is absent; nothing is bundled.
+  // Without OMARKIE_OCR the button still shows and says how to set the hook up; nothing is bundled.
   ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "" }));
   await resize(app, page, 1440);
   await ready(page);
   await glassMenu(page, true);
-  await expect(page.locator("[data-glass-ocr]")).toHaveCount(0);
+  const ocr = page.locator("[data-glass-ocr]");
+  await expect(ocr).toHaveAttribute("aria-disabled", "true");
+  await expect(ocr).toHaveAttribute("title", "Read ink: Set OMARKIE_OCR to read ink.");
+  const ocrBox = await ocr.boundingBox();
+  await page.mouse.click(ocrBox.x + ocrBox.width / 2, ocrBox.y + ocrBox.height / 2);
+  await expect(page.locator(".glass-notice")).toHaveText("Set OMARKIE_OCR to read ink.");
+  await expect(ocr).toHaveAttribute("aria-pressed", "false");
   assert.deepEqual(errors, []);
 } finally {
   await app.close().catch(() => {});

@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-pins-desktop.mjs",
+  "seconds": 16
+}

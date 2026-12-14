@@ -1,6 +1,6 @@
-# Boards
+# Sketch
 
-Boards are optional Excalidraw diagrams. The add-on is **off by default**; enable **Boards (Excalidraw)** in Preferences. The Excalidraw module is lazy-loaded, so a vault that never opens a board pays no renderer cost.
+Sketch (old name: Boards) is Excalidraw drawing, on by default: the **Sketch** button sits in the Glass pencil case. The Excalidraw module is lazy-loaded, so a vault that never opens a sketch pays no renderer cost.
 
 - A board is one `kind: "board"` magnet on the Media layer.
 - Its scene lives at `assets/boards/<magnet>.excalidraw.json` in the active [glass store](glass-storage.md#modes) (`.omarkie/` inside writable vaults).

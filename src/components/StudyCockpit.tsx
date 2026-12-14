@@ -184,7 +184,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
     setReview({ id });
   }
 
-  return <Dialog title={t("Study cockpit")} close={close}><div ref={sheet} className="study-cockpit">
+  return <Dialog title={t("Study cockpit")} close={close} help="cockpit"><div ref={sheet} className="study-cockpit">
     <div hidden={!!review}>
       {!snapshot && !failed && <p role="status">{t("Loading notes…")}</p>}
       {failed && <p className="cockpit-error" role="alert">{t("Could not load the study cockpit.")} <button type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("Retry study query")}</button></p>}
