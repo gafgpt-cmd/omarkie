@@ -188,8 +188,10 @@ async function machine({ dictation, tools = {}, models = [] } = {}) {
 }
 
 const voxtypeTool = `[ "$1" = transcribe ] || exit 64\nprintf 'Loading audio file: "%s"\\nAudio format: 16000 Hz, 1 channel(s), Int\\nProcessing 8000 samples (0.50s)...\\n\\nThe median nerve.\\n' "$2"`;
+// Fake shell tools cannot be spawned on Windows: cases that run one skip there.
+const shellTools = { skip: process.platform === "win32" };
 
-test("with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped", async () => {
+test("with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped", shellTools, async () => {
   const { bin, environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
   const engine = await resolveStt({ environment });
   assert.deepEqual({ source: engine.source, engine: engine.engine, argv: engine.argv },
@@ -201,7 +203,7 @@ test("with no env var, Omarchy's chosen voxtype is found, run in file mode, and 
   assert.deepEqual({ ok: result.ok, text: result.text }, { ok: true, text: "The median nerve." });
 });
 
-test("superwhisper in cloud mode is never used and says why; offline mode is used", async () => {
+test("superwhisper in cloud mode is never used and says why; offline mode is used", shellTools, async () => {
   const cloud = await machine({ dictation: "superwhisper", tools: { superwhisper: `[ "$1 $2" = "models show" ] && echo '{"processing":"cloud"}'` } });
   const refused = await resolveStt({ environment: cloud.environment });
   assert.equal(refused.argv, null);
@@ -240,7 +242,7 @@ test("a Voice without an app-data folder never reads an stt file from its scratc
   assert.deepEqual(owned.argv, ["planted", "{wav}"]);
 });
 
-test("auto-found whisper-cli gets the chosen language through {lang}", async () => {
+test("auto-found whisper-cli gets the chosen language through {lang}", shellTools, async () => {
   const hex = await machine({ dictation: "hex", tools: { hex: "exit 0", "whisper-cli": "printf '%s ' \"$@\"" }, models: ["ggml-small.bin"] });
   const { argv } = await resolveStt({ environment: hex.environment });
   const root = await area(), audio = path.join(root, "a.wav");
@@ -251,7 +253,7 @@ test("auto-found whisper-cli gets the chosen language through {lang}", async () 
   assert.match(auto.text, / -l auto /);
 });
 
-test("the voice reader and the Swap speech reader return the same command for the same machine", async () => {
+test("the voice reader and the Swap speech reader return the same command for the same machine", shellTools, async () => {
   const { environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
   const saved = { PATH: process.env.PATH, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME, OMARKIE_STT: process.env.OMARKIE_STT };
   try {
