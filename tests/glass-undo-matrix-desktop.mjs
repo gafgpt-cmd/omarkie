@@ -163,12 +163,15 @@ try {
   await tray.locator('[data-glass-tool="select"]').click();
   await step("card", async () => {
     await richOf(page).locator("p[data-cid]", { hasText: second }).click();
-    await tray.locator('[data-glass-tool="card"]').click();
+    // A click arms Card for a spot; Enter opens the dialog beside the reader's passage.
+    await tray.locator('[data-glass-tool="card"]').press("Enter");
     const dialog = page.getByRole("dialog", { name: "New card" });
     await dialog.locator('[data-card-new-kind="ai"]').click();
     await dialog.locator("[data-card-new-question]").fill("Why space reviews?");
     await dialog.locator("[data-card-new-submit]").click();
     await expect(dialog).toHaveCount(0);
+    // A new card opens with its title in edit; Escape keeps it untitled.
+    if (await page.locator("[data-card-title-edit]:focus").count()) await page.keyboard.press("Escape");
   });
   await step("delete sticker", async () => {
     await page.locator('.glass-sticker[data-sticker="star"]').click();

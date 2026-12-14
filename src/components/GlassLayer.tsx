@@ -408,6 +408,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [magnets, setMagnets] = useState<StickyNote[]>([]);
   const [images, setImages] = useState<GlassImage[]>([]);
   const [ink, setInk] = useState<GlassMagnet[]>([]);
+  // Once the pen was out on this note, the ink surface stays: a stroke still on its way to the journal must not unmount with the tool.
+  const [inkNote, setInkNote] = useState<string>();
   const [inkTool, setInkTool] = useState<InkTool | "eraser">("pen");
   const [inkSize, setInkSize] = useState(inkDefaults("pen").size);
   const [inkColor, setInkColor] = useState(inkDefaults("pen").color);
@@ -512,6 +514,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
   const [tool, setTool] = useState<"select" | "sticky" | "card" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
+  if (tool === "ink" && note && inkNote !== note) setInkNote(note);
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
@@ -3812,7 +3815,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         <span className="glass-guide" data-guide="y" hidden />
         <span className="glass-guide" data-guide="spacing" hidden />
       </div>
-      {(ink.length > 0 || tool === "ink") && <GlassInk
+      {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={ocrMode && !scrub} onOcrPick={ocrPick} locked={layers.ink.locked} />}
