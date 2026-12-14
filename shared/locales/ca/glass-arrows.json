@@ -1,6 +1,15 @@
 {
-  "Straight arrow: a direct line between its two ends": "Fletxa recta: una línia directa entre els seus dos extrems",
-  "Curved arrow: bends between its two ends": "Fletxa corba: s'arqueja entre els seus dos extrems",
+  "Straight arrow: a direct line between its two ends; drag its middle handle to add a corner": "Fletxa recta: una línia directa entre els seus dos extrems; arrossega la nansa central per afegir una cantonada",
+  "Curved arrow: bends between its two ends; drag its middle handle to reshape the curve": "Fletxa corba: s'arqueja entre els seus dos extrems; arrossega la nansa central per canviar la corba",
+  "U arrow": "Fletxa en U",
+  "U arrow: dips under the words like a slur; drag its handle up or down to set the depth": "Fletxa en U: passa sota les paraules com una lligadura; arrossega la nansa amunt o avall per fixar la profunditat",
+  "C arrow": "Fletxa en C",
+  "C arrow: runs down the margin beside rows or paragraphs; drag its handle to pick the side": "Fletxa en C: baixa pel marge al costat de files o paràgrafs; arrossega la nansa per triar el costat",
+  "Move the arrow's dip": "Mou la corba de la fletxa",
+  "Move this bend": "Mou aquest plec",
+  "Drag to bend the arrow here": "Arrossega per doblegar la fletxa aquí",
+  "Drag to set how far the arrow dips and on which side": "Arrossega per fixar quant es corba la fletxa i cap a quin costat",
+  "Drag to move this bend; double-click or Delete removes it": "Arrossega per moure aquest plec; doble clic o Supr el treu",
   "Drag from a word, corner, edge or any spot to another; the far end scrolls into view.": "Arrossega des d'una paraula, cantonada, vora o qualsevol punt fins a un altre; l'extrem llunyà es desplaça a la vista.",
   "Arrow: drag from a word, corner or edge to another": "Fletxa: arrossega des d'una paraula, cantonada o vora fins a una altra"
 }
