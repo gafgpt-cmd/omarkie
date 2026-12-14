@@ -92,3 +92,27 @@ export function localStudyUp(markdown, options = {}) {
   }
   return pieces;
 }
+
+// Agent tier: the agent replies with plain pieces quoting the note ("near"); each one lands on the one paragraph that holds
+// the quote, or is skipped. Facts stay anchored to the note's own words.
+const agentKinds = new Set(["sticky", "highlight", "cover", "link", "sticker", "card"]);
+const agentNeeds = { sticky: ["text"], card: ["question", "answer"], link: ["url"] };
+const short = (value, max) => typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+export function agentStudyPieces(markdown, raw, limit = 40) {
+  const { blocks } = parseBlocks(markdown);
+  const pieces = [], skipped = [];
+  for (const item of Array.isArray(raw) ? raw.slice(0, limit) : []) {
+    const kind = item?.kind, near = short(item?.near, 400);
+    const holders = near ? blocks.filter(block => block.raw.includes(near) || plain(block.text).includes(near)) : [];
+    if (!agentKinds.has(kind) || holders.length !== 1) { skipped.push(kind); continue; }
+    const anchor = anchorOf(holders[0]);
+    const fields = kind === "sticky" ? { kind, text: short(item.text, 2000), color: short(item.color, 20) ?? "yellow", anchor, folded: false }
+      : kind === "card" ? { kind, card: "prompt", title: "", question: short(item.question, 2000), answer: short(item.answer, 2000), anchor, x: 0, y: 0, w: 300, folded: true }
+        : kind === "sticker" ? { kind, sticker: short(item.sticker, 40) ?? "star", anchor }
+          : { kind, quote: near, anchor, ...(item.color ? { color: short(item.color, 20) } : {}), ...(kind === "link" ? { url: short(item.url, 2000), title: short(item.title, 200) } : {}) };
+    if ((agentNeeds[kind] ?? []).some(key => fields[key] === undefined)) { skipped.push(kind); continue; }
+    for (const key of Object.keys(fields)) if (fields[key] === undefined) delete fields[key];
+    pieces.push({ type: kind === "link" && /youtu\.?be|vimeo/i.test(String(item.url)) ? "video" : kind, fields });
+  }
+  return { pieces, skipped };
+}

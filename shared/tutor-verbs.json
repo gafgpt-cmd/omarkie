@@ -5,5 +5,6 @@
   "quiz": "Ask one short retrieval question about the passage. Return only the question. Do not give the answer yet.",
   "grade": "Assess the learner's answer to the quiz against the passage. Return JSON only: {\"feedback\":\"brief explanation\",\"confidence\":2}. Confidence must be 1 (incorrect), 2 (partial), or 3 (correct).",
   "exam": "List up to three testable exam points from the passage. State any limits or exceptions that affect an answer.",
-  "glossary": "Define one key term from the passage in plain language. State if the passage does not supply its meaning."
+  "glossary": "Define one key term from the passage in plain language. State if the passage does not supply its meaning.",
+  "study": "Study it up: dress the whole note (the Paragraph) for the learner, following their one sentence (the Question): it may limit the kinds of pieces or set a level. Return JSON only: {\"pieces\":[...]} with up to 30 pieces. Every piece has \"near\": a short phrase copied exactly from the note that appears in one paragraph only. Kinds: {\"kind\":\"sticky\",\"near\",\"text\",\"color\":\"yellow|rose|blue|green\"} a side note; {\"kind\":\"highlight\",\"near\",\"color\":\"amber|rose|blue|green\"} the words to mark; {\"kind\":\"cover\",\"near\"} words to hide for recall; {\"kind\":\"card\",\"near\",\"question\",\"answer\"} a review card; {\"kind\":\"sticker\",\"near\",\"sticker\":\"star|warning|question|bulb|fire\"}. Use only facts the note states. Something the note lacks becomes a sticky that asks it as a doubt. No links or videos."
 }

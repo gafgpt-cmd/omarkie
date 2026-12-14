@@ -1,8 +1,12 @@
 {
   "Not defined in this note: {{term}}. What is it?": "No definido en esta nota: {{term}}. ¿Qué es?",
   "Nothing to study in this note yet.": "Todavía no hay nada que estudiar en esta nota.",
+  "One sentence: what to make (optional)": "Una frase: qué preparar (opcional)",
   "Outline": "Esquema",
   "Study it up": "Estúdialo",
   "Study it up added {{n}} drafts. Accept or reject them in the drafts tray.": "Estúdialo añadió {{n}} borradores. Acéptalos o recházalos en la bandeja de borradores.",
-  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Estúdialo: preguntas, resaltados, ideas clave y lagunas de esta nota, como borradores (funciona sin conexión)"
+  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Estúdialo: preguntas, resaltados, ideas clave y lagunas de esta nota, como borradores (funciona sin conexión)",
+  "The agent's drafts joined the run. Review them in the drafts tray.": "Los borradores del agente se unieron a la tanda. Revísalos en la bandeja de borradores.",
+  "Turn Glass on to study this note up.": "Activa Glass para estudiar esta nota.",
+  "Tutor did not return study pieces. Try again.": "El tutor no devolvió piezas de estudio. Inténtalo de nuevo."
 }

@@ -1,8 +1,12 @@
 {
   "Not defined in this note: {{term}}. What is it?": "No definit en aquesta nota: {{term}}. Què és?",
   "Nothing to study in this note yet.": "Encara no hi ha res a estudiar en aquesta nota.",
+  "One sentence: what to make (optional)": "Una frase: què preparar (opcional)",
   "Outline": "Esquema",
   "Study it up": "Estudia-ho",
   "Study it up added {{n}} drafts. Accept or reject them in the drafts tray.": "Estudia-ho ha afegit {{n}} esborranys. Accepta'ls o rebutja'ls a la safata d'esborranys.",
-  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Estudia-ho: preguntes, ressaltats, idees clau i llacunes d'aquesta nota, com a esborranys (funciona sense connexió)"
+  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Estudia-ho: preguntes, ressaltats, idees clau i llacunes d'aquesta nota, com a esborranys (funciona sense connexió)",
+  "The agent's drafts joined the run. Review them in the drafts tray.": "Els esborranys de l'agent s'han unit a la tanda. Revisa'ls a la safata d'esborranys.",
+  "Turn Glass on to study this note up.": "Activa Glass per estudiar aquesta nota.",
+  "Tutor did not return study pieces. Try again.": "El tutor no ha retornat peces d'estudi. Torna-ho a provar."
 }

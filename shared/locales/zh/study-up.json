@@ -1,8 +1,12 @@
 {
   "Not defined in this note: {{term}}. What is it?": "本笔记未定义：{{term}}。它是什么？",
   "Nothing to study in this note yet.": "这篇笔记还没有可学习的内容。",
+  "One sentence: what to make (optional)": "一句话：要做什么（可选）",
   "Outline": "提纲",
   "Study it up": "学起来",
   "Study it up added {{n}} drafts. Accept or reject them in the drafts tray.": "学起来添加了 {{n}} 个草稿。请在草稿托盘中接受或拒绝。",
-  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "学起来：从这篇笔记生成问题、高亮、要点和空白，作为草稿（可离线使用）"
+  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "学起来：从这篇笔记生成问题、高亮、要点和空白，作为草稿（可离线使用）",
+  "The agent's drafts joined the run. Review them in the drafts tray.": "代理的草稿已加入本次运行。请在草稿托盘中审阅。",
+  "Turn Glass on to study this note up.": "打开 Glass 才能学习这篇笔记。",
+  "Tutor did not return study pieces. Try again.": "导师没有返回学习内容。请重试。"
 }

@@ -49,7 +49,8 @@ import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
 import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
-import { localStudyUp } from "../shared/study-up-local.mjs";
+import { agentStudyPieces, localStudyUp } from "../shared/study-up-local.mjs";
+import { keepsFamily, readStudySentence, studyFamily } from "../shared/study-up-sentence.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import {
@@ -2762,10 +2763,14 @@ export class GlassService {
   }
 
   // Local tier: the note's own words become drafts, one run, one Undo. No agent and no network.
+  // Study it up: one run of drafts. Local tier from the note's own words; agent tier from an agent's quoted pieces.
+  // The sentence keeps or drops piece families; "like last time" reuses the vault's saved recipe.
   async studyUp(request) {
-    if (request.tier !== undefined && request.tier !== "local") throw new Error("Only the local tier runs without an agent.");
+    const tier = request.tier ?? "local";
+    if (tier !== "local" && tier !== "agent") throw new Error("Study it up runs the local or the agent tier.");
     const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
     if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    if (request.sentence !== undefined && (typeof request.sentence !== "string" || request.sentence.length > 500)) throw new Error("Say it in one sentence (up to 500 characters).");
     const labels = {};
     for (const key of ["gap", "outline", "placeholder"]) {
       const value = request.labels?.[key];
@@ -2773,15 +2778,26 @@ export class GlassService {
       if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Study-up labels are short text.");
       labels[key] = value;
     }
+    const by = tier === "local" ? "local" : typeof request.by === "string" && /^[\p{L}\p{N} ._-]{1,40}$/u.test(request.by) ? request.by : "ai";
     const text = await this.readNoteText(request.note);
     if (text === null) throw new Error("Open a saved note to study it up.");
-    const pieces = localStudyUp(text, { note: request.note, labels });
-    const counts = {};
+    const saved = () => this.storeDir ? path.join(this.storeDir, "study-up.json") : null;
+    let recipe = readStudySentence(request.sentence ?? "");
+    const fresh = !recipe.again && !!request.sentence?.trim();
+    if (recipe.again) recipe = (saved() && (await readJson(saved()))?.recipe) || { include: null, exclude: [], level: null, again: false };
+    const found = tier === "local" ? { pieces: localStudyUp(text, { note: request.note, labels, ...(recipe.level === "kid" ? { limits: { questions: 4 } } : {}) }), skipped: [] }
+      : agentStudyPieces(text, request.pieces);
+    const pieces = found.pieces.filter(piece => keepsFamily(recipe, studyFamily(piece.type)));
+    const counts = {}, skipped = [...found.skipped];
     for (const piece of pieces) {
-      await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by: "local", run } });
+      try { await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by, run } }); }
+      catch (error) { if (tier === "local") throw error; skipped.push(piece.type); continue; }
       counts[piece.type] = (counts[piece.type] ?? 0) + 1;
     }
-    return { note: request.note, run, added: pieces.length, counts };
+    const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    // The vault remembers the last sentence's recipe, so "like last time" means the same mix.
+    if (fresh && saved()) await writeFileAtomic(saved(), `${JSON.stringify({ version: 1, sentence: request.sentence.trim(), recipe }, null, 2)}\n`);
+    return { note: request.note, run, tier, added, counts, recipe, ...(skipped.length ? { skipped: skipped.length } : {}) };
   }
 
   async boardMagnet(replay, id) {

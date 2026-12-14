@@ -98,6 +98,7 @@ const specs = {
   "board open": ["--note <note.md> --magnet <id> [--vault <dir>]", "Ask the open Omarkie window to show a board."],
   "canvas card add": ["--note <note.md> (--text <markdown> | --file <note.md#heading> | --url <url>) [--id <id>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--color <1-6|#rrggbb>] [--run <id>] [--vault <dir>]", "Add a card to the note's Canvas board; with no spot it goes under the cards already there. One Undo (or one --run) takes it back."],
   "canvas edge add": ["--note <note.md> --from <card> --to <card> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Connect two cards on the note's Canvas board with an arrow."],
+  "study up": ["--note <note.md> [--sentence <text>] [--run <id>] [--vault <dir>]", "Study it up, local tier: questions, highlights, Fold takeaways, an outline and gaps from the note's own words, as one draft run (one Undo). --sentence keeps or drops kinds (\"only cards\", \"no highlights\"); \"like last time\" reuses the vault's last recipe. Add your own pieces with the same --run."],
   "canvas group add": ["--note <note.md> --nodes <id,id,...> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Frame cards on the note's Canvas board as one labelled group."],
   glass: ["[--vault <dir>] [--on | --off]", "Read or set the Glass overlay state for a vault."],
   "glass shared": ["[--vault <dir>] [--on | --off]", "Read or set the other person's read-only glass layer for a vault."],
@@ -276,7 +277,7 @@ const bubblePending = thread => thread.length > 0 && thread.at(-1).role === "you
 export async function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && ["--version", "-v", "-V"].includes(argv[0])) { console.log(pkg.version); return; }
   let command = argv[0]?.startsWith("-") || !argv.length ? "home" : argv[0];
-  if (["doc", "element", "exam", "vault", "scrap", "scraps", "setup", "glass", "ask", "srs", "compare", "measure", "voice", "memo", "sync", "board", "fold", "canvas"].includes(command) && argv[1] && !argv[1].startsWith("-")) {
+  if (["doc", "element", "exam", "vault", "scrap", "scraps", "setup", "glass", "ask", "srs", "compare", "measure", "voice", "memo", "sync", "board", "fold", "canvas", "study"].includes(command) && argv[1] && !argv[1].startsWith("-")) {
     command += ` ${argv[1]}`;
     if (["glass bubble", "glass layers", "glass card", "glass label", "glass ink", "glass tracing", "canvas card", "canvas edge", "canvas group"].includes(command) && argv[2] && !argv[2].startsWith("-")) command += ` ${argv[2]}`;
   }
@@ -448,6 +449,18 @@ export async function main(argv = process.argv.slice(2)) {
       if (!state) throw new Error("Sync runs in Omarkie. Open this vault in the app first.");
       if (state.error) throw new Error(state.error);
       emit(state);
+      return;
+    }
+    if (command === "study up") {
+      requireArgument(Boolean(opts.note?.trim()), "--note is required.");
+      if (opts.run !== undefined) requireArgument(/^[A-Za-z0-9_-]{4,64}$/.test(opts.run), "--run is 4-64 letters, digits, _ or -.");
+      requireArgument(opts.sentence === undefined || opts.sentence.length <= 500, "--sentence is one sentence (up to 500 characters).");
+      const { requestBridge } = await import("./tutor-transport.mjs");
+      const state = await requestBridge(root, { op: "glass", action: "study-up", note: opts.note, ...(opts.sentence?.trim() ? { sentence: opts.sentence.trim() } : {}),
+        ...(opts.run ? { run: opts.run, historyGroup: opts.run } : {}) }, 60_000, "glass");
+      if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
+      if (state.error) throw new Error(state.error);
+      emit({ document: opts.note, run: state.run, added: state.added, counts: state.counts, status: "drafts; the user accepts or rejects them in Omarkie" });
       return;
     }
     if (command.startsWith("canvas ")) {

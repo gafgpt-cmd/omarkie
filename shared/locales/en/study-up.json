@@ -1,8 +1,12 @@
 {
   "Not defined in this note: {{term}}. What is it?": "Not defined in this note: {{term}}. What is it?",
   "Nothing to study in this note yet.": "Nothing to study in this note yet.",
+  "One sentence: what to make (optional)": "One sentence: what to make (optional)",
   "Outline": "Outline",
   "Study it up": "Study it up",
   "Study it up added {{n}} drafts. Accept or reject them in the drafts tray.": "Study it up added {{n}} drafts. Accept or reject them in the drafts tray.",
-  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)"
+  "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)",
+  "The agent's drafts joined the run. Review them in the drafts tray.": "The agent's drafts joined the run. Review them in the drafts tray.",
+  "Turn Glass on to study this note up.": "Turn Glass on to study this note up.",
+  "Tutor did not return study pieces. Try again.": "Tutor did not return study pieces. Try again."
 }

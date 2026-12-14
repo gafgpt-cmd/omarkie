@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bot, Check, X } from "lucide-react";
 import { glassLayerNames, glassLayerOf } from "../../shared/glass-layers.mjs";
 import { draftRuns, type DraftCredit, type DraftRow } from "../../shared/glass-draft.mjs";
@@ -40,8 +40,12 @@ export function DraftMarks({ rows, places, onAccept, onReject }: {
 }
 
 // The Layers panel row: drafts waiting, then accept or clear per layer, per run, or all at once.
-export function DraftTray({ rows, onAccept, onReject }: { rows: readonly DraftRow[]; onAccept(ids: string[]): void; onReject(ids: string[]): void }) {
-  const [open, setOpen] = useState(false);
+export function DraftTray({ rows, onAccept, onReject, openAt }: { rows: readonly DraftRow[]; onAccept(ids: string[]): void; onReject(ids: string[]): void; openAt?: number }) {
+  const [open, setOpen] = useState(false), [opened, setOpened] = useState(openAt);
+  const tray = useRef<HTMLDivElement>(null);
+  // A finished Study it up run opens the tray so the review starts where the drafts are.
+  if (openAt !== opened) { setOpened(openAt); if (openAt) setOpen(true); }
+  useEffect(() => { if (openAt) tray.current?.scrollIntoView({ block: "nearest" }); }, [openAt, rows.length]);
   if (!rows.length) return null;
   const all = rows.map(row => row.id);
   const layers = new Map<string, string[]>();
@@ -54,7 +58,7 @@ export function DraftTray({ rows, onAccept, onReject }: { rows: readonly DraftRo
     <button type="button" data-draft-reject-group={key} aria-label={t("Reject drafts in {{name}} ({{n}})", { n: ids.length, name })}
       title={t("Reject drafts in {{name}} ({{n}}). One Undo brings them back.", { n: ids.length, name })} onClick={() => onReject(ids)}><X size={12} aria-hidden="true" /></button>
   </span>;
-  return <div className="glass-draft-tray" data-layer-row="drafts" data-glass-drafts={rows.length}>
+  return <div ref={tray} className="glass-draft-tray" data-layer-row="drafts" data-glass-drafts={rows.length}>
     <div className="glass-layer-row glass-layer-overlay">
       <button type="button" className="glass-draft-open" aria-expanded={open} data-draft-tray-toggle
         title={t("Drafts the agent proposed. Accept keeps them; reject removes them.")} onClick={() => setOpen(value => !value)}>

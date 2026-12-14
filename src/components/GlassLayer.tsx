@@ -13,6 +13,7 @@ import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type 
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
+import { newStudyRun, registerStudyUp, type StudyUpRequest, type StudyUpResult } from "../glass/study-up";
 import { draftRows, type DraftRow } from "../../shared/glass-draft.mjs";
 import { DraftMarks, DraftTray } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
@@ -2397,8 +2398,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setDrafts(current => current.filter(row => !chosen.has(row.id)));
     for (const id of ids) { forget(id); void send({ action: "delete", magnet: id, historyGroup }); }
   }, [forget, send]);
-  useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} />),
-  [acceptDrafts, drafts, rejectDrafts]);
+  const [trayAt, setTrayAt] = useState<number>();
+  useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} openAt={trayAt} />),
+  [acceptDrafts, drafts, rejectDrafts, trayAt]);
 
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {
@@ -2676,15 +2678,21 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
   }, [applyMagnets]);
 
-  // Study it up, local tier: the note's own words become drafts in one run; one Undo takes the run back.
-  const studyUp = useCallback(async () => {
+  // Study it up: one run of drafts, one history group, one Undo. Local tier from the note; agent tier from the Tutor's pieces.
+  const studyUp = useCallback(async (request: StudyUpRequest = {}) => {
     const note = latest.current.note;
-    if (!note) return;
-    const value = await send({ action: "study-up", tier: "local", labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), placeholder: "[…]" } }) as { added?: number } | undefined;
-    if (!value || latest.current.note !== note) return;
+    if (!note) return undefined;
+    const run = request.run ?? newStudyRun();
+    const value = await send({ action: "study-up", tier: request.tier ?? "local", run, historyGroup: run,
+      ...(request.sentence?.trim() ? { sentence: request.sentence.trim() } : {}), ...(request.pieces ? { pieces: request.pieces } : {}), ...(request.by ? { by: request.by } : {}),
+      labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), placeholder: "[…]" } }) as StudyUpResult | undefined;
+    if (!value || latest.current.note !== note) return value;
     await reloadAfterMutation();
     setNotice(value.added ? t("Study it up added {{n}} drafts. Accept or reject them in the drafts tray.", { n: value.added }) : t("Nothing to study in this note yet."));
+    if (value.added) setTrayAt(Date.now());
+    return value;
   }, [reloadAfterMutation, send]);
+  useEffect(() => registerStudyUp(studyUp), [studyUp]);
 
   const openScrub = useCallback(async () => {
     const note = latest.current.note;
