@@ -35,7 +35,12 @@ export function localStudyUp(markdown, options = {}) {
   const pieces = [];
 
   // Questions: the offline generator, as review prompts pinned to the line they ask about.
-  for (const question of generateQuestions(markdown, { limit: limits.questions, placeholder: labels.placeholder })) {
+  // Each answer is asked once: a self-test that repeats one answer teaches nothing new.
+  const answers = new Set();
+  for (const question of generateQuestions(markdown, { limit: Math.min(50, limits.questions * 3), placeholder: labels.placeholder })) {
+    const said = question.back.toLowerCase();
+    if (answers.has(said) || answers.size >= limits.questions) continue;
+    answers.add(said);
     const block = blocks.find(item => item.line === question.anchor.line) ?? { raw: question.anchor.block, headings: question.anchor.headings, line: question.anchor.line };
     // The generator's front already lists any choices.
     pieces.push({ type: `question-${question.kind}`, fields: { kind: "card", card: "prompt", title: "", question: question.front, answer: question.back, anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });

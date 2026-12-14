@@ -197,3 +197,22 @@ test("a cloze blanks the whole per-area unit, comma decimal included", () => {
   assert.ok(cloze.fields.question.includes("≥[…] puede"), cloze.fields.question);
   assert.ok(pieces.some(piece => piece.type === "highlight" && piece.fields.quote === "60 mL/min/1,73 m²"));
 });
+
+test("self-test: one sentence per cloze, whole ranges and never-do words asked, every paragraph before a second pick, no answer twice", () => {
+  const text = [
+    "# Metformina",
+    "",
+    "Con un eGFR ≥60 mL/min puede utilizarse a dosis plena. Entre 30 y 44 mL/min se reduce al 50 %.",
+    "",
+    "Nunca iniciar metformina con filtrado bajo. Reanudar tras 48 h con función renal estable.",
+    "",
+    "Revisar a los 60 mL/min de nuevo cada año.",
+  ].join("\n");
+  const cards = localStudyUp(text, { note: "m.md" }).filter(piece => piece.type === "question-cloze").map(piece => [piece.fields.question, piece.fields.answer]);
+  assert.deepEqual(cards, [
+    ["Con un eGFR ≥[…] puede utilizarse a dosis plena.", "60 mL/min"],
+    ["[…] iniciar metformina con filtrado bajo.", "Nunca"],
+    ["Entre […] se reduce al 50 %.", "30 y 44 mL/min"],
+    ["Reanudar tras […] con función renal estable.", "48 h"],
+  ]);
+});

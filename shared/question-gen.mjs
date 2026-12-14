@@ -6,7 +6,7 @@ const stripMd = text => clean(String(text ?? "").replace(/==([^=]+)==/g, "$1").r
 const tokensOf = text => clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 const wordsOf = text => new Set(tokensOf(text));
 const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
-const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])|%(?!\w))/iu;
+const DOSE_RE = /\b\d+(?:[.,]\d+)?(?:\s*(?:-|–|to|a|y)\s*\d+(?:[.,]\d+)?)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])|%(?!\w))/iu;
 
 function splitTableCells(line) {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
@@ -82,10 +82,27 @@ export function parseBlocks(markdown) {
   return { blocks, tables };
 }
 
-function makeMcqQuestions(tables) {
+// Round-robin over lists, so the first few questions cover many columns and paragraphs, not one.
+const interleave = lists => {
   const out = [];
+  for (let at = 0; lists.some(list => at < list.length); at++) for (const list of lists) if (at < list.length) out.push(list[at]);
+  return out;
+};
+
+// Sentence ends: a stop, then a space and a capital, digit or opening mark. Decimals ("2.000") have no space.
+const sentencesOf = text => String(text).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}¿¡(*=])/u).filter(Boolean);
+// Never-do and negation words: blanking one asks for the polarity, the classic trap.
+const TRAP_RE = /(?<![\p{L}\p{N}])(?:never|nunca|avoid|evitar|contraindicad[oa]s?|contraindicated|do not|don't|not|no)(?![\p{L}\p{N}])/iu;
+
+// A value's shape: the unit after its first number ("pg/mL", "mg"), or "text" when it holds no number.
+const shapeOf = value => /\d/.test(value) ? (/\d(?:[.,]\d+)?\s*([\p{L}µ%][\p{L}µ%/]*)/u.exec(value)?.[1]?.toLowerCase() ?? "number") : "text";
+
+function makeMcqQuestions(tables) {
+  const columns = [];
   for (const table of tables) {
     for (let col = 1; col < table.headers.length; col++) {
+      const out = [];
+      columns.push(out);
       const colName = table.headers[col];
       if (!colName) continue;
       const values = table.rows.map(row => row.cells[col]).filter(Boolean);
@@ -94,7 +111,8 @@ function makeMcqQuestions(tables) {
       for (const row of table.rows) {
         const entity = row.cells[0], answer = row.cells[col];
         if (!entity || !answer) continue;
-        const distractors = uniqueValues.filter(v => v !== answer).slice(0, 3);
+        // Distractors of the same shape only: a dose never competes with a time or a lab value.
+        const distractors = uniqueValues.filter(v => v !== answer && shapeOf(v) === shapeOf(answer)).slice(0, 3);
         if (distractors.length < 2) continue;
         // Deterministic stable ordering so tests and exports never flicker.
         const choices = [answer, ...distractors].sort((a, b) => a.localeCompare(b));
@@ -112,7 +130,7 @@ function makeMcqQuestions(tables) {
       }
     }
   }
-  return out;
+  return interleave(columns.map((list, at) => list.slice(at % Math.max(1, list.length)).concat(list.slice(0, at % Math.max(1, list.length)))));
 }
 
 function maskSpan(source, index, length, placeholder) {
@@ -121,48 +139,49 @@ function maskSpan(source, index, length, placeholder) {
   return stripMd(`${source.slice(0, index)}${sentinel}${source.slice(index + length)}`).replace(sentinel, () => placeholder);
 }
 
+// One cloze per sentence, the front is that sentence only.
+// Priority 1: ==highlighted== span; 2: **bold** span (not a "Label:" lead-in); 3: clinical dose/number; 4: a negation word.
 function makeClozeQuestions(blocks, placeholder) {
-  const out = [];
+  const perBlock = [];
   for (const block of blocks) {
-    const plain = stripMd(block.text);
-    if (plain.length < 18) continue;
-    // Priority 1: ==highlighted== span; Priority 2: **bold** span; Priority 3: clinical dose/number.
-    let target = null, masked = null;
-    const hl = /==([^=]{2,80})==/.exec(block.text);
-    if (hl) {
-      const candidate = stripMd(hl[1]);
-      if (candidate) {
-        target = candidate;
-        masked = maskSpan(block.text, hl.index, hl[0].length, placeholder);
+    const out = [];
+    perBlock.push(out);
+    for (const sentence of sentencesOf(block.text)) {
+      const plain = stripMd(sentence);
+      if (plain.length < 18) continue;
+      let target = null, masked = null;
+      const hl = /==([^=]{2,80})==/.exec(sentence);
+      if (hl && stripMd(hl[1])) {
+        target = stripMd(hl[1]);
+        masked = maskSpan(sentence, hl.index, hl[0].length, placeholder);
       }
-    }
-    if (!target) {
-      const bold = /\*\*([^*]{2,60})\*\*/.exec(block.text);
-      if (bold) {
-        const candidate = stripMd(bold[1]);
-        if (candidate && !candidate.endsWith(":")) {
+      if (!target) {
+        const bold = /\*\*([^*]{2,60})\*\*/.exec(sentence);
+        const candidate = bold && stripMd(bold[1]);
+        if (candidate && !candidate.endsWith(":") && sentence[bold.index + bold[0].length] !== ":") {
           target = candidate;
-          masked = maskSpan(block.text, bold.index, bold[0].length, placeholder);
+          masked = maskSpan(sentence, bold.index, bold[0].length, placeholder);
         }
       }
-    }
-    if (!target) {
-      const dose = DOSE_RE.exec(plain);
-      if (dose) {
-        target = clean(dose[0]);
-        masked = clean(`${plain.slice(0, dose.index)}${placeholder}${plain.slice(dose.index + dose[0].length)}`);
+      for (const re of [DOSE_RE, TRAP_RE]) {
+        const found = !target && re.exec(plain);
+        // "Avoid X" is a rule; "... to avoid fatigue" is only a reason.
+        if (found && !(re === TRAP_RE && found.index > 0 && /^(?:avoid|evitar)$/i.test(found[0]))) {
+          target = clean(found[0]);
+          masked = clean(`${plain.slice(0, found.index)}${placeholder}${plain.slice(found.index + found[0].length)}`);
+        }
       }
+      if (!target || !masked) continue;
+      if (masked === plain || masked.replaceAll(placeholder, "").trim().length < 10) continue;
+      out.push({
+        kind: "cloze",
+        front: masked,
+        back: target,
+        anchor: { block: block.raw.trim(), headings: block.headings, line: block.line, quote: target.slice(0, 240) },
+      });
     }
-    if (!target || !masked) continue;
-    if (masked === plain || masked.replaceAll(placeholder, "").trim().length < 10) continue;
-    out.push({
-      kind: "cloze",
-      front: masked,
-      back: target,
-      anchor: { block: block.raw.trim(), headings: block.headings, line: block.line, quote: target.slice(0, 240) },
-    });
   }
-  return out;
+  return interleave(perBlock);
 }
 
 function makeShortQuestions(blocks) {
