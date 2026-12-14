@@ -33,13 +33,12 @@ test("pure rules: highlight, timestamp, voice, see link, bottom-up apply", () =>
   assert.equal(hunk.type, "replace");
   assert.match(highlightHunk(text, first, "not here").reason, /formatting/);
   assert.match(highlightHunk(text, first, "a\nb").reason, /spans lines/);
-  const tricky = "See [docs](https://pain.org) about pain.\n\nThe painful knee.\n\nRun `dose` now.\n\nSo pain and pain.\n";
-  const [link, word, code, twice] = markdownElements(tricky);
+  const tricky = "See [docs](https://pain.org) about pain.\n\nThe painful knee.\n\nRun `dose` now.\n";
+  const [link, word, code] = markdownElements(tricky);
   const marked = highlightHunk(tricky, link, "pain");
   assert.equal(applyFlatten(tricky, [{ ...marked, id: "l" }]).split("\n")[0], "See [docs](https://pain.org) about ==pain==.", "never inside a link target");
   assert.match(highlightHunk(tricky, word, "pain").reason, /formatting/, "never inside a longer word");
   assert.match(highlightHunk(tricky, code, "dose").reason, /formatting/, "never inside a code span");
-  assert.match(highlightHunk(tricky, twice, "pain").reason, /more than once/, "an unsure occurrence stays on Glass");
   const twice = "Give 5 mg now. Repeat 5 mg at night.\n";
   assert.match(highlightHunk(twice, markdownElements(twice)[0], "5 mg").reason, /more than once/, "a repeated phrase never highlights a guessed copy");
   assert.equal(clock(65), "01:05");
