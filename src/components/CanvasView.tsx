@@ -7,7 +7,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, ListTree, Loader2, Pin, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
-import { cardWords, pinInNote, playInNote } from "../board/note-board";
+import { boardChangedEvent, cardWords, pinInNote, playInNote } from "../board/note-board";
 import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
@@ -447,6 +447,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const result = await host.canvas!({ action: "save", ...where, file: metaRef.current.file, text: serializeCanvas(target), base: metaRef.current.hash });
       saved.current = target;
       metaRef.current = { ...metaRef.current, hash: result.hash };
+      if (initial.note && metaRef.current.file === initial.file) window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note: initial.note } }));
       if (!closed.current) { setLastSaved(target); setMeta(metaRef.current); setError(""); setStatus(historyRef.current.canvas === target ? "saved" : "ready"); }
     } catch (failure) {
       if (closed.current) return;
