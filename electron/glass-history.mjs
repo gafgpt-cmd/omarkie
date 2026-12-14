@@ -4,7 +4,7 @@ import path from "node:path";
 import { replayJournalText } from "../shared/glass-core.mjs";
 
 const writes = new Set(["add", "set", "delete", "restore", "asset-display", "clip-save", "voice-memo", "voice-lecture",
-  "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss"]);
+  "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "canvas-save"]);
 export const HISTORY_DEPTH = 100;
 const HISTORY_BYTES = 64 * 1024 * 1024;
 const entryBytes = entry => entry.events.reduce((sum, event) =>

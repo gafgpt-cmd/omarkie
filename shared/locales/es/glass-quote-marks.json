@@ -1,0 +1,12 @@
+{
+  "Cover these words again": "Volver a tapar estas palabras",
+  "Highlight: {{quote}}": "Resaltado: {{quote}}",
+  "Open link: {{name}}": "Abrir enlace: {{name}}",
+  "Play video: {{name}}": "Reproducir vídeo: {{name}}",
+  "Remove this mark (Undo brings it back)": "Quitar esta marca (Deshacer la recupera)",
+  "Remove {{kind}}": "Quitar {{kind}}",
+  "Reveal the covered words": "Destapar las palabras tapadas",
+  "cover": "tapa",
+  "highlight": "resaltado",
+  "link": "enlace"
+}

@@ -3,6 +3,7 @@ import { htmlFragment } from "../editor/htmlFragment";
 import { renderMarkdownEach } from "../editor/markdown";
 import type { GlassBlock } from "../glass/anchor-map";
 import type { ExamBlank, ExamUnit } from "../glass/exam-blanks";
+import { quoteSpan } from "../../shared/glass-quote-marks.mjs";
 import { t } from "../i18n";
 import "./glass-exam.css";
 
@@ -94,7 +95,17 @@ function rangeOf(element: HTMLElement, blank: ExamBlank) {
     if (best < 0) return undefined;
     start = best;
   }
-  const end = start + blank.answer.length;
+  return spanRange(pieces, start, start + blank.answer.length);
+}
+
+/** The exact words a highlight, cover or link names, in the mounted block; undefined when the words moved away. */
+export function quoteRange(element: HTMLElement, quote: string) {
+  const { text, pieces } = read(element);
+  const span = quoteSpan(text, quote);
+  return span ? spanRange(pieces, span.start, span.end) : undefined;
+}
+
+function spanRange(pieces: Piece[], start: number, end: number) {
   const at = (offset: number, closing: boolean) => {
     for (const piece of pieces) {
       const length = piece.node.data.length;
