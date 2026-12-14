@@ -96,7 +96,7 @@ export class GlassHistory {
           inverse = present ? { op: "set", magnetId: record.magnetId, field: record.field, value: before.value }
             : { op: "del", magnetId: record.magnetId, field: record.field };
           if (!magnet.exists) {
-            inverse = { op: "delete", magnetId: record.magnetId };
+            inverse = { op: "delete", magnetId: record.magnetId, undone: true };
             redo = [{ op: "restore", magnetId: record.magnetId }, forward];
           }
           magnet.fields.set(record.field, record.op === "del" ? { removed: true } : { value: record.value });
