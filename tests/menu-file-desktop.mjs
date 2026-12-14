@@ -557,7 +557,8 @@ await runMenuAudit(async () => {
     await command('note-board', route);
     const board = page.locator('.canvas-backdrop');
     await expect(board).toBeVisible();
-    await page.keyboard.press('Escape'); await expect(board).toBeHidden();
+    // A native menu can still hold focus as the board mounts; an Escape that lands outside it is pressed again.
+    await expect(async () => { await page.keyboard.press('Escape'); await expect(board).toBeHidden({ timeout: 1000 }); }).toPass({ timeout: 10_000 });
     pass(`note-board: ${route}`, "This note's board opens; Escape closes it");
   }
   const foldView = page.getByRole('region', { name: t('Fold view'), exact: true });
