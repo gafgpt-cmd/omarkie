@@ -136,7 +136,7 @@ export function Toolbar(props: Props) {
             onClick={props.toggleTheme}>{props.theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</button>
         </div>
         {(props.cockpit || props.payload) && <div role="group" className="quick-group" aria-label={t("Study")}>
-          {props.cockpit && <PanelButton panel={props.cockpit} label={t("Study cockpit")} icon={<NotebookTabs size={16} />} />}
+          {props.cockpit && <PanelButton panel={props.cockpit} label={t("Study cockpit")} testId="cockpit-button" icon={<NotebookTabs size={16} />} />}
           {props.payload && <PanelButton panel={props.payload} label={t("Payload")} icon={<ScrollText size={16} />} />}
         </div>}
         {props.sync && <div role="group" className="quick-group" aria-label={t("Sync")}>

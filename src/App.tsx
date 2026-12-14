@@ -86,6 +86,7 @@ const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
 const deskAnywhere = new Set(["pane-next", "pane-previous", "side-tile", "side-tile-wider", "side-tile-narrower", "scratchpad"]);
 const KeyboardModifiersDialog = lazy(() => import("./components/KeyboardModifiersDialog"));
 import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
+import { commandEvent } from "./help/help-topics";
 
 function subscribeHalfTile(listener: () => void) {
   const tile = window.matchMedia("(max-width: 820px)");
@@ -1198,6 +1199,11 @@ export default function App() {
     });
   }, [session.ready, activeId, activeEditorReady]);
   useEffect(() => host.onCommand((command) => commands.current(command)), []);
+  useEffect(() => {
+    const run = (event: Event) => { const action = (event as CustomEvent<unknown>).detail; if (typeof action === "string") commands.current({ action }); };
+    window.addEventListener(commandEvent, run);
+    return () => window.removeEventListener(commandEvent, run);
+  }, []);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       // Pane, side tile and Scratchpad keys work from inside any box too: they are how you leave it.

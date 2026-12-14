@@ -12,6 +12,7 @@ import { commandForKey } from "../commands";
 import { takeLayerRestore } from "./workspaces";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
+import { HelpButton } from "./HelpButton";
 
 interface Props {
   note?: string;
@@ -301,6 +302,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       {naming && !naming.id ? nameInput() : <button type="button" data-layer-new disabled={!editable}
         title={why || t("New layer: a named layer of your own. New notes and cards land on it while its pencil is on.")}
         onClick={() => setNaming({ value: "" })}><Plus size={13} aria-hidden="true" /><span>{t("New layer")}</span></button>}
+      <HelpButton topic="layers" />
     </div>
     <ul className="glass-layer-list" onDragOver={event => { if (dragging) event.preventDefault(); }}>{stack.filter(entry => layers[entry.id]).map(entry => {
       const { id } = entry, layer = layers[id], count = total(id);

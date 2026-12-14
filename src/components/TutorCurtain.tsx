@@ -15,6 +15,7 @@ import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import { newStudyRun, runStudyUp, studyUpReady } from "../glass/study-up";
 import "./payload.css";
+import { HelpButton } from "./HelpButton";
 
 export function ProposalDiff({ before, after }: { before: string; after: string }) {
   return <div className="tutor-diff">
@@ -110,7 +111,7 @@ export default function TutorCurtain({ target, studyTarget, draft, preferences, 
     onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); close(); } }}>
     {side.edge}
     <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small></h2>
-      <div className="right-panel-actions">{side.toggle}
+      <div className="right-panel-actions"><HelpButton topic="tutor" />{side.toggle}
         <button type="button" className="icon-button" aria-label={t("Close Tutor")} title={t("Close Tutor")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       {live && <div className="study-actions tutor-routes" role="group" aria-label={t("Tutor route")}>

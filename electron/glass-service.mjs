@@ -2746,7 +2746,16 @@ export class GlassService {
     const discardHistory = await this.history.captureFile(absolute, text, note.path);
     try { await writeFileAtomic(absolute, text); }
     catch (error) { discardHistory?.(); throw error; }
-    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
+    // The picture beside the scene: any Markdown app shows it, and Excalidraw reopens it editable (scene embedded).
+    let picture;
+    if (request.svg !== undefined) {
+      const svg = validBoardSvg(request.svg), svgFile = boardSvgPath(absolute);
+      const discardPicture = await this.history.captureFile(svgFile, svg, note.path);
+      try { await writeFileAtomic(svgFile, svg); }
+      catch (error) { discardPicture?.(); throw error; }
+      picture = boardSvgPath(asset);
+    }
+    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, ...(picture ? { picture } : {}), bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
   }
 
   // A note's Canvas board written for an agent verb. The bytes go through the note's history, so
@@ -2868,6 +2877,9 @@ export class GlassService {
       text = await readLimited(absolute, boardLimit);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
+      // Only the picture came across (another device, a copied folder): the renderer reads its embedded scene.
+      const svg = await readLimited(boardSvgPath(absolute), boardLimit).catch(missing => { if (missing.code === "ENOENT") return undefined; throw missing; });
+      if (svg !== undefined && boardSvgEditable(svg)) return { scene: blankBoard(), svg, corrupt: false, missing: false };
       return { scene: blankBoard(), corrupt: false, missing: true };
     }
     try {
@@ -3348,6 +3360,18 @@ async function checkCardDefinition(fields) {
 }
 
 const boardLimit = 16 * 1024 * 1024;
+
+const boardSvgPath = file => file.replace(/\.excalidraw\.json$/, ".excalidraw.svg");
+const boardSvgEditable = svg => svg.includes("<!-- payload-type:application/vnd.excalidraw+json -->") && svg.includes("<!-- payload-start -->");
+
+// An exported board picture: an SVG with its Excalidraw scene embedded, and nothing that runs.
+function validBoardSvg(input) {
+  if (typeof input !== "string" || !/^\s*<svg[\s>]/.test(input)) throw new Error("A board picture must be an SVG.");
+  if (Buffer.byteLength(input) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
+  if (!boardSvgEditable(input)) throw new Error("A board picture needs its Excalidraw scene embedded.");
+  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
+  return input.endsWith("\n") ? input : `${input}\n`;
+}
 
 function blankBoard() {
   return { type: "excalidraw", version: 2, source: "omarkie", elements: [], appState: { gridSize: 20, gridModeEnabled: true }, files: {} };

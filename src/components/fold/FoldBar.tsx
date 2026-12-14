@@ -1,12 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { t } from "../../i18n";
+import { HelpButton } from "../HelpButton";
 import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio. Playback, fold modes and the extras group each keep their own place.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber or fold-mode row takes the hint's row.
-export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, children }: {
+export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, close, children }: {
   index: number;
   percents: number[];
   // A stop that shows the same as the one before it: hidden, and the slider steps over it.
@@ -24,6 +26,8 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   extras?: ReactNode;
   // Fold modes that keep only some passages (marked ones, search hits), beside the stops.
   modes?: ReactNode;
+  // The visible way out of Fold: same as Esc.
+  close?(): void;
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
@@ -101,5 +105,10 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
       </div>
     </div>
     {extras}
+    <div className="fold-corner"><HelpButton topic="fold-modes" />
+      {close && <button type="button" className="fold-close" data-fold-close aria-label={t("Close fold")} aria-keyshortcuts="Escape"
+        data-tip={t("Close fold and go back to the page")} onClick={close}>
+        <X size={14} aria-hidden="true" /><span>{t("Close fold")}</span><kbd>Esc</kbd></button>}
+    </div>
   </div>;
 }

@@ -42,6 +42,7 @@ import type { LadderState } from "./fold/useLadder";
 import { artefactFrom, partKind, type ExplodeLayout, type InkLinkInput } from "./explode/explode-model";
 import { explodeToCanvas } from "./explode/explode-canvas";
 import { arrowFromMagnet } from "../glass/arrow-model";
+import { tileFromMagnet } from "../glass/tile-model";
 import type { ArrowEnd } from "../../shared/glass-marks.mjs";
 import { emptyFoldMarks, quoteOccurrence, type FoldDoubt, type FoldGrowth, type FoldMark, type FoldMarks } from "./fold/fold-marks";
 import { fallbackQuestion, isCapture, sourceDraft, suggestCards, type StoredCard } from "../flashcards";
@@ -55,6 +56,7 @@ import { squash } from "../../shared/fold-project.mjs";
 import { foldDragType, foldWikiLink, type FoldOut, type FoldPayload, type FoldSent, type FoldTarget } from "./fold/drag";
 import { cardAnchor, newCardId } from "../glass/card-model";
 import { useRightPanel } from "./right-panel";
+import { HelpButton } from "./HelpButton";
 import Scratchpad, { type ScratchKind } from "./Scratchpad";
 import { queueLayerRestore, readWorkspaces, saveWorkspace, workspaceSlots, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
@@ -592,10 +594,18 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => () => { published.current = ""; fold.marks.set(emptyFoldMarks); }, [fold.marks]);
   useEffect(() => { if (!foldOpen) published.current = ""; }, [foldOpen]);
   // Exploded note: the page's parts plus the marks riding them (study highlights, Glass magnets).
-  const explodeParts = useMemo(() => exploded === undefined || !context ? [] : context.nodes.flatMap(node => {
-    const kind = partKind(node.kind, node.source);
-    return kind ? [{ line: node.line, kind, source: node.source }] : [];
-  }), [exploded, context]);
+  const explodeParts = useMemo(() => {
+    if (exploded === undefined || !context) return [];
+    // Blocks floated on the page (Glass tiles moved off home) keep the place the reader gave them.
+    const tiles = (magnets ?? []).flatMap(magnet => magnet.deleted ? [] : tileFromMagnet(magnet) ?? []).filter(tile => !tile.copy && (tile.dx || tile.dy));
+    const blocks = tiles.length ? liveBlocks(context, document.createElement("div")) : [];
+    const floats = new Map(tiles.length ? bulkReanchor(tiles.map(tile => ({ id: tile.id, anchor: tile.anchor })), blocks, indexBlocks(blocks))
+      .flatMap(row => { const tile = tiles.find(item => item.id === row.id); return row.state === "tray" || row.line == null || !tile ? [] : [[row.line, { dx: tile.dx, dy: tile.dy }] as const]; }) : []);
+    return context.nodes.flatMap(node => {
+      const kind = partKind(node.kind, node.source), float = floats.get(node.line);
+      return kind ? [{ line: node.line, kind, source: node.source, ...(float ? { float } : {}) }] : [];
+    });
+  }, [exploded, context, magnets]);
   const explodeMarks: FoldMark[] = [];
   if (exploded !== undefined) for (const entry of study.entries) if (entry.type === "mark" && visibleSheet(entry.sheet)) explodeMarks.push(highlightMark(entry));
   const explodeFound = exploded === undefined ? [] : [...explodeMarks, ...glassList].flatMap(mark => artefactFrom(mark) ?? []);
@@ -969,6 +979,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const previewButton = <button type="button" className="study-layer-view" aria-pressed={preview} onClick={togglePreview}
     title={`${t("Live Preview: show the note formatted. Off shows the Markdown source.")} (${keyOf("source")})`}>
     {preview ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{t("即时渲染")}</button>;
+  const previewHelp = <HelpButton topic="live-render" />;
   const cleanButton = <button type="button" className="study-layer-view" aria-pressed={cleanVisible} onClick={toggleClean}
     title={t("Clean converted text: fix broken lines and leftovers from PDF or OCR conversion.")}>
     {cleanVisible ? <Eye size={13} aria-hidden="true" /> : <EyeOff size={13} aria-hidden="true" />}{t("清理转换文本…")}</button>;
@@ -1002,7 +1013,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     <span className="rail-fold-state">{stateText}</span>
   </span>;
   const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
-    {foldButton}{foldLevel}
+    {foldButton}<HelpButton topic="fold" />{foldLevel}
     {foldStatus}
     {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}</small>}
     {fold.open && <div className="rail-fold-extras" data-fold-extras role="group" aria-label={t("Fold tools")} />}
@@ -1146,7 +1157,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const practiceButtons = <>
     <button type="button" className="primary-button" data-study-open title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
       onClick={() => window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail: { start: "auto" } }))}>{t("Study")}</button>
-    <button type="button" onClick={() => openCard()}>{t("学习卡片")}</button>
+    <button type="button" data-open-cards onClick={() => openCard()}>{t("学习卡片")}</button>
     <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
     {note && ready && window.desktop?.glass && <button type="button" className="study-reading" onClick={() => setDailyReading(editor()?.readingContext())}
       aria-label={t("Incremental reading")} title={t("Incremental reading")} aria-haspopup="dialog"><BookOpen size={14} /><span>{t("Incremental reading")}</span></button>}
@@ -1170,7 +1181,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <header><button type="button" aria-label={t("文件", { context: "sidebar" })} title={t("文件", { context: "sidebar" })} onClick={openFiles}><FolderOpen size={16} /></button></header>
       {presetBar}
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
-        <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
+        <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3><HelpButton topic="learning" />
         <div className="rail-read-controls">{glassButton}{explodeButton}{saved && peekButton}</div>
         <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} openBoard={note && saved ? openBoard : undefined} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <div className="rail-learning-group" data-layer-row="learning">
@@ -1184,23 +1195,23 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
               onClick={() => void showSheets(!sheetsShown)}>{sheetsShown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
           </div>
           {learningOpen && <>
-            <h4 className="study-sheet-heading">{t("Study sheets")}</h4>
+            <div className="study-sheet-head"><h4 className="study-sheet-heading">{t("Study sheets")}</h4><HelpButton topic="sheets" /></div>
             <ul className="study-sheet-list">{sheetButtons}</ul>
           </>}
           {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
         </div> : <p>{t("请先打开文件夹并保存文档。")}</p>}
         {foldRow}
         {foldNote}
-        <div className="rail-layer-row rail-source-row" data-layer-row="original">{baseLayer}{previewButton}{cleanButton}</div>
+        <div className="rail-layer-row rail-source-row" data-layer-row="original">{baseLayer}{previewButton}{previewHelp}{cleanButton}</div>
       </section>
       {saved && <>
         <section className="rail-group" data-rail-group="practice" aria-label={t("Practice")}>
-          <h3 className="rail-word" data-rail-word="practice">{t("Practice")}</h3>
+          <h3 className="rail-word" data-rail-word="practice">{t("Practice")}</h3><HelpButton topic="incremental" />
           {practiceTools}
           {understanding}
         </section>
         <section className="rail-group" data-rail-group="review" aria-label={t("Review", { context: "rail" })}>
-          <h3 className="rail-word" data-rail-word="review">{t("Review", { context: "rail" })}</h3>
+          <h3 className="rail-word" data-rail-word="review">{t("Review", { context: "rail" })}</h3><HelpButton topic="test-me" />
           {reviewTools}
         </section>
       </>}
@@ -1209,7 +1220,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       {presetBar}
-      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
+      <div className="study-chip-row">{baseLayer}{previewButton}{previewHelp}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
       {foldNote}
       <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
