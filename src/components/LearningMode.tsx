@@ -576,6 +576,20 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       await write(entry, { ...entry, deleted: true });
     }
   }
+  // A flatten undone from the Glass history (not the dialog) brings its study highlights back too.
+  const restoreRef = useRef(restoreHighlights);
+  restoreRef.current = restoreHighlights;
+  useEffect(() => {
+    if (!note) return;
+    return window.desktop?.onGlassChanged?.((event: { note?: string } | undefined) => {
+      if (!flattened.current.size || (event?.note && event.note !== note)) return;
+      void window.desktop?.glass?.<{ ok?: boolean; value?: { merges?: { kind?: string | null; undone?: boolean; highlights?: string[] }[] } } | null>({ note, action: "merge-history" })
+        .then(reply => {
+          const ids = (reply?.ok ? reply.value?.merges ?? [] : []).filter(merge => merge.kind === "flatten" && merge.undone).flatMap(merge => merge.highlights ?? []);
+          if (ids.some(id => flattened.current.has(id))) return restoreRef.current(ids);
+        }).catch(() => {});
+    });
+  }, [note]);
   function paragraphTarget(line: number): ReadingTarget | undefined {
     const current = editor()?.readingContext();
     const block = current && current.nodes.some(node => node.line === line && node.kind === "paragraph_open")

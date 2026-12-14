@@ -33,6 +33,13 @@ test("pure rules: highlight, timestamp, voice, see link, bottom-up apply", () =>
   assert.equal(hunk.type, "replace");
   assert.match(highlightHunk(text, first, "not here").reason, /formatting/);
   assert.match(highlightHunk(text, first, "a\nb").reason, /spans lines/);
+  const tricky = "See [docs](https://pain.org) about pain.\n\nThe painful knee.\n\nRun `dose` now.\n\nSo pain and pain.\n";
+  const [link, word, code, twice] = markdownElements(tricky);
+  const marked = highlightHunk(tricky, link, "pain");
+  assert.equal(applyFlatten(tricky, [{ ...marked, id: "l" }]).split("\n")[0], "See [docs](https://pain.org) about ==pain==.", "never inside a link target");
+  assert.match(highlightHunk(tricky, word, "pain").reason, /formatting/, "never inside a longer word");
+  assert.match(highlightHunk(tricky, code, "dose").reason, /formatting/, "never inside a code span");
+  assert.match(highlightHunk(tricky, twice, "pain").reason, /more than once/, "an unsure occurrence stays on Glass");
   assert.equal(clock(65), "01:05");
   assert.equal(clock(3725), "1:02:05");
   assert.deepEqual(timestampLines({ t: 65, label: "Key point", src: "https://example.org/talk.mp3" }), ["[\\[01:05\\]](<https://example.org/talk.mp3#t=65>) Key point"]);
@@ -91,4 +98,14 @@ test("one diff, accept two of four, undo restores bytes and marks; stale note re
   assert.equal(inked.flattened, true);
   assert.equal((await readdir(path.join(folder, "assets"))).filter(name => name.endsWith(".svg")).length, 1, "ink lands as one SVG");
   assert.match(await readFile(path.join(folder, "Note.md"), "utf8"), /> \[!TIP\]\n> Shorten this\./);
+});
+
+test("an agent draft and a highlight on another line stay on Glass", async () => {
+  const { folder, service, add } = await vault();
+  await add("m-draft", { kind: "sticky", text: "Unaccepted.", color: "yellow", w: 232, h: 168, folded: false, x: 0, y: 0, proposed: true, by: "ai", anchor: anchor("Last paragraph.") });
+  const highlights = [{ id: "mark-2", quote: "salt water", line: 5 }];
+  const { flatten } = await service.request({ action: "flatten-preview", note: "Note.md", highlights });
+  assert.deepEqual(flatten.hunks, []);
+  assert.deepEqual(flatten.stays.map(item => [item.id, item.reason]).sort(), [["hl-mark-2", "Its words are not in the note any more."], ["m-draft", "Accept this draft before it merges into the note."]]);
+  assert.equal(await readFile(path.join(folder, "Note.md"), "utf8"), text);
 });

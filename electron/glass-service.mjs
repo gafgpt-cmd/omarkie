@@ -1894,6 +1894,7 @@ export class GlassService {
       const { fields, kind, id } = view;
       const label = flattenKinds.includes(kind) ? flattenLabel(kind, fields, mergeKindLabel) : kind;
       try {
+        if (isDraft(view)) throw new Error("Accept this draft before it merges into the note.");
         let lines, element, asset;
         if (kind === "sticky" || kind === "card") ({ lines } = mergeLines(kind, fields, { settings }));
         else if (kind === "image" || kind === "ink") ({ lines, asset } = await this.mergeImageMapping({ kind, fields, magnet: view, journal, settings, taken }));
@@ -1935,8 +1936,8 @@ export class GlassService {
     for (const mark of marks) {
       if (!mark || typeof mark.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(mark.id) || typeof mark.quote !== "string" || mark.quote.length > 2000) continue;
       const id = `hl-${mark.id}`, label = "Highlight → ==text==";
-      const element = elements.find(item => item.line === mark.line && text.slice(item.from, item.to).includes(mark.quote.trim()))
-        ?? elements.find(item => text.slice(item.from, item.to).includes(mark.quote.trim()));
+      // Only the mark's own line: the same words in another paragraph are not this highlight.
+      const element = elements.find(item => item.line === mark.line && text.slice(item.from, item.to).includes(mark.quote.trim()));
       const hunk = element ? highlightHunk(text, element, mark.quote) : { reason: "Its words are not in the note any more." };
       if (hunk.reason) stays.push({ id, kind: "highlight", label, reason: hunk.reason, highlight: mark.id });
       else hunks.push({ ...hunk, id, kind: "highlight", label, line: element.line, lines: [hunk.text], highlight: mark.id });
