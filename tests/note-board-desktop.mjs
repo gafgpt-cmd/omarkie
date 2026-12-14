@@ -54,6 +54,10 @@ try {
   for (const control of [eye, count, row.locator(".glass-layer-opacity"), row.locator("[data-board-spread]")])
     assert.ok((await control.getAttribute("title"))?.trim(), "every Note board control has a hover tooltip");
   assert.match(await eye.getAttribute("title"), /No cards yet/);
+  // The count is readable: nothing (the Spread button) is drawn over it.
+  const [countBox, spreadBox] = [await count.boundingBox(), await row.locator("[data-board-spread]").boundingBox()];
+  assert.ok(countBox && spreadBox && (countBox.x + countBox.width <= spreadBox.x || spreadBox.x + spreadBox.width <= countBox.x),
+    `count and Spread do not overlap: ${JSON.stringify({ countBox, spreadBox })}`);
 
   // Pointer: eye on shows the ghost card at the reading line; nothing is written.
   await expect(ghost).toHaveCount(0);
