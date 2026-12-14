@@ -8,7 +8,7 @@ import { resolveStt, runStt, sttArgv, sttConfigured } from "../electron/stt.mjs"
 import { speechCommand, transcribe as transcribeHook } from "../electron/image-hooks.mjs";
 import { Voice } from "../electron/voice.mjs";
 import { GlassService, voiceFields } from "../electron/glass-service.mjs";
-import { appendStream, dropStream, streamFile, streamLimit } from "../electron/lecture-stream.mjs";
+import { appendStream, clearStreams, dropStream, streamFile, streamLimit } from "../electron/lecture-stream.mjs";
 import { voiceFromMagnet } from "../src/glass/voice-model.ts";
 
 const scratch = [];
@@ -412,6 +412,10 @@ test("a camera or screen lecture streams to app data a chunk at a time, then mov
   await appendStream(app, { id, mime: "audio/mp4", base64: "AAAA" });
   await dropStream(app, id);
   await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+  await appendStream(app, { id, mime: "audio/mp4", base64: "AAAA" });
+  await clearStreams(app);
+  await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+  await clearStreams(app);
 });
 
 test("a lecture that runs past the four-hour cap keeps its transcript, marks and audio up to the cap", async () => {

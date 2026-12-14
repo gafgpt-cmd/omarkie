@@ -1,5 +1,5 @@
 // OM-164: a lecture recording reaches disk a second at a time, so an hour of camera or screen costs no memory.
-import { mkdir, open, stat, unlink } from "node:fs/promises";
+import { mkdir, open, rm, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { lectureDefaults, lectureExtensions } from "../shared/voice.mjs";
 
@@ -21,6 +21,8 @@ export async function appendStream(appData, { id, mime, base64 }) {
     return { bytes: size + bytes.length };
   } finally { await handle.close(); }
 }
+
+export const clearStreams = appData => rm(path.join(appData, "lecture-streams"), { recursive: true, force: true });
 
 export async function dropStream(appData, id) {
   const file = streamFile(appData, id);

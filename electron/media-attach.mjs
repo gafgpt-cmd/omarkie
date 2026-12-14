@@ -132,7 +132,7 @@ export async function youtubeTranscript(id, { transcribe, language, signal, envi
     if (signal?.aborted || captions.aborted) return { ok: false, code: "cancelled", cues: [] };
     if (captions.missing) return { ok: false, code: "no-yt-dlp", cues: [], message: "Getting a YouTube transcript needs yt-dlp." };
     const files = (await readdir(folder)).filter(name => name.endsWith(".vtt"));
-    const order = name => { const code = name.split(".").at(-2) ?? ""; const at = wanted.split(",").findIndex(item => item === code || item.endsWith(".*") && code.startsWith(item.slice(0, -1))); return at < 0 ? 99 : at; };
+    const order = name => { const code = name.split(".").at(-2) ?? ""; const at = wanted.split(",").findIndex(item => item === code || item.endsWith(".*") && (code === item.slice(0, -2) || code.startsWith(`${item.slice(0, -2)}-`))); return at < 0 ? 99 : at; };
     for (const name of files.sort((a, b) => order(a) - order(b))) {
       const cues = parseCaptions(await small(path.join(folder, name)), limits.cues);
       if (cues.length) return { ok: true, cues, from: "captions" };

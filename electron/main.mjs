@@ -1295,6 +1295,7 @@ app
   .then(async () => {
     startupMark("main-process-ready");
     if (process.platform !== "darwin" && !app.hasSingleInstanceLock()) return;
+    if (app.hasSingleInstanceLock()) void import("./lecture-stream.mjs").then(module => module.clearStreams(app.getPath("userData"))).catch(() => {});
     store = new DocumentStore(app.getPath("userData"));
     workspace = new Workspace(app.getPath("userData"));
     // Independent reads run together: the window waits only for the slowest one.

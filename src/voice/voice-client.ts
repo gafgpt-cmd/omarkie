@@ -269,7 +269,7 @@ export class LectureRecorder {
     this.release();
   }
 
-  private drop() { void this.written.then(() => window.desktop?.voice?.({ action: "stream-drop", id: this.id })).catch(() => {}); }
+  drop() { void this.written.then(() => window.desktop?.voice?.({ action: "stream-drop", id: this.id })).catch(() => {}); }
 
   private release() {
     for (const track of this.tracks) track.stop();

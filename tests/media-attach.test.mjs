@@ -127,6 +127,8 @@ case "$STUB_MODE" in
 fail) echo "ERROR: private video" >&2; exit 1;;
 captions) printf 'WEBVTT\\n\\n00:00:04.000 --> 00:00:05.000\\nHello there\\n' > "$dir/captions.en.vtt"
   printf 'WEBVTT\\n\\n00:00:01.000 --> 00:00:02.500\\nHola a todos\\n' > "$dir/captions.es.vtt"; exit 0;;
+regional) printf 'WEBVTT\\n\\n00:00:04.000 --> 00:00:05.000\\nHello there\\n' > "$dir/captions.en.vtt"
+  printf 'WEBVTT\\n\\n00:00:02.000 --> 00:00:03.000\\nBuenas tardes\\n' > "$dir/captions.es-419.vtt"; exit 0;;
 audio) [ -n "$skip" ] && exit 0; [ -n "$STUB_WAV" ] && cp "$STUB_WAV" "$dir/audio.wav"; exit 0;;
 esac
 `;
@@ -142,6 +144,7 @@ test("youtube transcript: captions in the note's language first; no yt-dlp, a fa
   assert.equal(captions.ok, true);
   assert.equal(captions.from, "captions");
   assert.deepEqual(captions.cues.map(cue => [cue.start, cue.text]), [[1, "Hola a todos"]]);
+  assert.deepEqual((await run("regional")).cues.map(cue => cue.text), ["Buenas tardes"]);
   const first = (await readFile(log, "utf8")).split("\n")[0];
   assert.match(first, /^--ignore-config --no-playlist --skip-download /u);
   assert.match(first, /--sub-langs es,es\.\*,es-orig,en,en\.\*,en-orig /u);

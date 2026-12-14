@@ -1869,15 +1869,16 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     try { audio = await capture.recorder.stop(); } catch (failure) { if (runRef.current?.id === current.id) setNotice((failure as Error).message); }
     await capture.chain;
     const done = runRef.current;
-    if (done?.id !== current.id) return;
+    if (done?.id !== current.id) { capture.recorder.drop(); return; }
     if (lecture.current === capture) lecture.current = undefined;
-    if (!done.segments.length) { setVoiceRun(undefined); leaveVoiceTool(); setNotice(t("Nothing was transcribed.")); return; }
+    if (!done.segments.length) { capture.recorder.drop(); setVoiceRun(undefined); leaveVoiceTool(); setNotice(t("Nothing was transcribed.")); return; }
     setVoiceRun({ ...done, phase: "saving" });
     // Times move onto the archive's clock, so every stamp and section seeks to its own words.
     const offset = audio ? audio.offsetMs : 0, onArchive = (ms: number) => Math.max(0, ms - offset);
     const value = await send({ action: "voice-lecture",
       transcript: done.segments.map(segment => ({ ...segment, startMs: onArchive(segment.startMs), endMs: onArchive(segment.endMs) })),
       marks: done.marks.map(mark => ({ atMs: onArchive(mark.atMs) })), audio: audio && { stream: audio.stream, mime: audio.mime }, language: voice.language });
+    capture.recorder.drop();
     if (runRef.current?.id !== current.id) return;
     setVoiceRun(undefined); leaveVoiceTool();
     setNotice(value?.note ? t("Saved {{note}}", { note: String(value.note) }) : t("The lecture was not saved."));
