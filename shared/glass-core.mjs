@@ -261,7 +261,7 @@ export function replayJournalText(text) {
     // clears a tombstone: only an explicit restore does.
     if (record.op === "delete") {
       const magnet = magnetOf(magnets, record.magnetId);
-      if (isNewer(hlc, device, magnet.deleted)) magnet.deleted = { hlc, device, active: true };
+      if (isNewer(hlc, device, magnet.deleted)) magnet.deleted = { hlc, device, active: true, ...(record.undone === true ? { undone: true } : {}) };
       continue;
     }
     if (record.op === "restore") {
