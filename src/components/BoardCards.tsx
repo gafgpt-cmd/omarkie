@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { glassLayerIds, glassLayerNames, type GlassLayerId } from "../../shared/glass-layers.mjs";
-import { boardChangedEvent, boardSolo, linkedCards, useBoardLayer, type LinkedCard } from "../board/note-board";
+import { boardChangedEvent, boardSolo, linkedCards, playInNote, useBoardLayer, type LinkedCard } from "../board/note-board";
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { glassScope, useGlassLayerSnapshot } from "../glass/layers";
 import { t } from "../i18n";
@@ -82,6 +82,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
   if (!shown || !scroller) return null;
   const jump = (card: LinkedCard) => {
     editor()?.jump(card.link.line);
+    if (card.link.timeline && card.link.time !== undefined) playInNote({ note, timeline: card.link.timeline, time: card.link.time });
     if (card.link.id) window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note, id: card.link.id } }));
   };
   const layerName = (id: string) => id === "text" ? t("Note text") : t(glassLayerNames[id as GlassLayerId] ?? id);

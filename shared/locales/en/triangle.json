@@ -1,0 +1,17 @@
+{
+  "Click a pin first, then send it to this note's board": "Click a pin first, then send it to this note's board",
+  "Click an ink stroke to put it on this note's board": "Click an ink stroke to put it on this note's board",
+  "Click an ink stroke to send it to the board.": "Click an ink stroke to send it to the board.",
+  "Ink beside: {{text}}": "Ink beside: {{text}}",
+  "Ink sending off.": "Ink sending off.",
+  "Play in the note from {{time}}": "Play in the note from {{time}}",
+  "Put the {{time}} pin on this note's board; its card plays from that second here": "Put the {{time}} pin on this note's board; its card plays from that second here",
+  "Put this block on this note's board as a card that links back here": "Put this block on this note's board as a card that links back here",
+  "Put this comment on this note's board as a card that links back here": "Put this comment on this note's board as a card that links back here",
+  "Send ink to board": "Send ink to board",
+  "Send pin to board": "Send pin to board",
+  "Take the card back off the board": "Take the card back off the board",
+  "Tile": "Tile",
+  "Timestamp": "Timestamp",
+  "Took the card off the board.": "Took the card off the board."
+}

@@ -1,0 +1,17 @@
+{
+  "Click a pin first, then send it to this note's board": "Fes clic primer en una marca i després envia-la al tauler d'aquesta nota",
+  "Click an ink stroke to put it on this note's board": "Fes clic en un traç de tinta per posar-lo al tauler d'aquesta nota",
+  "Click an ink stroke to send it to the board.": "Fes clic en un traç de tinta per enviar-lo al tauler.",
+  "Ink beside: {{text}}": "Tinta al costat de: {{text}}",
+  "Ink sending off.": "Enviament de tinta desactivat.",
+  "Play in the note from {{time}}": "Reprodueix a la nota des de {{time}}",
+  "Put the {{time}} pin on this note's board; its card plays from that second here": "Posa la marca de {{time}} al tauler d'aquesta nota; la seva targeta reprodueix des d'aquell segon aquí",
+  "Put this block on this note's board as a card that links back here": "Posa aquest bloc al tauler d'aquesta nota com a targeta que enllaça de tornada aquí",
+  "Put this comment on this note's board as a card that links back here": "Posa aquest comentari al tauler d'aquesta nota com a targeta que enllaça de tornada aquí",
+  "Send ink to board": "Envia la tinta al tauler",
+  "Send pin to board": "Envia la marca al tauler",
+  "Take the card back off the board": "Treu la targeta del tauler",
+  "Tile": "Tessel·la",
+  "Timestamp": "Marca de temps",
+  "Took the card off the board.": "Targeta treta del tauler."
+}

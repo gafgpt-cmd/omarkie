@@ -20,7 +20,14 @@ export function cardLink(node) {
     layer: boardLayerIds.includes(link.layer) ? link.layer : "notes",
     kind: typeof link.kind === "string" ? link.kind : "text",
     ...(typeof link.id === "string" && link.id ? { id: link.id } : {}),
+    ...media(link),
   };
+}
+
+// A timestamp card keeps the second and the Timeline it plays from, so its chip plays in the note.
+function media(link) {
+  return Number.isFinite(link.time) && link.time >= 0 && typeof link.timeline === "string" && link.timeline
+    ? { time: link.time, timeline: link.timeline } : {};
 }
 
 // The layer a card belongs to on the board; null for cards made on the board itself.
@@ -38,13 +45,13 @@ export function selectionCard({ file, quote, line, headings = [] }, label = "Sna
 }
 
 // A Glass or study element: its words (or its name), what it is, and a link back to the note.
-export function elementCard({ file, id, kind, text, line, layer }, label) {
+export function elementCard({ file, id, kind, text, line, layer, time, timeline }, label) {
   const words = String(text ?? "").trim().slice(0, 4000) || label;
   const body = `${words}\n\n${label} · [[${file.replace(noteFile, "")}|${noteName(file).replace(/[|\]]/g, " ")}]]`;
   const rows = Math.ceil(words.length / 34) + words.split("\n").length + 2;
   return {
     id: "", type: "text", text: body, x: 0, y: 0, width: 280, height: Math.min(480, Math.max(canvasLimits.grid * 6, snapToGrid(rows * 22 + 40))),
-    [linkKey]: { file, layer: boardLayerIds.includes(layer) ? layer : glassLayerOf(kind) ?? "notes", kind, line: goodLine(line), ...(id ? { id } : {}) },
+    [linkKey]: { file, layer: boardLayerIds.includes(layer) ? layer : glassLayerOf(kind) ?? "notes", kind, line: goodLine(line), ...(id ? { id } : {}), ...media({ time, timeline }) },
   };
 }
 

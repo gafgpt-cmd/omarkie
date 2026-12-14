@@ -18,6 +18,17 @@ test("selection and element cards link back to the note and carry their layer", 
   assert.equal(elementCard({ file: "a.md", id: "i", kind: "image", text: " ", line: 0 }, "Image").text.split("\n")[0], "Image", "an element without words shows its name");
 });
 
+test("every Glass kind sends to its layer; a timestamp card keeps the second it plays from", () => {
+  const layer = (kind, extra = {}) => cardLayer(elementCard({ file: "a.md", id: kind, kind, text: "x", line: 2, ...extra }, kind));
+  assert.deepEqual(["ink", "comment", "voice", "timestamp"].map(kind => layer(kind)), ["ink", "comments", "media", "media"]);
+  assert.equal(layer("tile", { layer: "text" }), "text");
+  const pin = { ...elementCard({ file: "a.md", id: "p1", kind: "timestamp", text: "▶ 1:05", line: 4, time: 65.5, timeline: "tl1" }, "Timestamp"), id: "n1" };
+  const round = parseCanvas(serializeCanvas({ nodes: [pin], edges: [] })).canvas.nodes[0];
+  assert.deepEqual(cardLink(round), { file: "a.md", line: 4, layer: "media", kind: "timestamp", id: "p1", time: 65.5, timeline: "tl1" });
+  assert.equal(cardLink({ [linkKey]: { file: "a.md", time: -1, timeline: "tl1" } }).time, undefined, "a bad second is dropped");
+  assert.equal(cardLink({ [linkKey]: { file: "a.md", time: 3 } }).time, undefined, "a second without its Timeline is dropped");
+});
+
 test("links survive a JSON Canvas round trip; board-made and foreign cards have no layer", () => {
   const sticky = { ...elementCard({ file: "a.md", id: "m1", kind: "sticker", text: "★", line: 3 }, "Sticker"), id: "n1" };
   const canvas = parseCanvas(serializeCanvas({ nodes: [sticky, { id: "n2", type: "text", text: "mine", x: 0, y: 0, width: 100, height: 100 }], edges: [] })).canvas;

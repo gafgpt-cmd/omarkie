@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { expect } from "playwright/test";
+import { launch, learning } from "./fold-desktop.mjs";
+import { cardLink } from "../shared/board-links.mjs";
+import { parseCanvas } from "../shared/json-canvas.mjs";
+
+// Phase E, the triangle: note, Glass and board reach each other. Real pointer and keyboard, one control at a time.
+function wav(seconds = 0.4, rate = 8_000) {
+  const data = Buffer.alloc(seconds * rate, 128), header = Buffer.alloc(44);
+  header.write("RIFF", 0); header.writeUInt32LE(36 + data.length, 4); header.write("WAVE", 8);
+  header.write("fmt ", 12); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24); header.writeUInt32LE(rate, 28); header.writeUInt16LE(1, 32); header.writeUInt16LE(8, 34);
+  header.write("data", 36); header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]).toString("base64");
+}
+
+const note = [
+  "# Lecture",
+  "",
+  `<audio controls src="data:audio/wav;base64,${wav()}"></audio>`,
+  "",
+  "[00:00.000] Opening idea about retrieval.",
+  "",
+  "[00:00.200] Second idea about spacing.",
+  "",
+  ...Array.from({ length: 8 }, (_, index) => [`Filler paragraph ${index + 1} keeps the Timeline clear of the marks below.`, ""]).flat(),
+  "Interleaving mixes problem types within one session.",
+  "",
+  "Sleep consolidates what the day rehearsed.",
+  "",
+].join("\n");
+const lines = note.split("\n"), lineOf = start => lines.findIndex(line => line.startsWith(start)) + 1;
+const INTERLEAVING = lineOf("Interleaving"), SLEEP = lineOf("Sleep");
+const anchor = line => ({ version: 2, landmarks: [{ kind: "block", block: lines[line - 1], headings: ["Lecture"], line }] });
+
+const { app, page, errors, t, folder } = await launch("en", { "lecture.md": note });
+const requests = [];
+page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
+const board = async () => {
+  const file = (await readdir(folder)).find(name => name.endsWith(".canvas"));
+  return file ? parseCanvas(await readFile(path.join(folder, file), "utf8")).canvas : { nodes: [], edges: [] };
+};
+const sent = async kind => (await board()).nodes.filter(node => cardLink(node)?.kind === kind);
+const undo = page.locator("[data-glass-board-undo]");
+
+try {
+  await learning(page, t);
+  await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
+  await page.reload();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+  const failures = await page.evaluate(async ({ interleaving, sleep }) => {
+    const adds = [
+      { magnet: "m-ink", fields: { kind: "ink", layer: "ink", tool: "pen", color: "#24292f", size: 4,
+        parts: [{ box: { kind: "block" }, anchor: interleaving, points: [[0.1, 0.2, 0.5], [0.3, 0.6, 0.6], [0.5, 0.3, 0.6]] }] } },
+      { magnet: "m-comment", fields: { kind: "comment", text: "Why does mixing help?", element: "fixture", elementKind: "paragraph",
+        line: interleaving.landmarks[0].line, headings: ["Lecture"], thread: [], anchor: interleaving } },
+      { magnet: "m-voice", fields: { kind: "voice", text: "Sleep note from the ward", audio: "memo.webm", mime: "audio/webm",
+        duration: 1000, lang: "en", segments: [], anchor: sleep, x: 0, y: 0, w: 320, h: 64 } },
+    ];
+    const failed = [];
+    for (const add of adds) {
+      const reply = await window.desktop.glass({ action: "add", note: "lecture.md", ...add });
+      if (!reply?.ok) failed.push(`${add.magnet}: ${reply?.error}`);
+    }
+    return failed;
+  }, { interleaving: anchor(INTERLEAVING), sleep: anchor(SLEEP) });
+  assert.deepEqual(failures, []);
+  await page.reload();
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+
+  // OM-166 timestamp pin: Send, Undo by keyboard, Send again; the card keeps the second it plays from.
+  await page.locator('[data-glass-tool="timeline"]').click();
+  await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(2);
+  await expect(page.locator("[data-glass-send-pin]")).toBeDisabled();
+  await expect(page.locator("[data-glass-send-pin]")).toHaveAttribute("title", t("Click a pin first, then send it to this note's board"));
+  await page.locator('[data-glass-cue="1"]').click();
+  await page.locator("[data-glass-pin-here]").click();
+  await expect(page.locator("[data-glass-timestamp]")).toHaveCount(1, { timeout: 20_000 });
+  const sendPin = page.locator("[data-glass-send-pin]");
+  await expect(sendPin).toBeEnabled();
+  assert.match(await sendPin.getAttribute("title"), /pin on this note's board/);
+  await sendPin.click();
+  await expect(undo).toBeVisible();
+  await expect.poll(async () => (await sent("timestamp")).length).toBe(1);
+  const pinCard = cardLink((await sent("timestamp"))[0]);
+  assert.ok(pinCard.time > 0.1 && pinCard.timeline, "the card keeps the pin's second and Timeline");
+  const notesBefore = (await board()).nodes.length;
+  assert.equal(notesBefore, 2, "the first send brings the note card too");
+  await expect(undo).toHaveAttribute("title", t("Take the card back off the board"));
+  await undo.focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await board()).nodes.length).toBe(0);
+  await sendPin.click();
+  await expect.poll(async () => (await sent("timestamp")).length).toBe(1);
+
+  // Voice memo: selected by pointer, sent from the selection bar.
+  await page.locator('[data-voice-memo="m-voice"] .glass-voice-text').click();
+  await page.locator('[data-glass-send-board="m-voice"]').click();
+  await expect.poll(async () => cardLink((await sent("voice"))[0] ?? {})?.line).toBe(SLEEP);
+
+  // Comment: the open bubble's board button.
+  await page.locator('[data-bubble="m-comment"]').click();
+  const commentBoard = page.locator('[data-bubble-panel="m-comment"] [data-bubble-board]');
+  await expect(commentBoard).toHaveAttribute("title", t("Put this comment on this note's board as a card that links back here"));
+  await commentBoard.click();
+  await expect.poll(async () => cardLink((await sent("comment"))[0] ?? {})?.line).toBe(INTERLEAVING);
+  await page.keyboard.press("Escape");
+
+  // Ink: pick mode, then a click on the stroke; a miss sends nothing.
+  const inkButton = page.locator("[data-glass-send-ink]");
+  await expect(inkButton).toHaveAttribute("title", t("Click an ink stroke to put it on this note's board"));
+  await inkButton.click();
+  await expect(inkButton).toHaveAttribute("aria-pressed", "true");
+  const stroke = await page.locator('.glass-ink path[data-ink="m-ink"]').first().boundingBox();
+  assert.ok(stroke);
+  await page.mouse.click(stroke.x + stroke.width / 2, stroke.y + stroke.height + 120);
+  assert.equal((await sent("ink")).length, 0);
+  await page.mouse.click(stroke.x + stroke.width / 2, stroke.y + stroke.height / 2);
+  await expect.poll(async () => cardLink((await sent("ink"))[0] ?? {})?.line).toBe(INTERLEAVING);
+  await expect(inkButton).toHaveAttribute("aria-pressed", "false");
+
+  // Tile: the selected tile's Board button, text layer.
+  await page.locator("button[data-glass-tiles]").click();
+  await page.locator('[data-glass-tool="tile"]').click();
+  const tile = page.locator(`.glass-tile[data-tile="${SLEEP}"]`);
+  await tile.focus();
+  const tileBoard = tile.locator('[data-tile-action="board"]');
+  await expect(tileBoard).toHaveAttribute("title", t("Put this block on this note's board as a card that links back here"));
+  await tileBoard.click();
+  await expect.poll(async () => cardLink((await sent("tile"))[0] ?? {})?.layer).toBe("text");
+  assert.match((await sent("tile"))[0].text, /^Sleep consolidates/);
+  await page.locator('[data-glass-tool="select"]').click().catch(() => {});
+
+  // The board: every card jumps back; the timestamp chip plays the note from its second.
+  await page.getByRole("button", { name: t("显示"), exact: true }).click();
+  await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
+  const shell = page.locator(".canvas-shell");
+  await expect(shell).toBeVisible();
+  await expect(shell.locator("[data-canvas-link]")).toHaveCount(5);
+  const chip = shell.locator("[data-canvas-play]");
+  await expect(chip).toHaveCount(1);
+  assert.match(await chip.getAttribute("title"), /^Play in the note from /);
+  await page.evaluate(() => { const audio = document.querySelector(".glass-timeline audio"); if (audio) audio.currentTime = 0; });
+  await chip.click();
+  await expect(shell).toBeHidden();
+  await expect.poll(() => page.evaluate(() => document.querySelector(".glass-timeline audio")?.currentTime ?? 0)).toBeGreaterThan(pinCard.time - 0.01);
+
+  assert.equal(await readFile(path.join(folder, "lecture.md"), "utf8"), note, "sending never edits the note");
+  assert.deepEqual(requests, []);
+  assert.deepEqual(errors, []);
+  console.log("PASS: triangle: every Glass kind sends to the board with Undo; a timestamp card plays in the note");
+} finally {
+  await app.close();
+}

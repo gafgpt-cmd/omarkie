@@ -12,6 +12,8 @@ html[data-appearance="dark"] .canvas-shell{--canvas-red:#f07070;--canvas-orange:
 .canvas-file-name em{font-style:normal;font-weight:400;color:var(--muted)}
 .canvas-chip{font-size:11px;line-height:16px;padding:0 6px;border:1px solid var(--border);border-radius:9px;color:var(--muted);white-space:nowrap}
 .canvas-chip-warning{border-color:var(--canvas-orange);color:var(--ink);background:color-mix(in srgb,var(--canvas-orange) 18%,var(--paper))}
+.canvas-chip-play{display:inline-flex;align-items:center;gap:3px;background:var(--paper);color:var(--ink);font:inherit;font-size:11px;cursor:pointer}
+.canvas-chip-play:hover,.canvas-chip-play:focus-visible{border-color:var(--accent);color:var(--accent)}
 .canvas-card-action{border:0;background:none;color:var(--muted);padding:3px;border-radius:4px;cursor:pointer;display:inline-flex}
 .canvas-card-action:hover,.canvas-card-action:focus-visible{background:var(--selected);color:var(--ink)}
 .canvas-markdown{flex:1;min-height:0;overflow:auto;line-height:1.45}

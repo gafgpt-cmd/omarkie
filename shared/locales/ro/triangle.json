@@ -1,0 +1,17 @@
+{
+  "Click a pin first, then send it to this note's board": "Dă clic mai întâi pe un reper, apoi trimite-l pe tabla acestei note",
+  "Click an ink stroke to put it on this note's board": "Dă clic pe o trăsătură de cerneală ca s-o pui pe tabla acestei note",
+  "Click an ink stroke to send it to the board.": "Dă clic pe o trăsătură de cerneală ca s-o trimiți pe tablă.",
+  "Ink beside: {{text}}": "Cerneală lângă: {{text}}",
+  "Ink sending off.": "Trimiterea cernelii oprită.",
+  "Play in the note from {{time}}": "Redă în notă de la {{time}}",
+  "Put the {{time}} pin on this note's board; its card plays from that second here": "Pune reperul de la {{time}} pe tabla acestei note; cardul lui redă de la acea secundă aici",
+  "Put this block on this note's board as a card that links back here": "Pune acest bloc pe tabla acestei note ca un card care trimite înapoi aici",
+  "Put this comment on this note's board as a card that links back here": "Pune acest comentariu pe tabla acestei note ca un card care trimite înapoi aici",
+  "Send ink to board": "Trimite cerneala pe tablă",
+  "Send pin to board": "Trimite reperul pe tablă",
+  "Take the card back off the board": "Scoate cardul de pe tablă",
+  "Tile": "Placă",
+  "Timestamp": "Reper de timp",
+  "Took the card off the board.": "Cardul a fost scos de pe tablă."
+}

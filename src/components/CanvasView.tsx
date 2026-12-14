@@ -6,7 +6,9 @@ import {
   type Connection, type Edge, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, Loader2, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, Loader2, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { playInNote } from "../board/note-board";
+import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
   locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
@@ -117,6 +119,7 @@ interface CardContext {
   openSource(node: CanvasNode): void;
   openStudySource(file: string): void;
   openLink(node: CanvasNode): void;
+  playLink(node: CanvasNode): void;
   // Cards whose Glass element was deleted in the note.
   gone: ReadonlySet<string>;
 }
@@ -197,6 +200,8 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
     {!source && link && <div className="canvas-card-kind" data-canvas-link={link.kind}>
       <span className="canvas-chip" title={t("From the {{layer}} layer of {{note}}", { layer: layerName(link.layer), note: link.file })}>{layerName(link.layer)}</span>
       {cards.gone.has(id) && <span className="canvas-chip canvas-chip-warning" role="status" title={t("Deleted from the note. This card stays on the board until you delete it here.")}>{t("Gone from note")}</span>}
+      {link.timeline && link.time !== undefined && <button type="button" className="canvas-chip canvas-chip-play nodrag" data-canvas-play={link.time} onClick={() => cards.playLink(node)}
+        title={t("Play in the note from {{time}}", { time: formatTime(link.time) })}><Play size={11} aria-hidden="true" /> {formatTime(link.time)}</button>}
       <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openLink(node)} aria-label={t("Jump to source")} title={t("Jump to source")}><BookOpen size={13} /></button>
     </div>}
     {sheet && <div className="canvas-card-kind">
@@ -796,6 +801,12 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const link = cardLink(node);
       if (!link || !dismiss()) return;
       openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id);
+    },
+    playLink: node => {
+      const link = cardLink(node);
+      if (!link?.timeline || link.time === undefined || !dismiss()) return;
+      openNote(link.file, link.line);
+      playInNote({ note: link.file, timeline: link.timeline, time: link.time });
     },
     gone: goneNow,
   }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow]);
