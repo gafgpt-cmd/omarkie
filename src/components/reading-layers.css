@@ -173,6 +173,10 @@
 .layers-selection { position: fixed; z-index: 42; width: min(18rem, 96vw); max-height: calc(100dvh - var(--glass-tray-height, 0px) - 36px); overflow: auto; display: grid; gap: 4px; padding: 7px; color: var(--ink); background: var(--paper); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 22px #0003; font-size: 13px; }
 .layers-selection button { padding: 5px 8px; text-align: start; border-radius: 4px; }
 .layers-selection > button { display: flex; align-items: center; gap: 8px; }
+.layers-send { display: grid; gap: 2px; }
+.layers-send button { display: flex; align-items: center; gap: 8px; width: 100%; }
+.layers-send-menu { display: grid; gap: 2px; padding-inline-start: 14px; border-inline-start: 2px solid var(--border); margin-inline-start: 8px; }
+.layers-sent { z-index: 50; }
 .layers-key { margin-inline-start: auto; padding: 1px 5px; border: 1px solid var(--border); border-radius: 4px; background: var(--sidebar); color: var(--muted); font: 11px/1.3 var(--interface-font); }
 .layers-highlights > button { padding: 4px 6px; }
 .layers-selection button[type="submit"] { background: color-mix(in srgb, var(--accent) 20%, var(--paper)); }
@@ -224,7 +228,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
   .app-shell.learning-mode.payload-open.sidebar-hidden { grid-template-columns: 0 minmax(0, 1fr) auto; }
   .learning-mode.payload-open.sidebar-hidden > :is(.tutor-panel, .payload-panel) { grid-area: 2 / 3; }
   .learning-mode .writing-area { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
-  .study-chips { grid-area: 2 / 1; display: grid; gap: 5px; min-width: 0; max-height: 40dvh; overflow-y: auto; padding: 5px 8px; background: var(--sidebar); border-block-end: 1px solid var(--border); }
+  .study-chips { grid-area: 2 / 1; display: grid; grid-auto-rows: max-content; gap: 5px; min-width: 0; max-height: 40dvh; overflow-y: auto; padding: 5px 8px; background: var(--sidebar); border-block-end: 1px solid var(--border); }
   .study-chips-toggle { display: block; justify-self: start; min-height: 28px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--ink); }
   .study-chips:not([data-expanded]) > :not(.study-chips-toggle) { display: none; }
   .study-chip-row { display: flex; gap: 8px; overflow-x: auto; }

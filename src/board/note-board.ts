@@ -1,7 +1,7 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
-import { useMemo, useSyncExternalStore } from "react";
-import { cardLink, sendCard, type CardLink } from "../../shared/board-links.mjs";
-import { canvasNodes, parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { cardLink, relinkCard, sendCard, type CardLink } from "../../shared/board-links.mjs";
+import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
 
 export interface BoardLayerState { visible: boolean; opacity: number }
@@ -40,21 +40,107 @@ export function useBoardLayer(vault: string | null, note: string | undefined): B
 }
 
 export interface LinkedCard { node: CanvasNode & { text?: string }; link: CardLink }
-// Cards on this note's board that came from this note. Pairing makes the board on first use.
-export async function linkedCards(note: string): Promise<LinkedCard[]> {
-  const board = await host.canvas!({ action: "pair", note });
+// Cards on this note's board that came from this note. Pairing makes the board on first use; a peek never does.
+export async function linkedCards(note: string, peek = false): Promise<LinkedCard[]> {
+  const board = await host.canvas!({ action: "pair", note, ...(peek ? { peek: true } : {}) });
   return canvasNodes(parseCanvas(board.text).canvas).flatMap(node => {
     const link = cardLink(node);
     return link && link.file === note ? [{ node, link }] : [];
   });
 }
 
-// Puts a card on the note's board beside the note card and shows the Board layer.
-export async function sendToBoard(vault: string | null, note: string, node: CanvasNode): Promise<string> {
+// The note's linked cards, read without making a board, again on every board change; [] while `note` is unset.
+export function useLinkedCards(note: string | undefined): LinkedCard[] {
+  const [cards, setCards] = useState<{ note?: string; list: LinkedCard[] }>({ list: [] });
+  useEffect(() => {
+    if (!note || !host.canvas) return;
+    let current = true;
+    const load = () => void linkedCards(note, true).then(list => { if (current) setCards({ note, list }); }).catch(() => undefined);
+    load();
+    const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
+    window.addEventListener(boardChangedEvent, changed);
+    window.addEventListener("focus", load);
+    return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
+  }, [note]);
+  return note && cards.note === note ? cards.list : none;
+}
+const none: LinkedCard[] = [];
+
+// Puts a card on the note's board beside the note card and shows the Board layer. Returns every node it added (the card, and the note card when it was missing), for Undo.
+export async function sendToBoard(vault: string | null, note: string, node: CanvasNode): Promise<string[]> {
   const board = await host.canvas!({ action: "pair", note });
-  const next = sendCard(parseCanvas(board.text).canvas, node);
+  const canvas = parseCanvas(board.text).canvas;
+  const before = new Set(canvasNodes(canvas).map(item => item.id));
+  const next = sendCard(canvas, node);
   await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next.canvas), base: board.hash, ...(board.home ? { home: true } : {}) });
   setBoardLayer(vault, note, { visible: true });
   window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
-  return next.id;
+  return canvasNodes(next.canvas).flatMap(item => before.has(item.id) ? [] : [item.id]);
 }
+
+// Undo of a send: the card leaves the note's board with its connections; nothing else on the board moves.
+export async function unsendFromBoard(note: string, ids: string[]): Promise<void> {
+  const board = await host.canvas!({ action: "pair", note });
+  const canvas = parseCanvas(board.text).canvas;
+  const next = removeItems(canvas, ids);
+  if (next === canvas) return;
+  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next), base: board.hash, ...(board.home ? { home: true } : {}) });
+  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
+}
+
+// A timestamp card plays in its note: the request waits here until that note's Timeline is on the page.
+export interface PlayRequest { note: string; timeline: string; time: number }
+export const timelinePlayEvent = "omarkie:timeline-play";
+const requestLife = 10_000;
+let pendingPlay: PlayRequest | undefined, playAt = 0;
+export function playInNote(request: PlayRequest) {
+  pendingPlay = request;
+  playAt = Date.now();
+  window.dispatchEvent(new CustomEvent(timelinePlayEvent));
+}
+export function playWaiting(note: string | undefined) {
+  if (Date.now() - playAt > requestLife) pendingPlay = undefined;
+  return note && pendingPlay?.note === note ? pendingPlay : undefined;
+}
+export function takePlay(note: string | undefined, timeline: string): PlayRequest | undefined {
+  const request = playWaiting(note);
+  if (request?.timeline !== timeline) return;
+  pendingPlay = undefined;
+  return request;
+}
+
+// Re-anchor by drag: the card's link moves to another line of the note. Returns the line it had, for Undo; undefined when nothing moved.
+export async function reanchorCard(note: string, id: string, line: number): Promise<number | undefined> {
+  const board = await host.canvas!({ action: "pair", note });
+  const canvas = parseCanvas(board.text).canvas;
+  const before = cardLink(canvasNodes(canvas).find(node => node.id === id));
+  const next = relinkCard(canvas, id, line);
+  if (!before || next === canvas) return;
+  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next), base: board.hash, ...(board.home ? { home: true } : {}) });
+  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
+  return before.line;
+}
+
+// "Pin to note": a board card comes back to its line as a Glass sticky that links to the card. The request waits here until the note's Glass is on the page.
+export interface PinRequest { note: string; line: number; text: string; board: string; card: string }
+export const glassPinEvent = "omarkie:glass-pin";
+export const openBoardCardEvent = "omarkie:open-board-card";
+let pendingPin: PinRequest | undefined, pinAt = 0;
+export function pinInNote(request: PinRequest) {
+  pendingPin = request;
+  pinAt = Date.now();
+  window.dispatchEvent(new CustomEvent(glassPinEvent));
+}
+export function pinWaiting(note: string | undefined) {
+  if (Date.now() - pinAt > requestLife) pendingPin = undefined;
+  return !!note && pendingPin?.note === note;
+}
+export function takePin(note: string | undefined): PinRequest | undefined {
+  if (!pinWaiting(note)) return;
+  const request = pendingPin;
+  pendingPin = undefined;
+  return request;
+}
+
+// A sent card's words without the "Label · [[note]]" line its body ends with.
+export const cardWords = (card: LinkedCard) => String(card.node.text ?? card.link.file).replace(/\n\n[^\n]*\[\[[^\]]*\]\]\s*$/, "").replace(/^>\s?/gm, "").trim();

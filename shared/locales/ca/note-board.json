@@ -4,7 +4,7 @@
   "Board layer": "Capa Tauler",
   "Deleted from the note. This card stays on the board until you delete it here.": "Esborrat de la nota. Aquesta targeta es queda al tauler fins que l'esborris aquí.",
   "From the {{layer}} layer of {{note}}": "De la capa {{layer}} de {{note}}",
-  "From the {{layer}} layer. Click to go to its place in the note.": "De la capa {{layer}}. Fes clic per anar al seu lloc a la nota.",
+  "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.": "De la capa {{layer}}. Fes clic per anar al seu lloc a la nota. Arrossega-la a un altre passatge, o Alt+Amunt/Avall, per reancorar-la.",
   "Gone from note": "Ja no és a la nota",
   "Hide board cards on the page": "Amaga les targetes del tauler a la pàgina",
   "Hide cards from the {{layer}} layer": "Amaga les targetes de la capa {{layer}}",

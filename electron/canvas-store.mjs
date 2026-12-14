@@ -135,6 +135,8 @@ async function pair(root, request, store) {
   const base = away ? await realpath(store.home) : root;
   const relative = away ? `${boardsFolder}/${note.replace(noteFile, "").replaceAll("/", " - ")}.canvas` : note.replace(noteFile, ".canvas");
   const { file, metadata } = await resolve(base, relative, boardFile, false);
+  // A peek reads the board without making one: a note with no board has no cards.
+  if (!metadata && request.peek === true) return { file: relative, name: path.basename(relative), text: serializeCanvas(emptyCanvas()), hash: "", note, home: away };
   if (!metadata)
     await atomicWrite(file, Buffer.from(serializeCanvas(emptyCanvas()), "utf8"), async () => { if (await currentHash(file) !== null) throw failure("exists", "EEXIST"); })
       .catch(error => { if (error.code !== "EEXIST") throw error; });

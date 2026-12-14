@@ -14,6 +14,7 @@ import { host } from "../host";
 import { t } from "../i18n";
 import { QuestionSpeech } from "./QuestionSpeech";
 import { QuickReview } from "./QuickReview";
+import SpatialRecall from "./SpatialRecall";
 import { glassCall, interval } from "./SrsPanel";
 import { HelpTip, StudySteps, type StudyStep } from "./StudySteps";
 import "./flashcards.css";
@@ -33,6 +34,7 @@ export interface FlashcardPanel {
 
 type Draft = CardDraft & { selected: boolean };
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
+const spatialKey = "omarkie:spatial-recall";
 
 export default function Flashcards({ id, note, content, panel, close }: {
   id: string; note?: string; content: string; panel: FlashcardPanel;
@@ -48,6 +50,8 @@ export default function Flashcards({ id, note, content, panel, close }: {
   const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
   const [editingCard, setEditingCard] = useState<{ id: string; front: string; back: string; capture: boolean } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
+  // OM-170: on by default; the review remembers an off switch.
+  const [spatial, setSpatial] = useState(() => localStorage.getItem(spatialKey) !== "off");
   // Study flow: cards graded in this panel (Review shows them with their next date) and the last one-click batch (Undo removes it).
   const [graded, setGraded] = useState<{ id: string; front: string; due?: string }[]>([]);
   const [made, setMade] = useState<string[] | null>(null);
@@ -393,6 +397,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
             <small>{cardSource}</small>
             <p>{plainHighlights(card.front)}</p>
             {session.revealed && <div className="recall-back"><small>{t("答案")}</small><p>{plainHighlights(card.back)}</p></div>}
+            {spatial && session.mode === "glass" && <SpatialRecall note={session.queue[0]?.note} magnet={session.queue[0]?.magnet} revealed={session.revealed} />}
           </article>
           {session.revealed ? <div className="dialog-actions recall-grades" role="group" aria-label={t("给回忆打分")}>
             {grades.map((grade, index) => <button type="button" key={grade} ref={index === 0 ? action : undefined} disabled={busy} aria-keyshortcuts={String(index + 1)}
@@ -404,6 +409,11 @@ export default function Flashcards({ id, note, content, panel, close }: {
         </> : <><p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>{gradedList}</>}
         <div className="dialog-actions">
           {card && <QuestionSpeech turn={card.id} question={session.revealed ? undefined : card.front} />}
+          {session.mode === "glass" && card && <label className="spatial-recall-switch" title={t("Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.")}>
+            <input type="checkbox" data-spatial-recall-switch checked={spatial} onChange={event => {
+              setSpatial(event.target.checked);
+              localStorage.setItem(spatialKey, event.target.checked ? "on" : "off");
+            }} />{t("Spatial recall")}</label>}
           <button type="button" disabled={busy} onClick={() => setSession(null)}>{t("返回卡片")}</button>
         </div>
       </> : drafts ? <form onSubmit={event => { event.preventDefault(); void run(saveCards); }}>

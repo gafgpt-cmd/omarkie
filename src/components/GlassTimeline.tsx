@@ -1,14 +1,16 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
+import { takePlay, timelinePlayEvent } from "../board/note-board";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
 
 // Timeline glass: the player, its timestamp magnets and the transcript share one clock.
 // The time axis stays left-to-right in RTL notes; only the card and its text mirror.
-export default function GlassTimeline({ mark, timestamps, place, selected, onSelect, onPin, onDuration, onDelete }: {
-  mark: TimelineMark; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean;
+export default function GlassTimeline({ mark, note, timestamps, place, selected, onSelect, onPin, onDuration, onDelete, onSendPin }: {
+  mark: TimelineMark; note?: string; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean;
   onSelect(): void; onPin(time: number, label: string): void; onDuration(seconds: number): void; onDelete(): void;
+  onSendPin?(pin: TimestampMark): void;
 }) {
   const player = useRef<HTMLMediaElement>(null);
   const cueList = useRef<HTMLOListElement>(null);
@@ -70,6 +72,22 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     };
   }, [mark.duration]);
 
+  // A timestamp card on the board plays here: seek to its second, then play.
+  const section = useRef<HTMLElement>(null);
+  const playRequested = useEffectEvent(() => {
+    const request = takePlay(note, mark.id), media = player.current;
+    if (!request || !media) return;
+    section.current?.scrollIntoView({ block: "center" });
+    seek(request.time);
+    void media.play().catch(() => setError("Press play in the player."));
+  });
+  useEffect(() => {
+    playRequested();
+    const listener = () => playRequested();
+    window.addEventListener(timelinePlayEvent, listener);
+    return () => window.removeEventListener(timelinePlayEvent, listener);
+  }, []);
+
   const pins = useMemo(() => timestamps.filter(stamp => stamp.timeline === mark.id), [timestamps, mark.id]);
   const activePin = useMemo(() => {
     let id: string | undefined;
@@ -78,7 +96,8 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
   }, [pins, time]);
   const total = duration || Math.max(0, ...cues.map(cue => cue.end), ...pins.map(pin => pin.t));
 
-  return <section className="glass-timeline" data-glass-timeline={mark.id} data-selected={selected || undefined}
+  const sendable = onSendPin && pins.find(pin => pin.id === activePin);
+  return <section ref={section} className="glass-timeline" data-glass-timeline={mark.id} data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${mark.w}px` }}
     tabIndex={0} aria-label={t("Timeline, {{title}}", { title: mark.title })}
     onPointerDown={onSelect}
@@ -128,6 +147,10 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     <div className="glass-timeline-actions">
       <button type="button" data-glass-pin-here aria-label={t("Pin the current time, {{time}}", { time: formatTime(time) })}
         onClick={() => onPin(time, cues[active]?.text.slice(0, 500) || t("Pinned at {{time}}", { time: formatTime(time) }))}>{t("Pin here")}</button>
+      {onSendPin && <button type="button" data-glass-send-pin={sendable?.id ?? ""} disabled={!sendable}
+        title={sendable ? t("Put the {{time}} pin on this note's board; its card plays from that second here", { time: formatTime(sendable.t) })
+          : t("Click a pin first, then send it to this note's board")}
+        onClick={() => { if (sendable) onSendPin(sendable); }}>{t("Send pin to board")}</button>}
       <span className="glass-timeline-hint">{t("Space play · ←/→ 5 s")}</span>
     </div>
     {cues.length > 0 && <ol className="glass-timeline-transcript" ref={cueList} aria-label={t("Transcript")}>
