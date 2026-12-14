@@ -28,7 +28,7 @@ export function sttConfigured(environment = process.env) {
   return typeof environment.OMARKIE_STT === "string" && environment.OMARKIE_STT.trim().length > 0;
 }
 
-// A bare value is one executable; `["cmd", "arg"]` adds arguments. `{wav}` is an opt-in placeholder.
+// A bare value is one executable; `["cmd", "arg"]` adds arguments. `{wav}` and `{lang}` are opt-in placeholders.
 export function sttArgv(configured) {
   const value = typeof configured === "string" ? configured.trim() : "";
   if (!value) return null;
@@ -99,7 +99,7 @@ export async function resolveStt({ environment = process.env, appData } = {}) {
   const whisper = await executable("whisper-cli", environment);
   if (whisper) {
     const model = await whisperModel(environment);
-    if (model) return { argv: [whisper, "-nt", "-np", "-l", "auto", "-m", model, "-f", "{wav}"], source: "path", engine: "whisper-cli", valid: true, notes };
+    if (model) return { argv: [whisper, "-nt", "-np", "-l", "{lang}", "-m", model, "-f", "{wav}"], source: "path", engine: "whisper-cli", valid: true, notes };
     notes.push({ engine: "whisper-cli", reason: "no-model" });
   }
   return { argv: null, source: null, engine: null, valid: false, notes };
@@ -132,7 +132,9 @@ function killTree(child) {
 export function runStt({ argv, audio, language = "auto", mode = "dictation", timeoutMs, environment = process.env, signal }) {
   const [command, ...rest] = argv ?? [];
   if (!command) return Promise.resolve({ ok: false, code: "hook-missing", text: null, message: sttFailures["hook-missing"] });
-  const args = rest.map(part => part.split("{wav}").join(audio));
+  // `{lang}` is the primary language subtag (en-GB -> en), the form whisper-cli's `-l` takes.
+  const lang = (language || "auto").split(/[-_]/)[0].toLowerCase();
+  const args = rest.map(part => part.split("{wav}").join(audio).split("{lang}").join(lang));
   const env = { ...environment, OMARKIE_STT_AUDIO: audio, OMARKIE_STT_LANG: language || "auto",
     OMARKIE_STT_MODE: mode, OMARKIE_STT_TIMESTAMPS: "none", OMARKIE_STT_PROTOCOL: "text" };
   const limit = timeoutMs ?? sttTimeout(mode);

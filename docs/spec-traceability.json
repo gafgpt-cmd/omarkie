@@ -66,7 +66,7 @@
       "id": "glass-voice",
       "path": "docs/glass-voice.md",
       "origin": "repository/docs/glass-voice.md",
-      "sha256": "72a8565fff2552cd79cf18b1931f72f5af325e1a15f84106049dec2b225b65d6"
+      "sha256": "ec64ed9091ad540fcfd81c8ba7a3801b7fb89ab0504e17c70aa68441f4d188d2"
     },
     {
       "id": "study-up-eval",
@@ -23055,7 +23055,7 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-a1ddd22654062c9e",
+      "id": "glass-voice-6398b9e2e3ae2ce8",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Engine without setup (OM-160)",
       "lines": [
@@ -23063,8 +23063,8 @@
         25
       ],
       "kind": "table-row",
-      "text": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |",
-      "sourceText": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |",
+      "text": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l {lang} -m <model> -f {wav}` (`{lang}` = chosen language, else auto) |",
+      "sourceText": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l {lang} -m <model> -f {wav}` (`{lang}` = chosen language, else auto) |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [

@@ -56,7 +56,13 @@ export default function GlassTimeline({ mark, note, timestamps, place, selected,
     seek(seconds);
     if (player.current?.paused) void toggle().then(started => { if (!started) setError("Press play in the player."); });
   });
-  useEffect(() => { if (seekTo) playFrom(seekTo.t); }, [seekTo]);
+  // A seek plays once: a remount with the same request must not jump and play again.
+  const seenSeek = useRef(seekTo?.at);
+  useEffect(() => {
+    if (!seekTo || seekTo.at === seenSeek.current) return;
+    seenSeek.current = seekTo.at;
+    playFrom(seekTo.t);
+  }, [seekTo]);
 
   // A timestamp card on the board plays here: seek to its second, then play.
   const section = useRef<HTMLElement>(null);

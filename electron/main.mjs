@@ -701,7 +701,7 @@ const handlers = {
   cleanConverted: async (_, body) => (await import("./clean-script.mjs")).runCleanScript(body),
   voice: async (_, request = {}) => {
     const { Voice } = await import("./voice.mjs");
-    voiceRuntime ??= new Voice({ dataDir: app.getPath("userData") });
+    voiceRuntime ??= new Voice({ dataDir: app.getPath("userData"), appData: app.getPath("userData") });
     if (request.action === "info") return voiceRuntime.info();
     if (request.action === "cancel") { voiceRuns.get(request.id)?.abort(); return true; }
     // OM-164: a lecture's recording is appended a second at a time, then moved into the vault on save.

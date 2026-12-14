@@ -7,14 +7,15 @@ import { cleanTranscript, validVoiceLanguage, validVoiceMode, validVoiceWav, voi
 import { keepAudio, resolveStt, runStt, sttFailures } from "./stt.mjs";
 
 export class Voice {
-  constructor({ dataDir, environment = process.env }) {
+  // `appData` holds the saved `stt` command; only a private app-data folder, never shared scratch space.
+  constructor({ dataDir, appData, environment = process.env }) {
     this.dataDir = dataDir;
+    this.appData = appData;
     this.environment = environment;
   }
 
-  // The data folder doubles as the app-data folder the `stt` file lives in.
   stt() {
-    return resolveStt({ environment: this.environment, appData: this.dataDir });
+    return resolveStt({ environment: this.environment, appData: this.appData });
   }
 
   async info() {

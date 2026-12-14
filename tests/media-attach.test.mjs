@@ -97,6 +97,15 @@ test("transcribe a file: one cue per utterance at source time; cancel; no ffmpeg
   assert.ok(shorter.cues.length >= 1 && shorter.cues.length < 3, `${shorter.cues.length} cues in the first 4 s`);
 });
 
+test("transcribe a file: a damaged file's flood of ffmpeg errors cannot stall the decode", async () => {
+  const root = await area(), bin = path.join(root, "bin"), file = path.join(root, "damaged.mp3");
+  await mkdir(bin); await writeFile(file, "x");
+  // Far past a pipe buffer of error lines, then a little silence on stdout.
+  await writeFile(path.join(bin, "ffmpeg"), `#!/bin/sh\ni=0; while [ $i -lt 4000 ]; do echo "Error while decoding stream #0:0: Invalid data found" >&2; i=$((i+1)); done\nhead -c 64000 /dev/zero\n`, { mode: 0o755 });
+  const done = await transcribeMedia(file, { transcribe: async () => ({ ok: true, text: "x" }), environment: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  assert.deepEqual(done, { ok: true, cues: [] });
+});
+
 test("timeline magnets keep sections and a passage anchor", () => {
   const anchor = { version: 2, landmarks: [{ kind: "block", block: "Passage one", headings: [] }] };
   const timeline = timelineFromMagnet({ id: "tl", fields: { kind: "timeline", src: "omarkie-asset://media/abc", sections: [{ t: 3, label: "Intro" }, { t: -1 }] } });

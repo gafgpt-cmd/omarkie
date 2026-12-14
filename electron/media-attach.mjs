@@ -80,7 +80,7 @@ export const transcribeLimits = { cues: 2_000, seconds: lectureDefaults.seconds 
 export async function transcribeMedia(file, { transcribe, language, signal, environment = process.env, limits = transcribeLimits }) {
   const segmenter = new UtteranceSegmenter(voiceDefaults.rate), cues = [], limit = limits.cues;
   const child = spawn("ffmpeg", ["-nostdin", "-hide_banner", "-loglevel", "error", "-i", file, "-vn", "-ac", "1", "-ar", String(voiceDefaults.rate), "-f", "f32le", "-"],
-    { env: environment, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    { env: environment, stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
   const exited = new Promise(resolve => { child.once("error", error => resolve({ error })); child.once("close", code => resolve({ code })); });
   const stop = () => child.kill("SIGKILL");
   signal?.addEventListener("abort", stop, { once: true });

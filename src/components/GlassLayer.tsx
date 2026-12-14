@@ -1286,8 +1286,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   // OM-163: while a recording plays, the passage it has reached stays in view.
   useEffect(() => {
-    if (following) root.querySelector(`[data-glass-passage-pin="${CSS.escape(following)}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [following, root]);
+    // Passage pins draw in the glass layer, which sits beside the note root, not inside it.
+    if (following) layerElement?.querySelector(`[data-glass-passage-pin="${CSS.escape(following)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [following, layerElement]);
 
   useEffect(() => {
     if (!notice) return;
@@ -1897,7 +1898,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!value?.audio || !documentId) return;
     const src = `omarkie-asset://local/${encodeURIComponent(documentId)}/${encodeURIComponent(String(value.audio))}`;
     const found = await mediaCues(src);
-    const block = blocks.current.find(item => item.line === done.block.line) ?? done.block;
+    // The same paragraph by element, not by line: lines above it may have moved while recording.
+    const block = blocks.current.find(item => !!item.element && item.element === done.block.element) ?? done.block;
     await addTimeline({ src, title: String(value.title ?? "Lecture"), media: capture.kind === "audio" ? "audio" : "video", duration: 0,
       transcript: found?.transcript ?? [], sections: found?.sections ?? [] }, block);
   }
@@ -2224,6 +2226,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   };
 
   const addTimeline = async (input: Omit<TimelineMark, "id" | "kind" | "anchor" | "x" | "y" | "w" | "h">, block: GlassBlock) => {
+    if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
     const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const timeline: TimelineMark = { ...input, id, kind: "timeline", anchor: anchorOf(block), x: 32, y: 32, w: 380, h: 320 };
     setTimelines(current => [...current, timeline]);
@@ -2247,6 +2250,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // OM-162: a picked file becomes a Timeline at the passage in view; the note text is not touched.
   const attachTimeline = async () => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
+    if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
     let picked: AttachedMedia | null;
     try { picked = await attachMedia(); } catch (error) { setNotice(message(error)); return; }
     if (!picked) return;
@@ -2296,6 +2300,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // OM-162: Transcribe a Timeline's file; the cues replace an empty transcript, one undo step.
   const startTranscribe = (timeline: TimelineMark) => {
     if (transcribing[timeline.id]) return;
+    if (lockedLayer("timeline")) { setNotice("Media layer is locked."); return; }
     // A YouTube video brings its own captions; speech is only its fallback, decided in the main process.
     if (timeline.media === "youtube" ? !remoteMedia : !voice.configured) { setNotice(timelineHint(timeline)); return; }
     const run = `media-${crypto.randomUUID()}`;
@@ -2314,6 +2319,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const stopTranscribe = (id: string) => { const run = transcribing[id]; if (run) cancelTranscribe(run); };
 
   const pinTimestamp = useCallback((timeline: TimelineMark, source: number, label: string, anchor?: GlassAnchor) => {
+    const layerId = glassLayerOf("timestamp");
+    if (layerId && layersRef.current[layerId].locked) { setNotice("Media layer is locked."); return; }
     const id = `ts-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const fields = { kind: "timestamp", timeline: timeline.id, t: source, label: label.slice(0, 500), ...(anchor && { anchor }) };
     const stamp = timestampFromMagnet({ id, fields });

@@ -22,7 +22,7 @@ First match wins:
 | 1 | `OMARKIE_STT` | as set |
 | 2 | `stt` file in app data | as saved |
 | 3 | Omarchy dictation default (`~/.config/omarchy/defaults/dictation`) | voxtype: `voxtype transcribe {wav}`; superwhisper: only in offline mode |
-| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |
+| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l {lang} -m <model> -f {wav}` (`{lang}` = chosen language, else auto) |
 
 - Voice and the image-hook STT read the same resolver.
 - voxtype header lines are stripped from the transcript.

@@ -231,13 +231,33 @@ test("OMARKIE_STT still wins over the app-data file and Omarchy; the file wins o
   assert.deepEqual({ source: file.source, argv: file.argv }, { source: "file", argv: ["saved-engine", "{wav}"] });
 });
 
+test("a Voice without an app-data folder never reads an stt file from its scratch data folder", async () => {
+  const root = await area();
+  await writeFile(path.join(root, "stt"), '["planted", "{wav}"]', "utf8");
+  const scratch = await new Voice({ dataDir: root, environment: {} }).stt();
+  assert.equal(scratch.argv, null);
+  const owned = await new Voice({ dataDir: root, appData: root, environment: {} }).stt();
+  assert.deepEqual(owned.argv, ["planted", "{wav}"]);
+});
+
+test("auto-found whisper-cli gets the chosen language through {lang}", async () => {
+  const hex = await machine({ dictation: "hex", tools: { hex: "exit 0", "whisper-cli": "printf '%s ' \"$@\"" }, models: ["ggml-small.bin"] });
+  const { argv } = await resolveStt({ environment: hex.environment });
+  const root = await area(), audio = path.join(root, "a.wav");
+  await writeFile(audio, wav());
+  const spanish = await runStt({ argv, audio, language: "es-ES", environment: hex.environment });
+  assert.match(spanish.text, / -l es /);
+  const auto = await runStt({ argv, audio, environment: hex.environment });
+  assert.match(auto.text, / -l auto /);
+});
+
 test("the voice reader and the Swap speech reader return the same command for the same machine", async () => {
   const { environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
   const saved = { PATH: process.env.PATH, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME, OMARKIE_STT: process.env.OMARKIE_STT };
   try {
     delete process.env.OMARKIE_STT;
     Object.assign(process.env, environment);
-    const voice = await new Voice({ dataDir: root }).stt();
+    const voice = await new Voice({ dataDir: root, appData: root }).stt();
     assert.deepEqual(await speechCommand(root), voice.argv);
     const swap = await transcribeHook(wav(), { appData: root });
     assert.deepEqual(swap, { ok: true, text: "The median nerve." });
