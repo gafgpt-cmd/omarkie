@@ -5,6 +5,8 @@ import { defaultFoldSlots, foldAutoRouteKey, foldRoute, foldSlotsFrom, type Fold
 import { LEVEL_IDS, type LevelId } from "../shared/fold-format.mjs";
 import { smartStyles, type SmartStyle } from "./editor/smartPunctuation.ts";
 export const standaloneImageScales = [1, 1.5, 2] as const;
+export const uiLevels = ["simple", "student", "research"] as const;
+export type UiLevel = (typeof uiLevels)[number];
 export interface Preferences extends FontPreferences {
   imageUploader: string; imageAutoUpload: boolean;
   remoteImages: boolean; imageFolder: string; imagePrefix: boolean; imageEscape: boolean;
@@ -25,9 +27,11 @@ export interface Preferences extends FontPreferences {
   backgroundSize: "cover" | "contain" | "repeat";
   highlight: boolean; subscript: boolean; superscript: boolean; emoji: boolean; inlineMath: boolean;
   boardEnabled: boolean;
+  /** How many controls show: simple (a page and big tools), student, research (everything). Files are the same at every level. */
+  level: UiLevel;
   smartPunctuation: SmartStyle;
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, boardEnabled: true, smartPunctuation: "off",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, boardEnabled: true, level: "research", smartPunctuation: "off",
   standaloneImageScale: 2,
   payloadEnabled: false, payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
@@ -58,6 +62,7 @@ export function loadPreferences(): Preferences {
     if (typeof saved.grammarOrigin === "string" && saved.grammarOrigin.length <= 500) next.grammarOrigin = saved.grammarOrigin;
     if (saved.pdfPaper === "letter") next.pdfPaper = "letter";
     next.smartPunctuation = smartStyles.find(style => style === saved.smartPunctuation) ?? "off";
+    next.level = uiLevels.find(level => level === saved.level) ?? next.level;
     if (Number.isFinite(saved.pdfMargin)) next.pdfMargin = Math.max(18, Math.min(100, saved.pdfMargin));
     if (Number.isFinite(saved.readingSpeed)) next.readingSpeed = Math.max(50, Math.min(1000, saved.readingSpeed));
     if (Number.isFinite(saved.fontSize)) next.fontSize = Math.max(12, Math.min(28, saved.fontSize));

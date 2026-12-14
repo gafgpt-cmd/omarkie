@@ -22,7 +22,8 @@ import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
-import { loadPreferences } from "./preferences";
+import { loadPreferences, type UiLevel } from "./preferences";
+import { requestGlassTool, type GlassToolRequest } from "./glass/tool-request";
 import { applyFonts } from "./fonts";
 const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").then(module => ({ default: module.PreferencesDialog })));
 import { InsertDialog } from "./components/InsertDialog";
@@ -934,6 +935,15 @@ export default function App() {
     if (halfTile) setDrawer(false);
     setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, imported: { drafts, found } });
   }
+  // Simple level: a big button shows Glass on the page and picks its tool; Undo steps Glass back.
+  function kidTool(tool: GlassToolRequest) {
+    if (!active || editor()?.composing()) return;
+    if (tool === "undo" && !glassOnRef.current) { commands.current({ action: "undo" }); return; }
+    requestGlassTool(tool);
+    if (!learningEnabled) toggleReading();
+    else if (focus) setFocus(false);
+    if (!glassOnRef.current) toggleGlass();
+  }
   function toggleReading() {
     if (!readingSupported || editor()?.composing()) return;
     setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { enabled: !learningEnabled } }));
@@ -1006,6 +1016,8 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("omarkie-theme", theme);
   }, [theme]);
+  // Glass panels portal to the body, outside the shell: the level rides on the root too.
+  useEffect(() => { document.documentElement.dataset.level = preferences.level; }, [preferences.level]);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key === pluginPreferenceKey && !window.desktop?.savePluginPreferences) setPluginPreferences(loadPluginPreferences());
@@ -1251,7 +1263,7 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""} level-${preferences.level}`}
       data-side-tile={sideTile ?? undefined}
     >
       <Toolbar
@@ -1272,6 +1284,9 @@ export default function App() {
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
+        level={preferences.level}
+        setLevel={(level: UiLevel) => setPreferences(previous => ({ ...previous, level }))}
+        kid={{ tool: kidTool, reason: !active ? t("Open a note first.") : !glassSupported || !readingSupported ? t("Drawing needs the desktop app.") : undefined }}
         payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
           reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
@@ -1541,7 +1556,7 @@ export default function App() {
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
         resolve={request => session.resolveConflict(active.id, request)} notify={session.setMessage} />}</Suspense>
-      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
+      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} level={preferences.level} request={canvasRequest}
         close={() => {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;

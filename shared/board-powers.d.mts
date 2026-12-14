@@ -1,0 +1,23 @@
+import type { CanvasEdge, CanvasNode, CanvasRect, JsonCanvas } from "./json-canvas.mjs";
+
+export type BoardRelation = "supports" | "contradicts";
+export type CardKind = "sticky" | "ink" | "sketch" | "photo";
+export type StringDirection = "left" | "right" | "up" | "down";
+export const pinKey: "x-omarkie-pin";
+export const kindKey: "x-omarkie-kind";
+export const captionKey: "x-omarkie-caption";
+export const relationKey: "x-omarkie-relation";
+export const weightKey: "x-omarkie-weight";
+export const relations: readonly BoardRelation[];
+export const cardKinds: readonly CardKind[];
+export const imageFile: RegExp;
+export function pinned(node: CanvasNode | undefined): boolean;
+export function cardKind(node: CanvasNode | undefined): CardKind | null;
+export function edgeRelation(edge: CanvasEdge | undefined): BoardRelation | null;
+export function edgeWeight(edge: CanvasEdge | undefined): 1 | 2 | 3;
+export function followString(canvas: JsonCanvas, fromId: string, direction: StringDirection): string | null;
+export function searchMatches(canvas: JsonCanvas, query: string): Set<string> | null;
+export function tidyLayout(canvas: JsonCanvas, options?: { root?: string; mode?: "tree" | "radial"; gap?: number }): Record<string, Partial<CanvasRect>>;
+export function stringOrder(canvas: JsonCanvas, startId?: string): string[];
+export function claimLedger(canvas: JsonCanvas): { contradictions: { edge: string; from: string; to: string }[]; unsourced: string[] };
+export function inkSvg(points: readonly (readonly number[])[], options?: { color?: string; size?: number; arrow?: boolean }): { svg: string } & CanvasRect | null;
