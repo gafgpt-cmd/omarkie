@@ -19,12 +19,14 @@
     "32e0b18": {
       "commit": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
       "parent": "4f04940741f15448502d0644166a18bdcedd96b9",
-      "pr": 118
+      "pr": 118,
+      "support": ["tests/menu-command.mjs"]
     },
     "d0ae21f": {
       "commit": "d0ae21f7d35c8a077e6fc3314defd0f8918f43c2",
       "parent": "32e0b18696d7a13b07886abf21ce645d4c1248d5",
-      "pr": 118
+      "pr": 118,
+      "support": ["tests/menu-command.mjs"]
     },
     "562f30c": {
       "commit": "562f30c78057ed090aac5a5dc094d29e12105d8c",
@@ -35,7 +37,7 @@
       "commit": null,
       "parent": "562f30c78057ed090aac5a5dc094d29e12105d8c",
       "pr": 118,
-      "support": ["shared/locales/es/shell.json"]
+      "support": ["shared/locales/es/shell.json", "tests/menu-command.mjs"]
     }
   },
   "cases": [
