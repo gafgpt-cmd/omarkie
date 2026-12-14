@@ -1,6 +1,15 @@
 {
-  "Straight arrow: a direct line between its two ends": "直箭头：在两端之间画一条直线",
-  "Curved arrow: bends between its two ends": "曲线箭头：在两端之间弯曲",
+  "Straight arrow: a direct line between its two ends; drag its middle handle to add a corner": "直箭头：在两端之间画一条直线；拖动中间手柄可添加拐角",
+  "Curved arrow: bends between its two ends; drag its middle handle to reshape the curve": "曲线箭头：在两端之间弯曲；拖动中间手柄可调整曲线",
+  "U arrow": "U 形箭头",
+  "U arrow: dips under the words like a slur; drag its handle up or down to set the depth": "U 形箭头：像连音线一样从词下方经过；上下拖动手柄设置深度",
+  "C arrow": "C 形箭头",
+  "C arrow: runs down the margin beside rows or paragraphs; drag its handle to pick the side": "C 形箭头：沿行或段落旁的页边走；拖动手柄选择哪一侧",
+  "Move the arrow's dip": "移动箭头的弯曲",
+  "Move this bend": "移动此弯折点",
+  "Drag to bend the arrow here": "拖动以在此处弯折箭头",
+  "Drag to set how far the arrow dips and on which side": "拖动以设置箭头弯曲的深度和方向",
+  "Drag to move this bend; double-click or Delete removes it": "拖动以移动此弯折点；双击或按 Delete 删除",
   "Drag from a word, corner, edge or any spot to another; the far end scrolls into view.": "从一个词、角、边或任意位置拖到另一个；远端会滚动到视图中。",
   "Arrow: drag from a word, corner or edge to another": "箭头：从一个词、角或边拖到另一个"
 }

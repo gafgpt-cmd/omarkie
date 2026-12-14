@@ -9,12 +9,12 @@ import { markdownElements } from "../../shared/element-model.mjs";
 import { captureAnchor, indexBlocks, liveBlocks, matchIndexed, placeAnchor, resolveAnchor, textHash, type BlockIndex, type GlassAnchor, type GlassBlock, type GlassPlacement } from "../glass/anchor-map";
 import { bubbleBundle, bubblePayload, findIdentifiers, payloadText, type BubbleBundle, type BubblePayload, type IdentifierFlag } from "../../shared/bubble-context.mjs";
 import { centroid, classifyGesture } from "../../shared/glass-gestures.mjs";
-import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
+import { arrowEndKey, arrowStyles, customStickerBytes, type ArrowColor, type ArrowHead, type ArrowStyle } from "../../shared/glass-marks.mjs";
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
 import BubbleLayer from "./BubbleLayer";
-import ArrowOverlay, { type Hit } from "./ArrowOverlay";
+import ArrowOverlay, { arrowStyleInfo, type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
 import StickerArt from "./StickerArt";
 import type { LiveTutor } from "./tutor-live";
@@ -2289,7 +2289,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const updateArrow = useCallback((id: string, patch: Partial<ArrowMark>) => {
     setArrows(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
     const fields: Record<string, unknown> = {};
-    for (const key of ["style", "color", "head", "label", "from", "to"] as const)
+    for (const key of ["style", "color", "head", "label", "from", "to", "bends", "depth"] as const)
       if (patch[key] !== undefined) fields[key] = patch[key];
     if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
   }, [send]);
@@ -3423,10 +3423,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div> : tool === "arrow" ? <div className="glass-palette" ref={measurePopover} role="group" aria-label={t("Arrows")} data-glass-palette="arrow">
     <p className="glass-palette-title">{t("Arrows")}</p>
     <div className="glass-palette-row">
-      <button type="button" data-arrow-style="straight" aria-pressed={arrowStyle === "straight"} aria-label={t("Straight arrow")} title={t("Straight arrow: a direct line between its two ends")}
-        onClick={() => setArrowStyle("straight")}>╱</button>
-      <button type="button" data-arrow-style="curved" aria-pressed={arrowStyle === "curved"} aria-label={t("Curved arrow")} title={t("Curved arrow: bends between its two ends")}
-        onClick={() => setArrowStyle("curved")}>⌒</button>
+      {arrowStyles.map(style => <button type="button" key={style} data-arrow-style={style} aria-pressed={arrowStyle === style}
+        aria-label={arrowStyleInfo(style).label} title={arrowStyleInfo(style).title} onClick={() => setArrowStyle(style)}>{arrowStyleInfo(style).glyph}</button>)}
       <span className="glass-tray-rule" aria-hidden="true" />
       {(["ink", "red", "blue", "green"] as const).map(colour => <button type="button" key={colour} data-arrow-pick-colour={colour}
         aria-pressed={arrowColor === colour} aria-label={t("{{color}} arrow", { color: t(colour) })} title={t("{{color}} arrow", { color: t(colour) })} className="glass-arrow-swatch"

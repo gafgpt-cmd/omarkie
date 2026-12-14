@@ -224,3 +224,6 @@
 .glass-arrow-label-input:focus-visible { outline: var(--focus-ring, 2px solid var(--accent, #326eaa)); outline-offset: 0; }
 [data-appearance="dark"] .glass-sticker-paper { filter: drop-shadow(0 2px 4px #00000080); }
 [data-appearance="dark"] .glass-arrow-label { stroke: var(--paper, #222); }
+.glass-arrow-bend { z-index: 9; }
+.glass-arrow-bend::before { inset: 6.5px; border-width: 1.5px; background: color-mix(in srgb, var(--accent, #326eaa) 22%, var(--paper, #fff)); }
+.glass-arrow-bend[data-arrow-shape-handle="insert"]::before { opacity: 0.7; }

@@ -13,7 +13,7 @@ export const stickerLayer = "notes";
 export const customStickerBytes = 300_000;
 const imageType = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
 
-export const arrowStyles = ["straight", "curved"];
+export const arrowStyles = ["straight", "curved", "u", "c"];
 export const arrowColors = ["ink", "red", "blue", "green"];
 export const arrowHeads = ["solid", "open", "none"];
 
@@ -58,4 +58,19 @@ export function arrowEndKey(end) {
   if (end.word) return `${base}:word:${end.word.index}`;
   if (end.at) return `${base}:at:${end.at.x.toFixed(3)},${end.at.y.toFixed(3)}`;
   return base;
+}
+
+// A bend point sits at `t` along the from-to line and `n` across it, both as parts of that line's length,
+// so it follows its ends through reflow. Depth is how far a U dips or a C stands off, in px; the sign picks the side.
+export const arrowBendLimit = 8;
+export const arrowDepthLimit = 400;
+
+export function validArrowBends(value) {
+  return Array.isArray(value) && value.length <= arrowBendLimit && value.every(bend =>
+    bend && typeof bend === "object" && !Array.isArray(bend) && Object.keys(bend).length === 2
+    && [bend.t, bend.n].every(part => typeof part === "number" && Number.isFinite(part) && Math.abs(part) <= 4));
+}
+
+export function validArrowDepth(value) {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= arrowDepthLimit;
 }

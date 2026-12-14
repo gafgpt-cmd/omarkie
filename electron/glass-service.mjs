@@ -17,7 +17,7 @@ import {
 import {
   inkColors, inkWidths, validInkBox, validInkColor, validInkParts, validInkSize, validInkTool,
 } from "../shared/ink-core.mjs";
-import { arrowColors, arrowEndKey, arrowHeads, arrowStyles, stickerIds, stickerLayer, validArrowEnd, validStickerImage } from "../shared/glass-marks.mjs";
+import { arrowBendLimit, arrowColors, arrowDepthLimit, arrowEndKey, arrowHeads, arrowStyles, stickerIds, stickerLayer, validArrowBends, validArrowDepth, validArrowEnd, validStickerImage } from "../shared/glass-marks.mjs";
 import {
   validCompareFields, validMeasureFields, validSheetLabelFields, validTraceFields,
 } from "../shared/glass-visual.mjs";
@@ -3162,7 +3162,7 @@ export function stickerFields(fields, partial) {
   return values;
 }
 
-const arrowFieldNames = new Set(["kind", "from", "to", "style", "color", "head", "label"]);
+const arrowFieldNames = new Set(["kind", "from", "to", "style", "color", "head", "label", "bends", "depth"]);
 
 // An arrow points from one end to another; both ends are stored, so a reflow re-routes it.
 export function arrowFields(fields, partial) {
@@ -3184,6 +3184,12 @@ export function arrowFields(fields, partial) {
     } else if (field === "head") {
       if (!arrowHeads.includes(value)) throw new Error(`Arrow head must be one of: ${arrowHeads.join(", ")}.`);
       values.head = value;
+    } else if (field === "bends") {
+      if (!validArrowBends(value)) throw new Error(`Arrow bends must be up to ${arrowBendLimit} points of {t, n} within ±4.`);
+      values.bends = value;
+    } else if (field === "depth") {
+      if (!validArrowDepth(value)) throw new Error(`Arrow depth must be a number within ±${arrowDepthLimit}.`);
+      values.depth = value;
     } else {
       if (typeof value !== "string" || value.length > 240 || value.includes("\u0000")) throw new Error("Arrow label must be text up to 240 characters.");
       values.label = value;
