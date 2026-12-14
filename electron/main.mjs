@@ -680,7 +680,7 @@ const handlers = {
     if (deckReads.test(String(request?.action))) await syncDeck();
     const result = await glassRuntime.service.request(request);
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
-      && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
+      && result.magnet?.fields?.kind === "clip" && /^(reading|excerpt)-/.test(result.magnet.id);
     if (readingClipMutation || ["undo", "redo"].includes(request.action) || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
         request.preview !== true && ["srs-card", "srs-answer", "srs-review"].includes(request.action)) announceGlass(request, result, folder);
     return result;

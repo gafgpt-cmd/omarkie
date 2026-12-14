@@ -1,3 +1,4 @@
+export const clipPins: readonly ["excerpt", "sticker"];
 export const clipDefaults: {
   w: number; h: number; minW: number; minH: number; maxW: number; maxH: number;
   foldedW: number; foldedH: number; textLimit: number; titleLimit: number; offsetLimit: number;

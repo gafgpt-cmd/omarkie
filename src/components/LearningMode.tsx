@@ -618,7 +618,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     setExploded(undefined);
     if (line != null) editor()?.jump(line);
   }
-  async function pullExcerpt(target: ReadingTarget, open = true) {
+  // OM-202: the piece stays on its words; Explode is a lens the reader opens by choice.
+  async function pullExcerpt(target: ReadingTarget, open = false, pin: "excerpt" | "sticker" = "excerpt", start?: number) {
     const api = window.desktop?.glass;
     if (!api || !note || !saved) return;
     const quote = target.quote.trim();
@@ -629,7 +630,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         note,
         action: "add",
         magnet,
-        fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target) },
+        fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target), pin,
+          start: start ?? Math.max(0, target.block.indexOf(quote)) },
       });
       if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
       dismiss();
@@ -1171,7 +1173,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         </div>}
         {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><Highlighter size={15} aria-hidden="true" />{t("Capture")}</button>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}><SquareStack size={15} aria-hidden="true" />{t("制作卡片")}<kbd className="layers-key" aria-hidden="true">C</kbd></button>
-        {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt onClick={() => void pullExcerpt(selection.target)}><Expand size={15} aria-hidden="true" />{t("Pull excerpt")}</button>}
+        {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={15} aria-hidden="true" />{t("Pull excerpt")}</button>}
+        {saved && note && window.desktop?.glass && <button type="button" data-send-sticker title={t("Lift these words into a sticker over themselves; drag it off, it stays tethered")} onClick={() => void pullExcerpt(selection.target, false, "sticker", selection.range?.start)}><StickyNote size={15} aria-hidden="true" />{t("Send to sticker")}</button>}
         {host.canvas && note && <button type="button" data-send-to-board title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={15} aria-hidden="true" />{t("Send to board")}</button>}
         {openBoard && note && <button type="button" title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={15} aria-hidden="true" />{t("Clip to board")}</button>}
         {openBoard && note && selection.target.headings.length > 0 && <button type="button" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={15} aria-hidden="true" />{t("Heading to board")}</button>}

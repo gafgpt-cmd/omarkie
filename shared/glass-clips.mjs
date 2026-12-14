@@ -11,6 +11,8 @@ export const extraPageDefaults = {
   textLimit: 20_000, titleLimit: 120, offsetLimit: 200_000,
 };
 export const extraPagePapers = ["lined", "grid", "dotted", "kraft", "plain"];
+// OM-202: a pinned clip sits on its own words. "excerpt" marks them in place, "sticker" lifts a paper copy.
+export const clipPins = ["excerpt", "sticker"];
 export const cutoutDefaults = {
   w: 280, minW: 48, maxW: 1600, minH: 40, maxH: 1600,
   offsetLimit: 200_000, nameLimit: 200, lassoLimit: 160, minCropPx: 10,
@@ -105,7 +107,7 @@ function baseFields(values, field, value, labels) {
 function sheetValues(kind, defaults, fields, partial) {
   const labels = { kind, offsetLimit: defaults.offsetLimit, minW: defaults.minW, maxW: defaults.maxW, minH: defaults.minH, maxH: defaults.maxH,
     x: `${kind} x`, y: `${kind} y`, w: `${kind} width`, h: `${kind} height` };
-  const allowed = new Set(["kind", "text", "title", ...(kind === "extra-page" ? ["paper"] : []), "anchor", "source", "x", "y", "w", "h", "folded", "strokes", "notePath", "savedAt", "updatedAt"]);
+  const allowed = new Set(["kind", "text", "title", ...(kind === "extra-page" ? ["paper"] : []), ...(kind === "clip" ? ["pin", "start", "cover"] : []), "anchor", "source", "x", "y", "w", "h", "folded", "strokes", "notePath", "savedAt", "updatedAt"]);
   const values = {};
   for (const [field, value] of Object.entries(fields)) {
     if (!allowed.has(field)) throw new Error(`Unknown ${kind} field: ${field}.`);
@@ -119,9 +121,15 @@ function sheetValues(kind, defaults, fields, partial) {
     } else if (field === "paper") {
       if (!extraPagePapers.includes(value)) throw new Error(`Extra page paper must be one of: ${extraPagePapers.join(", ")}.`);
       values.paper = value;
-    } else if (field === "folded") {
-      if (typeof value !== "boolean") throw new Error(`${kind} folded must be true or false.`);
-      values.folded = value;
+    } else if (field === "folded" || field === "cover") {
+      if (typeof value !== "boolean") throw new Error(`${kind} ${field} must be true or false.`);
+      values[field] = value;
+    } else if (field === "pin") {
+      if (!clipPins.includes(value)) throw new Error(`Clip pin must be one of: ${clipPins.join(", ")}.`);
+      values.pin = value;
+    } else if (field === "start") {
+      if (!Number.isInteger(value) || value < 0 || value > defaults.textLimit * 4) throw new Error("Clip start must be a character offset.");
+      values.start = value;
     } else if (field === "strokes") {
       const strokes = validSheetStrokes(value);
       if (!strokes) throw new Error(`${kind} ink is invalid.`);
