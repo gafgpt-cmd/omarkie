@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, photoDecoded, readinessReport, saved } from "./app-readiness.mjs";
 const root = process.cwd(),
-  qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-qa";
+  qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-qa");
 await mkdir(qa, { recursive: true });
 const dataDir = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-desktop-")));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: dataDir, OMARKIE_LANGUAGE: "zh" });
