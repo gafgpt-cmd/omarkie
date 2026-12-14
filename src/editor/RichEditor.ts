@@ -110,6 +110,8 @@ export class RichEditor {
       if (["Enter", " "].includes(key.key) && key.target instanceof Element && key.target.closest('button.md-ui[contenteditable="false"]')) return;
       if (key.key === "Enter" && (key.metaKey || key.ctrlKey) && this.caretEmbed()) return;
       if (["Tab", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Escape"].includes(key.key) || ((key.metaKey || key.ctrlKey) && ["a", "c", "f"].includes(key.key.toLowerCase()))) return;
+      // A read-only page edits nothing on a key, so the key belongs to the app: Glass tools, Ctrl+Z on the glass.
+      if (!(key.target instanceof Element && key.target.closest(".cm-editor, input, textarea, select, [contenteditable='true']"))) return;
     }
     event.preventDefault(); event.stopImmediatePropagation();
   };
@@ -1335,12 +1337,15 @@ export class RichEditor {
       else { this.emojiIndex = (this.emojiIndex + (event.key === "ArrowDown" ? 1 : -1) + this.emojiOptions.length) % this.emojiOptions.length; this.updateEmoji(); }
       return;
     }
-    if (event.key === "z" && (event.metaKey || event.ctrlKey)) {
+    const letter = event.key.toLowerCase();
+    if ((event.metaKey || event.ctrlKey) && !event.altKey && (letter === "z" || (letter === "y" && !event.shiftKey))) {
+      if (this.readOnly) return;
       event.preventDefault();
-      if (event.shiftKey) this.redo(); else this.undo();
+      if (event.shiftKey || letter === "y") this.redo(); else this.undo();
       return;
     }
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey &&
+    if (this.readOnly && event.key !== "Enter" && !event.key.startsWith("Arrow")) return;
+    if (event.key === "Enter" && !this.readOnly && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey &&
         window.getSelection()?.anchorNode?.parentElement?.closest("td,th")) {
       event.preventDefault();
       this.tableAction("row");
@@ -1964,6 +1969,13 @@ export class RichEditor {
             },
             {
               key: "Mod-Shift-z",
+              run: () => {
+                this.redo();
+                return true;
+              },
+            },
+            {
+              key: "Mod-y",
               run: () => {
                 this.redo();
                 return true;
