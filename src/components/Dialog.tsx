@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { t } from "../i18n";
+import { HelpButton } from "./HelpButton";
 const visibleControl = (control: HTMLElement) => (!control.closest("details:not([open])") || control.matches("summary")) && [...control.getClientRects()].some(rect => rect.width > 0 && rect.height > 0) && getComputedStyle(control).visibility === "visible";
-export function Dialog({ title, close, children }: { title: string; close(): void; children: ReactNode }) {
+export function Dialog({ title, close, children, help }: { title: string; close(): void; children: ReactNode; help?: string }) {
   const root = useRef<HTMLElement>(null), closing = useRef(close);
   useLayoutEffect(() => { closing.current = close; }, [close]);
   useLayoutEffect(() => {
@@ -24,7 +25,7 @@ export function Dialog({ title, close, children }: { title: string; close(): voi
   }, []);
   return <div className="dialog-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) closing.current(); }}>
     <section ref={root} className="utility-dialog" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="dialog-heading"><h2>{title}</h2><button type="button" onClick={close} aria-label={t("关闭{{title}}", { title })}>×</button></div>
+      <div className="dialog-heading"><h2>{title}{help && <HelpButton topic={help} />}</h2><button type="button" onClick={close} aria-label={t("关闭{{title}}", { title })}>×</button></div>
       {children}
     </section>
   </div>;

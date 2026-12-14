@@ -37,7 +37,7 @@ async function area() {
 }
 
 const slots = ladder => foldSlotsFrom({ ladder });
-const payloadPrefs = (baseUrl, extra = {}) => ({ payloadEnabled: true, payloadBaseUrl: baseUrl, payloadModel: "fixture-model", payloadAllowedOrigins: [REMOTE], ...extra });
+const payloadPrefs = (baseUrl, extra = {}) => ({ payloadBaseUrl: baseUrl, payloadModel: "fixture-model", payloadAllowedOrigins: [REMOTE], ...extra });
 
 // A faithful synthetic agent: every line is the unit's first sentence, quoted as its own evidence.
 function faithful(units) {
@@ -75,8 +75,9 @@ test("route decision: local by default, model routes only after the exact destin
 
   const remote = { route: "payload", payloadModel: "slot-model" };
   assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE, { payloadAllowedOrigins: [] }), foldSlots: slots(remote) } }).code, "FOLD_PAYLOAD_UNSET");
-  assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE, { payloadEnabled: false }), foldSlots: slots({ ...remote, allow: REMOTE }) } }).code, "FOLD_PAYLOAD_UNSET");
-  assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(LOOPBACK, { payloadEnabled: false, payloadModel: "" }), foldSlots: slots({ route: "payload" }) } }).code, "FOLD_PAYLOAD_UNSET", "Payload setup comes before the model name");
+  assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs("http://fixture.example.test/v1"), foldSlots: slots({ ...remote, allow: REMOTE }) } }).code, "FOLD_PAYLOAD_UNSET");
+  assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs("not a url", { payloadModel: "" }), foldSlots: slots({ route: "payload" }) } }).code, "FOLD_PAYLOAD_UNSET", "Payload setup comes before the model name");
+  assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(LOOPBACK, { payloadModel: "" }), foldSlots: slots({ route: "payload" }) } }).code, "FOLD_MODEL_UNSET", "Payload is on by default: a loopback URL only needs a model");
   assert.equal(foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE), foldSlots: slots(remote) } }).code, "FOLD_EGRESS_UNCONFIRMED");
   const open = foldRoute({ slot: "ladder", preferences: { ...payloadPrefs(REMOTE), foldSlots: slots({ ...remote, allow: REMOTE }) } });
   assert.deepEqual([open.ready, open.model, open.egress, open.connection.neverOnline], [true, "slot-model", { kind: "remote", destination: REMOTE }, false]);

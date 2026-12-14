@@ -105,7 +105,7 @@ async function capture(page, name) {
     });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
     const pinHere = page.locator("[data-glass-pin-here]");
-    await pinHere.scrollIntoViewIfNeeded();
+    await pinHere.evaluate(el => el.scrollIntoView({ block: "center" }));
     const [target, tray] = await Promise.all([pinHere.boundingBox(), page.locator(".glass-tray").boundingBox()]);
     assert.ok(target && tray && target.y + target.height <= tray.y, "the player controls are reachable above the tray at 200%");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));

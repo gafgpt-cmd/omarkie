@@ -12,6 +12,7 @@ import LeechRescue from "./LeechRescue";
 import { QuickReview } from "./QuickReview";
 import { StudySteps } from "./StudySteps";
 import "./study-review.css";
+import { HelpButton } from "./HelpButton";
 
 const grades: SrsGrade[] = ["again", "hard", "good", "easy"];
 
@@ -251,7 +252,7 @@ export default function SrsPanel({ close, openSource, notes, start }: {
     <header className="srs-head" role="none">
       <strong data-srs-count>{loading ? t("正在读取卡片…") : quick ? sheet.length : card ? `${index + 1} / ${plan.cards.length}` : index > 0 || expired ? t("Session finished") : t("No cards due")}</strong>
       <span className="srs-source">{quick ? t("Quick review") : card ? card.note : t("Study queue")}</span>
-      <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button>
+      <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button><HelpButton topic={quick ? "quick-review" : "test-me"} />
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
     <StudySteps current={quick || !card ? "review" : revealed ? "grade" : "quiz"} go={loading || busy ? undefined : {

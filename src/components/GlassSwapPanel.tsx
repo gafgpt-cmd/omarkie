@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { useDialogFocus } from "../glass/dialog-focus";
 import type { LiveTutor } from "./tutor-live";
 import CompareSlider from "./CompareSlider";
+import { HelpButton } from "./HelpButton";
 
 type Preview = { base64: string; mime: string } | null;
 export type SwapCandidate = {
@@ -282,7 +283,7 @@ export default function GlassSwapPanel({ note, vault, element, live, onClose, on
   const aspect = [candidate, current].find(row => row?.width && row.height);
   return <div ref={panel} className="glass-swap-panel" data-swap-panel data-swap-element={element.id} role="dialog" aria-label={t("Change element")}>
     <header className="glass-swap-head" role="none">
-      <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong>
+      <strong>{t("Change {{kind}}", { kind: elementLabels[options?.element.kind ?? element.kind] ?? t("Element") })}</strong><HelpButton topic="swap" />
       <button type="button" data-swap-close aria-label={t("Close")} title={t("Close")} onClick={onClose}><X size={14} /></button>
     </header>
     <label className="glass-swap-complaint">{t("What is wrong?")}

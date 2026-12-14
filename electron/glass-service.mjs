@@ -37,6 +37,8 @@ import {
   linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
+import { commentLines } from "../shared/glass-export.mjs";
+import { applyFlatten, flattenKinds, flattenLabel, highlightHunk, hunkDiff, overlapping, seeLines, timestampLines, voiceLines } from "../shared/glass-flatten.mjs";
 import { journalTimeline, magnetLives, magnetsAt, parseScrubTime, scrubJournal, scrubPreviews } from "../shared/glass-scrub.mjs";
 import { cardGrowth } from "../shared/fold-growth.mjs";
 import {
@@ -1660,9 +1662,9 @@ export class GlassService {
     return dir;
   }
 
-  async mergeImageMapping({ kind, fields, magnet, journal, settings }) {
+  async mergeImageMapping({ kind, fields, magnet, journal, settings, taken: claimed }) {
     const directory = this.attachmentDir(settings.root, settings.attachmentFolder);
-    const taken = new Set(await readdir(directory).catch(() => []));
+    const taken = claimed ?? new Set(await readdir(directory).catch(() => []));
     let bytes, base, extension;
     if (kind === "ink") {
       bytes = Buffer.from(inkSvg(fields), "utf8");
@@ -1678,6 +1680,7 @@ export class GlassService {
       extension = path.extname(fields.asset).slice(1).toLowerCase() || "png";
     }
     const assetName = assetFile(base, extension, taken);
+    taken.add(assetName);
     // The file lands at `attachmentFolder/name`; the link is what the note's own folder resolves.
     const storedPath = settings.attachmentFolder ? `${settings.attachmentFolder}/${assetName}` : assetName;
     const assetPath = linkFor(settings, storedPath);
@@ -1845,16 +1848,173 @@ export class GlassService {
     await this.appendRecord(journal, { op: "merge-undo", mergeId: target.id, force: request.force === true,
       hlc: this.clock.next(), device: this.deviceName });
     const replay = await this.readJournal(journal);
-    const magnet = replay.magnets.get(target.magnet);
     let restored = false;
-    if (magnet?.deleted?.active) {
-      await this.appendRecord(journal, { op: "restore", magnetId: target.magnet, hlc: this.clock.next(), device: this.deviceName });
+    for (const id of target.magnets) {
+      if (!replay.magnets.get(id)?.deleted?.active) continue;
+      await this.appendRecord(journal, { op: "restore", magnetId: id, hlc: this.clock.next(), device: this.deviceName });
       restored = true;
     }
     await this.identify(name).catch(() => {});
     this.notify();
     return { ...this.describe(note, journal), undone: true, merge: { ...target, undone: true }, restoredMagnet: restored,
       history: await this.mergeHistoryOf(journal) };
+  }
+
+  // Flatten: every mark with a Markdown rule as one hunk of one diff; the rest stays on Glass.
+  async buildFlatten(request) {
+    if (!this.initialized) await this.loadExisting();
+    this.assertReady();
+    const { note: name, file } = await this.validateNote(request.note);
+    const note = this.notesByPath.get(name);
+    if (!note) throw new Error("Glass note not found.");
+    const journal = this.journalFor(note);
+    const replay = await this.readJournal(journal);
+    const before = await readFile(file);
+    const { bom, text } = decodeNote(before);
+    const eol = noteLineEnding(text);
+    const elements = markdownElements(text);
+    const settings = await this.mergeSettingsFor(file, name);
+    const directory = this.attachmentDir(settings.root, settings.attachmentFolder);
+    const taken = new Set(await readdir(directory).catch(() => []));
+    const views = [...replay.magnets.values()].filter(magnet => !magnet.deleted?.active).map(magnetViewFromMap).filter(view => view.kind);
+    const byId = new Map(views.map(view => [view.id, view]));
+    const locate = fields => {
+      if (fields?.source && typeof fields.source.line === "number") {
+        const exact = elements.find(element => element.kind === fields.source.kind && element.line === fields.source.line)
+          ?? elements.find(element => element.id === fields.source.element);
+        if (exact) return exact;
+      }
+      const anchor = mergeAnchorOf(fields);
+      const element = anchor && resolveMergeElement(elements, anchor)?.element;
+      if (!element) throw new Error("Its paragraph is not in the note any more.");
+      return element;
+    };
+    const hunks = [], stays = [];
+    for (const view of views) {
+      const { fields, kind, id } = view;
+      const label = flattenKinds.includes(kind) ? flattenLabel(kind, fields, mergeKindLabel) : kind;
+      try {
+        let lines, element, asset;
+        if (kind === "sticky" || kind === "card") ({ lines } = mergeLines(kind, fields, { settings }));
+        else if (kind === "image" || kind === "ink") ({ lines, asset } = await this.mergeImageMapping({ kind, fields, magnet: view, journal, settings, taken }));
+        else if (kind === "comment") {
+          lines = commentLines(fields);
+          if (!lines.length) throw new Error("The comment is empty.");
+        } else if (kind === "voice") {
+          if (typeof fields.audio !== "string" || !fields.audio || /[/\\]/.test(fields.audio)) throw new Error("The voice note has no stored audio.");
+          const source = path.join(this.assetDir(journal), fields.audio);
+          const metadata = await info(source);
+          if (!metadata?.isFile() || metadata.isSymbolicLink()) throw new Error("The voice note audio is missing from the glass.");
+          const extension = path.extname(fields.audio).slice(1).toLowerCase() || "webm";
+          const assetName = assetFile(fields.audio, extension, taken);
+          taken.add(assetName);
+          const storedPath = settings.attachmentFolder ? `${settings.attachmentFolder}/${assetName}` : assetName;
+          lines = voiceLines({ link: linkFor(settings, storedPath), name: assetName, transcript: fields.text, linkStyle: settings.linkStyle });
+          asset = { bytes: await readFile(source), name: assetName, rel: storedPath, abs: path.join(directory, assetName) };
+        } else if (kind === "timestamp") {
+          const timeline = byId.get(String(fields.timeline ?? ""));
+          if (!timeline) throw new Error("Its recording is not on the glass any more.");
+          element = locate(timeline.fields);
+          lines = timestampLines({ t: fields.t, label: fields.label, src: timeline.fields.src });
+        } else if (kind === "arrow") {
+          const end = value => {
+            if (value?.kind !== "element") throw new Error("An arrow to a Glass piece has no Markdown link.");
+            return elements.find(item => item.id === value.element) ?? locate({ anchor: value.anchor });
+          };
+          element = end(fields.from);
+          lines = seeLines({ to: end(fields.to), label: fields.label, linkStyle: settings.linkStyle });
+        } else throw new Error("No Markdown rule for this kind.");
+        element ??= locate(fields);
+        hunks.push({ id, kind, label, type: "insert", at: element.to, line: element.line, lines, asset,
+          ...(kind === "comment" && typeof fields.text === "string" ? { instruction: fields.text.slice(0, 2000) } : {}) });
+      } catch (error) {
+        stays.push({ id, kind, label, reason: error.message });
+      }
+    }
+    const marks = Array.isArray(request.highlights) ? request.highlights.slice(0, 500) : [];
+    for (const mark of marks) {
+      if (!mark || typeof mark.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(mark.id) || typeof mark.quote !== "string" || mark.quote.length > 2000) continue;
+      const id = `hl-${mark.id}`, label = "Highlight → ==text==";
+      const element = elements.find(item => item.line === mark.line && text.slice(item.from, item.to).includes(mark.quote.trim()))
+        ?? elements.find(item => text.slice(item.from, item.to).includes(mark.quote.trim()));
+      const hunk = element ? highlightHunk(text, element, mark.quote) : { reason: "Its words are not in the note any more." };
+      if (hunk.reason) stays.push({ id, kind: "highlight", label, reason: hunk.reason, highlight: mark.id });
+      else hunks.push({ ...hunk, id, kind: "highlight", label, line: element.line, lines: [hunk.text], highlight: mark.id });
+    }
+    const clash = overlapping(hunks);
+    for (const hunk of hunks.filter(item => clash.has(item.id)))
+      stays.push({ id: hunk.id, kind: hunk.kind, label: hunk.label, reason: "Another highlight covers the same words.", highlight: hunk.highlight });
+    const kept = hunks.filter(hunk => !clash.has(hunk.id))
+      .sort((left, right) => (left.type === "replace" ? left.from : left.at) - (right.type === "replace" ? right.from : right.at));
+    for (const hunk of kept) hunk.rows = hunkDiff(text, hunk, eol);
+    return { name, file, note, journal, bom, eol, text, beforeBuffer: before, baseHash: hashBytes(before), hunks: kept, stays };
+  }
+
+  publicFlatten(built) {
+    return { note: built.name, baseHash: built.baseHash,
+      hunks: built.hunks.map(({ id, kind, label, line, rows, asset, highlight, instruction }) => ({ id, kind, label, line, diff: rows,
+        attachment: asset?.rel ?? null, ...(highlight ? { highlight } : {}), ...(instruction ? { instruction } : {}) })),
+      stays: built.stays };
+  }
+
+  async flattenPreview(request) {
+    const built = await this.buildFlatten(request);
+    return { ...this.describe(built.note, built.file), flatten: this.publicFlatten(built) };
+  }
+
+  async flattenAccept(request) {
+    if (!request.approved) {
+      const preview = await this.buildFlatten(request);
+      return { ...this.describe(preview.note, preview.file), needsUser: true, preview: this.publicFlatten(preview),
+        message: "Preview only. The user presses Accept in Omarkie; an agent never writes the page." };
+    }
+    await this.initialize();
+    this.assertWritable();
+    const built = await this.buildFlatten(request);
+    const stale = async () => {
+      const again = await this.buildFlatten(request);
+      return { ...this.describe(again.note, again.file), stale: true, preview: this.publicFlatten(again) };
+    };
+    if (typeof request.expectedHash === "string" && request.expectedHash && request.expectedHash !== built.baseHash) return stale();
+    const wanted = new Set(Array.isArray(request.accept) ? request.accept.filter(id => typeof id === "string") : []);
+    const chosen = built.hunks.filter(hunk => wanted.has(hunk.id));
+    if (!chosen.length) throw new Error("Tick at least one change to flatten.");
+    if (hashBytes(await readFile(built.file)) !== built.baseHash) return stale();
+    const buffer = encodeNote({ bom: built.bom, text: applyFlatten(built.text, chosen, built.eol) });
+    const mergeId = `mg-${randomBytes(6).toString("hex")}`;
+    const undoRel = `assets/${path.basename(built.journal, ".jsonl")}/undo-${mergeId}.md`;
+    const undoAbs = path.join(this.storeDir, ...undoRel.split("/"));
+    await mkdir(path.dirname(undoAbs), { recursive: true, mode: 0o700 });
+    await writeBytesAtomic(undoAbs, built.beforeBuffer);
+    const assets = chosen.flatMap(hunk => hunk.asset ? [hunk.asset] : []);
+    for (const asset of assets) {
+      const existing = await readFile(asset.abs).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+      // A different file took that name since the preview: never clobber it, preview again.
+      if (existing && !existing.equals(asset.bytes)) return stale();
+    }
+    const written = [];
+    const magnetIds = chosen.filter(hunk => !hunk.highlight).map(hunk => hunk.id);
+    const highlights = chosen.flatMap(hunk => hunk.highlight ? [hunk.highlight] : []);
+    try {
+      for (const asset of assets) {
+        await mkdir(path.dirname(asset.abs), { recursive: true, mode: 0o700 });
+        await writeBytesAtomic(asset.abs, asset.bytes);
+        written.push(asset.abs);
+      }
+      await this.appendRecord(built.journal, { op: "merge", mergeId, kind: "flatten", magnetIds, highlights, line: null,
+        baseHash: built.baseHash, afterHash: hashBytes(buffer), undo: undoRel,
+        ...(assets.length ? { attachments: assets.map(asset => asset.rel) } : {}), hlc: this.clock.next(), device: this.deviceName });
+      await this.writeNoteBytes(built.file, buffer, built.name);
+    } catch (error) {
+      for (const file of written) await unlink(file).catch(() => {});
+      await this.appendRecord(built.journal, { op: "merge-undo", mergeId, automatic: true, hlc: this.clock.next(), device: this.deviceName }).catch(() => {});
+      throw error;
+    }
+    for (const magnetId of magnetIds) await this.appendRecord(built.journal, { op: "delete", magnetId, hlc: this.clock.next(), device: this.deviceName });
+    await this.identify(built.name).catch(() => {});
+    this.notify();
+    const merge = { id: mergeId, kind: "flatten", magnets: magnetIds, highlights, baseHash: built.baseHash, afterHash: hashBytes(buffer), undone: false, at: null };
+    return { ...this.describe(built.note, built.file), flattened: true, merge, history: await this.mergeHistoryOf(built.journal) };
   }
 
   async liftUp(request) {
@@ -2746,7 +2906,16 @@ export class GlassService {
     const discardHistory = await this.history.captureFile(absolute, text, note.path);
     try { await writeFileAtomic(absolute, text); }
     catch (error) { discardHistory?.(); throw error; }
-    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
+    // The picture beside the scene: any Markdown app shows it, and Excalidraw reopens it editable (scene embedded).
+    let picture;
+    if (request.svg !== undefined) {
+      const svg = validBoardSvg(request.svg), svgFile = boardSvgPath(absolute);
+      const discardPicture = await this.history.captureFile(svgFile, svg, note.path);
+      try { await writeFileAtomic(svgFile, svg); }
+      catch (error) { discardPicture?.(); throw error; }
+      picture = boardSvgPath(asset);
+    }
+    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, ...(picture ? { picture } : {}), bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
   }
 
   // A note's Canvas board written for an agent verb. The bytes go through the note's history, so
@@ -2868,6 +3037,9 @@ export class GlassService {
       text = await readLimited(absolute, boardLimit);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
+      // Only the picture came across (another device, a copied folder): the renderer reads its embedded scene.
+      const svg = await readLimited(boardSvgPath(absolute), boardLimit).catch(missing => { if (missing.code === "ENOENT") return undefined; throw missing; });
+      if (svg !== undefined && boardSvgEditable(svg)) return { scene: blankBoard(), svg, corrupt: false, missing: false };
       return { scene: blankBoard(), corrupt: false, missing: true };
     }
     try {
@@ -2974,7 +3146,7 @@ export class GlassService {
       return this.sync[input.action](input);
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
-      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth",
+      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "flatten-preview", "flatten-accept", "lift-up", "timeline", "scrub", "growth",
       "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-state", "study-set",
       "reading-state", "reading-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
@@ -3003,6 +3175,8 @@ export class GlassService {
     if (input.action === "merge-accept") return this.mergeAccept(input);
     if (input.action === "merge-undo") return this.mergeUndo(input);
     if (input.action === "merge-history") return this.mergeHistory(input);
+    if (input.action === "flatten-preview") return this.flattenPreview(input);
+    if (input.action === "flatten-accept") return this.flattenAccept(input);
     if (input.action === "lift-up") return this.liftUp(input);
     if (input.action === "swap-options") return this.swapOptions(input);
     if (input.action === "swap-apply") return this.swapApply(input);
@@ -3354,6 +3528,18 @@ async function checkCardDefinition(fields) {
 }
 
 const boardLimit = 16 * 1024 * 1024;
+
+const boardSvgPath = file => file.replace(/\.excalidraw\.json$/, ".excalidraw.svg");
+const boardSvgEditable = svg => svg.includes("<!-- payload-type:application/vnd.excalidraw+json -->") && svg.includes("<!-- payload-start -->");
+
+// An exported board picture: an SVG with its Excalidraw scene embedded, and nothing that runs.
+function validBoardSvg(input) {
+  if (typeof input !== "string" || !/^\s*<svg[\s>]/.test(input)) throw new Error("A board picture must be an SVG.");
+  if (Buffer.byteLength(input) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
+  if (!boardSvgEditable(input)) throw new Error("A board picture needs its Excalidraw scene embedded.");
+  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
+  return input.endsWith("\n") ? input : `${input}\n`;
+}
 
 function blankBoard() {
   return { type: "excalidraw", version: 2, source: "omarkie", elements: [], appState: { gridSize: 20, gridModeEnabled: true }, files: {} };

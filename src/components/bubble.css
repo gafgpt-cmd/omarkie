@@ -160,6 +160,7 @@
 .bubble-mic:hover, .bubble-mic:focus-visible { border-color: var(--accent); color: var(--accent); }
 .bubble-mic[data-bubble-mic="recording"] { border-color: var(--error, #b3261e); color: var(--error, #b3261e); background: color-mix(in srgb, var(--error, #b3261e) 10%, transparent); }
 .bubble-mic:disabled { opacity: 0.55; cursor: progress; }
+.bubble-mic[aria-disabled="true"] { border-style: dashed; color: var(--muted, #888); cursor: help; }
 .bubble-actions .primary-button {
   margin-left: auto;
   padding: 2px 14px;

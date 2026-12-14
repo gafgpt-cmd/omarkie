@@ -32156,8 +32156,9 @@
         "assert.equal(foldRoute({ slot: \"estudio\", preferences: { foldSlots: slots({ ...agent, allow: \"agent:opencode\" }) } }).code, \"FOLD_ROUTE_LOCAL\", \"allow is per slot\")",
         "assert.deepEqual([loopback.ready, loopback.egress.kind, loopback.model, loopback.connection.neverOnline], [true, \"loopback\", \"fixture-model\", true])",
         "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(REMOTE, { payloadAllowedOrigins: [] }), foldSlots: slots(remote) } }).code, \"FOLD_PAYLOAD_UNSET\")",
-        "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(REMOTE, { payloadEnabled: false }), foldSlots: slots({ ...remote, allow: REMOTE }) } }).code, \"FOLD_PAYLOAD_UNSET\")",
-        "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(LOOPBACK, { payloadEnabled: false, payloadModel: \"\" }), foldSlots: slots({ route: \"payload\" }) } }).code, \"FOLD_PAYLOAD_UNSET\", \"Payload setup comes before the model name\")",
+        "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(\"http://fixture.example.test/v1\"), foldSlots: slots({ ...remote, allow: REMOTE }) } }).code, \"FOLD_PAYLOAD_UNSET\")",
+        "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(\"not a url\", { payloadModel: \"\" }), foldSlots: slots({ route: \"payload\" }) } }).code, \"FOLD_PAYLOAD_UNSET\", \"Payload setup comes before the model name\")",
+        "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(LOOPBACK, { payloadModel: \"\" }), foldSlots: slots({ route: \"payload\" }) } }).code, \"FOLD_MODEL_UNSET\", \"Payload is on by default: a loopback URL only needs a model\")",
         "assert.equal(foldRoute({ slot: \"ladder\", preferences: { ...payloadPrefs(REMOTE), foldSlots: slots(remote) } }).code, \"FOLD_EGRESS_UNCONFIRMED\")",
         "assert.deepEqual([open.ready, open.model, open.egress, open.connection.neverOnline], [true, \"slot-model\", { kind: \"remote\", destination: REMOTE }, false])",
         "assert.throws(() => foldRoute({ slot: \"nope\", preferences: {} }), /Unknown fold slot/)"
@@ -36780,7 +36781,8 @@
         "expect(dialog.getByRole(\"status\")).toHaveText(t(\"Recording…\"))",
         "expect(input).toHaveValue(example.spoken)",
         "expect(dialog).toContainText(t(\"Local speech-to-text is unavailable. Type your explanation instead.\"))",
-        "expect(button(\"Speak your answer\")).toHaveCount(0)",
+        "expect(button(\"Speak your answer\")).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(dialog.locator(\".srs-error\")).toHaveText(t(\"Set OMARKIE_STT to use voice.\"))",
         "expect(items).toHaveCount(3)",
         "expect(items.nth(0)).toContainText(t(\"Missing: {{tokens}}\", { tokens: \"5 min\" }))",
         "expect(items.nth(1)).toContainText(t(\"Not matched\"))",
@@ -37122,12 +37124,12 @@
       "case": "<module entry>",
       "assertions": [
         "expect(tray).toBeVisible()",
-        "expect(tray.locator('[data-glass-tool=\"voice\"]')).toHaveCount(0)",
-        "expect(tray.locator('[data-glass-tool=\"memo\"]')).toHaveCount(0)",
-        "expect(tray.locator('[data-glass-tool=\"lecture\"]')).toHaveCount(0)",
+        "expect(button).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(barePage.locator(\".glass-notice\")).toHaveText(setup)",
         "expect(barePage.locator(\".element-halo-pill\")).toBeVisible()",
         "expect(barePage.locator(\".glass-bubble\")).toBeVisible()",
-        "expect(barePage.locator(\"[data-bubble-mic]\")).toHaveCount(0)"
+        "expect(bareMic).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(barePage.locator(\".glass-bubble [role=alert]\")).toHaveText(setup)"
       ]
     },
     {

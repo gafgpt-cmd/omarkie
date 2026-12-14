@@ -1,0 +1,4 @@
+{
+  "command": "node tests/tether-desktop.mjs",
+  "seconds": 9
+}

@@ -304,6 +304,9 @@ export function replayMerges(text) {
   }
   return [...merges.values()].reverse().map(record => ({
     id: record.mergeId, magnet: record.magnetId ?? null, kind: record.kind ?? null, line: record.line ?? null,
+    // A flatten holds many magnets and study highlights; a per-mark merge holds one magnet.
+    magnets: Array.isArray(record.magnetIds) ? record.magnetIds.filter(id => typeof id === "string") : record.magnetId ? [record.magnetId] : [],
+    highlights: Array.isArray(record.highlights) ? record.highlights.filter(id => typeof id === "string") : [],
     baseHash: record.baseHash ?? null, afterHash: record.afterHash ?? null, attachment: record.attachment ?? null,
     undo: record.undo, at: record.hlc ?? null, undone: undone.has(record.mergeId),
   }));

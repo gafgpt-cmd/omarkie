@@ -246,7 +246,7 @@ try {
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 
-// Without the hook there is no microphone anywhere: tray, palette and bubble agree.
+// Without the hook every microphone still shows, dimmed, and says how to set voice up: tray and bubble agree.
 const bare = await open(noHook);
 try {
   const { app: bareApp, page: barePage, errors: bareErrors } = bare;
@@ -256,17 +256,33 @@ try {
   await glass(barePage);
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
-  await expect(tray.locator('[data-glass-tool="voice"]')).toHaveCount(0);
-  await expect(tray.locator('[data-glass-tool="memo"]')).toHaveCount(0);
-  await expect(tray.locator('[data-glass-tool="lecture"]')).toHaveCount(0);
+  const setup = "Set OMARKIE_STT to use voice.";
+  for (const id of ["voice", "memo", "lecture"]) {
+    const button = tray.locator(`[data-glass-tool="${id}"]`);
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAttribute("title", new RegExp(`: ${setup.replaceAll(".", "\\.")}$`));
+    const box = await button.boundingBox();
+    await barePage.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(barePage.locator(".glass-notice")).toHaveText(setup);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+  }
+  await tray.locator('[data-glass-tool="voice"]').focus();
+  await barePage.keyboard.press("Enter");
+  await expect(barePage.locator(".glass-notice")).toHaveText(setup);
   const firstBox = await blockBox(barePage, first);
   await barePage.mouse.click(firstBox.x + 60, firstBox.y + 8);
   await expect(barePage.locator(".element-halo-pill")).toBeVisible();
   await barePage.locator('[data-element-action="comment"]').click();
   await expect(barePage.locator(".glass-bubble")).toBeVisible();
-  await expect(barePage.locator("[data-bubble-mic]")).toHaveCount(0);
+  const bareMic = barePage.locator("[data-bubble-mic]");
+  await expect(bareMic).toHaveAttribute("aria-disabled", "true");
+  const micBox = await bareMic.boundingBox();
+  await barePage.mouse.click(micBox.x + micBox.width / 2, micBox.y + micBox.height / 2);
+  await expect(barePage.locator(".glass-bubble [role=alert]")).toHaveText(setup);
+  await expect(bareMic).toHaveAttribute("data-bubble-mic", "idle");
   assert.deepEqual(bareErrors, []);
 } finally { await bare.app.close(); }
 
 assert.ok((await stat(stub)).isFile());
-console.log("PASS: push-to-talk sticky, memo create/play/search, voice ask with X-ray, lecture note with sections and its m4a, hidden without hook, light/dark 1440/720");
+console.log("PASS: push-to-talk sticky, memo create/play/search, voice ask with X-ray, lecture note with sections and its m4a, setup hint without hook, light/dark 1440/720");

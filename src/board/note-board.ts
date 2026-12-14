@@ -40,14 +40,21 @@ export function useBoardLayer(vault: string | null, note: string | undefined): B
 }
 
 export interface LinkedCard { node: CanvasNode & { text?: string }; link: CardLink }
-// Cards on this note's board that came from this note. Pairing makes the board on first use; a peek never does.
-export async function linkedCards(note: string, peek = false): Promise<LinkedCard[]> {
-  const board = await host.canvas!({ action: "pair", note, ...(peek ? { peek: true } : {}) });
-  return canvasNodes(parseCanvas(board.text).canvas).flatMap(node => {
+// Cards on this note's board that came from this note, and how many other cards the board holds (not
+// the note's own card, not groups). Pairing makes the board on first use; a peek never does.
+async function boardCards(note: string, peek: boolean): Promise<{ cards: LinkedCard[]; free: number }> {
+  const board = await host.canvas!({ action: peek ? "peek" : "pair", note });
+  const cards: LinkedCard[] = [];
+  let free = 0;
+  for (const node of canvasNodes(parseCanvas(board.text).canvas)) {
     const link = cardLink(node);
-    return link && link.file === note ? [{ node, link }] : [];
-  });
+    if (link?.file === note) cards.push({ node, link });
+    else if (node.type !== "group" && !("file" in node && node.file === note)) free++;
+  }
+  return { cards, free };
 }
+export const noteBoardCards = (note: string) => boardCards(note, true);
+export const linkedCards = async (note: string, peek = false) => (await boardCards(note, peek)).cards;
 
 // The note's linked cards, read without making a board, again on every board change; [] while `note` is unset.
 export function useLinkedCards(note: string | undefined): LinkedCard[] {
