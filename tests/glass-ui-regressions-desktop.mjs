@@ -1459,13 +1459,10 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
         ["label", "Label", "Label: pin a name on a picture"],
         ["memo", "Voice memo", "Voice memo: audio plus transcript on the Media layer"],
       ]) {
-        // Voice memo lives in the Media menu.
-        if (tool === "memo") await page.locator("[data-glass-media]").click();
         const button = page.locator(`[data-glass-tool="${tool}"]`);
         await expect(button).toBeVisible();
         await expect(button).toHaveAccessibleName(spanish(label));
         await expect(button).toHaveAttribute("title", spanish(title));
-        if (tool === "memo") await page.keyboard.press("Escape");
       }
     });
     await check(spanishCase, async () => {
