@@ -19,7 +19,6 @@
   "Note board layer, {{number}} cards": "Capa Tauler de la nota, {{number}} targetes",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Desactivat per defecte. El motor de dibuix només es carrega en obrir un esbós, i els esbossos es queden fora de línia a .omarkie/assets.",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Obre el tauler: el tauler sencer d'aquesta nota, amb la nota al mig (Ctrl+roda enfora)",
-  "Sketch": "Esbós",
   "Sketch add-on": "Complement Esbós",
   "Sketch: Excalidraw drawings kept with this note": "Esbós: dibuixos d'Excalidraw desats amb aquesta nota",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "El tauler propi d'aquesta nota com a capa: les targetes que envies suren al costat de les seves paraules. Encara sense targetes: l'ull mostra com enviar-ne una i Obre el tauler.",

@@ -19,7 +19,6 @@
   "Note board layer, {{number}} cards": "Stratul Planșa notei, {{number}} fișe",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Oprit implicit. Motorul de desen se încarcă doar când deschizi o schiță, iar schițele rămân offline în .omarkie/assets.",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Deschide planșa: toată planșa acestei note, cu nota în mijloc (Ctrl+rotiță în afară)",
-  "Sketch": "Schiță",
   "Sketch add-on": "Supliment Schiță",
   "Sketch: Excalidraw drawings kept with this note": "Schiță: desene Excalidraw păstrate cu această notă",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "Planșa proprie a acestei note, ca strat: fișele trimise plutesc lângă cuvintele lor. Fără fișe încă: ochiul arată cum trimiți una și Deschide planșa.",

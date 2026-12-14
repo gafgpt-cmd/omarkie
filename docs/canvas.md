@@ -29,6 +29,28 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 - Delete on the board: board only. Delete in the note: card stays, marked **Gone from note**.
 - Board toolbar: show/hide cards per source layer (Note text, Ink, Notes, Media, Cards, Comments). Page cards also hide with their Glass layer.
 - Old paths kept: **Canvas…** picker (was Canvas board…), **Clip to board**, **Heading to board**, rail **Canvas**.
+
+## Board powers
+
+| Control | Does | Saved as |
+|---|---|---|
+| Sticky | yellow sticky note | text card, `x-omarkie-kind: sticky` |
+| Picture | photo card: preview + caption (double-click) | file card, picture copied to `<board> files/`, `x-omarkie-caption` |
+| Pen / Arrow | draw on the board; Escape stops | SVG file card at the stroke, `x-omarkie-kind: ink` |
+| Sketch | Excalidraw drawing; double-click edits it again | SVG with the scene inside, `x-omarkie-kind: sketch` |
+| Pin (P) | card stays put on tidy | `x-omarkie-pin: true` |
+| Search (Ctrl+F) | non-matches dim; Escape clears | nothing |
+| Follow | arrows walk connected cards (Alt+arrow always) | local storage |
+| Cork (Corcho) | cork, paper, pins, yarn; file unchanged | local storage |
+| Tidy / Mind map | tree / radial layout; one undo restores | geometry |
+| Play | story along the strings, Space / arrows, Escape stops | nothing |
+| PNG / Print | board as on screen: PNG, or PDF page | file you pick |
+| Supports / Contradicts (S / C), Weight (W) | typed, weighted string | `x-omarkie-relation`, `x-omarkie-weight` |
+| Ledger | lists contradictions + text cards with no source (no clip, link, `[@cite]`, `[[link]]` or URL) | nothing |
+
+- Picture cards are plain JSON Canvas file nodes: Obsidian shows them.
+- Level dial (toolbar **Level**): Simple = page + Pen, Sticker, Note, Undo; Student = no ledger / typed strings; Research = everything. Notes and boards never change.
+
 ## Round-trip rules
 
 | Kept as is | How |

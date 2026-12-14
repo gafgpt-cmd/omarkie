@@ -19,7 +19,6 @@
   "Note board layer, {{number}} cards": "Capa Tablero de la nota, {{number}} tarjetas",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Desactivado por defecto. El motor de dibujo solo se carga al abrir un boceto, y los bocetos quedan sin conexión en .omarkie/assets.",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Abrir tablero: el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",
-  "Sketch": "Boceto",
   "Sketch add-on": "Complemento Boceto",
   "Sketch: Excalidraw drawings kept with this note": "Boceto: dibujos de Excalidraw guardados con esta nota",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "El tablero propio de esta nota como capa: las tarjetas que envías flotan junto a sus palabras. Sin tarjetas aún: el ojo muestra cómo enviar una y Abrir tablero.",

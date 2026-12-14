@@ -19,7 +19,6 @@
   "Note board layer, {{number}} cards": "Note board layer, {{number}} cards",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)",
-  "Sketch": "Sketch",
   "Sketch add-on": "Sketch add-on",
   "Sketch: Excalidraw drawings kept with this note": "Sketch: Excalidraw drawings kept with this note",
   "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.": "This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.",
