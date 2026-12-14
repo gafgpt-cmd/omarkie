@@ -1,0 +1,17 @@
+{
+  "Accept all drafts": "Accepta tots els esborranys",
+  "Accept draft": "Accepta l'esborrany",
+  "Accept draft: keep it as your own mark": "Accepta l'esborrany: queda't-lo com a marca pròpia",
+  "Accept drafts in {{name}} ({{n}})": "Accepta els esborranys de {{name}} ({{n}})",
+  "Accept the draft first.": "Primer accepta l'esborrany.",
+  "Draft by {{by}}": "Esborrany de {{by}}",
+  "Draft by {{by}}. Not in review, export or the board until you accept it.": "Esborrany de {{by}}. Fora del repàs, l'exportació i el tauler fins que l'acceptis.",
+  "Drafts": "Esborranys",
+  "Drafts the agent proposed. Accept keeps them; reject removes them.": "Esborranys que ha proposat l'agent. Acceptar-los els conserva; rebutjar-los els treu.",
+  "Reject draft": "Rebutja l'esborrany",
+  "Reject draft: remove it (Undo brings it back)": "Rebutja l'esborrany: treu-lo (Desfés el recupera)",
+  "Reject drafts in {{name}} ({{n}})": "Rebutja els esborranys de {{name}} ({{n}})",
+  "Reject drafts in {{name}} ({{n}}). One Undo brings them back.": "Rebutja els esborranys de {{name}} ({{n}}). Un Desfés els recupera.",
+  "Run {{n}}": "Tanda {{n}}",
+  "Your layer": "La teva capa"
+}
