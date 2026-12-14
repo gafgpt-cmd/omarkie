@@ -303,7 +303,7 @@ try {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
       "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
-      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr"]);
+      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "media"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
         if (button.dataset.glassTool) return button.dataset.glassTool;
@@ -351,9 +351,22 @@ try {
       await undoTo(base);
       await notStuck();
     });
+    await check("tool", "media", async () => {
+      // Media opens its menu with Timeline and attach; Escape closes it and gives focus back to the button.
+      const button = tray.locator("[data-glass-media]");
+      await button.click();
+      const menu = page.locator("[data-glass-media-menu]");
+      await expect(menu.locator('[data-glass-tool="timeline"]')).toBeVisible();
+      await expect(menu.locator('[data-glass-tool="attach"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(button).toBeFocused();
+      await notStuck();
+    });
     await check("tool", "timeline", async () => {
       const base = await sig();
-      await tray.locator('[data-glass-tool="timeline"]').click();
+      await tray.locator("[data-glass-media]").click();
+      await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
       await expect.poll(async () => (await sig()).timeline).toBe(base.timeline + 1);
       await undoTo(base);
       await notStuck();
