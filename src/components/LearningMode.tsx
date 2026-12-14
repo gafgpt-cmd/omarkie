@@ -223,7 +223,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (restore) editor()?.focus();
   }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
-  // `replay` "quiet": a write the app makes for a preset or workspace, not a step the user took.
+  // `replay` "quiet": a write the app makes for a preset, a workspace or a flatten's highlights, not a step the user took.
   function change(run: () => Promise<StudyHistory | undefined>, focus = false, replay?: StudyHistory["direction"] | "quiet") {
     pending.current.count += 1; setBusy(true);
     const turn = pending.current.queue.then(async () => {
@@ -571,7 +571,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   async function dropHighlights(ids: string[]) {
     for (const entry of flattenMarks.filter(item => ids.includes(item.id))) {
       flattened.set(flattenKey(entry.id), entry);
-      await write({ ...entry, deleted: true }, entry);
+      await write({ ...entry, deleted: true }, entry, false, true);
     }
   }
   async function restoreHighlights(ids: string[]) {
@@ -579,7 +579,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       const entry = flattened.get(flattenKey(id));
       if (!entry) continue;
       flattened.delete(flattenKey(id));
-      await write(entry, { ...entry, deleted: true });
+      await write(entry, { ...entry, deleted: true }, false, true);
     }
   }
   // Glass undo/redo of a flatten: its highlights come back or go again with it.
