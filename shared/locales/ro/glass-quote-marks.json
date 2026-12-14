@@ -1,0 +1,12 @@
+{
+  "Cover these words again": "Acoperă din nou aceste cuvinte",
+  "Highlight: {{quote}}": "Evidențiere: {{quote}}",
+  "Open link: {{name}}": "Deschide linkul: {{name}}",
+  "Play video: {{name}}": "Redă videoclipul: {{name}}",
+  "Remove this mark (Undo brings it back)": "Elimină acest semn (Anulează îl readuce)",
+  "Remove {{kind}}": "Elimină {{kind}}",
+  "Reveal the covered words": "Dezvăluie cuvintele acoperite",
+  "cover": "acoperire",
+  "highlight": "evidențiere",
+  "link": "link"
+}

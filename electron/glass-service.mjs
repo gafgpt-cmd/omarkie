@@ -49,6 +49,8 @@ import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
 import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
+import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
+import { parseCanvas } from "../shared/json-canvas.mjs";
 import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
@@ -2700,8 +2702,13 @@ export class GlassService {
       if (typeof magnetId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(magnetId)) throw new Error("Use a short board id of letters, digits, _ or -.");
       const asset = this.boardAssetPath(magnetId);
       await mkdir(path.dirname(asset.absolute), { recursive: true, mode: 0o700 });
-      await writeIfMissing(asset.absolute, `${JSON.stringify(blankBoard(), null, 2)}\n`);
+      // An agent's sketch arrives as its first scene: one verb, one mark, already drawn.
+      const scene = request.scene === undefined ? blankBoard() : validBoardScene(request.scene);
+      const text = `${JSON.stringify(scene, null, 2)}\n`;
+      if (Buffer.byteLength(text) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
+      await writeIfMissing(asset.absolute, text);
       const fields = {
+        ...splitDraftFields(request.fields ?? {}).draft,
         kind: "board",
         layer: "media",
         asset: asset.relative,
@@ -2711,7 +2718,7 @@ export class GlassService {
       if (request.anchor !== undefined) fields.anchor = request.anchor;
       for (const key of ["x", "y", "w", "h"]) if (Number.isFinite(request[key])) fields[key] = request[key];
       const added = await this.add({ note: note.path, magnet: magnetId, fields });
-      return { ...added, asset: asset.relative, scene: blankBoard() };
+      return { ...added, asset: asset.relative, scene };
     }
     const { magnet } = await this.boardMagnet(replay, request.magnet);
     const { absolute, relative: asset } = this.boardAssetPath(magnet.id);
@@ -2728,6 +2735,29 @@ export class GlassService {
     try { await writeFileAtomic(absolute, text); }
     catch (error) { discardHistory?.(); throw error; }
     return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
+  }
+
+  // A note's Canvas board written for an agent verb. The bytes go through the note's history, so
+  // Undo puts the board back as it was; a board changed since it was read is refused, never merged.
+  async canvasSave(request) {
+    await this.initialize();
+    this.assertWritable();
+    const note = await this.identify(request.note);
+    const relative = typeof request.board === "string" ? request.board : "";
+    const parts = relative.split("/");
+    if (!/\.canvas$/i.test(relative) || relative.length > 1024 || parts.some(part => !part || part === "." || part === ".." || part.startsWith(".") || part.includes("\\")))
+      throw new Error("The board path is not valid.");
+    const file = path.join(request.home === true ? this.storeDir : this.root, ...parts);
+    if (await realpath(path.dirname(file)).catch(() => null) !== path.dirname(file)) throw new Error("The board path is not valid.");
+    const metadata = await info(file);
+    if (!metadata?.isFile() || metadata.isSymbolicLink()) throw new Error("The board path is not valid.");
+    if (typeof request.text !== "string") throw new Error("A board save needs its text.");
+    if (!parseCanvas(request.text).editable) throw new Error("That board is not valid JSON Canvas.");
+    if (hashBytes(await readFile(file)) !== request.base) throw Object.assign(new Error("The board changed on disk. Read it again."), { code: "EXTERNAL_CHANGE" });
+    const discardHistory = await this.history.captureFile(file, request.text, note.path);
+    try { await writeFileAtomic(file, request.text); }
+    catch (error) { discardHistory?.(); throw error; }
+    return { note: note.path, board: relative, hash: hashBytes(Buffer.from(request.text)) };
   }
 
   async boardMagnet(replay, id) {
@@ -2834,6 +2864,7 @@ export class GlassService {
     if (input.action === "status") return this.status();
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
+    if (input.action === "canvas-save") return this.canvasSave(input);
     if (input.action === "study-sections" || input.action === "study-cards") {
       this.assertReady();
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
@@ -3338,6 +3369,7 @@ function validateKindFields(kind, fields, partial) {
     }
     return values;
   }
+  if (isQuoteMark(kind)) return quoteMarkFields(kind, fields, partial);
   if (kind === "clip") return clipFieldValues(partial ? fields : { ...fields, kind: "clip" }, partial);
   if (kind === "extra-page") return extraPageFieldValues(partial ? fields : { ...fields, kind: "extra-page" }, partial);
   if (kind === "cutout") return cutoutFieldValues(partial ? fields : { ...fields, kind: "cutout" }, partial);

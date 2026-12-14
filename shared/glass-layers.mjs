@@ -28,6 +28,9 @@ const kindLayers = {
   cutout: "media",
   board: "media",
   card: "cards",
+  highlight: "ink",
+  cover: "notes",
+  link: "media",
   comment: "comments",
 };
 
