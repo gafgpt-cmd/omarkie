@@ -35,5 +35,12 @@
   "Spatial recall": "空间回忆",
   "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "空间回忆：显示答案前，先问卡片在笔记白板上的位置；答案会把它飞回原处。评分不变。",
   "Where was it on the note board?": "它在笔记白板的哪里？",
-  "Here on the note board": "就在笔记白板这里"
+  "Here on the note board": "就在笔记白板这里",
+  "Send to": "发送到",
+  "A board you pick": "你选的白板",
+  "Send the selected words to a board or out as an excerpt": "把选中的文字发送到白板，或作为摘录拉出",
+  "Pull the selected words out into Explode with a live tether": "把选中的文字拉到 Explode，带实时连线",
+  "Sent to the note board": "已发送到笔记白板",
+  "Pulled out as an excerpt": "已作为摘录拉出",
+  "Undo the send": "撤销发送"
 }

@@ -39,5 +39,12 @@
   "Spatial recall": "Record espacial",
   "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Record espacial: abans de la resposta, pregunta on és la targeta al tauler de la nota; la resposta l'hi porta volant. Les qualificacions no canvien.",
   "Where was it on the note board?": "On era al tauler de la nota?",
-  "Here on the note board": "Aquí, al tauler de la nota"
+  "Here on the note board": "Aquí, al tauler de la nota",
+  "Send to": "Envia a",
+  "A board you pick": "Un tauler que triïs",
+  "Send the selected words to a board or out as an excerpt": "Envia les paraules seleccionades a un tauler o com a extracte",
+  "Pull the selected words out into Explode with a live tether": "Treu les paraules seleccionades a Explode amb un fil viu",
+  "Sent to the note board": "Enviat al tauler de la nota",
+  "Pulled out as an excerpt": "Tret com a extracte",
+  "Undo the send": "Desfés l'enviament"
 }

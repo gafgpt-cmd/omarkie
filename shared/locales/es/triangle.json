@@ -39,5 +39,12 @@
   "Spatial recall": "Recuerdo espacial",
   "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Recuerdo espacial: antes de la respuesta, pregunta dónde está la tarjeta en el tablero de la nota; la respuesta la lleva volando allí. Las notas no cambian.",
   "Where was it on the note board?": "¿Dónde estaba en el tablero de la nota?",
-  "Here on the note board": "Aquí, en el tablero de la nota"
+  "Here on the note board": "Aquí, en el tablero de la nota",
+  "Send to": "Enviar a",
+  "A board you pick": "Un tablero que elijas",
+  "Send the selected words to a board or out as an excerpt": "Envía las palabras seleccionadas a un tablero o como extracto",
+  "Pull the selected words out into Explode with a live tether": "Saca las palabras seleccionadas a Explode con un hilo vivo",
+  "Sent to the note board": "Enviado al tablero de la nota",
+  "Pulled out as an excerpt": "Sacado como extracto",
+  "Undo the send": "Deshacer el envío"
 }

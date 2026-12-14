@@ -148,6 +148,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Highlight 1–4**: amber, blue, rose, green study highlights.
 - **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
+- **Send to** ▾: one menu for the selection: **Note board**, **A board you pick**, **Heading**, **Excerpt**. `Enter` opens, `↑`/`↓` walk, `Esc` closes. Note board and Excerpt leave an **Undo** pill for 8 s. The entries below stay too.
 - **Pull excerpt**: pull the selected quote into Explode view with a live tether.
 - **Clip to board / Heading to board**: send the quote or section to a Canvas board you pick.
 - **Send to board**: put the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).

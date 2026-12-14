@@ -310,6 +310,62 @@ try {
   await study.getByRole("button", { name: "Back to cards", exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem("omarkie:spatial-recall")), "off");
 
+  // OM-171 Send to: one selection menu (note board, picked board, heading, excerpt); the old entries stay beside it.
+  const page_ = page.locator(".document-editor:not([hidden]) .rich-document");
+  const bar = page.getByRole("group", { name: t("选区操作"), exact: true });
+  const sendTo = bar.locator("[data-send-to-menu]"), menu = bar.getByRole("menu", { name: "Send to", exact: true });
+  const pill = page.locator("[data-selection-sent]");
+  const selectPassage = async start => {
+    await page_.getByText(start, { exact: false }).first().selectText();
+    await page.keyboard.press("Alt+Enter");
+    await expect(sendTo).toBeVisible();
+  };
+  const clips = () => page.evaluate(async () => ((await window.desktop.glass({ note: "lecture.md", action: "show" }))?.value?.magnets ?? [])
+    .filter(magnet => magnet.fields?.kind === "clip").length);
+  await selectPassage("Interleaving mixes");
+  assert.equal(await sendTo.getAttribute("title"), "Send the selected words to a board or out as an excerpt");
+  await expect(bar.locator("[data-send-to-board]")).toHaveCount(1);
+  await expect(bar.getByRole("button", { name: "Pull excerpt", exact: true })).toHaveCount(1);
+  await sendTo.click();
+  await expect(sendTo).toHaveAttribute("aria-expanded", "true");
+  const items = menu.getByRole("menuitem");
+  assert.deepEqual(await items.allInnerTexts(), ["Note board", "A board you pick", "Heading", "Excerpt"]);
+  for (const item of await items.all()) assert.ok(await item.getAttribute("title"), "every Send to item has a tooltip");
+  await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
+  const textCards = async () => (await sent("text")).length;
+  const textBefore = await textCards();
+  await menu.locator('[data-send-to="board"]').click();
+  await expect.poll(textCards).toBe(textBefore + 1);
+  assert.equal(cardLink((await sent("text")).at(-1)).line, INTERLEAVING);
+  await expect(pill).toContainText("Sent to the note board");
+  assert.equal(await pill.locator("[data-selection-sent-undo]").getAttribute("title"), "Undo the send");
+  await pill.locator("[data-selection-sent-undo]").click();
+  await expect.poll(textCards).toBe(textBefore);
+  await expect(pill).toHaveCount(0);
+  // Keyboard: Enter opens, arrows walk and wrap, Escape closes only the menu, Enter on Excerpt pulls it out; Undo takes it back.
+  const clipsBefore = await clips();
+  await selectPassage("Sleep consolidates");
+  await sendTo.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(menu.locator('[data-send-to="excerpt"]')).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.locator('[data-send-to="board"]')).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(sendTo).toBeFocused();
+  await page.keyboard.press("Enter");
+  for (let step = 0; step < 3; step++) await page.keyboard.press("ArrowDown");
+  await expect(menu.locator('[data-send-to="excerpt"]')).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(clips).toBe(clipsBefore + 1);
+  await expect(pill).toContainText("Pulled out as an excerpt");
+  await pill.locator("[data-selection-sent-undo]").click();
+  await expect.poll(clips).toBe(clipsBefore);
+  const explode = page.locator(".explode-view");
+  if (await explode.isVisible()) { await explode.getByRole("button", { name: "Back to the page", exact: true }).click(); await expect(explode).toBeHidden(); }
+
   assert.equal(await readFile(path.join(folder, "lecture.md"), "utf8"), note, "sending never edits the note");
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);

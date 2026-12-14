@@ -19,6 +19,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | **Display → Note board** | the note's board |
 | Explode **Open free board** | lays the pages out on the same board |
 | Selection popup **Send to board** | quote card, linked back |
+| Selection popup **Send to** ▾ → **Note board** / **A board you pick** / **Heading** / **Excerpt** | same actions as the single entries, one menu; Undo pill |
 | Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
 | Glass tray **Send ink**, then click a stroke | ink card, linked back |
 | Comment bubble **Board** | comment + thread card |

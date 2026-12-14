@@ -37,5 +37,12 @@
   "Spatial recall": "Spatial recall",
   "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.",
   "Where was it on the note board?": "Where was it on the note board?",
-  "Here on the note board": "Here on the note board"
+  "Here on the note board": "Here on the note board",
+  "Send to": "Send to",
+  "A board you pick": "A board you pick",
+  "Send the selected words to a board or out as an excerpt": "Send the selected words to a board or out as an excerpt",
+  "Pull the selected words out into Explode with a live tether": "Pull the selected words out into Explode with a live tether",
+  "Sent to the note board": "Sent to the note board",
+  "Pulled out as an excerpt": "Pulled out as an excerpt",
+  "Undo the send": "Undo the send"
 }

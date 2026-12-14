@@ -39,5 +39,12 @@
   "Spatial recall": "Reamintire spațială",
   "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Reamintire spațială: înainte de răspuns, întreabă unde stă cardul pe tabla notei; răspunsul îl duce în zbor acolo. Notele nu se schimbă.",
   "Where was it on the note board?": "Unde era pe tabla notei?",
-  "Here on the note board": "Aici, pe tabla notei"
+  "Here on the note board": "Aici, pe tabla notei",
+  "Send to": "Trimite la",
+  "A board you pick": "O tablă aleasă de tine",
+  "Send the selected words to a board or out as an excerpt": "Trimite cuvintele selectate pe o tablă sau ca extras",
+  "Pull the selected words out into Explode with a live tether": "Scoate cuvintele selectate în Explode cu un fir viu",
+  "Sent to the note board": "Trimis pe tabla notei",
+  "Pulled out as an excerpt": "Scos ca extras",
+  "Undo the send": "Anulează trimiterea"
 }
