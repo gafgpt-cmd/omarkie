@@ -461,6 +461,8 @@
   .fold-view > :is(.fold-scroller, .fold-topic, .fold-estudio-pane, .fold-edition) { grid-area: 1 / 1 / 2 / 2; }
   .fold-view > .glass-compare[data-compare-overlay] { grid-row: 1 / 2; }
   .fold-bar { position: relative; grid-area: 2 / 1; bottom: auto; margin-block-end: 32px; max-width: calc(100% - 32px); }
+  /* In-flow bar: the corner joins the bar instead of floating over the page above it. */
+  .fold-corner { position: static; justify-self: end; padding: 0; background: none; box-shadow: none; }
   .fold-track { max-width: 100%; }
   .fold-track .fold-stop { white-space: normal; overflow-wrap: anywhere; text-align: center; }
   .fold-stop { padding: 3px clamp(2px, 0.7vw, 6px); font-size: 11px; }

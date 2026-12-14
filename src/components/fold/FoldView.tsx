@@ -669,7 +669,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
         root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(frame.width - halfBar - gutter, center))}px`);
       }
-      const inset = Math.max(0, frame.bottom - barBox.top);
+      const top = Math.min(barBox.top, bar.querySelector(".fold-corner")?.getBoundingClientRect().top ?? barBox.top);
+      const inset = Math.max(0, frame.bottom - top);
       root.style.setProperty("--fold-bar-inset", `${inset}px`);
       root.style.setProperty("--fold-bar-clear", `${floating && inset ? Math.round(inset) + 8 : 0}px`);
     };

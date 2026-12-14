@@ -23,6 +23,7 @@ export function installTooltips(doc: Document = document) {
   const tip = doc.createElement("div");
   tip.className = "om-tip";
   tip.setAttribute("role", "tooltip");
+  tip.setAttribute("aria-hidden", "true");
   tip.id = "om-tip";
   tip.hidden = true;
   doc.body.append(tip);
