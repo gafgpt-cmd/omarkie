@@ -139,3 +139,22 @@ export function studyBoard(markdown, note, limit = 9) {
   });
   return { cards, edges };
 }
+
+// Online finder queries: the note's title and its section headings only, never a sentence of the note.
+// Each keeps the first words of its section, where the found video or picture lands as a link mark.
+export function studyQueries(markdown, note, limit = 3) {
+  const { blocks } = parseBlocks(markdown);
+  const title = blocks.find(block => block.headings.length)?.headings[0] ?? String(note ?? "").replace(/\.(?:md|markdown|mdown)$/i, "").split("/").at(-1);
+  const queries = [], seen = new Set();
+  for (const block of blocks) {
+    if (/^\s*\|/.test(block.raw) || plain(block.text).length < 12) continue;
+    const heading = block.headings.length > 1 ? block.headings.at(-1) : "";
+    const query = plain(`${title ?? ""} ${heading}`).replace(/[^\p{L}\p{N} '-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!query || seen.has(query.toLowerCase())) continue;
+    seen.add(query.toLowerCase());
+    const quote = plain(block.text).split(" ").slice(0, 5).join(" ");
+    queries.push({ query, quote, anchor: anchorOf(block) });
+    if (queries.length >= limit) break;
+  }
+  return queries;
+}

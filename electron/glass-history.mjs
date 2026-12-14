@@ -4,12 +4,12 @@ import path from "node:path";
 import { replayJournalText } from "../shared/glass-core.mjs";
 
 const writes = new Set(["add", "set", "delete", "restore", "asset-display", "clip-save", "voice-memo", "voice-lecture",
-  "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "canvas-save", "study-up"]);
+  "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "canvas-save", "study-up", "study-find"]);
 export const HISTORY_DEPTH = 100;
 const HISTORY_BYTES = 64 * 1024 * 1024;
 const entryBytes = entry => entry.events.reduce((sum, event) =>
   sum + (Buffer.isBuffer(event.forward) ? event.forward.length : 0) + (Buffer.isBuffer(event.inverse) ? event.inverse.length : 0), 0);
-export const recordsHistory = input => writes.has(input.action) || input.action === "board" && input.mode !== "load" || input.action === "card" && input.mode === "page";
+export const recordsHistory = input => writes.has(input.action) && !(input.action === "study-find" && input.preview === true) || input.action === "board" && input.mode !== "load" || input.action === "card" && input.mode === "page";
 
 export class GlassHistory {
   constructor(service) {
