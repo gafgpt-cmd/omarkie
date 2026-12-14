@@ -82,12 +82,9 @@ async function addImage(page, bytes, name) {
 
 async function selectImage(page, id) {
   const frame = page.locator(`.glass-image[data-magnet="${id}"]`);
-  // A loaded picture can still resize after the first box read; a click that lands off it selects nothing, so read and click again.
-  await expect(async () => {
-    const box = await frame.locator("[data-glass-image-body]").boundingBox();
-    await frame.locator("[data-glass-image-body]").click({ position: { x: Math.min(120, Math.round(box.width / 2)), y: Math.round(box.height * 0.6) } });
-    await expect(frame.locator("[data-glass-sheets-toggle]")).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 10_000 });
+  const box = await frame.locator("[data-glass-image-body]").boundingBox();
+  await frame.locator("[data-glass-image-body]").click({ position: { x: Math.min(120, Math.round(box.width / 2)), y: Math.round(box.height * 0.6) } });
+  await expect(frame.locator("[data-glass-sheets-toggle]")).toBeVisible();
   return frame;
 }
 
