@@ -107,6 +107,17 @@ const box = async locator => {
   if (!rect) throw new Error("target is not laid out");
   return rect;
 };
+// A preset that brings the glass back reflows the page: stroke where the passage rests, not where it was.
+async function steadyBox(locator) {
+  let last = await box(locator);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(100);
+    const rect = await box(locator);
+    if (rect.x === last.x && rect.y === last.y && rect.width === last.width && rect.height === last.height) return rect;
+    last = rect;
+  }
+  return last;
+}
 const para = key => rich.locator("p[data-cid]", { hasText: lines[key].slice(0, 24) });
 async function drag(from, to, steps = 8) {
   await page.mouse.move(from.x, from.y);
@@ -115,7 +126,7 @@ async function drag(from, to, steps = 8) {
   await page.mouse.up();
 }
 async function line(key, dy = 0.5, from = 0.15, to = 0.55) {
-  const rect = await box(para(key));
+  const rect = await steadyBox(para(key));
   await drag({ x: rect.x + rect.width * from, y: rect.y + rect.height * dy }, { x: rect.x + rect.width * to, y: rect.y + rect.height * dy }, 10);
 }
 async function clickIn(locator, fx = 0.5, fy = 0.5) {
@@ -176,7 +187,7 @@ async function addImage() {
 // The surface mounts before it lies over the passage: wait until the stroke start is on it.
 const inkReady = async key => {
   if (await expect(page.locator("[data-ink-surface]")).toHaveCount(1, { timeout: 2_000 }).then(() => false, () => true)) return;
-  const rect = await box(para(key));
+  const rect = await steadyBox(para(key));
   const start = { x: rect.x + rect.width * 0.15, y: rect.y + rect.height * 0.5 };
   await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-ink-surface]") != null, start), { timeout: 2_000 }).toBe(true).catch(() => {});
 };
