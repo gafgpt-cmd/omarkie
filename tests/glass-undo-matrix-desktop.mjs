@@ -101,8 +101,7 @@ async function releaseFocus(page) {
 
 const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
 const page = await app.firstWindow(), errors = [];
-page.on("pageerror", error => errors.push(error.message));
-try {
+page.on("pageerror", error => errors.push(error.message));try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1440, 900]);
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
@@ -281,6 +280,78 @@ try {
   await page.keyboard.press("Control+y");
   row("text", "Ctrl+Y redoes it", await expect.poll(text).toBe(typed[1]).then(() => true, () => false), (await text()).slice(-40));
   row("text", "text undo leaves the Glass stack alone", (await depth(page))[0] === glassBefore, JSON.stringify(await depth(page)));
+
+  // One history for the whole app. Five steps, each kept by a different part: a text edit, a Glass sticky,
+  // a side note peeled off the right panel, a card, a layer switch. The Undo button walks them back in exact
+  // reverse order and the Redo button forward; then Ctrl+Z and the redo keys do the same.
+  await page.keyboard.type(" three", { delay: 15 });
+  await page.waitForTimeout(1_200);
+  await learning(page, true);
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+  const actions = page.getByRole("group", { name: "Selection actions", exact: true });
+  const long = Array.from({ length: 12 }, (_, index) => `Point ${index + 1}: recall first, then check the source and note the gap.`).join(" ");
+  // The annotate preset hid the study sheets: the side note needs its sheet shown.
+  const notesSheet = page.locator('.study-sheet-row[data-sheet="notes"] .study-sheet').first();
+  if (await notesSheet.getAttribute("aria-pressed") !== "true") await notesSheet.click();
+  await expect(notesSheet).toHaveAttribute("aria-pressed", "true");
+  await richOf(page).getByText(first, { exact: true }).selectText();
+  await page.keyboard.press("Alt+Enter");
+  await actions.getByRole("button", { name: "Note", exact: true }).click();
+  await actions.getByRole("textbox", { name: "Note", exact: true }).fill(long);
+  await actions.getByRole("button", { name: "Pin note", exact: true }).click();
+  await page.locator(".study-scrap", { hasText: "Point 12:" }).getByRole("button", { name: "Move", exact: true }).click();
+  const side = page.locator(".layers-right .study-tray");
+  await side.getByRole("button", { name: "Move to tray", exact: true }).click();
+  const sideNote = side.locator(".study-scrap", { hasText: "Point 12:" });
+  await expect(sideNote).toBeVisible();
+  await tray.locator('[data-glass-tool="select"]').click();
+  await releaseFocus(page);
+  const hideInk = rail.locator('[data-glass-layer-row="ink"]').getByRole("button", { name: "Hide Ink layer", exact: true });
+  const look = async () => ({ text: (await text()).includes(" three"), sideNote: await sideNote.count(), inkShown: await hideInk.count(), ...await screen(page) });
+  const looks = [{ ...await look(), text: false }, await look()], made = ["text edit"];
+  const make = async (name, act) => {
+    await act();
+    await releaseFocus(page);
+    await page.waitForTimeout(400);
+    looks.push(await look()); made.push(name);
+    row(name, "changes the app", !isDeepStrictEqual(looks.at(-1), looks.at(-2)), JSON.stringify(looks.at(-1)));
+  };
+  // The card goes first and on the other paragraph: its click must not land on the earlier card or the sticky made below.
+  await make("card", async () => {
+    await richOf(page).locator("p[data-cid]", { hasText: first }).click({ position: { x: 8, y: 8 } });
+    await tray.locator('[data-glass-tool="card"]').press("Enter");
+    const dialog = page.getByRole("dialog", { name: "New card" });
+    await dialog.locator('[data-card-new-kind="ai"]').click();
+    await dialog.locator("[data-card-new-question]").fill("Why interleave?");
+    await dialog.locator("[data-card-new-submit]").click();
+    await expect(dialog).toHaveCount(0);
+    if (await page.locator("[data-card-title-edit]:focus").count()) await page.keyboard.press("Escape");
+  });
+  await make("side note delete", async () => {
+    await sideNote.getByRole("button", { name: "Peel off", exact: true }).click();
+    await expect(sideNote).toHaveCount(0);
+  });
+  await make("sticky note", async () => {
+    await page.keyboard.press("n");
+    await expect.poll(async () => (await screen(page)).notes).toBe(looks[1].notes + 1);
+  });
+  await make("layer hide", async () => { await hideInk.click(); await expect(hideInk).toHaveCount(0); });
+  const arrive = async (index, name, check) => {
+    const same = await expect.poll(look, { timeout: 6_000 }).toEqual(looks[index]).then(() => true, () => false);
+    row(name, check, same, same ? "" : `${JSON.stringify(await look())}, wanted ${JSON.stringify(looks[index])}`);
+  };
+  for (const [undo, redo] of [["button", "button"], ["Control+z", "Control+Shift+Z"], ["Control+z", "Control+y"]]) {
+    for (let index = made.length; index > 0; index--) {
+      if (undo === "button") await tray.locator("[data-glass-undo]").click();
+      else { await releaseFocus(page); await page.keyboard.press(undo); }
+      await arrive(index - 1, made[index - 1], undo === "button" ? "Undo button undoes exactly it" : "Ctrl+Z undoes exactly it");
+    }
+    for (let index = 1; index <= made.length; index++) {
+      if (redo === "button") await tray.locator("[data-glass-redo]").click();
+      else { await releaseFocus(page); await page.keyboard.press(redo); }
+      await arrive(index, made[index - 1], redo === "button" ? "Redo button redoes exactly it" : `${redo} redoes exactly it`);
+    }
+  }
   assert.deepEqual(errors, []);
 } finally {
   await app.close();

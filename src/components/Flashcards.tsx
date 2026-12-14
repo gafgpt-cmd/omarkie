@@ -12,6 +12,7 @@ import { parseInlineCards } from "../../shared/inline-cards.mjs";
 import { generateQuestions, mimicExam } from "../../shared/question-gen.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
+import { useOneStep } from "../app-history";
 import { QuestionSpeech } from "./QuestionSpeech";
 import { QuickReview } from "./QuickReview";
 import SpatialRecall from "./SpatialRecall";
@@ -244,6 +245,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
     setMade(null); setSession(null); setGraded([]); setQuick(false); setImportNote("");
     window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
+  useOneStep("cards-made", made, () => run(undoMade));
 
   function buildMimicExam() {
     const remaining = Math.max(0, cardsPerNote - manualCards);

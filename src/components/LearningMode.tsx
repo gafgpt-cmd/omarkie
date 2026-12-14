@@ -61,6 +61,7 @@ import { HelpButton } from "./HelpButton";
 import Scratchpad, { type ScratchKind } from "./Scratchpad";
 import { queueLayerRestore, readWorkspaces, saveWorkspace, workspaceSlots, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
+import { didStep, forgetSteps, kept, ownHistory, redidStep, undidStep, useOneStep } from "../app-history";
 import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
@@ -222,7 +223,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (restore) editor()?.focus();
   }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
-  function change(run: () => Promise<StudyHistory | undefined>, focus = false) {
+  // `replay` "quiet": a write the app makes for a preset or workspace, not a step the user took.
+  function change(run: () => Promise<StudyHistory | undefined>, focus = false, replay?: StudyHistory["direction"] | "quiet") {
     pending.current.count += 1; setBusy(true);
     const turn = pending.current.queue.then(async () => {
       setError("");
@@ -230,6 +232,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         const nextHistory = await run();
         invalidate(value => value + 1);
         setHistory(nextHistory);
+        if (replay === "quiet") forgetSteps("study");
+        else if (replay) (replay === "undo" ? undidStep : redidStep)("study");
+        else if (nextHistory) didStep("study");
         setPicking(undefined);
         dismiss(focus);
         return true;
@@ -239,11 +244,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     pending.current.queue = turn;
     return turn;
   }
-  function write(item: StudyItem, previous?: StudyItem, focus = false) {
+  function write(item: StudyItem, previous?: StudyItem, focus = false, quiet = false) {
     return change(async () => {
       await store(id, { action: "put", item });
       return previous && { direction: "undo", item: previous, inverse: item };
-    }, focus);
+    }, focus, quiet ? "quiet" : undefined);
   }
   function anchorFor(block: HTMLElement, context: ReturnType<EditorHandle["readingContext"]>) {
     const node = context?.nodes.find(node => node.id === block.dataset.cid);
@@ -807,8 +812,15 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return change(async () => {
       await store(id, { action: "put", item: history.item });
       return { direction: direction === "undo" ? "redo" : "undo", item: history.inverse, inverse: history.item };
-    });
+    }, false, direction);
   }
+  // The app history routes Undo and Redo here when a study step (a side note peeled off, a highlight) is the newest.
+  const replayStep = useEffectEvent((direction: StudyHistory["direction"]) => history?.direction === direction && replayHistory(direction).then(done => done || kept));
+  useEffect(() => {
+    const release = ownHistory("study", { undo: () => replayStep("undo"), redo: () => replayStep("redo") });
+    return () => { release(); forgetSteps("study"); };
+  }, []);
+  useOneStep("send-study", sent, () => { const undo = sent?.undo; setSent(undefined); return undo?.().catch((failure: Error) => setError(t(failure.message))); });
   // Where Fold view can send a line: a card (or scrap) at its evidence, a study sheet, the loose tray.
   useEffect(() => {
     const out = fold.out;
@@ -1137,7 +1149,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const sheetsShown = sheets.some(sheet => sheet.visible);
   async function showSheets(visible: boolean) {
     setSolo(undefined);
-    for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet)) return;
+    for (const sheet of sheets) if (sheet.visible !== visible && !await write({ ...sheet, visible }, sheet, false, true)) return;
   }
   // One click sets Fold, study sheets and Glass together; any other mix of rows shows as Custom.
   type Preset = "clean" | "study" | "annotate";
@@ -1179,7 +1191,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (next.glass) queueLayerRestore(next.layers);
     if (saved) for (const sheet of sheets) {
       const visible = next.sheets[sheet.id];
-      if (visible !== undefined && visible !== sheet.visible && !await write({ ...sheet, visible }, sheet)) return;
+      if (visible !== undefined && visible !== sheet.visible && !await write({ ...sheet, visible }, sheet, false, true)) return;
     }
     setSolo(next.sheetSolo && sheets.some(sheet => sheet.id === next.sheetSolo) ? next.sheetSolo : undefined);
   }
