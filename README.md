@@ -132,7 +132,8 @@ PDFs (Linux and Windows): **Open** a `.pdf`, or pass one to `omarkie`, and Omark
 - A selection takes priority. With no selection, read the current block or from the cursor to the end. Source mode reads literal Markdown and uses blank lines to find paragraph boundaries.
 - Install [eSpeak NG](https://github.com/espeak-ng/espeak-ng) separately. Example on Linux: `OMARKIE_TTS='["espeak-ng","--stdin","-b","1"]' omarkie`.
 - Set `OMARKIE_TTS` before launching the app. Use one executable name/path or a JSON array of the executable and fixed arguments. No shell. The program gets UTF-8 text on stdin and must own playback in the foreground.
-- Off by default. Omarkie starts only the configured program, only when asked. No speech engine is bundled. Use a trusted offline program; no eSpeak NG (GPL-3.0) code is included. The note is not edited.
+- No `OMARKIE_TTS`: Omarkie uses the first offline voice it finds on `PATH`: `spd-say` (speech-dispatcher), then `espeak-ng`, then `espeak`. None found = the "not configured" notice.
+- Omarkie starts only the configured or found program, only when asked. No speech engine is bundled. Use a trusted offline program; no eSpeak NG (GPL-3.0) code is included. The note is not edited.
 
 ## Build from source
 

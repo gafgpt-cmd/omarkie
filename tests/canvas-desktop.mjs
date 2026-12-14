@@ -278,11 +278,11 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await expect(empty.getByText(L("Double-click the board or press Ctrl+Enter to add a card."), { exact: true })).toBeVisible();
   await expect(empty.locator(".react-flow__minimap")).toHaveCount(0);
   const box = async selector => empty.locator(selector).boundingBox();
-  const pane = await box(".react-flow__pane"), tools = await box(".canvas-toolbar"), zoom = await box(".react-flow__controls");
+  const pane = await box(".react-flow__pane"), tools = await box(".canvas-toolbar:not(.canvas-powers)"), zoom = await box(".react-flow__controls");
   const textbox = empty.getByRole("textbox", { name: L("Card text") });
   const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   const added = [];
-  for (const [text, x, y] of [["Arriba", pane.x + 20, tools.y + tools.height + 12], ["Abajo", zoom.x + zoom.width + 10, pane.y + pane.height - 20], ["Esquina", pane.x + pane.width - 330, pane.y + pane.height - 20]]) {
+  for (const [text, x, y] of [["Arriba", pane.x + 20, tools.y + tools.height + 12], ["Abajo", zoom.x + zoom.width + 10, pane.y + pane.height - 20], ["Esquina", pane.x + pane.width - 245, pane.y + pane.height - 20]]) {
     await page.mouse.dblclick(x, y);
     await textbox.fill(text);
     const card = await empty.locator(".react-flow__node:has(textarea)").boundingBox();
@@ -354,7 +354,7 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   // This view is full: the card goes just outside it and the view pans only enough to show it, clear of the toolbar.
   {
     const card = await node((await byText("Doble clic")).id).boundingBox(), pane = await dialog.locator(".react-flow__pane").boundingBox();
-    const bar = await dialog.locator(".canvas-toolbar").boundingBox();
+    const bar = await dialog.locator(".canvas-toolbar:not(.canvas-powers)").boundingBox();
     assert.ok(card.x >= pane.x && card.y >= pane.y && card.x + card.width <= pane.x + pane.width && card.y + card.height <= pane.y + pane.height, "the double-clicked card is fully in view");
     assert.ok(card.y >= bar.y + bar.height || card.x >= bar.x + bar.width, "the double-clicked card is clear of the toolbar");
   }
