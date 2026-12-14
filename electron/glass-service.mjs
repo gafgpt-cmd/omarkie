@@ -2773,7 +2773,7 @@ export class GlassService {
     if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
     if (request.sentence !== undefined && (typeof request.sentence !== "string" || request.sentence.length > 500)) throw new Error("Say it in one sentence (up to 500 characters).");
     const labels = {};
-    for (const key of ["gap", "outline", "placeholder"]) {
+    for (const key of ["gap", "outline", "traps", "placeholder"]) {
       const value = request.labels?.[key];
       if (value === undefined) continue;
       if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Study-up labels are short text.");

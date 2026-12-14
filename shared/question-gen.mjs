@@ -90,7 +90,7 @@ const interleave = lists => {
 };
 
 // Sentence ends: a stop, then a space and a capital, digit or opening mark. Decimals ("2.000") have no space.
-const sentencesOf = text => String(text).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}¿¡(*=])/u).filter(Boolean);
+export const sentencesOf = text => String(text).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}¿¡(*=])/u).filter(Boolean);
 // Never-do and negation words: blanking one asks for the polarity, the classic trap.
 const TRAP_RE = /(?<![\p{L}\p{N}])(?:never|nunca|avoid|evitar|contraindicad[oa]s?|contraindicated|do not|don't|not|no)(?![\p{L}\p{N}])/iu;
 

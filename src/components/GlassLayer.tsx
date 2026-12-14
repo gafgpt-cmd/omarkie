@@ -2716,7 +2716,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const run = request.run ?? newStudyRun();
     const value = await send({ action: "study-up", tier: request.tier ?? "local", run, historyGroup: run,
       ...(request.sentence?.trim() ? { sentence: request.sentence.trim() } : {}), ...(request.pieces ? { pieces: request.pieces } : {}), ...(request.by ? { by: request.by } : {}),
-      labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), placeholder: "[…]" } }) as StudyUpResult | undefined;
+      labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), traps: t("Never do"), placeholder: "[…]" } }) as StudyUpResult | undefined;
     if (!value || latest.current.note !== note) return value;
     await reloadAfterMutation();
     setNotice(value.added ? t("Study it up added {{n}} drafts. Accept or reject them in the drafts tray.", { n: value.added }) : t("Nothing to study in this note yet."));

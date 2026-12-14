@@ -35,5 +35,5 @@ export function keepsFamily(recipe, family) {
 // Every piece type, local or from an agent, belongs to one family the sentence can keep or drop.
 export function studyFamily(type) {
   if (type.startsWith("question-") || type === "takeaway" || type === "card") return "cards";
-  return { highlight: "highlights", cover: "covers", sticky: "notes", outline: "outline", gap: "gaps", sticker: "stickers", link: "links", video: "videos" }[type] ?? type;
+  return { highlight: "highlights", cover: "covers", sticky: "notes", traps: "notes", outline: "outline", gap: "gaps", sticker: "stickers", link: "links", video: "videos" }[type] ?? type;
 }

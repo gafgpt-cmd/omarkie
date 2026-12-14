@@ -2,9 +2,11 @@
 // review prompts (cloze, short, MCQ), highlights on key terms and doses, a takeaway card per section,
 // an outline of the headings and a sticky for each term the note uses but never defines.
 import { firstSentence } from "./fold-text.mjs";
-import { DOSE_RE, generateQuestions, parseBlocks } from "./question-gen.mjs";
+import { DOSE_RE, generateQuestions, parseBlocks, sentencesOf } from "./question-gen.mjs";
 
-const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5 };
+const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5, traps: 6 };
+// A prohibition: "Never …", "Do not …", "Avoid …", "Evitar …" or "No" + an infinitive leading the sentence, or "contraindicated" anywhere.
+const neverRe = /^(?:(?:never|nunca|do not|don't|avoid|evitar)(?![\p{L}\p{N}])|no \p{L}+(?:ar|er|ir)(?:la|lo|las|los|se)?(?![\p{L}\p{N}]))|(?<![\p{L}\p{N}])(?:never|nunca|contraindicad[oa]s?|contraindicated)(?![\p{L}\p{N}])/iu;
 const doseRe = new RegExp(DOSE_RE.source, "giu");
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
 const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
@@ -27,7 +29,7 @@ const boldTerms = (text, max) => [...text.matchAll(new RegExp(`\\*\\*([^*]{2,${m
 
 export function localStudyUp(markdown, options = {}) {
   const limits = { ...defaults, ...options.limits };
-  const labels = { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", placeholder: "[…]", ...options.labels };
+  const labels = { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", traps: "Never do", placeholder: "[…]", ...options.labels };
   const note = typeof options.note === "string" ? options.note.replace(/\.(?:md|markdown|mdown)$/i, "") : "";
   const { blocks } = parseBlocks(markdown);
   // Tables and display math are not sentences.
@@ -75,6 +77,15 @@ export function localStudyUp(markdown, options = {}) {
     const heading = block.headings.at(-1)?.replace(/[[\]|#^]+/g, " ").replace(/\s+/g, " ").trim();
     pieces.push({ type: "takeaway", fields: { kind: "card", card: "fold", title: "", question: sentence.slice(0, 2000), answer: plain(block.text).slice(0, 2000),
       stop: "takeaway", ...(note && heading ? { link: `[[${note}#${heading}]]` } : {}), anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: false } });
+  }
+
+  // Never-do list: every rule the note states as a prohibition, word for word, gathered on one sticky by the first.
+  const rules = [];
+  for (const block of prose) for (const sentence of sentencesOf(plain(block.text))) {
+    if (rules.length < limits.traps && sentence.length <= 320 && neverRe.test(sentence) && !rules.some(rule => rule.text === sentence)) rules.push({ text: sentence, block });
+  }
+  if (rules.length >= 2) {
+    pieces.push({ type: "traps", fields: { kind: "sticky", text: `${labels.traps}\n${rules.map(rule => `- ${rule.text}`).join("\n")}`.slice(0, 4000), color: "rose", anchor: anchorOf(rules[0].block), x: 800, y: 0, w: 260, h: 200, folded: false } });
   }
 
   // Heading tree: one sticky at the top with the note's outline.

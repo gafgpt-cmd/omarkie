@@ -12,8 +12,8 @@ import { GlassService } from "../electron/glass-service.mjs";
 const fixtures = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
 const manifest = JSON.parse(await readFile(path.join(fixtures, "manifest.json"), "utf8")).fixtures.filter(row => row.number <= 8);
 const labels = {
-  en: { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", placeholder: "[…]" },
-  es: { gap: "No definido en esta nota: {{term}}. ¿Qué es?", outline: "Esquema", placeholder: "[…]" },
+  en: { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", traps: "Never do", placeholder: "[…]" },
+  es: { gap: "No definido en esta nota: {{term}}. ¿Qué es?", outline: "Esquema", traps: "Nunca hacer", placeholder: "[…]" },
 };
 const scratch = [];
 after(async () => { for (const root of scratch) await rm(root, { recursive: true, force: true }); });
@@ -24,7 +24,7 @@ const sourceWords = markdown => new Set(words(markdown));
 // Every word and number a draft shows must be in the note; only the UI's own label words are allowed on top.
 function invented(fields, vocabulary, language) {
   const label = labels[language];
-  const allowed = new Set([...words(label.gap.replace("{{term}}", "")), ...words(label.outline), "a", "b", "c", "d"]);
+  const allowed = new Set([...words(label.gap.replace("{{term}}", "")), ...words(label.outline), ...words(label.traps), "a", "b", "c", "d"]);
   const shown = [fields.quote, fields.question, fields.answer, fields.text, fields.gap].filter(value => typeof value === "string");
   return [...new Set(shown.flatMap(words))].filter(word => !vocabulary.has(word) && !allowed.has(word));
 }
@@ -47,6 +47,7 @@ function studyPage(title, drafts) {
       const sentence = block.split(/(?<=[.!?])\s+/).find(text => text.includes(quote)) ?? quote;
       return lines.set(sentence, (lines.get(sentence) ?? sentence).replace(quote, `**${quote}**`));
     }, new Map()).values()].map(line => `- ${line}`)),
+    section("Never do", field("traps", "text").map(text => text.split("\n").slice(1).join("\n"))),
     section("Outline", field("outline", "text").map(text => text.split("\n").slice(1).join("\n"))),
     section("Self-test", cards.map(row => `- Q: ${row.fields.question.replace(/\n/g, " ")}\n  A: ${row.fields.answer}`)),
     section("Not defined in the note", field("gap", "gap").map(text => `- ${text}`)),
@@ -54,7 +55,7 @@ function studyPage(title, drafts) {
 }
 
 const typeOf = magnet => magnet.fields.gap ? "gap" : magnet.fields.kind === "highlight" ? "highlight"
-  : magnet.fields.kind === "sticky" ? "outline" : magnet.fields.card === "fold" ? "takeaway" : "question-card";
+  : magnet.fields.kind === "sticky" ? (magnet.fields.color === "rose" ? "traps" : "outline") : magnet.fields.card === "fold" ? "takeaway" : "question-card";
 
 test("study-up on 8 fold-eval fixtures: nothing invented, base files byte-identical, one Undo clears each run", async () => {
   const out = process.env.OMARKIE_STUDY_EVAL_OUT?.trim();
