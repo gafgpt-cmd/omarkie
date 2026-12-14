@@ -126,6 +126,9 @@
   white-space: nowrap;
 }
 .glass-arrow-snap[data-arrow-snap-name=""]::after { display: none; }
+.glass-arrow-snap-spot { position: absolute; width: 7px; height: 7px; margin: -4.5px 0 0 -4.5px; border: 1.5px solid var(--accent, #326eaa); border-radius: 50%; background: var(--paper, #fff); }
+.glass-arrow-snap-word { position: absolute; z-index: 5; pointer-events: none; border-radius: 3px; background: color-mix(in srgb, var(--accent, #326eaa) 20%, transparent); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent, #326eaa) 60%, transparent); }
+.glass-arrow-snap-point { position: absolute; z-index: 7; width: 10px; height: 10px; margin: -5px 0 0 -5px; pointer-events: none; border-radius: 50%; background: var(--accent, #326eaa); box-shadow: 0 0 0 2px var(--paper, #fff); }
 .glass-arrow-handle {
   position: absolute;
   width: 24px;
@@ -221,3 +224,6 @@
 .glass-arrow-label-input:focus-visible { outline: var(--focus-ring, 2px solid var(--accent, #326eaa)); outline-offset: 0; }
 [data-appearance="dark"] .glass-sticker-paper { filter: drop-shadow(0 2px 4px #00000080); }
 [data-appearance="dark"] .glass-arrow-label { stroke: var(--paper, #222); }
+.glass-arrow-bend { z-index: 9; }
+.glass-arrow-bend::before { inset: 6.5px; border-width: 1.5px; background: color-mix(in srgb, var(--accent, #326eaa) 22%, var(--paper, #fff)); }
+.glass-arrow-bend[data-arrow-shape-handle="insert"]::before { opacity: 0.7; }
