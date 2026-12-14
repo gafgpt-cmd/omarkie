@@ -1,0 +1,17 @@
+{
+  "Keyboard & modifiers": "Teclado y modificadores",
+  "Hold a key while you draw, drag or resize on Glass.": "Mantén una tecla mientras dibujas, arrastras o redimensionas en Glass.",
+  "{{keys}}: straight line": "{{keys}}: línea recta",
+  "While drawing or resizing": "Al dibujar o redimensionar",
+  "Straight line in 45° steps; keep the aspect ratio": "Línea recta en pasos de 45°; mantener la proporción",
+  "While dragging": "Al arrastrar",
+  "Drag a copy, leave the original": "Arrastrar una copia, dejar el original",
+  "While drawing or moving": "Al dibujar o mover",
+  "No snapping; boxes draw from the center": "Sin ajuste; las cajas se dibujan desde el centro",
+  "While a drawing tool is on": "Con una herramienta de dibujo activa",
+  "Select and move while held": "Seleccionar y mover mientras se mantiene",
+  "With a mark selected": "Con una marca seleccionada",
+  "Fine nudge, one pixel": "Desplazamiento fino, un píxel",
+  "Hold and drag": "Mantener y arrastrar",
+  "Pan the page": "Desplazar la página"
+}
