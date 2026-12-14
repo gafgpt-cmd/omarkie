@@ -9,6 +9,7 @@ import {
 } from "../glass/layers";
 import { useLayerRows } from "../glass/layer-rows";
 import { commandForKey } from "../commands";
+import { takeLayerRestore } from "./workspaces";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
 import { HelpButton } from "./HelpButton";
@@ -200,6 +201,46 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     return () => window.removeEventListener("keydown", onKey, true);
   }, [glassOn]);
 
+  // A workspace switch hands over layer visibility; it lands once Glass is on and the layers are loaded.
+  useEffect(() => {
+    if (!editable || !scope || !Object.keys(layers).length) return;
+    const apply = () => {
+      const next = takeLayerRestore();
+      if (!next) return;
+      for (const [id, visible] of Object.entries(next.visible)) if (layers[id] && layers[id].visible !== visible) void change(id, { visible });
+      soloGlassLayer(scope, next.solo && layers[next.solo] ? next.solo : undefined);
+    };
+    apply();
+    window.addEventListener("omarkie:layers-restore", apply);
+    return () => window.removeEventListener("omarkie:layers-restore", apply);
+  });
+  const nameOf = (entry: GlassStackEntry) => entry.manual ? entry.name : t(glassLayerNames[entry.id]);
+  // Next / previous layer key: the front layer steps down the stack (solo), then back to all; its name shows briefly.
+  const [front, setFront] = useState<string>();
+  useEffect(() => {
+    const onStep = (event: Event) => {
+      const step = (event as CustomEvent<string>).detail;
+      if (step !== "layer-next" && step !== "layer-previous") return;
+      if (!scope || !glassOn) { if (!event.defaultPrevented) { event.preventDefault(); onNotice(t("Glass is off. Press G to show glass, then its layers.")); } return; }
+      const ids = stack.filter(entry => layers[entry.id]).map(entry => entry.id);
+      if (!ids.length) return;
+      const ring: (string | undefined)[] = [undefined, ...ids];
+      const at = Math.max(0, ring.indexOf(solo));
+      const next = ring[(at + (step === "layer-next" ? 1 : -1) + ring.length) % ring.length];
+      if (!event.defaultPrevented) { event.preventDefault(); soloGlassLayer(scope, next); }
+      const entry = stack.find(item => item.id === next);
+      setFront(entry ? nameOf(entry) : t("All layers"));
+    };
+    window.addEventListener("omarkie:layer-step", onStep);
+    return () => window.removeEventListener("omarkie:layer-step", onStep);
+  });
+  useEffect(() => {
+    if (!front) return;
+    const timer = window.setTimeout(() => setFront(undefined), 2500);
+    return () => window.clearTimeout(timer);
+  }, [front, solo]);
+  const frontBadge = front && <output className="glass-front-layer" data-front-layer aria-live="polite">{t("Front layer: {{layer}}", { layer: front })}</output>;
+
   if (!note) return null;
   if (!glassOn) return <section className="glass-layers" aria-label={t("Glass layers")}>
     {onToggleGlass ? <button type="button" className="glass-layers-open" data-glass-open-button onClick={onToggleGlass}>
@@ -207,7 +248,6 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     </button> : <p className="glass-layers-empty">{t("Glass is off. Press G to show glass, then its layers.")}</p>}
   </section>;
 
-  const nameOf = (entry: GlassStackEntry) => entry.manual ? entry.name : t(glassLayerNames[entry.id]);
   const total = (id: string) => (counts[id] ?? 0) + (validGlassLayer(id) ? studyCounts[id] ?? 0 : 0);
   const why = !saved ? t("Save the note to change its layers.") : "";
   const controls = (entry: GlassStackEntry) => {
@@ -238,7 +278,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
   const label = (entry: GlassStackEntry) => t("{{layer}} layer, {{count}} marks", { layer: nameOf(entry), count: total(entry.id) });
 
   if (compact) return <section className="glass-layers" aria-label={t("Glass layers")}>
-    <ul className="glass-layer-chips">{stack.filter(entry => layers[entry.id]).map(entry => <li key={entry.id} data-glass-layer-row={entry.id}
+    {frontBadge}<ul className="glass-layer-chips">{stack.filter(entry => layers[entry.id]).map(entry => <li key={entry.id} data-glass-layer-row={entry.id}
       data-pulse={pulse === entry.id || undefined} data-empty={!total(entry.id) || undefined} aria-label={label(entry)}>
       {controls(entry)}<span className="glass-layer-name">{nameOf(entry)}</span><small>{total(entry.id) || ""}</small>
     </li>)}</ul>
@@ -252,6 +292,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
   const board = rows.board?.({ note, vault, saved, shortcut: shortcutOf("board") });
   const allEmpty = glassLayerIds.every(id => !total(id));
   return <section className="glass-layers" aria-label={t("Glass layers")}>
+    {frontBadge}
     <div className="glass-layer-board" data-layer-row="board">
       {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
         title={openBoard ? t("Board: lay out cards and marks on a free canvas.") : t("The board needs a note saved in a folder.")}
@@ -266,7 +307,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     <ul className="glass-layer-list" onDragOver={event => { if (dragging) event.preventDefault(); }}>{stack.filter(entry => layers[entry.id]).map(entry => {
       const { id } = entry, layer = layers[id], count = total(id);
       const hint = entry.manual ? t("Your layer. Move a note or card here from its menu.") : t(autoHints[id as GlassLayerId]);
-      return <li key={id} className="glass-layer-row" data-glass-layer-row={id} data-manual={entry.manual || undefined}
+      return <li key={id} className="glass-layer-row" data-glass-layer-row={id} data-front={solo === id || undefined} data-manual={entry.manual || undefined}
         data-pulse={pulse === id || undefined} data-empty={!count || undefined} data-dragging={dragging === id || undefined}
         aria-label={label(entry)} title={`${nameOf(entry)}: ${hint}${count ? "" : ` ${t("Empty for now.")}`} ${t("Alt+Up or Alt+Down moves it.")}`}
         draggable={editable && !naming} tabIndex={-1}

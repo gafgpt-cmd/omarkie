@@ -92,3 +92,15 @@
   color: var(--muted);
 }
 .user-guide-row .help-goto { display: block; margin-top: 6px; font-size: 12px; }
+.user-guide-count {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: normal;
+}
+.user-guide-open kbd {
+  font: inherit;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
