@@ -279,7 +279,7 @@ try {
   await check("open-board request: a stored board opens from another note", async () => {
     await page.keyboard.press("Control+,");
     await expect(page.getByRole("dialog", { name: "Preferences", exact: true })).toBeVisible();
-    await page.getByRole("checkbox", { name: "Enable boards (Excalidraw)", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Enable Sketch (Excalidraw)", exact: true }).check();
     await page.getByRole("button", { name: "Close Preferences", exact: true }).click();
     await expect(page.locator("[data-glass-board]")).toHaveCount(1);
     await page.locator("[data-glass-board]").click();

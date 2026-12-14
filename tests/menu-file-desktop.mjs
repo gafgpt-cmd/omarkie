@@ -540,7 +540,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
-    const picker = page.getByRole('dialog', { name: t('Canvas board'), exact: true });
+    const picker = page.getByRole('dialog', { name: t('Canvas'), exact: true });
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');
