@@ -6,6 +6,7 @@ import { extractSection, parseCardLink } from "./glass-cards.mjs";
 import { inkSvg, insertBlock, mergeAnchorOf, noteLineEnding, resolveMergeElement } from "./glass-merge.mjs";
 import { stickerName, stickerSvg } from "./glass-art.mjs";
 import { arrowConnections, kindOf, magnetLabel, readingOrder, sourceQuote } from "./glass-labels.mjs";
+import { creditOf, isDraft } from "./glass-draft.mjs";
 export { magnetLabel, readingOrder, sourceQuote } from "./glass-labels.mjs";
 
 export const glassExportModes = ["page", "flat", "handout", "cheatsheet", "bundle"];
@@ -91,7 +92,18 @@ function imageAsset(magnet, assets) {
 }
 
 // One magnet becomes Markdown lines, plus any file the export must write beside the page.
-function magnetMarkdown(magnet, { noteName, noteText, assets, target = "github" }) {
+// A found mark keeps its source chip through Flatten as one link line under it.
+function magnetMarkdown(magnet, options) {
+  const part = kindMarkdown(magnet, options);
+  const credit = creditOf(magnet.fields?.credit);
+  if (!credit || !part.lines.length) return part;
+  const name = escapeText(credit.title || credit.url);
+  const tail = [credit.date, credit.licence].filter(Boolean).map(escapeText).join(", ");
+  const link = credit.url ? `[${name}](<${credit.url.replaceAll(">", "%3E")}>)` : name;
+  return { ...part, lines: [...part.lines, "", `Source: ${link}${tail ? ` (${tail})` : ""}`] };
+}
+
+function kindMarkdown(magnet, { noteName, noteText, assets, target = "github" }) {
   const kind = kindOf(magnet), fields = magnet.fields ?? {}, files = [];
   if (kind === "sticky") {
     const text = bodyLines(fields.text).filter(line => line.trim());
@@ -179,7 +191,7 @@ export function buildMarkdownExport({ noteName, noteText, magnets, mode = "flat"
   if (!glassExportModes.includes(mode)) throw new Error("Unknown Glass export mode.");
   if (!glassExportTargets.includes(target)) throw new Error("Unknown Glass export target.");
   const eol = noteLineEnding(noteText);
-  const visible = (Array.isArray(magnets) ? magnets : []).filter(magnet => magnet && !magnet.deleted);
+  const visible = (Array.isArray(magnets) ? magnets : []).filter(magnet => magnet && !magnet.deleted && !isDraft(magnet));
   const byId = new Map(visible.map(magnet => [magnet.id, magnet]));
   const ordered = order.length ? order.flatMap(id => byId.get(id) ?? []) : readingOrder(visible);
   if (mode === "page") return { markdown: noteText, files: [], mode, target };

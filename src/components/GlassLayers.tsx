@@ -291,6 +291,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
           onClick={() => void clearLayer(id as GlassLayerId)}><Trash2 size={13} aria-hidden="true" /></button>}
       </li>;
     })}</ul>
+    {rows.drafts?.({ note, vault, saved })}
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
     {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
     {rows.edits?.({ note, vault, saved })}

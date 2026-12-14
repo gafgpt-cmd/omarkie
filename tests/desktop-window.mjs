@@ -42,19 +42,7 @@ export async function fullSize(application, page) {
   if (await shell.evaluate(element => element.classList.contains("sidebar-hidden"))) await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
 }
 
-// Runs a command from the in-window menu bar: opens each menu in turn until one has the item (exact name or RegExp).
-export async function menuCommand(page, name) {
-  const menus = page.locator(".menu-bar > .menu-bar-item");
-  for (let index = 0, count = await menus.count(); index < count; index++) {
-    const menu = menus.nth(index), trigger = menu.locator(":scope > button");
-    await trigger.click();
-    const panel = menu.locator(".menu-bar-panel");
-    const item = panel.getByRole("menuitem", { name, exact: true }).or(panel.getByRole("menuitemcheckbox", { name, exact: true }));
-    if (await item.count()) { await item.first().click(); return; }
-    await trigger.click();
-  }
-  throw new Error(`menuCommand: no menu-bar entry ${name}`);
-}
+export { menuCommand } from "./menu-command.mjs";
 
 // Press G only when the saved glass state is off.  Checking .glass-layer.count() is racy after a
 // restart: the async glassState read may not have landed yet, so a G press could toggle glass off.
