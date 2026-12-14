@@ -28,6 +28,7 @@ const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").th
 import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
+import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
@@ -81,6 +82,7 @@ const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
+const deskAnywhere = new Set(["pane-next", "pane-previous", "side-tile", "side-tile-wider", "side-tile-narrower", "scratchpad"]);
 import type { CockpitTarget } from "./components/StudyCockpit";
 
 function subscribeHalfTile(listener: () => void) {
@@ -223,6 +225,8 @@ export default function App() {
   }
   const [boardRequest, setBoardRequest] = useState<{ note: string; magnet: string; at: number }>();
   const [canvasRequest, setCanvasRequest] = useState<CanvasRequest | null>(null);
+  const [sideTile, setSideTile] = useState<Exclude<SideTileKind, "tutor"> | null>(null);
+  useFocusRing();
   const [tutorRequest, setTutorRequest] = useState<{ text: string; at: number }>();
   const glassDismissed = useRef(false);
   const offerFolder = session.ready ? sessionFolder : null;
@@ -602,6 +606,27 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
+  // One side tile beside the page: a second note, the board, the Tutor or the lecture timeline, swapped by key.
+  const sideKind = sideTile ?? (tutorOpen ? "tutor" : null);
+  function swapSideTile() {
+    const usable: (SideTileKind | null)[] = [...sideTileOrder.filter(kind =>
+      kind === "note" ? session.documents.length > 1 : kind === "board" ? !!host.canvas && !!session.folder : kind === "tutor" ? !!tutorKey : !!active), null];
+    const next = usable[(usable.indexOf(sideKind) + 1) % usable.length];
+    if (sideKind === "board" && next !== "board") setCanvasRequest(null);
+    if (sideKind === "tutor" && next !== "tutor") setTutor(null);
+    setPayload(null);
+    if (next === "tutor") { setSideTile(null); openTutor(); return; }
+    setSideTile(next);
+    if (next === "board" && !canvasRequest) openSideBoard();
+    if (!next) editor()?.focus();
+    else requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-side-tile-body], .tutor-panel")?.focus({ preventScroll: true }));
+  }
+  if (sideTile && (sideTile === "board" && !(host.canvas && session.folder) || activePayload || tutorOpen)) {
+    if (sideTile === "board") setCanvasRequest(null);
+    setSideTile(null);
+  }
+  // The side tile's board is this note's board, or the last one used.
+  function openSideBoard() { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(undefined, true); }
   function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
@@ -1016,6 +1041,17 @@ export default function App() {
     else if (action === "reading-layers") toggleReading();
     else if (action === "fold") toggleFold();
     else if (action === "glass") toggleGlass();
+    else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
+      // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
+      if (!learningEnabled) toggleReading();
+      const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), learningEnabled ? 0 : 400);
+    }
+    else if (action === "layer-next" || action === "layer-previous") window.dispatchEvent(new CustomEvent("omarkie:layer-step", { detail: action, cancelable: true }));
+    else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
+    else if (action === "side-tile") swapSideTile();
+    else if (action === "side-tile-wider" || action === "side-tile-narrower") sizeSideTile(action === "side-tile-wider" ? 1 : -1);
+    else if (action === "tab-next" || action === "tab-previous") { const id = stepTab(session.documents, session.activeId, action === "tab-next" ? 1 : -1); if (id) session.setActiveId(id); }
     else if (action === "shared-glass") toggleSharedGlass();
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
@@ -1117,6 +1153,9 @@ export default function App() {
   useEffect(() => host.onCommand((command) => commands.current(command)), []);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
+      // Pane, side tile and Scratchpad keys work from inside any box too: they are how you leave it.
+      const anywhere = !imeKey(event) && commandForKey(event);
+      if (anywhere && deskAnywhere.has(anywhere)) { event.preventDefault(); event.stopPropagation(); commands.current({ action: anywhere }); return; }
       if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest('input,textarea,select,[role="dialog"]')) return;
       if (event.key === "Escape") {
         setFocus(false);
@@ -1168,11 +1207,13 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
+      data-side-tile={sideTile ?? undefined}
     >
       <Toolbar
         checked={checked}
         name={active?.name || ""}
+        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
@@ -1395,7 +1436,8 @@ export default function App() {
           </>
         )}
       </main>
-      {payloadView}
+      {sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
+        boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
         <button id="footer-word-count-label" onClick={() => setDialog("statistics")}
           title={t("{{status}} · 第 {{line}} 行，第 {{column}} 列 · Markdown · {{encoding}}", { status, line: cursor.line, column: cursor.column, encoding: encodingNames[active?.encoding || "utf-8"] })}
@@ -1470,7 +1512,7 @@ export default function App() {
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
       <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } }))} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
-      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} close={closeDialog} />}
+      {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
         if (dialog === "link") editor()?.insert(`[${(value.label || value.value || "链接").replace(/[[\]]/g, character => "\\" + character)}](${value.value})`);
