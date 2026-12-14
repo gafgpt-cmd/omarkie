@@ -61,7 +61,7 @@ import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
 import { elementCard, type BoardLayerId } from "../../shared/board-links.mjs";
-import { glassPinEvent, openBoardCardEvent, pinWaiting, sendToBoard, takePin, unsendFromBoard } from "../board/note-board";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, sendToBoard, takePin, takePlay, timelinePlayEvent, unsendFromBoard } from "../board/note-board";
 import { host } from "../host";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
 import { compareDirection, measurePrecisions, measureUnits, scaleFromLine, type MeasurePrecision, type MeasureUnit, type Point2, type TraceTool } from "../../shared/glass-visual.mjs";
@@ -576,7 +576,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool });
-  const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), dragging = useRef(false);
+  const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), loadedNote = useRef<string | undefined>(undefined), dragging = useRef(false);
   latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool };
 
   // A wrapped picture reserves its box in the paragraph, so the page text flows around it.
@@ -1031,6 +1031,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         const value = await glassCall({ note: path, action: "list" });
         if (!fresh()) return;
         loaded.current = true;
+        loadedNote.current = path;
         applyMagnets(value.magnets ?? []);
         setPromptDue(value.promptDue);
         setTrash(value.trash ?? []);
@@ -1605,6 +1606,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     window.addEventListener(glassPinEvent, pin);
     return () => { cancelAnimationFrame(frame); window.removeEventListener(glassPinEvent, pin); };
   }, [note, scroller, send]);
+
+  const dropLostPlay = useEffectEvent(() => {
+    const request = playWaiting(note);
+    if (!request || !note || loadedNote.current !== note) return;
+    if (timelines.some(item => item.id === request.timeline) && layout.places[request.timeline]?.status !== "orphan") return;
+    if (takePlay(note, request.timeline)) setNotice("The recording is not on the page.");
+  });
+  useEffect(() => { const frame = requestAnimationFrame(() => dropLostPlay()); return () => cancelAnimationFrame(frame); }, [note, timelines, layout.places]);
+  useEffect(() => {
+    const asked = () => dropLostPlay();
+    window.addEventListener(timelinePlayEvent, asked);
+    return () => window.removeEventListener(timelinePlayEvent, asked);
+  }, []);
 
   // G21: one recorder at a time, a pill that names the state, and audio that never leaves the vault.
   const setVoiceRun = (next: VoiceRun | undefined) => { runRef.current = next; setRun(next); };

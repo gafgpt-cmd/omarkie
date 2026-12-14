@@ -4,6 +4,7 @@
   "Click an ink stroke to send it to the board.": "Haz clic en un trazo de tinta para enviarlo al tablero.",
   "Ink beside: {{text}}": "Tinta junto a: {{text}}",
   "Ink sending off.": "Envío de tinta desactivado.",
+  "The recording is not on the page.": "La grabación no está en la página.",
   "Play in the note from {{time}}": "Reproducir en la nota desde {{time}}",
   "Put the {{time}} pin on this note's board; its card plays from that second here": "Pon la marca de {{time}} en el tablero de esta nota; su tarjeta reproduce desde ese segundo aquí",
   "Put this block on this note's board as a card that links back here": "Pon este bloque en el tablero de esta nota como tarjeta que enlaza de vuelta aquí",

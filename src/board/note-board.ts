@@ -96,7 +96,7 @@ export function playInNote(request: PlayRequest) {
   pendingPlay = request;
   window.dispatchEvent(new CustomEvent(timelinePlayEvent));
 }
-export function playWaiting(note: string | undefined) { return !!note && pendingPlay?.note === note; }
+export function playWaiting(note: string | undefined) { return note && pendingPlay?.note === note ? pendingPlay : undefined; }
 export function takePlay(note: string | undefined, timeline: string): PlayRequest | undefined {
   if (!pendingPlay || pendingPlay.note !== note || pendingPlay.timeline !== timeline) return;
   const request = pendingPlay;

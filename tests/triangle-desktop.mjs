@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { closeFold, launch, learning, openFold, stop } from "./fold-desktop.mjs";
@@ -199,6 +199,21 @@ try {
     if (words) await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p, li, h1, h2, h3")?.textContent ?? ""), { message: `${kind} card jumps to its line` })
       .toContain(words);
   }
+
+  // A chip whose recording is gone says so and leaves nothing waiting to play later.
+  const boardFile = path.join(folder, (await readdir(folder)).find(name => name.endsWith(".canvas")));
+  const boardText = await readFile(boardFile, "utf8"), goneBoard = JSON.parse(boardText);
+  goneBoard.nodes.find(node => cardLink(node)?.kind === "timestamp")["x-omarkie-link"].timeline = "gone-timeline";
+  await writeFile(boardFile, JSON.stringify(goneBoard));
+  await page.evaluate(() => { const audio = document.querySelector(".glass-timeline audio"); if (audio) { audio.pause(); audio.currentTime = 0; } });
+  await page.getByRole("button", { name: t("显示"), exact: true }).click();
+  await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
+  await expect(shell).toBeVisible();
+  await chip.click();
+  await expect(shell).toBeHidden();
+  await expect(page.locator(".glass-notice")).toHaveText(t("The recording is not on the page."));
+  assert.equal(await page.evaluate(() => document.querySelector(".glass-timeline audio")?.paused), true);
+  await writeFile(boardFile, boardText);
 
   // OM-169 Fold keeps board lines: at Takeaway a board-linked line stays (strip group on by default, with an off switch);
   // a range collapse over board lines shows a card chip on its seam.
