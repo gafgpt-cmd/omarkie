@@ -613,3 +613,90 @@ test("D27 read-only plugin caption uses English", async () => {
   await readonly.locator("summary").click();
   assert.equal(JSON.parse(await readonly.locator("textarea").inputValue()).SHOW_TEXT, "Read-only");
 });
+
+test("L1 Level switch steps by arrow keys; Simple tools undo an edit and reach Glass", async () => {
+  const level = page.getByTestId("level-switch"), radio = name => level.getByRole("radio", { name: t(name), exact: true });
+  await expect(radio("Research")).toHaveAttribute("aria-checked", "true");
+  await rich().getByText("Plain one", { exact: false }).click(); await page.keyboard.press("End");
+  await page.keyboard.insertText(" Level edit");
+  await expect.poll(() => readFile(findFile, "utf8")).toContain("Level edit");
+  await radio("Research").focus();
+  await page.keyboard.press("Home");
+  await expect(radio("Research")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(radio("Student")).toHaveAttribute("aria-checked", "true"); await expect(radio("Student")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator(".app-shell.level-simple")).toHaveCount(1); await expect(radio("Simple")).toBeFocused();
+  const kid = page.getByRole("navigation", { name: t("Tools") }), tool = name => kid.locator(`[data-kid-tool="${name}"]`);
+  await expect(page.locator(".menu-bar")).toHaveCount(0);
+  await tool("undo").click();
+  await expect.poll(() => readFile(findFile)).toEqual(findBytes);
+  await tool("ink").click();
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.locator('[data-glass-tool="ink"]')).toHaveAttribute("aria-pressed", "true");
+  await tool("sticky").click();
+  await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
+  await radio("Simple").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(radio("Student")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".app-shell.level-research")).toHaveCount(1); await expect(radio("Research")).toBeFocused();
+  await expect(kid).toHaveCount(0); await expect(page.locator(".menu-bar")).toHaveCount(1);
+  pass("L1 Level switch: Home ignored, arrows wrap Research→Student→Simple→Student→Research with focus; Simple Undo reverts the edit on disk, Pen and Note turn on Glass tools");
+});
+
+test("L2 layer keys say how to show Glass, then step the front layer", async () => {
+  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
+  await page.keyboard.press("Alt+BracketRight");
+  await expect(page.getByRole("complementary", { name: t("文档侧栏") }).getByRole("alert")).toHaveText(t("Glass is off. Press G to show glass, then its layers."));
+  const rail = page.getByRole("region", { name: t("Layers"), exact: true }), tray = page.locator("[data-glass-tray]");
+  await rail.locator("[data-glass-toggle]").click();
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
+  await tray.locator('[data-glass-tool="sticker"]').click();
+  await page.locator('[data-glass-palette="sticker"] [data-sticker="star"]').click();
+  const box = await rich().getByText("Plain one", { exact: false }).boundingBox();
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
+  await tray.locator('[data-glass-tool="select"]').click();
+  const rows = rail.locator("li.glass-layer-row");
+  await expect.poll(() => rows.count()).toBeGreaterThan(0);
+  await page.keyboard.press("Alt+BracketRight");
+  const badge = page.locator("[data-front-layer]").first();
+  await expect(badge).toContainText(t("Front layer: {{layer}}", { layer: "" }));
+  await expect(rail.locator("li.glass-layer-row[data-front]")).toHaveCount(1);
+  await page.keyboard.press("Alt+BracketLeft");
+  await expect(badge).toHaveText(t("Front layer: {{layer}}", { layer: t("All layers") }));
+  await expect(rail.locator("li.glass-layer-row[data-front]")).toHaveCount(0);
+  pass("L2 Alt+] with Glass off names the fix; with a sticker layer Alt+] fronts it and Alt+[ returns to all layers");
+});
+
+test("L3 side tile swaps by key and closes back to the page", async () => {
+  // Two notes open in a folder, no Tutor: the ring is second note, board, timeline, then no tile.
+  const side = page.locator("aside[data-side-tile]");
+  await page.keyboard.press("Control+Alt+s");
+  await expect(side).toHaveAttribute("data-side-tile", "note");
+  await expect(side.locator("[data-side-note]")).toContainText("Starting dose");
+  await page.keyboard.press("Control+Alt+s");
+  await expect(side).toHaveAttribute("data-side-tile", "board");
+  await expect(page.locator(".app-shell[data-side-tile='board'] .board-shell")).toBeVisible();
+  await page.keyboard.press("Control+Alt+s");
+  await expect(side).toHaveAttribute("data-side-tile", "timeline");
+  await expect(page.locator(".board-shell")).toHaveCount(0);
+  await page.keyboard.press("Control+Alt+s");
+  await expect(side).toHaveCount(0);
+  await expect.poll(() => focused(".document-editor:not([hidden]) [contenteditable='true']")).toBe(true);
+  pass("L3 Ctrl+Alt+S swaps second note → board → timeline → none and hands focus back to the page");
+});
+
+test("L4 Scratchpad key in Learning saves a doubt", async () => {
+  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: t("Layers"), exact: true })).toBeVisible();
+  await rich().getByText("Plain one", { exact: false }).click();
+  await page.keyboard.press("Control+Shift+J");
+  const pad = page.locator("[data-scratchpad]");
+  await expect(pad.locator("input")).toBeFocused();
+  await page.keyboard.type("Why three plains?");
+  await page.keyboard.press("Enter");
+  await expect(pad).toHaveCount(0);
+  await expect(page.getByRole("article", { name: "Why three plains?" })).toBeVisible();
+  pass("L4 Ctrl+Shift+J in Learning opens the scratchpad and saves the doubt as a note");
+});
