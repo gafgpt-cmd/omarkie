@@ -3423,6 +3423,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const block = picked && (blocks.current.findLast(item => item.line === line && item.element) ?? picked);
     const at = block?.element?.getBoundingClientRect();
     if (!block || !at) { setNotice("Click on a paragraph to place the card."); return; }
+    // A new card opens unfolded: clear the page element selection, as opening a card does, so its pill never covers it.
+    window.dispatchEvent(new CustomEvent("omarkie:element-dismiss"));
     // Near the far edge the card starts narrower, so its corner still lands on the click.
     const frame = layer.current?.getBoundingClientRect();
     const room = frame ? Math.floor(rtlNow() ? point.x - frame.left : frame.right - point.x) - 4 : cardDefaults.w;
