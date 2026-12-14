@@ -428,6 +428,7 @@ try {
       await expect(page.locator("[data-study-find]")).toBeVisible({ timeout: 15_000 });
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-study-find]")).toHaveCount(0);
+      await expect(tray.locator("[data-glass-study-find]")).toBeFocused();
       expect(total(await sig())).toBe(total(base));
       await notStuck();
     });
