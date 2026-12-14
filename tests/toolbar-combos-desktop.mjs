@@ -302,7 +302,7 @@ try {
   if (runs("tools")) {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
-      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
+      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "study-up", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
       "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
@@ -407,6 +407,19 @@ try {
       await page.mouse.move(...Object.values(await box(para("b"))).slice(0, 2).map(value => value + 20));
       await tray.locator("[data-glass-ask]").click();
       await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
+      await notStuck();
+    });
+    await check("tool", "study it up", async () => {
+      const base = await sig();
+      const drafts = page.locator("[data-glass-draft]");
+      const before = await drafts.count();
+      await tray.locator("[data-glass-study-up]").click();
+      await expect(page.getByText(/Study it up added \d+ drafts/)).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => drafts.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+      // One Undo takes the whole run back.
+      await tray.locator("[data-glass-undo]").click();
+      await expect.poll(() => drafts.count(), { timeout: 15_000 }).toBe(before);
+      expect(total(await sig())).toBe(total(base));
       await notStuck();
     });
     await check("tool", "history scrub", async () => {
