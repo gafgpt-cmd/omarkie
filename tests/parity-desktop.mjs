@@ -28,7 +28,7 @@ try {
   await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible({ timeout: 30_000 });
   await appReady(application, page); mark('app ready');
   await application.evaluate(({dialog},file) => {dialog.showOpenDialog = async () => ({canceled:false,filePaths:[file]});},file);
-  const menu = name => menuCommand(page, name);
+  const menu = name => menuCommand(page, name, application);
   await menu('打开文件…');
   const surface = page.locator('.document-editor:not([hidden])'), root = surface.locator('.rich-document');
   await expect(root.getByRole('heading',{name:'Editing parity',exact:true})).toBeVisible({ timeout: 15_000 });
