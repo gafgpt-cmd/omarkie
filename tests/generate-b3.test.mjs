@@ -150,7 +150,7 @@ test("D2/D3: dense heading stacks with skipped levels and nested code fences", (
     "",
     "Target SpO2 is 95%",
     "",
-    "Malformed token 20%abc should not produce a cloze.",
+    "Malformed token 20%abc gives the generator nothing to blank.",
   ].join("\n");
   const pctClozes = generateQuestions(pctNote, { limit: 10 }).filter(q => q.kind === "cloze");
   assert.deepEqual(pctClozes.map(c => [c.front, c.back]), [

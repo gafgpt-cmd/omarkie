@@ -21,6 +21,8 @@ import { safeProposal, speechText } from "../editor/markdown";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
 import { resolveTutorCitations } from "./tutor-citations";
 import { useLiveTutor, type LiveTutor } from "./tutor-live";
+import { runStudyUp } from "../glass/study-up";
+import { payloadInputBytes } from "../../shared/payload-endpoint.mjs";
 import LearningSearch from "./LearningSearch";
 import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
@@ -105,6 +107,13 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   const paragraph = node?.kind === "paragraph_open" ? node : context.nodes.find(candidate => candidate.kind === "paragraph_open");
   const block = paragraph && readingBlocks(context).find(candidate => candidate.line === paragraph.line);
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
+}
+
+// The longest start of the note that fits one Tutor ask.
+function noteHead(content: string) {
+  let head = content.slice(0, payloadInputBytes);
+  while (new TextEncoder().encode(head).length > payloadInputBytes) head = head.slice(0, Math.floor(head.length * 0.9));
+  return head;
 }
 
 export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardEnabled, boardRequest, openBoard, tutorRequest, recallTutor }: {
@@ -277,6 +286,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return write(item, { ...item, deleted: true });
   }
   async function receiveTutor(reply: TutorReply) {
+    if (reply.verb === "study") {
+      if (reply.pieces?.length) await runStudyUp({ tier: "agent", pieces: reply.pieces, run: reply.run, sentence: reply.text, by: live?.owner ?? undefined });
+      return;
+    }
     const replacement = reply.verb === "propose" ? reply.body : reply.replacement;
     if (replacement && replacement !== reply.anchor.block.trim()) {
       if (!safeProposal(replacement)) throw new Error("Tutor did not return a safe paragraph. Ask for a prose rewrite.");
@@ -940,7 +953,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }) : [];
   const tutorTarget = useMemo(() => tutorOpen ? tutorDraft?.anchor ?? (context && defaultTutorTarget(editor()?.readingContext())) : undefined, [tutorOpen, tutorDraft, context, editor]);
   const canPropose = !!tutorTarget && context?.nodes.some(node => node.line === tutorTarget.line && node.kind === "paragraph_open" && node.source === tutorTarget.block) === true;
-  const tutorView = tutor?.open && tutor.root && createPortal(<TutorCurtain target={tutorTarget} draft={tutorDraft} preferences={tutor.preferences}
+  const studyTarget = useMemo(() => tutorOpen && note && content.trim() ? { block: noteHead(content), headings: [], line: 1, quote: note.replace(/\.md$/i, "") } : undefined, [tutorOpen, note, content]);
+  const tutorView = tutor?.open && tutor.root && createPortal(<TutorCurtain target={tutorTarget} studyTarget={studyTarget} draft={tutorDraft} preferences={tutor.preferences}
     configure={tutor.configure} close={tutor.close} editable={canWrite} canPropose={canPropose} pendingWrites={busy}
     live={live} localRoute={!!live && tutorRoute === "local"} setRoute={setTutorRoute}
     save={saveTutorReply} receive={receiveTutor} writeError={error}
