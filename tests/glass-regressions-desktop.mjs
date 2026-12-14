@@ -61,6 +61,18 @@ const lockedSource = `# ${lockedHeading}\n\nThis folder starts read-only, so its
 await mkdir(vault);
 await writeFile(file, source, "utf8");
 await writeFile(path.join(vault, otherDoc), otherSource, "utf8");
+// Two short silent clips with no stamped lines under them: a Timeline must ask which one and offer to transcribe it.
+function wav(seconds = 0.18, rate = 8_000) {
+  const data = Buffer.alloc(seconds * rate, 128), header = Buffer.alloc(44);
+  header.write("RIFF", 0); header.writeUInt32LE(36 + data.length, 4); header.write("WAVE", 8);
+  header.write("fmt ", 12); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24); header.writeUInt32LE(rate, 28); header.writeUInt16LE(1, 32); header.writeUInt16LE(8, 34);
+  header.write("data", 36); header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]).toString("base64");
+}
+const lectureDoc = "lecture.md", lectureHeading = "Two clips";
+const lectureSource = `# ${lectureHeading}\n\n<audio controls src="data:audio/wav;base64,${wav()}"></audio>\n\nBetween the clips.\n\n<audio controls src="data:audio/wav;base64,${wav(0.3)}"></audio>\n\nAfter the clips.\n`;
+await writeFile(path.join(vault, lectureDoc), lectureSource, "utf8");
 await mkdir(lockedVault);
 await writeFile(path.join(lockedVault, lockedDoc), lockedSource, "utf8");
 const tall = await sharp({ create: { width: 4000, height: 6000, channels: 3, background: "#7fb2d6" } })
@@ -345,6 +357,38 @@ try {
     await expect(backdrop).toHaveCount(0);
     const rectangles = async () => JSON.parse(await readFile(scene, "utf8").catch(() => "{}")).elements?.filter(element => element.type === "rectangle" && !element.isDeleted).length ?? 0;
     await expect.poll(rectangles, { timeout: 90_000, message: "the shape drawn before the scene file went is still on the board" }).toBe(2);
+  });
+
+  // Timeline: two clips on the page ask which one; a clip with no transcript offers speech, which says how to set it up.
+  await check("timeline: two clips ask which one and an untranscribed clip explains the speech setup", async () => {
+    const files = page.getByRole("navigation", { name: "Files", exact: true });
+    if (!(await files.isVisible().catch(() => false))) await page.locator(".layers-rail").getByRole("button", { name: "Files", exact: true }).click();
+    await files.getByRole("button", { name: lectureDoc, exact: true }).click();
+    await ready(page, lectureHeading);
+    const choice = page.locator("[data-glass-media-choice]");
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
+    await expect(choice).toBeVisible();
+    await expect(choice.locator("[data-glass-media-option]")).toHaveCount(3);
+    await choice.press("Escape");
+    await expect(choice).toHaveCount(0);
+    await expect(page.locator(".glass-timeline")).toHaveCount(0);
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
+    await choice.locator('[data-glass-media-option="1"]').click();
+    await expect(choice).toHaveCount(0);
+    const timeline = page.locator(".glass-timeline");
+    await expect(timeline).toHaveCount(1);
+    await expect.poll(() => page.evaluate(() => document.querySelector(".glass-timeline audio")?.duration ?? 0)).toBeGreaterThan(0.29);
+    const transcribe = timeline.locator("[data-glass-transcribe]");
+    await expect(transcribe).toHaveAttribute("aria-disabled", "true");
+    const hint = await transcribe.getAttribute("title");
+    assert.ok(hint, "the Transcribe button says what speech needs");
+    // aria-disabled keeps the button focusable and clickable, so its click explains the setup instead of doing nothing.
+    await transcribe.click({ force: true });
+    await expect(page.locator(".glass-notice")).toHaveText(hint);
+    await timeline.locator("[data-glass-pin-here]").click();
+    await expect(page.locator("[data-glass-timestamp]")).toHaveCount(1, { timeout: 20_000 });
   });
 
   // 6. Cache isolation: the glass index of this vault lands under the isolated home, never in the user's cache.
