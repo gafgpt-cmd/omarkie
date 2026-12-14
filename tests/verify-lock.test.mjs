@@ -72,8 +72,9 @@ const release = await verifyLock({ file: ${JSON.stringify(file)}, slots: 1, time
   const inside = spawnSync("flock", [file, process.execPath, ...take], { encoding: "utf8", timeout: 20_000 });
   assert.equal(inside.status, 0, inside.stdout + inside.stderr);
   assert.match(inside.stdout, /verify: running under the caller's exclusive lock on .*electron\.lock\ngranted/);
-  const holder = spawn("flock", [file, "sh", "-c", "echo held; sleep 30"], { stdio: ["ignore", "pipe", "inherit"] });
-  t.after(() => holder.kill("SIGKILL"));
+  // Own process group: killing only flock would leave its sleep holding the pipe, and the file open, for 30 s.
+  const holder = spawn("flock", [file, "sh", "-c", "echo held; sleep 30"], { stdio: ["ignore", "pipe", "inherit"], detached: true });
+  t.after(() => process.kill(-holder.pid, "SIGKILL"));
   await new Promise(resolve => holder.stdout.on("data", chunk => { if (String(chunk).includes("held")) resolve(); }));
   const beside = spawnSync(process.execPath, take, { encoding: "utf8", timeout: 20_000 });
   assert.notEqual(beside.status, 0);
