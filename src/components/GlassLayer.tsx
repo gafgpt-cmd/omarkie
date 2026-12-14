@@ -625,6 +625,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const fileInput = useRef<HTMLInputElement>(null);
   const trayElement = useRef<HTMLDivElement | null>(null);
   const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool });
+  const shownBlocks = useRef<GlassBlock[]>([]);
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), loadedNote = useRef<string | undefined>(undefined), dragging = useRef(false);
   useLayoutEffect(() => { latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool }; });
   // A write clears the gesture chip only when it was issued after the chip appeared, outside the chip's group.
@@ -962,8 +963,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       return [`${block.line}:${Math.round(rect.left - frame.left)}:${Math.round(rect.top - frame.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`];
     }).join(",") : null;
     const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted, quoteBoxes, pins]);
-    if (serialized === fingerprint.current) return;
+    const shown = shownBlocks.current;
+    const blocksMoved = blocks.current.length !== shown.length || blocks.current.some((block, at) => block.line !== shown[at]?.line || block.element !== shown[at]?.element);
+    if (serialized === fingerprint.current && !blocksMoved) return;
     fingerprint.current = serialized;
+    shownBlocks.current = blocks.current;
     setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, quotes: quoteBoxes, pins, blocks: blocks.current, index: index.current, boxes: elementBoxes.current, ...(tileList ? { tiles: tileList } : {}) });
   }, [dropSpacers, editor, fixture, flow, layers, root, rtlNow, scroller, seeds]);
 
@@ -4068,7 +4072,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       <span>{arrow.label.trim() ? t("Arrow: {{label}}", { label: snippet(arrow.label.trim()) }) : t("Arrow with a lost end")}</span>
       <button type="button" aria-label={t("Move orphan arrow to trash")} onClick={() => removeMark(arrow.id)}>×</button>
     </span>)}
-  </div>}{cardSpot && note && <NewCardDialog blocks={layout.blocks ?? []} block={cardSpot.block} note={note}
+  </div>}{cardSpot && note && <NewCardDialog blocks={() => blocks.current} block={cardSpot.block} note={note}
     markdown={() => editor()?.markdown() ?? ""}
     close={() => setCardSpot(undefined)} create={card => {
       if (card.card === "prompt") return createCard(card).then(value => !!value?.magnet);
