@@ -13,5 +13,11 @@
   "Take the card back off the board": "Treu la targeta del tauler",
   "Tile": "Tessel·la",
   "Timestamp": "Marca de temps",
-  "Took the card off the board.": "Targeta treta del tauler."
+  "Took the card off the board.": "Targeta treta del tauler.",
+  "Fold board": "Plegar el tauler",
+  "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "Plega el tauler en un esquema de només lectura: els grups són títols, les targetes pics i les connexions fletxes",
+  "Board outline": "Esquema del tauler",
+  "Read only. It is rebuilt from the board every time the board changes.": "Només lectura. Es refà a partir del tauler cada cop que el tauler canvia.",
+  "Close the outline and go back to the board": "Tanca l'esquema i torna al tauler",
+  "(empty card)": "(targeta buida)"
 }

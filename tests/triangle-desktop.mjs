@@ -143,6 +143,42 @@ try {
   const chip = shell.locator("[data-canvas-play]");
   await expect(chip).toHaveCount(1);
   assert.match(await chip.getAttribute("title"), /^Play in the note from /);
+
+  // Fold board: a read-only outline lists every card; it follows the board and Undo; Escape and Close fold it back.
+  const fold = shell.locator("[data-canvas-fold]");
+  assert.equal(await fold.getAttribute("title"), t("Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows"));
+  await fold.click();
+  const outline = shell.locator("[data-canvas-outline]"), bullets = outline.locator(".canvas-outline-body li");
+  await expect(outline).toBeVisible();
+  await expect(fold).toHaveAttribute("aria-pressed", "true");
+  const listed = await bullets.count();
+  assert.ok(listed >= 5, `outline lists every card, got ${listed}`);
+  await expect(outline.locator(".canvas-outline-body li", { hasText: /Sleep consolidates/ })).toHaveCount(1);
+  assert.equal(await outline.locator("[contenteditable], textarea, input").count(), 0, "the outline is read only");
+  const cardsBefore = (await board()).nodes.length;
+  await shell.getByRole("button", { name: t("Text card"), exact: true }).click();
+  const editor = shell.locator("textarea.canvas-editor");
+  await expect(editor).toBeFocused();
+  await editor.fill("Fresh idea");
+  await page.keyboard.press("Control+Enter");
+  await expect(bullets).toHaveCount(listed + 1);
+  await expect(outline.locator(".canvas-outline-body li", { hasText: "Fresh idea" })).toHaveCount(1);
+  const undoBoard = shell.getByRole("button", { name: t("Undo"), exact: true });
+  await undoBoard.click();
+  await expect(outline.locator(".canvas-outline-body li", { hasText: "Fresh idea" })).toHaveCount(0);
+  await undoBoard.click();
+  await expect(bullets).toHaveCount(listed);
+  await expect.poll(async () => (await board()).nodes.length).toBe(cardsBefore);
+  await shell.locator(".canvas-outline-body").focus();
+  await page.keyboard.press("Escape");
+  await expect(outline).toBeHidden();
+  await expect(shell).toBeVisible();
+  await fold.focus();
+  await page.keyboard.press("Enter");
+  await expect(outline).toBeVisible();
+  await outline.locator("[data-canvas-outline-close]").click();
+  await expect(outline).toBeHidden();
+
   await page.evaluate(() => { const audio = document.querySelector(".glass-timeline audio"); if (audio) audio.currentTime = 0; });
   await chip.click();
   await expect(shell).toBeHidden();

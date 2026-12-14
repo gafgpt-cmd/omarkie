@@ -13,5 +13,11 @@
   "Take the card back off the board": "Quitar la tarjeta del tablero",
   "Tile": "Tesela",
   "Timestamp": "Marca de tiempo",
-  "Took the card off the board.": "Tarjeta quitada del tablero."
+  "Took the card off the board.": "Tarjeta quitada del tablero.",
+  "Fold board": "Plegar tablero",
+  "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "Plegar el tablero en un esquema de solo lectura: los grupos son títulos, las tarjetas viñetas y las conexiones flechas",
+  "Board outline": "Esquema del tablero",
+  "Read only. It is rebuilt from the board every time the board changes.": "Solo lectura. Se rehace a partir del tablero cada vez que el tablero cambia.",
+  "Close the outline and go back to the board": "Cerrar el esquema y volver al tablero",
+  "(empty card)": "(tarjeta vacía)"
 }

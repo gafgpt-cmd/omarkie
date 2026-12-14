@@ -13,5 +13,11 @@
   "Take the card back off the board": "把卡片从画板上撤回",
   "Tile": "图块",
   "Timestamp": "时间标记",
-  "Took the card off the board.": "已把卡片从画板上撤回。"
+  "Took the card off the board.": "已把卡片从画板上撤回。",
+  "Fold board": "折叠画板",
+  "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "把画板折叠成只读大纲：分组变成标题，卡片变成列表项，连线变成箭头",
+  "Board outline": "画板大纲",
+  "Read only. It is rebuilt from the board every time the board changes.": "只读。画板每次变化时都会重新生成。",
+  "Close the outline and go back to the board": "关闭大纲，回到画板",
+  "(empty card)": "（空卡片）"
 }

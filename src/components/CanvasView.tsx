@@ -6,7 +6,7 @@ import {
   type Connection, type Edge, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, Loader2, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, ListTree, Loader2, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import { playInNote } from "../board/note-board";
 import { formatTime } from "../glass/timeline-model";
 import {
@@ -16,6 +16,7 @@ import {
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { boardLayerIds, cardLayer, cardLink } from "../../shared/board-links.mjs";
+import { boardOutline } from "../../shared/board-outline.mjs";
 import { glassLayerNames } from "../../shared/glass-layers.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
@@ -343,6 +344,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   const [conflict, setConflict] = useState(false);
   const [notes, setNotes] = useState<Record<string, NoteState>>({});
   const [preview, setPreview] = useState<string | null>(null);
+  const [outline, setOutline] = useState(false);
   const fresh = useRef<string | null>(null);
   const drag = useRef<{ start: Map<string, { x: number; y: number }>; followers: Map<string, string[]> } | null>(null);
   const resizing = useRef(false);
@@ -850,6 +852,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       const path = shell.current?.querySelector(`.react-flow__edge[data-id="${CSS.escape(selectedEdges[0])}"] .react-flow__edge-path`)?.getBoundingClientRect();
       if (path) { event.preventDefault(); labelEdge(selectedEdges[0], path.left + path.width / 2, path.top + path.height / 2); }
     }
+    else if (event.key === "Escape" && outline && !preview) { event.preventDefault(); setOutline(false); shell.current?.focus({ preventScroll: true }); }
     else if (event.key === "Escape" && !preview) {
       // Escape first lets go of the selection and keeps focus on the board; with nothing selected it closes the board.
       event.preventDefault();
@@ -861,6 +864,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   };
 
   const dangling = issues.some(issue => issue.kind === "dangling-edge");
+  const outlineHtml = useMemo(() => outline ? cardHtml(boardOutline(canvas, meta.name.replace(/\.canvas$/i, ""), { connections: t("Connections"), group: t("Group"), empty: t("(empty card)") })) : "", [outline, canvas, meta.name]);
   const colorMode = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   const aria = useMemo(() => ({
     "node.a11yDescription.default": t("Press Enter or Space to select a card. Arrow keys move it, Delete removes it, Enter edits text."),
@@ -923,6 +927,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
                 <button type="button" onClick={undo} disabled={!history.past.length} title={`${t("Undo")} (Ctrl+Z)`} aria-label={t("Undo")}><Undo2 size={15} /></button>
                 <button type="button" onClick={redo} disabled={!history.future.length} title={`${t("Redo")} (Ctrl+Shift+Z)`} aria-label={t("Redo")}><Redo2 size={15} /></button>
               </>}
+              <button type="button" data-canvas-fold aria-pressed={outline} onClick={() => setOutline(open => !open)}
+                title={t("Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows")}><ListTree size={15} />{t("Fold board")}</button>
               {askTutor && <button type="button" onClick={() => setPreview(clipText)} disabled={!clipText} title={t("Ask Tutor about the selected clips")}><Sparkles size={15} />{t("Ask Tutor")}</button>}
               {layers.length > 0 && <span className="canvas-layer-filter" role="group" aria-label={t("Show cards by layer")}>
                 {layers.map(({ layer, count }) => <button type="button" key={layer} data-canvas-layer={layer} aria-pressed={!hidden.has(layer)}
@@ -948,6 +954,14 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
           if (event.key === "Escape") { event.preventDefault(); finishLabel(null); }
           else if (event.key === "Enter") { event.preventDefault(); finishLabel(event.currentTarget.value); }
         }} />}
+      {outline && <aside className="canvas-preview canvas-outline" data-canvas-outline aria-label={t("Board outline")}>
+        <h3>{t("Board outline")}</h3>
+        <p className="board-hint">{t("Read only. It is rebuilt from the board every time the board changes.")}</p>
+        <RenderedHtml className="canvas-markdown canvas-outline-body" tabIndex={0} html={outlineHtml} />
+        <div className="canvas-preview-actions">
+          <button type="button" data-canvas-outline-close title={`${t("Close the outline and go back to the board")} (Esc)`} onClick={() => { setOutline(false); shell.current?.focus({ preventScroll: true }); }}>{t("Close")}</button>
+        </div>
+      </aside>}
       {preview !== null && <div className="canvas-preview" role="dialog" aria-modal="true" aria-label={t("Context sent to Tutor")}>
         <h3>{t("Context sent to Tutor")}</h3>
         <p className="board-hint">{t("Only these selected clips are shared. Nothing else on the board is sent.")}</p>

@@ -70,3 +70,5 @@ input.canvas-editor{flex:0 0 auto;padding:2px 6px}
 .canvas-compact{position:relative;padding-block:6px}
 .canvas-compact>.canvas-card-kind{position:absolute;top:4px;right:6px;z-index:1;min-height:0;background:var(--paper);border-radius:9px}
 .canvas-compact .canvas-markdown{padding-right:24px}
+.canvas-outline-body{flex:1;overflow:auto;padding:4px 8px;font-size:13px;border:1px solid var(--border);border-radius:5px}
+.canvas-outline-body h1{font-size:17px}.canvas-outline-body h2{font-size:15px}.canvas-outline-body h3,.canvas-outline-body h4,.canvas-outline-body h5,.canvas-outline-body h6{font-size:13px}

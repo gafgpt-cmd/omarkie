@@ -13,5 +13,11 @@
   "Take the card back off the board": "Take the card back off the board",
   "Tile": "Tile",
   "Timestamp": "Timestamp",
-  "Took the card off the board.": "Took the card off the board."
+  "Took the card off the board.": "Took the card off the board.",
+  "Fold board": "Fold board",
+  "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows",
+  "Board outline": "Board outline",
+  "Read only. It is rebuilt from the board every time the board changes.": "Read only. It is rebuilt from the board every time the board changes.",
+  "Close the outline and go back to the board": "Close the outline and go back to the board",
+  "(empty card)": "(empty card)"
 }

@@ -149,7 +149,7 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
 - **Pull excerpt**: pull the selected quote into Explode view with a live tether.
 - **Clip to board / Heading to board**: send the quote or section to a Canvas board you pick.
-- **Send to board**: put the quote on this note's own board (Board layer). See [canvas](canvas.md).
+- **Send to board**: put the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).
 - **Comment**: open a Glass comment bubble on this block.
 - **Ask Tutor** (`A`): open Tutor with this paragraph as context (`A` answer, `E` explain, `Q` quiz, `P` propose rewrite).
 

@@ -19,7 +19,14 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | **Display → Note board** | the note's board |
 | Explode **Open free board** | lays the pages out on the same board |
 | Selection popup **Send to board** | quote card, linked back |
-| Glass: select a sticky, sticker, AI card or image → **Send to board** | element card, linked back |
+| Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
+| Glass tray **Send ink**, then click a stroke | ink card, linked back |
+| Comment bubble **Board** | comment + thread card |
+| Tiles: selected tile **Board** | block card, Note text layer |
+| Timeline **Send pin to board** | timestamp card; its **Play** chip plays the note from that second |
+| Board toolbar **Fold board** | read-only outline: group = heading, card = bullet (reading order), connection = `A → B` line; rebuilt on every change; Esc or **Close** folds back |
+
+- Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
 - First sent card adds the note itself as a card; sent cards stack to its right.

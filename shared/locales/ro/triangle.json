@@ -13,5 +13,11 @@
   "Take the card back off the board": "Scoate cardul de pe tablă",
   "Tile": "Placă",
   "Timestamp": "Reper de timp",
-  "Took the card off the board.": "Cardul a fost scos de pe tablă."
+  "Took the card off the board.": "Cardul a fost scos de pe tablă.",
+  "Fold board": "Pliază tabla",
+  "Fold the board into a read-only outline: groups become headings, cards bullets, connections arrows": "Pliază tabla într-o schiță doar pentru citire: grupurile devin titluri, cardurile buline, conexiunile săgeți",
+  "Board outline": "Schița tablei",
+  "Read only. It is rebuilt from the board every time the board changes.": "Doar pentru citire. Se reface din tablă de fiecare dată când tabla se schimbă.",
+  "Close the outline and go back to the board": "Închide schița și revino la tablă",
+  "(empty card)": "(card gol)"
 }
