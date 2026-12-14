@@ -55,6 +55,7 @@ import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/rea
 import { glassWindow } from "../glass/glass-window";
 import { timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 import GlassTimeline from "./GlassTimeline";
+import { useTimelineDock } from "../glass/side-tile";
 import GlassTiles, { type TileShape } from "./GlassTiles";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
@@ -81,6 +82,7 @@ import { newVoiceId, voiceFromMagnet, voiceMemoDefaults, type VoiceMemo } from "
 import {
   blobBase64, blobBase64Async, cancelTranscribe, LectureRecorder, transcribeCapture, VoiceRecorder, voiceInfo,
 } from "../voice/voice-client";
+import { setRecordingClock } from "../glass/recording-clock";
 import { encodeVoiceWav, lectureDefaults, timestampLabel, voiceDefaults, voiceKeyMatches, type Utterance } from "../../shared/voice.mjs";
 import GlassSwapPanel from "./GlassSwapPanel";
 import type { MeasureMode } from "./ImageVisuals";
@@ -475,6 +477,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [voices, setVoices] = useState<VoiceMemo[]>([]);
   const [timelines, setTimelines] = useState<TimelineMark[]>([]);
   const [quotes, setQuotes] = useState<QuoteMark[]>([]);
+  const timelineDock = useTimelineDock();
   const [timestamps, setTimestamps] = useState<TimestampMark[]>([]);
   const [tiles, setTiles] = useState<TileMark[]>([]);
   const [tilesOn, setTilesOn] = useState(readGlassTiles);
@@ -1643,6 +1646,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // G21: one recorder at a time, a pill that names the state, and audio that never leaves the vault.
   const setVoiceRun = (next: VoiceRun | undefined) => { runRef.current = next; setRun(next); };
+  useEffect(() => {
+    if (run?.mode !== "lecture" || run.phase !== "recording") return;
+    const startedAt = run.startedAt;
+    setRecordingClock(() => lecture.current?.recorder.durationMs ?? Date.now() - startedAt);
+    return () => setRecordingClock(undefined);
+  }, [run?.mode, run?.phase, run?.startedAt]);
   const leaveVoiceTool = () => { if (["voice", "memo", "lecture"].includes(latest.current.tool)) setTool("select"); };
   const clearVoiceTimers = () => {
     if (voiceTick.current) { clearInterval(voiceTick.current); voiceTick.current = undefined; }
@@ -3369,7 +3378,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (event.button !== 0 || latest.current.tool !== "select") return;
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
-      if (target.closest("[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-tools, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']")) return;
+      // The path is fixed at dispatch: a mark's own handler may re-render first and detach the target (an image's placeholder swapping for its loaded picture).
+      const marks = "[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-tools, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']";
+      if (event.composedPath().some(node => node instanceof Element && node.matches(marks))) return;
       setSelected(undefined);
       setSelectedArrow(undefined);
       setEditing(undefined);
@@ -3943,11 +3954,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       {timelines.map(timeline => {
         const place = layout.places[timeline.id];
         if (place?.status !== "resolved") return null;
-        return <GlassTimeline key={timeline.id} mark={timeline} timestamps={timestamps} place={{ x: place.x, y: place.y, width: place.width, height: place.height }}
+        const view = <GlassTimeline key={timeline.id} mark={timeline} timestamps={timestamps} place={{ x: place.x, y: place.y, width: place.width, height: place.height }}
           selected={selected === timeline.id} onSelect={() => { setSelected(timeline.id); setSelectedArrow(undefined); }}
           onPin={(time, label) => pinTimestamp(timeline, time, label)}
           onDuration={duration => setTimelineDuration(timeline.id, duration)}
           onDelete={() => removeTimeline(timeline.id)} />;
+        return timelineDock && timeline === timelines.find(item => layout.places[item.id]?.status === "resolved") ? createPortal(view, timelineDock, timeline.id) : view;
       })}
       {labels.map(label => {
         const box = labelBox(label, layout.places, elementBoxes.current);
