@@ -4,7 +4,7 @@
   "Board layer": "画板图层",
   "Deleted from the note. This card stays on the board until you delete it here.": "已从笔记中删除。此卡片会留在画板上，直到你在这里删除。",
   "From the {{layer}} layer of {{note}}": "来自 {{note}} 的{{layer}}图层",
-  "From the {{layer}} layer. Click to go to its place in the note.": "来自{{layer}}图层。点击跳到它在笔记中的位置。",
+  "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.": "来自{{layer}}图层。点击跳到它在笔记中的位置。拖到另一段落，或按 Alt+上/下，即可重新锚定。",
   "Gone from note": "已不在笔记中",
   "Hide board cards on the page": "在页面上隐藏画板卡片",
   "Hide cards from the {{layer}} layer": "隐藏{{layer}}图层的卡片",

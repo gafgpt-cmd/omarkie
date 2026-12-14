@@ -126,10 +126,13 @@ export function FoldRecall({ ladder, title, note, canAccept, judge, close }: {
         <div className="exam-actions fold-recall-input-actions" inert={!!result} aria-hidden={!!result}>
           <button type="submit" disabled={!answer.trim() || voice.phase !== "idle"}>{t("Check my answer")}</button>
           <button type="button" disabled={voice.phase !== "idle"} onClick={() => submit("")}>{t("I don’t know")}</button>
-          {voice.ready && <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
-            aria-disabled={voice.phase === "starting" || voice.phase === "transcribing" || undefined} onClick={() => void voice.toggle()}>
+          <button type="button" aria-label={t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
+            aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
+            aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
+            title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
+            onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
             {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
-          </button>}
+          </button>
           {voice.status && <span role="status">{voice.status}</span>}
         </div>
       </form>

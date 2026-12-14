@@ -27,12 +27,12 @@ First match wins:
 - Voice and the image-hook STT read the same resolver.
 - voxtype header lines are stripped from the transcript.
 - Preferences > Voice and media shows the engine in use.
-- No engine: Media menu voice items stay visible, disabled, with a setup hint; the bubble microphone does not render.
+- No engine: tray buttons, Media menu items and the bubble microphone stay visible, disabled, with a setup hint.
 - voxtype's default model is English only; Spanish needs a multilingual model.
 
 ## Use
 
-All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Preferences > Voice and media > "Separate media buttons in the pencil case" brings back the loose buttons.
+All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Voice, Memo and Lecture also keep their own pencil-case buttons. Preferences > Voice and media > "Separate media buttons in the pencil case" adds a loose Timeline button.
 
 | Surface | Action |
 |---|---|

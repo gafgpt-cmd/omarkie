@@ -306,7 +306,7 @@ try {
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 
-// Without any engine the voice items stay drawn, disabled, with the setup hint; the bubble has no microphone.
+// Without any engine every microphone still shows, dimmed, and says how to set voice up: tray, Media menu and bubble agree.
 const bare = await open(noHook);
 try {
   const { app: bareApp, page: barePage, errors: bareErrors } = bare;
@@ -316,6 +316,20 @@ try {
   await glass(barePage);
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
+  const setup = "Set OMARKIE_STT to use voice.";
+  for (const id of ["voice", "memo", "lecture"]) {
+    const button = tray.locator(`[data-glass-tool="${id}"]`);
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("aria-disabled", "true");
+    await expect(button).toHaveAttribute("title", new RegExp(`: ${setup.replaceAll(".", "\\.")}$`));
+    const box = await button.boundingBox();
+    await barePage.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(barePage.locator(".glass-notice")).toHaveText(setup);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+  }
+  await tray.locator('[data-glass-tool="voice"]').focus();
+  await barePage.keyboard.press("Enter");
+  await expect(barePage.locator(".glass-notice")).toHaveText(setup);
   await tray.locator("[data-glass-media]").click();
   const menu = barePage.locator("[data-glass-media-menu]");
   for (const id of ["voice", "memo", "lecture"]) {
@@ -340,7 +354,12 @@ try {
   await expect(barePage.locator(".element-halo-pill")).toBeVisible();
   await barePage.locator('[data-element-action="comment"]').click();
   await expect(barePage.locator(".glass-bubble")).toBeVisible();
-  await expect(barePage.locator("[data-bubble-mic]")).toHaveCount(0);
+  const bareMic = barePage.locator("[data-bubble-mic]");
+  await expect(bareMic).toHaveAttribute("aria-disabled", "true");
+  const micBox = await bareMic.boundingBox();
+  await barePage.mouse.click(micBox.x + micBox.width / 2, micBox.y + micBox.height / 2);
+  await expect(barePage.locator(".glass-bubble [role=alert]")).toHaveText(setup);
+  await expect(bareMic).toHaveAttribute("data-bubble-mic", "idle");
   assert.deepEqual(bareErrors, []);
 } finally { await bare.app.close(); }
 

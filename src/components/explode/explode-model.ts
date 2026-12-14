@@ -24,7 +24,8 @@ export interface View { w: number; h: number }
 export interface Viewport { x: number; y: number; zoom: number }
 export interface Size { w: number; h: number }
 
-export interface PartInput { line: number; kind: PartKind; source: string; level?: number }
+// float: a block the reader floated on the page (Glass tile offset); Explode starts from that place.
+export interface PartInput { line: number; kind: PartKind; source: string; level?: number; float?: { dx: number; dy: number } }
 export interface ArtefactInput { id: string; line: number; kind: ArtefactKind; text?: string; colour?: string }
 export interface InkLinkInput { id: string; from: string; to: string; label?: string; color?: string }
 
@@ -142,7 +143,7 @@ export function layoutExplode(parts: readonly PartInput[], artefacts: readonly A
       sectionsAt.push({ title: part.kind === "heading" ? title(part.source) : "", line: part.line, members: [] });
     }
     const section = sectionsAt.length - 1, id = `p:${part.line}`, size = sizes.get(id) ?? estimate(part);
-    const placed: PlacedPart = { id, kind: part.kind, line: part.line, source: part.source, section, x: 0, y, w: column, h: size.h };
+    const placed: PlacedPart = { id, kind: part.kind, line: part.line, source: part.source, section, x: part.float?.dx ?? 0, y: y + (part.float?.dy ?? 0), w: column, h: size.h };
     placedParts.push(placed);
     sectionsAt[section].members.push(placed);
     order.push(id);

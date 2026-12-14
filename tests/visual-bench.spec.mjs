@@ -377,7 +377,6 @@ test("estudio", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -534,7 +533,6 @@ test("estudio-balance", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -603,8 +601,8 @@ test("study", async ({}, info) => {
     await capture("test-me-answer");
     await recall.getByRole("button", exact(t("返回卡片"))).click();
     await cards.getByRole("button", exact(t("关闭{{title}}", { title: t("Study cards") }))).click();
-    await page.getByRole("button", exact(t("Canvas board"))).click();
-    const picker = page.getByRole("dialog", exact(t("Canvas board")));
+    await page.getByRole("button", exact(t("Canvas"))).click();
+    const picker = page.getByRole("dialog", exact(t("Canvas")));
     await expect(picker).toBeVisible();
     await capture("board-picker");
     await picker.getByRole("textbox", exact(t("New board name"))).fill("Gate practice");
@@ -882,10 +880,6 @@ test("documents", async ({}, info) => {
 test("sketch", async ({}, info) => {
   const { page, t, capture, close } = await launchBench(info, "sketch");
   try {
-    await page.keyboard.press("Control+,");
-    const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByRole("checkbox", exact(t("Enable boards (Excalidraw)"))).check();
-    await prefs.getByRole("button", exact(t("完成"))).click();
     await glass(page, t);
     await page.locator("[data-glass-board]").click();
     await expect(page.locator('[data-board-open="board"]')).toBeVisible();
@@ -1125,7 +1119,6 @@ test("partial", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox", exact(t("Model route"))).selectOption("payload");

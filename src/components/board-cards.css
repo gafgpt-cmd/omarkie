@@ -24,3 +24,25 @@
 .board-card small { opacity: 0.7; font-size: 0.7rem; }
 .board-cards-error { position: absolute; top: 8px; width: 220px; margin: 0; font-size: 0.75rem; color: var(--error); }
 html.glass-capturing .board-cards { visibility: hidden; }
+.board-card-empty { max-height: none; border-style: dashed; border-left-style: solid; cursor: default; box-shadow: none; }
+.board-card-empty:hover { box-shadow: none; outline: none; }
+.board-card-empty button { align-self: flex-start; padding: 2px 8px; border: 1px solid var(--accent); border-radius: 4px; background: transparent; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.board-card-empty button:hover, .board-card-empty button:focus-visible { background: var(--accent); color: var(--paper); }
+.board-card[data-dragging] { z-index: 2; cursor: grabbing; opacity: 0.85; box-shadow: 0 6px 18px #00000040; }
+.board-cards-moved {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8rem;
+  box-shadow: 0 3px 10px #0000002e;
+}
+.board-cards-moved button { font: inherit; }

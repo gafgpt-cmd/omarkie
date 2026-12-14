@@ -1,0 +1,4 @@
+{
+  "Set OMARKIE_OCR to read ink.": "请设置 OMARKIE_OCR 以识别墨迹。",
+  "Set the Payload base URL and model above, and allow a remote endpoint.": "请在上方设置精要的基础 URL 和模型，并授权远程服务器。"
+}

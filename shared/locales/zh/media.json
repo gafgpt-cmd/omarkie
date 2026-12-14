@@ -4,7 +4,7 @@
   "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} 无法转写文件，因此未使用。",
   "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} 是 Omarchy 默认听写，但尚未安装。",
   "Add the lecture's sections as timestamp pins": "将讲座的各节添加为时间标记",
-  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "在“媒体”旁另外显示时间轴、语音、语音备忘和讲座按钮",
+  "Also show Timeline as a separate pencil-case button beside Media": "在“媒体”旁另外显示时间轴按钮",
   "Attach a recording from this computer as a Timeline; the note text stays as it is": "将这台电脑上的录音附加为时间轴；笔记文字保持不变",
   "Attach audio or video": "附加音频或视频",
   "Audio or video": "音频或视频",

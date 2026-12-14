@@ -99,7 +99,10 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
         await shot(appearance, "transcript");
       } else {
         await expect(dialog).toContainText(t("Local speech-to-text is unavailable. Type your explanation instead."));
-        await expect(button("Speak your answer")).toHaveCount(0);
+        await expect(button("Speak your answer")).toHaveAttribute("aria-disabled", "true");
+        const mic = await button("Speak your answer").boundingBox();
+        await page.mouse.click(mic.x + mic.width / 2, mic.y + mic.height / 2);
+        await expect(dialog.locator(".srs-error")).toHaveText(t("Set OMARKIE_STT to use voice."));
         await shot(appearance, "no-mic");
         await input.fill(example.spoken);
       }

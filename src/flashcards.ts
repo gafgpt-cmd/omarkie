@@ -7,7 +7,7 @@ export type CardDraft = Extract<ReadingItem, { type: "card" }>;
 type StoredNote = Extract<ReadingEntry, { type: "note" }>;
 export const cardsPerNote = 10;
 export type ReviewGrade = "again" | "hard" | "good" | "easy";
-export interface ReviewCard { id: string; note: string; front: string; back: string }
+export interface ReviewCard { id: string; note: string; front: string; back: string; magnet?: string }
 export type GlassRequest = (request: Record<string, unknown>) => Promise<unknown>;
 export type ReviewSession =
   | { mode: "glass"; queue: ReviewCard[]; revealed: boolean; rated: number; next?: string }

@@ -1563,8 +1563,14 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-xray-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; overflow: auto; }
 .glass-xray-body :is(h2, h4) { margin: 0 0 6px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #777); }
 .glass-xray-body pre { margin: 0; padding: 10px; border: 1px solid var(--border, #ccc); border-radius: 8px; background: color-mix(in srgb, var(--ink, #333) 4%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.glass-study-find { inset: 18vh auto auto 50%; width: min(420px, calc(100vw - 20px)); transform: translateX(-50%); }
+.glass-study-find ul { margin: 0; padding: 0 16px 10px 34px; font-weight: 600; }
+.glass-study-find footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; }
+.glass-study-find footer button { padding: 5px 12px; border: 1px solid var(--border, #ccc); border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.glass-study-find footer button[data-study-find-go] { background: var(--accent, #2563eb); border-color: transparent; color: #fff; }
 @media (max-width: 720px) {
   .glass-xray { inset: 4vh 10px auto; }
+  .glass-study-find { inset: 12vh 10px auto; width: auto; transform: none; }
   .glass-xray-body { grid-template-columns: 1fr; }
   .glass-scrub { bottom: 12px; }
   .glass-scrub output { display: none; }

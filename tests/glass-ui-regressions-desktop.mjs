@@ -449,6 +449,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       const fields = async () => (await listed(page)).find(mark => mark.id === id)?.fields;
       try {
         const line = page.locator(`[data-arrow-path="${id}"]`);
+        // Keep the middle handle clear of the bottom tray palette.
+        await line.evaluate(el => el.scrollIntoView({ block: "center" }));
         await line.focus();
         await line.press("Enter");
         await expect(page.locator(`[data-arrow-tools="${id}"]`)).toBeVisible();
@@ -621,6 +623,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("GS-09 a new card anchors to the paragraph the reader clicked", async () => {
+      await rich.getByText(filler[9]).evaluate(element => element.scrollIntoView({ block: "center" }));
       // Unarmed, a click on the paragraph selects it as a page element.
       await rich.getByText(filler[9]).click();
       await expect(page.locator(".element-halo-box.is-selected")).toBeVisible();
@@ -629,6 +632,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       await rich.getByText(filler[9]).click({ force: true });
       const dialog = page.locator("[data-card-new]");
       await expect(dialog).toBeVisible();
+      // Placing the card clears the paragraph selection: its action pill must not cover the new card.
+      await expect(page.locator(".element-halo-pill")).toHaveCount(0);
       await dialog.locator('[data-card-new-kind="static"]').click();
       // The picker walks this note's headings by keyboard; the typed link below replaces the pick.
       const search = dialog.locator("[data-card-new-link-search]");

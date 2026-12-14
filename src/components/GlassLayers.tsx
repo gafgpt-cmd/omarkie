@@ -12,6 +12,7 @@ import { commandForKey } from "../commands";
 import { takeLayerRestore } from "./workspaces";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
+import { HelpButton } from "./HelpButton";
 
 interface Props {
   note?: string;
@@ -294,13 +295,14 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     {frontBadge}
     <div className="glass-layer-board" data-layer-row="board">
       {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
-        title={openBoard ? t("Board: lay out cards and marks on a free canvas.") : t("The board needs a note saved in a folder.")}
-        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Board: lay out on a canvas")}</span></button>}
+        title={openBoard ? t("Canvas: lay out cards and marks on a free board.") : t("The board needs a note saved in a folder.")}
+        onClick={() => openBoard?.()}><LayoutDashboard size={14} aria-hidden="true" /><span>{t("Canvas: lay out freely")}</span></button>}
     </div>
     <div className="glass-layer-new">
       {naming && !naming.id ? nameInput() : <button type="button" data-layer-new disabled={!editable}
         title={why || t("New layer: a named layer of your own. New notes and cards land on it while its pencil is on.")}
         onClick={() => setNaming({ value: "" })}><Plus size={13} aria-hidden="true" /><span>{t("New layer")}</span></button>}
+      <HelpButton topic="layers" />
     </div>
     <ul className="glass-layer-list" onDragOver={event => { if (dragging) event.preventDefault(); }}>{stack.filter(entry => layers[entry.id]).map(entry => {
       const { id } = entry, layer = layers[id], count = total(id);
@@ -333,8 +335,10 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       </li>;
     })}</ul>
     {rows.drafts?.({ note, vault, saved })}
+    {rows.gaps?.({ note, vault, saved })}
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
     {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
+    {rows.edits?.({ note, vault, saved })}
     {allEmpty &&<p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}
   </section>;
 }

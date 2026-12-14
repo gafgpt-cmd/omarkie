@@ -30,7 +30,7 @@ async function launch() {
   return page;
 }
 async function menu(page, name) {
-  await menuCommand(page, name);
+  await menuCommand(page, name, application);
 }
 async function mode(page, rendered) {
   const toggle = page.locator(".source-toggle");
@@ -225,7 +225,7 @@ try {
   await fresh.fill("# 新文档\n\n这是一份真实保存的 Markdown。\n");
   await saved(application, target, (text) => text.includes("真实保存"), () => menu(page, "保存"));
   passed.push("New document Save uses native file persistence");
-  await menuCommand(page, "自动保存已有文件");
+  await menuCommand(page, "自动保存已有文件", application);
   await fresh.click();
   await fresh.press("ControlOrMeta+End");
   await page.keyboard.insertText("未保存的修改\n");

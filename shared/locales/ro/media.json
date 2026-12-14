@@ -4,7 +4,7 @@
   "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} nu poate transcrie un fișier, așa că nu este folosit.",
   "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} este dictarea implicită Omarchy, dar nu este instalat.",
   "Add the lecture's sections as timestamp pins": "Adaugă secțiunile prelegerii ca repere de timp",
-  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "Arată și Cronologie, Voce, Notă vocală și Curs ca butoane separate în penar, lângă Media",
+  "Also show Timeline as a separate pencil-case button beside Media": "Arată și Cronologie ca buton separat în penar, lângă Media",
   "Attach a recording from this computer as a Timeline; the note text stays as it is": "Atașează o înregistrare de pe acest computer ca Cronologie; textul notei rămâne neschimbat",
   "Attach audio or video": "Atașează audio sau video",
   "Audio or video": "Audio sau video",
