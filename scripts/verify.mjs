@@ -11,6 +11,8 @@
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
 // cores and memory, `OMARKIE_VERIFY_PARALLEL`, 1 under CI). Each shard gets its own TMPDIR (so its own Electron
 // user data and singleton lock), its own Xvfb display when OMARKIE_TEST_DISPLAY is set, and its own log file.
+// Without `--shard` or CI, runs take the machine-wide Electron lock themselves (scripts/verify-lock.mjs): each shard
+// one of N host slots, timing-budget steps and serial runs the whole host.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, globSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,6 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { verifyLock } from "./verify-lock.mjs";
 import { measuredDurations, parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -201,10 +204,23 @@ async function runSteps(list, results, { budgets, reportPerf, env, prefix = "", 
   }
 }
 
+// Runs `body` while holding the lock `take` returns; a lock never granted fails as one `lock` step.
+async function locked(take, results, body, shard) {
+  let release;
+  try {
+    release = await take();
+  } catch (error) {
+    results.failed.push({ command: "lock", code: 1, signal: null, notes: [String(error.message)], ...(shard && { shard }) });
+    return false;
+  }
+  try { await body(); } finally { release(); }
+  return true;
+}
+
 // Build steps write dist/ that desktop suites load, so they run first; the rest split into shards that run at once.
-async function runParallel(list, count, results, { scripts, secondsByStep, ...stepOptions }) {
+async function runParallel(list, count, results, { scripts, secondsByStep, lock, ...stepOptions }) {
   const build = new Set(scripts.build === undefined ? [] : verifySteps(scripts, "build"));
-  await runSteps(list.filter(command => build.has(command)), results, stepOptions);
+  if (!await locked(lock.shared, results, () => runSteps(list.filter(command => build.has(command)), results, stepOptions))) return;
   const rest = list.filter(command => !build.has(command));
   const solo = rest.filter(measuresTime);
   const plans = shardPlan(rest.filter(command => !solo.includes(command)), count, secondsByStep).filter(plan => plan.steps.length);
@@ -212,7 +228,7 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
   const runDir = mkdtempSync(path.join(os.tmpdir(), "omarkie-verify-"));
   console.log(`\nverify: ${plans.length} shards in parallel, then ${solo.length} timing-budget steps alone; logs in ${runDir}`);
   if (process.env.OMARKIE_TEST_DISPLAY) stopDisplaysOnExit();
-  const runShard = async (shard, name, steps, budgets = stepOptions.budgets) => {
+  const runShard = (shard, name, steps, budgets = stepOptions.budgets) => locked(shard === "solo" ? lock.exclusive : lock.shard, results, async () => {
     const dir = path.join(runDir, name);
     mkdirSync(dir);
     // Chromium's SingletonSocket lands under TMPDIR and a Unix socket path stops at 107 bytes: keep the shard TMPDIR one short level deep.
@@ -240,10 +256,10 @@ async function runParallel(list, count, results, { scripts, secondsByStep, ...st
     }
     // Keep a failing shard's scratch for inspection; a passing shard's Electron profiles are only bulk.
     if (!results.failed.some(entry => entry.shard === shard)) rmSync(tmp, { recursive: true, force: true });
-  };
+  }, shard);
   // Per-step wall budgets are calibrated on a serial run: shards contending for CPU skip them; the solo lane keeps them.
-  await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
-  if (solo.length) await runShard("solo", "solo", solo);
+  const granted = await Promise.all(plans.map((plan, index) => runShard(`${index + 1}/${plans.length}`, `shard-${index + 1}`, plan.steps, {})));
+  if (solo.length && granted.every(Boolean)) await runShard("solo", "solo", solo);
 }
 
 async function verify() {
@@ -283,8 +299,11 @@ async function verify() {
   // Local gates on slower hosts report perf overruns without failing; CI always enforces every budget.
   const reportPerf = process.env.OMARKIE_VERIFY_PERF === "report" && process.env.CI !== "true";
   const count = shard ? 1 : Math.min(parallelCount(), list.length);
-  if (count > 1) await runParallel(list, count, results, { scripts, secondsByStep, budgets, reportPerf });
-  else await runSteps(list, results, { budgets, reportPerf });
+  // CI and `--shard` runs sit inside the caller's flock(1) on the same file: taking it again would wait on themselves.
+  const free = async () => () => {};
+  const lock = shard || process.env.CI === "true" ? { shared: free, shard: free, exclusive: free } : verifyLock();
+  if (count > 1) await runParallel(list, count, results, { scripts, secondsByStep, lock, budgets, reportPerf });
+  else await locked(lock.exclusive, results, () => runSteps(list, results, { budgets, reportPerf }));
   const { failed, seconds, overruns } = results;
   if (options.json) {
     mkdirSync(path.dirname(path.resolve(options.json)), { recursive: true });
