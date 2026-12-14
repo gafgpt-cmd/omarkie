@@ -6,7 +6,7 @@ export const voiceDefaults: {
   keyLimit: number; defaultKey: string; transcriptBytes: number;
 };
 export const lectureDefaults: {
-  seconds: number; audioBytes: number; segmentLimit: number;
+  seconds: number; audioBytes: number; videoBytes: number; segmentLimit: number;
   frameMs: number; onsetFrames: number; pauseMs: number; minSpeechMs: number; maxUtteranceMs: number; cutSearchMs: number; paddingMs: number;
   level: number; snr: number; floorRise: number;
   paragraphPauseMs: number; paragraphMs: number; sectionMs: number;
@@ -40,3 +40,4 @@ export class UtteranceSegmenter {
 export function energyFrames(samples: Float32Array, rate: number): Float32Array;
 export function archiveLag(tap: Float32Array, archive: Float32Array, options?: { min?: number; max?: number; overlap?: number; agree?: number }): number | null;
 export function lectureNote(input: { title: string; audio?: string | null; segments: SpeakerSegment[]; marks?: { atMs: number }[]; at: string }): string;
+export function readLectureNote(text: unknown, limit?: number): { cues: { start: number; end: number; text: string }[]; sections: { t: number; label: string }[] };

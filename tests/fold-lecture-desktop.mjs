@@ -217,7 +217,8 @@ try {
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
 
   // Record: the lecture tool on a paragraph of the open note, a marked moment, Save.
-  await page.locator('.glass-tray [data-glass-tool="lecture"]').click();
+  await page.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="lecture"]').click();
   const box = await rich(page).getByText(SOURCE, { exact: true }).boundingBox();
   await page.mouse.click(box.x + 60, box.y + 8);
   await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", "lecture");
@@ -325,7 +326,8 @@ try {
 
   // The Glass timeline reads the same note: one transcript cue per paragraph, across the section headings.
   await glass(page, t, true);
-  await page.locator('[data-glass-tool="timeline"]').click();
+  await page.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
   await expect(page.locator(".glass-timeline")).toBeVisible();
   await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(stamps.length);
   await glass(page, t, false);

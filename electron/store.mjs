@@ -535,7 +535,8 @@ export class DocumentStore {
     if (target !== requested) throw new Error(t("图片位于文档目录之外。"));
     const info = await stat(target);
     if (project && !info.isFile()) throw new Error(t("图片路径不可用。"));
-    if (info.size > 20 * 1024 * 1024)
+    // Audio and video are served by byte range, so a long recording is never read whole.
+    if (info.size > 20 * 1024 * 1024 && !/\.(mp4|webm|ogg|mp3|wav|m4a)$/i.test(target))
       throw new Error(t("图片超过 20 MB。"));
     return target;
   }

@@ -16,6 +16,13 @@ const nameCard = async (page, title) => {
   await name.press("Enter");
 };
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
+// OM-161: record, attach and Timeline tools sit in the Media menu under their old tool ids.
+const MEDIA = new Set(["voice", "memo", "lecture", "timeline"]);
+const pickTool = async (page, tool) => {
+  if (!MEDIA.has(tool)) return page.locator(`[data-glass-tool="${tool}"]`).click();
+  await page.locator("[data-glass-media]").click();
+  await page.locator(`[data-glass-media-menu] [data-glass-tool="${tool}"]`).click();
+};
 // Under 821 px the rail is a closed drawer and Review sits in the Layers chips, collapsed until a person opens them.
 const layers = async (page, expanded) => {
   const toggle = page.locator(".study-chips-toggle");
@@ -145,7 +152,7 @@ test("glass", async ({}, info) => {
       ["trace", "trace", '[data-glass-palette="trace"]'], ["measure", "measure", '[data-glass-palette="measure"]'],
       ["voice", "voice", '[data-voice-palette="voice"]'], ["memo", "memo", '[data-voice-palette="memo"]'],
       ["lecture", "lecture", '[data-voice-palette="lecture"]']]) {
-      await page.locator(tool === "grid" ? "[data-glass-grid]" : `[data-glass-tool="${tool}"]`).click();
+      if (tool === "grid") await page.locator("[data-glass-grid]").click(); else await pickTool(page, tool);
       await expect(page.locator(palette)).toBeVisible();
       await capture(view);
       await page.locator('[data-glass-tool="select"]').click();
@@ -808,7 +815,7 @@ test("timeline", async ({}, info) => {
   const { page, t, capture, close } = await launchBench(info, "timeline");
   try {
     await glass(page, t);
-    await page.locator('[data-glass-tool="timeline"]').click();
+    await pickTool(page, "timeline");
     const timeline = page.locator(".glass-timeline");
     await expect(timeline).toBeVisible();
     await expect(timeline.locator("[data-glass-cue]")).toHaveCount(2);
@@ -937,7 +944,7 @@ test("recording", async ({}, info) => {
     await expect(memo.locator("[data-voice-text]")).toHaveText("Synthetic local transcript.");
     await capture("memo-ready");
     for (const [tool, mode] of [["voice", "dictation"], ["memo", "memo"]]) {
-      await page.locator(`[data-glass-tool="${tool}"]`).click();
+      await pickTool(page, tool);
       await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
       await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", mode);
       const clock = page.locator('[data-voice-pill="recording"] [data-voice-clock]');
@@ -957,7 +964,7 @@ test("recording", async ({}, info) => {
     await expect(memo).not.toHaveAttribute("data-voice-playing", "true");
     await capture("memo-played");
     const directory = path.join(folder, "Studies"), before = new Set(await readdir(directory));
-    await page.locator('[data-glass-tool="lecture"]').click();
+    await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     const pill = page.locator('[data-voice-pill="recording"][data-voice-mode="lecture"]'), clock = pill.locator("[data-voice-clock]");
     await expect(clock).toHaveText(/^\d{2}:[0-5]\d$/);
@@ -984,7 +991,7 @@ test("recording", async ({}, info) => {
     await expect(page.locator(".glass-notice")).toHaveText(t("Saved {{note}}", { note: relative }));
     await expect(page.locator(".glass-notice")).not.toContainText(folder);
     await capture("lecture-saved");
-    await page.locator('[data-glass-tool="lecture"]').click();
+    await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     await expect(pill).toBeVisible();
     await pill.locator("[data-voice-cancel]").click();
@@ -1015,7 +1022,7 @@ test("recording-save", async ({}, info) => {
     ]) {
       const marks = page.locator(selector);
       const before = new Set(await marks.evaluateAll((nodes, attr) => nodes.map(node => node.getAttribute(attr)), attribute));
-      await page.locator(`[data-glass-tool="${tool}"]`).click();
+      await pickTool(page, tool);
       const anchorText = mode === "memo" ? "Paragraph 8:" : "Paragraph 1:";
       await rich(page).locator("p").filter({ hasText: anchorText }).first().click({ position: { x: 20, y: 5 }, force: true });
       const pill = page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"]`);

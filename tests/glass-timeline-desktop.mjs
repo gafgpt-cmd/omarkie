@@ -64,7 +64,8 @@ async function capture(page, name) {
 {
   const { app, page, errors } = await open();
   try {
-    await page.locator('[data-glass-tool="timeline"]').click();
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
     const timeline = page.locator(".glass-timeline");
     await expect(timeline).toBeVisible();
     await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(2);

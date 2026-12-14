@@ -11,6 +11,8 @@ import type { BackgroundAsset } from "../background";
 import type { SmartStyle } from "../editor/smartPunctuation";
 import { t, language, languages, languageChoice, languageKey } from "../i18n";
 import { grammarDefault, grammarEndpoint } from "../../shared/grammar.mjs";
+import { voiceInfo, type VoiceInfo } from "../voice/voice-client";
+import { voiceEngineLabel, voiceSetupHint, voiceSkipped } from "../voice/voice-setup";
 const dictionaryNames = new Intl.DisplayNames(language, { type: "language", fallback: "none" });
 function dictionaryName(code: string) {
   try { return dictionaryNames.of(code) ?? code; }
@@ -20,6 +22,8 @@ function dictionaryName(code: string) {
 export function PreferencesDialog({ value, change, theme, changeTheme, themes, installTheme, background, chooseBackground, clearBackground, plugins, close, foldNote }: { value: Preferences; change(next: Preferences): void; theme: string; changeTheme(theme: string): void; themes: { id: string; name: string }[]; installTheme(): Promise<void>; background: BackgroundAsset | null; chooseBackground(): Promise<void>; clearBackground(): Promise<void>; plugins(): void; close(): void; foldNote?: { key: string; name: string } }) {
   const [conversion, setConversion] = useState<{ pandoc: string; word: boolean; libreOffice?: string }>({ pandoc: "", word: false }), [error, setError] = useState("");
   useEffect(() => { void host.conversionSettings().then(setConversion).catch(e => setError(e.message)); }, []);
+  const [voice, setVoice] = useState<VoiceInfo>();
+  useEffect(() => { if (window.desktop?.voice) void voiceInfo().then(setVoice); }, []);
   const [spellLanguages, setSpellLanguages] = useState<string[]>([]);
   useEffect(() => { void host.spellcheckLanguages().then(setSpellLanguages).catch(() => {}); }, []);
   const grammar = grammarEndpoint(value.grammarUrl ?? grammarDefault);
@@ -35,6 +39,12 @@ export function PreferencesDialog({ value, change, theme, changeTheme, themes, i
     <FontSettings value={value} change={change} changeTheme={changeTheme} />
     <BackgroundSettings asset={background} value={value} change={change} choose={chooseBackground} clear={clearBackground} />
     <fieldset><legend>{t("插件")}</legend><p className="dialog-note">{t("无图阅读、只读模式、段落聚焦与常显语法标记等社区插件。")}</p><button className="plugin-install" onClick={plugins}>{t("管理插件…")}</button></fieldset>
+    <fieldset data-voice-setting><legend>{t("Voice and media")}</legend>
+      {window.desktop?.voice && <p className="dialog-note" data-voice-engine={voice?.source ?? "none"}>{t("Speech engine: {{engine}}", { engine: voice ? voiceEngineLabel(voice) : "…" })}</p>}
+      {voice && !voice.configured && <p className="dialog-note" data-voice-setup>{voiceSetupHint(voice)}</p>}
+      {voice?.configured && voice.notes.length > 0 && <p className="dialog-note" data-voice-skipped>{voiceSkipped(voice.notes)}</p>}
+      <label className="checkbox-option" title={t("Also show Timeline as a separate pencil-case button beside Media")}><input type="checkbox" checked={value.looseMediaButtons === true} onChange={e => change({ ...value, looseMediaButtons: e.target.checked })} />{t("Separate media buttons in the pencil case")}</label>
+    </fieldset>
     {window.desktop?.payloadRequest && <PayloadSettings value={value} change={change} />}
     {window.desktop?.foldRun && <FoldSettings value={value} change={change} note={foldNote} />}
     <fieldset><legend>{t("编辑器")}</legend><div className="form-grid">

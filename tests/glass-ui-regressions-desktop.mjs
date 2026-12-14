@@ -743,7 +743,9 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }
       for (const tool of ["voice", "memo", "lecture"]) {
         await rich.getByText(filler[21]).scrollIntoViewIfNeeded();
-        await page.locator(`[data-glass-tool="${tool}"]`).click();
+        // Voice tools live in the Media menu.
+        await page.locator("[data-glass-media]").click();
+        await page.locator(`[data-glass-media-menu] [data-glass-tool="${tool}"]`).click();
         const at = await centre(rich.getByText(filler[21]));
         assert.equal(await landsOnSurface(at), "surface", `${tool}: the click misses the placement surface`);
         await page.mouse.click(at.x, at.y);

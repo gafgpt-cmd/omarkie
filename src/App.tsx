@@ -779,7 +779,7 @@ export default function App() {
     });
   }, [runtimeDefinitions, pluginPreferences, session.ready, activeId, activeEditorReady, paintedDocument, runtimeReady, runtimeEnabled]);
   useEffect(() => { if (preferences.spellcheck) void host.spellcheckLanguages(preferences.spellcheckLanguages).catch(() => {}); }, [preferences.spellcheck, preferences.spellcheckLanguages]);
-  useEffect(() => { void host.setRemoteImages(remoteImages).catch(() => {}); }, [remoteImages]);
+  useEffect(() => { void host.setRemoteImages(remoteImages, preferences.remoteImages === true).catch(() => {}); }, [remoteImages, preferences.remoteImages]);
   useEffect(() => {
     if (!activeEditorReady || paintedDocument !== active?.id || !pluginRuntime.current) return;
     return afterDocumentPaint(() => pluginRuntime.current?.documentChanged());
@@ -1461,7 +1461,7 @@ export default function App() {
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
-              boardRequest={boardRequest}
+              boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}

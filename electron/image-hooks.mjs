@@ -6,6 +6,7 @@ import { constants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { imageDefaults, imageTypeOf } from "../shared/glass-images.mjs";
+import { engineTranscript, resolveStt } from "./stt.mjs";
 
 const hookNames = { enhance: "OMARKIE_ENHANCE", generate: "OMARKIE_IMAGEGEN", stt: "OMARKIE_STT" };
 const hookFiles = { enhance: "enhance", generate: "image-gen", stt: "stt" };
@@ -13,6 +14,8 @@ const hookLimit = 120_000;
 const transcriptLimit = 4_000;
 
 async function commandFor(name, appData) {
+  // Speech has one reader for the whole app (OM-160); the picture hooks keep their own env + file pair.
+  if (name === "stt") return (await resolveStt({ environment: process.env, appData })).argv;
   const env = hookNames[name];
   const configured = process.env[env]?.trim()
     || (appData ? (await readFile(path.join(appData, hookFiles[name]), "utf8").catch(() => "")).trim() : "");
@@ -23,6 +26,8 @@ async function commandFor(name, appData) {
   if (!argv.length || argv.some(part => typeof part !== "string" || !part)) return null;
   return argv;
 }
+
+export const speechCommand = appData => commandFor("stt", appData);
 
 export async function hookState(appData) {
   const state = {};
@@ -95,8 +100,9 @@ export async function transcribe(wav, { appData, extension = "wav" } = {}) {
   const input = path.join(scratch, `speech.${extension}`);
   try {
     await writeFile(input, wav, { mode: constants.S_IRUSR | constants.S_IWUSR });
-    const stdout = await run([...argv, input]);
-    const text = String(stdout ?? "").replace(/\r\n?/g, "\n").trim().slice(0, transcriptLimit);
+    // A `{wav}` placeholder takes the path; otherwise the path goes last, as this hook always did.
+    const stdout = await run(argv.some(part => part.includes("{wav}")) ? argv.map(part => part.split("{wav}").join(input)) : [...argv, input]);
+    const text = engineTranscript(stdout).trim().slice(0, transcriptLimit);
     return text ? { ok: true, text } : { ok: false, code: "HOOK_FAILED", hint: "The speech hook returned no words." };
   } catch (error) {
     return { ok: false, code: error?.code ?? "HOOK_FAILED", hint: error?.message ?? "Speech to text failed." };
