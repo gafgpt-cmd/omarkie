@@ -43,7 +43,7 @@ async function start(name) {
 async function quitClean(name, run, quit) {
   await quit();
   const status = await Promise.race([run.exited, new Promise(resolve => setTimeout(() => resolve({ hung: true }), 30_000))]);
-  if (status.hung) run.child.kill("SIGKILL");
+  if (status.hung) { run.child.kill("SIGKILL"); await run.exited; }
   assert.deepEqual(status, { code: 0, signal: null }, `${name}: quit must exit clean`);
   const events = (await readFile(run.log, "utf8")).split("\n").map(line => line.split(" ").slice(1).join(" "));
   assert.ok(events.includes("glass closed"), `${name}: the process left before the Glass close finished:\n${events.join("\n")}`);

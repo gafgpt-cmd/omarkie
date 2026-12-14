@@ -52,7 +52,7 @@ try {
   closed = true;
   await app.evaluate(({ app }) => { app.quit(); }).catch(() => {});
   const status = await Promise.race([exited, new Promise(resolve => setTimeout(() => resolve({ hung: true }), 30_000))]);
-  if (status.hung) child.kill("SIGKILL");
+  if (status.hung) { child.kill("SIGKILL"); await exited; }
   assert.deepEqual(status, { code: 0, signal: null }, "quit with a dead renderer must exit clean");
   console.log("renderer recover desktop: ok (three renderer deaths reloaded the note, the fourth is left alone, quit is clean)");
 } finally {
