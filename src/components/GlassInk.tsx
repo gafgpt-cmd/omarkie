@@ -194,13 +194,14 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   // A field edit is on screen before the journal echoes it; the echo must not undo it.
   const pendingFields = useRef(new Map<string, { fields: Record<string, unknown>; at: number }>());
   // A fresh stroke is on screen before its add reaches the journal; an older snapshot must not drop it.
+  // An entry leaves on echo, refused write, delete, note change or the reload after the stroke; never on a clock.
   const pendingAdds = useRef(new Map<string, { stroke: InkStroke; at: number }>());
   useEffect(() => { pendingAdds.current.clear(); }, [note]);
   useEffect(() => {
     if (drawing.current) { reload.current = true; return; }
     const now = performance.now();
     const echoed = new Set(magnets.map(magnet => magnet.id));
-    for (const [id, add] of pendingAdds.current) if (echoed.has(id) || now - add.at > 4_000) pendingAdds.current.delete(id);
+    for (const id of pendingAdds.current.keys()) if (echoed.has(id)) pendingAdds.current.delete(id);
     const unsaved = [...pendingAdds.current.values()].map(add => add.stroke);
     setStrokes((previous) => !previous.length && !magnets.length ? previous : [...magnets.flatMap(magnet => {
       const stroke = inkStrokeFromMagnet(magnet);
@@ -314,7 +315,9 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const addStroke = useCallback((stroke: InkStroke, historyGroup: string) => {
     pendingAdds.current.set(stroke.id, { stroke, at: performance.now() });
     setStrokes(current => [...current, stroke]);
-    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup });
+    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup }).then(value => {
+      if (!value) { pendingAdds.current.delete(stroke.id); setStrokes(current => current.filter(item => item.id !== stroke.id)); }
+    });
   }, [send]);
 
   // A magic gesture may transform or replace its raw stroke; every change keeps the same
@@ -444,7 +447,12 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     liveFrame.current = 0;
     live.current?.setAttribute("d", "");
     if (gesture && !gesture.eraser) { finishDraw(gesture); reload.current = true; }
-    if (reload.current) { reload.current = false; void reloadInk(); }
+    if (reload.current) {
+      reload.current = false;
+      // The read queues behind the add, so the snapshot it brings is authoritative for every stroke sent before it.
+      const sent = [...pendingAdds.current.keys()];
+      void Promise.resolve(reloadInk()).then(() => { for (const id of sent) pendingAdds.current.delete(id); });
+    }
   }, [finishDraw, reloadInk]);
 
   const moveGesture = useCallback((event: PointerEvent) => {
