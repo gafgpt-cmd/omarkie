@@ -412,6 +412,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [magnets, setMagnets] = useState<StickyNote[]>([]);
   const [images, setImages] = useState<GlassImage[]>([]);
   const [ink, setInk] = useState<GlassMagnet[]>([]);
+  // A stroke drawn on an empty ink layer lives only in GlassInk until the journal lists it: keep GlassInk mounted till then.
+  const [inkHeld, setInkHeld] = useState(false);
   const [inkTool, setInkTool] = useState<InkTool | "eraser">("pen");
   const [inkSize, setInkSize] = useState(inkDefaults("pen").size);
   const [inkColor, setInkColor] = useState(inkDefaults("pen").color);
@@ -1047,6 +1049,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setComments(previous => JSON.stringify(previous) === JSON.stringify(nextComments) ? previous : nextComments);
     // Always a fresh list: the pencil draws ahead of the journal, so an empty read after an empty read must still reconcile it.
     setInk(nextInk);
+    setInkHeld(false);
     setLabels(previous => JSON.stringify(previous) === JSON.stringify(nextLabels) ? previous : nextLabels);
     setClips(previous => JSON.stringify(previous) === JSON.stringify(nextClips) ? previous : nextClips);
     setExtraPages(previous => JSON.stringify(previous) === JSON.stringify(nextPages) ? previous : nextPages);
@@ -2546,6 +2549,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
   // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
+    setInkHeld(true);
     setChip(null);
     if (!magicRef.current || stroke.tool !== "pen") return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
@@ -3865,7 +3869,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         <span className="glass-guide" data-guide="y" hidden />
         <span className="glass-guide" data-guide="spacing" hidden />
       </div>
-      {(ink.length > 0 || tool === "ink") && <GlassInk
+      {(ink.length > 0 || tool === "ink" || inkHeld) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={ocrMode && !scrub} onOcrPick={ocrPick} locked={layers.ink.locked} />}
