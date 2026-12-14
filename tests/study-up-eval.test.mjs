@@ -41,7 +41,12 @@ function studyPage(title, drafts) {
   const cards = drafts.filter(row => row.type.startsWith("question-"));
   return [`# ${title}\n`,
     section("Key points", field("takeaway", "question").map(text => `- ${text}`)),
-    section("Marked on the page",field("highlight", "quote").map(text => `- ${text}`)),
+    // A highlight sits on the page inside its sentence; the export shows that sentence with the mark in bold.
+    section("Marked on the page", [...drafts.filter(row => row.type === "highlight").reduce((lines, { fields: { quote, anchor } }) => {
+      const block = String(anchor?.landmarks?.[0]?.block ?? "").replace(/\*\*|==|`/g, "").replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "");
+      const sentence = block.split(/(?<=[.!?])\s+/).find(text => text.includes(quote)) ?? quote;
+      return lines.set(sentence, (lines.get(sentence) ?? sentence).replace(quote, `**${quote}**`));
+    }, new Map()).values()].map(line => `- ${line}`)),
     section("Outline", field("outline", "text").map(text => text.split("\n").slice(1).join("\n"))),
     section("Self-test", cards.map(row => `- Q: ${row.fields.question.replace(/\n/g, " ")}\n  A: ${row.fields.answer}`)),
     section("Not defined in the note", field("gap", "gap").map(text => `- ${text}`)),

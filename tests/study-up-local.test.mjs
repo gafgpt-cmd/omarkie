@@ -216,3 +216,18 @@ test("self-test: one sentence per cloze, whole ranges and never-do words asked, 
     ["Reanudar tras […] con función renal estable.", "48 h"],
   ]);
 });
+
+test("self-test: a short label asks for its first sentence, an instruction is no label, a fact inside an asked answer is not asked again", () => {
+  const text = [
+    "# Beta-blockers",
+    "",
+    "- Chronic HFrEF: bisoprolol reduces mortality once euvolaemic; never start in shock. Titrate slowly.",
+    "- Use the mnemonic PHARAOH for nephritic features: proteinuria, haematuria and oliguria.",
+    "- Rate control: esmolol acts within minutes. It wears off fast.",
+  ].join("\n");
+  const cards = localStudyUp(text, { note: "b.md" }).filter(piece => piece.type.startsWith("question-")).map(piece => [piece.fields.question, piece.fields.answer]);
+  assert.deepEqual(cards, [
+    ["Chronic HFrEF: bisoprolol reduces mortality once euvolaemic; […] start in shock.", "never"],
+    ["Rate control?", "esmolol acts within minutes."],
+  ]);
+});

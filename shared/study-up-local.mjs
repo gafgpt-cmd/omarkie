@@ -2,10 +2,10 @@
 // review prompts (cloze, short, MCQ), highlights on key terms and doses, a takeaway card per section,
 // an outline of the headings and a sticky for each term the note uses but never defines.
 import { firstSentence } from "./fold-text.mjs";
-import { generateQuestions, parseBlocks } from "./question-gen.mjs";
+import { DOSE_RE, generateQuestions, parseBlocks } from "./question-gen.mjs";
 
 const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5 };
-const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])/giu;
+const doseRe = new RegExp(DOSE_RE.source, "giu");
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
 const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
@@ -35,12 +35,14 @@ export function localStudyUp(markdown, options = {}) {
   const pieces = [];
 
   // Questions: the offline generator, as review prompts pinned to the line they ask about.
-  // Each answer is asked once: a self-test that repeats one answer teaches nothing new.
-  const answers = new Set();
+  // Each fact is asked once: no answer twice, and no answer that holds or sits inside an earlier one from the same paragraph.
+  const answers = [];
+  const overlaps = (a, b) => new RegExp(`(?<![\\p{L}\\p{N}])${escape(b)}(?![\\p{L}\\p{N}])`, "iu").test(a);
   for (const question of generateQuestions(markdown, { limit: Math.min(50, limits.questions * 3), placeholder: labels.placeholder })) {
-    const said = question.back.toLowerCase();
-    if (answers.has(said) || answers.size >= limits.questions) continue;
-    answers.add(said);
+    const said = { text: question.back.toLowerCase(), line: question.anchor.line };
+    if (answers.length >= limits.questions || answers.some(old => old.text === said.text
+      || (old.line === said.line && (overlaps(old.text, said.text) || overlaps(said.text, old.text))))) continue;
+    answers.push(said);
     const block = blocks.find(item => item.line === question.anchor.line) ?? { raw: question.anchor.block, headings: question.anchor.headings, line: question.anchor.line };
     // The generator's front already lists any choices.
     pieces.push({ type: `question-${question.kind}`, fields: { kind: "card", card: "prompt", title: "", question: question.front, answer: question.back, anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });
