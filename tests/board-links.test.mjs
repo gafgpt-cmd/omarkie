@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardLayer, cardLink, elementCard, linkKey, selectionCard, sendCard } from "../shared/board-links.mjs";
+import { cardLayer, cardLink, elementCard, linkKey, relinkCard, selectionCard, sendCard } from "../shared/board-links.mjs";
 import { parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
 test("selection and element cards link back to the note and carry their layer", () => {
@@ -51,4 +51,17 @@ test("the first sent card brings the note card; sent cards stack beside it", () 
   assert.ok(second.y >= first.y + first.height, "each card goes below the last one");
   assert.notEqual(one.id, two.id);
   assert.doesNotThrow(() => parseCanvas(serializeCanvas(two.canvas)));
+});
+
+test("re-anchor moves only the link line of a linked card", () => {
+  const card = elementCard({ file: "Cardio/Beta.md", id: "m1", kind: "sticky", text: "Check dose", line: 7 }, "Sticky note");
+  const { canvas, id } = sendCard(parseCanvas("").canvas, card);
+  const moved = relinkCard(canvas, id, 12);
+  const node = moved.nodes.find(item => item.id === id);
+  assert.deepEqual(cardLink(node), { file: "Cardio/Beta.md", line: 12, layer: "notes", kind: "sticky", id: "m1" });
+  assert.equal(node.text, card.text);
+  assert.equal(relinkCard(moved, id, 12), moved, "same line: no change");
+  const plain = moved.nodes.find(item => item.type === "file");
+  assert.equal(relinkCard(moved, plain.id, 3), moved, "unlinked card is left alone");
+  assert.equal(relinkCard(moved, "missing", 3), moved);
 });

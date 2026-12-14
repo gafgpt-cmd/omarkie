@@ -25,5 +25,11 @@
   "{{count}} board cards_other": "{{count}} 张画板卡片",
   "Suggested: keep · these lines have cards on the note board": "建议：保留 · 这些行在笔记画板上有卡片",
   "{{count}} board cards folded in here": "此处折叠了 {{count}} 张画板卡片",
-  "{{count}} board cards folded in here_other": "此处折叠了 {{count}} 张画板卡片"
+  "{{count}} board cards folded in here_other": "此处折叠了 {{count}} 张画板卡片",
+  "Pin to note": "钉到笔记",
+  "Pin to note: a sticky on its line in the note, linked back to this card": "钉到笔记：在笔记对应行放一张便签，并链接回这张卡片",
+  "Pinned to the note. Undo takes it off.": "已钉到笔记。撤销即可移除。",
+  "Open the card on the board": "在白板上打开这张卡片",
+  "Card re-anchored to line {{line}}": "卡片已重新锚定到第 {{line}} 行",
+  "Put the card back on line {{line}}": "把卡片放回第 {{line}} 行"
 }

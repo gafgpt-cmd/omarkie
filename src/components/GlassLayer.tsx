@@ -61,7 +61,7 @@ import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
 import { elementCard, type BoardLayerId } from "../../shared/board-links.mjs";
-import { sendToBoard, unsendFromBoard } from "../board/note-board";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, sendToBoard, takePin, unsendFromBoard } from "../board/note-board";
 import { host } from "../host";
 import { snapBox, snapDefaults, snapSetting, type SnapBox, type SnapColumn, type SnapGuide, type SnapLine } from "../../shared/glass-snap.mjs";
 import { compareDirection, measurePrecisions, measureUnits, scaleFromLine, type MeasurePrecision, type MeasureUnit, type Point2, type TraceTool } from "../../shared/glass-visual.mjs";
@@ -297,10 +297,10 @@ const magnetLabel = (magnet: GlassMagnet) => {
 };
 
 // One sticky note: paper, six colours, fold to a dot, delete to the trash, typing saved as it settles.
-function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, onFold, onColor, onDelete, onMerge, onJump, onNudge, onLayer }: {
+function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, onFold, onColor, onDelete, onMerge, onJump, onBoard, onNudge, onLayer }: {
   note: StickyNote; place: GlassPlacement; selected: boolean; editing: boolean; onSelect(): void; onEdit(editing: boolean): void;
   onText(text: string): void; onFold(folded: boolean): void; onColor(color: StickyNote["color"]): void; onDelete(): void;
-  onMerge(): void; onJump?(): void; onNudge(dx: number, dy: number): void; onLayer(layer: string): void;
+  onMerge(): void; onJump?(): void; onBoard?(): void; onNudge(dx: number, dy: number): void; onLayer(layer: string): void;
 }) {
   const [draft, setDraft] = useState(note.text);
   const committed = useRef(note.text), latest = useRef(note.text), text = useRef<HTMLTextAreaElement>(null);
@@ -350,6 +350,7 @@ function StickyView({ note, place, selected, editing, onSelect, onEdit, onText, 
           aria-label={t("{{color}} note", { color: t(colour) })} aria-pressed={note.color === colour} onClick={() => onColor(colour)} />)}
         <button type="button" className="glass-note-tool" aria-label={t("Fold note")} title={t("Fold note")} onClick={() => onFold(true)}>–</button>
         {onJump && note.source && <button type="button" className="glass-note-tool" data-glass-jump aria-label={t("Jump to source")} title={t("Jump to source")} onClick={onJump}>↩</button>}
+        {onBoard && <button type="button" className="glass-note-tool" data-glass-board-card={note.board?.card} aria-label={t("Open the card on the board")} title={t("Open the card on the board")} onClick={onBoard}>▦</button>}
         <button type="button" className="glass-note-tool" data-glass-merge={note.id} aria-label={t("Merge down")} title={t("Merge down into the page")} onClick={onMerge}>⇩</button>
         <MoveToLayer magnet={note.id} home="notes" onMove={onLayer} />
         <button type="button" className="glass-note-tool" aria-label={t("Move note to trash")} title={t("Move to trash")} onClick={onDelete}>×</button>
@@ -1578,6 +1579,32 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setNotice("Stuck to the tile.");
     void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
   }, [root, send]);
+
+  // OM-169: a board card pinned to the note lands as a sticky on its line, linked back to the card. Glass Undo takes it off.
+  useEffect(() => {
+    let frame = 0, tries = 0;
+    const pin = () => {
+      cancelAnimationFrame(frame);
+      if (!pinWaiting(note)) return;
+      if (!loaded.current || !blocks.current.length) { if (tries++ < 120) frame = requestAnimationFrame(pin); return; }
+      const request = takePin(note);
+      if (!request) return;
+      if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
+      const block = blocks.current.find(item => item.line === request.line) ?? blocks.current.findLast(item => item.line <= request.line) ?? blocks.current[0]!;
+      const stickie: StickyNote = {
+        id: newStickyId(), text: request.text.slice(0, stickyDefaults.textLimit), color: stickyColors[0], anchor: anchorOf(block),
+        x: 24, y: 0, w: stickyDefaults.w, h: stickyDefaults.h, folded: false, board: { file: request.board, card: request.card },
+      };
+      setMagnets(current => [...current, stickie]);
+      setSelected(stickie.id);
+      setNotice("Pinned to the note. Undo takes it off.");
+      void send({ action: "add", magnet: stickie.id, fields: stickyFields(stickie) });
+      requestAnimationFrame(() => scroller.querySelector<HTMLElement>(`[data-magnet="${CSS.escape(stickie.id)}"]`)?.scrollIntoView({ block: "center" }));
+    };
+    pin();
+    window.addEventListener(glassPinEvent, pin);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener(glassPinEvent, pin); };
+  }, [note, scroller, send]);
 
   // G21: one recorder at a time, a pill that names the state, and audio that never leaves the vault.
   const setVoiceRun = (next: VoiceRun | undefined) => { runRef.current = next; setRun(next); };
@@ -3801,6 +3828,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         onLayer={layer => void send({ action: "set", magnet: stickie.id, fields: { layer } })}
         onMerge={() => void openMerge(stickie.id)}
         {...(stickie.source ? { onJump: () => jumpToSource(stickie.source!) } : {})}
+        {...(stickie.board && note ? { onBoard: () => window.dispatchEvent(new CustomEvent(openBoardCardEvent, { detail: { note, card: stickie.board!.card } })) } : {})}
         onDelete={() => removeMark(stickie.id)} />)}
       {timelines.map(timeline => {
         const place = layout.places[timeline.id];

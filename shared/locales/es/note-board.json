@@ -4,7 +4,7 @@
   "Board layer": "Capa Tablero",
   "Deleted from the note. This card stays on the board until you delete it here.": "Borrado de la nota. Esta tarjeta sigue en el tablero hasta que la borres aquí.",
   "From the {{layer}} layer of {{note}}": "De la capa {{layer}} de {{note}}",
-  "From the {{layer}} layer. Click to go to its place in the note.": "De la capa {{layer}}. Haz clic para ir a su sitio en la nota.",
+  "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.": "De la capa {{layer}}. Haz clic para ir a su sitio en la nota. Arrástrala a otro pasaje, o Alt+Arriba/Abajo, para reanclarla.",
   "Gone from note": "Ya no está en la nota",
   "Hide board cards on the page": "Ocultar tarjetas del tablero en la página",
   "Hide cards from the {{layer}} layer": "Ocultar tarjetas de la capa {{layer}}",

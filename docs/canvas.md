@@ -25,6 +25,8 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Tiles: selected tile **Board** | block card, Note text layer |
 | Timeline **Send pin to board** | timestamp card; its **Play** chip plays the note from that second |
 | Board toolbar **Fold board** | read-only outline: group = heading, card = bullet (reading order), connection = `A → B` line; rebuilt on every change; Esc or **Close** folds back |
+| Board: text card from the note **Pin to note** | Glass sticky on the card's line; sticky **▦** opens the card on the board; Glass **Undo** takes it off |
+| Board eye on: drag a margin card onto another passage, or focus it + `Alt+↑/↓` | re-anchor: the card now links to that line; pill **Undo** puts it back |
 
 - Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
 

@@ -29,5 +29,11 @@
   "{{count}} board cards folded in here": "{{count}} carduri de pe tablă pliate aici",
   "{{count}} board cards folded in here_few": "{{count}} carduri de pe tablă pliate aici",
   "{{count}} board cards folded in here_one": "{{count}} card de pe tablă pliat aici",
-  "{{count}} board cards folded in here_other": "{{count}} de carduri de pe tablă pliate aici"
+  "{{count}} board cards folded in here_other": "{{count}} de carduri de pe tablă pliate aici",
+  "Pin to note": "Fixează în notă",
+  "Pin to note: a sticky on its line in the note, linked back to this card": "Fixează în notă: un bilețel pe rândul lui din notă, legat de acest card",
+  "Pinned to the note. Undo takes it off.": "Fixat în notă. Anulează îl scoate.",
+  "Open the card on the board": "Deschide cardul pe tablă",
+  "Card re-anchored to line {{line}}": "Card reancorat la rândul {{line}}",
+  "Put the card back on line {{line}}": "Pune cardul înapoi la rândul {{line}}"
 }

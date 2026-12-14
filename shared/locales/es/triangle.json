@@ -29,5 +29,11 @@
   "{{count}} board cards folded in here": "{{count}} tarjetas del tablero plegadas aquí",
   "{{count}} board cards folded in here_many": "{{count}} de tarjetas del tablero plegadas aquí",
   "{{count}} board cards folded in here_one": "{{count}} tarjeta del tablero plegada aquí",
-  "{{count}} board cards folded in here_other": "{{count}} tarjetas del tablero plegadas aquí"
+  "{{count}} board cards folded in here_other": "{{count}} tarjetas del tablero plegadas aquí",
+  "Pin to note": "Fijar en la nota",
+  "Pin to note: a sticky on its line in the note, linked back to this card": "Fijar en la nota: un pósit en su línea de la nota, enlazado a esta tarjeta",
+  "Pinned to the note. Undo takes it off.": "Fijado en la nota. Deshacer lo quita.",
+  "Open the card on the board": "Abrir la tarjeta en el tablero",
+  "Card re-anchored to line {{line}}": "Tarjeta reanclada a la línea {{line}}",
+  "Put the card back on line {{line}}": "Devolver la tarjeta a la línea {{line}}"
 }

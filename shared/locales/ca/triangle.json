@@ -29,5 +29,11 @@
   "{{count}} board cards folded in here": "{{count}} targetes del tauler plegades aquí",
   "{{count}} board cards folded in here_many": "{{count}} de targetes del tauler plegades aquí",
   "{{count}} board cards folded in here_one": "{{count}} targeta del tauler plegada aquí",
-  "{{count}} board cards folded in here_other": "{{count}} targetes del tauler plegades aquí"
+  "{{count}} board cards folded in here_other": "{{count}} targetes del tauler plegades aquí",
+  "Pin to note": "Fixa a la nota",
+  "Pin to note: a sticky on its line in the note, linked back to this card": "Fixa a la nota: un pòsit a la seva línia de la nota, enllaçat a aquesta targeta",
+  "Pinned to the note. Undo takes it off.": "Fixat a la nota. Desfer el treu.",
+  "Open the card on the board": "Obre la targeta al tauler",
+  "Card re-anchored to line {{line}}": "Targeta reancorada a la línia {{line}}",
+  "Put the card back on line {{line}}": "Torna la targeta a la línia {{line}}"
 }

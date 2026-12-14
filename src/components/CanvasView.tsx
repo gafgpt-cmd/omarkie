@@ -6,8 +6,8 @@ import {
   type Connection, type Edge, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, ListTree, Loader2, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
-import { playInNote } from "../board/note-board";
+import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, ListTree, Loader2, Pin, Play, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { cardWords, pinInNote, playInNote } from "../board/note-board";
 import { formatTime } from "../glass/timeline-model";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
@@ -121,6 +121,7 @@ interface CardContext {
   openStudySource(file: string): void;
   openLink(node: CanvasNode): void;
   playLink(node: CanvasNode): void;
+  pinLink(node: CanvasNode): void;
   // Cards whose Glass element was deleted in the note.
   gone: ReadonlySet<string>;
 }
@@ -203,6 +204,8 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
       {cards.gone.has(id) && <span className="canvas-chip canvas-chip-warning" role="status" title={t("Deleted from the note. This card stays on the board until you delete it here.")}>{t("Gone from note")}</span>}
       {link.timeline && link.time !== undefined && <button type="button" className="canvas-chip canvas-chip-play nodrag" data-canvas-play={link.time} onClick={() => cards.playLink(node)}
         title={t("Play in the note from {{time}}", { time: formatTime(link.time) })}><Play size={11} aria-hidden="true" /> {formatTime(link.time)}</button>}
+      {!cards.gone.has(id) && <button type="button" className="canvas-card-action nodrag" data-canvas-pin={id} onClick={() => cards.pinLink(node)} aria-label={t("Pin to note")}
+        title={t("Pin to note: a sticky on its line in the note, linked back to this card")}><Pin size={13} /></button>}
       <button type="button" className="canvas-card-action nodrag" onClick={() => cards.openLink(node)} aria-label={t("Jump to source")} title={t("Jump to source")}><BookOpen size={13} /></button>
     </div>}
     {sheet && <div className="canvas-card-kind">
@@ -810,8 +813,14 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       openNote(link.file, link.line);
       playInNote({ note: link.file, timeline: link.timeline, time: link.time });
     },
+    pinLink: node => {
+      const link = cardLink(node);
+      if (!link || !dismiss()) return;
+      openNote(link.file, link.line);
+      pinInNote({ note: link.file, line: link.line, text: cardWords({ node, link }), board: meta.file, card: node.id });
+    },
     gone: goneNow,
-  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow]);
+  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow, meta.file]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));

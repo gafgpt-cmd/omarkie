@@ -1,6 +1,6 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { cardLink, sendCard, type CardLink } from "../../shared/board-links.mjs";
+import { cardLink, relinkCard, sendCard, type CardLink } from "../../shared/board-links.mjs";
 import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
 
@@ -102,3 +102,35 @@ export function takePlay(note: string | undefined, timeline: string): PlayReques
   pendingPlay = undefined;
   return request;
 }
+
+// Re-anchor by drag: the card's link moves to another line of the note. Returns the line it had, for Undo; undefined when nothing moved.
+export async function reanchorCard(note: string, id: string, line: number): Promise<number | undefined> {
+  const board = await host.canvas!({ action: "pair", note });
+  const canvas = parseCanvas(board.text).canvas;
+  const before = cardLink(canvasNodes(canvas).find(node => node.id === id));
+  const next = relinkCard(canvas, id, line);
+  if (!before || next === canvas) return;
+  await host.canvas!({ action: "save", file: board.file, text: serializeCanvas(next), base: board.hash, ...(board.home ? { home: true } : {}) });
+  window.dispatchEvent(new CustomEvent(boardChangedEvent, { detail: { note } }));
+  return before.line;
+}
+
+// "Pin to note": a board card comes back to its line as a Glass sticky that links to the card. The request waits here until the note's Glass is on the page.
+export interface PinRequest { note: string; line: number; text: string; board: string; card: string }
+export const glassPinEvent = "omarkie:glass-pin";
+export const openBoardCardEvent = "omarkie:open-board-card";
+let pendingPin: PinRequest | undefined;
+export function pinInNote(request: PinRequest) {
+  pendingPin = request;
+  window.dispatchEvent(new CustomEvent(glassPinEvent));
+}
+export function pinWaiting(note: string | undefined) { return !!note && pendingPin?.note === note; }
+export function takePin(note: string | undefined): PinRequest | undefined {
+  if (!pinWaiting(note)) return;
+  const request = pendingPin;
+  pendingPin = undefined;
+  return request;
+}
+
+// A sent card's words without the "Label · [[note]]" line its body ends with.
+export const cardWords = (card: LinkedCard) => String(card.node.text ?? card.link.file).replace(/\n\n[^\n]*\[\[[^\]]*\]\]\s*$/, "").replace(/^>\s?/gm, "").trim();

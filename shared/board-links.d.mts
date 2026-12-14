@@ -10,3 +10,4 @@ export function cardLayer(node: CanvasNode | undefined): BoardLayerId | null;
 export function selectionCard(clip: { file: string; quote: string; line?: number; headings?: readonly string[] }, label?: string): CanvasTextNode;
 export function elementCard(element: { file: string; id?: string; kind: string; text?: string; line?: number; layer?: BoardLayerId; time?: number; timeline?: string }, label: string): CanvasTextNode;
 export function sendCard(canvas: JsonCanvas, node: CanvasNode): { canvas: JsonCanvas; id: string };
+export function relinkCard(canvas: JsonCanvas, id: string, line: number): JsonCanvas;

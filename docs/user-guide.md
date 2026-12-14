@@ -105,6 +105,7 @@ Every row:
 - While Fold is on: **Marks** and **Hits** sit in the Fold row.
   - **Marks** (`M`): keep only marked passages.
   - **Hits** (`/`): keep only search hits.
+- Lines with a card on the note board stay through **Takeaway** (strip **Adjust** → **N board cards** box, on by default). A collapsed range shows **▦ N** on its seam: board cards folded in.
 - Editing and the Glass toolbar work on the full page. **Show full page** gets back to it.
 
 ### Live Preview

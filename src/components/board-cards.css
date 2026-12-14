@@ -24,3 +24,21 @@
 .board-card small { opacity: 0.7; font-size: 0.7rem; }
 .board-cards-error { position: absolute; top: 8px; width: 220px; margin: 0; font-size: 0.75rem; color: var(--error); }
 html.glass-capturing .board-cards { visibility: hidden; }
+.board-card[data-dragging] { z-index: 2; cursor: grabbing; opacity: 0.85; box-shadow: 0 6px 18px #00000040; }
+.board-cards-moved {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.8rem;
+  box-shadow: 0 3px 10px #0000002e;
+}
+.board-cards-moved button { font: inherit; }

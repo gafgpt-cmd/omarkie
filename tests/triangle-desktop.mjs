@@ -215,6 +215,64 @@ try {
   await expect(seamChip).toHaveCount(0);
   await closeFold(page);
 
+  // OM-169 re-anchor: a margin card moves to another passage by Alt+Arrow and by drag; the pill's Undo puts it back.
+  const tileId = (await sent("tile"))[0].id, tileLine = async () => cardLink((await sent("tile"))[0]).line;
+  const margin = page.locator(`[data-board-card="${tileId}"]`), movedPill = page.locator("[data-board-moved]");
+  await expect(margin).toBeVisible();
+  assert.match(await margin.getAttribute("title"), /Drag onto another passage, or Alt\+Up\/Down, to re-anchor it\.$/);
+  await margin.focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(tileLine).toBe(INTERLEAVING);
+  await expect(movedPill).toContainText(t("Card re-anchored to line {{line}}", { line: INTERLEAVING }));
+  const reanchorUndo = page.locator("[data-board-reanchor-undo]");
+  assert.equal(await reanchorUndo.getAttribute("title"), t("Put the card back on line {{line}}", { line: SLEEP }));
+  await reanchorUndo.click();
+  await expect.poll(tileLine).toBe(SLEEP);
+  await expect(movedPill).toHaveCount(0);
+  const FILLER = lineOf("Filler paragraph 6");
+  const target = page.locator(".writing-area p", { hasText: "Filler paragraph 6 keeps" }).first();
+  await target.scrollIntoViewIfNeeded();
+  await expect(margin).toBeVisible();
+  const from = await margin.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + 30, { steps: 4 });
+  // Pressing focuses the card, which may scroll it into view: aim at the passage where it is now.
+  const to = await target.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(tileLine).toBe(FILLER);
+  await expect(movedPill).toBeVisible();
+  await reanchorUndo.click();
+  await expect.poll(tileLine).toBe(SLEEP);
+
+  // OM-169 Pin to note: the board card comes back as a Glass sticky on its line, linked to the card; Glass Undo takes it off.
+  const openBoard = async () => {
+    await page.getByRole("button", { name: t("显示"), exact: true }).click();
+    await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
+    await expect(shell).toBeVisible();
+  };
+  await openBoard();
+  const pin = shell.locator(`[data-canvas-pin="${tileId}"]`);
+  assert.equal(await pin.getAttribute("title"), t("Pin to note: a sticky on its line in the note, linked back to this card"));
+  await pin.click();
+  await expect(shell).toBeHidden();
+  const pinned = page.locator(".glass-note", { has: page.locator(`[data-glass-board-card="${tileId}"]`) });
+  await expect(pinned).toHaveCount(1);
+  await expect(pinned.locator("textarea")).toHaveValue(/^Sleep consolidates/);
+  await page.locator("[data-glass-undo]").click();
+  await expect(pinned).toHaveCount(0);
+  await openBoard();
+  await pin.focus();
+  await page.keyboard.press("Enter");
+  await expect(pinned).toHaveCount(1);
+  const back = pinned.locator(`[data-glass-board-card="${tileId}"]`);
+  assert.equal(await back.getAttribute("title"), t("Open the card on the board"));
+  await back.click();
+  await expect(shell).toBeVisible();
+  await shell.getByRole("button", { name: t("Close board"), exact: true }).click();
+  await expect(shell).toBeHidden();
+
   assert.equal(await readFile(path.join(folder, "lecture.md"), "utf8"), note, "sending never edits the note");
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);

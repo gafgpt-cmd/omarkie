@@ -2,7 +2,7 @@
 // layer, the Glass or study element and its line. The board jumps back and filters by layer with it;
 // Obsidian ignores it. Deleting on either side never deletes the other.
 import { glassLayerIds, glassLayerOf } from "./glass-layers.mjs";
-import { addNode, canvasIds, canvasLimits, canvasNodes, newCanvasId, nodeBounds, snapToGrid } from "./json-canvas.mjs";
+import { addNode, canvasIds, canvasLimits, canvasNodes, newCanvasId, nodeBounds, snapToGrid, updateNode } from "./json-canvas.mjs";
 import { clipSource, snapshotNode } from "./papercut.mjs";
 
 export const linkKey = "x-omarkie-link";
@@ -73,4 +73,11 @@ export function sendCard(canvas, node) {
   const id = newCanvasId(canvasIds(canvas));
   const placed = { ...node, id, x: snapToGrid(center.x + center.width + canvasLimits.grid * 4), y: snapToGrid(bottom + canvasLimits.grid * 2) };
   return { canvas: addNode(canvas, placed), id };
+}
+
+// Re-anchor: a linked card points at another line of its note; the rest of its link stays. Unlinked or missing cards are left alone.
+export function relinkCard(canvas, id, line) {
+  const node = canvasNodes(canvas).find(item => item.id === id);
+  if (!node || !cardLink(node)) return canvas;
+  return updateNode(canvas, id, { [linkKey]: { ...node[linkKey], line: goodLine(line) } });
 }

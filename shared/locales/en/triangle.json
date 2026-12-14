@@ -27,5 +27,11 @@
   "Suggested: keep · these lines have cards on the note board": "Suggested: keep · these lines have cards on the note board",
   "{{count}} board cards folded in here": "{{count}} board cards folded in here",
   "{{count}} board cards folded in here_one": "{{count}} board card folded in here",
-  "{{count}} board cards folded in here_other": "{{count}} board cards folded in here"
+  "{{count}} board cards folded in here_other": "{{count}} board cards folded in here",
+  "Pin to note": "Pin to note",
+  "Pin to note: a sticky on its line in the note, linked back to this card": "Pin to note: a sticky on its line in the note, linked back to this card",
+  "Pinned to the note. Undo takes it off.": "Pinned to the note. Undo takes it off.",
+  "Open the card on the board": "Open the card on the board",
+  "Card re-anchored to line {{line}}": "Card re-anchored to line {{line}}",
+  "Put the card back on line {{line}}": "Put the card back on line {{line}}"
 }

@@ -30,7 +30,7 @@ import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
 import { cardTitle } from "../../shared/board-outline.mjs";
-import { sendToBoard, useLinkedCards } from "../board/note-board";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, sendToBoard, useLinkedCards } from "../board/note-board";
 import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
@@ -248,6 +248,18 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useLayoutEffect(() => { openBoardRef.current = openBoard; });
   useEffect(() => registerLayerRow("board", context => context.note && context.saved && host.canvas
     ? <BoardRow note={context.note} vault={context.vault} shortcut={context.shortcut} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
+  // OM-169: a card pinned from the board needs Glass on to land; a pinned sticky opens its card on the board.
+  const glassOnForPin = useEffectEvent(() => { if (!glass && pinWaiting(note)) toggleGlass?.(); });
+  useEffect(() => {
+    glassOnForPin();
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<{ note?: string; card?: string }>).detail;
+      if (detail?.note && detail.note === note) openBoardRef.current?.(undefined, { note: detail.note, focusId: detail.card });
+    };
+    window.addEventListener(glassPinEvent, glassOnForPin);
+    window.addEventListener(openBoardCardEvent, open);
+    return () => { window.removeEventListener(glassPinEvent, glassOnForPin); window.removeEventListener(openBoardCardEvent, open); };
+  }, [note]);
   // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
   function sendSelection(heading: boolean) {
     if (!selection || !note || !host.canvas) return;
