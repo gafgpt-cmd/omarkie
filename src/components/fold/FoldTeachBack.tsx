@@ -66,11 +66,13 @@ export function FoldTeachBack({ ladder, title }: { ladder: FoldDocumentLadder; t
       </label>
       {answer.length === answerLimit && !result && <p role="status">{t("Explanation limit reached ({{countLabel}} characters).", { countLabel: answerLimit })}</p>}
       {!result && <div className="exam-actions">
-        {voice.ready && <button type="button" disabled={checking} aria-disabled={voice.phase === "starting" || voice.phase === "transcribing" || undefined}
-          onClick={() => void voice.toggle()}>
+        <button type="button" disabled={checking} aria-disabled={!voice.ready || voice.phase === "starting" || voice.phase === "transcribing" || undefined}
+          aria-description={voice.ready ? undefined : t("Set OMARKIE_STT to use voice.")}
+          title={voice.ready ? t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer") : `${t("Speak your answer")}: ${t("Set OMARKIE_STT to use voice.")}`}
+          onClick={() => { if (voice.ready) void voice.toggle(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
           {voice.phase === "recording" ? <Square size={14} aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
           {t(voice.phase === "recording" ? "Stop and transcribe" : "Speak your answer")}
-        </button>}
+        </button>
         {voice.phase !== "idle" && <button type="button" onClick={voice.cancel}>{t("Cancel")}</button>}
         <button type="submit" disabled={!answer.trim() || voice.phase !== "idle" || checking}>{t("Check my answer")}</button>
       </div>}

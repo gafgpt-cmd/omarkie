@@ -386,12 +386,13 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
                 placeholder={t("Ask one thing about this element")} />
             </label>
             <div className="bubble-actions">
-              {voiceReady && <button type="button" className="bubble-mic" data-bubble-mic={mic} aria-pressed={mic === "recording"}
+              <button type="button" className="bubble-mic" data-bubble-mic={mic} aria-pressed={mic === "recording"}
                 aria-label={mic === "recording" ? t("Stop dictation") : t("Dictate the question")}
-                title={mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
-                disabled={mic === "transcribing" || asking} onClick={() => void dictate()}>
+                aria-disabled={!voiceReady || undefined} aria-description={voiceReady ? undefined : t("Set OMARKIE_STT to use voice.")}
+                title={!voiceReady ? `${t("Dictate the question")}: ${t("Set OMARKIE_STT to use voice.")}` : mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
+                disabled={mic === "transcribing" || asking} onClick={() => { if (voiceReady) void dictate(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
                 {mic === "recording" ? <Square size={11} /> : <Mic size={12} />}
-              </button>}
+              </button>
               <button type="button" className="bubble-xray-toggle" aria-expanded={xray} onClick={() => setXray(value => !value)}>{t("X-ray preview")}</button>
               {live
                 ? <button type="submit" className="primary-button" data-bubble-send disabled={asking || blocked.length > 0 || !question.trim() || !sentText.trim()}>

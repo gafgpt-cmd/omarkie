@@ -64,7 +64,6 @@ try {
       await learning(page, t);
       await page.keyboard.press("ControlOrMeta+,");
       const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-      await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
       await prefs.getByLabel(t("Payload model"), { exact: true }).fill("fixture");
       await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(origin);
       await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");

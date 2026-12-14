@@ -38,7 +38,7 @@ test("Fold preferences keep the default stop and consent only for the exact conf
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const note = JSON.stringify(["fixture-vault", "note.md"]);
   const route = JSON.stringify(["ladder", "payload", "https://fixture.example.test/v1/chat/completions", "fixture-model"]);
-  const saved = { foldDefaultStop: "topic", foldAutoRefold: { [note]: route }, payloadEnabled: true,
+  const saved = { foldDefaultStop: "topic", foldAutoRefold: { [note]: route },
     payloadBaseUrl: "https://fixture.example.test/v1/", payloadModel: "fixture-model", payloadAllowedOrigins: ["https://fixture.example.test"],
     foldSlots: { ladder: { route: "payload", allow: "https://fixture.example.test" } } };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => JSON.stringify(saved) } });

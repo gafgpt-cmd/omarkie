@@ -311,8 +311,6 @@ test("D4 sidebar footer remains clear with Payload and Learning", async () => {
   // D4: quick actions and the sidebar footer never overlap; Payload adds a quick action.
   await page.keyboard.press("Escape"); await expect(page.locator(".utility-dialog")).toHaveCount(0);
   await footerClear("1440 normal");
-  await page.keyboard.press("Control+,");
-  await page.getByLabel(t("Enable Payload"), { exact: true }).check();
   await page.keyboard.press("Escape"); await expect(page.locator(".utility-dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: t("Payload"), exact: true }).first()).toBeVisible();
   await footerClear("1440 Payload");
@@ -557,7 +555,7 @@ test("D6 narrow Learning selection actions remain on screen", async () => {
 });
 
 test("D4 narrow drawer footer remains clear with Payload", async () => {
-  await page.keyboard.press("Control+,"); await page.getByLabel(t("Enable Payload"), { exact: true }).check(); await page.keyboard.press("Escape"); await resize(720, 900);
+  await resize(720, 900);
   await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
   // D4 at 720 (drawer): the footer stays clear of the quick actions with Payload enabled.
   await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(0);
@@ -567,7 +565,7 @@ test("D4 narrow drawer footer remains clear with Payload", async () => {
 });
 
 test("S2 narrow Files drawer and Payload are mutually exclusive", async () => {
-  await page.keyboard.press("Control+,"); await page.getByLabel(t("Enable Payload"), { exact: true }).check(); await page.keyboard.press("Escape"); await resize(720, 900);
+  await resize(720, 900);
   // S2: at 720 a right panel and the Files drawer never share a half tile.
   if (await page.locator(".app-shell.sidebar-hidden").count()) await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click();
   await page.getByRole("button", { name: t("Payload"), exact: true }).first().click();

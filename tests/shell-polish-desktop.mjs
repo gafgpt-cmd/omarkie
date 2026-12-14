@@ -170,7 +170,6 @@ test("ES shell at 720 CSS px: T3 Theme, T8 plugin actions, T9 dictionary names, 
         return option.label !== (expected ?? option.value);
       }).map(option => option.value);
     }), [], "T9 option values stay dictionary codes; labels are localized with an honest fallback");
-    await page.getByLabel(t("Enable Payload"), { exact: true }).check();
     await page.keyboard.press("Escape");
     await (await menu("文件", "Grafo de la bóveda…")).press("Escape");
     await page.locator(".menu-bar").getByRole("button", { name: t("显示"), exact: true }).press("Enter");

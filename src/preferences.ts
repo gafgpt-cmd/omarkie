@@ -11,7 +11,7 @@ export interface Preferences extends FontPreferences {
   standaloneImageScale: (typeof standaloneImageScales)[number];
   pdfPaper: "a4" | "letter"; pdfMargin: number; pdfHeader: string; pdfFooter: string;
   readingSpeed: number;
-  payloadEnabled: boolean; payloadBaseUrl: string; payloadModel: string;
+  payloadBaseUrl: string; payloadModel: string;
   payloadAllowedOrigins: string[]; payloadModernLimit: boolean;
   /** Fold model route per slot; local by default (no model call). */
   foldSlots: FoldSlots;
@@ -19,17 +19,16 @@ export interface Preferences extends FontPreferences {
   foldAutoRefold: Record<string, string>;
   lineHeight: number; editorColumns: number; sourceLineNumbers: boolean; codeLineNumbers: boolean;
   fontSize: number; tabSize: number; spellcheck: boolean; spellcheckLanguages: string[]; autoPair: boolean;
-  grammarEnabled?: boolean; grammarUrl?: string; grammarOrigin?: string;
+  grammarUrl?: string; grammarOrigin?: string;
   backgroundOpacity: number; backgroundBlur: number;
   backgroundPosition: "center" | "top" | "bottom" | "left" | "right";
   backgroundSize: "cover" | "contain" | "repeat";
   highlight: boolean; subscript: boolean; superscript: boolean; emoji: boolean; inlineMath: boolean;
-  boardEnabled: boolean;
   smartPunctuation: SmartStyle;
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, boardEnabled: false, smartPunctuation: "off",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, smartPunctuation: "off",
   standaloneImageScale: 2,
-  payloadEnabled: false, payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
+  payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
 export function loadPreferences(): Preferences {
   try {
@@ -40,9 +39,8 @@ export function loadPreferences(): Preferences {
     if (Number.isFinite(saved.backgroundBlur)) next.backgroundBlur = Math.max(0,Math.min(30,saved.backgroundBlur));
     if (["center","top","bottom","left","right"].includes(saved.backgroundPosition)) next.backgroundPosition = saved.backgroundPosition;
     if (["cover","contain","repeat"].includes(saved.backgroundSize)) next.backgroundSize = saved.backgroundSize;
-    for (const key of ["imageAutoUpload", "remoteImages", "imagePrefix", "imageEscape", "sourceLineNumbers", "codeLineNumbers", "spellcheck", "autoPair", "highlight", "subscript", "superscript", "emoji", "inlineMath", "boardEnabled"] as const) if (typeof saved[key] === "boolean") next[key] = saved[key];
+    for (const key of ["imageAutoUpload", "remoteImages", "imagePrefix", "imageEscape", "sourceLineNumbers", "codeLineNumbers", "spellcheck", "autoPair", "highlight", "subscript", "superscript", "emoji", "inlineMath"] as const) if (typeof saved[key] === "boolean") next[key] = saved[key];
     for (const key of ["imageUploader", "imageFolder", "pdfHeader", "pdfFooter"] as const) if (typeof saved[key] === "string" && saved[key].length <= 500) next[key] = saved[key];
-    if (typeof saved.payloadEnabled === "boolean") next.payloadEnabled = saved.payloadEnabled;
     if (typeof saved.payloadModernLimit === "boolean") next.payloadModernLimit = saved.payloadModernLimit;
     if (typeof saved.payloadBaseUrl === "string" && saved.payloadBaseUrl.length <= 2048) next.payloadBaseUrl = saved.payloadBaseUrl;
     if (typeof saved.payloadModel === "string" && saved.payloadModel.length <= 256) next.payloadModel = saved.payloadModel;
@@ -53,7 +51,6 @@ export function loadPreferences(): Preferences {
         .filter((entry): entry is [string, string] => entry[0].startsWith('["') && entry[1] === routeKey));
     if (Array.isArray(saved.spellcheckLanguages)) next.spellcheckLanguages = [...new Set<string>(saved.spellcheckLanguages.filter((code: unknown) => typeof code === "string" && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(code)))].slice(0, 100);
     next.standaloneImageScale = standaloneImageScales.find(scale => scale === saved.standaloneImageScale) ?? next.standaloneImageScale;
-    if (saved.grammarEnabled === true) next.grammarEnabled = true;
     if (typeof saved.grammarUrl === "string" && saved.grammarUrl.length <= 500) next.grammarUrl = saved.grammarUrl;
     if (typeof saved.grammarOrigin === "string" && saved.grammarOrigin.length <= 500) next.grammarOrigin = saved.grammarOrigin;
     if (saved.pdfPaper === "letter") next.pdfPaper = "letter";
