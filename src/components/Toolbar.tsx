@@ -10,11 +10,17 @@ import {
   ScrollText,
   Moon,
   Sun,
+  PenLine,
+  Smile,
+  StickyNote,
+  Undo2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { t } from "../i18n";
+import { uiLevels, type UiLevel } from "../preferences";
+import type { GlassToolRequest } from "../glass/tool-request";
 // A bottom-bar panel: `reason` keeps the button visible but inert and says why it cannot open.
 interface Panel { open: boolean; show(): void; reason?: string }
 interface Props {
@@ -36,7 +42,29 @@ interface Props {
   payload?: Panel;
   cockpit?: Panel;
   sync?: Panel & { companion?: boolean };
+  // How many controls show; Simple trades the menus for a page and a few big tools.
+  level: UiLevel;
+  setLevel(level: UiLevel): void;
+  kid?: { tool(tool: GlassToolRequest): void; reason?: string };
   children: ReactNode;
+}
+const levelNames: Record<UiLevel, string> = { simple: "Simple", student: "Student", research: "Research" };
+function LevelSwitch({ level, setLevel }: { level: UiLevel; setLevel(level: UiLevel): void }) {
+  return <label className="level-switch" title={t("How many controls show. Your notes stay the same.")}>
+    <span className="toolbar-label">{t("Level")}</span>
+    <select data-testid="level-switch" aria-label={t("Level")} value={level} onChange={event => setLevel(event.target.value as UiLevel)}>
+      {uiLevels.map(value => <option key={value} value={value}>{t(levelNames[value])}</option>)}
+    </select>
+  </label>;
+}
+// Simple: three tools and undo, each a big labelled button that does one thing.
+function KidTools({ kid }: { kid: NonNullable<Props["kid"]> }) {
+  const tools: [GlassToolRequest, string, ReactNode][] = [["ink", t("Pen"), <PenLine size={26} />], ["sticker", t("Sticker"), <Smile size={26} />],
+    ["sticky", t("Note"), <StickyNote size={26} />], ["undo", t("Undo"), <Undo2 size={26} />]];
+  return <nav className="kid-tools" aria-label={t("Tools")}>
+    {tools.map(([tool, label, icon]) => <button type="button" key={tool} data-kid-tool={tool} aria-disabled={!!kid.reason || undefined} title={kid.reason ?? label}
+      onClick={() => { if (!kid.reason) kid.tool(tool); }}>{icon}<span>{label}</span></button>)}
+  </nav>;
 }
 // The tooltip names the button's job and its shortcut; a reason replaces the shortcut while it cannot run.
 export const tip = (label: string, action?: string, reason?: string) => {
@@ -52,6 +80,14 @@ function PanelButton({ panel, label, icon, testId }: { panel: Panel; label: stri
 export function Toolbar(props: Props) {
   const view = props.disabled ? t("Open a note first.") : undefined;
   const syncLabel = props.sync?.companion ? t("Phone companion") : t("Sync");
+  if (props.level === "simple") return <>
+    <header className="toolbar toolbar-simple">
+      <span className="document-title" title={props.name}>{props.name || "Omarkie"}</span>
+      <LevelSwitch level={props.level} setLevel={props.setLevel} />
+    </header>
+    {props.children}
+    {props.kid && <KidTools kid={props.kid} />}
+  </>;
   return (
     <>
       <header className="toolbar">
@@ -73,6 +109,7 @@ export function Toolbar(props: Props) {
             <Layers size={15} /><span className="toolbar-label">{t("Learning mode")}</span>
           </button>
         </div>}
+        <LevelSwitch level={props.level} setLevel={props.setLevel} />
       </header>
       {props.children}
       {/* One job per button, grouped by purpose. Every command lives in the menu bar; this bar never repeats it as a menu. */}

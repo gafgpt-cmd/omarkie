@@ -21,7 +21,7 @@ import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
 import { atomicWrite, DocumentStore } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
-import { readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { launchFiles, launchLinks } from "./launch-files.mjs";
 import { readOmarchyTheme, watchOmarchyTheme } from "./omarchy.mjs";
@@ -543,6 +543,24 @@ function prioritizeGlass(file) {
   if (!file || !sync) return;
   void sync.prioritize(file).catch(() => {});
 }
+// A screen capture laid on one landscape page, scaled to fit: the printed board is the board on screen.
+async function screenPdf(image) {
+  const { width, height } = image.getSize();
+  const folder = await mkdtemp(path.join(os.tmpdir(), "omarkie-print-")), file = path.join(folder, "board.html"), page = pathToFileURL(file).href;
+  const view = new BrowserWindow({ show: false, webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true, javascript: false, partition: "board-print-" + randomUUID() } });
+  try {
+    view.webContents.session.webRequest.onBeforeRequest((request, callback) => callback({ cancel: !(request.url === page || request.url.startsWith("data:")) }));
+    view.webContents.on("will-navigate", event => event.preventDefault());
+    const landscape = width >= height;
+    await writeFile(file, `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>@page{margin:0}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100vw;max-height:100vh}</style><img src="${image.toDataURL()}">`, "utf8");
+    await view.loadFile(file);
+    return await view.webContents.printToPDF({ printBackground: true, landscape, pageSize: "A4", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  } finally {
+    view.destroy();
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 const handlers = {
   payloadRequest: async (_, request) => (await import("./payload.mjs")).requestPayload(request),
   ocrAvailable: async () => ({ available: await (await import("./ocr.mjs")).ocrAvailable() }),
@@ -570,12 +588,12 @@ const handlers = {
     if (text === null) { stopSpeech(); return; }
     if (typeof text === "string" && text.length > ttsTextLimit) throw new Error(t("朗读文字过长，请选择较短的段落。"));
     if (typeof text !== "string" || !text.trim()) throw new Error(t("没有可朗读的文字。"));
-    const configured = process.env.OMARKIE_TTS?.trim();
+    const { speak, offlineVoice } = await import("./tts.mjs");
+    const configured = process.env.OMARKIE_TTS?.trim() || await offlineVoice();
     if (!configured) throw new Error(t("未配置朗读：请设置 OMARKIE_TTS。"));
     stopSpeech();
     const current = speech = new AbortController();
     try {
-      const { speak } = await import("./tts.mjs");
       await speak(configured, text, current.signal);
     } finally {
       if (speech === current) speech = undefined;
@@ -665,6 +683,25 @@ const handlers = {
     // A pinned folder or one whose stores live in app data keeps note boards there too.
     const root = store.folder && await realpath(store.folder).catch(() => null), home = root && await settleHome(root);
     const away = !!store.pinned || !!home && home !== path.join(root, ".omarkie");
+    // Only the native picker names a file outside the vault; the page never does.
+    if (request && typeof request === "object") request = { ...request, source: undefined };
+    if (request?.action === "photo") {
+      const picked = await dialog.showOpenDialog(window, { title: t("Add picture"), properties: ["openFile"], filters: [{ name: t("Pictures"), extensions: ["png", "jpg", "jpeg", "gif", "webp", "svg"] }] });
+      if (picked.canceled || !picked.filePaths[0]) return null;
+      request.source = picked.filePaths[0];
+    }
+    // Board PNG and print: the pixels on screen, skin and all, saved where the reader chooses.
+    if (request?.action === "png" || request?.action === "print") {
+      if (!window) throw new Error(t("No window to capture."));
+      const box = ["x", "y", "width", "height"].map(key => Math.round(Number(request.rect?.[key])));
+      if (box.some(value => !Number.isFinite(value)) || box[2] < 1 || box[3] < 1 || box[2] > 8192 || box[3] > 8192) throw new Error("Invalid capture region.");
+      const image = await window.webContents.capturePage({ x: box[0], y: box[1], width: box[2], height: box[3] });
+      const pdf = request.action === "print", ext = pdf ? "pdf" : "png";
+      const result = await dialog.showSaveDialog(window, { title: t(pdf ? "Print board" : "Export PNG"), defaultPath: `${String(request.name ?? "board").replace(/\.canvas$/i, "").replace(/[/\\:*?"<>|]+/g, " ") || "board"}.${ext}`, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+      if (result.canceled || !result.filePath) return null;
+      await atomicWrite(result.filePath, pdf ? await screenPdf(image) : image.toPNG());
+      return { file: result.filePath };
+    }
     return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, { home, away, loose: !!store.pinned });
   },
   glass: async (_, request) => {

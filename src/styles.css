@@ -1492,3 +1492,13 @@ body:has(.glass-banner) .toast {
 .md-property b { font-weight: 600; color: var(--muted); }
 .md-frontmatter-block:not(.is-active):has(> .md-properties) > .md-frontmatter { height: 0; padding: 0; border: 0; overflow: hidden; }
 .md-frontmatter-block.is-active > .md-properties { display: none; }
+/* Level dial: Simple shows the page and a few big tools; the notes and files are the same at every level. */
+.level-switch { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--muted); -webkit-app-region: no-drag; }
+.level-switch select { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.toolbar-simple { justify-content: space-between; }
+.level-simple .sidebar, .level-simple .study-chips, :root[data-level="simple"] .glass-tray, .level-simple .study-toolbar { display: none !important; }
+/* The big tools stand on the left edge, clear of the page and of the Glass palettes at the bottom. */
+.kid-tools { position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 40; display: flex; flex-direction: column; gap: 10px; padding: 8px; background: color-mix(in srgb, var(--paper) 92%, transparent); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 10px 30px -12px #0005; }
+.kid-tools button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 78px; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.kid-tools button:hover, .kid-tools button:focus-visible { background: var(--selected); color: var(--accent); }
+.kid-tools button[aria-disabled="true"] { opacity: .5; cursor: default; }

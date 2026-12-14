@@ -1,12 +1,12 @@
 import { RenderedHtml } from "./RenderedHtml";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
+import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
-  Background, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
+  Background, BaseEdge, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
   useReactFlow,
-  type Connection, type Edge, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
+  type Connection, type Edge, type EdgeProps, type EdgeChangeset, type FinalConnectionState, type Node, type NodeChange, type NodeChangeset, type NodeProps, type OnSelectionChangeParams, type Viewport,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { BookOpen, Eye, EyeOff, ExternalLink, FileText, Group, Link2, Loader2, Redo2, Save, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, Eye, EyeOff, ExternalLink, FileText, Footprints, GitFork, Group, Image as ImageIcon, Link2, Loader2, Network, PenLine, Pin, Play, Printer, Redo2, Save, Scale, Search, Shapes, Sparkles, StickyNote, Trash2, Undo2, X } from "lucide-react";
 import {
   addEdge, addNode, canvasEdges, canvasHistory, canvasIds, canvasLimits, canvasNodes, canvasSubpath, commitCanvas, groupMembers, groupNodes,
   locateSubpath, moveNodes, newCanvasId, parseCanvas, redoCanvas, removeItems, serializeCanvas, setGeometry, snapToGrid, undoCanvas, updateEdge, updateNode,
@@ -14,6 +14,10 @@ import {
 } from "../../shared/json-canvas.mjs";
 import { clipSource, quoteLine, type ClipSource } from "../../shared/papercut.mjs";
 import { boardLayerIds, cardLayer, cardLink } from "../../shared/board-links.mjs";
+import {
+  captionKey, cardKind, claimLedger, edgeRelation, edgeWeight, followString, imageFile, inkSvg, kindKey, pinKey, pinned, relationKey, searchMatches, stringOrder, tidyLayout, weightKey,
+  type BoardRelation, type StringDirection,
+} from "../../shared/board-powers.mjs";
 import { glassLayerNames } from "../../shared/glass-layers.mjs";
 import { host } from "../host";
 import { t } from "../i18n";
@@ -32,6 +36,7 @@ type Status = "loading" | "ready" | "saving" | "saved" | "error";
 export interface CanvasRequest { note?: string; file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; trigger?: HTMLButtonElement; at: number }
 export interface CanvasViewProps {
   vault: string;
+  level?: BoardLevel;
   request: CanvasRequest;
   close(): void;
   // focus: the Glass element to select once the note is open.
@@ -40,6 +45,16 @@ export interface CanvasViewProps {
 }
 const layerName = (layer: string) => t(layer === "text" ? "Note text" : glassLayerNames[layer] ?? layer);
 const hiddenKey = (vault: string, file: string) => `omarkie-canvas-hidden:${vault}:${file}`;
+// The Corcho skin and follow mode are how this device shows boards; the files never change with them.
+const skinKey = "omarkie-canvas-skin", followKey = "omarkie-canvas-follow";
+const SketchCard = lazy(() => import("./SketchCard"));
+// simple: the few big tools a child needs; student: no claim ledger; research: every tool.
+export type BoardLevel = "simple" | "student" | "research";
+// Paper on cork sits a little crooked, the same way every time for the same card.
+const tilt = (id: string) => { let hash = 0; for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${((Math.abs(hash) % 5) - 2) * 0.7}deg`; };
+interface Look { dim?: ReadonlySet<string> | null; playing?: string; corcho?: boolean }
+const arrowKeys: Record<string, StringDirection> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+const relationName = (relation: BoardRelation) => t(relation === "supports" ? "Supports" : "Contradicts");
 
 const known = new Set(["text", "file", "link", "group"]);
 const presets: Record<string, string> = { "1": "var(--canvas-red)", "2": "var(--canvas-orange)", "3": "var(--canvas-yellow)", "4": "var(--canvas-green)", "5": "var(--canvas-cyan)", "6": "var(--canvas-purple)" };
@@ -48,7 +63,7 @@ const sides: [CanvasSide, Position][] = [["top", Position.Top], ["right", Positi
 const noteFile = /\.(md|markdown|mdown)$/i;
 const editable = (target: EventTarget | null) => target instanceof HTMLElement && !!target.closest("input,textarea,select,[contenteditable='true']");
 const viewportKey = (vault: string, file: string) => `omarkie-canvas-viewport:${vault}:${file}`;
-const fitPadding = { top: 36, right: 24, bottom: 24, left: 24 };
+const fitPadding = { top: 36, right: 24, bottom: 64, left: 24 };
 export const lastBoardKey = (vault: string) => `omarkie-canvas-last:${vault}`;
 const compactHeight = 100;
 const finite = (node: CanvasNode) => [node.x, node.y, node.width, node.height].every(Number.isFinite);
@@ -68,48 +83,79 @@ function nearestSides(from: CanvasNode, to: CanvasNode): [CanvasSide, CanvasSide
 }
 
 // hidden: the layers filtered off the board; their cards and connections stay in the file.
-function flowNodes(canvas: JsonCanvas, selected: Set<string>, readOnly: boolean, hidden: ReadonlySet<string> = new Set()): Card[] {
-  return canvasNodes(canvas).filter(finite).map(node => ({
-    id: node.id, type: known.has(node.type) ? node.type : "unknown", position: { x: node.x, y: node.y }, width: node.width, height: node.height,
-    hidden: hidden.has(cardLayer(node) ?? ""),
-    data: { node }, selected: selected.has(node.id), draggable: !readOnly, connectable: !readOnly, deletable: !readOnly,
-    className: node.type === "group" ? "canvas-flow-group" : undefined, ariaLabel: cardLabel(node),
-    // Groups paint beneath every card, as in Obsidian, so a new group never covers a card outside it.
-    zIndex: node.type === "group" ? -1 : undefined,
-  }));
+// look: search dims the cards that do not match; Play marks the card on stage. A pinned card does not move.
+function flowNodes(canvas: JsonCanvas, selected: Set<string>, readOnly: boolean, hidden: ReadonlySet<string> = new Set(), look: Look = {}): Card[] {
+  return canvasNodes(canvas).filter(finite).map(node => {
+    const kind = cardKind(node), held = pinned(node);
+    const classes = [node.type === "group" ? "canvas-flow-group" : "", kind ? `canvas-kind-${kind}` : "", held ? "canvas-pinned" : "",
+      look.dim && !look.dim.has(node.id) ? "canvas-dim" : "", look.playing === node.id ? "canvas-on-stage" : ""].filter(Boolean).join(" ");
+    return {
+      id: node.id, type: !known.has(node.type) ? "unknown" : node.type === "file" && imageFile.test(String(node.file)) ? "picture" : node.type,
+      position: { x: node.x, y: node.y }, width: node.width, height: node.height,
+      hidden: hidden.has(cardLayer(node) ?? ""),
+      data: { node }, selected: selected.has(node.id), draggable: !readOnly && !held, connectable: !readOnly, deletable: !readOnly,
+      className: classes || undefined, ariaLabel: cardLabel(node), style: node.type === "group" ? undefined : { "--tilt": tilt(node.id) } as React.CSSProperties,
+      // Groups paint beneath every card, as in Obsidian, so a new group never covers a card outside it.
+      zIndex: node.type === "group" ? -1 : undefined,
+    };
+  });
 }
 
 function cardLabel(node: CanvasNode) {
   if (node.type === "text") return t("Text card: {{text}}", { text: String(node.text ?? "").replace(/\s+/g, " ").slice(0, 80) });
+  if (node.type === "file" && imageFile.test(String(node.file))) {
+    const kind = cardKind(node);
+    return t(kind === "ink" ? "Ink: {{file}}" : kind === "sketch" ? "Sketch card: {{file}}" : "Photo card: {{file}}", { file: String(node[captionKey] || node.file) });
+  }
   if (node.type === "file") return t("Note card: {{file}}", { file: `${node.file}${node.subpath ?? ""}` });
   if (node.type === "link") return t("Link card: {{url}}", { url: String(node.url) });
   if (node.type === "group") return t("Group: {{label}}", { label: String(node.label ?? "") });
   return t("Card Omarkie cannot show: {{type}}", { type: String(node.type) });
 }
 
-function flowEdges(canvas: JsonCanvas, selected: Set<string>): Edge[] {
+// A typed string says how two cards relate; its weight is how strongly, drawn as thickness. Corcho draws yarn.
+function flowEdges(canvas: JsonCanvas, selected: Set<string>, corcho = false): Edge[] {
   const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
   return canvasEdges(canvas).flatMap(edge => {
     const from = byId.get(edge.fromNode), to = byId.get(edge.toNode);
     if (!from || !to || !finite(from) || !finite(to)) return [];
     const [fromSide, toSide] = nearestSides(from, to);
-    const color = tint(edge.color);
+    const relation = edgeRelation(edge), weight = edgeWeight(edge);
+    const color = tint(edge.color) ?? (relation === "contradicts" ? "var(--canvas-red)" : relation === "supports" ? "var(--canvas-green)" : corcho ? "var(--canvas-yarn)" : undefined);
     const marker = { type: MarkerType.ArrowClosed, width: 18, height: 18, ...(color ? { color } : {}) };
     return [{
       id: edge.id, source: edge.fromNode, target: edge.toNode, sourceHandle: edge.fromSide ?? fromSide, targetHandle: edge.toSide ?? toSide,
-      label: typeof edge.label === "string" ? edge.label : undefined, selected: selected.has(edge.id),
+      label: typeof edge.label === "string" ? edge.label : relation ? relationName(relation) : undefined, selected: selected.has(edge.id),
       markerEnd: edge.toEnd === "none" ? undefined : marker, markerStart: edge.fromEnd === "arrow" ? marker : undefined,
-      style: color ? { stroke: color } : undefined,
+      type: corcho ? "yarn" : undefined, className: relation ? `canvas-edge-${relation}` : undefined,
+      style: color || weight > 1 ? { ...(color ? { stroke: color } : {}), ...(weight > 1 ? { strokeWidth: 1 + weight } : {}) } : undefined,
+      data: { weight },
     }];
   });
 }
+
+// Yarn: a string pinned at both ends sags under its own weight.
+function YarnEdge({ id, sourceX, sourceY, targetX, targetY, markerEnd, markerStart, style, label, selected }: EdgeProps) {
+  const sag = Math.min(90, Math.hypot(targetX - sourceX, targetY - sourceY) * 0.2);
+  const middle = { x: (sourceX + targetX) / 2, y: (sourceY + targetY) / 2 + sag };
+  return <BaseEdge id={id} path={`M ${sourceX} ${sourceY} Q ${middle.x} ${middle.y} ${targetX} ${targetY}`} markerEnd={markerEnd} markerStart={markerStart}
+    style={style} className={`canvas-yarn${selected ? " selected" : ""}`} label={label} labelX={(sourceX + 2 * middle.x + targetX) / 4} labelY={(sourceY + 2 * middle.y + targetY) / 4} />;
+}
+const edgeTypes = { yarn: YarnEdge };
+const noneUnsourced: ReadonlySet<string> = new Set();
 
 interface CardContext {
   readOnly: boolean;
   editing: string | null;
   notes: Record<string, NoteState>;
   edit(id: string | null): void;
-  commitText(id: string, key: "text" | "label", value: string): void;
+  commitText(id: string, key: "text" | "label" | "caption", value: string): void;
+  // Picture previews by vault path, read once through the host as data URLs.
+  pictures: Record<string, { url?: string; missing?: boolean; error?: string }>;
+  editSketch(id: string): void;
+  togglePin(id: string): void;
+  // Claim cards with nothing to back them, while the ledger is open.
+  unsourced: ReadonlySet<string>;
   leave(id: string, text: string): void;
   resizeStart(): void;
   resized(id: string, rect: { x: number; y: number; width: number; height: number }): void;
@@ -135,7 +181,7 @@ function Resizer({ id, selected }: { id: string; selected: boolean }) {
 }
 
 // Text edits happen in place; Escape restores the card, leaving the textarea commits one change.
-function Editor({ id, value, field, multiline }: { id: string; value: string; field: "text" | "label"; multiline: boolean }) {
+function Editor({ id, value, field, multiline }: { id: string; value: string; field: "text" | "label" | "caption"; multiline: boolean }) {
   const cards = useCards();
   const cancelled = useRef(false);
   const finish = (text: string) => {
@@ -144,7 +190,7 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
     cards.leave(id, cancelled.current ? value : text);
   };
   const props = {
-    className: "canvas-editor nodrag nowheel nopan", defaultValue: value, autoFocus: true, "aria-label": field === "text" ? t("Card text") : t("Group name"),
+    className: "canvas-editor nodrag nowheel nopan", defaultValue: value, autoFocus: true, "aria-label": field === "text" ? t("Card text") : field === "caption" ? t("Caption") : t("Group name"),
     onBlur: (event: { currentTarget: { value: string } }) => finish(event.currentTarget.value),
     onKeyDown: (event: ReactKeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
       event.stopPropagation();
@@ -186,9 +232,12 @@ const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>)
   const moved = source && sourceMoved(source, cards.notes[source.file]);
   // A short snapshot (Explode lays one out per paragraph) keeps its whole height for the text; its source button floats in the corner.
   const compact = !!source && node.height < compactHeight;
-  return <div className={`canvas-card canvas-text${compact ? " canvas-compact" : ""}`} style={{ "--card": tint(node.color) } as React.CSSProperties}
+  const sticky = cardKind(node) === "sticky";
+  return <div className={`canvas-card canvas-text${compact ? " canvas-compact" : ""}${source ? " canvas-clipping" : ""}`} style={{ "--card": tint(node.color) } as React.CSSProperties}
     onDoubleClick={event => { if (!cards.readOnly && !(sheet && (event.target as HTMLElement).closest("button"))) cards.edit(id); }}>
-    <Resizer id={id} selected={selected} />
+    {!sticky && <Resizer id={id} selected={selected} />}
+    <PinHead node={node} />
+    {cards.unsourced.has(id) && <span className="canvas-chip canvas-chip-warning canvas-no-source" role="status" title={t("This claim has no source: add a clip, a citation or a link.")}>{t("No source")}</span>}
     {source && <div className="canvas-card-kind">
       {!compact && <span className="canvas-chip">{t("Snapshot")}</span>}
       {moved && <span className="canvas-chip canvas-chip-warning" role="status">{t("Source moved")}</span>}
@@ -224,7 +273,7 @@ const FileCard = memo(function FileCard({ id, data, selected }: NodeProps<Card>)
   const section = note?.text !== undefined ? canvasSubpath(note.text, node.subpath) : undefined;
   const name = node.file.split("/").pop()!.replace(noteFile, "");
   return <div className="canvas-card canvas-file" style={{ "--card": tint(node.color) } as React.CSSProperties}>
-    <Resizer id={id} selected={selected} />
+    <Resizer id={id} selected={selected} /><PinHead node={node} />
     <div className="canvas-card-kind">
       <FileText size={13} aria-hidden="true" />
       <span className="canvas-file-name" title={node.file}>{name}{node.subpath && <em>{node.subpath.replace(/^#\^?/, " › ").replaceAll("#", " › ")}</em>}</span>
@@ -246,11 +295,41 @@ const LinkCard = memo(function LinkCard({ id, data, selected }: NodeProps<Card>)
   let label = node.url;
   if (URL.canParse(node.url)) label = new URL(node.url).host || node.url;
   return <div className="canvas-card canvas-link" style={{ "--card": tint(node.color) } as React.CSSProperties}>
-    <Resizer id={id} selected={selected} />
+    <Resizer id={id} selected={selected} /><PinHead node={node} />
     <div className="canvas-card-kind"><Link2 size={13} aria-hidden="true" /><span className="canvas-file-name">{label}</span>
       <button type="button" className="canvas-card-action nodrag" onClick={() => void host.openLink(node.url)} aria-label={t("Open link")} title={t("Open link")}><ExternalLink size={13} /></button>
     </div>
     <p className="canvas-url">{node.url}</p>
+    <Handles />
+  </div>;
+});
+
+// A pinned card shows its pin; pressing the pin lets the card go again.
+function PinHead({ node }: { node: CanvasNode }) {
+  const cards = useCards();
+  if (!pinned(node)) return null;
+  return <button type="button" className="canvas-pin nodrag" aria-label={t("Unpin card")} title={t("Pinned: it stays put. Press to unpin.")}
+    disabled={cards.readOnly} onClick={() => cards.togglePin(node.id)}><Pin size={13} aria-hidden="true" /></button>;
+}
+
+// Ink, sketch and photo cards are file cards pointing at a picture beside the board, as Obsidian shows them.
+const PictureCard = memo(function PictureCard({ id, data, selected }: NodeProps<Card>) {
+  const cards = useCards();
+  const node = data.node as CanvasNode & { file: string };
+  const kind = cardKind(node) ?? "photo", picture = cards.pictures[node.file];
+  const caption = typeof node[captionKey] === "string" ? node[captionKey] as string : "";
+  return <div className={`canvas-card canvas-picture canvas-picture-${kind}`} data-canvas-picture={kind}
+    onDoubleClick={() => { if (cards.readOnly) return; if (kind === "sketch") cards.editSketch(id); else if (kind === "photo") cards.edit(id); }}>
+    <Resizer id={id} selected={selected} />
+    <PinHead node={node} />
+    <div className="canvas-picture-frame">
+      {picture?.url ? <img src={picture.url} alt={caption || node.file.split("/").pop()} draggable={false} />
+        : picture?.missing ? <p className="canvas-card-state canvas-card-warning" role="status">{t("Picture not found")}</p>
+        : picture?.error ? <p className="canvas-card-state canvas-card-warning">{t(picture.error)}</p>
+        : <p className="canvas-card-state"><Loader2 size={13} className="board-spin" /></p>}
+    </div>
+    {kind === "photo" && (cards.editing === id ? <Editor id={id} value={caption} field="caption" multiline={false} />
+      : <p className={`canvas-caption${caption ? "" : " canvas-muted"}`}>{caption || t("Double-click to add a caption")}</p>)}
     <Handles />
   </div>;
 });
@@ -271,7 +350,7 @@ function UnknownCard({ data }: NodeProps<Card>) {
   return <div className="canvas-card canvas-unknown"><p className="canvas-card-state canvas-card-warning">{t("Omarkie cannot show “{{type}}” cards yet. It is kept as is.", { type: String(data.node.type) })}</p></div>;
 }
 
-const nodeTypes = { text: TextCard, file: FileCard, link: LinkCard, group: GroupCard, unknown: UnknownCard };
+const nodeTypes = { text: TextCard, file: FileCard, picture: PictureCard, link: LinkCard, group: GroupCard, unknown: UnknownCard };
 
 function errorText(error: unknown) { return t((error as Error)?.message || "Not saved"); }
 
@@ -302,7 +381,37 @@ function useTabTrap(root: RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
-function Board({ board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+// The pen over the board: each stroke is drawn live on screen, then handed over in board units.
+function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x: number; y: number }): { x: number; y: number }; done(points: number[][], arrow: boolean): void }) {
+  const [line, setLine] = useState<number[][]>([]);
+  const stroke = useRef<{ screen: number[][]; board: number[][]; pointer: number } | null>(null);
+  const local = (event: React.PointerEvent<HTMLDivElement>) => { const box = event.currentTarget.getBoundingClientRect(); return [event.clientX - box.left, event.clientY - box.top]; };
+  const add = (event: React.PointerEvent<HTMLDivElement>) => {
+    const current = stroke.current;
+    if (!current || current.pointer !== event.pointerId) return;
+    const at = toFlow({ x: event.clientX, y: event.clientY }), pressure = event.pointerType === "mouse" ? 0.5 : event.pressure || 0.5;
+    current.screen.push(local(event));
+    current.board.push([at.x, at.y, pressure]);
+    setLine([...current.screen]);
+  };
+  return <div className="canvas-ink-overlay" data-ink-tool={arrow ? "arrow" : "pen"} role="application" aria-label={t(arrow ? "Drawing a free arrow. Escape stops." : "Drawing with the pen. Escape stops.")}
+    onPointerDown={event => { if (event.button !== 0) return; event.currentTarget.setPointerCapture(event.pointerId); stroke.current = { screen: [], board: [], pointer: event.pointerId }; add(event); }}
+    onPointerMove={add}
+    onPointerUp={event => {
+      const current = stroke.current;
+      if (!current || current.pointer !== event.pointerId) return;
+      add(event);
+      stroke.current = null;
+      setLine([]);
+      const [first] = current.board, last = current.board.at(-1)!;
+      if (current.board.length > 1 && Math.hypot(last[0] - first[0], last[1] - first[1]) + current.board.length > 3) done(current.board, arrow);
+    }}
+    onPointerCancel={() => { stroke.current = null; setLine([]); }}>
+    {line.length > 1 && <svg aria-hidden="true"><polyline points={(arrow ? [line[0], line.at(-1)!] : line).map(point => point.join(",")).join(" ")} /></svg>}
+  </div>;
+}
+
+function Board({board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor, level = "research" }: { level?: BoardLevel; board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -329,8 +438,20 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   });
   const hiddenRef = useRef(hidden);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
-  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(opening.history.canvas, new Set(explicitFocus ? [explicitFocus] : []), readOnly, hidden));
-  const [edges, setEdges] = useState<Edge[]>(() => flowEdges(opening.history.canvas, new Set()));
+  const [corcho, setCorcho] = useState(() => localStorage.getItem(skinKey) === "corcho");
+  const [follow, setFollow] = useState(() => localStorage.getItem(followKey) === "on");
+  const [query, setQuery] = useState("");
+  const [drawing, setDrawing] = useState<"pen" | "arrow" | null>(null);
+  const [sketch, setSketch] = useState<{ id?: string; svg?: string } | null>(null);
+  const [playing, setPlaying] = useState<{ order: string[]; index: number } | null>(null);
+  const [ledgerOpen, setLedgerOpen] = useState(false);
+  const [pictures, setPictures] = useState<CardContext["pictures"]>({});
+  const picturesRef = useRef(pictures);
+  const matches = useMemo(() => searchMatches(history.canvas, query), [history.canvas, query]);
+  const look = useMemo<Look>(() => ({ dim: matches, corcho, playing: playing?.order[playing.index] }), [matches, corcho, playing]);
+  const lookRef = useRef(look);
+  const [nodes, setNodes] = useState<Card[]>(() => flowNodes(opening.history.canvas, new Set(explicitFocus ? [explicitFocus] : []), readOnly, hidden, look));
+  const [edges, setEdges] = useState<Edge[]>(() => flowEdges(opening.history.canvas, new Set(), corcho));
   const [editing, setEditing] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("ready");
   const [error, setError] = useState(opening.error ?? "");
@@ -364,9 +485,10 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     }
     const chosen = new Set(selection.current);
     hiddenRef.current = hidden;
-    setNodes(flowNodes(canvas, chosen, readOnly, hidden));
-    setEdges(current => flowEdges(canvas, new Set(current.filter(edge => edge.selected).map(edge => edge.id))));
-  }, [canvas, readOnly, hidden]);
+    lookRef.current = look;
+    setNodes(flowNodes(canvas, chosen, readOnly, hidden, look));
+    setEdges(current => flowEdges(canvas, new Set(current.filter(edge => edge.selected).map(edge => edge.id)), look.corcho));
+  }, [canvas, readOnly, hidden, look]);
   const layers = useMemo(() => {
     const counts = new Map<string, number>();
     for (const node of canvasNodes(canvas)) { const layer = cardLayer(node); if (layer) counts.set(layer, (counts.get(layer) ?? 0) + 1); }
@@ -424,6 +546,17 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     return node.type === "file" && typeof node.file === "string" ? [node.file] : source ? [source.file] : [];
   }), [canvas]);
   useEffect(() => { loadNotes(noteFiles); }, [noteFiles, loadNotes]);
+  const pictureFiles = useMemo(() => [...new Set(canvasNodes(canvas).flatMap(node => node.type === "file" && imageFile.test(String(node.file)) ? [String(node.file)] : []))].sort().join("\n"), [canvas]);
+  const loadPictures = useCallback((files: string[], refresh = false) => {
+    const wanted = files.filter(file => refresh || !picturesRef.current[file]);
+    if (!wanted.length) return;
+    picturesRef.current = { ...picturesRef.current, ...Object.fromEntries(wanted.map(file => [file, picturesRef.current[file] ?? {}])) };
+    for (const file of wanted)
+      void host.canvas!({ action: "picture", ...where, file }).then(reply => {
+        if (!closed.current) setPictures(latest => picturesRef.current = { ...latest, [file]: reply.missing ? { missing: true } : { url: reply.url } });
+      }).catch(failure => { if (!closed.current) setPictures(latest => picturesRef.current = { ...latest, [file]: { error: (failure as Error).message } }); });
+  }, [where]);
+  useEffect(() => { if (pictureFiles) loadPictures(pictureFiles.split("\n")); }, [pictureFiles, loadPictures]);
 
   const save = useCallback(async function saveBoard() {
     clearTimeout(timer.current); timer.current = undefined;
@@ -462,7 +595,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     let value: JsonCanvas;
     try { value = typeof next === "function" ? next(current) : next; }
     catch (failure) { setNotice(t((failure as Error).message)); return; }
-    if (value === current) { setNodes(flowNodes(current, new Set(selection.current), readOnly, hiddenRef.current)); return; }
+    if (value === current) { setNodes(flowNodes(current, new Set(selection.current), readOnly, hiddenRef.current, lookRef.current)); return; }
     const updated = commitCanvas(historyRef.current, value);
     historyRef.current = updated;
     setHistory(updated);
@@ -754,9 +887,150 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     if (from && to) linkCards(from, to);
   }, [linkCards]);
 
+  // One new card mid-view (or at a point), selected; the same path for stickies, pictures and ink.
+  const place = useCallback((make: (id: string, spot: Rect) => CanvasNode, size: { width: number; height: number }, at?: { x: number; y: number }, exact = false) => {
+    const view = inView();
+    const center = at ?? (view ? { x: view.within.x + view.within.width / 2, y: view.within.y + view.within.height / 2 } : { x: 0, y: 0 });
+    const id = newCanvasId(canvasIds(historyRef.current.canvas));
+    let card: CanvasNode | undefined;
+    commit(current => {
+      const want = { x: snapToGrid(center.x - size.width / 2), y: snapToGrid(center.y - size.height / 2), ...size };
+      return addNode(current, card = make(id, exact && at ? { x: Math.round(at.x), y: Math.round(at.y), ...size } : { ...size, ...openSpot(current, want, view) }));
+    });
+    if (!card) return undefined;
+    selection.current = [id];
+    setSelected([id]);
+    if (!exact) reveal(card, view);
+    return id;
+  }, [commit, inView, reveal]);
+
+  const addSticky = useCallback(() => {
+    const id = place((id, spot) => ({ id, type: "text", text: "", color: "3", [kindKey]: "sticky", ...spot }), { width: 180, height: 180 });
+    if (id) { fresh.current = id; setEditing(id); }
+  }, [place]);
+
+  const addPicture = useCallback(async () => {
+    try {
+      const picked = await host.canvas!({ action: "photo", ...where, board: metaRef.current.file });
+      if (picked) place((id, spot) => ({ id, type: "file", file: picked.file, [kindKey]: "photo", ...spot }), { width: 260, height: 260 });
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, [place, where]);
+
+  // A stroke is saved as its own small SVG beside the board and drawn as a file card where the pen went.
+  const saveInk = useCallback(async (points: number[][], arrow: boolean) => {
+    const shape = inkSvg(points, { arrow, size: 4 });
+    if (!shape) return;
+    try {
+      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: arrow ? "arrow" : "ink", extension: "svg", text: shape.svg });
+      place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "ink", ...spot }), { width: shape.width, height: shape.height }, { x: shape.x, y: shape.y }, true);
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, [place, where]);
+
+  const saveSketch = useCallback(async (svg: string) => {
+    const target = sketch;
+    setSketch(null);
+    shell.current?.focus({ preventScroll: true });
+    if (!target) return;
+    const node = target.id ? canvasNodes(historyRef.current.canvas).find(item => item.id === target.id) : undefined;
+    try {
+      const saved = await host.canvas!({ action: "asset", ...where, board: metaRef.current.file, name: "sketch", extension: "svg", text: svg, ...(node ? { replace: String(node.file) } : {}) });
+      if (node) { loadPictures([saved.file], true); return; }
+      const size = /viewBox="[\d.-]+ [\d.-]+ ([\d.]+) ([\d.]+)"/.exec(svg);
+      const width = Math.min(600, Math.max(120, Math.round(Number(size?.[1]) || 320))), height = Math.min(600, Math.max(80, Math.round(Number(size?.[2]) || 240)));
+      place((id, spot) => ({ id, type: "file", file: saved.file, [kindKey]: "sketch", ...spot }), { width, height });
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, [loadPictures, place, sketch, where]);
+
+  const editSketch = useCallback((id: string) => {
+    const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id), url = node && picturesRef.current[String(node.file)]?.url;
+    let svg: string | undefined;
+    try { svg = url?.startsWith("data:image/svg+xml;base64,") ? new TextDecoder().decode(Uint8Array.from(atob(url.split(",")[1]), char => char.charCodeAt(0))) : undefined; }
+    catch { svg = undefined; }
+    setSketch({ id, svg });
+  }, []);
+
+  const togglePin = useCallback((id?: string) => {
+    const ids = id ? [id] : selection.current;
+    if (!ids.length) return;
+    commit(current => {
+      const byId = new Map(canvasNodes(current).map(node => [node.id, node]));
+      const pin = !ids.every(item => pinned(byId.get(item)));
+      return ids.reduce((next, item) => byId.has(item) ? updateNode(next, item, { [pinKey]: pin ? true : undefined }) : next, current);
+    });
+  }, [commit]);
+
+  // Focus and show one card, as if the reader had clicked it.
+  const visit = useCallback((id: string) => {
+    selection.current = [id];
+    setSelected([id]);
+    setNodes(current => current.map(node => node.selected === (node.id === id) ? node : { ...node, selected: node.id === id }));
+    const node = canvasNodes(historyRef.current.canvas).find(item => item.id === id);
+    if (node) void flow.setCenter(node.x + node.width / 2, node.y + node.height / 2, { zoom: flow.getZoom(), duration: 200 });
+    requestAnimationFrame(() => shell.current?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
+  }, [flow]);
+
+  const walk = useCallback((direction: StringDirection) => {
+    const from = selection.current[0];
+    const next = from ? followString(historyRef.current.canvas, from, direction) : null;
+    if (next) visit(next); else setNotice(t("No string goes that way."));
+  }, [visit]);
+
+  const tidy = useCallback((mode: "tree" | "radial") => {
+    const root = selection.current[0];
+    commit(current => setGeometry(current, tidyLayout(current, { root, mode })));
+    requestAnimationFrame(() => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration: 200 }));
+  }, [commit, flow]);
+
+  const play = useCallback(() => {
+    const order = stringOrder(historyRef.current.canvas, selection.current[0]);
+    if (!order.length) { setNotice(t("No connected cards to play.")); return; }
+    setPlaying({ order, index: 0 });
+    visit(order[0]);
+  }, [visit]);
+  const step = useCallback((by: number) => setPlaying(current => {
+    if (!current) return current;
+    const index = Math.max(0, Math.min(current.order.length - 1, current.index + by));
+    visit(current.order[index]);
+    return { ...current, index };
+  }), [visit]);
+  const stop = useCallback(() => { setPlaying(null); shell.current?.focus({ preventScroll: true }); }, []);
+
+  const capture = useCallback(async (action: "png" | "print") => {
+    const box = shell.current?.querySelector(".board-canvas")?.getBoundingClientRect();
+    if (!box) return;
+    try {
+      const done = await host.canvas!({ action, name: metaRef.current.name, rect: { x: box.left, y: box.top, width: box.width, height: box.height } });
+      if (done) setNotice(t("Saved {{file}}", { file: done.file.split(/[\\/]/).pop()! }));
+    } catch (failure) { setNotice(errorText(failure)); }
+  }, []);
+
+  // Typed strings: supports, contradicts, and how strongly (1-3).
+  const relate = useCallback((relation: BoardRelation) => {
+    const ids = selectedEdges;
+    if (!ids.length) return;
+    commit(current => {
+      const all = ids.every(id => edgeRelation(canvasEdges(current).find(edge => edge.id === id)) === relation);
+      return ids.reduce((next, id) => updateEdge(next, id, { [relationKey]: all ? undefined : relation }), current);
+    });
+  }, [commit, selectedEdges]);
+  const weigh = useCallback(() => {
+    if (!selectedEdges.length) return;
+    commit(current => selectedEdges.reduce((next, id) => {
+      const weight = edgeWeight(canvasEdges(next).find(edge => edge.id === id)) % 3 + 1;
+      return updateEdge(next, id, { [weightKey]: weight === 1 ? undefined : weight });
+    }, current));
+  }, [commit, selectedEdges]);
+  const ledger = useMemo(() => claimLedger(canvas), [canvas]);
+  const unsourced = useMemo<ReadonlySet<string>>(() => new Set(ledger.unsourced), [ledger]);
+  const search = useRef<HTMLInputElement>(null);
+  const flip = (key: string, on: boolean, set: (value: boolean) => void, value: string) => { set(on); localStorage.setItem(key, on ? value : "off"); };
+  const research = level === "research", simple = level === "simple";
+  const cardName = (id: string) => { const node = canvasNodes(canvas).find(item => item.id === id); return node ? cardLabel(node).replace(/^[^:]+:\s*/, "") || id : id; };
+
   const cards = useMemo<CardContext>(() => ({
     readOnly, editing, notes, edit: setEditing,
-    commitText: (id, key, value) => commit(current => updateNode(current, id, { [key]: value })),
+    commitText: (id, key, value) => commit(current => updateNode(current, id, { [key === "caption" ? captionKey : key]: key === "caption" && !value.trim() ? undefined : value })),
+    pictures, editSketch, togglePin, unsourced: ledgerOpen ? unsourced : noneUnsourced,
     // A new card left without text is not kept: its creation step leaves the history too.
     leave: (id, text) => {
       if (fresh.current !== id) return;
@@ -798,7 +1072,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       openNote(link.file, link.line, goneNow.has(node.id) ? undefined : link.id);
     },
     gone: goneNow,
-  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow]);
+  }), [readOnly, editing, notes, commit, dismiss, openNote, schedule, goneNow, pictures, editSketch, togglePin, ledgerOpen, unsourced]);
 
   const clipText = useMemo(() => {
     const byId = new Map(canvasNodes(canvas).map(node => [node.id, node]));
@@ -806,10 +1080,29 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       .map(node => String(node.text)).join("\n\n---\n\n");
   }, [canvas, selected]);
 
+  // Before the cards see them: Play steps, the pen lets go, and arrows follow the string instead of moving a card.
+  const onKeyDownCapture = (event: ReactKeyboardEvent) => {
+    if (editable(event.target) || sketch || preview !== null) return;
+    const take = () => { event.preventDefault(); event.stopPropagation(); };
+    if (playing) {
+      if (event.key === " " || event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown") { take(); step(1); }
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") { take(); step(-1); }
+      else if (event.key === "Escape") { take(); stop(); }
+      return;
+    }
+    if (drawing && event.key === "Escape") { take(); setDrawing(null); return; }
+    const direction = arrowKeys[event.key];
+    if (direction && !event.ctrlKey && !event.metaKey && !event.shiftKey && (event.altKey || follow) && selection.current.length) { take(); walk(direction); }
+  };
+
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (editable(event.target)) return;
-    const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase();
-    if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
+    const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase(), plain = !mod && !event.altKey;
+    if (mod && key === "f" && !simple) { event.preventDefault(); search.current?.focus(); search.current?.select(); }
+    else if (plain && key === "p" && !readOnly && selection.current.length) { event.preventDefault(); togglePin(); }
+    else if (plain && research && !readOnly && selectedEdges.length && (key === "s" || key === "c")) { event.preventDefault(); relate(key === "s" ? "supports" : "contradicts"); }
+    else if (plain && research && !readOnly && selectedEdges.length && key === "w") { event.preventDefault(); weigh(); }
+    else if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
     else if (mod && key === "y") { event.preventDefault(); redo(); }
     else if (mod && key === "a") {
       event.preventDefault();
@@ -861,8 +1154,8 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
     "handle.ariaLabel": t("Connection point"),
   }), []);
 
-  return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown}>
-    <section ref={shell} className="board-shell canvas-shell" tabIndex={-1} data-focus-card={focusTarget}>
+  return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown} onKeyDownCapture={onKeyDownCapture}>
+    <section ref={shell} className={`board-shell canvas-shell${corcho ? " canvas-corcho" : ""}${simple ? " canvas-simple" : ""}`} tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
         <div><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong>
           <span className="board-hint">{initial.home ? t("Kept with this note's layers in app data") : meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
@@ -885,7 +1178,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       {notice && <p className="canvas-notice" role="status" onAnimationEnd={() => setNotice("")}>{notice}</p>}
       <Cards.Provider value={cards}>
         <div className="board-canvas canvas-flow">
-          <ReactFlow<Card> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+          <ReactFlow<Card> nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
             onNodeDragStart={onNodeDragStart} onNodeDragStop={onNodeDragStop} onSelectionDragStart={(event, dragged) => onNodeDragStart(event, dragged[0], dragged)}
             onSelectionDragStop={(event, dragged) => dragged[0] && onNodeDragStop(event, dragged[0], dragged)}
             onDoubleClick={event => { if (!readOnly && (event.target as HTMLElement).classList.contains("react-flow__pane")) addText(flow.screenToFlowPosition({ x: event.clientX, y: event.clientY })); }}
@@ -906,8 +1199,16 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
             <Panel position="top-left" className="canvas-toolbar" aria-label={t("Board tools")}>
               {!readOnly && <>
                 <button type="button" onClick={() => addText()} title={`${t("Add text card")} (Ctrl+Enter)`}><StickyNote size={15} />{t("Text card")}</button>
-                <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
-                <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
+                <button type="button" onClick={addSticky} title={t("Add a sticky note")} data-board-tool="sticky"><StickyNote size={15} className="canvas-sticky-icon" />{t("Sticky")}</button>
+                <button type="button" onClick={() => void addPicture()} title={t("Add a photo card from a picture file")} data-board-tool="photo"><ImageIcon size={15} />{t("Picture")}</button>
+                <button type="button" aria-pressed={drawing === "pen"} onClick={() => setDrawing(drawing === "pen" ? null : "pen")} title={t("Draw with the pen (Escape stops)")} data-board-tool="pen"><PenLine size={15} />{t("Pen")}</button>
+                {!simple && <>
+                  <button type="button" aria-pressed={drawing === "arrow"} onClick={() => setDrawing(drawing === "arrow" ? null : "arrow")} title={t("Draw a free arrow (Escape stops)")} data-board-tool="arrow"><ArrowUpRight size={15} />{t("Arrow")}</button>
+                  <button type="button" onClick={() => setSketch({})} title={t("Draw a sketch card")} data-board-tool="sketch"><Shapes size={15} />{t("Sketch")}</button>
+                  <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
+                  <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
+                  <button type="button" onClick={() => togglePin()} disabled={!selected.length} title={`${t("Pin or unpin the selected cards")} (P)`} aria-label={t("Pin")}><Pin size={15} /></button>
+                </>}
                 <button type="button" onClick={() => remove(selection.current, selectedEdges)} disabled={!selected.length && !selectedEdges.length} title={`${t("Delete")} (Delete)`} aria-label={t("Delete")}><Trash2 size={15} /></button>
                 <button type="button" onClick={undo} disabled={!history.past.length} title={`${t("Undo")} (Ctrl+Z)`} aria-label={t("Undo")}><Undo2 size={15} /></button>
                 <button type="button" onClick={redo} disabled={!history.future.length} title={`${t("Redo")} (Ctrl+Shift+Z)`} aria-label={t("Redo")}><Redo2 size={15} /></button>
@@ -919,7 +1220,32 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
                   onClick={() => toggleLayer(layer)}>{hidden.has(layer) ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{layerName(layer)}<small>{count}</small></button>)}
               </span>}
             </Panel>
+            {!simple && nodes.length > 0 && <Panel position="bottom-center" className="canvas-toolbar canvas-powers" aria-label={t("Board powers")}>
+              <label className="canvas-search"><Search size={14} aria-hidden="true" />
+                <input ref={search} type="search" value={query} placeholder={t("Search the board")} aria-label={t("Search the board")}
+                  onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />
+                {matches && <small aria-live="polite">{t("{{count}} found", { count: matches.size })}</small>}
+              </label>
+              <button type="button" aria-pressed={follow} onClick={() => flip(followKey, !follow, setFollow, "on")} title={t("Arrow keys walk along the strings (Alt+arrow always does)")}><Footprints size={15} />{t("Follow")}</button>
+              <button type="button" aria-pressed={corcho} onClick={() => flip(skinKey, !corcho, setCorcho, "corcho")} title={t("Cork board look: paper, pins and yarn. The file does not change.")}><Pin size={15} />{t("Corcho")}</button>
+              {!readOnly && <>
+                <button type="button" onClick={() => tidy("tree")} disabled={!nodes.length} title={t("Lay out connected cards as a tree (Undo restores)")}><GitFork size={15} />{t("Tidy")}</button>
+                <button type="button" onClick={() => tidy("radial")} disabled={!nodes.length} title={t("Lay out connected cards as a mind map (Undo restores)")}><Network size={15} />{t("Mind map")}</button>
+              </>}
+              <button type="button" onClick={play} disabled={!edges.length} title={t("Play the story along the strings, from the selected card")}><Play size={15} />{t("Play")}</button>
+              <button type="button" onClick={() => void capture("png")} title={t("Save the board as on screen as a PNG")} aria-label={t("Export PNG")}><ImageIcon size={15} />PNG</button>
+              <button type="button" onClick={() => void capture("print")} title={t("Print the board as on screen to PDF")} aria-label={t("Print board")}><Printer size={15} />{t("Print")}</button>
+              {research && <button type="button" aria-pressed={ledgerOpen} aria-controls="canvas-ledger" onClick={() => setLedgerOpen(!ledgerOpen)}
+                title={t("Claim ledger: contradictions and cards with no source")}><Scale size={15} />{t("Ledger")}<small>{ledger.contradictions.length + ledger.unsourced.length}</small></button>}
+              {research && !readOnly && selectedEdges.length > 0 && <span className="canvas-relations" role="group" aria-label={t("Connection type")}>
+                {(["supports", "contradicts"] as const).map(relation => <button type="button" key={relation} data-relation={relation}
+                  aria-pressed={selectedEdges.every(id => edgeRelation(canvasEdges(canvas).find(edge => edge.id === id)) === relation)}
+                  onClick={() => relate(relation)} title={`${relationName(relation)} (${relation === "supports" ? "S" : "C"})`}>{relationName(relation)}</button>)}
+                <button type="button" onClick={weigh} title={`${t("Weight: how strongly")} (W)`}>{t("Weight {{weight}}", { weight: edgeWeight(canvasEdges(canvas).find(edge => edge.id === selectedEdges[0])) })}</button>
+              </span>}
+            </Panel>}
           </ReactFlow>
+          {drawing && <InkOverlay arrow={drawing === "arrow"} toFlow={point => flow.screenToFlowPosition(point)} done={(points, arrow) => void saveInk(points, arrow)} />}
           {nodes.length === 0 && !readOnly && <div className="canvas-empty" data-canvas-empty>
             <div className="canvas-empty-card">
               <strong>{t("Blank canvas board")}</strong>
@@ -937,6 +1263,24 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
           if (event.key === "Escape") { event.preventDefault(); finishLabel(null); }
           else if (event.key === "Enter") { event.preventDefault(); finishLabel(event.currentTarget.value); }
         }} />}
+      {playing && <div className="canvas-stage" role="region" aria-label={t("Story play")}>
+        <span aria-live="polite">{t("Card {{index}} of {{total}}", { index: playing.index + 1, total: playing.order.length })} · {cardName(playing.order[playing.index])}</span>
+        <button type="button" onClick={() => step(-1)} disabled={!playing.index}>{t("Back")}</button>
+        <button type="button" className="canvas-primary" onClick={() => step(1)} disabled={playing.index === playing.order.length - 1}>{t("Next")}</button>
+        <button type="button" onClick={stop}>{t("Stop")}</button>
+      </div>}
+      {ledgerOpen && research && <aside id="canvas-ledger" className="canvas-ledger" aria-label={t("Claim ledger")}>
+        <header><h3>{t("Claim ledger")}</h3><button type="button" aria-label={t("Close ledger")} onClick={() => setLedgerOpen(false)}><X size={14} /></button></header>
+        <h4>{t("Contradictions")} <small>{ledger.contradictions.length}</small></h4>
+        {ledger.contradictions.length ? <ul>{ledger.contradictions.map(item => <li key={item.edge}><button type="button" data-ledger-contradiction={item.edge} onClick={() => visit(item.from)}>
+          {t("{{from}} contradicts {{to}}", { from: cardName(item.from), to: cardName(item.to) })}</button></li>)}</ul> : <p className="board-hint">{t("None yet.")}</p>}
+        <h4>{t("No source")} <small>{ledger.unsourced.length}</small></h4>
+        {ledger.unsourced.length ? <ul>{ledger.unsourced.map(id => <li key={id}><button type="button" data-ledger-unsourced={id} onClick={() => visit(id)}>{cardName(id)}</button></li>)}</ul>
+          : <p className="board-hint">{t("Every claim card cites a source.")}</p>}
+      </aside>}
+      {sketch && <Suspense fallback={<div className="canvas-sketch" role="status"><Loader2 size={22} className="board-spin" /></div>}>
+        <SketchCard svg={sketch.svg} done={svg => void saveSketch(svg)} cancel={() => { setSketch(null); shell.current?.focus({ preventScroll: true }); }} />
+      </Suspense>}
       {preview !== null && <div className="canvas-preview" role="dialog" aria-modal="true" aria-label={t("Context sent to Tutor")}>
         <h3>{t("Context sent to Tutor")}</h3>
         <p className="board-hint">{t("Only these selected clips are shared. Nothing else on the board is sent.")}</p>
@@ -986,7 +1330,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
   </div>;
 }
 
-export default function CanvasView({ vault, request, close, openNote, askTutor }: CanvasViewProps) {
+export default function CanvasView({ vault, request, close, openNote, askTutor, level }: CanvasViewProps) {
   // key: the file asked for, or the note whose own board is asked for (found or made by the host).
   const [opened, setOpened] = useState<{ key: string; board: CanvasBoard; parsed: ParsedBoard } | null>(null);
   const [error, setError] = useState("");
@@ -1024,6 +1368,6 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
   if (opened?.key !== file) return <div className="board-picker-backdrop" role="status"><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} />
+      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} level={level} />
   </ReactFlowProvider>;
 }

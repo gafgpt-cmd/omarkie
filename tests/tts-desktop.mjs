@@ -1,7 +1,7 @@
 import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
@@ -18,9 +18,15 @@ writeFileSync(file, JSON.stringify({ pid: process.pid, flag, text }));
 setInterval(() => {}, 1000);
 `, "utf8");
 
-async function withApp(name, configured, run) {
+// A folder with no system voice, and one with a stand-in spd-say, so the offline fallback is tested the same on every machine.
+const silent = path.join(scratch, "no voice"), voiced = path.join(scratch, "voice");
+await mkdir(silent); await mkdir(voiced);
+await writeFile(path.join(voiced, "spd-say"), `#!/bin/sh\nexec "${process.execPath}" "${hook}" "${log}" "offline voice"\n`, { mode: 0o755 });
+
+async function withApp(name, configured, run, voices = silent) {
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: path.join(scratch, name), OMARKIE_LANGUAGE: "en" });
   delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL; delete env.OMARKIE_TTS;
+  env.PATH = voices;
   if (configured) env.OMARKIE_TTS = configured;
   const app = await electron.launch({ args: [process.cwd(), ...headlessArguments, note], env, timeout: 30_000 });
   try {
@@ -87,6 +93,20 @@ await withApp("unconfigured", null, async (page, paragraphs) => {
   await expect(page.locator(".toast")).toContainText("Read aloud is not configured. Set OMARKIE_TTS.");
   await expect(paragraphs.nth(1)).toHaveText(selected);
 });
+
+await withApp("offline-voice", null, async (page, paragraphs) => {
+  await writeFile(log, "", "utf8");
+  await paragraphs.nth(1).click();
+  await command(page, "Read selection or paragraph");
+  let record;
+  await expect.poll(async () => {
+    try { record = JSON.parse(await readFile(log, "utf8")); } catch { return null; }
+    return { text: record.text, flag: record.flag };
+  }).toEqual({ text: selected, flag: "offline voice" });
+  await command(page, "Stop reading");
+  await stopped(record.pid);
+  await expect(page.locator(".toast")).toHaveCount(0);
+}, voiced);
 
 await withApp("missing-executable", path.join(scratch, "not installed"), async (page, paragraphs) => {
   await paragraphs.first().click();
