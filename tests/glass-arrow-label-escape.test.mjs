@@ -34,7 +34,7 @@ async function mount(element) {
 }
 
 const arrow = { id: "a-1", from: { kind: "element", element: "e1" }, to: { kind: "element", element: "e2" }, style: "curved", color: "ink", head: "solid", label: "causes" };
-const route = { id: "a-1", d: "M0 0 L10 10", from: { x: 0, y: 0 }, to: { x: 10, y: 10 }, label: { x: 5, y: 5 }, head: "", filled: true };
+const route = { id: "a-1", d: "M0 0 L10 10", from: { x: 0, y: 0 }, to: { x: 10, y: 10 }, label: { x: 5, y: 5 }, head: "", filled: true, bends: [], span: { left: 0, right: 10 } };
 
 async function editLabel(typed, key) {
   const updates = [];
