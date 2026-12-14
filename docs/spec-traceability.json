@@ -69,6 +69,12 @@
       "sha256": "f665e4c9c2e4c8a5ff77de931b6001ef653ad8567a1739f0bf23a2c35b022287"
     },
     {
+      "id": "study-up-eval",
+      "path": "docs/study-up-eval.md",
+      "origin": "repository/docs/study-up-eval.md",
+      "sha256": "373a45beeb4da1d81f3f0ef269639fe86208e338407da7348ee59cb300215045"
+    },
+    {
       "id": "captain-decisions",
       "path": "docs/specs/captain-decisions.md",
       "origin": "UI decisions, NEW016 (attribution anonymized)",
@@ -27382,6 +27388,902 @@
       "sourceText": "- `src/components/GlassExamBlanks.tsx`: chips on the page for connected blocks.",
       "classification": "context",
       "classificationReason": "Implementation-location index, not a second behavioral contract.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-8a3fe96f145f24f2",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval",
+      "lines": [
+        1,
+        1
+      ],
+      "kind": "heading",
+      "text": "# OM-194 · Study it up eval",
+      "sourceText": "# OM-194 · Study it up eval",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-a70eba8dfac461e0",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval",
+      "lines": [
+        3,
+        3
+      ],
+      "kind": "prose",
+      "text": "**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: local 2.0/5, local + agent 3.4/5, vs hand-made 5.0/5.",
+      "sourceText": "**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: local 2.0/5, local + agent 3.4/5, vs hand-made 5.0/5.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-aa95bba467be6d40",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval",
+      "lines": [
+        5,
+        5
+      ],
+      "kind": "prose",
+      "text": "- Scope: local tier (`shared/study-up-local.mjs`, no network) and, from round 6, local + agent tier (`study` task in `shared/tutor-verbs.json`).",
+      "sourceText": "- Scope: local tier (`shared/study-up-local.mjs`, no network) and, from round 6, local + agent tier (`study` task in `shared/tutor-verbs.json`).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-c9367303b522cd56",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval",
+      "lines": [
+        6,
+        6
+      ],
+      "kind": "prose",
+      "text": "- Corpus: [fold fixtures](../tests/fixtures/fold/manifest.json) 01–08 (4 EN, 4 ES). Hand-made = `expected-estudio.md`.",
+      "sourceText": "- Corpus: [fold fixtures](../tests/fixtures/fold/manifest.json) 01–08 (4 EN, 4 ES). Hand-made = `expected-estudio.md`.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-9dce3f10615e88a4",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval",
+      "lines": [
+        7,
+        7
+      ],
+      "kind": "prose",
+      "text": "- Gate test: `tests/study-up-eval.test.mjs` (in `npm test`).",
+      "sourceText": "- Gate test: `tests/study-up-eval.test.mjs` (in `npm test`).",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-7c926d6fa9844de8",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        9,
+        9
+      ],
+      "kind": "heading",
+      "text": "## Gates",
+      "sourceText": "## Gates",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-5d96715ff27240f6",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        11,
+        11
+      ],
+      "kind": "table-header",
+      "text": "| Gate | Status | Evidence |",
+      "sourceText": "| Gate | Status | Evidence |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-195eb0c104ca3252",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        12,
+        12
+      ],
+      "kind": "table-separator",
+      "text": "| --- | --- | --- |",
+      "sourceText": "| --- | --- | --- |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-35f32e49935aa51f",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        13,
+        13
+      ],
+      "kind": "table-row",
+      "text": "Invented words: 0 | Every word and number shown in a draft is in the source; only UI label words allowed.",
+      "sourceText": "| Invented words: 0 | **Pass · 01–08** | Every word and number shown in a draft is in the source; only UI label words allowed. |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-72171659852a8a05",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        14,
+        14
+      ],
+      "kind": "table-row",
+      "text": "Highlights verbatim | Every highlight quote is a source substring.",
+      "sourceText": "| Highlights verbatim | **Pass · 01–08** | Every highlight quote is a source substring. |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-29dc03d83a458fa3",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        15,
+        15
+      ],
+      "kind": "table-row",
+      "text": "Note untouched | Base files byte-identical before, after run, after Undo.",
+      "sourceText": "| Note untouched | **Pass · 01–08** | Base files byte-identical before, after run, after Undo. |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-11c973ac0bbe0755",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        16,
+        16
+      ],
+      "kind": "table-row",
+      "text": "One Undo clears a run | One Undo leaves zero drafts.",
+      "sourceText": "| One Undo clears a run | **Pass · 01–08** | One Undo leaves zero drafts. |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-0cf0527291b696a0",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Gates",
+      "lines": [
+        17,
+        17
+      ],
+      "kind": "table-row",
+      "text": "Blind Claude ≥4/5 vs hand-made | Round 6 (local + agent): 3.375/5 vs 5.0/5; hand-made preferred 8/8. Local alone, round 5: 2.0/5.",
+      "sourceText": "| Blind Claude ≥4/5 vs hand-made | **Fail · 01–08** | Round 6 (local + agent): 3.375/5 vs 5.0/5; hand-made preferred 8/8. Local alone, round 5: 2.0/5. |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-29f299f14646ca6e",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        19,
+        19
+      ],
+      "kind": "heading",
+      "text": "## Blind Claude rating",
+      "sourceText": "## Blind Claude rating",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-576116567be38354",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        21,
+        21
+      ],
+      "kind": "prose",
+      "text": "- Export: `OMARKIE_STUDY_EVAL_OUT=<dir> node --import ./tests/setup-language.mjs --test tests/study-up-eval.test.mjs`. Writes `<id>.study-up.md`, `<id>.hand-made.md`, `<id>.source.md`.",
+      "sourceText": "- Export: `OMARKIE_STUDY_EVAL_OUT=<dir> node --import ./tests/setup-language.mjs --test tests/study-up-eval.test.mjs`. Writes `<id>.study-up.md`, `<id>.hand-made.md`, `<id>.source.md`.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-4a5217a6f0e7622e",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        22,
+        22
+      ],
+      "kind": "prose",
+      "text": "- Export shows each highlight inside its sentence, mark in bold (as on the page).",
+      "sourceText": "- Export shows each highlight inside its sentence, mark in bold (as on the page).",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-15422563d32c9e4c",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        23,
+        23
+      ],
+      "kind": "prose",
+      "text": "- Blinding: pairs shuffled A/B, fresh key per round. Format tells remain (study-up = copied sentences + clozes).",
+      "sourceText": "- Blinding: pairs shuffled A/B, fresh key per round. Format tells remain (study-up = copied sentences + clozes).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-9fe84a18f44d4ed7",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        24,
+        24
+      ],
+      "kind": "prose",
+      "text": "- Judge: two Claude Opus agents, 4 fixtures each, source + A + B only. Facts outside the source count as invented.",
+      "sourceText": "- Judge: two Claude Opus agents, 4 fixtures each, source + A + B only. Facts outside the source count as invented.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-b698d0b2073bd18d",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        25,
+        25
+      ],
+      "kind": "prose",
+      "text": "- Scores: scan / discrimination / traps / density / overall, 1–5.",
+      "sourceText": "- Scores: scan / discrimination / traps / density / overall, 1–5.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-57e628681dd7945d",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        27,
+        27
+      ],
+      "kind": "table-header",
+      "text": "| Round | Study it up | Hand-made | Prefer hand-made | Invented (study-up / hand-made) |",
+      "sourceText": "| Round | Study it up | Hand-made | Prefer hand-made | Invented (study-up / hand-made) |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-ee1c9cb5aaa4fde2",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        28,
+        28
+      ],
+      "kind": "table-separator",
+      "text": "| --- | ---: | ---: | ---: | --- |",
+      "sourceText": "| --- | ---: | ---: | ---: | --- |",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-6e8de3b65ae6b14d",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        29,
+        29
+      ],
+      "kind": "table-row",
+      "text": "1 · first build | 1.75 | 5.0 | 8/8 | 0 / few interpretive",
+      "sourceText": "| 1 · first build | 1.75 | 5.0 | 8/8 | 0 / few interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-ec0290813d65b1a6",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        30,
+        30
+      ],
+      "kind": "table-row",
+      "text": "2 · parser fixes | 1.75 | 5.0 | 8/8 | 0 / 10 interpretive",
+      "sourceText": "| 2 · parser fixes | 1.75 | 5.0 | 8/8 | 0 / 10 interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-4ca993b548134d54",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        31,
+        31
+      ],
+      "kind": "table-row",
+      "text": "3 · sharper self-test | 1.875 | 5.0 | 8/8 | 0 / 9 interpretive",
+      "sourceText": "| 3 · sharper self-test | 1.875 | 5.0 | 8/8 | 0 / 9 interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-a854d6dd70702aa3",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        32,
+        32
+      ],
+      "kind": "table-row",
+      "text": "4 · no repeats, context | 1.875 | 5.0 | 8/8 | 0 / 11 interpretive",
+      "sourceText": "| 4 · no repeats, context | 1.875 | 5.0 | 8/8 | 0 / 11 interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-837fac81b00fcf35",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        33,
+        33
+      ],
+      "kind": "table-row",
+      "text": "5 · Never do sticky | 2.0 | 5.0 | 8/8 | 0 / 10 interpretive",
+      "sourceText": "| 5 · Never do sticky | 2.0 | 5.0 | 8/8 | 0 / 10 interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-f54c0bbf061b4258",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        34,
+        34
+      ],
+      "kind": "table-row",
+      "text": "6 · local + agent tier | 3.375 | 5.0 | 8/8 | 3 (one note) / 7 interpretive",
+      "sourceText": "| 6 · local + agent tier | 3.375 | 5.0 | 8/8 | 3 (one note) / 7 interpretive |",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-15be43b0f06f1628",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        36,
+        36
+      ],
+      "kind": "prose",
+      "text": "Fixed after round 1:",
+      "sourceText": "Fixed after round 1:",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-c56cbdf520ceb78e",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        38,
+        38
+      ],
+      "kind": "prose",
+      "text": "- MCQ choices listed twice.",
+      "sourceText": "- MCQ choices listed twice.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-54e7ebfbcdfce00c",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        39,
+        39
+      ],
+      "kind": "prose",
+      "text": "- Cut compound units (`1,4 mg/dL`, `2 mL/kg/h`, `mL/min/1,73 m²`).",
+      "sourceText": "- Cut compound units (`1,4 mg/dL`, `2 mL/kg/h`, `mL/min/1,73 m²`).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-dd18f010355841b2",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        40,
+        40
+      ],
+      "kind": "prose",
+      "text": "- Bold `**Label:**` lead-ins taken as key terms.",
+      "sourceText": "- Bold `**Label:**` lead-ins taken as key terms.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-10c28865cd43f2b2",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        41,
+        41
+      ],
+      "kind": "prose",
+      "text": "- Roman numerals (`II`, `IV`) taken as undefined acronyms.",
+      "sourceText": "- Roman numerals (`II`, `IV`) taken as undefined acronyms.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-4acf7777ef750386",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        42,
+        42
+      ],
+      "kind": "prose",
+      "text": "- Formula / display math taken as prose.",
+      "sourceText": "- Formula / display math taken as prose.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-e86c590a5ecd13e5",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        43,
+        43
+      ],
+      "kind": "prose",
+      "text": "- Takeaway = a sentence ending in `:`.",
+      "sourceText": "- Takeaway = a sentence ending in `:`.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-f31d5b26a2aa8030",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        45,
+        45
+      ],
+      "kind": "prose",
+      "text": "Fixed after rounds 2–3 (`shared/question-gen.mjs`, also used by Flashcards):",
+      "sourceText": "Fixed after rounds 2–3 (`shared/question-gen.mjs`, also used by Flashcards):",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-11710df9b1806c98",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        47,
+        47
+      ],
+      "kind": "prose",
+      "text": "- Cloze front = one sentence, not the paragraph.",
+      "sourceText": "- Cloze front = one sentence, not the paragraph.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-52fd1ce3798ea3a8",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        48,
+        48
+      ],
+      "kind": "prose",
+      "text": "- Whole ranges blanked (`30 y 44 mL/min`, `8 to 12 mEq/L`).",
+      "sourceText": "- Whole ranges blanked (`30 y 44 mL/min`, `8 to 12 mEq/L`).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-da0fd30a53b659a9",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        49,
+        49
+      ],
+      "kind": "prose",
+      "text": "- Never-do clozes: blank `never` / `nunca` / `do not` / `contraindicated` (traps score 2 → 3–4).",
+      "sourceText": "- Never-do clozes: blank `never` / `nunca` / `do not` / `contraindicated` (traps score 2 → 3–4).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-41799573ea020904",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        50,
+        50
+      ],
+      "kind": "prose",
+      "text": "- Clozes spread over paragraphs; MCQ over columns and rows.",
+      "sourceText": "- Clozes spread over paragraphs; MCQ over columns and rows.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-fd29a654164a7b62",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        51,
+        51
+      ],
+      "kind": "prose",
+      "text": "- MCQ distractors same shape only (a dose never vs a time).",
+      "sourceText": "- MCQ distractors same shape only (a dose never vs a time).",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-f4c3d76585d8c3c1",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        52,
+        52
+      ],
+      "kind": "prose",
+      "text": "- Short Q: label ≤5 words, answer = first sentence.",
+      "sourceText": "- Short Q: label ≤5 words, answer = first sentence.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-9fe53f1569eeecd4",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        53,
+        53
+      ],
+      "kind": "prose",
+      "text": "- No answer twice; no answer inside an earlier one from the same paragraph.",
+      "sourceText": "- No answer twice; no answer inside an earlier one from the same paragraph.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-f1dcc2ae8ac62fd3",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        54,
+        54
+      ],
+      "kind": "prose",
+      "text": "- Every dose highlighted (`g/day`, `g/dL`, `h`).",
+      "sourceText": "- Every dose highlighted (`g/day`, `g/dL`, `h`).",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-d5fd8d09b3a4ddce",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        56,
+        56
+      ],
+      "kind": "prose",
+      "text": "Added after round 4:",
+      "sourceText": "Added after round 4:",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-d7a552cffbdd5b11",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        58,
+        58
+      ],
+      "kind": "prose",
+      "text": "- `Never do` sticky: every prohibition sentence, verbatim, grouped (traps 3–4 on 7/8; 1 on the note with none).",
+      "sourceText": "- `Never do` sticky: every prohibition sentence, verbatim, grouped (traps 3–4 on 7/8; 1 on the note with none).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-6392472de31e26fb",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        60,
+        60
+      ],
+      "kind": "prose",
+      "text": "Why it still fails (judges, round 5):",
+      "sourceText": "Why it still fails (judges, round 5):",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-9cc9f06116b9a4e2",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        62,
+        62
+      ],
+      "kind": "prose",
+      "text": "- Copies source sentences; no compression.",
+      "sourceText": "- Copies source sentences; no compression.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-a0b3e285b1c9c92d",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        63,
+        63
+      ],
+      "kind": "prose",
+      "text": "- No comparison tables, no `vs` contrasts (discrimination 1–2).",
+      "sourceText": "- No comparison tables, no `vs` contrasts (discrimination 1–2).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-700f9730bdcd1c3c",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        64,
+        64
+      ],
+      "kind": "prose",
+      "text": "- Misses rules without a number or negation word.",
+      "sourceText": "- Misses rules without a number or negation word.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-169b6d5af1ee0474",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        66,
+        66
+      ],
+      "kind": "prose",
+      "text": "Takeaway: verbatim-only tier plateaus near 2/5. Reaching ≥4 needs synthesis (tables, contrasts, merged rules): agent tier, held by the same invented-words gate.",
+      "sourceText": "Takeaway: verbatim-only tier plateaus near 2/5. Reaching ≥4 needs synthesis (tables, contrasts, merged rules): agent tier, held by the same invented-words gate.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-1b6dfa4617a2313f",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        68,
+        68
+      ],
+      "kind": "prose",
+      "text": "Round 6: local + agent tier.",
+      "sourceText": "Round 6: local + agent tier.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-ec4545bfdcb38d67",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        70,
+        70
+      ],
+      "kind": "prose",
+      "text": "- Agent: a Claude agent given the `study` task only (empty learner sentence); its pieces go through `agentStudyPieces` (exact `near` quote, one paragraph). 168/170 kept.",
+      "sourceText": "- Agent: a Claude agent given the `study` task only (empty learner sentence); its pieces go through `agentStudyPieces` (exact `near` quote, one paragraph). 168/170 kept.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-dd1b839e274aa8ac",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        71,
+        71
+      ],
+      "kind": "prose",
+      "text": "- Task now asks for what the local tier cannot make: `A vs B` stickies, a key-numbers sticky, contrast / threshold / next-step cards, cue-style, no mechanism or ranking the note lacks.",
+      "sourceText": "- Task now asks for what the local tier cannot make: `A vs B` stickies, a key-numbers sticky, contrast / threshold / next-step cards, cue-style, no mechanism or ranking the note lacks.",
+      "classification": "context",
+      "classificationReason": "Eval method or scope note; describes how the rating was run, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-708d2857bcfa2799",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        72,
+        72
+      ],
+      "kind": "prose",
+      "text": "- Discrimination 1–2 → 4–5. Overall 3–4 per note (4,3,4,4,3,3,3,3); hand-made still preferred 8/8.",
+      "sourceText": "- Discrimination 1–2 → 4–5. Overall 3–4 per note (4,3,4,4,3,3,3,3); hand-made still preferred 8/8.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-c03ab8ac7738294c",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        73,
+        73
+      ],
+      "kind": "prose",
+      "text": "- Judges, against it: local sections repeat what the agent says; `Never do` held a not-routinely advice and a fact with \"never\" (fixed: clause-start only, \"routinely\" excluded); 3 interpretive claims on 02 (agent).",
+      "sourceText": "- Judges, against it: local sections repeat what the agent says; `Never do` held a not-routinely advice and a fact with \"never\" (fixed: clause-start only, \"routinely\" excluded); 3 interpretive claims on 02 (agent).",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "study-up-eval-e41e6be915169a3f",
+      "source": "study-up-eval",
+      "section": "OM-194 · Study it up eval / Blind Claude rating",
+      "lines": [
+        75,
+        75
+      ],
+      "kind": "prose",
+      "text": "Takeaway: synthesis lifts the score but not to 4. Next: drop local sections the agent covers in the same run.",
+      "sourceText": "Takeaway: synthesis lifts the score but not to 4. Next: drop local sections the agent covers in the same run.",
+      "classification": "evidence",
+      "classificationReason": "Measured eval result or change log on the stated scope; tests/study-up-eval.test.mjs asserts the safety gates, this text is not a pass claim.",
       "tests": [],
       "gaps": []
     }
