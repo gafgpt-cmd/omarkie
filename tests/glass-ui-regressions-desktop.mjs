@@ -449,6 +449,8 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       const fields = async () => (await listed(page)).find(mark => mark.id === id)?.fields;
       try {
         const line = page.locator(`[data-arrow-path="${id}"]`);
+        // Keep the middle handle clear of the bottom tray palette.
+        await line.evaluate(el => el.scrollIntoView({ block: "center" }));
         await line.focus();
         await line.press("Enter");
         await expect(page.locator(`[data-arrow-tools="${id}"]`)).toBeVisible();
@@ -621,6 +623,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("GS-09 a new card anchors to the paragraph the reader clicked", async () => {
+      await rich.getByText(filler[9]).evaluate(element => element.scrollIntoView({ block: "center" }));
       // Armed, the card tool's surface takes the click: the card lands where the reader clicks.
       await page.locator('[data-glass-tool="card"]').click();
       await rich.getByText(filler[9]).click({ force: true });
