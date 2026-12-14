@@ -55,6 +55,9 @@ import { squash } from "../../shared/fold-project.mjs";
 import { foldDragType, foldWikiLink, type FoldOut, type FoldPayload, type FoldSent, type FoldTarget } from "./fold/drag";
 import { cardAnchor, newCardId } from "../glass/card-model";
 import { useRightPanel } from "./right-panel";
+import Scratchpad, { type ScratchKind } from "./Scratchpad";
+import { queueLayerRestore, readWorkspaces, saveWorkspace, workspaceSlots, type Workspace } from "./workspaces";
+import { glassScope, readGlassLayers } from "../glass/layers";
 import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
@@ -184,6 +187,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }, [context]);
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
+  // The write revision the shown study state was read at: behind `revision`, the rows still show the state before the last write.
+  const [readAt, setReadAt] = useState(revision);
   useEffect(() => {
     studyRead.current = undefined;
     if (!saved || !ready) return;
@@ -194,7 +199,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     studyRead.current = read.catch(() => undefined);
     void read.then(result => {
       if (current) { studiedNodes.current = context.nodes; setStudy(result); }
-    }).catch(error => { if (current) setError(t(error.message)); });
+    }).catch(error => { if (current) setError(t(error.message)); }).finally(() => { if (current) setReadAt(revision); });
     return () => { current = false; };
   }, [id, saved, ready, content, revision, store]);
 
@@ -845,6 +850,17 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       : { type: "scrap", id, sheet: activeSheet ?? (draftKind === "doubt" ? "doubts" : "notes"), kind: draftKind, anchor, body, stackOf: null, folded: false } as const;
     if (await write(item, { ...item, deleted: true }, !check) && check) tutorAt(anchor, "check", body);
   }
+  // Scratchpad: the passage in view is the first block on screen that the reading model can anchor to.
+  async function scratchSave(kind: ScratchKind, body: string) {
+    if (!saved) { setError(t("请先打开文件夹并保存文档。")); return false; }
+    const scroller = document.querySelector<HTMLElement>(pageScroller), context = editor()?.readingContext();
+    const top = scroller?.getBoundingClientRect().top ?? 0;
+    const blocks = scroller ? [...scroller.querySelectorAll<HTMLElement>(".rich-document > [data-cid]")].filter(element => element.getBoundingClientRect().bottom > top + 8) : [];
+    const anchor = blocks.reduce<ReturnType<typeof anchorFor>>((found, block) => found ?? (block.textContent?.trim() ? anchorFor(block, context) : undefined), undefined);
+    if (!anchor) { setError(t("Scroll to a paragraph first.")); return false; }
+    const item = { type: "scrap", id: crypto.randomUUID(), sheet: kind === "doubt" ? "doubts" : activeSheet ?? "notes", kind, anchor, body, stackOf: null, folded: false } as const;
+    return write(item, { ...item, deleted: true });
+  }
   function drag(event: React.DragEvent, scrap: Scrap) {
     if (busy) { event.preventDefault(); return; }
     event.dataTransfer.setData(scrapDrag, scrap.id);
@@ -1038,6 +1054,69 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (glass !== (next === "annotate")) toggleGlass?.();
     if (saved && sheetsShown !== wantFold) void showSheets(wantFold);
   }
+  // Workspaces: digits 1 to 3 are the presets, 4 to 9 the Custom mixes saved under a name.
+  const [workspaces, setWorkspaces] = useState(readWorkspaces);
+  const [savingWorkspace, setSavingWorkspace] = useState<{ name: string; slot: number } | null>(null);
+  useEffect(() => {
+    const reload = () => setWorkspaces(readWorkspaces());
+    window.addEventListener("omarkie:workspaces-changed", reload);
+    return () => window.removeEventListener("omarkie:workspaces-changed", reload);
+  }, []);
+  function captureWorkspace(name: string): Workspace {
+    const scope = glassScope(vault, note), layers = readGlassLayers();
+    const own = !!scope && layers.note === scope;
+    return {
+      name, fold: { open: fold.open, stop: fold.open ? fold.stop : null }, sheets: Object.fromEntries(sheets.map(sheet => [sheet.id, sheet.visible])), sheetSolo: solo,
+      glass: !!glass, layers: { visible: own ? Object.fromEntries(Object.entries(layers.layers).map(([id, layer]) => [id, layer.visible])) : {}, solo: own ? layers.solo : undefined },
+    };
+  }
+  async function applyWorkspace(next: Workspace) {
+    if (fold.open !== next.fold.open) fold.toggle();
+    if (next.fold.open && next.fold.stop && next.fold.stop !== "estudio") fold.setStop?.(next.fold.stop);
+    if (glass !== next.glass) toggleGlass?.();
+    if (next.glass) queueLayerRestore(next.layers);
+    if (saved) for (const sheet of sheets) {
+      const visible = next.sheets[sheet.id];
+      if (visible !== undefined && visible !== sheet.visible && !await write({ ...sheet, visible }, sheet)) return;
+    }
+    setSolo(next.sheetSolo && sheets.some(sheet => sheet.id === next.sheetSolo) ? next.sheetSolo : undefined);
+  }
+  const startSavingWorkspace = () => setSavingWorkspace({ name: "", slot: workspaceSlots.find(slot => !workspaces[slot]) ?? workspaceSlots[0] });
+  const onWorkspace = useEffectEvent((action: string) => {
+    if (action === "workspace-save") {
+      startSavingWorkspace();
+      return;
+    }
+    const digit = Number(/^workspace-([1-9])$/.exec(action)?.[1]);
+    if (!digit || busy) return;
+    if (digit <= 3) { applyPreset((["clean", "study", "annotate"] as const)[digit - 1]); return; }
+    const chosen = workspaces[digit];
+    if (chosen) void applyWorkspace(chosen);
+    else setError(t("No workspace on {{digit}} yet. Save one first.", { digit }));
+  });
+  useEffect(() => {
+    const listen = (event: Event) => onWorkspace((event as CustomEvent<string>).detail);
+    window.addEventListener("omarkie:workspace", listen);
+    return () => window.removeEventListener("omarkie:workspace", listen);
+  }, []);
+  const workspaceDialog = savingWorkspace && <Dialog title={t("Save workspace")} close={() => setSavingWorkspace(null)}>
+    <form className="workspace-save" data-workspace-form onSubmit={event => {
+      event.preventDefault();
+      const name = savingWorkspace.name.trim().slice(0, 40);
+      if (!name) return;
+      saveWorkspace(savingWorkspace.slot, captureWorkspace(name));
+      setSavingWorkspace(null);
+    }}>
+      <label>{t("Name")}<input autoFocus value={savingWorkspace.name} maxLength={40} data-workspace-name
+        onChange={event => setSavingWorkspace(current => current && { ...current, name: event.target.value })} /></label>
+      <label>{t("Key")}<select value={savingWorkspace.slot} data-workspace-slot
+        onChange={event => setSavingWorkspace(current => current && { ...current, slot: Number(event.target.value) })}>
+        {workspaceSlots.map(slot => <option key={slot} value={slot}>{`${shortcutLabel(`Mod-Alt-${slot}`)}${workspaces[slot] ? ` · ${workspaces[slot]!.name}` : ""}`}</option>)}
+      </select></label>
+      <div className="study-actions"><button type="button" onClick={() => setSavingWorkspace(null)}>{t("取消")}</button>
+        <button type="submit" disabled={!savingWorkspace.name.trim()}>{t("Save")}</button></div>
+    </form>
+  </Dialog>;
   const presetHints: Record<Preset, string> = {
     clean: "Clean reader: Fold, study sheets and Glass off.",
     study: "Study: Fold at Key with your study sheets.",
@@ -1046,8 +1125,12 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const presetNames: Record<Preset, string> = { clean: "Clean reader", study: "Study", annotate: "Annotate" };
   const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
     {(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
-      disabled={busy || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => applyPreset(name)}>{t(presetNames[name])}</button>)}
-    {!preset && <span className="rail-preset-custom" data-preset-custom title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>}
+      disabled={busy || (saved && ready && readAt !== revision) || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => applyPreset(name)}>{t(presetNames[name])}</button>)}
+    {!preset && <span className="rail-preset-custom" data-preset-custom><span title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>
+      <button type="button" className="rail-workspace-save" data-workspace-save title={t("Save this mix as a workspace on a digit key.")}
+        onClick={startSavingWorkspace}>{t("Save workspace…")}</button></span>}
+    {workspaceSlots.filter(slot => workspaces[slot]).map(slot => <button key={slot} type="button" data-workspace={slot} disabled={busy}
+      title={`${workspaces[slot]!.name} · ${shortcutLabel(`Mod-Alt-${slot}`)}`} onClick={() => void applyWorkspace(workspaces[slot]!)}>{workspaces[slot]!.name}</button>)}
   </div>;
   const sheetButtons = sheets.map(sheet => {
     const count = counts.get(sheet.id) ?? 0;
@@ -1205,5 +1288,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           <button type="submit" disabled={busy || !draft.trim()}>{t(draftKind === "ink" ? "Keep on sheet" : "固定笔记")}</button></div>
       </form>}
     </div></section>, document.body)}
+    <Scratchpad save={scratchSave} />
+    {workspaceDialog}
   </>;
 }
