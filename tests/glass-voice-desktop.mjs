@@ -261,6 +261,10 @@ try {
   const streamBytes = async () => existsSync(streams) ? (await Promise.all((await readdir(streams)).map(name => stat(path.join(streams, name)))))
     .reduce((sum, info) => sum + info.size, 0) : 0;
   const timelines = page.locator(".glass-timeline");
+  await app.evaluate(({ dialog }) => {
+    const shown = dialog.showMessageBox;
+    dialog.showMessageBox = (window, options) => options?.message === "Record which screen or window?" ? Promise.resolve({ response: 0, checkboxChecked: false }) : shown(window, options);
+  });
   for (const [kind, label] of [["camera", "Record lecture with camera"], ["screen", "Record lecture with screen"]]) {
     const before = await noteList(), cards = await timelines.count();
     await page.locator("[data-glass-media]").click();

@@ -9,14 +9,14 @@ import { takePlay, timelinePlayEvent } from "../board/note-board";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
 // OM-162: Transcribe on the card. `hint` is set when no speech engine is ready.
-export interface TimelineTranscribe { running: boolean; hint: string; start(): void; cancel(): void }
+export interface TimelineTranscribe { running: boolean; hint: string }
 
 // Timeline glass: the player, its timestamp magnets and the transcript share one clock.
 // The time axis stays left-to-right in RTL notes; only the card and its text mirror.
-export default function GlassTimeline({ mark, note, timestamps, place, selected, remote, transcribe, seekTo, onSelect, onPin, onPinSections, onActivePin, onDuration, onDelete, onSendPin }: {
+export default function GlassTimeline({ mark, note, timestamps, place, selected, remote, transcribe, seekTo, onTranscribe, onCancelTranscribe, onSelect, onPin, onPinSections, onActivePin, onDuration, onDelete, onSendPin }: {
   mark: TimelineMark; note?: string; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean; remote: boolean;
   transcribe: TimelineTranscribe; seekTo?: { t: number; at: number };
-  onSelect(): void; onPin(time: number, label: string): void; onPinSections(): void; onActivePin(pin: string | undefined, playing: boolean): void;
+  onTranscribe(): void; onCancelTranscribe(): void; onSelect(): void; onPin(time: number, label: string): void; onPinSections(): void; onActivePin(pin: string | undefined, playing: boolean): void;
   onDuration(seconds: number): void; onDelete(): void;
   onSendPin?(pin: TimestampMark): void;
 }) {
@@ -143,9 +143,9 @@ export default function GlassTimeline({ mark, note, timestamps, place, selected,
         onClick={onPinSections}>{t("Pin sections ({{n}})", { n: sectionsLeft })}</button>}
       {!cues.length && !transcribe.running && <button type="button" data-glass-transcribe aria-disabled={transcribe.hint ? "true" : undefined}
         title={transcribe.hint || t("Transcribe this audio or video with the speech engine on this computer")}
-        onClick={transcribe.start}>{t("Transcribe")}</button>}
+        onClick={onTranscribe}>{t("Transcribe")}</button>}
       {transcribe.running && <button type="button" data-glass-transcribe-cancel title={t("Stop transcribing; nothing is saved")}
-        onClick={transcribe.cancel}>{t("Transcribing… Cancel")}</button>}
+        onClick={onCancelTranscribe}>{t("Transcribing… Cancel")}</button>}
       {onSendPin && <button type="button" data-glass-send-pin={sendable?.id ?? ""} disabled={!sendable}
         title={sendable ? t("Put the {{time}} pin on this note's board; its card plays from that second here", { time: formatTime(sendable.t) })
           : t("Click a pin first, then send it to this note's board")}

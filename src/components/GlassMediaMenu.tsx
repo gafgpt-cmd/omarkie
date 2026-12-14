@@ -7,7 +7,6 @@ export interface MediaItem {
   label: string;
   title: string;
   icon: ReactNode;
-  pick(): void;
   pressed?: boolean;
   disabled?: boolean;
   divider?: boolean;
@@ -15,7 +14,7 @@ export interface MediaItem {
 
 // OM-161: one Media button with a text label; every audio and video action sits in its menu.
 // Items keep the old `data-glass-tool` ids, so tools, shortcuts and tests address them as before.
-export function GlassMediaButton({ items, hint }: { items: MediaItem[]; hint?: string }) {
+export function GlassMediaButton({ items, hint, onPick }: { items: MediaItem[]; hint?: string; onPick(id: string): void }) {
   const [open, setOpen] = useState<false | "pointer" | "keyboard">(false);
   const [place, setPlace] = useState<{ left: number; bottom: number }>();
   const button = useRef<HTMLButtonElement>(null), menu = useRef<HTMLDivElement>(null);
@@ -64,7 +63,7 @@ export function GlassMediaButton({ items, hint }: { items: MediaItem[]; hint?: s
       {items.map(item => [
         item.divider && <div role="separator" key={`${item.id}-rule`} />,
         <button type="button" role="menuitem" tabIndex={-1} key={item.id} data-glass-tool={item.id} title={item.title}
-          aria-disabled={item.disabled || undefined} data-active={item.pressed || undefined} onClick={() => { close(true); item.pick(); }}>
+          aria-disabled={item.disabled || undefined} data-active={item.pressed || undefined} onClick={() => { close(true); onPick(item.id); }}>
           {item.icon}<span>{item.label}</span>
         </button>,
       ])}

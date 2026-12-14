@@ -82,10 +82,24 @@ function sectionsOf(value: unknown) {
   }).slice(0, 400);
 }
 
-export function timelineFromMagnet(magnet: GlassMagnet): TimelineMark | undefined {
+const noteAsset = /^omarkie-asset:\/\/local\/[^/]*\/(.+)$/u;
+
+export function portableSrc(src: string): string {
+  const match = noteAsset.exec(src);
+  if (!match) return src;
+  try { return decodeURIComponent(match[1]); } catch { return src; }
+}
+
+export function playableSrc(src: string, documentId?: string): string {
+  const file = portableSrc(src);
+  if (!documentId || /^[a-z][a-z0-9+.-]+:/iu.test(file)) return src;
+  return `omarkie-asset://local/${encodeURIComponent(documentId)}/${encodeURIComponent(file)}`;
+}
+
+export function timelineFromMagnet(magnet: GlassMagnet, documentId?: string): TimelineMark | undefined {
   const fields = magnet.fields ?? {};
   if ((fields.kind ?? magnet.kind) !== "timeline") return;
-  const src = typeof fields.src === "string" ? fields.src.trim().slice(0, 64_000) : "";
+  const src = playableSrc(typeof fields.src === "string" ? fields.src.trim().slice(0, 64_000) : "", documentId);
   if (!src) return;
   const media = youtubeId(src) ? "youtube" : fields.media === "video" || /\.(?:mp4|webm|mov)$/iu.test(src) ? "video" : "audio";
   return {

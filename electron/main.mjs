@@ -1569,11 +1569,17 @@ app
       session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
         permission === "media" && mediaPermission(contents, details),
       );
-      // OM-164: Record lecture with screen. On Wayland the portal shows the system picker and returns the one source chosen.
+      // OM-164: Record lecture with screen. On Wayland the portal shows the system picker and returns the one source chosen;
+      // elsewhere a person picks among the sources here.
       session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
         if (!appContents(request.frame && webContents.fromFrame(request.frame)) || request.frame !== request.frame.top) { callback(null); return; }
-        desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } })
-          .then(sources => callback(sources[0] ? { video: sources[0] } : null), () => callback(null));
+        desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } }).then(async sources => {
+          if (sources.length < 2) { callback(sources[0] ? { video: sources[0] } : null); return; }
+          const shown = sources.slice(0, 12);
+          const { response } = await dialog.showMessageBox(window, { type: "question", message: t("Record which screen or window?"),
+            buttons: [...shown.map(source => source.name || source.id), t("Cancel")], cancelId: shown.length, defaultId: 0 });
+          callback(shown[response] ? { video: shown[response] } : null);
+        }).catch(() => callback(null));
       }, { useSystemPicker: true });
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       const contents = created.webContents;
