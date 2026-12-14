@@ -35392,7 +35392,7 @@
         "expect(dialog).toHaveCount(0)",
         "expect(staticPill).toContainText(\"Kerma section\")",
         "expect(page.locator('.glass-card[data-card-kind=\"static\"] [data-card-content]')).toContainText(\"Energy released per unit mass\")",
-        "expect(page.locator('.glass-card[data-card-kind=\"static\"] [data-card-source]')).toContainText(\"reference#Kerma\")",
+        "expect(page.locator('.glass-card[data-card-kind=\"static\"] [data-card-source]')).toContainText(\"reference › Kerma\")",
         "expect(page.locator('.glass-card[data-card-kind=\"static\"] [data-card-broken]')).toHaveCount(0)",
         "expect(page.locator('.glass-card[data-card-kind=\"static\"]')).toHaveAttribute(\"data-folded\", \"true\")",
         "expect(page.locator('.glass-card[data-card-kind=\"static\"] [data-card-panel]')).toHaveCount(0)",
