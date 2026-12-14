@@ -70,8 +70,10 @@ export function localStudyUp(markdown, options = {}) {
   const sections = new Map();
   for (const block of prose) {
     const key = block.headings.join("\u0000");
-    // A sentence that ends on a colon only introduces a formula or list; the takeaway is the next one that says something.
-    if (block.headings.length && !sections.has(key) && !/:$/.test(firstSentence(plain(block.text)).head)) sections.set(key, block);
+    // A sentence that ends on a colon only introduces a formula or list, and one under 4 words ("Consciente y orientada.") is a finding;
+    // the takeaway is the next one that says something.
+    const head = firstSentence(plain(block.text)).head;
+    if (block.headings.length && !sections.has(key) && !/:$/.test(head) && head.split(/\s+/).length >= 4) sections.set(key, block);
   }
   for (const block of [...sections.values()].slice(0, limits.takeaways)) {
     const sentence = firstSentence(plain(block.text)).head;

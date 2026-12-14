@@ -6,7 +6,7 @@ const stripMd = text => clean(String(text ?? "").replace(/==([^=]+)==/g, "$1").r
 const tokensOf = text => clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 const wordsOf = text => new Set(tokensOf(text));
 const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
-export const DOSE_RE = /\b\d+(?:[.,]\d+)?(?:\s*(?:-|–|to|a|y)\s*\d+(?:[.,]\d+)?)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])|%(?!\w))/iu;
+export const DOSE_RE = /\b\d+(?:[.,]\d+)?(?:\/\d+(?:[.,]\d+)?)?(?:\s*(?:-|–|to|a|y)\s*\d+(?:[.,]\d+)?)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])|%(?!\w))/iu;
 
 function splitTableCells(line) {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
@@ -91,8 +91,9 @@ const interleave = lists => {
 
 // Sentence ends: a stop, then a space and a capital, digit or opening mark. Decimals ("2.000") have no space.
 export const sentencesOf = text => String(text).split(/(?<=[.!?])\s+(?=[\p{Lu}\p{N}¿¡(*=])/u).filter(Boolean);
-// Never-do and negation words: blanking one asks for the polarity, the classic trap.
-const TRAP_RE = /(?<![\p{L}\p{N}])(?:never|nunca|avoid|evitar|contraindicad[oa]s?|contraindicated|do not|don't|not|no)(?![\p{L}\p{N}])/iu;
+// Never-do and negation words: blanking one asks for the polarity, the classic trap. Spanish "no" only before an infinitive
+// ("no suspender"), so a findings list ("no dolor, no fiebre") is no trap.
+const TRAP_RE = /(?<![\p{L}\p{N}])(?:never|nunca|avoid|evitar|contraindicad[oa]s?|contraindicated|do not|don't|not|no(?=\s+\p{L}+(?:ar|er|ir)(?:la|lo|las|los|se)?(?![\p{L}\p{N}])))(?![\p{L}\p{N}])/iu;
 
 // A value's shape: the unit after its first number ("pg/mL", "mg"), or "text" when it holds no number.
 const shapeOf = value => /\d/.test(value) ? (/\d(?:[.,]\d+)?\s*([\p{L}µ%][\p{L}µ%/]*)/u.exec(value)?.[1]?.toLowerCase() ?? "number") : "text";

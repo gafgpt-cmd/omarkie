@@ -246,3 +246,19 @@ test("never-do sticky: the note's prohibitions word for word; a symptom list, a 
   assert.equal(traps[0].fields.text, "Nunca hacer\n- Nunca esperar a la fiebre para tratar.\n- No suspenderla antes del contraste.\n- El succinilcolina está contraindicado.\n- La fiebre es tardía: nunca esperes a la fiebre.");
   assert.equal(traps[0].fields.anchor.landmarks[0].line, 5);
 });
+
+test("self-test: a blood pressure blanks whole, a findings list is no trap, a three-word finding is no takeaway", () => {
+  const text = [
+    "# Exploración",
+    "",
+    "Consciente y orientada.",
+    "",
+    "No dolor torácico, no palpitaciones, no fiebre.",
+    "",
+    "Tensión arterial 152/88 mmHg con frecuencia cardiaca irregular.",
+  ].join("\n");
+  const pieces = localStudyUp(text, { note: "e.md" });
+  const cards = pieces.filter(piece => piece.type.startsWith("question")).map(piece => [piece.fields.question, piece.fields.answer]);
+  assert.deepEqual(cards, [["Tensión arterial […] con frecuencia cardiaca irregular.", "152/88 mmHg"]]);
+  assert.deepEqual(pieces.filter(piece => piece.type === "takeaway").map(piece => piece.fields.question), ["No dolor torácico, no palpitaciones, no fiebre."]);
+});
