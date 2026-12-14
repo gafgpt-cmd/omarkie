@@ -24,6 +24,9 @@ const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-quit-g
 // Own application copy per run: shards share build/ and one shard's prepare would delete another's app.
 const application = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, path.join(root, "application"));
 
+// Every app started: one still running when a step fails is stopped before the cleanup, or deleting its
+// folder under it fails and that error replaces the step's own.
+const alive = new Set();
 async function start(name) {
   const home = path.join(root, name), vault = path.join(home, "vault"), file = path.join(vault, "ward.md"), log = path.join(home, "debug.log");
   await mkdir(vault, { recursive: true });
@@ -34,6 +37,7 @@ async function start(name) {
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   const app = await launch.launch({ args: [application, ...headlessArguments], env });
   const child = app.process(), exited = new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));
+  alive.add({ child, exited });
   const page = await app.firstWindow();
   assert.equal((await appReady(app, page)).glass, "ready", `${name}: Glass must be up before the quit`);
   return { app, child, exited, page, vault, log };
@@ -92,5 +96,6 @@ try {
   }
   console.log("quit glass desktop: ok (pending save, open board and terminate signal all exit clean after the Glass close)");
 } finally {
+  await Promise.all([...alive].map(({ child, exited }) => { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); return exited; }));
   await rm(root, { recursive: true, force: true });
 }
