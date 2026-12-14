@@ -30,6 +30,8 @@ export interface GlassCard {
   x: number;
   y: number;
   w: number;
+  // Free cards sit where the reader put them (x/y from the anchor block); the rest ride the margin column.
+  free?: boolean;
   folded: boolean;
   marked: boolean;
 }
@@ -91,6 +93,7 @@ export function cardFromMagnet(magnet: GlassMagnet): GlassCard | undefined {
     x: number(fields.x, 0, -cardDefaults.offsetLimit, cardDefaults.offsetLimit),
     y: number(fields.y, 0, -cardDefaults.offsetLimit, cardDefaults.offsetLimit),
     w: number(fields.w, cardDefaults.w, cardDefaults.minW, cardDefaults.maxW),
+    ...(fields.free === true ? { free: true } : {}),
     folded: fields.folded !== false,
     marked: fields.marked === true,
   };
@@ -108,6 +111,7 @@ export function cardFieldsOf(card: GlassCard): Record<string, unknown> {
     ...(card.card === "prompt" ? { question: card.question, answer: card.answer } : {}),
     proposed: card.proposed,
     anchor: card.anchor, x: card.x, y: card.y, w: card.w, folded: card.folded,
+    ...(card.free ? { free: true } : {}),
   };
 }
 
