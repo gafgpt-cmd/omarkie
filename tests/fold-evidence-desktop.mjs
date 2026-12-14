@@ -229,6 +229,14 @@ try {
   await expect(lens(page)).toContainText("Assess perfusion and congestion");
   await page.keyboard.up("Alt");
   await expect(lens(page)).toHaveCount(0);
+  // Alt pressed with no line under it (a rebuild in flight looks the same) is still held: the lens follows once a line is there.
+  await page.locator(".fold-scroller .fold-document").evaluate(element => element.focus({ preventScroll: true }));
+  await page.keyboard.down("Alt");
+  await expect(lens(page)).toHaveCount(0);
+  await pointAt(page, definitionUnit);
+  await expect(lens(page)).toContainText(definition);
+  await page.keyboard.up("Alt");
+  await expect(lens(page)).toHaveCount(0);
   // Pen: press and hold.
   const pen = await definitionUnit.boundingBox();
   const penAt = { x: pen.x + 60, y: pen.y + 10 };

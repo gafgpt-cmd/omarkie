@@ -164,6 +164,7 @@ interface GlassReply extends GlassHistoryState {
   undoState?: GlassHistoryState;
   changed?: boolean;
   markdownChanged?: boolean;
+  highlights?: { restore: string[]; drop: string[] };
   magnets?: GlassMagnet[];
   trash?: GlassMagnet[];
   magnet?: GlassMagnet | null;
@@ -1186,6 +1187,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setNotice(value.message ?? ""); setMergeDone(false); setChip(null); setSwapTarget(undefined);
     setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined);
     if (value.markdownChanged) await reloadNote?.();
+    if (value.highlights) window.dispatchEvent(new CustomEvent("omarkie:flatten-history", { detail: { note: path, ...value.highlights } }));
     await load();
     if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
   }, [send, load, reloadNote, scope, setNotice, setChip, setSwapTarget, setSelected, setSelectedArrow]);

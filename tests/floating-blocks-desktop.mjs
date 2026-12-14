@@ -164,6 +164,23 @@ try {
   await undoButton(page);
   await expect(page.locator(".floating-block")).toHaveCount(places.length);
 
+  // A fused sheet moves as one: dragging its second block moves the sheet, it stores no tile of its own.
+  const SHEET = lineOf("## Pitfalls"), SECOND = lineOf("Do not give fluids");
+  await page.evaluate(async fields => {
+    const reply = await window.desktop.glass({ note: "ward.md", action: "add", magnet: "t-fused", fields });
+    if (!reply?.ok) throw new Error(reply?.error ?? "seed failed");
+  }, { kind: "tile", anchor: anchor(SHEET), dx: 0, dy: 0, dw: 0, dh: 0, rotate: 0, fuse: true });
+  await page.reload();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await learning(page, t);
+  await expect.poll(async () => (await tileAt(page, SHEET))?.fuse).toBe(true);
+  await blockOf(page, SECOND).evaluate(node => node.scrollIntoView({ block: "center" }));
+  await settle(page);
+  await drag(page, await grip(page, SECOND), { x: 70, y: 110 });
+  await expect.poll(async () => { const tile = await tileAt(page, SHEET); return tile && [tile.dx, tile.dy, tile.fuse]; }).toEqual([70, 110, true]);
+  assert.equal(await tileAt(page, SECOND), undefined, "the second block of a fused sheet stores no tile");
+  await expect(piece(page, SECOND)).toHaveCount(0);
+
   // ? explains the active tool, with the modifier map.
   await page.locator(".glass-layer").click({ position: { x: 4, y: 4 } }).catch(() => {});
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());

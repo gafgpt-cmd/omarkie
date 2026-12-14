@@ -90,9 +90,13 @@ export function highlightHunk(text, element, quote) {
   if (!words) return { reason: "The highlight has no words." };
   if (/[\r\n]|==/.test(words)) return { reason: "The highlight spans lines or holds ==; it stays on Glass." };
   const source = text.slice(element.from, element.to);
-  const at = source.indexOf(words);
-  if (at < 0) return { reason: "The highlight crosses Markdown formatting; it stays on Glass." };
-  const from = element.from + at;
+  // Code spans, link targets and autolinks are blanked so the words only match visible prose.
+  const prose = source.replace(/(`+)[^`]*?\1|\]\([^)]*\)|<[^>\s]+>/g, match => " ".repeat(match.length));
+  const escaped = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const hits = [...prose.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "gu"))];
+  if (!hits.length) return { reason: "The highlight crosses Markdown formatting; it stays on Glass." };
+  if (hits.length > 1) return { reason: "These words appear more than once here; the highlight stays on Glass." };
+  const from = element.from + hits[0].index;
   return { type: "replace", from, to: from + words.length, before: words, text: `==${words}==` };
 }
 
