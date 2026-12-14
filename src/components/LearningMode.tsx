@@ -968,7 +968,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const foldStatus = <span className="rail-fold-status" data-fold-stop={shownStop ?? "none"} data-fold-route={row.route} data-fold-age={row.age} data-fold-state={row.state}>
     {!levelStop && shownStop && <span className="rail-fold-stop">{stopLabel(shownStop)}</span>}
     <span className="rail-fold-route" title={t("Where the model fold is written.")}>{routeText}</span>
-    <span className="rail-fold-age" title={row.age === "stale" ? t("Source changed") : t("Up to date")} aria-label={row.age === "stale" ? t("Source changed") : t("Up to date")} />
+    <span className="rail-fold-age" role="img" title={row.age === "stale" ? t("Source changed") : t("Up to date")} aria-label={row.age === "stale" ? t("Source changed") : t("Up to date")} />
     <span className="rail-fold-state">{stateText}</span>
   </span>;
   const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
