@@ -381,6 +381,13 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
                   return true;
                 },
               },
+              {
+                key: "Mod-y",
+                run: () => {
+                  history(true);
+                  return true;
+                },
+              },
               ...codeMirror!.searchKeymap,
               ...codeMirror!.defaultKeymap,
               codeMirror!.indentWithTab,

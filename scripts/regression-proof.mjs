@@ -32,8 +32,12 @@ export function options(args, flakes = false) {
     help: { type: "boolean" }, version: { type: "boolean", short: "v" }, list: { type: "boolean" },
     "self-test": { type: "boolean" }, "check-refs": { type: "boolean" }, "fetch-refs": { type: "boolean" }, remote: { type: "boolean" },
     scratch: { type: "string" }, manifest: { type: "string" }, shard: { type: "string" }, case: { type: "string", multiple: true },
+    changed: { type: "string" },
   } });
   if (values.help || values.version) return values;
+  if (!flakes && values.changed !== undefined) throw new Error("--changed belongs to test-flakes.mjs");
+  if (values.changed !== undefined && !values.changed) throw new Error("--changed needs a git ref");
+  if (values.changed !== undefined && values.shard !== undefined) throw new Error("--changed and --shard do not combine");
   for (const name of ["self-test", "check-refs", "fetch-refs", "remote"]) if (flakes && values[name]) throw new Error(`--${name} belongs to regression-proof.mjs`);
   if (values.remote && !values["check-refs"]) throw new Error("--remote belongs to --check-refs");
   if (values.remote && values["fetch-refs"]) throw new Error("--remote checks a throwaway mirror and --fetch-refs updates the checkout; choose one");
@@ -548,6 +552,10 @@ async function selfTest(scratch) {
   assert.throws(() => options(["--case"]));
   assert.throws(() => options(["unexpected-positional"]));
   assert.throws(() => options(["--list", "--scratch", "/tmp"]));
+  assert.equal(options(["--list", "--changed", "HEAD^1"], true).changed, "HEAD^1");
+  assert.throws(() => options(["--list", "--changed", "HEAD^1"]));
+  assert.throws(() => options(["--list", "--changed", ""], true));
+  assert.throws(() => options(["--list", "--changed", "HEAD^1", "--shard", "1/8"], true));
   assert.equal(safeFile("shared/.env"), false);
   assert.equal(safeFile("electron/vault.mjs"), true);
   assert.equal(safeFile("public/.secrets.json"), false);
