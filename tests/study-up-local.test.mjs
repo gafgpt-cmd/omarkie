@@ -152,3 +152,38 @@ test("a prepared board: the note's key card, a card per section, an arrow to eac
   for (const edit of boardPlanEdits(again, plan)) again = canvasEdit(again, edit).canvas;
   assert.deepEqual(again, canvas);
 });
+
+test("a bold lead-in label and a class numeral are neither key terms nor gaps", () => {
+  const text = "# HF\n\n## Uses\n\n**Chronic HFrEF:** bisoprolol reduces mortality once euvolaemic.\n\n**Rate control**: slows AV nodal conduction in NYHA class III.\n";
+  const pieces = localStudyUp(text, { note: "hf.md" });
+  const shown = pieces.filter(piece => piece.type === "gap" || piece.type === "highlight").map(piece => piece.fields.gap ?? piece.fields.quote);
+  for (const term of ["Chronic HFrEF:", "Chronic HFrEF", "Rate control", "III"]) assert.ok(!shown.includes(term), `${term} in ${shown.join(",")}`);
+  assert.ok(shown.includes("AV"), "a real undefined acronym is still a gap");
+});
+
+test("whole doses, no formula or colon lead-in as a takeaway, choices listed once", () => {
+  const text = `# Acid-base
+
+## Gap
+
+Calculate the anion gap in every acidosis:
+
+$$
+\\text{AG} = \\text{Na}^+ - \\text{Cl}^-
+$$
+
+The normal anion gap is 8 to 12 mEq/L and creatinine 1,4 mg/dL stays put.
+
+| Drug | Dose | Route |
+|---|---|---|
+| A1 | 10 mg | IV |
+| B2 | 20 mg | PO |
+| C3 | 30 mg | IM |
+`;
+  const pieces = localStudyUp(text, { note: "ab.md" });
+  assert.equal(pieces.find(piece => piece.type === "takeaway").fields.question, "The normal anion gap is 8 to 12 mEq/L and creatinine 1,4 mg/dL stays put.");
+  const quotes = pieces.filter(piece => piece.type === "highlight").map(piece => piece.fields.quote);
+  assert.ok(quotes.includes("1,4 mg/dL") && !quotes.includes("1,4 mg"), quotes.join(","));
+  assert.ok(!pieces.some(piece => /\\text|\$\$/.test(JSON.stringify(piece.fields.question ?? piece.fields.quote ?? ""))), "no display math");
+  for (const card of pieces.filter(piece => piece.type === "question-mcq")) assert.equal(card.fields.question.split("\n").length, 4, card.fields.question);
+});

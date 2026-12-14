@@ -5,7 +5,7 @@ import { firstSentence } from "./fold-text.mjs";
 import { generateQuestions, parseBlocks } from "./question-gen.mjs";
 
 const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5 };
-const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?![\p{L}\p{N}])/giu;
+const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?:\/[\p{L}µ]+(?:\d(?:\.\d+)?)?)*(?![\p{L}\p{N}])/giu;
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
 const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
@@ -21,26 +21,31 @@ function defined(term, texts) {
   return texts.some(text => rules.some(rule => rule.test(text)));
 }
 
+// Bold words, except a "**Label:**" lead-in: the text after the colon defines it, so it is neither a key term nor a gap.
+const boldTerms = (text, max) => [...text.matchAll(new RegExp(`\\*\\*([^*]{2,${max}})\\*\\*`, "g"))]
+  .filter(match => !/:\s*$/.test(match[1]) && text[match.index + match[0].length] !== ":").map(match => plain(match[1]));
+
 export function localStudyUp(markdown, options = {}) {
   const limits = { ...defaults, ...options.limits };
   const labels = { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", placeholder: "[…]", ...options.labels };
   const note = typeof options.note === "string" ? options.note.replace(/\.(?:md|markdown|mdown)$/i, "") : "";
   const { blocks } = parseBlocks(markdown);
-  const prose = blocks.filter(block => !/^\s*\|/.test(block.raw) && plain(block.text).length >= 12);
+  // Tables and display math are not sentences.
+  const prose = blocks.filter(block => !/^\s*\||^\s*\$\$|\\[a-zA-Z]+\s*[{[]/.test(block.raw) && plain(block.text).length >= 12);
   const pieces = [];
 
   // Questions: the offline generator, as review prompts pinned to the line they ask about.
   for (const question of generateQuestions(markdown, { limit: limits.questions, placeholder: labels.placeholder })) {
     const block = blocks.find(item => item.line === question.anchor.line) ?? { raw: question.anchor.block, headings: question.anchor.headings, line: question.anchor.line };
-    const front = question.choices?.length ? `${question.front}\n${question.choices.map((choice, at) => `${String.fromCharCode(65 + at)}. ${choice}`).join("\n")}` : question.front;
-    pieces.push({ type: `question-${question.kind}`, fields: { kind: "card", card: "prompt", title: "", question: front, answer: question.back, anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });
+    // The generator's front already lists any choices.
+    pieces.push({ type: `question-${question.kind}`, fields: { kind: "card", card: "prompt", title: "", question: question.front, answer: question.back, anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });
   }
 
   // Highlights: bold terms and doses, each once, on the words themselves.
   const seen = new Set();
   outer: for (const block of prose) {
     const text = plain(block.text);
-    const found = [...block.text.matchAll(/\*\*([^*]{2,80})\*\*/g)].map(match => plain(match[1])).concat([...text.matchAll(doseRe)].map(match => match[0].trim()));
+    const found = boldTerms(block.text, 80).concat([...text.matchAll(doseRe)].map(match => match[0].trim()));
     for (const quote of found) {
       if (pieces.filter(piece => piece.type === "highlight").length >= limits.highlights) break outer;
       const key = quote.toLowerCase();
@@ -54,7 +59,8 @@ export function localStudyUp(markdown, options = {}) {
   const sections = new Map();
   for (const block of prose) {
     const key = block.headings.join("\u0000");
-    if (block.headings.length && !sections.has(key)) sections.set(key, block);
+    // A sentence that ends on a colon only introduces a formula or list; the takeaway is the next one that says something.
+    if (block.headings.length && !sections.has(key) && !/:$/.test(firstSentence(plain(block.text)).head)) sections.set(key, block);
   }
   for (const block of [...sections.values()].slice(0, limits.takeaways)) {
     const sentence = firstSentence(plain(block.text)).head;
@@ -79,7 +85,7 @@ export function localStudyUp(markdown, options = {}) {
   const texts = blocks.map(block => plain(block.raw)), asked = new Set(), stack = new Map();
   if (pieces.some(piece => piece.type === "outline")) stack.set(prose[0].line, 2);
   for (const block of prose) {
-    const terms = [...block.text.matchAll(/\*\*([^*]{2,40})\*\*/g)].map(match => plain(match[1])).concat([...plain(block.text).matchAll(acronymRe)].map(match => match[0]));
+    const terms = boldTerms(block.text, 40).concat([...plain(block.text).matchAll(acronymRe)].map(match => match[0]).filter(term => !/^[IVXL]+$/.test(term)));
     for (const term of terms) {
       if (asked.size >= limits.gaps) break;
       const key = term.toLowerCase();
