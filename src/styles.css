@@ -1494,7 +1494,8 @@ body:has(.glass-banner) .toast {
 .md-frontmatter-block.is-active > .md-properties { display: none; }
 /* Level dial: Simple shows the page and a few big tools; the notes and files are the same at every level. */
 .level-switch { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--muted); -webkit-app-region: no-drag; }
-.level-switch select { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.level-switch button { font: inherit; font-size: 12px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--paper); color: var(--ink); cursor: pointer; }
+.level-switch button[aria-checked="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .toolbar-simple { justify-content: space-between; }
 .level-simple .sidebar, .level-simple .study-chips, :root[data-level="simple"] .glass-tray, .level-simple .study-toolbar { display: none !important; }
 /* The big tools stand on the left edge, clear of the page and of the Glass palettes at the bottom. */

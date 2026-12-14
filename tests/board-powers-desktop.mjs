@@ -82,8 +82,8 @@ await run(async ({ app, page, vault, boardPath, photo, home }) => {
   // Corcho skin: cork, paper, pins, yarn; off = today's look; the file never changes.
   const before = await readFile(boardPath, "utf8");
   const plain = await node("n1").locator(".canvas-card").evaluate(card => getComputedStyle(card).transform);
-  await powers.getByRole("button", { name: "Corcho", exact: true }).click();
-  await expect(powers.getByRole("button", { name: "Corcho", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await powers.getByRole("button", { name: "Cork", exact: true }).click();
+  await expect(powers.getByRole("button", { name: "Cork", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.locator(".canvas-corcho")).toHaveCount(1);
   await expect(dialog.locator(".canvas-corcho path.canvas-yarn")).toHaveCount(3);
   const cork = await dialog.locator(".canvas-corcho").evaluate(element => {
@@ -99,7 +99,7 @@ await run(async ({ app, page, vault, boardPath, photo, home }) => {
   assert.ok(cork.pin, "each card wears a pin");
   assert.equal(cork.yarn, "rgb(192, 57, 43)", "strings are red yarn");
   if (qa) await page.screenshot({ path: path.join(qa, "corcho.png") });
-  await powers.getByRole("button", { name: "Corcho", exact: true }).click();
+  await powers.getByRole("button", { name: "Cork", exact: true }).click();
   await expect(dialog.locator(".canvas-corcho")).toHaveCount(0);
   assert.equal(await node("n1").locator(".canvas-card").evaluate(card => getComputedStyle(card).transform), plain, "off = today's look");
   assert.equal(await readFile(boardPath, "utf8"), before, "the skin never touches the file");
@@ -353,7 +353,7 @@ console.log("PASS: board powers: corcho, ink, arrow, sketch, photo + caption, JS
 await run(async ({ page, rich, notePath }) => {
   const toolbar = page.locator("header.toolbar");
   const level = page.getByTestId("level-switch");
-  await expect(level).toHaveValue("research");
+  await expect(level.getByRole("radio", { name: "Research", exact: true })).toHaveAttribute("aria-checked", "true");
   const controls = async () => page.locator("header.toolbar button:visible, header.toolbar select:visible").evaluateAll(items => items.map(item => item.getAttribute("aria-label") || item.textContent.trim()).sort());
   const research = await controls();
   assert.ok(research.includes("File"), "Research shows the menu bar");
@@ -364,7 +364,7 @@ await run(async ({ page, rich, notePath }) => {
   assert.match(await rich.locator(".mermaid-block svg").getAttribute("aria-roledescription"), /mindmap/);
 
   const text = await rich.innerText(), disk = await readFile(notePath, "utf8");
-  await level.selectOption("simple");
+  await level.getByRole("radio", { name: "Simple", exact: true }).click();
   await expect(page.locator(".app-shell.level-simple")).toHaveCount(1);
   await expect(page.locator(".menu-bar")).toHaveCount(0);
   const words = (await toolbar.innerText()).toLowerCase();
@@ -387,7 +387,7 @@ await run(async ({ page, rich, notePath }) => {
   await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
 
   // Back to Research: every control of today is back; the note is untouched.
-  await level.selectOption("research");
+  await level.getByRole("radio", { name: "Research", exact: true }).click();
   await expect(page.locator(".app-shell.level-research")).toHaveCount(1);
   await expect(page.locator(".menu-bar")).toHaveCount(1);
   await expect(kid).toHaveCount(0);

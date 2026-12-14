@@ -50,12 +50,10 @@ interface Props {
 }
 const levelNames: Record<UiLevel, string> = { simple: "Simple", student: "Student", research: "Research" };
 function LevelSwitch({ level, setLevel }: { level: UiLevel; setLevel(level: UiLevel): void }) {
-  return <label className="level-switch" title={t("How many controls show. Your notes stay the same.")}>
-    <span className="toolbar-label">{t("Level")}</span>
-    <select data-testid="level-switch" aria-label={t("Level")} value={level} onChange={event => setLevel(event.target.value as UiLevel)}>
-      {uiLevels.map(value => <option key={value} value={value}>{t(levelNames[value])}</option>)}
-    </select>
-  </label>;
+  return <div className="level-switch" role="radiogroup" data-testid="level-switch" aria-label={t("Level")} title={t("How many controls show. Your notes stay the same.")}>
+    {uiLevels.map(value => <button type="button" role="radio" key={value} data-level={value} aria-checked={value === level}
+      onClick={() => setLevel(value)}>{t(levelNames[value])}</button>)}
+  </div>;
 }
 // Simple: three tools and undo, each a big labelled button that does one thing.
 function KidTools({ kid }: { kid: NonNullable<Props["kid"]> }) {

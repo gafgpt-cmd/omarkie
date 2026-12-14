@@ -1227,7 +1227,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
                 {matches && <small aria-live="polite">{t("{{count}} found", { count: matches.size })}</small>}
               </label>
               <button type="button" aria-pressed={follow} onClick={() => flip(followKey, !follow, setFollow, "on")} title={t("Arrow keys walk along the strings (Alt+arrow always does)")}><Footprints size={15} />{t("Follow")}</button>
-              <button type="button" aria-pressed={corcho} onClick={() => flip(skinKey, !corcho, setCorcho, "corcho")} title={t("Cork board look: paper, pins and yarn. The file does not change.")}><Pin size={15} />{t("Corcho")}</button>
+              <button type="button" aria-pressed={corcho} onClick={() => flip(skinKey, !corcho, setCorcho, "corcho")} title={t("Cork board look: paper, pins and yarn. The file does not change.")}><Pin size={15} />{t("Cork")}</button>
               {!readOnly && <>
                 <button type="button" onClick={() => tidy("tree")} disabled={!nodes.length} title={t("Lay out connected cards as a tree (Undo restores)")}><GitFork size={15} />{t("Tidy")}</button>
                 <button type="button" onClick={() => tidy("radial")} disabled={!nodes.length} title={t("Lay out connected cards as a mind map (Undo restores)")}><Network size={15} />{t("Mind map")}</button>

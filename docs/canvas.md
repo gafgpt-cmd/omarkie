@@ -39,7 +39,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Pin (P) | card stays put on tidy | `x-omarkie-pin: true` |
 | Search (Ctrl+F) | non-matches dim; Escape clears | nothing |
 | Follow | arrows walk connected cards (Alt+arrow always) | local storage |
-| Corcho | cork, paper, pins, yarn; file unchanged | local storage |
+| Cork (Corcho) | cork, paper, pins, yarn; file unchanged | local storage |
 | Tidy / Mind map | tree / radial layout; one undo restores | geometry |
 | Play | story along the strings, Space / arrows, Escape stops | nothing |
 | PNG / Print | board as on screen: PNG, or PDF page | file you pick |
