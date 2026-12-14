@@ -12,11 +12,12 @@ export type SideTileKind = "note" | "board" | "tutor" | "timeline";
 export const sideTileOrder: readonly SideTileKind[] = ["note", "board", "tutor", "timeline"];
 interface OpenNote { id: string; name: string; content: string }
 
+// Only the active tab carries text, so the toolbar title still reads as the active note; the others draw their name in CSS.
 export function NoteTabs({ documents, activeId, select }: { documents: readonly OpenNote[]; activeId: string | null; select(id: string): void }) {
   if (documents.length < 2) return null;
   return <div className="note-tabs" role="tablist" aria-label={t("Open notes")}>
     {documents.map(doc => <button key={doc.id} type="button" role="tab" data-note-tab={doc.id} aria-selected={doc.id === activeId}
-      title={doc.name} onClick={() => select(doc.id)}>{doc.name}</button>)}
+      title={doc.name} aria-label={doc.name} data-label={doc.id === activeId ? undefined : doc.name} onClick={() => select(doc.id)}>{doc.id === activeId ? doc.name : null}</button>)}
   </div>;
 }
 
