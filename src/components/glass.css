@@ -1795,6 +1795,49 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-timeline-actions button { padding: 3px 9px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .glass-timeline-actions button:hover { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
 .glass-timeline-hint { color: var(--muted, #777); font-size: 11px; }
+.glass-timeline-actions { flex-wrap: wrap; }
+.glass-timeline-actions [aria-disabled="true"] { color: var(--muted, #777); cursor: help; }
+/* OM-163: a passage pin is a quiet band over its paragraph; playback lights the one it has reached. */
+.glass-passage-pin { position: absolute; z-index: 2; pointer-events: none; border-inline-start: 2px solid color-mix(in srgb, var(--accent, #326eaa) 45%, transparent); }
+.glass-passage-pin[data-following] { border-inline-start-color: var(--accent, #326eaa); background: color-mix(in srgb, var(--accent, #326eaa) 10%, transparent); }
+.glass-passage-pin button {
+  position: absolute;
+  inset-inline-end: calc(100% + 6px);
+  top: 0;
+  pointer-events: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  color: var(--muted, #777);
+  font: 11px/1.4 var(--interface-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.glass-passage-pin button:hover, .glass-passage-pin[data-following] button { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
+.glass-passage-pin button:focus-visible { outline: var(--focus-ring, 2px solid var(--accent, #326eaa)); outline-offset: 2px; }
+.glass-media-choice {
+  position: fixed;
+  z-index: 41;
+  top: 30%;
+  left: 50%;
+  display: grid;
+  gap: 4px;
+  width: 300px;
+  padding: 8px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  background: var(--paper, #fff);
+  color: var(--ink, #333);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 18%);
+  font: 13px/1.3 var(--interface-font, system-ui, sans-serif);
+  transform: translateX(-50%);
+}
+.glass-media-choice p { margin: 2px 4px 4px; font-weight: 600; }
+.glass-media-choice button { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow: hidden; }
+.glass-media-choice button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glass-media-choice button:hover, .glass-media-choice button:focus-visible { outline: none; background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); }
+@media (forced-colors: active) { .glass-passage-pin[data-following] { outline: 2px solid Highlight; } }
 .glass-timeline-transcript { flex: 1; min-height: 60px; margin: 0; padding: 0; overflow: auto; list-style: none; border-top: 1px solid var(--border, #ddd); }
 .glass-timeline-transcript li { margin: 0; }
 .glass-timeline-transcript button {

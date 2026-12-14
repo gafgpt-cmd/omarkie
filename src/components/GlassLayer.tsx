@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -48,8 +48,9 @@ import {
 import { lassoOf, regionOf, sheetInkColors } from "../../shared/glass-clips.mjs";
 import { bulkReanchor, reanchorThresholds, type ReanchorRow } from "../glass/reanchor";
 import { glassWindow } from "../glass/glass-window";
-import { timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
+import { formatTime, timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 import GlassTimeline from "./GlassTimeline";
+import { attachMedia, mediaCues, transcribeMedia, type AttachedMedia } from "../voice/media-client";
 import GlassTiles, { type TileShape } from "./GlassTiles";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
@@ -468,6 +469,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [voices, setVoices] = useState<VoiceMemo[]>([]);
   const [timelines, setTimelines] = useState<TimelineMark[]>([]);
   const [timestamps, setTimestamps] = useState<TimestampMark[]>([]);
+  // OM-162/163: running transcriptions by timeline, the passage pin playback is on, seeks asked from the page.
+  const [transcribing, setTranscribing] = useState<Record<string, string>>({});
+  const [following, setFollowing] = useState<string>();
+  const [timelineSeek, setTimelineSeek] = useState<Record<string, { t: number; at: number }>>({});
+  const [mediaChoice, setMediaChoice] = useState<HTMLMediaElement[]>();
   const [tiles, setTiles] = useState<TileMark[]>([]);
   const [tilesOn, setTilesOn] = useState(readGlassTiles);
   const [selectedTile, setSelectedTile] = useState<string>();
@@ -732,6 +738,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const rect = rectOf(line);
       if (!rect) { places[memo.id] = { status: "orphan" }; continue; }
       places[memo.id] = { status: "resolved", x: rect.left - frame.left + memo.x, y: rect.top - frame.top + memo.y, width: memo.w, height: memo.h };
+    }
+    // OM-163: a passage pin is a band over its paragraph.
+    for (const stamp of latest.current.timestamps) {
+      if (!stamp.anchor) continue;
+      const rect = rectOf(lineOf(stamp));
+      if (!rect) { places[stamp.id] = { status: "orphan" }; continue; }
+      places[stamp.id] = { status: "resolved", x: rect.left - frame.left, y: rect.top - frame.top, width: rect.width, height: rect.height };
     }
     for (const image of latest.current.images) {
       if (!image.anchor?.landmarks.length) { freeAt(image.id, image.x, image.y, image.w, image.h); continue; }
@@ -1170,6 +1183,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     root.classList.toggle("glass-card-gutter", narrowGutter);
     return () => root.classList.remove("glass-card-gutter");
   }, [narrowGutter, root]);
+
+  // OM-163: while a recording plays, the passage it has reached stays in view.
+  useEffect(() => {
+    if (following) root.querySelector(`[data-glass-passage-pin="${CSS.escape(following)}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [following, root]);
 
   useEffect(() => {
     if (!notice) return;
@@ -2006,11 +2024,52 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     void queueGlassWrite(scope, () => glassCall({ note: path, action: "srs-answer", magnet: item.id, grade, preview: true, create: false })).catch(() => undefined);
   }, [glassCall, scope]);
 
-  // Timeline: attach to the first audio or video on the page, keep the transcript lines that follow it.
-  const createTimeline = useCallback(async () => {
+  // OM-163: the passage in view is the paragraph crossing 40% of the visible page.
+  const passageInView = () => {
+    const surface = scroller.getBoundingClientRect();
+    return nearestAt({ x: surface.left + surface.width / 2, y: surface.top + surface.height * 0.4 });
+  };
+
+  const addTimeline = async (input: Omit<TimelineMark, "id" | "kind" | "anchor" | "x" | "y" | "w" | "h">, block: GlassBlock) => {
+    const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const timeline: TimelineMark = { ...input, id, kind: "timeline", anchor: anchorOf(block), x: 32, y: 32, w: 380, h: 320 };
+    setTimelines(current => [...current, timeline]);
+    setSelected(id);
+    setSelectedArrow(undefined);
+    try {
+      const value = await send({ action: "add", magnet: id, fields: {
+        kind: "timeline", src: timeline.src, title: timeline.title, media: timeline.media, duration: timeline.duration,
+        transcript: timeline.transcript, sections: timeline.sections, anchor: timeline.anchor, x: timeline.x, y: timeline.y, w: timeline.w, h: timeline.h,
+      } });
+      if (!value) { setTimelines(current => current.filter(item => item.id !== id)); return; }
+      const stored = value.magnet && timelineFromMagnet(value.magnet);
+      if (stored) setTimelines(current => current.map(item => item.id === id ? stored : item));
+    } catch (error) {
+      setTimelines(current => current.filter(item => item.id !== id));
+      setNotice(message(error));
+    }
+  };
+
+  // OM-162: a picked file becomes a Timeline at the passage in view; the note text is not touched.
+  const attachTimeline = async () => {
     if (!latest.current.note) { setNotice("Save this note first"); return; }
-    const media = root.querySelector<HTMLMediaElement>("audio, video");
-    if (!media) { setNotice("This note has no audio or video to pin."); return; }
+    let picked: AttachedMedia | null;
+    try { picked = await attachMedia(); } catch (error) { setNotice(message(error)); return; }
+    if (!picked) return;
+    const block = passageInView();
+    if (!block) { setNotice("Put the audio or video in a paragraph."); return; }
+    await addTimeline({ src: picked.src, title: picked.title, media: picked.media, duration: 0, transcript: picked.transcript, sections: picked.sections }, block);
+  };
+
+  // Timeline: attach to the audio or video on the page, keep the transcript lines that follow it.
+  // No media on the page picks a file; two or more ask which one.
+  const createTimeline = async (chosen?: HTMLMediaElement) => {
+    if (!latest.current.note) { setNotice("Save this note first"); return; }
+    setMediaChoice(undefined);
+    const all = [...root.querySelectorAll<HTMLMediaElement>("audio, video")];
+    if (!chosen && !all.length) { await attachTimeline(); return; }
+    if (!chosen && all.length > 1) { setMediaChoice(all.slice(0, 12)); return; }
+    const media = chosen ?? all[0];
     const src = media.currentSrc || media.src || media.querySelector("source")?.src;
     if (!src) { setNotice("That audio or video has no source."); return; }
     const element = media.closest<HTMLElement>("[data-cid]");
@@ -2027,34 +2086,36 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         cues.push(...nested);
       }
     }
-    const id = `tl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const name = latest.current.note.split(/[\\/]/u).at(-1)?.replace(/\.[^.]+$/u, "") || "Lecture";
-    const timeline: TimelineMark = {
-      id, kind: "timeline", src, title: name, media: media.tagName === "VIDEO" ? "video" : "audio",
-      duration: Number.isFinite(media.duration) ? media.duration : 0,
-      transcript: cues.filter((cue): cue is NonNullable<typeof cue> => !!cue),
-      anchor: anchorOf(block), x: 32, y: 32, w: 380, h: 320,
-    };
-    setTimelines(current => [...current, timeline]);
-    setSelected(id);
-    setSelectedArrow(undefined);
-    try {
-      const value = await send({ action: "add", magnet: id, fields: {
-        kind: "timeline", src, title: timeline.title, media: timeline.media, duration: timeline.duration,
-        transcript: timeline.transcript, anchor: timeline.anchor, x: timeline.x, y: timeline.y, w: timeline.w, h: timeline.h,
-      } });
-      if (!value) { setTimelines(current => current.filter(item => item.id !== id)); return; }
-      const stored = value.magnet && timelineFromMagnet(value.magnet);
-      if (stored) setTimelines(current => current.map(item => item.id === id ? stored : item));
-    } catch (error) {
-      setTimelines(current => current.filter(item => item.id !== id));
-      setNotice(message(error));
+    let transcript = cues.filter((cue): cue is NonNullable<typeof cue> => !!cue), sections: TimelineMark["sections"] = [];
+    // OM-165: no stamped lines under the media; captions or a lecture note beside the file count too.
+    if (!transcript.length) {
+      const found = await mediaCues(src);
+      if (found) ({ transcript, sections } = found);
     }
-  }, [root, send]);
+    const name = latest.current.note.split(/[\\/]/u).at(-1)?.replace(/\.[^.]+$/u, "") || "Lecture";
+    await addTimeline({ src, title: name, media: media.tagName === "VIDEO" ? "video" : "audio",
+      duration: Number.isFinite(media.duration) ? media.duration : 0, transcript, sections }, block);
+  };
 
-  const pinTimestamp = useCallback((timeline: TimelineMark, source: number, label: string) => {
+  // OM-162: Transcribe a Timeline's file; the cues replace an empty transcript, one undo step.
+  const startTranscribe = (timeline: TimelineMark) => {
+    if (transcribing[timeline.id]) return;
+    if (!voice.configured) { setNotice(voiceSetupHint(voice)); return; }
+    const run = `media-${timeline.id}-${Date.now().toString(36)}`;
+    setTranscribing(current => ({ ...current, [timeline.id]: run }));
+    void transcribeMedia(timeline.src, run, voice.language).then(result => {
+      if (result.ok && result.cues.length) {
+        setTimelines(current => current.map(item => item.id === timeline.id ? { ...item, transcript: result.cues } : item));
+        void send({ action: "set", magnet: timeline.id, fields: { transcript: result.cues } });
+      } else if (result.code !== "cancelled") setNotice(result.message || "Nothing was transcribed.");
+    }).catch(error => setNotice(message(error)))
+      .finally(() => setTranscribing(current => { const next = { ...current }; delete next[timeline.id]; return next; }));
+  };
+  const stopTranscribe = (id: string) => { const run = transcribing[id]; if (run) cancelTranscribe(run); };
+
+  const pinTimestamp = useCallback((timeline: TimelineMark, source: number, label: string, anchor?: GlassAnchor) => {
     const id = `ts-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const fields = { kind: "timestamp", timeline: timeline.id, t: source, label: label.slice(0, 500) };
+    const fields = { kind: "timestamp", timeline: timeline.id, t: source, label: label.slice(0, 500), ...(anchor && { anchor }) };
     const stamp = timestampFromMagnet({ id, fields });
     if (!stamp) return;
     setTimestamps(current => [...current, stamp]);
@@ -3294,6 +3355,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const pickTool = (next: typeof tool) => { setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null); };
   const pickVoice = (next: "voice" | "memo" | "lecture") => voice.configured ? pickTool(next) : setNotice(voiceSetupHint(voice));
   const voiceTitle = (title: string) => voice.configured ? title : `${title}. ${voiceSetupHint(voice)}`;
+  const transcriptTarget = timelines.find(item => item.id === selected) ?? (timelines.length === 1 ? timelines[0] : undefined);
   const mediaItems: MediaItem[] = [
     { id: "lecture", label: t("Record lecture"), icon: <FileAudio size={14} aria-hidden="true" />, pressed: tool === "lecture", disabled: !voice.configured,
       title: voiceTitle(t("Lecture: transcribe a long session, save it as a new note")), pick: () => pickVoice("lecture") },
@@ -3303,6 +3365,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       title: voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })), pick: () => pickVoice("voice") },
     { id: "timeline", label: t("Timeline"), icon: <ListVideo size={14} aria-hidden="true" />, divider: true,
       title: t("Timeline: pin audio or video, link the transcript"), pick: () => void createTimeline() },
+    { id: "attach", label: t("Attach audio or video"), icon: <FileVideo size={14} aria-hidden="true" />,
+      title: t("Attach a recording from this computer as a Timeline; the note text stays as it is"), pick: () => void attachTimeline() },
+    { id: "transcript", label: t("Get transcript"), icon: <Captions size={14} aria-hidden="true" />, disabled: !voice.configured || !transcriptTarget,
+      title: !transcriptTarget ? t("Get transcript: select a Timeline first") : voiceTitle(t("Get transcript: turn the selected Timeline's speech into timed text")),
+      pick: () => { if (transcriptTarget) startTranscribe(transcriptTarget); else setNotice("Select a Timeline first."); } },
   ];
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
@@ -3784,10 +3851,42 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         if (place?.status !== "resolved") return null;
         return <GlassTimeline key={timeline.id} mark={timeline} timestamps={timestamps} place={{ x: place.x, y: place.y, width: place.width, height: place.height }}
           selected={selected === timeline.id} onSelect={() => { setSelected(timeline.id); setSelectedArrow(undefined); }}
-          onPin={(time, label) => pinTimestamp(timeline, time, label)}
+          transcribe={{ running: !!transcribing[timeline.id], hint: voice.configured ? "" : voiceSetupHint(voice),
+            start: () => startTranscribe(timeline), cancel: () => stopTranscribe(timeline.id) }}
+          {...(timelineSeek[timeline.id] ? { seekTo: timelineSeek[timeline.id] } : {})}
+          onPin={(time, label) => { const block = passageInView(); pinTimestamp(timeline, time, label, block && anchorOf(block)); }}
+          onPinSections={() => grouped(() => {
+            for (const section of timeline.sections)
+              if (!timestamps.some(pin => pin.timeline === timeline.id && Math.abs(pin.t - section.t) < 0.5)) pinTimestamp(timeline, section.t, section.label);
+          })}
+          onActivePin={(pin, playing) => setFollowing(current => playing ? pin
+            : current && timestamps.some(stamp => stamp.id === current && stamp.timeline === timeline.id) ? undefined : current)}
           onDuration={duration => setTimelineDuration(timeline.id, duration)}
           onDelete={() => removeTimeline(timeline.id)} />;
       })}
+      {timestamps.map(stamp => {
+        const place = layout.places[stamp.id];
+        if (!stamp.anchor || place?.status !== "resolved" || !timelines.some(item => item.id === stamp.timeline)) return null;
+        const label = stamp.label ? `${formatTime(stamp.t)} ${stamp.label}` : formatTime(stamp.t);
+        return <div key={stamp.id} className="glass-passage-pin" data-glass-passage-pin={stamp.id} data-following={following === stamp.id || undefined}
+          style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px`, height: `${place.height}px` }}>
+          <button type="button" aria-label={t("Play from {{time}}", { time: label })} title={t("Play the recording from this moment: {{time}}", { time: label })}
+            onClick={() => setTimelineSeek(current => ({ ...current, [stamp.timeline]: { t: stamp.t, at: Date.now() } }))}>{formatTime(stamp.t)}</button>
+        </div>;
+      })}
+      {mediaChoice && <div className="glass-media-choice" role="dialog" aria-label={t("Which audio or video?")} data-glass-media-choice
+        onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setMediaChoice(undefined); } }}>
+        <p>{t("Which audio or video?")}</p>
+        {mediaChoice.map((media, index) => {
+          const src = media.currentSrc || media.src || media.querySelector("source")?.src || "";
+          const name = decodeURIComponent(src.split(/[\\/]/u).at(-1) ?? "") || t("Item {{n}}", { n: index + 1 });
+          return <button type="button" key={`${index}-${src}`} data-glass-media-option={index} autoFocus={index === 0}
+            title={t("Make a Timeline for {{name}}", { name })} onClick={() => void createTimeline(media)}>
+            {media.tagName === "VIDEO" ? <FileVideo size={14} aria-hidden="true" /> : <FileAudio size={14} aria-hidden="true" />}<span>{name}</span>
+          </button>;
+        })}
+        <button type="button" data-glass-media-option="cancel" title={t("Close without a Timeline")} onClick={() => setMediaChoice(undefined)}>{t("Cancel")}</button>
+      </div>}
       {labels.map(label => {
         const box = labelBox(label, layout.places, elementBoxes.current);
         if (!box) return null;

@@ -46,6 +46,23 @@ All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Pr
 - Memo transcript is indexed; `omarkie-axi find <word>` finds it.
 - Audio lives in `.omarkie/assets/` (inside-vault mode) and never leaves the machine.
 
+## Attach, transcribe, pin (OM-162, OM-163, OM-165)
+
+| Surface | Action |
+|---|---|
+| Media > Timeline | Card for the audio/video in the note. None: pick a file. Two or more: asks which. |
+| Media > Attach audio or video | Pick a file; card at the passage in view. Note text not touched. |
+| Card > Transcribe / Media > Get transcript | File -> ffmpeg -> pause split -> speech engine. One cue per utterance, source time. Cancel stops, saves nothing. |
+| Card > Pin here | Pins the current time to the passage crossing 40% of the view. |
+| Passage pin time chip | Plays from that moment. Playback lights the passage reached and keeps it in view. |
+| Card > Pin sections (n) | Lecture `## mm:ss` sections found beside the file become pins. |
+
+- Cues already on disk win, no engine run: `<base>.vtt` / `<base>.<lang>.vtt` / `.srt` beside the file, else `<base>.md` lecture note.
+- Attached files are served only by a token the pick registered (`omarkie-asset://media/<token>`, app data `attached-media.json`, newest 500).
+- Transcribe needs `ffmpeg` on `PATH`; cap 4 h, 2000 cues.
+- Undo: attach, transcript, every pin = Glass undo.
+- Card and Fold lecture bar share one player clock (`src/voice/use-media-clock.ts`).
+
 ## Lecture note
 
 - `Lecture YYYY-MM-DD HHMM.md` beside the source note; `(2)` on a clash.

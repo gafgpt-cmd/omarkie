@@ -15,6 +15,8 @@ export interface TimelineMark {
   media: "audio" | "video";
   duration: number;
   transcript: TranscriptCue[];
+  // OM-163: lecture "## mm:ss" sections found beside the media, offered as pins.
+  sections: { t: number; label: string }[];
   anchor?: GlassAnchor;
   x: number;
   y: number;
@@ -28,6 +30,8 @@ export interface TimestampMark {
   timeline: string;
   t: number;
   label: string;
+  // OM-163: the passage this moment belongs to; playback lights it, a click on it seeks.
+  anchor?: GlassAnchor;
 }
 
 export const timelineDefaults = { w: 360, h: 300, duration: 0, maxTranscript: 2_000 } as const;
@@ -68,6 +72,14 @@ function transcriptOf(value: unknown): TranscriptCue[] {
   }).sort((left, right) => left.start - right.start).slice(0, timelineDefaults.maxTranscript);
 }
 
+function sectionsOf(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(item => {
+    const t = item && typeof item === "object" ? number(item.t, Number.NaN) : Number.NaN;
+    return Number.isFinite(t) && t >= 0 ? [{ t, label: typeof item.label === "string" ? item.label.trim().slice(0, 120) : "" }] : [];
+  }).slice(0, 400);
+}
+
 export function timelineFromMagnet(magnet: GlassMagnet): TimelineMark | undefined {
   const fields = magnet.fields ?? {};
   if ((fields.kind ?? magnet.kind) !== "timeline") return;
@@ -82,6 +94,7 @@ export function timelineFromMagnet(magnet: GlassMagnet): TimelineMark | undefine
     media,
     duration: Math.max(0, number(fields.duration)),
     transcript: transcriptOf(fields.transcript),
+    sections: sectionsOf(fields.sections),
     anchor: anchorFrom(fields.anchor),
     x: number(fields.x), y: number(fields.y),
     w: Math.max(240, number(fields.w, timelineDefaults.w)),
@@ -94,6 +107,7 @@ export function timestampFromMagnet(magnet: GlassMagnet): TimestampMark | undefi
   if ((fields.kind ?? magnet.kind) !== "timestamp") return;
   const timeline = typeof fields.timeline === "string" ? fields.timeline : "";
   const t = number(fields.t, Number.NaN);
+  const anchor = anchorFrom(fields.anchor);
   if (!timeline || !Number.isFinite(t) || t < 0) return;
   return {
     id: magnet.id,
@@ -101,6 +115,7 @@ export function timestampFromMagnet(magnet: GlassMagnet): TimestampMark | undefi
     timeline,
     t,
     label: typeof fields.label === "string" ? fields.label.trim().slice(0, 500) : "",
+    ...(anchor && { anchor }),
   };
 }
 

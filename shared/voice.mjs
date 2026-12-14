@@ -319,3 +319,21 @@ export function lectureNote({ title, audio = null, segments, marks = [], at }) {
   if (audio) head.push(`![[${audio}]]`, "");
   return `${head.join("\n")}\n${blocks.join("\n\n")}\n`;
 }
+
+// OM-163: the reverse of lectureNote. Paragraph stamps become cues; each "## mm:ss" section becomes a pin
+// named by its first paragraph.
+export function readLectureNote(text, limit = 2_000) {
+  const cues = [], sections = [];
+  let open = null;
+  for (const line of typeof text === "string" ? text.split(/\r?\n/u) : []) {
+    const heading = /^##\s+(\S+)\s*$/u.exec(line), section = heading && transcriptStamp(`${heading[1]} x`);
+    if (section) { open = { t: section.seconds, label: "" }; sections.push(open); continue; }
+    const stamp = /^#/u.test(line) ? null : transcriptStamp(line);
+    if (!stamp || cues.length >= limit) continue;
+    const spoken = cleanTranscript(line.slice(stamp.length)).slice(0, 4_000);
+    if (!spoken) continue;
+    cues.push({ start: stamp.seconds, end: stamp.seconds + 0.05, text: spoken });
+    if (open && !open.label) open.label = spoken.slice(0, 120);
+  }
+  return { cues, sections: sections.slice(0, voiceDefaults.markLimit) };
+}

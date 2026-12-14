@@ -502,7 +502,17 @@ async function bindGlassBridge(folder, root = glassRuntime.root) {
 }
 let glassWatch = { folder: null, root: null, close: null };
 let glassWatchQueue = Promise.resolve();
-let voiceRuntime, voiceRuns = new Map();
+let voiceRuntime, voiceRuns = new Map(), attachedRuntime;
+const attachedMedia = async () => attachedRuntime ??= new (await import("./media-attach.mjs")).AttachedMedia(app.getPath("userData"));
+// A media src the renderer holds, back to a file: an attached token, or a note's own embed.
+async function mediaSource(src) {
+  let url;
+  try { url = new URL(String(src)); } catch { return null; }
+  if (url.protocol !== "omarkie-asset:") return null;
+  if (url.hostname === "media") return (await attachedMedia()).file(url.pathname.slice(1));
+  const [id, ...rest] = url.pathname.slice(1).split("/");
+  return store.asset(decodeURIComponent(id), decodeURIComponent(rest.join("/"))).catch(() => null);
+}
 function syncGlassWatch() {
   const run = glassWatchQueue.then(async () => {
     const folder = store.folder;
@@ -626,6 +636,24 @@ const handlers = {
       voiceRuns.set(id, controller);
       try { return await voiceRuntime.transcribe({ wavBase64: request.wav, mode: request.mode, language: request.language,
         discardOnFailure: request.discardOnFailure === true, signal: controller.signal }); }
+      finally { voiceRuns.delete(id); }
+    }
+    // OM-162: attach a picked file, read cues already beside it, or transcribe it.
+    if (request.action === "attach") {
+      const { mediaTypes } = await import("./media-attach.mjs");
+      const result = await dialog.showOpenDialog(window, { title: t("Attach audio or video"), properties: ["openFile"],
+        filters: [{ name: t("Audio or video"), extensions: [...mediaTypes.audio, ...mediaTypes.video] }] });
+      return result.canceled ? null : (await attachedMedia()).attach(result.filePaths[0]);
+    }
+    if (request.action === "companions" || request.action === "transcribe-media") {
+      const file = await mediaSource(request.src);
+      if (!file) return { ok: false, code: "missing", message: "That audio or video file is not available." };
+      const { companions, transcribeMedia } = await import("./media-attach.mjs");
+      if (request.action === "companions") return { ok: true, ...await companions(file) };
+      const id = typeof request.id === "string" ? request.id.slice(0, 64) : randomUUID();
+      const controller = new AbortController();
+      voiceRuns.set(id, controller);
+      try { return await transcribeMedia(file, { transcribe: options => voiceRuntime.transcribe(options), language: request.language, signal: controller.signal }); }
       finally { voiceRuns.delete(id); }
     }
     throw new Error("Unknown voice action.");
@@ -1265,6 +1293,17 @@ app
         const traced = (traceStartup || debugLogFile) && tracedAssets < 8 ? ++tracedAssets : 0, mark = (name, detail) => { if (traced) startupMark(name, { request: traced, ...detail }); };
         mark("photo-request");
         const url = new URL(request.url), width = Number(url.searchParams.get("preview"));
+        // OM-162: a picked audio or video file, by its token only; any size, seekable by range.
+        if (url.hostname === "media") {
+          const file = await (await attachedMedia()).file(url.pathname.slice(1));
+          if (!file) return new Response("Media unavailable", { status: 404 });
+          const { mediaMime } = await import("./media-attach.mjs"), { size } = await stat(file), type = mediaMime(file);
+          const span = byteRange(request.headers.get("Range"), size);
+          if (span === null) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+          if (!span) return new Response(Readable.toWeb(createReadStream(file)), { headers: { "Content-Type": type, "Accept-Ranges": "bytes", "Content-Length": String(size) } });
+          return new Response(Readable.toWeb(createReadStream(file, span)), { status: 206, headers: { "Content-Type": type, "Accept-Ranges": "bytes",
+            "Content-Range": `bytes ${span.start}-${span.end}/${size}`, "Content-Length": String(span.end - span.start + 1) } });
+        }
         const [id, ...rest] = url.pathname.slice(1).split("/");
         const file = await store.asset(
           decodeURIComponent(id),

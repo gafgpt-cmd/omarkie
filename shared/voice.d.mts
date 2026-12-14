@@ -40,3 +40,4 @@ export class UtteranceSegmenter {
 export function energyFrames(samples: Float32Array, rate: number): Float32Array;
 export function archiveLag(tap: Float32Array, archive: Float32Array, options?: { min?: number; max?: number; overlap?: number; agree?: number }): number | null;
 export function lectureNote(input: { title: string; audio?: string | null; segments: SpeakerSegment[]; marks?: { atMs: number }[]; at: string }): string;
+export function readLectureNote(text: unknown, limit?: number): { cues: { start: number; end: number; text: string }[]; sections: { t: number; label: string }[] };

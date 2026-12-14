@@ -1,30 +1,26 @@
 import { t } from "../i18n";
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
+import { useMediaClock } from "../voice/use-media-clock";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
+// OM-162: Transcribe on the card. `hint` is set when no speech engine is ready.
+export interface TimelineTranscribe { running: boolean; hint: string; start(): void; cancel(): void }
 
 // Timeline glass: the player, its timestamp magnets and the transcript share one clock.
 // The time axis stays left-to-right in RTL notes; only the card and its text mirror.
-export default function GlassTimeline({ mark, timestamps, place, selected, onSelect, onPin, onDuration, onDelete }: {
+export default function GlassTimeline({ mark, timestamps, place, selected, transcribe, seekTo, onSelect, onPin, onPinSections, onActivePin, onDuration, onDelete }: {
   mark: TimelineMark; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean;
-  onSelect(): void; onPin(time: number, label: string): void; onDuration(seconds: number): void; onDelete(): void;
+  transcribe: TimelineTranscribe; seekTo?: { t: number; at: number };
+  onSelect(): void; onPin(time: number, label: string): void; onPinSections(): void; onActivePin(pin: string | undefined, playing: boolean): void;
+  onDuration(seconds: number): void; onDelete(): void;
 }) {
   const player = useRef<HTMLMediaElement>(null);
   const cueList = useRef<HTMLOListElement>(null);
-  const [time, setTime] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(mark.duration);
+  const clock = useMediaClock(player, mark.src), { time, playing, seek, toggle } = clock;
   const [error, setError] = useState("");
-  const reportDuration = useEffectEvent(onDuration);
-
-  const seek = useCallback((source: number) => {
-    const media = player.current;
-    if (!media) return;
-    setError("");
-    media.currentTime = Math.max(0, Math.min(media.duration || source, source));
-    setTime(media.currentTime);
-  }, []);
+  const reportDuration = useEffectEvent(onDuration), reportPin = useEffectEvent(onActivePin);
+  const duration = clock.duration || mark.duration;
 
   const cues = mark.transcript;
   const active = useMemo(() => {
@@ -42,33 +38,16 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
 
   // The stored duration is display metadata; the media element is the source of truth.
   useEffect(() => {
-    const media = player.current;
-    if (!media) return;
-    const loaded = () => {
-      if (!Number.isFinite(media.duration) || media.duration <= 0) return;
-      setDuration(media.duration);
-      if (Math.abs(media.duration - mark.duration) > 0.5) reportDuration(media.duration);
-    };
-    const tick = () => setTime(media.currentTime);
-    const start = () => setPlaying(true);
-    const leave = () => setPlaying(false);
-    const fail = () => setError("This audio or video could not be loaded.");
-    media.addEventListener("loadedmetadata", loaded);
-    media.addEventListener("timeupdate", tick);
-    media.addEventListener("play", start);
-    media.addEventListener("pause", leave);
-    media.addEventListener("ended", leave);
-    media.addEventListener("error", fail);
-    if (media.readyState >= 1) loaded();
-    return () => {
-      media.removeEventListener("loadedmetadata", loaded);
-      media.removeEventListener("timeupdate", tick);
-      media.removeEventListener("play", start);
-      media.removeEventListener("pause", leave);
-      media.removeEventListener("ended", leave);
-      media.removeEventListener("error", fail);
-    };
-  }, [mark.duration]);
+    if (clock.duration > 0 && Math.abs(clock.duration - mark.duration) > 0.5) reportDuration(clock.duration);
+  }, [clock.duration, mark.duration]);
+  const shownError = error || (clock.failed ? "This audio or video could not be loaded." : "");
+
+  // A passage pin outside the card asks for a moment: seek there and play.
+  const playFrom = useEffectEvent((seconds: number) => {
+    seek(seconds);
+    if (player.current?.paused) void toggle().then(started => { if (!started) setError("Press play in the player."); });
+  });
+  useEffect(() => { if (seekTo) playFrom(seekTo.t); }, [seekTo]);
 
   const pins = useMemo(() => timestamps.filter(stamp => stamp.timeline === mark.id), [timestamps, mark.id]);
   const activePin = useMemo(() => {
@@ -76,7 +55,9 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     for (const pin of [...pins].sort((left, right) => left.t - right.t)) if (pin.t <= time + 0.001) id = pin.id; else break;
     return id;
   }, [pins, time]);
+  useEffect(() => { reportPin(activePin, playing); }, [activePin, playing]);
   const total = duration || Math.max(0, ...cues.map(cue => cue.end), ...pins.map(pin => pin.t));
+  const sectionsLeft = mark.sections.filter(section => !pins.some(pin => Math.abs(pin.t - section.t) < 0.5)).length;
 
   return <section className="glass-timeline" data-glass-timeline={mark.id} data-selected={selected || undefined}
     style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${mark.w}px` }}
@@ -88,12 +69,10 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
       if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); onDelete(); }
       else if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
-        const media = player.current;
-        if (!media) return;
-        if (media.paused) void media.play().catch(() => setError("Press play in the player."));
-        else media.pause();
+        void toggle().then(started => { if (!started) setError("Press play in the player."); });
       } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
+        setError("");
         seek(time + (event.key === "ArrowRight" ? 5 : -5));
       }
     }}>
@@ -106,7 +85,7 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     {mark.media === "audio" && <audio ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls data-glass-player={mark.id} />}
     {mark.media === "video" && <video ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls
       className="glass-timeline-video" data-glass-player={mark.id} />}
-    {error && <p className="glass-timeline-error" role="alert">{t(error)}</p>}
+    {shownError && <p className="glass-timeline-error" role="alert">{t(shownError)}</p>}
     <div className="glass-timeline-track" role="group" aria-label={t("Timestamp magnets")} dir="ltr"
       onPointerDown={event => {
         if (event.target !== event.currentTarget) return;
@@ -127,7 +106,15 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     </div>
     <div className="glass-timeline-actions">
       <button type="button" data-glass-pin-here aria-label={t("Pin the current time, {{time}}", { time: formatTime(time) })}
+        title={t("Pin this moment to the passage in view; playback lights it up")}
         onClick={() => onPin(time, cues[active]?.text.slice(0, 500) || t("Pinned at {{time}}", { time: formatTime(time) }))}>{t("Pin here")}</button>
+      {sectionsLeft > 0 && <button type="button" data-glass-pin-sections title={t("Add the lecture's sections as timestamp pins")}
+        onClick={onPinSections}>{t("Pin sections ({{n}})", { n: sectionsLeft })}</button>}
+      {!cues.length && !transcribe.running && <button type="button" data-glass-transcribe aria-disabled={transcribe.hint ? "true" : undefined}
+        title={transcribe.hint || t("Transcribe this audio or video with the speech engine on this computer")}
+        onClick={transcribe.start}>{t("Transcribe")}</button>}
+      {transcribe.running && <button type="button" data-glass-transcribe-cancel title={t("Stop transcribing; nothing is saved")}
+        onClick={transcribe.cancel}>{t("Transcribing… Cancel")}</button>}
       <span className="glass-timeline-hint">{t("Space play · ←/→ 5 s")}</span>
     </div>
     {cues.length > 0 && <ol className="glass-timeline-transcript" ref={cueList} aria-label={t("Transcript")}>

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { cleanHookResult, runImageHook } from "../electron/image-hooks.mjs";
+import { cleanHookResult, runImageHook, speechCommand } from "../electron/image-hooks.mjs";
+import { resolveStt } from "../electron/stt.mjs";
 
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=";
 const scratch = [];
@@ -43,4 +44,15 @@ test("Enhance receives the source picture and its own output path", async t => {
   assert.equal(result.type, "png");
   await cleanHookResult(result);
   await assert.rejects(stat(result.scratch), { code: "ENOENT" });
+});
+
+test("the picture tools' speech hook is the voice resolver's engine", async t => {
+  const kept = process.env.OMARKIE_STT;
+  delete process.env.OMARKIE_STT;
+  t.after(() => { if (kept !== undefined) process.env.OMARKIE_STT = kept; });
+  const root = await area();
+  await writeFile(path.join(root, "stt"), '["saved-engine", "{wav}"]', "utf8");
+  const resolved = await resolveStt({ environment: process.env, appData: root });
+  assert.deepEqual(await speechCommand(root), resolved.argv);
+  assert.deepEqual(resolved.argv, ["saved-engine", "{wav}"]);
 });

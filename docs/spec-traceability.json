@@ -66,7 +66,7 @@
       "id": "glass-voice",
       "path": "docs/glass-voice.md",
       "origin": "repository/docs/glass-voice.md",
-      "sha256": "f665e4c9c2e4c8a5ff77de931b6001ef653ad8567a1739f0bf23a2c35b022287"
+      "sha256": "883494be076196dfa83eb69decf86fb02c480a62d4913feb24af8bd24c04015c"
     },
     {
       "id": "captain-decisions",
@@ -22903,24 +22903,285 @@
       ]
     },
     {
-      "id": "glass-voice-846ace81b048d376",
+      "id": "glass-voice-70ad0202fbd9c4f7",
       "source": "glass-voice",
-      "section": "Glass voice (G21) / Setup",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
       "lines": [
         16,
         16
       ],
+      "kind": "heading",
+      "text": "## Engine without setup (OM-160)",
+      "sourceText": "## Engine without setup (OM-160)",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-42453484b012e6fa",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        18,
+        18
+      ],
       "kind": "prose",
-      "text": "- No hook: voice buttons and the bubble microphone do not render.",
-      "sourceText": "- No hook: voice buttons and the bubble microphone do not render.",
+      "text": "First match wins:",
+      "sourceText": "First match wins:",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+          "evidence": "ASSERT-c08fa042678cd254",
+          "scope": "Env var beats the app-data file, the file beats Omarchy: first match wins."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-c3255965498e7f7d",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        20,
+        20
+      ],
+      "kind": "table-header",
+      "text": "| Order | Source | Command |",
+      "sourceText": "| Order | Source | Command |",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-7f72f67f8164c634",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Failure rules",
+      "lines": [
+        21,
+        21
+      ],
+      "kind": "table-separator",
+      "text": "|---|---|---|",
+      "sourceText": "|---|---|---|",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-92d82b51e2e7c729",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        22,
+        22
+      ],
+      "kind": "table-row",
+      "text": "| 1 | `OMARKIE_STT` | as set |",
+      "sourceText": "| 1 | `OMARKIE_STT` | as set |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+          "evidence": "ASSERT-91cdc0b53f75a35a",
+          "scope": "OMARKIE_STT is used as set, ahead of every other source."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-ad10f5bcf0a65883",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        23,
+        23
+      ],
+      "kind": "table-row",
+      "text": "| 2 | `stt` file in app data | as saved |",
+      "sourceText": "| 2 | `stt` file in app data | as saved |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+          "evidence": "ASSERT-091201ae7aff842d",
+          "scope": "The saved app-data stt file is used when no env var is set."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-5e699366680c2f3b",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        24,
+        24
+      ],
+      "kind": "table-row",
+      "text": "| 3 | Omarchy dictation default (`~/.config/omarchy/defaults/dictation`) | voxtype: `voxtype transcribe {wav}`; superwhisper: only in offline mode |",
+      "sourceText": "| 3 | Omarchy dictation default (`~/.config/omarchy/defaults/dictation`) | voxtype: `voxtype transcribe {wav}`; superwhisper: only in offline mode |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped",
+          "evidence": "ASSERT-33e123f949f0e871",
+          "scope": "Omarchy's chosen voxtype runs as voxtype transcribe {wav}."
+        },
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "superwhisper in cloud mode is never used and says why; offline mode is used",
+          "evidence": "ASSERT-7ebce1d9772e620c",
+          "scope": "Superwhisper only in offline mode; cloud mode is refused with a reason."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-a1ddd22654062c9e",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        25,
+        25
+      ],
+      "kind": "table-row",
+      "text": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |",
+      "sourceText": "| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "a backend with no file mode, or a missing one, falls through to whisper-cli with a local model, else none",
+          "evidence": "ASSERT-d0fd293d1c12b71a",
+          "scope": "whisper-cli with a local ggml model is the last source; none without a model."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-4acf75f78fe1beb3",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        27,
+        27
+      ],
+      "kind": "prose",
+      "text": "- Voice and the image-hook STT read the same resolver.",
+      "sourceText": "- Voice and the image-hook STT read the same resolver.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/image-hooks.test.mjs",
+          "case": "the picture tools' speech hook is the voice resolver's engine",
+          "evidence": "ASSERT-aa122f5b692a33ee",
+          "scope": "Image-hook STT command equals the voice resolver's argv."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-da3f03ad9af2bc90",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        28,
+        28
+      ],
+      "kind": "prose",
+      "text": "- voxtype header lines are stripped from the transcript.",
+      "sourceText": "- voxtype header lines are stripped from the transcript.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped",
+          "evidence": "ASSERT-8d1e247761aae590",
+          "scope": "voxtype progress/header lines are dropped from the transcript."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-16838b61ba5d58ee",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        29,
+        29
+      ],
+      "kind": "prose",
+      "text": "- Preferences > Voice and media shows the engine in use.",
+      "sourceText": "- Preferences > Voice and media shows the engine in use.",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
         {
           "file": "tests/glass-voice-desktop.mjs",
           "case": "<module entry>",
-          "evidence": "ASSERT-bc535a29618cad0c",
-          "scope": "With no hook configured all pencil-case voice tools and bubble microphone are absent."
+          "evidence": "ASSERT-b1ed83d430b13632",
+          "scope": "Preferences names the engine in use, or none."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-dbd131685589905d",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        30,
+        30
+      ],
+      "kind": "prose",
+      "text": "- No engine: Media menu voice items stay visible, disabled, with a setup hint; the bubble microphone does not render.",
+      "sourceText": "- No engine: Media menu voice items stay visible, disabled, with a setup hint; the bubble microphone does not render.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-a8961188e1a67d13",
+          "scope": "No engine: Media voice items visible but disabled with a setup hint; no bubble mic."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-27654767064f5b81",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Engine without setup (OM-160)",
+      "lines": [
+        31,
+        31
+      ],
+      "kind": "prose",
+      "text": "- voxtype's default model is English only; Spanish needs a multilingual model.",
+      "sourceText": "- voxtype's default model is English only; Spanish needs a multilingual model.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-fd3e95bf2695924c",
+          "scope": "The setup hint says Spanish needs a multilingual model."
         }
       ],
       "gaps": []
@@ -22930,8 +23191,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        18,
-        18
+        33,
+        33
       ],
       "kind": "heading",
       "text": "## Use",
@@ -22942,12 +23203,41 @@
       "gaps": []
     },
     {
+      "id": "glass-voice-fc45ebaa5debb8c4",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Use",
+      "lines": [
+        35,
+        35
+      ],
+      "kind": "prose",
+      "text": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Preferences > Voice and media > \"Separate media buttons in the pencil case\" brings back the loose buttons.",
+      "sourceText": "All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Preferences > Voice and media > \"Separate media buttons in the pencil case\" brings back the loose buttons.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-090d1593c1145bee",
+          "scope": "Record tools and Timeline open from the pencil-case Media menu by keyboard and pointer."
+        },
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-6d193b6d63accedc",
+          "scope": "The preference brings back the loose Timeline button beside Media."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-voice-a5a5491a231bb9eb",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        20,
-        20
+        37,
+        37
       ],
       "kind": "table-header",
       "text": "| Surface | Action |",
@@ -22962,8 +23252,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        21,
-        21
+        38,
+        38
       ],
       "kind": "table-separator",
       "text": "|---|---|",
@@ -22974,16 +23264,16 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-817f870d971eb5f6",
+      "id": "glass-voice-b531075c562aa74a",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        22,
-        22
+        39,
+        39
       ],
       "kind": "table-row",
-      "text": "| Pencil case mic | Click a paragraph to dictate; speech lands as a sticky there. |",
-      "sourceText": "| Pencil case mic | Click a paragraph to dictate; speech lands as a sticky there. |",
+      "text": "| Media > Voice to note | Click a paragraph to dictate; speech lands as a sticky there. |",
+      "sourceText": "| Media > Voice to note | Click a paragraph to dictate; speech lands as a sticky there. |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -23001,8 +23291,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        23,
-        23
+        40,
+        40
       ],
       "kind": "table-row",
       "text": "| `Alt+V` | Hold to talk; a quick tap keeps listening, next tap stops. Escape cancels. |",
@@ -23028,16 +23318,16 @@
       ]
     },
     {
-      "id": "glass-voice-bc3ff6cecb581e58",
+      "id": "glass-voice-38b08798adee9fbc",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        24,
-        24
+        41,
+        41
       ],
       "kind": "table-row",
-      "text": "| Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |",
-      "sourceText": "| Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |",
+      "text": "| Media > Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |",
+      "sourceText": "| Media > Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -23049,20 +23339,20 @@
         }
       ],
       "gaps": [
-        "GAP-glass-voice-bc3ff6cecb581e58"
+        "GAP-glass-voice-38b08798adee9fbc"
       ]
     },
     {
-      "id": "glass-voice-022a21287a3769d2",
+      "id": "glass-voice-da0f120ffa6d076c",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        25,
-        25
+        42,
+        42
       ],
       "kind": "table-row",
-      "text": "| Lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |",
-      "sourceText": "| Lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |",
+      "text": "| Media > Record lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |",
+      "sourceText": "| Media > Record lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
       "tests": [
@@ -23092,8 +23382,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        26,
-        26
+        43,
+        43
       ],
       "kind": "table-row",
       "text": "| Bubble mic | Fills the question only. X-ray and Send are unchanged. |",
@@ -23117,8 +23407,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        28,
-        28
+        45,
+        45
       ],
       "kind": "prose",
       "text": "- Dictation and memos reset the tool to Select when recording ends, so the next click never records by accident.",
@@ -23142,8 +23432,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        29,
-        29
+        46,
+        46
       ],
       "kind": "prose",
       "text": "- Memo transcript is indexed; `omarkie-axi find <word>` finds it.",
@@ -23160,8 +23450,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        30,
-        30
+        47,
+        47
       ],
       "kind": "prose",
       "text": "- Audio lives in `.omarkie/assets/` (inside-vault mode) and never leaves the machine.",
@@ -23174,12 +23464,331 @@
       ]
     },
     {
+      "id": "glass-voice-17c2233eec2e08f3",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        49,
+        49
+      ],
+      "kind": "heading",
+      "text": "## Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "sourceText": "## Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-a5a5491a231bb9eb-2",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        51,
+        51
+      ],
+      "kind": "table-header",
+      "text": "| Surface | Action |",
+      "sourceText": "| Surface | Action |",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-a73b4dec7a085c1e-2",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Failure rules",
+      "lines": [
+        52,
+        52
+      ],
+      "kind": "table-separator",
+      "text": "|---|---|",
+      "sourceText": "|---|---|",
+      "classification": "context",
+      "classificationReason": "Markdown structure; locates or labels the adjacent contract, not an independent behavior.",
+      "tests": [],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-69b05246ad4c4656",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        53,
+        53
+      ],
+      "kind": "table-row",
+      "text": "| Media > Timeline | Card for the audio/video in the note. None: pick a file. Two or more: asks which. |",
+      "sourceText": "| Media > Timeline | Card for the audio/video in the note. None: pick a file. Two or more: asks which. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-79288cf1aae2b472",
+          "scope": "Two embeds open the chooser; Escape closes it; a choice makes the card."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-89205f459d2c2193",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        54,
+        54
+      ],
+      "kind": "table-row",
+      "text": "| Media > Attach audio or video | Pick a file; card at the passage in view. Note text not touched. |",
+      "sourceText": "| Media > Attach audio or video | Pick a file; card at the passage in view. Note text not touched. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-a6db102ac8165f32",
+          "scope": "Attach makes a playable card for the picked file; the note text is unchanged."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-74e90622704bf49b",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        55,
+        55
+      ],
+      "kind": "table-row",
+      "text": "| Card > Transcribe / Media > Get transcript | File -> ffmpeg -> pause split -> speech engine. One cue per utterance, source time. Cancel stops, saves nothing. |",
+      "sourceText": "| Card > Transcribe / Media > Get transcript | File -> ffmpeg -> pause split -> speech engine. One cue per utterance, source time. Cancel stops, saves nothing. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-f78dbbbdf23d5a8a",
+          "scope": "Transcribe gives timed cues at source time; a cue seeks to its moment."
+        },
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "transcribe a file: one cue per utterance at source time; cancel; no ffmpeg",
+          "evidence": "ASSERT-aed410504a365fc2",
+          "scope": "ffmpeg -> pause split -> engine yields one cue per utterance at source time."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-499234e49c0232df",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        56,
+        56
+      ],
+      "kind": "table-row",
+      "text": "| Card > Pin here | Pins the current time to the passage crossing 40% of the view. |",
+      "sourceText": "| Card > Pin here | Pins the current time to the passage crossing 40% of the view. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-c1238a13f4c4950b",
+          "scope": "Pin here pins the current time as a band over the passage in view."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-4a7345c11b40336f",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        57,
+        57
+      ],
+      "kind": "table-row",
+      "text": "| Passage pin time chip | Plays from that moment. Playback lights the passage reached and keeps it in view. |",
+      "sourceText": "| Passage pin time chip | Plays from that moment. Playback lights the passage reached and keeps it in view. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-d79a3b818d2b10bc",
+          "scope": "Playback lights the passage reached; a chip plays from its moment."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-767c0c23efe6a620",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        58,
+        58
+      ],
+      "kind": "table-row",
+      "text": "| Card > Pin sections (n) | Lecture `## mm:ss` sections found beside the file become pins. |",
+      "sourceText": "| Card > Pin sections (n) | Lecture `## mm:ss` sections found beside the file become pins. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-d33ffc99387bd0ed",
+          "scope": "Lecture sections beside the file become pins in one press."
+        },
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "companions: a .vtt beside the file wins; a lecture note is the fallback; none is empty",
+          "evidence": "ASSERT-0798e3e45ab2fbee",
+          "scope": "The lecture note beside a file is read for its sections."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-7e73fa869f68fc93",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        60,
+        60
+      ],
+      "kind": "prose",
+      "text": "- Cues already on disk win, no engine run: `<base>.vtt` / `<base>.<lang>.vtt` / `.srt` beside the file, else `<base>.md` lecture note.",
+      "sourceText": "- Cues already on disk win, no engine run: `<base>.vtt` / `<base>.<lang>.vtt` / `.srt` beside the file, else `<base>.md` lecture note.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "companions: a .vtt beside the file wins; a lecture note is the fallback; none is empty",
+          "evidence": "ASSERT-a49daa96a0789dca",
+          "scope": "Captions beside a file win over a lecture note; none gives no cues."
+        },
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-33a333ccf02a7bcd",
+          "scope": "A captioned file shows its cues with no engine run."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-b60a11a72c203d77",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        61,
+        61
+      ],
+      "kind": "prose",
+      "text": "- Attached files are served only by a token the pick registered (`omarkie-asset://media/<token>`, app data `attached-media.json`, newest 500).",
+      "sourceText": "- Attached files are served only by a token the pick registered (`omarkie-asset://media/<token>`, app data `attached-media.json`, newest 500).",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "attach registers only the picked file and serves it by token",
+          "evidence": "ASSERT-bd5985677a5255a7",
+          "scope": "Only picked files resolve, by a registered token."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-c66b1bacf8acbab9",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        62,
+        62
+      ],
+      "kind": "prose",
+      "text": "- Transcribe needs `ffmpeg` on `PATH`; cap 4 h, 2000 cues.",
+      "sourceText": "- Transcribe needs `ffmpeg` on `PATH`; cap 4 h, 2000 cues.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "transcribe a file: one cue per utterance at source time; cancel; no ffmpeg",
+          "evidence": "ASSERT-68a5707900d0a875",
+          "scope": "No ffmpeg on PATH is a named failure; caps are 4 h and 2000 cues."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-056a60f21a8b0b60",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        63,
+        63
+      ],
+      "kind": "prose",
+      "text": "- Undo: attach, transcript, every pin = Glass undo.",
+      "sourceText": "- Undo: attach, transcript, every pin = Glass undo.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-68e3f2f1c22693af",
+          "scope": "Undo removes a transcript, a pin, an attached card and a section batch."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-e7f5a0d1eb191b3a",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        64,
+        64
+      ],
+      "kind": "prose",
+      "text": "- Card and Fold lecture bar share one player clock (`src/voice/use-media-clock.ts`).",
+      "sourceText": "- Card and Fold lecture bar share one player clock (`src/voice/use-media-clock.ts`).",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-media-attach-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-bb75620ab1f571db",
+          "scope": "The card player plays and pauses on Space through the shared clock."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-voice-b713d37aa7c905da",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        32,
-        32
+        66,
+        66
       ],
       "kind": "heading",
       "text": "## Lecture note",
@@ -23194,8 +23803,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        34,
-        34
+        68,
+        68
       ],
       "kind": "prose",
       "text": "- `Lecture YYYY-MM-DD HHMM.md` beside the source note; `(2)` on a clash.",
@@ -23231,8 +23840,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        35,
-        35
+        69,
+        69
       ],
       "kind": "prose",
       "text": "- Audio: `<title>.m4a` (MP4/Opus) beside it, embedded as `![[<title>.m4a]]`. No MP4 recorder: note only, no audio.",
@@ -23280,8 +23889,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        36,
-        36
+        70,
+        70
       ],
       "kind": "prose",
       "text": "- Sections `## mm:ss`: at 0:00, at each Mark, every 5 min.",
@@ -23315,8 +23924,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        37,
-        37
+        71,
+        71
       ],
       "kind": "prose",
       "text": "- Paragraphs: `mm:ss.t text`, time = first word in the audio (0.1 s, floored). New paragraph after a 1.5 s pause or 45 s.",
@@ -23352,8 +23961,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        38,
-        38
+        72,
+        72
       ],
       "kind": "prose",
       "text": "- Times are on the `.m4a` clock: the first 20 s of recorder and transcriber audio are matched at Save, so a seek lands on the word.",
@@ -23381,8 +23990,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        39,
-        39
+        73,
+        73
       ],
       "kind": "prose",
       "text": "- Fold Topic lines and cards play the audio from that second (see `document-workflows.md`).",
@@ -23410,8 +24019,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / AXI",
       "lines": [
-        41,
-        41
+        75,
+        75
       ],
       "kind": "heading",
       "text": "## AXI",
@@ -23426,8 +24035,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / AXI",
       "lines": [
-        43,
-        46
+        77,
+        80
       ],
       "kind": "fence",
       "text": "```\nomarkie-axi voice transcribe --wav take.wav [--mode dictation|memo|lecture|ask] [--language es]\nomarkie-axi memo list --note note.md [--full]\n```",
@@ -23444,8 +24053,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        48,
-        48
+        82,
+        82
       ],
       "kind": "heading",
       "text": "## Failure rules",
@@ -23460,8 +24069,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        50,
-        50
+        84,
+        84
       ],
       "kind": "prose",
       "text": "- Hook fails: audio is kept under `voice-failed/` (newest 20) and the UI says why.",
@@ -23485,8 +24094,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        51,
-        51
+        85,
+        85
       ],
       "kind": "prose",
       "text": "- Empty transcript: no sticky, no memo; notice `No speech was heard.`",
@@ -23510,8 +24119,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        52,
-        52
+        86,
+        86
       ],
       "kind": "prose",
       "text": "- Lecture with no transcript: nothing is written.",
@@ -30510,8 +31119,8 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-glass-voice-bc3ff6cecb581e58",
-      "requirement": "glass-voice-bc3ff6cecb581e58",
+      "id": "GAP-glass-voice-38b08798adee9fbc",
+      "requirement": "glass-voice-38b08798adee9fbc",
       "kind": "assertion-trace",
       "reason": "Actual memo creation/audio/playback is exercised; explicit Media-layer membership is not asserted.",
       "resolution": "Close the stated residual against the full quoted Use contract with named consumer assertions and host/UI evidence where required; preserve the existing partial targets.",
@@ -36209,23 +36818,9 @@
       "file": "tests/voice.test.mjs",
       "case": "missing hook is a config answer, never a crash",
       "assertions": [
-        "assert.equal(voice.info().configured, false)",
+        "assert.equal((await voice.info()).configured, false)",
         "assert.equal(result.ok, false)",
         "assert.equal(result.code, \"config\")"
-      ]
-    },
-    {
-      "id": "ASSERT-bc535a29618cad0c",
-      "file": "tests/glass-voice-desktop.mjs",
-      "case": "<module entry>",
-      "assertions": [
-        "expect(tray).toBeVisible()",
-        "expect(tray.locator('[data-glass-tool=\"voice\"]')).toHaveCount(0)",
-        "expect(tray.locator('[data-glass-tool=\"memo\"]')).toHaveCount(0)",
-        "expect(tray.locator('[data-glass-tool=\"lecture\"]')).toHaveCount(0)",
-        "expect(barePage.locator(\".element-halo-pill\")).toBeVisible()",
-        "expect(barePage.locator(\".glass-bubble\")).toBeVisible()",
-        "expect(barePage.locator(\"[data-bubble-mic]\")).toHaveCount(0)"
       ]
     },
     {
@@ -38079,6 +38674,261 @@
         "assert.ok(count >= 2, `quick review lists every round, got ${count}`)",
         "assert.notEqual(await backdrop(), \"rgba(0, 0, 0, 0)\")",
         "assert.equal((await check.request({ action: \"srs-due\" })).count, 3, \"quick review must not schedule a card\")"
+      ]
+    },
+    {
+      "id": "ASSERT-c08fa042678cd254",
+      "file": "tests/voice.test.mjs",
+      "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+      "assertions": [
+        "assert.deepEqual((await resolveStt({ environment: { ...environment, OMARKIE_STT: '[\"mine\", \"{wav}\"]' }, appData: root })).argv, [\"mine\", \"{wav}\"])",
+        "assert.deepEqual({ source: file.source, argv: file.argv }, { source: \"file\", argv: [\"saved-engine\", \"{wav}\"] })"
+      ]
+    },
+    {
+      "id": "ASSERT-91cdc0b53f75a35a",
+      "file": "tests/voice.test.mjs",
+      "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+      "assertions": [
+        "assert.deepEqual((await resolveStt({ environment: { ...environment, OMARKIE_STT: '[\"mine\", \"{wav}\"]' }, appData: root })).argv, [\"mine\", \"{wav}\"])"
+      ]
+    },
+    {
+      "id": "ASSERT-091201ae7aff842d",
+      "file": "tests/voice.test.mjs",
+      "case": "OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy",
+      "assertions": [
+        "assert.deepEqual({ source: file.source, argv: file.argv }, { source: \"file\", argv: [\"saved-engine\", \"{wav}\"] })"
+      ]
+    },
+    {
+      "id": "ASSERT-33e123f949f0e871",
+      "file": "tests/voice.test.mjs",
+      "case": "with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped",
+      "assertions": [
+        "assert.deepEqual({ source: engine.source, engine: engine.engine, argv: engine.argv },\n    { source: \"omarchy\", engine: \"voxtype\", argv: [path.join(bin, \"voxtype\"), \"transcribe\", \"{wav}\"] })",
+        "assert.deepEqual({ configured: info.configured, engine: info.engine, source: info.source }, { configured: true, engine: \"voxtype\", source: \"omarchy\" })"
+      ]
+    },
+    {
+      "id": "ASSERT-7ebce1d9772e620c",
+      "file": "tests/voice.test.mjs",
+      "case": "superwhisper in cloud mode is never used and says why; offline mode is used",
+      "assertions": [
+        "assert.equal(refused.argv, null)",
+        "assert.deepEqual(refused.notes, [{ engine: \"superwhisper\", reason: \"cloud\" }])",
+        "assert.deepEqual({ engine: used.engine, argv: used.argv }, { engine: \"superwhisper\", argv: [path.join(offline.bin, \"superwhisper\"), \"transcribe\", \"{wav}\"] })"
+      ]
+    },
+    {
+      "id": "ASSERT-d0fd293d1c12b71a",
+      "file": "tests/voice.test.mjs",
+      "case": "a backend with no file mode, or a missing one, falls through to whisper-cli with a local model, else none",
+      "assertions": [
+        "assert.equal(whisper.engine, \"whisper-cli\")",
+        "assert.equal(whisper.argv.at(-3), path.join(hex.root, \"share\", \"whisper.cpp\", \"models\", \"ggml-small.bin\"))",
+        "assert.equal(none.argv, null)",
+        "assert.deepEqual(none.notes, [{ engine: \"voxtype\", reason: \"missing\" }, { engine: \"whisper-cli\", reason: \"no-model\" }])"
+      ]
+    },
+    {
+      "id": "ASSERT-aa122f5b692a33ee",
+      "file": "tests/image-hooks.test.mjs",
+      "case": "the picture tools' speech hook is the voice resolver's engine",
+      "assertions": [
+        "assert.deepEqual(await speechCommand(root), resolved.argv)",
+        "assert.deepEqual(resolved.argv, [\"saved-engine\", \"{wav}\"])"
+      ]
+    },
+    {
+      "id": "ASSERT-8d1e247761aae590",
+      "file": "tests/voice.test.mjs",
+      "case": "with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped",
+      "assertions": [
+        "assert.deepEqual({ ok: result.ok, text: result.text }, { ok: true, text: \"The median nerve.\" })"
+      ]
+    },
+    {
+      "id": "ASSERT-b1ed83d430b13632",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(preferences.locator(\"[data-voice-engine]\")).toHaveText(\"Speech engine: voxtype (Omarchy dictation default)\")",
+        "expect(preferences.locator(\"[data-voice-engine]\")).toHaveAttribute(\"data-voice-engine\", \"none\")"
+      ]
+    },
+    {
+      "id": "ASSERT-a8961188e1a67d13",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(menu.locator(`[data-glass-tool=\"${id}\"]`)).toHaveAttribute(\"aria-disabled\", \"true\")",
+        "expect(menu.locator(`[data-glass-tool=\"${id}\"]`)).toHaveAttribute(\"title\", /Set up voice/)",
+        "expect(barePage.locator(\"[data-bubble-mic]\")).toHaveCount(0)"
+      ]
+    },
+    {
+      "id": "ASSERT-fd3e95bf2695924c",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(menu.locator(\"[data-voice-setup]\")).toContainText(\"multilingual model\")"
+      ]
+    },
+    {
+      "id": "ASSERT-090d1593c1145bee",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(tray.locator(\"[data-glass-media]\")).toContainText(\"Media\")",
+        "expect(menu.locator('[data-glass-tool=\"lecture\"]')).toBeFocused()"
+      ]
+    },
+    {
+      "id": "ASSERT-6d193b6d63accedc",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(page.locator('[data-glass-tool=\"timeline\"]')).toHaveCount(0)",
+        "expect(page.locator('[data-glass-tool=\"timeline\"]')).toBeVisible()"
+      ]
+    },
+    {
+      "id": "ASSERT-79288cf1aae2b472",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(choice.locator(\"[data-glass-media-option]\")).toHaveCount(3)",
+        "expect(choice.locator('[data-glass-media-option=\"0\"]')).toBeFocused()",
+        "expect(choice).toHaveCount(0)",
+        "expect(page.locator(\".glass-timeline\")).toHaveCount(cards + 1)",
+        "expect(page.locator(\".glass-timeline\", { hasText: \"Sidecar line for the embed\" })).toHaveCount(1)"
+      ]
+    },
+    {
+      "id": "ASSERT-a6db102ac8165f32",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(card.locator(\"strong\")).toHaveText(\"lesson\")",
+        "expect.poll(() => media(card, element => element.duration), { timeout: 20_000 }).toBeGreaterThan(599)",
+        "assert.equal(await readFile(file, \"utf8\"), note, \"the note text is not changed by attaching or pinning\")"
+      ]
+    },
+    {
+      "id": "ASSERT-f78dbbbdf23d5a8a",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(card.locator(\"[data-glass-cue]\")).toHaveCount(20, { timeout: 120_000 })",
+        "expect(cue).toContainText(\"Part 11\")",
+        "expect.poll(() => media(card, element => element.currentTime)).toBeGreaterThan(299)",
+        "assert.ok(await media(card, element => element.currentTime) < 301, \"the cue seeks to its own time\")"
+      ]
+    },
+    {
+      "id": "ASSERT-aed410504a365fc2",
+      "file": "tests/media-attach.test.mjs",
+      "case": "transcribe a file: one cue per utterance at source time; cancel; no ffmpeg",
+      "assertions": [
+        "assert.equal(done.cues.length, 3)",
+        "assert.ok(Math.abs(cue.start - index * 3) < 0.6, `cue ${index} at ${cue.start}`)"
+      ]
+    },
+    {
+      "id": "ASSERT-c1238a13f4c4950b",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(bands).toHaveCount(3, { timeout: 20_000 })",
+        "assert.ok(over && under && Math.abs(over.y - under.y) < 2, `${time} rides ${text.trim()}`)"
+      ]
+    },
+    {
+      "id": "ASSERT-d79a3b818d2b10bc",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(page.locator(\"[data-glass-passage-pin][data-following] button\")).toHaveText(\"03:20\")",
+        "expect.poll(() => media(card, element => element.currentTime)).toBeGreaterThan(60)",
+        "assert.ok(await media(card, element => element.currentTime) < 61.5, \"the passage pin seeks to its moment\")",
+        "expect(page.locator(\"[data-glass-passage-pin][data-following] button\")).toHaveText(\"01:00\")"
+      ]
+    },
+    {
+      "id": "ASSERT-d33ffc99387bd0ed",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(sections).toHaveText(\"Pin sections (2)\")",
+        "expect(lecture.locator(\"[data-glass-timestamp]\")).toHaveCount(2)"
+      ]
+    },
+    {
+      "id": "ASSERT-0798e3e45ab2fbee",
+      "file": "tests/media-attach.test.mjs",
+      "case": "companions: a .vtt beside the file wins; a lecture note is the fallback; none is empty",
+      "assertions": [
+        "assert.equal(lecture.from, \"lecture\")"
+      ]
+    },
+    {
+      "id": "ASSERT-a49daa96a0789dca",
+      "file": "tests/media-attach.test.mjs",
+      "case": "companions: a .vtt beside the file wins; a lecture note is the fallback; none is empty",
+      "assertions": [
+        "assert.equal((await companions(path.join(root, \"a.mp4\"))).from, \"captions\")",
+        "assert.equal(lecture.from, \"lecture\")",
+        "assert.deepEqual(await companions(path.join(root, \"c.mp3\")), { transcript: [], sections: [], from: null })"
+      ]
+    },
+    {
+      "id": "ASSERT-33a333ccf02a7bcd",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(withCaptions.locator(\"[data-glass-cue]\")).toHaveCount(2)",
+        "assert.equal(Number(await readFile(counter, \"utf8\")), before, \"captions are read, not transcribed\")"
+      ]
+    },
+    {
+      "id": "ASSERT-bd5985677a5255a7",
+      "file": "tests/media-attach.test.mjs",
+      "case": "attach registers only the picked file and serves it by token",
+      "assertions": [
+        "assert.match(picked.src, /^omarkie-asset:\\/\\/media\\/[0-9a-f]{32}$/u)",
+        "assert.equal(await media.file(\"../etc/passwd\"), null)",
+        "assert.equal(await media.file(\"0\".repeat(32)), null)"
+      ]
+    },
+    {
+      "id": "ASSERT-68a5707900d0a875",
+      "file": "tests/media-attach.test.mjs",
+      "case": "transcribe a file: one cue per utterance at source time; cancel; no ffmpeg",
+      "assertions": [
+        "assert.equal(missing.code, \"no-ffmpeg\")",
+        "assert.deepEqual(transcribeLimits, { cues: 2_000, seconds: 4 * 60 * 60 })",
+        "assert.equal(fewer.cues.length, 2)"
+      ]
+    },
+    {
+      "id": "ASSERT-68e3f2f1c22693af",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(card.locator(\"[data-glass-cue]\")).toHaveCount(0)",
+        "expect(bands).toHaveCount(2)",
+        "expect(video).toHaveCount(0)",
+        "expect(lecture.locator(\"[data-glass-timestamp]\")).toHaveCount(0)"
+      ]
+    },
+    {
+      "id": "ASSERT-bb75620ab1f571db",
+      "file": "tests/glass-media-attach-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect.poll(() => media(card, element => element.currentTime)).toBeGreaterThan(0.3)",
+        "expect.poll(() => media(card, element => element.paused)).toBe(true)"
       ]
     }
   ]
