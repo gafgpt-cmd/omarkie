@@ -1,6 +1,19 @@
 import type { Theme } from "./themes.ts";
 import { t } from "./i18n.ts";
-export interface OmarchyPalette { mode: "dark" | "light"; colors: Record<string, string>; font: string | null }
+// The live desktop's window look (Hyprland): border colours as hex, sizes in px. Absent off Omarchy.
+export interface OmarchyLook { active?: string; inactive?: string; rounding?: number; gapsIn?: number; gapsOut?: number; border?: number }
+export interface OmarchyPalette { mode: "dark" | "light"; colors: Record<string, string>; font: string | null; look?: OmarchyLook }
+const hex = (value: string | undefined) => value && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value) ? value : undefined;
+const size = (value: number | undefined, fallback: number) => Number.isFinite(value) ? Math.max(0, Math.min(64, Math.round(value!))) : fallback;
+// The active ring: the focused pane, the front layer row, a picked card and a floating block wear the desktop's active border.
+function lookCss(scope: string, look: OmarchyLook, accent: string) {
+  const active = hex(look.active) ?? accent, inactive = hex(look.inactive) ?? "transparent", border = Math.max(1, size(look.border, 2));
+  return `:root[data-theme][data-appearance]{--wm-active:${active};--wm-inactive:${inactive};--wm-border:${border}px;--wm-radius:${size(look.rounding, 0)}px;--wm-gap:${size(look.gapsIn, 5)}px;--wm-gap-out:${size(look.gapsOut, 10)}px}`
+    + `${scope} :is([data-ring],.glass-layer-row[data-front],.glass-tile[data-selected],.study-scrap:focus-within,aside[data-side-tile]:focus-within){outline:${border}px solid ${active}!important;outline-offset:-${border}px}`
+    + `${scope} :is(aside[data-side-tile],.note-tabs){border-color:${inactive}}`
+    // Gaps follow Hyprland's inner gap: the page keeps that much air from the side tile, panels and the study rail.
+    + `${scope} .app-shell>:is(.payload-panel,.tutor-panel),${scope} .layers-right{margin-inline-start:var(--wm-gap)}`;
+}
 // Omarchy's bundled Tokyo Night and Flexoki Light; the live theme falls back to Tokyo Night off Omarchy.
 const omarchyLight: OmarchyPalette = { mode: "light", font: null, colors: { background: "#fffcf0", dark_background: "#f2efe4", lighter_background: "#e6e4d9", foreground: "#100f0f", dark_foreground: "#878580", bright_foreground: "#100f0f", accent: "#205ea6", selection: "#cecdc3", muted: "#b7b5ac", red: "#d14d41", yellow: "#d0a215", orange: "#d0772b", green: "#879a39", cyan: "#3aa99f", blue: "#205ea6", magenta: "#ce5d97" } };
 const rosePine: OmarchyPalette = { mode: "dark", font: null, colors: { background: "#191724", dark_background: "#1f1d2e", lighter_background: "#26233a", foreground: "#e0def4", dark_foreground: "#6e6a86", bright_foreground: "#e0def4", accent: "#9ccfd8", selection: "#403d52", muted: "#524f67", red: "#eb6f92", yellow: "#f6c177", orange: "#ebbcba", green: "#31748f", cyan: "#ebbcba", blue: "#9ccfd8", magenta: "#c4a7e7" } };
@@ -49,10 +62,11 @@ export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "oma
     + `${scope} .rich-document blockquote{border-left:3px solid ${c.accent};background:${mix(c.accent, 5)};padding:1px 15px}`
     + `${scope} .rich-document{caret-color:${c.accent}}${scope} .rich-document hr{height:1px}`
     + `${scope} .hljs-keyword,${scope} .hljs-selector-tag,${scope} .hljs-built_in{color:${readable(c.magenta, c, dark)}}${scope} .hljs-string{color:${readable(c.green, c, dark)}}${scope} .hljs-title{color:${readable(c.blue, c, dark)}}${scope} .hljs-number,${scope} .hljs-literal{color:${readable(c.orange, c, dark)}}${scope} .hljs-comment{color:var(--muted);font-style:italic}`
-    + `${scope} *{border-radius:0!important}${scope} :is(.glass-lens,.fold-lens-ring){border-radius:50%!important}${scope} .dirty-dot{border-radius:50%!important;background:${c.accent}}`
+    + `${scope} *{border-radius:${size(palette.look?.rounding, 0)}px!important}${scope} :is(.glass-lens,.fold-lens-ring){border-radius:50%!important}${scope} .dirty-dot{border-radius:50%!important;background:${c.accent}}`
     + `${scope} .file-row.selected{box-shadow:inset 2px 0 ${c.accent}}${scope} .document-title{color:var(--muted)}`
     + `${scope} :is(.toast,.more-menu,.sidebar-switcher-menu,.table-tools,.table-size-picker,.about-dialog,.leave-focus){border:2px solid ${c.accent};box-shadow:none}${scope} .toast{background:${c.background};color:${c.foreground}}`
-    + `${scope} ::-webkit-scrollbar{width:8px;height:8px}${scope} ::-webkit-scrollbar-thumb{background:${mix(c.foreground, 18)}}${scope} ::-webkit-scrollbar-track{background:transparent}`;
+    + `${scope} ::-webkit-scrollbar{width:8px;height:8px}${scope} ::-webkit-scrollbar-thumb{background:${mix(c.foreground, 18)}}${scope} ::-webkit-scrollbar-track{background:transparent}`
+    + (palette.look ? lookCss(scope, palette.look, c.accent) : "");
   return { id, name, description, dark, paper: c.background, ink: c.foreground, accent: c.accent, css };
 }
 // Omarchy colours with the classic reading fonts: Open Sans, plain headings, default chrome and corners.

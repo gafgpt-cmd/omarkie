@@ -82,16 +82,16 @@ export function FlowCardBody({ card }: { card: GlassCard }) {
         </div>
       </div> : <p className="glass-card-error" role="alert">{t("This step is out of reach.")}</p>}
     <div className="glass-card-flow-foot">
-      <button type="button" data-flow-back disabled={!path.length} onClick={() => setPath(path.slice(0, -1))}>
+      <button type="button" data-flow-back title={t("Go back one step")} disabled={!path.length} onClick={() => setPath(path.slice(0, -1))}>
         <ArrowLeft size={11} aria-hidden="true" /><span>{t("Back")}</span>
       </button>
-      <button type="button" data-flow-reset disabled={!path.length} onClick={reset}>
+      <button type="button" data-flow-reset title={t("Start over")} disabled={!path.length} onClick={reset}>
         <RotateCcw size={11} aria-hidden="true" /><span>{t("Start over")}</span>
       </button>
-      <button type="button" data-flow-all aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>
+      <button type="button" data-flow-all title={showAll ? t("Hide steps") : t("Show all steps")} aria-pressed={showAll} onClick={() => setShowAll(value => !value)}>
         {showAll ? t("Hide steps") : t("Show all steps")}
       </button>
-      <button type="button" data-flow-diagram-toggle aria-pressed={showDiagram} onClick={() => setShowDiagram(value => !value)}>
+      <button type="button" data-flow-diagram-toggle title={t("Show or hide the diagram")} aria-pressed={showDiagram} onClick={() => setShowDiagram(value => !value)}>
         {showDiagram ? <EyeOff size={11} aria-hidden="true" /> : <Eye size={11} aria-hidden="true" />}<span>{t("Diagram")}</span>
       </button>
     </div>

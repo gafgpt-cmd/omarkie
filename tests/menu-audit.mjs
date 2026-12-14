@@ -179,7 +179,7 @@ export async function auditEdits(edits) {
   }
 }
 // Commands that open a dialog: action, dialog title.
-export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"], ["user-guide", "使用指南"]];
+export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"], ["user-guide", "使用指南"], ["keyboard-modifiers", "Keyboard & modifiers"]];
 // Block commands: action, starting Markdown, expected Markdown after the command.
 export const blockCommands = [["task-toggle", "- [ ] Audit text\n", /\[x\]/], ["task-done", "- [ ] Audit text\n", /\[x\]/], ["task-undone", "- [x] Audit text\n", /\[ \]/], ["indent", "- Parent\n- Audit text\n", / {2}- Audit/], ["outdent", "- Parent\n  - Audit text\n", /\n- Audit/], ["paragraph-above", "Audit text\n", /^\n/], ["paragraph-below", "Audit text\n", /Audit text\n\n/]];
 // Shared commands each suite must invoke; menu-file owns every supported command not listed here.
@@ -191,7 +191,9 @@ const owned = {
 function assertCoverage() {
   // Export opens a person-facing dialog and shared glass needs a second device; both have their
   // own suites (glass-export, shared-glass), and read-aloud needs a speech hook (tts-desktop), so the in-app inventory audit leaves them out.
-  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass", "tts-paragraph", "tts-cursor", "tts-stop"].includes(item.action)).map(item => item.action);
+  // Desktop manners (scratchpad, layer step, panes, side tile, note tabs, workspaces) need Learning mode and a second note: desktop-manners-desktop.
+  const deskManners = /^(scratchpad|layer-(next|previous)|pane-(next|previous)|side-tile(-wider|-narrower)?|tab-(next|previous)|workspace-(save|[1-9]))$/;
+  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass", "tts-paragraph", "tts-cursor", "tts-stop"].includes(item.action) && !deskManners.test(item.action)).map(item => item.action);
   const required = owned[name] ?? visible.filter(action => !Object.values(owned).flat().includes(action));
   assert.deepEqual(required.filter(action => !invokedActions.has(action)), []);
   pass("Menu inventory coverage", "Every supported shared command this suite owns was invoked in the built app", `${required.length} of ${visible.length} supported commands; unsupported window/tab entries hidden`);
