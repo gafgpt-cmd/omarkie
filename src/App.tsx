@@ -82,6 +82,7 @@ const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
+const KeyboardModifiersDialog = lazy(() => import("./components/KeyboardModifiersDialog"));
 import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
 
 function subscribeHalfTile(listener: () => void) {
@@ -169,7 +170,7 @@ export default function App() {
   const [readOnly, setReadOnly] = useState(false);
   const pluginRuntime = useRef<PluginRuntime | null>(null);
   const [typewriter, setTypewriter] = useState(false);
-  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | InsertKind | null>(null);
+  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | "keyboard-modifiers" | InsertKind | null>(null);
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
@@ -1100,7 +1101,7 @@ export default function App() {
     }
     else if (action === "new-file" || action === "new-folder") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : t("新文件夹") });
     else if (action === "undo-file") void session.fileOperation({ action: "undo" }).catch(e => session.setMessage(e.message));
-    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "table", "link", "reference-link", "footnote"].includes(action)) {
+    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "keyboard-modifiers", "table", "link", "reference-link", "footnote"].includes(action)) {
       setSelectedText(editor()?.selectionText() || ""); setDialog(action as typeof dialog);
     }
     else if (action === "find") editor()?.find();
@@ -1178,7 +1179,10 @@ export default function App() {
           "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action) ||
         (action === "undo" && !!document.querySelector(".explode-view"))
       )) return;
-      if ((action === "undo" || action === "redo") && event.target instanceof Element && event.target.closest(".glass-layer, [data-glass-tray]")) return;
+      // With Glass on the page is read-only, so outside a text field Ctrl+Z belongs to the glass, wherever focus sits.
+      if ((action === "undo" || action === "redo") && event.target instanceof Element && (event.target.closest(".glass-layer, [data-glass-tray]") ||
+        (document.querySelector('.glass-layer[data-glass="on"]') && !document.querySelector(".fold-view") &&
+          !event.target.closest('input, textarea, [contenteditable="true"], .cm-content')))) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
       if (action) {
         event.preventDefault();
@@ -1499,6 +1503,7 @@ export default function App() {
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => { const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line); }} />}
       {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
+      {dialog === "keyboard-modifiers" && <Suspense fallback={null}><KeyboardModifiersDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
