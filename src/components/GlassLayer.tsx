@@ -551,7 +551,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [offscreenOpen, setOffscreenOpen] = useState(false);
   const [tool, setTool] = useState<"select" | "sticky" | "card" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
   const toolRef = useRef(tool);
-  toolRef.current = tool;
+  useLayoutEffect(() => { toolRef.current = tool; }, [tool]);
   if (tool === "ink" && note && inkNote !== note) setInkNote(note);
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
   const [customImage, setCustomImage] = useState<string>();
@@ -4205,7 +4205,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         revealed={revealed} current={examCurrent} onReveal={revealItem} />}
       {tilesOn && !study.exam && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
         onSelect={setSelectedTile} onShape={shapeTile} onReset={resetTile} onSend={note && host.canvas ? sendTile : undefined} />}
-      {note && !study.exam && <FloatingBlocks boxes={layout.tiles ?? []} blocks={() => blocks.current} root={root} layer={layer.current} scroller={scroller}
+      {note && !study.exam && <FloatingBlocks boxes={layout.tiles ?? []} blocks={() => blocks.current} root={root} layer={layerElement} scroller={scroller}
         enabled={tool === "select" && !scrub} onShape={shapeTile} onHome={resetTile} />}
       {grid.on && <div className="glass-grid" aria-hidden="true" data-glass-grid={grid.size} />}
       <div className="glass-guides" ref={guidesEl} aria-hidden="true" data-snap="off">
