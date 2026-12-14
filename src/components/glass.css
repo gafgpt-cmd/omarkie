@@ -928,7 +928,7 @@ body:has([data-glass-tray]) .leave-focus { bottom: calc(14px + var(--glass-tray-
 .glass-card-picker-list { max-height: 220px; overflow: auto; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 6px; list-style: none; }
 .glass-card-picker-list li { display: flex; align-items: stretch; }
 .glass-card-picker-list li[data-active] { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.glass-card-picker-list li[aria-selected="true"] { box-shadow: inset 3px 0 var(--accent); }
+.glass-card-picker-list li[data-picked] { box-shadow: inset 3px 0 var(--accent); }
 .glass-card-picker-list li > button { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; padding: 5px 8px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
 .glass-card-picker-list li > button small { color: var(--muted); font-size: 10.5px; overflow-wrap: anywhere; }
 .glass-card-picker-list li > .glass-card-picker-open { flex: none; align-items: center; justify-content: center; width: 30px; font-size: 16px; color: var(--muted); }

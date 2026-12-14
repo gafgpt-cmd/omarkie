@@ -124,7 +124,7 @@ function GlassCardView({ card, place, note, live, fresh, locked, onToggle, onCac
     </button>
     {!card.folded && <CardBody card={card} note={note} live={live} fresh={fresh} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
       onAccept={onAccept} onLayer={onLayer} onTitle={onTitle} calcValues={calcValues} onCalcChange={setCalcValues} />}
-    {!card.folded && card.free && !locked && <ResizeGrip wrapper={wrapper} width={place.width} onResize={onResize} />}
+    {!card.folded && card.free && !locked && <ResizeGrip width={place.width} onResize={onResize} />}
   </div>;
 }
 
@@ -135,7 +135,7 @@ export default memo(GlassCardView, (previous, next) =>
   && previous.place.x === next.place.x && previous.place.y === next.place.y && previous.place.width === next.place.width);
 
 // The right edge of an open free card: drag to make it wider or narrower.
-function ResizeGrip({ wrapper, width, onResize }: { wrapper: { current: HTMLDivElement | null }; width: number; onResize(width: number): void }) {
+function ResizeGrip({ width, onResize }: { width: number; onResize(width: number): void }) {
   const press = useRef<{ pointer: number; x: number }>(undefined);
   const clamp = (value: number) => Math.round(Math.max(cardMinWidth, Math.min(cardMaxWidth, value)));
   return <span className="glass-card-grip" data-card-grip role="separator" aria-orientation="vertical" title={t("Drag to resize the card")}
@@ -146,8 +146,9 @@ function ResizeGrip({ wrapper, width, onResize }: { wrapper: { current: HTMLDivE
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
     onPointerMove={event => {
-      if (press.current?.pointer !== event.pointerId || !wrapper.current) return;
-      wrapper.current.style.width = `${clamp(width + event.clientX - press.current.x)}px`;
+      const card = event.currentTarget.parentElement;
+      if (press.current?.pointer !== event.pointerId || !card) return;
+      card.style.width = `${clamp(width + event.clientX - press.current.x)}px`;
     }}
     onPointerUp={event => {
       const start = press.current;
@@ -156,7 +157,7 @@ function ResizeGrip({ wrapper, width, onResize }: { wrapper: { current: HTMLDivE
       const next = clamp(width + event.clientX - start.x);
       if (next !== width) onResize(next);
     }}
-    onPointerCancel={() => { press.current = undefined; if (wrapper.current) wrapper.current.style.width = `${width}px`; }} />;
+    onPointerCancel={event => { press.current = undefined; const card = event.currentTarget.parentElement; if (card) card.style.width = `${width}px`; }} />;
 }
 
 // The card's name, typed over in place; Enter or leaving the field keeps it, Escape puts the old one back.
@@ -166,8 +167,13 @@ function TitleField({ title, named, fresh, onTitle }: { title: string; named: st
   const [editing, setEditing] = useState(!!fresh);
   const field = useRef<HTMLInputElement>(null);
   const kept = useRef(false);
-  useEffect(() => { setDraft(title); }, [title]);
-  useEffect(() => { if (fresh) setEditing(true); }, [fresh]);
+  // A new title from outside (undo, redo) or a card turned fresh resets the field during render.
+  const [seen, setSeen] = useState({ title, fresh });
+  if (seen.title !== title || seen.fresh !== fresh) {
+    setSeen({ title, fresh });
+    if (seen.title !== title) setDraft(title);
+    if (fresh && !seen.fresh) setEditing(true);
+  }
   useEffect(() => { if (editing) { field.current?.focus(); field.current?.select(); } }, [editing]);
   if (!editing) return <button type="button" className="glass-card-title-text" data-card-title-show data-empty={!draft && !named || undefined}
     title={t("Card title: click to rename")} onClick={() => setEditing(true)}>{draft || named || t("Name this card")}</button>;
@@ -413,7 +419,8 @@ function LinkPicker({ note, markdown, link, setLink }: { note: string; markdown(
       ...files.filter(relative => fits(noteName(relative))).slice(0, 60)
         .map(relative => ({ link: `[[${noteName(relative)}]]`, label: noteName(relative).split("/").pop()!, detail: noteName(relative), note: relative }))];
   const shown = options.slice(0, 80);
-  useEffect(() => { setActive(0); }, [query, browse]);
+  const [shownFor, setShownFor] = useState({ query, browse });
+  if (shownFor.query !== query || shownFor.browse !== browse) { setShownFor({ query, browse }); setActive(0); }
   async function open(relative: string) {
     const [found] = await vaultNotes([relative]);
     setQuery("");
@@ -426,7 +433,7 @@ function LinkPicker({ note, markdown, link, setLink }: { note: string; markdown(
     {browse && <button type="button" className="glass-card-picker-back" data-card-new-link-back title={t("Back to all notes")}
       onClick={() => { setBrowse(undefined); setQuery(""); }}>{t("‹ All notes")} · {noteName(browse.relative)}</button>}
     <input type="search" value={query} placeholder={browse ? t("Search headings in this note") : t("Search headings and notes")}
-      aria-label={t("Search headings and notes")} data-card-new-link-search role="combobox" aria-expanded="true" aria-controls="glass-card-picker-list"
+      aria-label={t("Search headings and notes")} data-card-new-link-search aria-controls="glass-card-picker-list"
       onChange={event => setQuery(event.target.value)}
       onKeyDown={event => {
         if (event.key === "ArrowDown") { event.preventDefault(); setActive(Math.min(shown.length - 1, active + 1)); }
@@ -434,10 +441,10 @@ function LinkPicker({ note, markdown, link, setLink }: { note: string; markdown(
         else if (event.key === "Enter" && shown[active]) { event.preventDefault(); choose(shown[active]); }
         else if (event.key === "ArrowRight" && shown[active]?.note) { event.preventDefault(); void open(shown[active].note!); }
       }} />
-    <ul className="glass-card-picker-list" id="glass-card-picker-list" role="listbox" aria-label={t("Headings and notes")}>
-      {shown.map((option, index) => <li key={option.link} role="option" aria-selected={option.link === link}
+    <ul className="glass-card-picker-list" id="glass-card-picker-list" aria-label={t("Headings and notes")}>
+      {shown.map((option, index) => <li key={option.link} data-picked={option.link === link || undefined}
         data-active={index === active || undefined}>
-        <button type="button" data-card-new-link-option={option.link} title={t("Show this in the card")}
+        <button type="button" data-card-new-link-option={option.link} aria-pressed={option.link === link} title={t("Show this in the card")}
           onClick={() => choose(option)} onMouseEnter={() => setActive(index)}>
           <span>{option.label}</span><small>{option.detail}</small>
         </button>
