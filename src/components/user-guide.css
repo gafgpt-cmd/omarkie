@@ -86,3 +86,7 @@
   line-height: 1.45;
   color: var(--ink);
 }
+.user-guide-was {
+  font-size: 11px;
+  color: var(--muted);
+}

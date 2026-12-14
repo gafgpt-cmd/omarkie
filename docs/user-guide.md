@@ -132,7 +132,7 @@ Open with top-right **Learning mode** (`Ctrl+Shift+Y`). Organized into 3 groups:
 - **Study cards**: create, edit, delete, generate, and review flashcards for this note.
 - **Search scraps**: search all margin notes, highlights, and scraps across the vault.
 - **Incremental reading**: extract passages to read and process over multiple sessions.
-- **Canvas board**: open the free-form visual board for this folder.
+- **Canvas** (was Canvas board): open the free-form visual board for this folder.
 - **Export notes and cards**: write a Markdown summary of all study notes and cards.
 - **Understanding**: expand to rate paragraph comprehension (Not rated / Lost / Shaky / Solid).
 
