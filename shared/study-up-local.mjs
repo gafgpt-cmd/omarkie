@@ -5,8 +5,10 @@ import { firstSentence } from "./fold-text.mjs";
 import { DOSE_RE, generateQuestions, parseBlocks, sentencesOf } from "./question-gen.mjs";
 
 const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5, traps: 6 };
-// A prohibition: "Never …", "Do not …", "Avoid …", "Evitar …" or "No" + an infinitive leading the sentence, or "contraindicated" anywhere.
-const neverRe = /^(?:(?:never|nunca|do not|don't|avoid|evitar)(?![\p{L}\p{N}])|no \p{L}+(?:ar|er|ir)(?:la|lo|las|los|se)?(?![\p{L}\p{N}]))|(?<![\p{L}\p{N}])(?:never|nunca|contraindicad[oa]s?|contraindicated)(?![\p{L}\p{N}])/iu;
+// A prohibition: "Never …", "Do not …", "Avoid …", "Evitar …" or "No" + an infinitive leading the sentence or a clause after ":" / ";",
+// or "contraindicated" anywhere. "Not routinely" is advice, not a never.
+const neverRe = /(?:^|[:;]\s*)(?:(?:never|nunca|do not|don't|avoid|evitar)(?![\p{L}\p{N}])|no \p{L}+(?:ar|er|ir)(?:la|lo|las|los|se)?(?![\p{L}\p{N}]))|(?<![\p{L}\p{N}])(?:contraindicad[oa]s?|contraindicated)(?![\p{L}\p{N}])/iu;
+const softRe = /(?<![\p{L}\p{N}])(?:routinely|rutinariamente|de forma rutinaria)(?![\p{L}\p{N}])/iu;
 const doseRe = new RegExp(DOSE_RE.source, "giu");
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
 const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
@@ -82,7 +84,7 @@ export function localStudyUp(markdown, options = {}) {
   // Never-do list: every rule the note states as a prohibition, word for word, gathered on one sticky by the first.
   const rules = [];
   for (const block of prose) for (const sentence of sentencesOf(plain(block.text))) {
-    if (rules.length < limits.traps && sentence.length <= 320 && neverRe.test(sentence) && !rules.some(rule => rule.text === sentence)) rules.push({ text: sentence, block });
+    if (rules.length < limits.traps && sentence.length <= 320 && neverRe.test(sentence) && !softRe.test(sentence) && !rules.some(rule => rule.text === sentence)) rules.push({ text: sentence, block });
   }
   if (rules.length >= 2) {
     pieces.push({ type: "traps", fields: { kind: "sticky", text: `${labels.traps}\n${rules.map(rule => `- ${rule.text}`).join("\n")}`.slice(0, 4000), color: "rose", anchor: anchorOf(rules[0].block), x: 800, y: 0, w: 260, h: 200, folded: false } });

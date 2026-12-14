@@ -232,16 +232,17 @@ test("self-test: a short label asks for its first sentence, an instruction is no
   ]);
 });
 
-test("never-do sticky: the note's prohibitions word for word, a symptom list is no rule", () => {
+test("never-do sticky: the note's prohibitions word for word; a symptom list, a fact with never, a not-routinely is no rule", () => {
   const text = [
     "# Hipertermia",
     "",
     "No dolor torácico, no palpitaciones. Administrar dantroleno de inmediato.",
     "",
     "Nunca esperar a la fiebre para tratar. No suspenderla antes del contraste. El succinilcolina está contraindicado.",
+    "La fiebre es tardía: nunca esperes a la fiebre. La compensación nunca normaliza el pH. No suspenderla de forma rutinaria con eGFR alto.",
   ].join("\n");
   const traps = localStudyUp(text, { note: "h.md", labels: { traps: "Nunca hacer" } }).filter(piece => piece.type === "traps");
   assert.equal(traps.length, 1);
-  assert.equal(traps[0].fields.text, "Nunca hacer\n- Nunca esperar a la fiebre para tratar.\n- No suspenderla antes del contraste.\n- El succinilcolina está contraindicado.");
+  assert.equal(traps[0].fields.text, "Nunca hacer\n- Nunca esperar a la fiebre para tratar.\n- No suspenderla antes del contraste.\n- El succinilcolina está contraindicado.\n- La fiebre es tardía: nunca esperes a la fiebre.");
   assert.equal(traps[0].fields.anchor.landmarks[0].line, 5);
 });

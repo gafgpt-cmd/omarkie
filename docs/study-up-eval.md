@@ -1,8 +1,8 @@
 # OM-194 · Study it up eval
 
-**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: Study it up 2.0/5 vs hand-made 5.0/5 after 5 rounds.
+**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: local 2.0/5, local + agent 3.4/5, vs hand-made 5.0/5.
 
-- Scope: local tier only (no agent, no network), `shared/study-up-local.mjs`. Agent tier: unmeasured here.
+- Scope: local tier (`shared/study-up-local.mjs`, no network) and, from round 6, local + agent tier (`study` task in `shared/tutor-verbs.json`).
 - Corpus: [fold fixtures](../tests/fixtures/fold/manifest.json) 01–08 (4 EN, 4 ES). Hand-made = `expected-estudio.md`.
 - Gate test: `tests/study-up-eval.test.mjs` (in `npm test`).
 
@@ -14,7 +14,7 @@
 | Highlights verbatim | **Pass · 01–08** | Every highlight quote is a source substring. |
 | Note untouched | **Pass · 01–08** | Base files byte-identical before, after run, after Undo. |
 | One Undo clears a run | **Pass · 01–08** | One Undo leaves zero drafts. |
-| Blind Claude ≥4/5 vs hand-made | **Fail · 01–08** | Round 5: 2.0/5 vs 5.0/5; hand-made preferred 8/8. |
+| Blind Claude ≥4/5 vs hand-made | **Fail · 01–08** | Round 6 (local + agent): 3.375/5 vs 5.0/5; hand-made preferred 8/8. Local alone, round 5: 2.0/5. |
 
 ## Blind Claude rating
 
@@ -31,6 +31,7 @@
 | 3 · sharper self-test | 1.875 | 5.0 | 8/8 | 0 / 9 interpretive |
 | 4 · no repeats, context | 1.875 | 5.0 | 8/8 | 0 / 11 interpretive |
 | 5 · Never do sticky | 2.0 | 5.0 | 8/8 | 0 / 10 interpretive |
+| 6 · local + agent tier | 3.375 | 5.0 | 8/8 | 3 (one note) / 7 interpretive |
 
 Fixed after round 1:
 
@@ -63,3 +64,12 @@ Why it still fails (judges, round 5):
 - Misses rules without a number or negation word.
 
 Takeaway: verbatim-only tier plateaus near 2/5. Reaching ≥4 needs synthesis (tables, contrasts, merged rules): agent tier, held by the same invented-words gate.
+
+Round 6: local + agent tier.
+
+- Agent: a Claude agent given the `study` task only (empty learner sentence); its pieces go through `agentStudyPieces` (exact `near` quote, one paragraph). 168/170 kept.
+- Task now asks for what the local tier cannot make: `A vs B` stickies, a key-numbers sticky, contrast / threshold / next-step cards, cue-style, no mechanism or ranking the note lacks.
+- Discrimination 1–2 → 4–5. Overall 3–4 per note (4,3,4,4,3,3,3,3); hand-made still preferred 8/8.
+- Judges, against it: local sections repeat what the agent says; `Never do` held a not-routinely advice and a fact with "never" (fixed: clause-start only, "routinely" excluded); 3 interpretive claims on 02 (agent).
+
+Takeaway: synthesis lifts the score but not to 4. Next: drop local sections the agent covers in the same run.
