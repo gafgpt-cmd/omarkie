@@ -173,7 +173,13 @@ async function addImage() {
 }
 
 // One simple action per tool: returns the kind that must grow.
-const inkReady = () => expect(page.locator("[data-ink-surface]")).toHaveCount(1, { timeout: 2_000 }).catch(() => {});
+// The surface mounts before it lies over the passage: wait until the stroke start is on it.
+const inkReady = async key => {
+  if (await expect(page.locator("[data-ink-surface]")).toHaveCount(1, { timeout: 2_000 }).then(() => false, () => true)) return;
+  const rect = await box(para(key));
+  const start = { x: rect.x + rect.width * 0.15, y: rect.y + rect.height * 0.5 };
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-ink-surface]") != null, start), { timeout: 2_000 }).toBe(true).catch(() => {});
+};
 const pick = name => tray.locator(`[data-glass-tool="${name}"]`).click();
 const tools = {
   sticky: async () => { await pick("sticky"); await clickIn(para("a"), 0.9); await page.keyboard.type("hi"); return "note"; },
@@ -186,8 +192,8 @@ const tools = {
     return "label";
   },
   // The stroke waits for the ink surface the tool mounts; a hidden or locked ink layer may never mount it.
-  pen: async () => { await tray.locator('[data-glass-tool="ink"]').click(); await inkReady(); await line("a"); return "ink"; },
-  highlighter: async () => { await pick("highlighter"); await inkReady(); await line("b"); return "ink"; },
+  pen: async () => { await tray.locator('[data-glass-tool="ink"]').click(); await inkReady("a"); await line("a"); return "ink"; },
+  highlighter: async () => { await pick("highlighter"); await inkReady("b"); await line("b"); return "ink"; },
   arrow: async () => { await pick("arrow"); const a = await box(para("a")), c = await box(para("c")); await drag({ x: a.x + 40, y: a.y + a.height / 2 }, { x: c.x + 60, y: c.y + c.height / 2 }); return "arrow"; },
   clip: async () => { await pick("clip"); await clickIn(para("b"), 0.92); return "clip"; },
   "extra-page": async () => { await pick("extra-page"); await clickIn(para("c"), 0.92); return "page"; },
