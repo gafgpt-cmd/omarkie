@@ -43,3 +43,16 @@
 [data-mastery-state="shaky"] .cockpit-mastery-dot { background: var(--warning, #c88730); }
 [data-mastery-state="weak"] .cockpit-mastery-dot { background: var(--error, #bf566f); }
 @media (max-width: 760px) { .cockpit-grid { grid-template-columns: minmax(0, 1fr); } }
+button.cockpit-retention-pill { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+button.cockpit-retention-pill[aria-disabled="true"] { cursor: default; }
+button.cockpit-retention-pill:hover:not([aria-disabled="true"]) { border-color: var(--accent); }
+.cockpit-flow { margin-bottom: 12px; }
+.cockpit-flow > header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.cockpit-flow h3, .cockpit-note h3 { margin: 0; font-size: 14px; }
+.cockpit-note { margin-bottom: 14px; }
+.cockpit-note h3 small { color: var(--muted); font-weight: 400; margin-inline-start: 6px; }
+.cockpit-note ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 6px 0 0; padding: 0; }
+.cockpit-note button { display: grid; gap: 2px; min-width: 96px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; font-variant-numeric: tabular-nums; }
+.cockpit-note button:hover:not(:disabled) { background: var(--sidebar); }
+.cockpit-note button:disabled { opacity: .5; cursor: default; }
+.cockpit-note small { color: var(--muted); font-size: 11px; }

@@ -7,7 +7,8 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { menuCommand } from "./menu-command.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 

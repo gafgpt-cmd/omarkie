@@ -8,6 +8,13 @@ import { appReady } from "./app-readiness.mjs";
 import visualRuntime from "./visual-runtime.json" with { type: "json" };
 
 const exact = name => ({ name, exact: true });
+// A new card opens with its title field focused: the reader names it on the card.
+const nameCard = async (page, title) => {
+  const name = page.locator("[data-card-title-edit]:focus");
+  await expect(name).toBeVisible({ timeout: 20_000 });
+  await name.fill(title);
+  await name.press("Enter");
+};
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
 // Under 821 px the rail is a closed drawer and Review sits in the Layers chips, collapsed until a person opens them.
 const layers = async (page, expanded) => {
@@ -147,7 +154,7 @@ test("glass", async ({}, info) => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await capture("compare-dialog");
     await page.keyboard.press("Escape");
-    await page.locator('[data-glass-tool="card"]').click();
+    await page.locator('[data-glass-tool="card"]').press("Enter");
     const dialog = page.getByRole("dialog", exact(t("New card")));
     for (const [kind, view] of [["static", "section"], ["ai", "ai"], ["menu", "menu"], ["calc", "calc"], ["flow", "flow"], ["prompt", "prompt"]]) {
       await dialog.locator(`[data-card-new-kind="${kind}"]`).click();
@@ -607,7 +614,7 @@ test("study", async ({}, info) => {
 test("live-cards", async ({}, info) => {
   const { page, t, capture, close } = await launchBench(info, "live-cards");
   const openCard = async kind => {
-    await page.locator('[data-glass-tool="card"]').click();
+    await page.locator('[data-glass-tool="card"]').press("Enter");
     const dialog = page.getByRole("dialog", exact(t("New card")));
     await dialog.locator(`[data-card-new-kind="${kind}"]`).click();
     return dialog;
@@ -615,13 +622,13 @@ test("live-cards", async ({}, info) => {
   try {
     await glass(page, t);
     let dialog = await openCard("calc");
-    await dialog.locator("[data-card-new-title]").fill("Gate duration");
     await dialog.locator("[data-card-new-formula]").fill("rate * duration");
     await dialog.locator("[data-card-new-unit]").fill("m");
     await dialog.locator("[data-card-new-inputs]").fill("rate | Rate | m/s | 0 | 10\nduration | Duration | s | 0 | 200");
     await dialog.locator("[data-card-new-citation]").fill("Synthetic canal exercise");
     await capture("calculator-dialog");
     await dialog.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Gate duration");
     const calc = page.locator('.glass-card[data-card-kind="calc"]').first();
     await calc.locator('[data-card-input="rate"] input').fill("2");
     await calc.locator('[data-card-input="duration"] input').fill("70");
@@ -632,12 +639,12 @@ test("live-cards", async ({}, info) => {
     await capture("calculator-range");
     await calc.locator("[data-card-pill]").click();
     dialog = await openCard("calc");
-    await dialog.locator("[data-card-new-title]").fill("Wrong unit");
     await dialog.locator("[data-card-new-formula]").fill("rate * duration");
     await dialog.locator("[data-card-new-unit]").fill("kg");
     await dialog.locator("[data-card-new-inputs]").fill("rate | Rate | m/s | 0 | 10\nduration | Duration | s | 0 | 200");
     await dialog.locator("[data-card-new-citation]").fill("Synthetic canal exercise");
     await dialog.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Wrong unit");
     const wrong = page.locator('.glass-card[data-card-kind="calc"]').filter({ hasText: "Wrong unit" });
     await wrong.locator('[data-card-input="rate"] input').fill("2");
     await wrong.locator('[data-card-input="duration"] input').fill("70");
@@ -645,11 +652,11 @@ test("live-cards", async ({}, info) => {
     await capture("calculator-unit-error");
     await wrong.press("Delete");
     dialog = await openCard("flow");
-    await dialog.locator("[data-card-new-title]").fill("Gate check");
     await dialog.locator("[data-card-new-flow]").fill("Question: Is the upstream gate closed?\n- Yes\n  Result: Open the downstream gate.\n- No\n  Question: Is the walkway clear?\n  - Yes\n    Result: Close the upstream gate.\n  - No\n    Result: Clear the walkway first.");
     await dialog.locator("[data-card-new-citation]").fill("Synthetic canal exercise");
     await capture("flow-dialog");
     await dialog.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Gate check");
     const flow = page.locator('.glass-card[data-card-kind="flow"]');
     await expect(flow.locator("[data-flow-question]")).toBeVisible();
     await capture("flow-question");

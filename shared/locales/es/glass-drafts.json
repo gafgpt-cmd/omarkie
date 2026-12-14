@@ -1,0 +1,17 @@
+{
+  "Accept all drafts": "Aceptar todos los borradores",
+  "Accept draft": "Aceptar borrador",
+  "Accept draft: keep it as your own mark": "Aceptar borrador: quedártelo como marca propia",
+  "Accept drafts in {{name}} ({{n}})": "Aceptar borradores en {{name}} ({{n}})",
+  "Accept the draft first.": "Primero acepta el borrador.",
+  "Draft by {{by}}": "Borrador de {{by}}",
+  "Draft by {{by}}. Not in review, export or the board until you accept it.": "Borrador de {{by}}. Fuera del repaso, la exportación y el tablero hasta que lo aceptes.",
+  "Drafts": "Borradores",
+  "Drafts the agent proposed. Accept keeps them; reject removes them.": "Borradores que propuso el agente. Aceptar los conserva; rechazar los quita.",
+  "Reject draft": "Rechazar borrador",
+  "Reject draft: remove it (Undo brings it back)": "Rechazar borrador: quitarlo (Deshacer lo recupera)",
+  "Reject drafts in {{name}} ({{n}})": "Rechazar borradores en {{name}} ({{n}})",
+  "Reject drafts in {{name}} ({{n}}). One Undo brings them back.": "Rechazar borradores en {{name}} ({{n}}). Un Deshacer los recupera.",
+  "Run {{n}}": "Tanda {{n}}",
+  "Your layer": "Tu capa"
+}

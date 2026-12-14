@@ -73,6 +73,7 @@ omarkie-axi export --note <note.md> --mode cheatsheet --out <out.md> --vault <va
 | `glass merge-down <magnet>` | Preview (`--preview`) or merge into Markdown | User accepts in Omarkie; `glass merge-undo` reverses |
 | `glass lift-up --element <id>` | Copy paragraph/image onto Glass; base untouched | `--note <note.md>` |
 | `glass card add` / `eval` | Propose cited `calc` or `flow` interactive card | User clicks Accept in Omarkie before `eval` |
+| `glass add --draft` / `--run <id>` | Land any mark as a dashed AI draft | `--by <name>`, `--credit '{"url","title","date","licence"}'`; one `--run` = one Undo step |
 | `glass label add\|hide\|reveal` | Pin occlusion quiz labels on images | `--image <magnet> --text <name> --x <0..1> --y <0..1>` |
 | `glass tracing add\|show\|hide` | Draw/toggle tracing sheets over an image | `--image <id> --sheet <id> --points <json>` |
 | `compare set` | Control before/after compare slider | `--magnet <id> --value <0-100> [--swap]` |
@@ -103,6 +104,7 @@ Use these names when telling the user where to click. Same names as the menu bar
 | `glass --on` | **Display → Glass overlay**, or Learning mode → **Glass** (`G`) |
 | `glass layers …` | **Layers** panel (Learning mode rail) |
 | `propose`, `glass card add` (proposed) | Accept / Reject on the paragraph or card |
+| `glass add --draft\|--run` | Dashed frame with AI tag, ✓ / ✕ on the mark; **Layers** panel → **Drafts** row accepts per layer, per run or all |
 | `glass merge-down` | **Merge down** on the mark |
 | `fold show --stop <s>` | Fold bar stops: Full · Brief · Key · Takeaway · Topic · Estudio |
 | `export --mode fold\|slides` | Fold bar **Compare and export** → **Markdown** / **Marp** |
@@ -119,6 +121,7 @@ Use these names when telling the user where to click. Same names as the menu bar
 | Sticky colours | Must be one of: `yellow`, `rose`, `blue`, `green`, `violet`, `slate` (`pink` is rejected). |
 | Magnet IDs | Always pass `--magnet <id>` if you plan to `move`/`edit`/`delete` immediately, or read `magnet.id` (not the top-level note `id` hash) from output. |
 | Calculator / flow cards | `glass card add --card calc` lands as `status: proposed; Accept it in Omarkie` until the user clicks Accept. |
+| Drafts | Stay out of SRS (`srs-card` refuses), export and Send to board until accepted. Credits: http(s) links only. |
 | Five fixed layers | `ink`, `notes`, `media`, `cards`, `comments`. Never create per-element layers. |
 | Bulk delete via CLI | Run `glass list`, filter by layer/kind, call `glass delete --magnet <id>` per target (all land safely in Glass Trash, undoable). |
 | Direct file edits | Never overwrite base `.md` directly during a Tutor session; use `propose` or `glass merge-down --preview` so the user accepts changes explicitly. |
