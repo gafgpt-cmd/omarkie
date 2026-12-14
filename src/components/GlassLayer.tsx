@@ -619,7 +619,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const frame = surface.getBoundingClientRect();
     const places: Record<string, GlassPlacement> = {};
     const needsArrows = latest.current.arrows.length > 0 || latest.current.tool === "arrow"
-      || latest.current.labels.length > 0 || latest.current.tool === "label";
+      || latest.current.labels.length > 0 || latest.current.tool === "label" || (latest.current.tool === "ink" && magicRef.current);
     const lines = new Map<string, number | null>();
     // Exact block first, then the six-landmark resolver: an edited paragraph keeps its mark.
     const matchLine = (anchor: Parameters<typeof matchIndexed>[1] | undefined) => {
@@ -1137,7 +1137,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, magic, showingArrows, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -2420,6 +2420,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const surface = layer.current;
     if (!surface) return undefined;
     const frame = surface.getBoundingClientRect();
+    // The Arrow tool's own end first, so a drawn arrow lands where the Arrow tool would put it.
+    const hit = hitTest(clientX, clientY, frame);
+    if (hit) return hit.end;
     const x = clientX - frame.left, y = clientY - frame.top;
     let best: { area: number; end: ArrowMark["from"] } | undefined;
     let near: { dist: number; area: number; end: ArrowMark["from"] } | undefined;
@@ -2446,13 +2449,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       consider(dist, box.width * box.height, { kind: "element", element: id, anchor: anchorOf(block) });
     }
     return best?.end ?? near?.end;
-  }, []);
+  }, [hitTest]);
 
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
   // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
     setChip(null);
-    if (!magicRef.current || stroke.tool !== "pen") return;
+    // Smart ink reads every freehand stroke: the Pen and the pen highlighter.
+    if (!magicRef.current || (stroke.tool !== "pen" && stroke.tool !== "highlighter")) return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
     if (points.length < 3) return;
     const result = classifyGesture(points, { lines: lineRects(points) });
@@ -2469,6 +2473,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       else { apply(); setChip({ kind: chipKind, low: false, at, revert }); }
     };
     if (result.kind === "underline") {
+      // A highlighter stroke along a line already is the highlight.
+      if (stroke.tool === "highlighter") return;
       startChip(() => {
         const apply = () => inkApi.current?.setFields(stroke.id, {
           tool: "highlighter", size: inkWidths.highlighter[0], color: inkColors.highlighter[0] });
@@ -3346,7 +3352,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label={t("Move tiles")} title={t("Move tiles: drag, size, turn and fuse the ice")}
       onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")} title={t("Smart ink: circle words, underline, draw an arrow")}
+    <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")}
+      title={t(tool === "ink" && inkTool !== "eraser" ? "Smart ink: circle words, underline, draw an arrow" : "Smart ink works with the Pen and pen highlighter")}
       onClick={() => {
         const next = !magic;
         setMagic(next);
