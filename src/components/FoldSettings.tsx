@@ -68,7 +68,7 @@ export function FoldSettings({ value, change, note }: { value: Preferences; chan
         {setting.route === "payload" && <>
           <label className="workspace-field">{t("Model")}<input spellCheck={false} maxLength={256} placeholder={value.payloadModel} value={setting.payloadModel} onChange={e => update(slot, { payloadModel: e.target.value })} /></label>
           <p className="dialog-note">{t("Empty uses the Payload model.")}</p>
-          {route.code === "FOLD_PAYLOAD_UNSET" && <p className="form-error">{t("Enable Payload and allow its endpoint above first.")}</p>}
+          {route.code === "FOLD_PAYLOAD_UNSET" && <p className="form-error">{t("Set the Payload base URL and model above, and allow a remote endpoint.")}</p>}
         </>}
         {route.code === "FOLD_MODEL_UNSET" && <p className="form-error">{t("Name a model for this route.")}</p>}
         {kind === "remote" && destination !== null && <>

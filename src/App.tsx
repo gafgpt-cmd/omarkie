@@ -583,7 +583,6 @@ export default function App() {
   }
   const activeEditorReady = active ? readyEditors[active.id] : undefined;
   const payloadSupported = !!window.desktop?.payloadRequest;
-  const payloadEnabled = preferences.payloadEnabled && payloadSupported;
   const learningSaved = readingVisible && !!active.path && !!session.folder &&
     active.path.replaceAll("\\", "/").startsWith(session.folder.replaceAll("\\", "/").replace(/\/?$/, "/"));
   const ladderModel = useLadder(learningSaved ? vaultRelative(session.folder, active.path) : undefined,
@@ -592,7 +591,7 @@ export default function App() {
   const tutorOpen = !!tutorKey && tutor === tutorKey;
   // Payload and the Tutor curtain share the side slot; the editor being ready is not a Tutor.
   // Keying this on tutorKey hid Payload in every Learning session whose editor stayed mounted.
-  const payloadAvailable = payloadEnabled && !tutorOpen;
+  const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
@@ -1107,7 +1106,6 @@ export default function App() {
     else if (action === "note-board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
-      if (!preferences.boardEnabled) { session.setMessage(t("Enable the Sketch add-on in Settings first.")); return; }
       void (async () => {
         const current = vaultRelative(session.folder, active?.path);
         if (current !== boardNote) {
@@ -1288,7 +1286,7 @@ export default function App() {
         setLevel={(level: UiLevel) => setPreferences(previous => ({ ...previous, level }))}
         kid={{ tool: kidTool, reason: !active ? t("Open a note first.") : !glassSupported || !readingSupported ? t("Drawing needs the desktop app.") : undefined }}
         payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
-          reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
+          reason: tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
       {glassOffer && (
         <div className="glass-banner" role="status">
@@ -1463,7 +1461,7 @@ export default function App() {
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
               saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
-              boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
+              boardRequest={boardRequest}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}

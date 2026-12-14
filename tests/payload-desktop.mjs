@@ -38,20 +38,23 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const button = page.getByRole("button", { name: t("Payload"), exact: true });
   await expect(rich.getByRole("heading", { name: "Geometry fixture" })).toBeVisible();
-  await expect(button).toBeDisabled();
-  await expect(button).toHaveAttribute("aria-description", /.+/);
+  // Payload is on by default: the button works before setup, loads lazily, and sends nothing on open.
+  await expect(button).toBeEnabled();
   assert.equal(bundleRequests.filter(url => /\/PayloadPanel-[^/]+\.js$/.test(url)).length, 0);
   assert.equal(requests.length, 0);
+  const box = await button.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  const panel = page.getByRole("complementary", { name: t("Payload"), exact: true });
+  const send = panel.getByRole("button", { name: "Send text for summary" });
+  await expect(panel).toContainText(t("Configure and allow the Payload endpoint in Preferences."));
+  await expect(send).toBeDisabled();
+  assert.equal(requests.length, 0);
 
-  await page.keyboard.press("ControlOrMeta+,");
+  await panel.getByRole("button", { name: "Preferences", exact: true }).click();
   const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
-  await preferences.getByLabel(t("Enable Payload")).check();
   await preferences.getByLabel(t("Payload model")).fill("fixture");
   await preferences.getByLabel(t("Payload base URL")).fill("https://inference.example.test/v1");
   await preferences.getByRole("button", { name: "Done", exact: true }).click();
-  await button.click();
-  const panel = page.getByRole("complementary", { name: t("Payload"), exact: true });
-  const send = panel.getByRole("button", { name: "Send text for summary" });
   await expect(send).toBeDisabled();
   await panel.getByRole("button", { name: "Preferences", exact: true }).click();
   await preferences.getByLabel(t("Allow Payload requests to {{origin}}", { origin: "https://inference.example.test" })).check();

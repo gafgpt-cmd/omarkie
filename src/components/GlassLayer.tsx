@@ -384,9 +384,9 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 
 const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
 
-export default function GlassLayer({ editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardEnabled, boardRequest }: {
+export default function GlassLayer({ editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardRequest }: {
   editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
-  live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
+  live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number };
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -498,6 +498,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
   const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
+  const voiceSetup = t("Set OMARKIE_STT to use voice."), ocrSetup = t("Set OMARKIE_OCR to read ink.");
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -1174,10 +1175,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   if (boardRequest && boardRequest.note === note && handledBoard !== boardRequest.at) {
     const board = boards.find(item => item.id === boardRequest.magnet);
     // Board links wait for the first list when they just opened the note.
-    if (!boardEnabled || board || layout.loaded) {
+    if (board || layout.loaded) {
       setHandledBoard(boardRequest.at);
-      if (!boardEnabled) setNotice("Enable the Sketch add-on in Settings first.");
-      else if (!board) setNotice("Board not found in this note.");
+      if (!board) setNotice("Board not found in this note.");
       else setBoardOpen({ id: board.id, name: board.name });
     }
   }
@@ -3535,7 +3535,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, []);
   useLayoutEffect(publishBottomLayout, [tool, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
-    [voice.configured, boardEnabled, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
+    [voice.configured, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
 
   // Dragging the Card button onto the page drops the new card's corner where the pointer is let go.
   const dragCardTool = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -3558,14 +3558,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => void createTimeline()}><AudioLines size={15} /></button>
     <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label={t("Sticky note")} title={`${t("Sticky note")} (N)`} onClick={() => pickTool("sticky")}><StickyIcon size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticky")}</span></button>
     <button type="button" data-glass-tool="image" aria-label={t("Image")} title={t("Image: drop, paste or choose a file")} onClick={() => picker.current?.click()}><ImageIcon size={15} /></button>
-    {boardEnabled && <button type="button" data-glass-board aria-label={t("Sketch")} title={t("Sketch: Excalidraw drawings kept with this note")}
-      onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>}
+    <button type="button" data-glass-board aria-label={t("Sketch")} title={t("Sketch: Excalidraw drawings kept with this note")}
+      onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>
     <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
-    {voice.configured && <>
-      <button type="button" data-glass-tool="voice" aria-pressed={tool === "voice"} aria-label={t("Voice to sticky")} title={t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })} onClick={() => pickTool("voice")}><Mic size={15} /></button>
-      <button type="button" data-glass-tool="memo" aria-pressed={tool === "memo"} aria-label={t("Voice memo")} title={t("Voice memo: audio plus transcript on the Media layer")} onClick={() => pickTool("memo")}><AudioLines size={15} /></button>
-      <button type="button" data-glass-tool="lecture" aria-pressed={tool === "lecture"} aria-label={t("Lecture recording")} title={t("Lecture: transcribe a long session, save it as a new note")} onClick={() => pickTool("lecture")}><FileAudio size={15} /></button>
-    </>}
+    {([["voice", t("Voice to sticky"), t("Voice: hold {{key}}, or click a paragraph", { key: voice.key }), Mic],
+      ["memo", t("Voice memo"), t("Voice memo: audio plus transcript on the Media layer"), AudioLines],
+      ["lecture", t("Lecture recording"), t("Lecture: transcribe a long session, save it as a new note"), FileAudio]] as const).map(([id, label, hint, Icon]) =>
+      <button key={id} type="button" data-glass-tool={id} aria-pressed={tool === id} aria-label={label}
+        aria-disabled={!voice.configured || undefined} aria-description={voice.configured ? undefined : voiceSetup}
+        title={voice.configured ? hint : `${label}: ${voiceSetup}`}
+        onClick={() => { if (voice.configured) pickTool(id); else setNotice(voiceSetup); }}><Icon size={15} /></button>)}
     <input ref={picker} type="file" accept="image/*,.heic,.heif,.tif,.tiff" multiple hidden data-glass-file
       onChange={event => {
         const files = [...(event.target.files ?? [])];
@@ -3626,8 +3628,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-study-find aria-haspopup="dialog" aria-label={t("Find videos and pictures online")}
       title={t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes.")}
       onClick={() => void askFind()}><Globe size={15} /></button>
-    {ocrReady && <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")} title={t("Read a drawn stroke with the OCR hook")}
-      onClick={() => { setOcrMode(current => !current); setTool("select"); setChip(null); setNotice(t(ocrMode ? "Ink reading off." : "Click an ink stroke to read it.")); }}><ScanText size={15} /></button>}
+    <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")}
+      aria-disabled={!ocrReady || undefined} aria-description={ocrReady ? undefined : ocrSetup}
+      title={ocrReady ? t("Read a drawn stroke with the OCR hook") : `${t("Read ink")}: ${ocrSetup}`}
+      onClick={() => {
+        if (!ocrReady) { setNotice(ocrSetup); return; }
+        setOcrMode(current => !current); setTool("select"); setChip(null); setNotice(t(ocrMode ? "Ink reading off." : "Click an ink stroke to read it."));
+      }}><ScanText size={15} /></button>
     <button type="button" data-glass-scrub-open aria-label={t("Time scrub")} title={t("Time scrub: replay how the glass grew")}
       onClick={() => void openScrub()}><History size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />

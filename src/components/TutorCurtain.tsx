@@ -121,7 +121,7 @@ export default function TutorCurtain({ target, studyTarget, draft, preferences, 
       {localRoute ? <div id="payload-send-notice" className="payload-notice">
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
         {live && <TutorConnection live={live} />}
-      </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
+      </div> : <PayloadNotice origin={connection?.confirmedOrigin} paragraph configure={configure} />}
       {sourcePreview ? <details className="tutor-source"><RenderedHtml as="summary" html={sourcePreview.quote} />
         <RenderedHtml html={sourcePreview.text} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
       {anchor && !validSource && <p className="form-error">{t("Select non-empty text up to 24 KB.")}</p>}
