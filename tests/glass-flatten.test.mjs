@@ -102,10 +102,11 @@ test("one diff, accept two of four, undo restores bytes and marks; stale note re
 });
 
 test("a highlight whose words sit on another line stays on Glass", async () => {
-  const { folder, service } = await vault();
+  const { folder, service, add } = await vault();
+  await add("m-kept", { kind: "comment", text: "Mine.", anchor: anchor("Last paragraph.") });
   const highlights = [{ id: "mark-2", quote: "salt water", line: 5 }];
   const { flatten } = await service.request({ action: "flatten-preview", note: "Note.md", highlights });
-  assert.deepEqual(flatten.hunks, []);
+  assert.deepEqual(flatten.hunks.map(hunk => hunk.id), ["m-kept"]);
   assert.deepEqual(flatten.stays.map(item => [item.id, item.reason]), [["hl-mark-2", "Its words are not in the note any more."]]);
   assert.equal(await readFile(path.join(folder, "Note.md"), "utf8"), text);
 });
