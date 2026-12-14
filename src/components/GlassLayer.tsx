@@ -1012,7 +1012,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         return undefined;
       }
     });
-  }, [acceptHistory, glassCall, recount, scope]);
+  }, [acceptHistory, glassCall, recount, scope, setNotice]);
 
   const loadSeq = useRef(0);
   // One mapping from stored magnets to the live layers; the scrub replays the same shapes
@@ -1178,7 +1178,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (value.markdownChanged) await reloadNote?.();
     await load();
     if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
-  }, [send, load, reloadNote, scope]);
+  }, [send, load, reloadNote, scope, setNotice, setChip, setSwapTarget, setSelected, setSelectedArrow]);
   const reloadAfterMutation = useCallback(async () => { historyConflict.current = undefined; await load(); }, [load]);
 
   useLayoutEffect(() => {
@@ -1973,7 +1973,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         ? { ...item, notePath: saved || item.notePath, savedAt: typeof savedAt === "string" ? savedAt : item.savedAt } : item));
       setNotice(saved ? t("Saved as {{note}}", { note: saved }) : "Saved as a note.");
     } catch (error) { setNotice(message(error)); }
-  }, [glassCall, scope]);
+  }, [glassCall, scope, setNotice]);
 
   const anchorLine = (anchor: ClipPage["anchor"]) => {
     for (const landmark of anchor.landmarks) if (landmark.kind === "block" && landmark.line) return landmark.line;
@@ -2091,7 +2091,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setTool("select");
     // A page-image target carries its own anchor; the host refuses a label-level one ("Unknown label field: anchor.").
     void send({ action: "add", magnet: label.id, fields: labelFieldsOf(label) });
-  }, [labelTargetAt, send]);
+  }, [labelTargetAt, send, setNotice]);
 
   const patchLabel = useCallback((id: string, patch: Partial<GlassLabel>, persist = true) => {
     setLabels(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
@@ -2116,13 +2116,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       ? { action: "srs-card", magnet: label.id, front, back, source: "label" }
       : { action: "srs-answer", magnet: label.id, front, back, grade, create: false, source: "label" })
       .then(() => window.dispatchEvent(new CustomEvent("omarkie:study-changed")));
-  }, [labelContext, send]);
+  }, [labelContext, send, setRevealed]);
 
   const setStudyMode = useCallback((patch: Partial<StudyState>) => {
     setStudy(current => ({ ...current, ...patch }));
     if (patch.labelsHidden !== undefined) setRevealed(new Set());
     void send({ action: "study-set", ...patch });
-  }, [send]);
+  }, [send, setRevealed]);
 
   const gradePrompt = useCallback(async (id: string, grade: SrsGrade) => {
     const value = await send({ action: "card", mode: "review", magnet: id, grade });
@@ -2133,7 +2133,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return { due, graded: value.graded === true };
   }, [send]);
 
-  const revealItem = useCallback((id: string) => setRevealed(values => new Set(values).add(id)), []);
+  const revealItem = useCallback((id: string) => setRevealed(values => new Set(values).add(id)), [setRevealed]);
 
   // Exam mode hides the facts the page turns on (definitions, key terms, numbers, list items), picked from the
   // note's markdown so the same page always hides the same spans; chips sit only on the blocks mounted now.
@@ -2311,7 +2311,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       setTimestamps(current => current.filter(item => item.id !== id));
       setNotice(message(error));
     });
-  }, [send]);
+  }, [send, setNotice]);
 
   const setTimelineDuration = useCallback((id: string, duration: number) => {
     if (!(duration > 0)) return;
@@ -2333,7 +2333,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (next === "eraser") return;
     setInkSize(current => inkWidths[next].includes(current) ? current : inkDefaults(next).size);
     setInkColor(current => inkColors[next].includes(current) ? current : inkDefaults(next).color);
-  }, []);
+  }, [setNotice]);
 
 
   const stickyCascade = useRef(0);
@@ -2510,7 +2510,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     reader.onerror = () => setNotice("That image could not be read.");
     reader.readAsDataURL(file);
-  }, []);
+  }, [setNotice]);
 
   // An arrow joins two marks or page elements; both ends stay anchored.
   const createArrow = useCallback((from: ArrowMark["from"], to: ArrowMark["to"]) => {
@@ -2597,7 +2597,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setQuotes(current => current.filter(item => item.id !== id));
     setSelected(current => current === id ? undefined : current);
     setSelectedArrow(current => current === id ? undefined : current);
-  }, []);
+  }, [setSelected, setSelectedArrow]);
 
   // A removed mark that held focus hands it to the pencil case, not to the page body.
   const removeMark = useCallback((id: string) => {
@@ -2978,7 +2978,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setNotice(value.added ? t("Study it up added {{n}} drafts. Accept or reject them in the drafts tray.", { n: value.added }) : t("Nothing to study in this note yet."));
     if (value.added) setTrayAt(Date.now());
     return value;
-  }, [reloadAfterMutation, send]);
+  }, [reloadAfterMutation, send, setNotice]);
   useEffect(() => registerStudyUp(studyUp), [studyUp]);
   // Online tier: the search words (headings only) show first; only "Search online" mints the one-shot consent.
   const [findAsk, setFindAsk] = useState<{ note: string; queries: string[] }>();
@@ -2991,7 +2991,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (!value || latest.current.note !== note) return;
     if (!value.queries?.length) { setNotice(t("Nothing to search for: this note has no headings or text yet.")); return; }
     setFindAsk({ note, queries: value.queries });
-  }, [glassCall]);
+  }, [glassCall, setNotice, setFindAsk]);
   const goFind = useCallback(async () => {
     const ask = findAsk;
     setFindAsk(undefined);
@@ -3007,7 +3007,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setNotice(value.added ? t("Found {{n}} videos and pictures as drafts, each with its source.", { n: value.added })
       : value.warnings?.[0] ?? t("Nothing found online for this note."));
     if (value.added) setTrayAt(Date.now());
-  }, [findAsk, reloadAfterMutation, send, vault]);
+  }, [findAsk, reloadAfterMutation, send, vault, setFindAsk, setNotice]);
 
   const openScrub = useCallback(async () => {
     const note = latest.current.note;
@@ -3028,7 +3028,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined); setChip(null); setTool("select");
       showScrub(session, index, magnets);
     } catch (error) { if (current()) setNotice(message(error)); }
-  }, [glassCall, scope, showScrub]);
+  }, [glassCall, scope, showScrub, setNotice, setSelected, setSelectedArrow, setChip]);
 
   const scrubTo = useCallback((index: number) => {
     const session = scrubSession.current;
@@ -3042,7 +3042,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     }, error => {
       if (mine === scrubRequest.current) { setScrubAim(null); setNotice(message(error)); }
     });
-  }, [glassCall, showScrub]);
+  }, [glassCall, showScrub, setNotice]);
 
   const returnToNow = useCallback(() => {
     scrubRequest.current += 1;
@@ -3051,7 +3051,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setPlaying(false);
     setSelected(undefined); setSelectedArrow(undefined); setEditing(undefined);
     void load();
-  }, [load]);
+  }, [load, setPlaying, setSelected, setSelectedArrow]);
 
   useEffect(() => {
     if (!playing || !scrub) return;
@@ -3200,7 +3200,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if (value?.merge) { setMergeOpen(value.merge); setMergeStale(undefined); setMergeDone(false); }
     } catch (error) { setNotice(message(error)); }
     finally { setMergeBusy(false); }
-  }, [documentSaved, glassCall]);
+  }, [documentSaved, glassCall, setNotice]);
 
   const acceptMerge = useCallback(async (preview: MergePreview) => {
     const path = latest.current.note;
@@ -3219,7 +3219,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       await load();
     } catch (error) { setNotice(message(error)); }
     finally { setMergeBusy(false); }
-  }, [glassCall, load, reloadNote, scope]);
+  }, [glassCall, load, reloadNote, scope, setNotice]);
 
 
   const jumpToSource = useCallback((source: { line: number }) => {
@@ -3237,7 +3237,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       setNotice("Lifted onto the glass. The page is unchanged.");
     } catch (error) { setNotice(message(error)); }
     finally { performance.mark("omarkie:glass-lift-settled"); }
-  }, [documentSaved, glassCall, load, scope]);
+  }, [documentSaved, glassCall, load, scope, setNotice]);
 
   useEffect(() => {
     const onAction = (event: Event) => {
