@@ -1,0 +1,17 @@
+{
+  "Accept all drafts": "全部接受草稿",
+  "Accept draft": "接受草稿",
+  "Accept draft: keep it as your own mark": "接受草稿：保留为你自己的标记",
+  "Accept drafts in {{name}} ({{n}})": "接受{{name}}中的草稿（{{n}}）",
+  "Accept the draft first.": "请先接受草稿。",
+  "Draft by {{by}}": "{{by}} 的草稿",
+  "Draft by {{by}}. Not in review, export or the board until you accept it.": "{{by}} 的草稿。接受前不会进入复习、导出或看板。",
+  "Drafts": "草稿",
+  "Drafts the agent proposed. Accept keeps them; reject removes them.": "智能体提出的草稿。接受即保留，拒绝即移除。",
+  "Reject draft": "拒绝草稿",
+  "Reject draft: remove it (Undo brings it back)": "拒绝草稿：移除（撤销可恢复）",
+  "Reject drafts in {{name}} ({{n}})": "拒绝{{name}}中的草稿（{{n}}）",
+  "Reject drafts in {{name}} ({{n}}). One Undo brings them back.": "拒绝{{name}}中的草稿（{{n}}）。一次撤销即可恢复。",
+  "Run {{n}}": "第 {{n}} 轮",
+  "Your layer": "你的图层"
+}
