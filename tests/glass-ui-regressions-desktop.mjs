@@ -1214,7 +1214,7 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
             await palette.locator("[data-sticker-file]").setInputFiles({ name: "source.txt", mimeType: "text/plain", buffer: Buffer.from("Not an image.") });
             await expect(page.locator(".glass-notice")).toHaveText("Las imágenes para pegatinas deben ser PNG, JPEG, WebP o GIF.");
           }
-          if (label === "Arrows") await expect(palette.locator(selector)).toHaveAttribute("title", spanish("Straight"));
+          if (label === "Arrows") await expect(palette.locator(selector)).toHaveAttribute("title", spanish("Straight arrow: a direct line between its two ends; drag its middle handle to add a corner"));
           if (text === "Bite") {
             await expect(palette.locator("[data-ink-eraser=stroke]")).toHaveAccessibleName(spanish("Whole stroke"));
             await expect(palette.locator(selector)).toHaveAttribute("title", spanish("Rub out part of a stroke"));
