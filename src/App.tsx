@@ -1106,7 +1106,7 @@ export default function App() {
     else if (action === "note-board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
-      if (!preferences.boardEnabled) { session.setMessage(t("Enable the Board add-on in Settings first.")); return; }
+      if (!preferences.boardEnabled) { session.setMessage(t("Enable the Sketch add-on in Settings first.")); return; }
       void (async () => {
         const current = vaultRelative(session.folder, active?.path);
         if (current !== boardNote) {

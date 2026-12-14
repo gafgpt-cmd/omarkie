@@ -1168,7 +1168,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     // Board links wait for the first list when they just opened the note.
     if (!boardEnabled || board || layout.loaded) {
       setHandledBoard(boardRequest.at);
-      if (!boardEnabled) setNotice("Enable the Board add-on in Settings first.");
+      if (!boardEnabled) setNotice("Enable the Sketch add-on in Settings first.");
       else if (!board) setNotice("Board not found in this note.");
       else setBoardOpen({ id: board.id, name: board.name });
     }
@@ -3538,7 +3538,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => void createTimeline()}><AudioLines size={15} /></button>
     <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label={t("Sticky note")} title={`${t("Sticky note")} (N)`} onClick={() => pickTool("sticky")}><StickyIcon size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticky")}</span></button>
     <button type="button" data-glass-tool="image" aria-label={t("Image")} title={t("Image: drop, paste or choose a file")} onClick={() => picker.current?.click()}><ImageIcon size={15} /></button>
-    {boardEnabled && <button type="button" data-glass-board aria-label={t("Boards")} title={t("Boards: optional Excalidraw diagrams")}
+    {boardEnabled && <button type="button" data-glass-board aria-label={t("Sketch")} title={t("Sketch: Excalidraw drawings kept with this note")}
       onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>}
     <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
     {voice.configured && <>
@@ -4134,11 +4134,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       </div>
     </div>, document.body)}
     {boardPicker && createPortal(<div className="board-picker-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setBoardPicker(false); }}>
-      <section className="board-picker" ref={boardBox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Boards")}>
-        <header role="none"><h2>{t("Boards")}</h2><button type="button" aria-label={t("Close boards")} onClick={() => setBoardPicker(false)}>×</button></header>
+      <section className="board-picker" ref={boardBox} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t("Sketch")}>
+        <header role="none"><h2>{t("Sketch")}</h2><button type="button" aria-label={t("Close Sketch")} title={t("Close Sketch")} onClick={() => setBoardPicker(false)}>×</button></header>
         <ul>{boards.map(board => <li key={board.id}><button type="button" data-board-open={board.id}
           onClick={() => { setBoardPicker(false); setBoardOpen({ id: board.id, name: board.name }); }}>{board.name}</button></li>)}</ul>
-        <button type="button" className="board-picker-new" data-board-new onClick={() => void createBoard()}>{t("New board")}</button>
+        <button type="button" className="board-picker-new" data-board-new onClick={() => void createBoard()}>{t("New sketch")}</button>
       </section>
     </div>, document.body)}
     {boardOpen && note && <Suspense fallback={<div className="board-loading board-loading-fixed" role="status">{t("Loading board…")}</div>}>

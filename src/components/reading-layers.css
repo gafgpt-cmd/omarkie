@@ -295,7 +295,7 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .glass-layer-chips { flex-wrap: wrap; overflow-x: visible; }
 .glass-layer-spread { display: grid; place-items: center; padding: 3px; border-radius: 4px; color: var(--muted); }
 .glass-layer-spread:hover, .glass-layer-spread:focus-visible { color: var(--accent); }
-.glass-layer-row .glass-layer-spread { grid-area: 1 / 5; }
+.glass-layer-row .glass-layer-spread { grid-area: 1 / 6; }
 .board-layer-row { margin-bottom: 4px; border-style: dashed; }
 
 .fold-toggle, .explode-toggle { display: flex; align-items: center; gap: 6px; }

@@ -153,7 +153,7 @@ try {
   await expect(page.locator(".glass-layer")).toHaveCount(1);
   assert.equal(await page.locator("[data-glass-board]").count(), 0, "board tray button is off by default");
   await preferences();
-  const boardToggle = page.getByRole("checkbox", { name: "Enable boards (Excalidraw)", exact: true });
+  const boardToggle = page.getByRole("checkbox", { name: "Enable Sketch (Excalidraw)", exact: true });
   await expect(boardToggle).not.toBeChecked();
   await boardToggle.check();
   await closePreferences();

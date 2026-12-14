@@ -255,8 +255,8 @@ test("GS12 GS11 exam takes and restores focus", async () => {
 
 test("GS21 GS11 board picker traps Tab and restores focus", async () => {
     // GS-21: the picker keeps Tab inside and gives focus back on Escape.
-    const board = page.getByRole("button", { name: "Canvas board", exact: true });
-    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+    const board = page.getByRole("button", { name: "Canvas", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
     await expect(board).toBeVisible();
     await board.click();
     await expect(picker).toBeVisible();
@@ -272,8 +272,8 @@ test("GS21 GS11 board picker traps Tab and restores focus", async () => {
 });
 
 test("S1 GS21 board traps Tab and closes to its opener", async () => {
-    const board = page.getByRole("button", { name: "Canvas board", exact: true });
-    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+    const board = page.getByRole("button", { name: "Canvas", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
     // GS-21 / S1: a board just opened has focus, keeps Tab inside, and Escape (nothing selected) closes it to the opener.
     await expect(board).toBeVisible();
     await board.click();
@@ -301,10 +301,10 @@ test("S1 GS21 board traps Tab and closes to its opener", async () => {
 });
 
 test("GS20 first board card fits at natural size", async () => {
-    const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+    const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
     // GS-20: the first Text card on an empty board fits at 100%, not 400%.
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
-    const boardMenuItem = page.getByRole("menuitem", { name: "Canvas board…", exact: true });
+    const boardMenuItem = page.getByRole("menuitem", { name: "Canvas…", exact: true });
     await expect(boardMenuItem).toBeVisible();
     await boardMenuItem.click();
     const betaName = picker.getByRole("textbox", { name: "New board name", exact: true });

@@ -125,7 +125,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   return <div className="board-backdrop" role="dialog" aria-modal="true" aria-label={name}>
     <section className="board-shell">
       <header className="board-heading">
-        <div><strong>{name}</strong><span className="board-hint">{t("Local board · saved in .omarkie/assets")}</span></div>
+        <div><strong>{name}</strong><span className="board-hint">{t("Local sketch · saved in .omarkie/assets")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
           {status === "loading" && <Loader2 size={14} className="board-spin" />}
           {status === "saving" && <Loader2 size={14} className="board-spin" />}

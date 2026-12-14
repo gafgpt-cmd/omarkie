@@ -9,9 +9,13 @@ interface GuideEntry {
   feature: string;
   open: string;
   detail: string;
+  // Old names, shown and searched, so a renamed feature is still found by what it was called.
+  was?: string;
   command?: string;
   modifier?: string;
 }
+// The old English name stays searchable in every language, beside its translation.
+const oldName = (name: string) => t(name) === name ? name : `${t(name)} · ${name}`;
 
 interface GuideSection {
   id: string;
@@ -54,6 +58,18 @@ export default function UserGuideDialog({ close }: { close(): void }) {
         { feature: t("Card"), open: `${t("Glass")} → ${t("Card")}`, detail: t("Pin a live margin card: linked Section, cached AI answer, expandable Menu, Calculator, Decision flow, or inline Review prompt.") },
         { feature: t("Exam mode"), open: `${t("Glass")} → ${t("Exam")}`, detail: t("Fold every glass card, bubble, and image label into a self-test quiz. Use Space to reveal and 1-4 to grade.") },
         { feature: t("More Glass tools"), open: `${t("Glass")} toolbar`, detail: t("Pin images, labels, arrows, cutout clips, extra pages, before/after compare sliders, glass tiles, or replay Time scrub.") },
+      ],
+    },
+    {
+      id: "boards",
+      title: t("Boards"),
+      entries: [
+        { feature: t("Note board"), open: `${t("Layers")} → ${t("Note board")} · Alt+0`, was: `${oldName("Board")} · ${oldName("Board layer")}`,
+          detail: t("This note's own board as a layer: cards you send float beside their words. No cards yet: the eye shows how to send one and Open board.") },
+        { feature: t("Canvas"), open: `${t("显示")} → ${t("Canvas…")} / ${t("Left rail")} → ${t("Canvas")}`, was: oldName("Canvas board"),
+          detail: t("Free .canvas boards in the folder, the JSON Canvas format Obsidian uses: cards, notes, links, groups and arrows.") },
+        { feature: t("Sketch"), open: `${t("Glass")} → ${t("Sketch")}`, was: `${oldName("Boards")} · ${oldName("Board add-on")}`,
+          detail: t("Excalidraw drawings kept with the note. Turn on the Sketch add-on in Settings first.") },
       ],
     },
     {
@@ -106,7 +122,7 @@ export default function UserGuideDialog({ close }: { close(): void }) {
     .map(section => ({
       ...section,
       entries: needle
-        ? section.entries.filter(entry => `${entry.feature} ${entry.open} ${entry.detail}`.toLowerCase().includes(needle))
+        ? section.entries.filter(entry => `${entry.feature} ${entry.open} ${entry.detail} ${entry.was ?? ""}`.toLowerCase().includes(needle))
         : section.entries,
     }))
     .filter(section => section.entries.length > 0);
@@ -146,6 +162,7 @@ export default function UserGuideDialog({ close }: { close(): void }) {
                     <dt>
                       <strong>{entry.feature}</strong>
                       {entry.open && <span className="user-guide-open">{entry.command ? <kbd>{entry.open}</kbd> : entry.open}</span>}
+                      {entry.was && <span className="user-guide-was" data-guide-was>{t("Was: {{names}}", { names: entry.was })}</span>}
                     </dt>
                     {entry.detail && <dd>{entry.detail}</dd>}
                   </div>
