@@ -1583,11 +1583,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
 
   // OM-169: a board card pinned to the note lands as a sticky on its line, linked back to the card. Glass Undo takes it off.
   useEffect(() => {
-    let frame = 0, tries = 0;
+    let frame = 0;
     const pin = () => {
       cancelAnimationFrame(frame);
       if (!pinWaiting(note)) return;
-      if (!loaded.current || !blocks.current.length) { if (tries++ < 120) frame = requestAnimationFrame(pin); return; }
+      if (!loaded.current || !blocks.current.length) { frame = requestAnimationFrame(pin); return; }
       const request = takePin(note);
       if (!request) return;
       if (lockedLayer("sticky")) { setNotice("Notes & stickers layer is locked."); return; }
