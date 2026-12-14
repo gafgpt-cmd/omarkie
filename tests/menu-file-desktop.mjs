@@ -1,7 +1,7 @@
 // Menu audit, part 3 of 3: block formatting, exports, sidebar views, insert dialogs, find, files, images, workflows, language and quit.
 import { expect } from "playwright/test";
 import assert from "node:assert/strict";
-import { readFile, readdir, writeFile, mkdir, stat, symlink } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, stat, chmod } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { createServer } from "node:http";
@@ -12,6 +12,11 @@ import { glassStateFile, readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
+// A quit that races the Glass close exits with the native watcher's unsubscribe pending: SIGABRT, not exit 0.
+const exitStatus = () => {
+  const child = application.process();
+  return new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));
+};
 await runMenuAudit(async () => {
   await auditEdits(blockEdits);
   for (const kind of ["html", "pdf", "docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs"]) {
@@ -411,7 +416,10 @@ await runMenuAudit(async () => {
   await command("preferences");
   const pandoc = await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc);
   if (pandoc) {
-    chosenPandoc = path.join(data, "selected-pandoc"); await symlink(pandoc, chosenPandoc);
+    // A wrapper, not a symlink: version managers (mise shims) dispatch by argv[0] name and reject a renamed link.
+    chosenPandoc = path.join(data, "selected-pandoc");
+    await writeFile(chosenPandoc, `#!/bin/sh\nexec '${pandoc.replaceAll("'", "'\\''")}' "$@"\n`);
+    await chmod(chosenPandoc, 0o755);
     await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, chosenPandoc);
     await preferences().getByRole("button", { name: t("选择 Pandoc…"), exact: true }).click({ force: true });
     await expect(preferences()).toContainText(chosenPandoc);
@@ -599,10 +607,11 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "native", "shortcut"]) {
     await application.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 2 }); });
-    const closed = application.waitForEvent("close");
+    const closed = application.waitForEvent("close"), exited = exitStatus();
     await command("close-window", route);
     await closed;
-    pass(`Close Window: ${route}`, "Application window actually closes");
+    assert.deepEqual(await exited, { code: 0, signal: null });
+    pass(`Close Window: ${route}`, "Application window actually closes and the app exits cleanly");
     await launch();
     if (chosenPandoc) {
       assert.equal(await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc), chosenPandoc);
@@ -611,11 +620,12 @@ await runMenuAudit(async () => {
   }
   for (const item of inventory.find(item => item.role === "windowmenu")?.submenu || []) checks.push({ item: `Native Window > ${item.label}`, expected: "Native window role changes window state", observed: "Native desktop window state is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
   checks.push({ item: "Native Quit shortcut", expected: "Ctrl+Q quits through the native accelerator", observed: "Native accelerator dispatch is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
-  const closed = application.waitForEvent("close");
+  const closed = application.waitForEvent("close"), exited = exitStatus();
   await application.evaluate(({ Menu, BrowserWindow }, label) => {
     const item = Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === label);
     item.click(item, BrowserWindow.getAllWindows()[0]);
   }, t("退出 Omarkie"));
   await closed; quitted();
-  pass("Native Quit menu", "Application actually exits");
+  assert.deepEqual(await exited, { code: 0, signal: null });
+  pass("Native Quit menu", "Application actually exits cleanly");
 });
