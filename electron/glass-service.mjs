@@ -2975,7 +2975,7 @@ function magnetViewFromMap(magnet) {
   return { id: magnet.id, fields, kind: fields.kind ?? null, deleted: !!magnet.deleted?.active };
 }
 
-const stickyFieldNames = new Set(["kind", "text", "color", "anchor", "x", "y", "w", "h", "folded", "source"]);
+const stickyFieldNames = new Set(["kind", "text", "color", "anchor", "x", "y", "w", "h", "folded", "source", "board"]);
 const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 
 function sourceField(value) {
@@ -3005,6 +3005,12 @@ export function stickyFields(fields) {
       values.folded = value;
     } else if (field === "source") {
       values.source = sourceField(value);
+    } else if (field === "board") {
+      const text = item => typeof item === "string" && item.length > 0 && item.length <= 4096 && !item.includes("\u0000");
+      if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => key !== "file" && key !== "card") || !text(value.file) || !text(value.card)) {
+        throw new Error("A pinned sticky's board link needs its board file and card.");
+      }
+      values.board = { file: value.file, card: value.card };
     } else {
       const limits = field === "w" || field === "h" ? [72, 4000] : [-200_000, 200_000];
       if (!finite(value, limits[0], limits[1])) throw new Error(`Sticky ${field} must be a number between ${limits[0]} and ${limits[1]}.`);

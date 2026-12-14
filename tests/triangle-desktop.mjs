@@ -291,6 +291,10 @@ try {
   const pinned = page.locator(".glass-note", { has: page.locator(`[data-glass-board-card="${tileId}"]`) });
   await expect(pinned).toHaveCount(1);
   await expect(pinned.locator("textarea")).toHaveValue(/^Sleep consolidates/);
+  // The pin is stored with its card link, not only drawn.
+  await expect.poll(() => page.evaluate(async card => ((await window.desktop.glass({ note: "lecture.md", action: "show" }))?.value?.magnets ?? [])
+    .filter(magnet => !magnet.deleted && magnet.fields?.kind === "sticky" && magnet.fields?.board?.card === card).length, tileId)).toBe(1);
+  await expect(page.locator(".glass-notice", { hasText: "Unknown sticky note field" })).toHaveCount(0);
   await page.locator("[data-glass-undo]").click();
   await expect(pinned).toHaveCount(0);
   await openBoard();
