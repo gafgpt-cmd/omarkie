@@ -115,14 +115,14 @@ export default function GlassImageFrame({ image, place, selected, note, scroller
       if (paint.current) paint.current.style.transform = `translate3d(${placed.dx}px, ${placed.dy}px, 0) rotate(var(--glass-image-rot, 0deg))`;
     } else if (current.mode === "resize") {
       const width = Math.min(maxWidth ?? Number.POSITIVE_INFINITY, Math.max(48, Math.round(current.w + dx)));
-      const height = shift.current ? Math.max(40, Math.round(width / image.aspect)) : Math.max(40, Math.round(current.h + dy));
+      const height = event.shiftKey || shift.current ? Math.max(40, Math.round(width / image.aspect)) : Math.max(40, Math.round(current.h + dy));
       frame.current.style.width = `${width}px`;
       frame.current.style.height = `${height}px`;
       if (paint.current) { paint.current.style.width = `${width}px`; paint.current.style.height = `${height}px`; }
       onLiveSize(width, height);
     } else {
       const angle = (Math.atan2(event.clientY - current.y, event.clientX - current.x) * 180) / Math.PI + 90;
-      const snappedAngle = shift.current ? Math.round(angle / 15) * 15 : Math.round(angle);
+      const snappedAngle = event.shiftKey || shift.current ? Math.round(angle / 15) * 15 : Math.round(angle);
       const value = `${Math.max(-360, Math.min(360, snappedAngle))}deg`;
       frame.current.style.setProperty("--glass-image-rot", value);
       if (paint.current) paint.current.style.setProperty("--glass-image-rot", value);
