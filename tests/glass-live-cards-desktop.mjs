@@ -86,12 +86,19 @@ async function openGlass(page, name = heading) {
   return rich;
 }
 async function openDialog(page, kind) {
-  await page.locator('[data-glass-tool="card"]').click();
+  await page.locator('[data-glass-tool="card"]').press("Enter");
   const dialog = page.getByRole("dialog", { name: "New card" });
   await expect(dialog).toBeVisible();
   await dialog.locator(`[data-card-new-kind="${kind}"]`).click();
   return dialog;
 }
+// A new card opens with its title field focused: the reader names it on the card.
+const nameCard = async (page, title) => {
+  const name = page.locator("[data-card-title-edit]:focus");
+  await expect(name).toBeVisible({ timeout: 20_000 });
+  await name.fill(title);
+  await name.press("Enter");
+};
 const calcCard = page => page.locator('.glass-card[data-card-kind="calc"]');
 const unfold = async (page, card) => {
   if (await card.getAttribute("data-folded") !== "true") return;
@@ -111,12 +118,12 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await resize(app, page, 1440);
     await rich.locator("p[data-cid]", { hasText: firstLine }).click();
     const dialog = await openDialog(page, "calc");
-    await dialog.locator("[data-card-new-title]").fill("Weight dose");
     await dialog.locator("[data-card-new-formula]").fill("dose * weight");
     await dialog.locator("[data-card-new-unit]").fill("mg");
     await dialog.locator("[data-card-new-inputs]").fill("dose | Dose | mg/kg | 0 | 10\nweight | Weight | kg | 0 | 200");
     await dialog.locator("[data-card-new-citation]").fill("Synthetic protocol §4.2");
     await dialog.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Weight dose");
     const calc = calcCard(page);
     await expect(calc).toHaveCount(1, { timeout: 20_000 });
     await expect(dialog).toHaveCount(0);
@@ -140,12 +147,12 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await expect(calc.locator("[data-card-panel]")).toHaveCount(0);
     await rich.locator("p[data-cid]", { hasText: secondLine }).click();
     const mismatch = await openDialog(page, "calc");
-    await mismatch.locator("[data-card-new-title]").fill("Wrong unit");
     await mismatch.locator("[data-card-new-formula]").fill("dose * weight");
     await mismatch.locator("[data-card-new-unit]").fill("mL");
     await mismatch.locator("[data-card-new-inputs]").fill("dose | Dose | mg/kg | 0 | 10\nweight | Weight | kg | 0 | 200");
     await mismatch.locator("[data-card-new-citation]").fill("Synthetic protocol §9");
     await mismatch.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Wrong unit");
     const wrong = page.locator('.glass-card[data-card-kind="calc"]', { hasText: "Wrong unit" });
     await expect(wrong).toHaveCount(1, { timeout: 20_000 });
     await expect(mismatch).toHaveCount(0);
@@ -179,10 +186,10 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await resize(app, page, 1440);
     await rich.locator("p[data-cid]", { hasText: secondLine }).click();
     const dialog = await openDialog(page, "flow");
-    await dialog.locator("[data-card-new-title]").fill("Stability flow");
     await dialog.locator("[data-card-new-flow]").fill(flowText);
     await dialog.locator("[data-card-new-citation]").fill("Synthetic guideline (2026)");
     await dialog.locator("[data-card-new-submit]").click();
+    await nameCard(page, "Stability flow");
     const flowView = flowCard(page);
     await expect(flowView).toHaveCount(1, { timeout: 20_000 });
     await expect(dialog).toHaveCount(0);
