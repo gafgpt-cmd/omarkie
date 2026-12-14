@@ -6,7 +6,7 @@ const stripMd = text => clean(String(text ?? "").replace(/==([^=]+)==/g, "$1").r
 const tokensOf = text => clean(text).toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 const wordsOf = text => new Set(tokensOf(text));
 const FENCE_OPEN_RE = /^(?:(`{3,})[^`]*|(~{3,}).*)$/;
-const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)\b|%(?!\w))/i;
+const DOSE_RE = /\b\d+(?:[.,]\d+)?\s*(?:(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mmol|mEq\/L|mEq|mmHg|cmH2O|min|h|kg|g|UI|L\/min)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])|%(?!\w))/iu;
 
 function splitTableCells(line) {
   const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");

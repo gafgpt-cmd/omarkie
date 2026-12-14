@@ -5,7 +5,7 @@ import { firstSentence } from "./fold-text.mjs";
 import { generateQuestions, parseBlocks } from "./question-gen.mjs";
 
 const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5 };
-const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?:\/[\p{L}µ]+(?:\d(?:\.\d+)?)?)*(?![\p{L}\p{N}])/giu;
+const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?:\/(?:\d+(?:[.,]\d+)?\s*)?[\p{L}µ²]+)*(?![\p{L}\p{N}])/giu;
 const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
 const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();

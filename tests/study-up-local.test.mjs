@@ -187,3 +187,13 @@ The normal anion gap is 8 to 12 mEq/L and creatinine 1,4 mg/dL stays put.
   assert.ok(!pieces.some(piece => /\\text|\$\$/.test(JSON.stringify(piece.fields.question ?? piece.fields.quote ?? ""))), "no display math");
   for (const card of pieces.filter(piece => piece.type === "question-mcq")) assert.equal(card.fields.question.split("\n").length, 4, card.fields.question);
 });
+
+test("a cloze blanks the whole per-area unit, comma decimal included", () => {
+  const text = "# Metformina\n\nCon un eGFR ≥60 mL/min/1,73 m² puede utilizarse a dosis plena, con control anual de función renal.\n";
+  const pieces = localStudyUp(text, { note: "m.md", labels: { placeholder: "[…]" } });
+  const cloze = pieces.find(piece => piece.type === "question-cloze" || /\[…\]/.test(piece.fields?.question ?? ""));
+  assert.ok(cloze, JSON.stringify(pieces.map(piece => piece.type)));
+  assert.equal(cloze.fields.answer, "60 mL/min/1,73 m²");
+  assert.ok(cloze.fields.question.includes("≥[…] puede"), cloze.fields.question);
+  assert.ok(pieces.some(piece => piece.type === "highlight" && piece.fields.quote === "60 mL/min/1,73 m²"));
+});
