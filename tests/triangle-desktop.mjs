@@ -182,7 +182,7 @@ try {
   await expect(outline).toBeHidden();
 
   await page.evaluate(() => { const audio = document.querySelector(".glass-timeline audio"); if (audio) audio.currentTime = 0; });
-  await chip.click();
+  await chip.press("Enter");
   await expect(shell).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.querySelector(".glass-timeline audio")?.currentTime ?? 0)).toBeGreaterThan(pinCard.time - 0.01);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -192,7 +192,7 @@ try {
     await page.getByRole("button", { name: t("显示"), exact: true }).click();
     await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
     await expect(shell).toBeVisible();
-    await shell.locator(`.react-flow__node[data-id="${card.id}"]`).getByRole("button", { name: t("Jump to source"), exact: true }).click();
+    await shell.locator(`.react-flow__node[data-id="${card.id}"]`).getByRole("button", { name: t("Jump to source"), exact: true }).press("Enter");
     await expect(shell).toBeHidden();
     const words = lines[link.line - 1].replace(/<[^>]*>|^#+\s*|^\[[^\]]*\]\s*/g, "").trim().slice(0, 20);
     if (kind !== "timestamp") assert.ok(words, `${kind} card links a text line`);
@@ -209,7 +209,7 @@ try {
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
   await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
   await expect(shell).toBeVisible();
-  await chip.click();
+  await chip.press("Enter");
   await expect(shell).toBeHidden();
   await expect(page.locator(".glass-notice")).toHaveText(t("The recording is not on the page."));
   assert.equal(await page.evaluate(() => document.querySelector(".glass-timeline audio")?.paused), true);

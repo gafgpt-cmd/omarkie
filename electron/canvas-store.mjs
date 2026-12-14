@@ -1,11 +1,12 @@
 // JSON Canvas boards inside the open vault: list, read, atomic whole-board save with a base revision.
 // Every path is vault-relative, never a symlink and never hidden; the host re-checks the board shape.
-import { lstat, mkdir, readFile, readdir, realpath } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { atomicWrite, digest } from "./store.mjs";
 import { canvasLimits, emptyCanvas, parseCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 
-const boardFile = /\.canvas$/i, noteFile = /\.(md|markdown|mdown)$/i;
+const boardFile = /\.canvas$/i, noteFile = /\.(md|markdown|mdown)$/i, pictureFile = /\.(png|jpe?g|gif|webp|svg)$/i;
+const pictureTypes = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml" };
 const noteLimit = 4 * 1024 * 1024, listLimit = 1000, depthLimit = 8;
 const nameOrder = new Intl.Collator("en", { numeric: true });
 
@@ -142,6 +143,68 @@ async function pair(root, request, store) {
   return { ...await read(base, relative), note, home: away };
 }
 
+// Pictures drawn or dropped on a board live beside it in "<board> files/", as Obsidian keeps attachments;
+// the board holds a plain file card pointing there, so Obsidian shows the picture too.
+async function assetFolder(base, board) {
+  const { relative } = await resolve(base, board, boardFile, false);
+  const folder = relative.replace(boardFile, " files");
+  await mkdir(path.join(base, ...folder.split("/")), { recursive: true });
+  return folder;
+}
+async function freeName(base, folder, stem, extension) {
+  for (let index = 1; index <= 1000; index++) {
+    const relative = `${folder}/${stem}${index > 1 ? `-${index}` : ""}.${extension}`;
+    const resolved = await resolve(base, relative, pictureFile, false);
+    if (!resolved.metadata) return resolved;
+  }
+  throw failure("Choose another board name.");
+}
+const pictureStem = value => /^[a-z0-9-]{1,40}$/.test(String(value)) ? String(value) : "picture";
+
+async function asset(base, request) {
+  const extension = String(request.extension ?? "").toLowerCase();
+  if (!pictureTypes[extension] || typeof request.text !== "string" && typeof request.base64 !== "string") throw failure("The picture is not valid.");
+  const bytes = typeof request.text === "string" ? Buffer.from(request.text, "utf8") : Buffer.from(request.base64, "base64");
+  if (!bytes.length || bytes.length > canvasLimits.bytes) throw failure("The picture is larger than 20 MB.");
+  const folder = await assetFolder(base, request.board);
+  // A sketch saved again replaces its own picture, never anything outside the board's folder.
+  if (typeof request.replace === "string") {
+    const { file, relative } = await resolve(base, request.replace, pictureFile, false);
+    if (path.posix.dirname(relative) !== folder || !relative.endsWith(`.${extension}`)) throw failure("The picture is not valid.");
+    await atomicWrite(file, bytes);
+    return { file: relative };
+  }
+  const { file, relative } = await freeName(base, folder, pictureStem(request.name), extension);
+  await atomicWrite(file, bytes, async () => { if (await currentHash(file) !== null) throw failure("exists", "EEXIST"); });
+  return { file: relative };
+}
+
+// A picture already in the notes folder is used where it is; one from outside is copied next to the board.
+async function photo(base, request) {
+  const source = await realpath(String(request.source ?? "")).catch(() => null);
+  const extension = source && path.extname(source).slice(1).toLowerCase();
+  if (!source || !pictureTypes[extension]) throw failure("Choose a PNG, JPEG, GIF, WebP or SVG picture.");
+  const metadata = await stat(source);
+  if (!metadata.isFile() || metadata.size > canvasLimits.bytes) throw failure("The picture is larger than 20 MB.");
+  if (within(base, source)) {
+    const relative = posix(path.relative(base, source));
+    if (!relative.split("/").some(part => part.startsWith("."))) return { file: relative };
+  }
+  const { file, relative } = await freeName(base, await assetFolder(base, request.board), pictureStem(path.basename(source, path.extname(source)).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40)), extension);
+  await copyFile(source, file);
+  return { file: relative };
+}
+
+// Picture cards preview through a data URL: the board never loads files by path.
+async function picture(base, relative) {
+  let resolved;
+  try { resolved = await resolve(base, relative, pictureFile); }
+  catch (error) { if (error.code === "ENOENT") return { file: relative, missing: true }; throw error; }
+  if (resolved.metadata.size > canvasLimits.bytes) throw failure("The picture is larger than 20 MB.");
+  const bytes = await readFile(resolved.file), type = pictureTypes[path.extname(resolved.file).slice(1).toLowerCase()];
+  return { file: resolved.relative, url: `data:${type};base64,${bytes.toString("base64")}` };
+}
+
 // store: { home, away, loose } from the host; boards flagged `home`, and new boards for a loose note, live in the store home.
 export async function canvasRequest(folder, request, store) {
   if (!request || typeof request !== "object") throw failure("Unknown board action.");
@@ -152,6 +215,9 @@ export async function canvasRequest(folder, request, store) {
     const home = await realpath(store.home);
     if (request.action === "read") return { ...await read(home, request.file), home: true };
     if (request.action === "save") return { ...await save(home, request), home: true };
+    if (request.action === "asset") return asset(home, request);
+    if (request.action === "photo") return photo(home, request);
+    if (request.action === "picture") return picture(home, request.file);
     if (request.action === "create") {
       await mkdir(path.join(home, boardsFolder), { recursive: true, mode: 0o700 });
       return { ...await create(home, { ...request, folder: boardsFolder }), home: true };
@@ -164,6 +230,9 @@ export async function canvasRequest(folder, request, store) {
     case "save": return save(root, request);
     case "create": return create(root, request);
     case "note": return note(root, request.file);
+    case "asset": return asset(root, request);
+    case "photo": return photo(root, request);
+    case "picture": return picture(root, request.file);
     default: throw failure("Unknown board action.");
   }
 }
