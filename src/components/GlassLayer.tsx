@@ -3344,7 +3344,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (event.button !== 0 || latest.current.tool !== "select") return;
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
-      if (target.closest("[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-tools, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']")) return;
+      // The path is fixed at dispatch: a mark's own handler may re-render first and detach the target (an image's placeholder swapping for its loaded picture).
+      const marks = "[data-magnet], .glass-note, .glass-sticker, .glass-image, .glass-clip, .glass-extra-page, .glass-cutout, .glass-label, .glass-card, .glass-timeline, .glass-voice, .glass-arrow, .glass-arrow-tools, .glass-arrow-handle, .glass-arrow-jump, .glass-tile, .glass-bubble, .bubble-chip, [role='dialog']";
+      if (event.composedPath().some(node => node instanceof Element && node.matches(marks))) return;
       setSelected(undefined);
       setSelectedArrow(undefined);
       setEditing(undefined);
