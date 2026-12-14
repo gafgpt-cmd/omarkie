@@ -440,7 +440,37 @@ async function importLiveGlassBundle(bundle) {
   return imported;
 }
 
+// A pinned folder or one whose stores live in app data keeps note boards there too.
+async function canvasHome() {
+  const root = store.folder && await realpath(store.folder).catch(() => null), home = root && await settleHome(root);
+  const away = !!store.pinned || !!home && home !== path.join(root, ".omarkie");
+  return { home, away, loose: !!store.pinned };
+}
+
+// An agent's card, connection or group lands on the note's own board through the Glass history,
+// so one Undo (or one run's Undo) takes it back off the board.
+async function canvasBridgeEdit(request) {
+  const service = glassRuntime.service;
+  if (!service) throw glassRuntime.error ?? new Error("Glass storage is not open.");
+  if (typeof request.note !== "string") throw new Error("--note is required.");
+  const { canvasRequest } = await import("./canvas-store.mjs");
+  const { parseCanvas, serializeCanvas } = await import("../shared/json-canvas.mjs");
+  const { canvasEdit } = await import("../shared/canvas-edits.mjs");
+  const board = await canvasRequest(store.folder, { action: "pair", note: request.note }, await canvasHome());
+  const { canvas, editable } = parseCanvas(board.text);
+  if (!editable) throw new Error("The note's board has parts Omarkie cannot edit; open it in Canvas first.");
+  const edited = canvasEdit(canvas, request.edit);
+  const result = await service.request({ action: "canvas-save", note: request.note, board: board.file, home: board.home === true,
+    base: board.hash, text: serializeCanvas(edited.canvas), ...(request.historyGroup ? { historyGroup: request.historyGroup } : {}) });
+  window?.webContents.send("glass:changed", { note: request.note, action: "canvas-save" });
+  return { ...result, id: edited.id, board: board.file };
+}
+
 function serveGlassBridge(request, send) {
+  if (request?.op === "canvas") {
+    canvasBridgeEdit(request).then(send, error => send({ error: error.message, code: error.code }));
+    return;
+  }
   if (request?.op === "sync") {
     if (request.action !== "status" && request.action !== "now") return send({ error: "Sync bridge supports status or now." });
     syncEngine().then(engine => request.action === "status" ? engine.status() : engine.syncNow()).then(async result => {
@@ -680,9 +710,6 @@ const handlers = {
   // A broad folder lists only its pinned notes; its boards are never searched for.
   canvas: async (_, request) => {
     if (store.pinned && request?.action === "list") return { files: [], truncated: false };
-    // A pinned folder or one whose stores live in app data keeps note boards there too.
-    const root = store.folder && await realpath(store.folder).catch(() => null), home = root && await settleHome(root);
-    const away = !!store.pinned || !!home && home !== path.join(root, ".omarkie");
     // Only the native picker names a file outside the vault; the page never does.
     if (request && typeof request === "object") request = { ...request, source: undefined };
     if (request?.action === "photo") {
@@ -702,7 +729,7 @@ const handlers = {
       await atomicWrite(result.filePath, pdf ? await screenPdf(image) : image.toPNG());
       return { file: result.filePath };
     }
-    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, { home, away, loose: !!store.pinned });
+    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, await canvasHome());
   },
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
