@@ -23,7 +23,20 @@ export interface InkPick { stroke: InkStroke; rect: { x: number; y: number; widt
 
 type InkEdit = { type: "del"; id: string } | { type: "set"; id: string; after: InkPart[] };
 
-interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string }
+interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string; straight: boolean }
+
+// Shift on the pen highlighter: one straight line from the press to the pointer, in 45° steps.
+// Samples every few pixels, so the line splits across paragraphs like any stroke.
+function straightLine(points: readonly InkSample[]): InkSample[] {
+  const start = points[0], end = points.at(-1)!;
+  const step = Math.PI / 4, angle = Math.round(Math.atan2(end.y - start.y, end.x - start.x) / step) * step;
+  const length = (end.x - start.x) * Math.cos(angle) + (end.y - start.y) * Math.sin(angle);
+  const count = Math.max(1, Math.ceil(Math.abs(length) / 6));
+  return Array.from({ length: count + 1 }, (_, index) => ({
+    x: start.x + Math.cos(angle) * length * index / count, y: start.y + Math.sin(angle) * length * index / count, pressure: start.pressure,
+  }));
+}
+const drawnPoints = (gesture: Pending) => gesture.straight && gesture.points.length > 1 ? straightLine(gesture.points) : gesture.points;
 
 const eraserRadius = 14;
 
@@ -181,10 +194,17 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
   // A field edit is on screen before the journal echoes it; the echo must not undo it.
   const pendingFields = useRef(new Map<string, { fields: Record<string, unknown>; at: number }>());
+  // A fresh stroke is on screen before its add reaches the journal; an older snapshot must not drop it.
+  // An entry leaves on echo, refused write, delete, note change or the reload after the stroke; never on a clock.
+  const pendingAdds = useRef(new Map<string, { stroke: InkStroke; at: number }>());
+  useEffect(() => { pendingAdds.current.clear(); }, [note]);
   useEffect(() => {
     if (drawing.current) { reload.current = true; return; }
     const now = performance.now();
-    setStrokes((previous) => !previous.length && !magnets.length ? previous : magnets.flatMap(magnet => {
+    const echoed = new Set(magnets.map(magnet => magnet.id));
+    for (const id of pendingAdds.current.keys()) if (echoed.has(id)) pendingAdds.current.delete(id);
+    const unsaved = [...pendingAdds.current.values()].map(add => add.stroke);
+    setStrokes((previous) => !previous.length && !magnets.length ? previous : [...magnets.flatMap(magnet => {
       const stroke = inkStrokeFromMagnet(magnet);
       if (!stroke) return [];
       const pending = pendingFields.current.get(stroke.id);
@@ -192,7 +212,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       const settled = Object.entries(pending.fields).every(([field, value]) => stroke[field as "tool" | "color" | "size"] === value);
       if (settled || now - pending.at > 4_000) { pendingFields.current.delete(stroke.id); return [stroke]; }
       return [{ ...stroke, ...(pending.fields as Partial<Pick<InkStroke, "tool" | "color" | "size">>) }];
-    }));
+    }), ...unsaved.map(stroke => previous.find(item => item.id === stroke.id) ?? stroke)]);
   }, [magnets]);
 
   useEffect(() => {
@@ -294,13 +314,17 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
 
   const addStroke = useCallback((stroke: InkStroke, historyGroup: string) => {
+    pendingAdds.current.set(stroke.id, { stroke, at: performance.now() });
     setStrokes(current => [...current, stroke]);
-    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup });
+    void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup }).then(value => {
+      if (!value) { pendingAdds.current.delete(stroke.id); setStrokes(current => current.filter(item => item.id !== stroke.id)); }
+    });
   }, [send]);
 
   // A magic gesture may transform or replace its raw stroke; every change keeps the same
   // magnet id so the chip can restore exactly what the hand drew.
   const removeStroke = useCallback((id: string) => {
+    pendingAdds.current.delete(id);
     setStrokes(current => current.filter(stroke => stroke.id !== id));
     void send({ action: "delete", magnet: id });
   }, [send]);
@@ -340,7 +364,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     const gesture = pending.current, path = live.current;
     if (!gesture || !path) return;
     const tool = latest.current.tool === "eraser" ? "pen" : latest.current.tool ?? "pen";
-    path.setAttribute("d", inkPath(inkPoints(gesture.points), { tool, size: latest.current.size }));
+    path.setAttribute("d", inkPath(inkPoints(drawnPoints(gesture)), { tool, size: latest.current.size }));
   }, []);
 
   const scheduleLive = useCallback(() => {
@@ -353,7 +377,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   useEffect(() => () => cancelAnimationFrame(liveFrame.current), []);
 
   const finishDraw = useCallback((gesture: Pending) => {
-    const points = gesture.points;
+    const points = drawnPoints(gesture);
     if (!points.length || !latest.current.note) return;
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
     const parts = splitStroke(points, liveBoxes(list), list);
@@ -424,7 +448,12 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     liveFrame.current = 0;
     live.current?.setAttribute("d", "");
     if (gesture && !gesture.eraser) { finishDraw(gesture); reload.current = true; }
-    if (reload.current) { reload.current = false; void reloadInk(); }
+    if (reload.current) {
+      reload.current = false;
+      // The read queues behind the add, so the snapshot it brings is authoritative for every stroke sent before it.
+      const sent = [...pendingAdds.current.keys()];
+      void Promise.resolve(reloadInk()).then(() => { for (const id of sent) pendingAdds.current.delete(id); });
+    }
   }, [finishDraw, reloadInk]);
 
   const moveGesture = useCallback((event: PointerEvent) => {
@@ -432,6 +461,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (latest.current.tool === "eraser") { applyErase({ x: event.clientX, y: event.clientY }); return; }
     for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+    gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
     // Pointer moves already arrive once per frame: drawing here puts the stroke in the frame being built,
     // where a scheduled frame would show it one refresh late.
     cancelAnimationFrame(liveFrame.current);
@@ -442,7 +472,10 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const endGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (latest.current.tool !== "eraser") for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+    if (latest.current.tool !== "eraser") {
+      for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+      gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
+    }
     stopGesture();
   }, [stopGesture]);
 
@@ -457,7 +490,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     event.preventDefault();
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
-    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID() };
+    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID(), straight: false };
     if (latest.current.tool === "eraser") applyErase({ x: event.clientX, y: event.clientY });
     else scheduleLive();
   }, [applyErase, scheduleLive]);

@@ -6,31 +6,41 @@ import type { ReadingContext } from "../editor/MarkdownEditor";
 export type StudyMark = Extract<StudyItem<ReadingAnchor>, { type: "mark" }>;
 export interface StudyOverlay { line: number; tabs: ReactNode; tucks: ReactNode; marks: StudyMark[] }
 
+// Whitespace runs compare as one space: a soft break renders as "\n" but selects as " ".
+const spaced = (text: string) => text.replace(/\s+/gu, " ");
+
 export function quoteRange(block: HTMLElement, { anchor, start }: StudyMark) {
-  const quote = anchor.quote;
+  const quote = spaced(anchor.quote), source = spaced(anchor.block).trimStart();
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, { acceptNode: node =>
     node.parentElement?.closest('[aria-hidden="true"],.md-meta,.md-object-source,.study-floats') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
   const segments: { node: Text; start: number }[] = [];
-  let rendered = "";
+  // rendered keeps one space per whitespace run; raw[i] / rawEnd[i] bound that character in the DOM text.
+  let rendered = "", length = 0;
+  const raw: number[] = [], rawEnd: number[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    segments.push({ node: node as Text, start: rendered.length });
-    rendered += node.textContent;
+    segments.push({ node: node as Text, start: length });
+    for (const char of (node.textContent ?? "").split("")) {
+      const space = /\s/u.test(char);
+      if (!space || !rendered.endsWith(" ")) { rendered += space ? " " : char; raw.push(length); rawEnd.push(length + char.length); }
+      length += char.length;
+    }
   }
   let match = rendered.indexOf(quote);
-  if (match < 0) return;
+  if (match < 0 || !quote) return;
   if (rendered.indexOf(quote, match + quote.length) >= 0) {
-    if (anchor.block.slice(start, start + quote.length) !== quote) return;
-    for (let at = anchor.block.indexOf(quote); at < start; at = anchor.block.indexOf(quote, at + quote.length)) {
+    if (source.slice(start, start + quote.length) !== quote) return;
+    for (let at = source.indexOf(quote); at < start; at = source.indexOf(quote, at + quote.length)) {
       match = rendered.indexOf(quote, match + quote.length);
       if (match < 0) return;
     }
   }
-  const begin = segments.findLast(segment => segment.start <= match);
-  const end = segments.findLast(segment => segment.start < match + quote.length);
+  const from = raw[match], to = rawEnd[match + quote.length - 1];
+  const begin = segments.findLast(segment => segment.start <= from);
+  const end = segments.findLast(segment => segment.start < to);
   if (!begin || !end) return;
   const range = document.createRange();
-  range.setStart(begin.node, match - begin.start);
-  range.setEnd(end.node, match + quote.length - end.start);
+  range.setStart(begin.node, from - begin.start);
+  range.setEnd(end.node, to - end.start);
   return range;
 }
 
