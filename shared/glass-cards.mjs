@@ -16,7 +16,7 @@ export const cardDefaults = {
   headingLimit: 300, pageBytes: 512 * 1024, citationLimit: calcLimits.citation,
 };
 export const cardFieldNames = new Set(["kind", "card", "layer", "title", "link", "question", "answer", "answerAt",
-  "choices", "anchor", "x", "y", "w", "folded", "marked", "formula", "inputs", "unit", "citation", "precision", "flow", "proposed", "stop"]);
+  "choices", "anchor", "x", "y", "w", "folded", "marked", "formula", "inputs", "unit", "citation", "precision", "flow", "proposed", "stop", "free"]);
 
 const text = (value, limit, empty = true) => typeof value === "string" && value.length <= limit
   && !value.includes("\u0000") && (empty || value.trim().length > 0);
@@ -75,6 +75,11 @@ function headingLines(lines) {
     if (match) found.push({ index, level: match[1].length, text: match[2].trim() });
   }
   return found;
+}
+
+// Every ATX heading outside front matter and fences, in page order.
+export function noteHeadings(markdown) {
+  return headingLines(String(markdown ?? "").split(/\r?\n/)).map(({ level, text }) => ({ level, text }));
 }
 
 // Finds `path` (["Parent", "Child"]: each later heading sits inside the previous one's section).
@@ -188,6 +193,9 @@ export function cardFields(fields) {
     } else if (field === "marked") {
       if (typeof value !== "boolean") throw new Error("Card marked must be true or false.");
       values.marked = value;
+    } else if (field === "free") {
+      if (typeof value !== "boolean") throw new Error("Card free must be true or false.");
+      values.free = value;
     } else if (field === "w") {
       if (!finite(value, cardDefaults.minW, cardDefaults.maxW)) throw new Error(`Card w must be a number between ${cardDefaults.minW} and ${cardDefaults.maxW}.`);
       values.w = Math.round(value);

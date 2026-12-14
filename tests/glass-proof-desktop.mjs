@@ -179,10 +179,12 @@ const flows = {
   // Time scrub: the glass history, replayed from the keyboard, then back to now.
   async timeline(c) {
     const { page, n, folder } = c;
-    const older = await glass.placeSticker(page, n.a, "check", { x: 380 });
+    // The timed run follows the recorded one on the same note: its stickers go beside, not on, the earlier ones.
+    const shift = c.recording ? 0 : 100;
+    const older = await glass.placeSticker(page, n.a, "check", { x: 380 + shift });
     await page.keyboard.press("Escape");
     // On the Treatment paragraph, which no earlier flow covers (the sticky note N parks over d to f).
-    const newer = await glass.placeSticker(page, `${n.c1} ${n.c2}`, "warning", { x: 560 });
+    const newer = await glass.placeSticker(page, `${n.c1} ${n.c2}`, "warning", { x: 560 + shift });
     await page.keyboard.press("Escape");
     await glass.glassSaved(page);
     const live = await objectsOnPage(page), written = await journal(folder);
@@ -275,6 +277,10 @@ const flows = {
       await glass.restore(page, id, { keyboard: true });
       await expect(panel).toHaveCount(1);
     });
+    // The card sits on the page beside its passage; fold it so later flows click the text, not the card.
+    if (await panel.getAttribute("data-folded") !== "true") await panel.locator("[data-card-pill]").press("Enter");
+    await expect(panel).toHaveAttribute("data-folded", "true");
+    await glass.glassSaved(page);
   },
 };
 
