@@ -85,10 +85,10 @@ async function mount(t, props = {}) {
   t.after(async () => { window.removeEventListener("omarkie:glass-history", onHistory); root.unmount(); store.forgetGlassLayers(); await turns(4); });
   render();
   await turns();
-  const $ = selector => document.querySelector(selector);
-  const row = id => $(`[data-glass-layer-row="${id}"]`);
+  const pick = selector => document.querySelector(selector);
+  const row = id => pick(`[data-glass-layer-row="${id}"]`);
   const layerWrites = () => bridge.requests.filter(request => request.action === "layer");
-  return { notices, history, boards, render, $, row, layerWrites, snapshot: () => store.readGlassLayers() };
+  return { notices, history, boards, render, pick, row, layerWrites, snapshot: () => store.readGlassLayers() };
 }
 
 const click = (node, init = {}) => node.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
@@ -104,12 +104,12 @@ test("no note renders nothing; glass off offers the toolbar or explains the key"
   let opened = 0;
   empty.render({ note, glassOn: false, onToggleGlass: () => opened++ });
   await turns();
-  click(empty.$("[data-glass-open-button]"));
+  click(empty.pick("[data-glass-open-button]"));
   assert.equal(opened, 1);
   empty.render({ note, glassOn: false, onToggleGlass: undefined });
   await turns();
-  assert.ok(empty.$(".glass-layers-empty"));
-  assert.equal(empty.$("[data-glass-open-button]"), null);
+  assert.ok(empty.pick(".glass-layers-empty"));
+  assert.equal(empty.pick("[data-glass-open-button]"), null);
 });
 
 test("rows load from the bridge with counts, and the eye, lock and opacity write the layer", async t => {
@@ -192,22 +192,22 @@ test("clear asks twice, deletes the layer's marks and reloads", async t => {
 
 test("a new layer is named, drawn on, renamed and deleted", async t => {
   const panel = await mount(t);
-  click(panel.$("[data-layer-new]"));
+  click(panel.pick("[data-layer-new]"));
   await turns(2);
-  key(panel.$(".glass-layer-new input"), { key: "Escape" });
+  key(panel.pick(".glass-layer-new input"), { key: "Escape" });
   await turns(2);
-  assert.ok(panel.$("[data-layer-new]"), "Escape drops the name");
-  click(panel.$("[data-layer-new]"));
+  assert.ok(panel.pick("[data-layer-new]"), "Escape drops the name");
+  click(panel.pick("[data-layer-new]"));
   await turns(2);
-  type(panel.$(".glass-layer-new input"), "   ");
-  panel.$(".glass-layer-new input").dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
+  type(panel.pick(".glass-layer-new input"), "   ");
+  panel.pick(".glass-layer-new input").dispatchEvent(new window.FocusEvent("focusout", { bubbles: true }));
   await turns();
   assert.equal(panel.layerWrites().length, 0, "a blank name makes no layer");
 
-  click(panel.$("[data-layer-new]"));
+  click(panel.pick("[data-layer-new]"));
   await turns(2);
-  type(panel.$(".glass-layer-new input"), "  Exam  ");
-  key(panel.$(".glass-layer-new input"), { key: "Enter" });
+  type(panel.pick(".glass-layer-new input"), "  Exam  ");
+  key(panel.pick(".glass-layer-new input"), { key: "Enter" });
   await turns(20);
   const made = panel.layerWrites().at(-1);
   assert.equal(made.name, "Exam");
@@ -291,7 +291,7 @@ test("rows move with Alt+Up, Alt+Down and drag and drop", async t => {
   await turns(2);
   assert.equal(panel.row("comments").dataset.dragging, "true");
   assert.equal(drag("dragover", panel.row("ink")).defaultPrevented, true);
-  assert.equal(drag("dragover", panel.$(".glass-layer-list")).defaultPrevented, true);
+  assert.equal(drag("dragover", panel.pick(".glass-layer-list")).defaultPrevented, true);
   drag("drop", panel.row("ink"), { clientY: 0 });
   await turns(20);
   assert.equal(panel.layerWrites().at(-1).layer, "comments");
@@ -336,9 +336,9 @@ test("unsaved notes and Glass rows from other features", async t => {
   ];
   t.after(() => { for (const unregister of stop) unregister(); });
   const panel = await mount(t, { saved: false });
-  assert.equal(panel.$(".board-row").textContent, "board 0");
-  assert.equal(panel.$(".exam-row").textContent, "exam 6");
-  assert.ok(panel.$(".landmarks-row"));
+  assert.equal(panel.pick(".board-row").textContent, "board 0");
+  assert.equal(panel.pick(".exam-row").textContent, "exam 6");
+  assert.ok(panel.pick(".landmarks-row"));
   const eye = panel.row("ink").querySelector(".glass-layer-eye");
   assert.equal(eye.disabled, true);
   assert.match(eye.title, /Save the note/);
@@ -350,21 +350,21 @@ test("unsaved notes and Glass rows from other features", async t => {
 
 test("the board button opens the board, and an empty note explains where layers come from", async t => {
   const panel = await mount(t, { studyCounts: {} });
-  click(panel.$(".glass-layer-board-open"));
+  click(panel.pick(".glass-layer-board-open"));
   assert.equal(panel.boards.length, 1);
   bridge.counts = Object.fromEntries(auto.map(id => [id, 0]));
   changed?.({ note, action: "delete" });
   await wait(200);
   await turns();
-  assert.ok(panel.$(".glass-layers-empty"));
+  assert.ok(panel.pick(".glass-layers-empty"));
   panel.render({ openBoard: undefined });
   await turns();
-  assert.equal(panel.$(".glass-layer-board-open").disabled, true);
+  assert.equal(panel.pick(".glass-layer-board-open").disabled, true);
 });
 
 test("the compact chips keep the eye, lock and opacity", async t => {
   const panel = await mount(t, { compact: true });
-  assert.equal(panel.$(".glass-layer-list"), null);
+  assert.equal(panel.pick(".glass-layer-list"), null);
   assert.deepEqual([...document.querySelectorAll(".glass-layer-chips li")].map(node => node.dataset.glassLayerRow), auto);
   assert.equal(panel.row("ink").querySelector("small").textContent, "3");
   click(panel.row("ink").querySelector(".glass-layer-lock"));
