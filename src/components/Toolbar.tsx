@@ -25,6 +25,8 @@ import type { GlassToolRequest } from "../glass/tool-request";
 interface Panel { open: boolean; show(): void; reason?: string }
 interface Props {
   name: string;
+  // Two or more notes open: tabs replace the title.
+  tabs?: ReactNode;
   edited: boolean;
   rendered: boolean;
   setRendered(value: boolean): void;
@@ -101,7 +103,7 @@ export function Toolbar(props: Props) {
         {/* macOS and Windows show the native menu; Linux hides it and the browser has none, so the window draws its own. */}
         {(!window.desktop || /Linux/.test(navigator.platform)) && <MenuBar command={props.command} rendered={props.rendered} disabled={props.disabled} context={props.context} checked={props.checked} />}
         <span className="document-title" title={props.name}>
-          {props.name || "Omarkie"}
+          {props.tabs ?? (props.name || "Omarkie")}
           {props.edited && <span className="title-edited"> — {t("已编辑")}</span>}
         </span>
         {props.fold && <span className="toolbar-fold">{t("Fold on · {{stop}}", { stop: props.fold.stop })}
