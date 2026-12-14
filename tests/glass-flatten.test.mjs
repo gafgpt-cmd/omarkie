@@ -33,6 +33,8 @@ test("pure rules: highlight, timestamp, voice, see link, bottom-up apply", () =>
   assert.equal(hunk.type, "replace");
   assert.match(highlightHunk(text, first, "not here").reason, /formatting/);
   assert.match(highlightHunk(text, first, "a\nb").reason, /spans lines/);
+  const twice = "Give 5 mg now. Repeat 5 mg at night.\n";
+  assert.match(highlightHunk(twice, markdownElements(twice)[0], "5 mg").reason, /more than once/, "a repeated phrase never highlights a guessed copy");
   assert.equal(clock(65), "01:05");
   assert.equal(clock(3725), "1:02:05");
   assert.deepEqual(timestampLines({ t: 65, label: "Key point", src: "https://example.org/talk.mp3" }), ["[\\[01:05\\]](<https://example.org/talk.mp3#t=65>) Key point"]);
@@ -91,4 +93,31 @@ test("one diff, accept two of four, undo restores bytes and marks; stale note re
   assert.equal(inked.flattened, true);
   assert.equal((await readdir(path.join(folder, "assets"))).filter(name => name.endsWith(".svg")).length, 1, "ink lands as one SVG");
   assert.match(await readFile(path.join(folder, "Note.md"), "utf8"), /> \[!TIP\]\n> Shorten this\./);
+});
+
+test("an unaccepted draft stays on Glass instead of flattening into the note", async () => {
+  const { service, add } = await vault();
+  await add("m-draft", { kind: "sticky", text: "Proposed by AI.", proposed: true, by: "ai", run: "run-flat1", anchor: anchor("Last paragraph.") });
+  await add("m-kept", { kind: "comment", text: "Mine.", anchor: anchor("Last paragraph.") });
+  const { flatten } = await service.request({ action: "flatten-preview", note: "Note.md" });
+  assert.deepEqual(flatten.hunks.map(hunk => hunk.id), ["m-kept"]);
+  assert.deepEqual(flatten.stays.map(item => [item.id, item.reason]), [["m-draft", "Accept the draft first."]]);
+});
+
+test("Glass undo and redo of a flatten report which study highlights to restore or drop", async () => {
+  const { service, add } = await vault();
+  const history = action => service.request({ action, note: "Note.md" });
+  await add("m-stay", { kind: "comment", text: "Stays on Glass.", anchor: anchor("Last paragraph.") });
+  const highlights = [{ id: "mark-1", quote: "salt water", line: 3 }];
+  const { flatten } = await service.request({ action: "flatten-preview", note: "Note.md", highlights });
+  await service.request({ action: "flatten-accept", note: "Note.md", highlights, accept: ["hl-mark-1"], approved: true, expectedHash: flatten.baseHash });
+  assert.deepEqual((await history("undo")).highlights, { restore: ["mark-1"], drop: [] }, "undoing the flatten brings the highlight back");
+  assert.deepEqual((await history("redo")).highlights, { restore: [], drop: ["mark-1"] }, "redoing it drops the highlight again");
+
+  await service.request({ action: "merge-undo", note: "Note.md" });
+  assert.deepEqual((await history("undo")).highlights, { restore: [], drop: ["mark-1"] }, "undoing a merge-undo re-flattens");
+  assert.deepEqual((await history("redo")).highlights, { restore: ["mark-1"], drop: [] }, "redoing the merge-undo restores");
+
+  await add("m-plain", { kind: "comment", text: "No flatten.", anchor: anchor("Last paragraph.") });
+  assert.equal((await history("undo")).highlights, undefined, "an unrelated edit reports no highlights");
 });

@@ -72,6 +72,8 @@ type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
 type Confidence = Extract<StudyItem<ReadingAnchor>, { type: "confidence" }>;
 type Ink = Extract<StudyItem<ReadingAnchor>, { type: "ink" }>;
 type StudyHistory = { direction: "undo" | "redo"; item: StudyItem; inverse: StudyItem };
+type MarkEntry = Extract<ReadingResults["study"]["entries"][number], { type: "mark" }>;
+const flattened = new Map<string, MarkEntry>();
 const levels = ["Not rated", "Lost", "Shaky", "Solid"] as const;
 const keyVerb: Readonly<Record<string, TutorVerb>> = { a: "answer", p: "propose", e: "explain", q: "quiz" };
 const colours: SheetColour[] = ["amber", "blue", "rose", "green"];
@@ -558,24 +560,34 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   // Flatten writes visible highlights as ==text==; the study marks it wrote are kept here so its Undo brings them back.
   const [flattenOpen, setFlattenOpen] = useState(false);
-  type MarkEntry = Extract<typeof study.entries[number], { type: "mark" }>;
   const flattenMarks = study.entries.filter((entry): entry is MarkEntry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry));
   const flattenHighlights = flattenMarks.map(entry => ({ id: entry.id, quote: entry.anchor.quote, line: entry.anchor.line }));
-  const flattened = useRef(new Map<string, MarkEntry>());
+  const flattenKey = (id: string) => JSON.stringify([vault, note, id]);
   async function dropHighlights(ids: string[]) {
     for (const entry of flattenMarks.filter(item => ids.includes(item.id))) {
-      flattened.current.set(entry.id, entry);
+      flattened.set(flattenKey(entry.id), entry);
       await write({ ...entry, deleted: true }, entry);
     }
   }
   async function restoreHighlights(ids: string[]) {
     for (const id of ids) {
-      const entry = flattened.current.get(id);
+      const entry = flattened.get(flattenKey(id));
       if (!entry) continue;
-      flattened.current.delete(id);
+      flattened.delete(flattenKey(id));
       await write(entry, { ...entry, deleted: true });
     }
   }
+  // Glass undo/redo of a flatten: its highlights come back or go again with it.
+  const onFlattenHistory = useEffectEvent((detail: { note?: string; restore?: string[]; drop?: string[] }) => {
+    if (detail.note !== note) return;
+    if (detail.restore?.length) void restoreHighlights(detail.restore);
+    if (detail.drop?.length) void dropHighlights(detail.drop);
+  });
+  useEffect(() => {
+    const listen = (event: Event) => onFlattenHistory((event as CustomEvent).detail ?? {});
+    window.addEventListener("omarkie:flatten-history", listen);
+    return () => window.removeEventListener("omarkie:flatten-history", listen);
+  }, []);
   function paragraphTarget(line: number): ReadingTarget | undefined {
     const current = editor()?.readingContext();
     const block = current && current.nodes.some(node => node.line === line && node.kind === "paragraph_open")

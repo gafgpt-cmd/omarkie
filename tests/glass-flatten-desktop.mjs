@@ -150,6 +150,35 @@ try {
   await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
   await expect(panel).toHaveCount(0);
 
+  // Glass Undo/Redo of a flatten, across a learning-mode remount: the study mark follows the ==text==.
+  await open.click();
+  await panel.locator('[data-glass-flatten-pick="m-comment"]').click();
+  await panel.locator('[data-glass-flatten-pick="m-ink"]').click();
+  await panel.locator("[data-glass-flatten-accept]").click();
+  await expect(panel.locator("[data-glass-flatten-done]")).toBeVisible();
+  await expect.poll(text).toContain("==salt water==");
+  await expect.poll(() => liveMarks(page)).toEqual([]);
+  await panel.locator("[data-glass-flatten-close]").first().click();
+  await expect(panel).toHaveCount(0);
+  await learning(page, false);
+  await learning(page, true);
+  await glassMenu(page, true);
+  const trayUndo = page.locator("[data-glass-undo]").filter({ visible: true }).first();
+  const trayRedo = page.locator("[data-glass-redo]").filter({ visible: true }).first();
+  await expect(trayUndo).toBeEnabled();
+  await trayUndo.click();
+  await expect.poll(text).toBe(source);
+  await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
+  await expect(trayRedo).toBeEnabled();
+  await trayRedo.click();
+  await expect.poll(text).toContain("==salt water==");
+  await expect.poll(() => liveMarks(page)).toEqual([]);
+  await expect(trayUndo).toBeEnabled();
+  await trayUndo.click();
+  await expect.poll(text).toBe(source);
+  await expect.poll(() => liveMarks(page)).toEqual(["mark-salt"]);
+  assert.deepEqual(await magnets(), ["m-comment", "m-ink", "m-prompt", "m-sticky"]);
+
   // A note changed on disk while previewing: no blind write, a fresh preview instead.
   await open.click();
   await expect(panel.locator("[data-glass-flatten-hunk]")).toHaveCount(4);
