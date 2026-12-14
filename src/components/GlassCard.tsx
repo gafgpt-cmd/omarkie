@@ -321,7 +321,8 @@ function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark
       ? <LivePreview card={card} />
       : <FlowCardBody card={card} />)}
     {card.card === "static" && <>
-      <p className="glass-card-source" data-card-source>{card.link || t("No link")}</p>
+      <p className="glass-card-source" data-card-source title={card.link || undefined}>
+        {card.link ? card.link.replace(/^\[\[|\]\]$/g, "").replace(/^#/, "").replace(/#/g, " › ") : t("No link")}</p>
       {staticState.status === "ok"
         ? <RenderedHtml className="payload-result" data-card-content html={renderPayload(staticState.markdown ?? "")} />
         : <p className="glass-card-broken" role="status" data-card-broken>{brokenText(staticState)}</p>}

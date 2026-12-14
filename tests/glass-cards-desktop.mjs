@@ -156,7 +156,7 @@ async function foldState(page, kind, open) {
     const staticPill = page.locator('.glass-card[data-card-kind="static"] [data-card-pill]');
     await expect(staticPill).toContainText("Kerma section");
     await expect(page.locator('.glass-card[data-card-kind="static"] [data-card-content]')).toContainText("Energy released per unit mass");
-    await expect(page.locator('.glass-card[data-card-kind="static"] [data-card-source]')).toContainText("reference#Kerma");
+    await expect(page.locator('.glass-card[data-card-kind="static"] [data-card-source]')).toContainText("reference › Kerma");
     await expect(page.locator('.glass-card[data-card-kind="static"] [data-card-broken]')).toHaveCount(0);
 
     // Natural flow: folding and unfolding never moves the page text.

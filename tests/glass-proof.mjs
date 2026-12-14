@@ -298,12 +298,17 @@ export async function sticky(page, text, words, { x } = {}) {
 
 export async function placeSticker(page, text, kind, { x } = {}) {
   const box = await blockBox(page, text);
+  // Earlier runs on the same note may hold a sticker of this kind: the new one is the id that was not there.
+  const kept = await page.locator(".glass-sticker").evaluateAll(nodes => nodes.map(node => node.dataset.magnet));
   await page.locator('[data-glass-tool="sticker"]').click();
   await page.locator(`[data-glass-palette="sticker"] [data-sticker="${kind}"]`).click();
-  await page.mouse.click(box.x + (x ?? box.width - 60), box.y + 8);
-  const sticker = page.locator(`.glass-sticker[data-sticker="${kind}"]`);
-  await expect(sticker).toHaveCount(1);
-  const id = await sticker.getAttribute("data-magnet");
+  const spot = { x: box.x + (x ?? box.width - 60), y: box.y + 8 };
+  // The palette closes before the page takes the sticker: click once the armed surface is under the pointer.
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-glass-surface][data-placement="sticker"]') != null, spot)).toBe(true);
+  await page.mouse.click(spot.x, spot.y);
+  const fresh = () => page.locator(`.glass-sticker[data-sticker="${kind}"]`).evaluateAll((nodes, kept) => nodes.map(node => node.dataset.magnet).filter(id => !kept.includes(id)), kept);
+  await expect.poll(fresh).toHaveLength(1);
+  const [id] = await fresh();
   await glassSaved(page);
   return id;
 }
