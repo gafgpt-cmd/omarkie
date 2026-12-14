@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -48,7 +48,7 @@ test("attach registers only the picked file and serves it by token", async () =>
   assert.match(picked.src, /^omarkie-asset:\/\/media\/[0-9a-f]{32}$/u);
   assert.equal(picked.title, "talk");
   assert.equal(picked.media, "audio");
-  assert.equal(await media.file(picked.src.split("/").at(-1)), file);
+  assert.equal(await media.file(picked.src.split("/").at(-1)), await realpath(file));
   assert.equal(await media.file("../etc/passwd"), null);
   assert.equal(await media.file("0".repeat(32)), null);
   await assert.rejects(media.attach(path.join(root, "notes.txt")));
