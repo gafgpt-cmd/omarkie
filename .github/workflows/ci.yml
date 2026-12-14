@@ -89,10 +89,12 @@ jobs:
           pkgs=(xvfb xauth)
           if [ "${NEEDS_POPPLER}" = "true" ]; then pkgs+=(poppler-utils); fi
           if [ "${NEEDS_LIBREOFFICE}" = "true" ]; then pkgs+=(libreoffice-writer); fi
+          if [ "${NEEDS_MEDIA}" = "true" ]; then pkgs+=(ffmpeg); fi
           sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
         env:
           NEEDS_POPPLER: ${{ steps.needs.outputs.poppler }}
           NEEDS_LIBREOFFICE: ${{ steps.needs.outputs.libreoffice }}
+          NEEDS_MEDIA: ${{ steps.needs.outputs.media }}
       - name: Install the latest Pandoc, verified against its release digest
         if: steps.needs.outputs.pandoc == 'true'
         run: bash scripts/install-pandoc.sh

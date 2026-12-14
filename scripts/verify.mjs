@@ -105,15 +105,17 @@ function testClosure(steps) {
 }
 
 function shardNeeds(steps) {
-  let chromium = false, ffmpeg = false, libreoffice = false, pandoc = false, poppler = false;
+  let chromium = false, ffmpeg = false, libreoffice = false, media = false, pandoc = false, poppler = false;
   for (const source of testClosure(steps).values()) {
     if (/\bchromium\.launch\b/.test(source)) chromium = true;
     if (/\brecordVideo\b/.test(source)) ffmpeg = true;
+    // The ffmpeg command line itself (lavfi fixtures, decoding), not Playwright's recorder build.
+    if (/\bexecFileSync\("ffmpeg"/.test(source)) media = true;
     if (/\b(libreOfficePath|libreoffice|soffice)\b/i.test(source)) libreoffice = true;
     if (/\bpandoc\w*\b/i.test(source)) pandoc = true;
     if (/\b(pdftotext|pdftoppm|pdfinfo)\b/.test(source)) poppler = true;
   }
-  return { chromium, ffmpeg, libreoffice, pandoc, poppler };
+  return { chromium, ffmpeg, libreoffice, media, pandoc, poppler };
 }
 
 // Suites that assert timing budgets only hold them on an uncontended host: frame and long-task budgets
