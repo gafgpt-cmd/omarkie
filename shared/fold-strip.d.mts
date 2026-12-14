@@ -1,7 +1,7 @@
 import type { DocumentUnit, FoldDocumentLadder, FoldPin } from "./fold-units.mjs";
 import type { LocalLevelId } from "./fold-format.mjs";
 
-export type StripGroup = "highlight" | "ink" | "card" | "magnet" | "navigation" | "redflag";
+export type StripGroup = "highlight" | "ink" | "card" | "magnet" | "board" | "navigation" | "redflag";
 export type KeptClass = "negation" | "condition" | "restriction" | "number";
 
 /** The fields of a fold mark the strip reads. A `card` mark (a study card on its magnet's line) belongs to no group: the card magnet already counts. */

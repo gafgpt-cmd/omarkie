@@ -68,7 +68,7 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
   const conflicts = result?.conflicts?.length ? result.conflicts : status?.last?.conflicts ?? [];
   const last = status?.last;
 
-  return <Dialog title={t("Sync")} close={close}>
+  return <Dialog title={t("Sync")} close={close} help="sync">
     <div className="sync-status" data-testid="sync-status">
       {!status ? <span className="sync-muted">{t("Reading repository…")}</span> : !status.repo ? <p className="sync-warning">{t("This folder is not a git repository. Set one up in git, then reopen the folder.")}</p> : <>
         <p><strong>{status.remote ? t("Remote: {{remote}}", { remote: status.remote }) : t("Remote: set an HTTPS remote below")}</strong></p>

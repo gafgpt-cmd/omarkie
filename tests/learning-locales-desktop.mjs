@@ -103,11 +103,9 @@ for (const [language] of languages) {
     await rich.getByText(excerpt, { exact: true }).click();
     await page.keyboard.press("ControlOrMeta+,");
     const preferences = page.getByRole("dialog");
-    await preferences.getByLabel(label("Enable Payload")).check();
     await preferences.getByLabel(label("Payload model")).fill("locale-fixture");
     await expect(preferences.getByRole("option", { name: label("Off (natural size)"), exact: true })).toHaveCount(1);
     await expect(preferences.getByLabel(label("Standalone image scale limit"))).toHaveValue("2");
-    await preferences.getByLabel(label("Enable on-demand grammar checks")).check();
     await expect(preferences.getByLabel(label("LanguageTool check URL"))).toHaveValue("http://127.0.0.1:8081/v2/check");
     await page.keyboard.press("Escape");
     const checkConsent = async notice => {

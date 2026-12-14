@@ -239,6 +239,8 @@ try {
   await expect(question).toBeFocused();
   await page.keyboard.type("Keyboard question?");
   await page.keyboard.press("Tab");
+  await expect(page.locator(".bubble-mic")).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(xray).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(send).toBeFocused();

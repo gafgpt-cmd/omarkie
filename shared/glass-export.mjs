@@ -74,6 +74,19 @@ function footnotes(prefix = "", start = 1) {
   };
 }
 
+// A comment and its thread as one TIP callout; empty comment, no lines.
+export function commentLines(fields = {}) {
+  const thread = Array.isArray(fields.thread) ? fields.thread.filter(entry => entry && typeof entry.text === "string" && entry.text.trim()) : [];
+  // calloutLines escapes and quotes line by line, so thread text goes in raw and split: one line each.
+  const body = thread.length
+    ? thread.flatMap(entry => {
+      const [first, ...rest] = bodyLines(entry.text.trim());
+      return [`**${entry.role === "agent" ? "A" : "Q"}:** ${first}`, ...rest, ""];
+    })
+    : bodyLines(fields.text).filter(line => line.trim());
+  return body.length ? calloutLines(calloutType("comment"), body) : [];
+}
+
 function imageAsset(magnet, assets) {
   const source = assets?.images?.(magnet.id);
   return source?.name ? source : null;
@@ -98,18 +111,7 @@ function kindMarkdown(magnet, { noteName, noteText, assets, target = "github" })
     if (!text.length) return { lines: [], files };
     return { lines: calloutLines(calloutType(kind), text), files };
   }
-  if (kind === "comment") {
-    const thread = Array.isArray(fields.thread) ? fields.thread.filter(entry => entry && typeof entry.text === "string" && entry.text.trim()) : [];
-    // calloutLines escapes and quotes line by line, so thread text goes in raw and split: one line each.
-    const body = thread.length
-      ? thread.flatMap(entry => {
-        const [first, ...rest] = bodyLines(entry.text.trim());
-        return [`**${entry.role === "agent" ? "A" : "Q"}:** ${first}`, ...rest, ""];
-      })
-      : bodyLines(fields.text).filter(line => line.trim());
-    if (!body.length) return { lines: [], files };
-    return { lines: calloutLines(calloutType(kind), body), files };
-  }
+  if (kind === "comment") return { lines: commentLines(fields), files };
   if (kind === "card") {
     const section = String(fields.section ?? "").trim() || (() => {
       const link = parseCardLink(String(fields.link ?? ""));

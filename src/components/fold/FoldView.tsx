@@ -664,12 +664,18 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const measure = () => {
       const frame = root.getBoundingClientRect(), barBox = bar.getBoundingClientRect();
       const floating = getComputedStyle(bar).position === "absolute";
+      // Help and Close sit beside a floating bar when the fold has room, else on its top corner.
+      const corner = bar.querySelector<HTMLElement>(".fold-corner"), gutter = floating ? 12 : 8, halfBar = barBox.width / 2;
+      const room = frame.width - halfBar - gutter - (corner ? corner.offsetWidth + 6 : 0);
+      const side = floating && !!corner && room >= halfBar + gutter;
+      bar.dataset.corner = side ? "side" : "top";
       if (column) {
-        const box = column.getBoundingClientRect(), style = getComputedStyle(column), halfBar = barBox.width / 2, gutter = floating ? 12 : 8;
+        const box = column.getBoundingClientRect(), style = getComputedStyle(column);
         const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
-        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(frame.width - halfBar - gutter, center))}px`);
+        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
       }
-      const inset = Math.max(0, frame.bottom - barBox.top);
+      const top = side || !corner ? barBox.top : Math.min(barBox.top, corner.getBoundingClientRect().top);
+      const inset = Math.max(0, frame.bottom - top);
       root.style.setProperty("--fold-bar-inset", `${inset}px`);
       root.style.setProperty("--fold-bar-clear", `${floating && inset ? Math.round(inset) + 8 : 0}px`);
     };
@@ -1234,7 +1240,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
       {squeezed.buttons(editing || estudioShown || !!growth, true)}
     </>, rowExtras)}
-    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick} close={close}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
       listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}

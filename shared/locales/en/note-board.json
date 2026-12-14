@@ -4,7 +4,7 @@
   "Board layer": "Board layer",
   "Deleted from the note. This card stays on the board until you delete it here.": "Deleted from the note. This card stays on the board until you delete it here.",
   "From the {{layer}} layer of {{note}}": "From the {{layer}} layer of {{note}}",
-  "From the {{layer}} layer. Click to go to its place in the note.": "From the {{layer}} layer. Click to go to its place in the note.",
+  "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.": "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.",
   "Gone from note": "Gone from note",
   "Hide board cards on the page": "Hide board cards on the page",
   "Hide cards from the {{layer}} layer": "Hide cards from the {{layer}} layer",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -71,6 +71,9 @@ test("new boards get unique names; notes for file cards read or report missing",
 
 test("a note's board pairs beside it, or in the store home when the folder keeps stores away", async () => {
   const { home, root } = await vault();
+  const peek = await canvasRequest(root, { action: "pair", note: "Plexus.md", peek: true }, { home: path.join(root, ".omarkie"), away: false });
+  assert.deepEqual([peek.file, JSON.parse(peek.text).nodes.length, peek.hash], ["Plexus.canvas", 0, null]);
+  await assert.rejects(readFile(path.join(root, "Plexus.canvas"), "utf8"), /ENOENT/, "a peek never makes the board");
   const beside = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: path.join(root, ".omarkie"), away: false });
   assert.deepEqual([beside.file, beside.home, beside.note], ["Plexus.canvas", false, "Plexus.md"]);
   assert.equal(JSON.parse(await readFile(path.join(root, "Plexus.canvas"), "utf8")).nodes.length, 0);
@@ -94,4 +97,25 @@ test("a note's board pairs beside it, or in the store home when the folder keeps
   const loose = await canvasRequest(root, { action: "create", name: "Untitled board" }, { home: fresh, away: true, loose: true });
   assert.deepEqual([loose.file, loose.home], ["boards/Untitled board.canvas", true], "a loose note's new board stays out of Downloads");
   assert.deepEqual((await canvasRequest(root, { action: "list" })).files.map(file => file.file), ["Boards/Map.canvas", "Plexus.canvas"]);
+});
+
+test("peeking at a note's board reads it but never makes the file, beside the note or in the store home", async () => {
+  const { home, root } = await vault();
+  const listing = async folder => (await readdir(folder, { recursive: true })).sort();
+  const before = await listing(root);
+  const empty = await canvasRequest(root, { action: "peek", note: "Plexus.md" }, { home: path.join(root, ".omarkie"), away: false });
+  assert.deepEqual([empty.file, empty.missing, empty.hash, JSON.parse(empty.text).nodes.length], ["Plexus.canvas", true, null, 0]);
+  assert.deepEqual(await listing(root), before, "peek writes nothing in the folder");
+
+  const store = path.join(home, "app-data", "glass-vaults", "v1");
+  await mkdir(store, { recursive: true });
+  const loose = await canvasRequest(root, { action: "peek", note: "Plexus.md" }, { home: store, away: true, loose: true });
+  assert.deepEqual([loose.file, loose.home, loose.missing], ["boards/Plexus.canvas", true, true]);
+  assert.deepEqual(await listing(store), [], "peek makes no boards folder in app data");
+  assert.deepEqual(await listing(root), before);
+
+  const made = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: store, away: true, loose: true });
+  const seen = await canvasRequest(root, { action: "peek", note: "Plexus.md" }, { home: store, away: true, loose: true });
+  assert.deepEqual([seen.file, seen.hash, seen.missing], [made.file, made.hash, undefined], "after the first open, peek reads the same board");
+  await assert.rejects(canvasRequest(root, { action: "peek", note: "../Outside.md" }, { home: store, away: true }), /not valid/);
 });

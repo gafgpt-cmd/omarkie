@@ -1,8 +1,10 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 
 // Rows another feature mounts into the Layers panel. "board" (Canvas board) sits above the manual layers;
-// "drafts" (AI proposals waiting for review), "gaps" (what the note is missing), "exam" and "landmarks" (Glass overlays) sit below them.
-export type LayerRowId = "board" | "drafts" | "gaps" | "exam" | "landmarks";
+// "drafts" (AI proposals waiting for review), "gaps" (what the note is missing), "exam" and "landmarks" (Glass overlays) sit below them,
+// then "edits" (tracked changes waiting for Accept).
+export const reservedLayerRows = ["board", "drafts", "gaps", "exam", "landmarks", "edits"] as const;
+export type LayerRowId = typeof reservedLayerRows[number];
 // `shortcut` is the row's Alt+digit: it toggles the eye; Alt+Shift+digit shows only that row.
 interface LayerRowContext { note?: string; vault: string | null; saved: boolean; shortcut?: number }
 export type LayerRowRender = (context: LayerRowContext) => ReactNode;

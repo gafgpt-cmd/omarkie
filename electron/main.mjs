@@ -285,7 +285,7 @@ function announceGlass(request, result, folder) {
   if (folder !== store?.folder) return;
   const action = request?.action;
   if (!(action === "card" && request.mode === "review") &&
-    !["add", "set", "delete", "restore", "undo", "redo", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
+    !["add", "set", "delete", "restore", "undo", "redo", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "flatten-accept", "lift-up",
       "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
       "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-set"].includes(action)) return;
   const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
@@ -759,7 +759,7 @@ const handlers = {
     if (deckReads.test(String(request?.action))) await syncDeck();
     const result = await studyBoardAfter(request, await glassRuntime.service.request(request));
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
-      && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
+      && result.magnet?.fields?.kind === "clip" && /^(reading|excerpt)-/.test(result.magnet.id);
     if (readingClipMutation || ["undo", "redo"].includes(request.action) || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||
         request.preview !== true && ["srs-card", "srs-answer", "srs-review"].includes(request.action)) announceGlass(request, result, folder);
     return result;

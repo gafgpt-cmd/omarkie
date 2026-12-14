@@ -163,8 +163,13 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await page.keyboard.press("Delete");
     await expect(wrong).toHaveCount(0);
 
-    // CLI parity: list, then evaluate the same card without writing the note.
-    const listed = await axiIn(vault, env, "glass", "list", "--note", doc);
+    // CLI parity: list, then evaluate the same card without writing the note. The delete is a queued write:
+    // the journal must drop the card before the app closes, or the restart below brings it back.
+    let listed;
+    await expect.poll(async () => {
+      listed = await axiIn(vault, env, "glass", "list", "--note", doc);
+      return listed.magnets.filter(magnet => magnet.fields?.card === "calc").map(magnet => magnet.fields?.title);
+    }, { timeout: 20_000 }).toEqual(["Weight dose"]);
     const card = listed.magnets.find(magnet => magnet.fields?.title === "Weight dose");
     assert.ok(card, "the calculator card is in the journal");
     assert.equal(card.fields.proposed, false);

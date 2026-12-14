@@ -792,7 +792,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         onBlur={citationVault ? event => { if (!event.currentTarget.contains(event.relatedTarget)) picker.close(); } : undefined}
         onPointerDownCapture={citationVault ? event => { if (!(event.target as Element).closest(".emoji-completion")) picker.close(); } : undefined}
       >
-        {active && preferences?.grammarEnabled && host.checkGrammar && (
+        {active && preferences && host.checkGrammar && (
           <Suspense fallback={null}>
             <GrammarCheck key={JSON.stringify([preferences.grammarUrl, preferences.grammarOrigin])}
               url={preferences.grammarUrl} approvedOrigin={preferences.grammarOrigin}

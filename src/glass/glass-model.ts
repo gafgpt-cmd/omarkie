@@ -21,6 +21,8 @@ export interface StickyNote {
   h: number;
   folded: boolean;
   source?: GlassSource;
+  // Pinned from the note board: the board file and the card it links to.
+  board?: { file: string; card: string };
 }
 
 export interface GlassMagnet {
@@ -39,6 +41,8 @@ export function stickyFromMagnet(magnet: GlassMagnet): StickyNote | undefined {
   const anchor = anchorFrom(fields.anchor);
   const color = stickyColors.find(item => item === fields.color) ?? stickyColors[0];
   const source = validSource(fields.source) ?? undefined;
+  const board = fields.board as { file?: unknown; card?: unknown } | undefined;
+  const pinned = board && typeof board.file === "string" && typeof board.card === "string" && board.file && board.card ? { file: board.file, card: board.card } : undefined;
   return {
     id: magnet.id,
     text: typeof fields.text === "string" ? fields.text.slice(0, stickyDefaults.textLimit) : "",
@@ -50,12 +54,13 @@ export function stickyFromMagnet(magnet: GlassMagnet): StickyNote | undefined {
     h: number(fields.h, stickyDefaults.h, stickyDefaults.minH, 4000),
     folded: fields.folded === true,
     ...(source ? { source } : {}),
+    ...(pinned ? { board: pinned } : {}),
   };
 }
 
 export function stickyFields(note: StickyNote): Record<string, unknown> {
   return { kind: "sticky", text: note.text, color: note.color, anchor: note.anchor, x: note.x, y: note.y, w: note.w, h: note.h, folded: note.folded,
-    ...(note.source ? { source: note.source } : {}) };
+    ...(note.source ? { source: note.source } : {}), ...(note.board ? { board: note.board } : {}) };
 }
 
 export function newStickyId() {

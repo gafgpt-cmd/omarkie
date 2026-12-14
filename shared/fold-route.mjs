@@ -43,7 +43,7 @@ export function foldSlotsFrom(value) {
 export function foldPayloadConnection(preferences) {
   const endpoint = payloadEndpoint(preferences?.payloadBaseUrl);
   const allowed = Array.isArray(preferences?.payloadAllowedOrigins) ? preferences.payloadAllowedOrigins : [];
-  if (preferences?.payloadEnabled !== true || !endpoint || (!endpoint.local && !allowed.includes(endpoint.origin))) return null;
+  if (!endpoint || (!endpoint.local && !allowed.includes(endpoint.origin))) return null;
   return { baseUrl: preferences.payloadBaseUrl, origin: endpoint.origin, local: endpoint.local, modernLimit: preferences.payloadModernLimit === true };
 }
 

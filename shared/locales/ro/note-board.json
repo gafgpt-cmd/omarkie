@@ -4,7 +4,7 @@
   "Board layer": "Stratul Tablă",
   "Deleted from the note. This card stays on the board until you delete it here.": "Șters din notă. Cardul rămâne pe tablă până îl ștergi aici.",
   "From the {{layer}} layer of {{note}}": "Din stratul {{layer}} al {{note}}",
-  "From the {{layer}} layer. Click to go to its place in the note.": "Din stratul {{layer}}. Clic pentru a merge la locul lui în notă.",
+  "From the {{layer}} layer. Click to go to its place in the note. Drag onto another passage, or Alt+Up/Down, to re-anchor it.": "Din stratul {{layer}}. Clic pentru a merge la locul lui în notă. Trage-l pe alt pasaj, sau Alt+Sus/Jos, pentru a-l reancora.",
   "Gone from note": "Nu mai e în notă",
   "Hide board cards on the page": "Ascunde cardurile tablei pe pagină",
   "Hide cards from the {{layer}} layer": "Ascunde cardurile din stratul {{layer}}",

@@ -171,3 +171,9 @@ test("a magnet read back from another device keeps its sticky identity", () => {
   assert.equal(stickyFromMagnet({ id: "m-ink", fields: { kind: "ink" } }), undefined);
   assert.equal(stickyFromMagnet({ id: "m-bare", fields: {} }), undefined, "a magnet with no kind is not a sticky note");
 });
+
+test("a sticky pinned from the note board keeps its card link through save and load", () => {
+  const note = { id: "m-pin", text: "From board", color: stickyColors[0], anchor: anchor("First", [], 1), x: 24, y: 0, w: 200, h: 140, folded: false, board: { file: "Boards/Map.canvas", card: "c1" } };
+  assert.deepEqual(stickyFromMagnet({ id: note.id, fields: stickyFields(note) }).board, { file: "Boards/Map.canvas", card: "c1" });
+  assert.equal(stickyFromMagnet({ id: "m2", fields: { kind: "sticky", board: { file: "", card: "c1" } } }).board, undefined);
+});

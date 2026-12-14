@@ -1,0 +1,16 @@
+{
+  "Send to sticker": "做成贴纸",
+  "Keep these words as an excerpt pinned on the page": "把这些文字作为摘录固定在页面上",
+  "Lift these words into a sticker over themselves; drag it off, it stays tethered": "把这些文字提成盖在原处的贴纸；拖走后仍有连线",
+  "Excerpt: {{text}}": "摘录：{{text}}",
+  "Sticker: {{text}}": "贴纸：{{text}}",
+  "Fly home": "飞回原处",
+  "Drag off its words; double-click flies it home": "可拖离原文；双击飞回原处",
+  "Pinned piece": "固定片段",
+  "Snap home: back over its words": "归位：回到原文上方",
+  "Uncover": "显示",
+  "Cover: hide the words; click the piece to reveal": "遮住：隐藏文字；点击片段可查看",
+  "Uncover: show the words": "显示：露出文字",
+  "Delete piece": "删除片段",
+  "Move this piece to the glass trash": "把此片段移到玻璃回收站"
+}
