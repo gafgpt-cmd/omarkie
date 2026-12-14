@@ -20,8 +20,9 @@ const sticky = text => ({ note: "ward.md", action: "add", magnet: "note-1", fiel
 const t = createTranslator("en");
 
 await promisify(execFile)(process.execPath, ["scripts/icon.mjs"]);
-const application = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform);
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-quit-glass-")));
+// Own application copy per run: shards share build/ and one shard's prepare would delete another's app.
+const application = await prepareElectronApplication(process.platform === "win32" ? "windows" : process.platform, path.join(root, "application"));
 
 async function start(name) {
   const home = path.join(root, name), vault = path.join(home, "vault"), file = path.join(vault, "ward.md"), log = path.join(home, "debug.log");
