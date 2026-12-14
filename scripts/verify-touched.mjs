@@ -103,7 +103,7 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [] }
   return { steps: unmapped.length ? steps : steps.filter(step => selected.has(step)), unmapped };
 }
 
-function touchedFiles(root, ref) {
+export function touchedFiles(root, ref) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
   const base = git("merge-base", ref, "HEAD").trim();
   const listed = git("diff", "--name-only", "--no-renames", "-z", base) + git("ls-files", "--others", "--exclude-standard", "-z");
