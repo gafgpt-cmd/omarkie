@@ -51,7 +51,7 @@ const specs = {
   propose: ["--doc <note.md> --block <hash> --after-file <file> [--reason <text>] [--vault <dir>]", "Draft a paragraph rewrite. Does not change the note."],
   proposals: ["[--doc <note.md>] [--vault <dir>] [--full]", "List open proposals for the vault or one document."],
   "setup hooks": ["[--vault <dir>] [--agent <claude|codex|opencode>]", "Opt in to project-only hooks; defaults to all three. Keeps existing hook entries."],
-  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--folded] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--draft] [--run <id>] [--by <name>] [--credit <json>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page. --draft or --run lands it as a dashed AI draft the user accepts; one --run is one undo step."],
+  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--folded] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--url <url>] [--draft] [--run <id>] [--by <name>] [--credit <json>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page; --kind highlight, cover or link (--url) lands on the exact --near words. --draft or --run lands it as a dashed AI draft the user accepts; one --run is one undo step."],
   "glass clip-save": ["--note <note.md> --magnet <id> [--vault <dir>]", "Save a clipped mini-page as one new Markdown note; a second save returns the same file."],
   "glass page": ["--note <note.md> --magnet <id> [--vault <dir>]", "Write one card to its own Markdown note; the source note is never edited."],
   "glass move": ["--note <note.md> --magnet <id> --x <px> --y <px> [--w <px>] [--h <px>] [--rot <deg>] [--snap] [--grid <px>] [--vault <dir>]", "Move or resize a magnet; x and y are offsets from its anchored paragraph. --snap applies the app's guides: grid, page column and the magnets on the same paragraph."],
@@ -94,8 +94,11 @@ const specs = {
   "glass status": ["[--vault <dir>]", "Show glass storage mode, writer lock and pending writes."],
   "sync status": ["[--vault <dir>]", "Show git sync state without reading any token."],
   "sync now": ["[--vault <dir>]", "Commit local glass ops, fetch, merge journals, push. No token access."],
-  "board add": ["--note <note.md> (--near <quote> | --anchor <json>) [--magnet <id>] [--title <text>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--vault <dir>]", "Add one Media-layer board (Excalidraw scene) to a note."],
+  "board add": ["--note <note.md> (--near <quote> | --anchor <json>) [--magnet <id>] [--title <text>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--scene <file>] [--draft] [--run <id>] [--by <name>] [--credit <json>] [--vault <dir>]", "Add one Media-layer board (Excalidraw scene) to a note; --scene starts it from an Excalidraw JSON file, so an agent sketch lands as one mark."],
   "board open": ["--note <note.md> --magnet <id> [--vault <dir>]", "Ask the open Omarkie window to show a board."],
+  "canvas card add": ["--note <note.md> (--text <markdown> | --file <note.md#heading> | --url <url>) [--id <id>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--color <1-6|#rrggbb>] [--run <id>] [--vault <dir>]", "Add a card to the note's Canvas board; with no spot it goes under the cards already there. One Undo (or one --run) takes it back."],
+  "canvas edge add": ["--note <note.md> --from <card> --to <card> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Connect two cards on the note's Canvas board with an arrow."],
+  "canvas group add": ["--note <note.md> --nodes <id,id,...> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Frame cards on the note's Canvas board as one labelled group."],
   glass: ["[--vault <dir>] [--on | --off]", "Read or set the Glass overlay state for a vault."],
   "glass shared": ["[--vault <dir>] [--on | --off]", "Read or set the other person's read-only glass layer for a vault."],
   export: [`--note <note.md> --mode <page|flat|handout|cheatsheet|bundle|fold|slides> --out <path> [--stop <${stopUsage}>] [--order <ids>] [--target <github|obsidian>] [--vault <dir>]`, "Export Glass, Fold Markdown, or Marp slides without editing the note. Mode fold requires --stop; mode slides takes --stop key or estudio."],
@@ -273,9 +276,9 @@ const bubblePending = thread => thread.length > 0 && thread.at(-1).role === "you
 export async function main(argv = process.argv.slice(2)) {
   if (argv.length === 1 && ["--version", "-v", "-V"].includes(argv[0])) { console.log(pkg.version); return; }
   let command = argv[0]?.startsWith("-") || !argv.length ? "home" : argv[0];
-  if (["doc", "element", "exam", "vault", "scrap", "scraps", "setup", "glass", "ask", "srs", "compare", "measure", "voice", "memo", "sync", "board", "fold"].includes(command) && argv[1] && !argv[1].startsWith("-")) {
+  if (["doc", "element", "exam", "vault", "scrap", "scraps", "setup", "glass", "ask", "srs", "compare", "measure", "voice", "memo", "sync", "board", "fold", "canvas"].includes(command) && argv[1] && !argv[1].startsWith("-")) {
     command += ` ${argv[1]}`;
-    if (["glass bubble", "glass layers", "glass card", "glass label", "glass ink", "glass tracing"].includes(command) && argv[2] && !argv[2].startsWith("-")) command += ` ${argv[2]}`;
+    if (["glass bubble", "glass layers", "glass card", "glass label", "glass ink", "glass tracing", "canvas card", "canvas edge", "canvas group"].includes(command) && argv[2] && !argv[2].startsWith("-")) command += ` ${argv[2]}`;
   }
   const spec = Object.hasOwn(specs, command) ? specs[command] : null;
   if (argv.includes("--help")) {
@@ -381,6 +384,10 @@ export async function main(argv = process.argv.slice(2)) {
     if (command === "memo list") requireArgument(Boolean(opts.note?.trim()), "--note is required.");
     if (["glass move", "glass edit", "glass delete", "glass restore", "glass ink delete", "glass page"].includes(command)) requireArgument(Boolean(opts.magnet?.trim()), "--magnet is required.");
     if (command === "glass add") {
+      if (["highlight", "cover", "link"].includes(opts.kind)) {
+        requireArgument(Boolean(opts.near?.trim()), `--near <quote> is required for a ${opts.kind}: it names the words the mark sits on.`);
+        if (opts.kind === "link") requireArgument(Boolean(opts.url?.trim()), "--url is required for a link.");
+      }
       if (opts.kind === "sticky" || opts.kind === "sticker" || opts.kind === "clip" || opts.kind === "extra-page")
         requireArgument(Boolean(opts.near?.trim() || opts.anchor !== undefined), "--near <quote> or --anchor is required for a paper object.");
       if (opts.kind === "cutout") {
@@ -443,6 +450,31 @@ export async function main(argv = process.argv.slice(2)) {
       emit(state);
       return;
     }
+    if (command.startsWith("canvas ")) {
+      requireArgument(Boolean(opts.note?.trim()), "--note is required.");
+      const kind = command.split(" ")[1];
+      const edit = { kind, ...(opts.id !== undefined ? { id: opts.id } : {}), ...(opts.label !== undefined ? { label: opts.label } : {}) };
+      if (kind === "card") {
+        for (const name of ["text", "file", "url", "color"]) if (opts[name] !== undefined) edit[name] = opts[name];
+        for (const [name, key] of [["x", "x"], ["y", "y"], ["w", "width"], ["h", "height"]]) if (opts[name] !== undefined) {
+          requireArgument(Number.isFinite(Number(opts[name])), `--${name} must be a number.`);
+          edit[key] = Number(opts[name]);
+        }
+      } else if (kind === "edge") {
+        requireArgument(Boolean(opts.from?.trim() && opts.to?.trim()), "--from and --to are required.");
+        Object.assign(edit, { from: opts.from.trim(), to: opts.to.trim() });
+      } else {
+        requireArgument(Boolean(opts.nodes?.trim()), "--nodes is required.");
+        edit.nodes = opts.nodes.split(",").map(id => id.trim()).filter(Boolean);
+      }
+      if (opts.run !== undefined) requireArgument(/^[A-Za-z0-9_-]{4,64}$/.test(opts.run), "--run is 4-64 letters, digits, _ or -.");
+      const { requestBridge } = await import("./tutor-transport.mjs");
+      const state = await requestBridge(root, { op: "canvas", note: opts.note, edit, ...(opts.run ? { historyGroup: opts.run } : {}) }, 60_000, "glass");
+      if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
+      if (state.error) throw new Error(state.error);
+      emit({ document: opts.note, board: state.board, [kind]: state.id ?? null, ...(state.id ? {} : { status: "already connected" }) });
+      return;
+    }
     if (command === "board add" || command === "board open") {
       const { requestBridge } = await import("./tutor-transport.mjs");
       if (command === "board open") {
@@ -456,6 +488,14 @@ export async function main(argv = process.argv.slice(2)) {
       const request = { op: "glass", action: "board", mode: "add", note: opts.note, anchor,
         ...(opts.magnet ? { magnet: opts.magnet } : {}), ...(opts.title ? { title: opts.title, name: opts.title } : {}),
         ...Object.fromEntries(["x", "y", "w", "h"].filter(name => opts[name] !== undefined).map(name => [name, Number(opts[name])])) };
+      if (opts.scene !== undefined) {
+        const { readText } = await import("./tutor-store.mjs");
+        try { request.scene = JSON.parse((await readText(path.resolve(opts.scene.trim()), 16 * 1024 * 1024)).toString("utf8").replace(/^\uFEFF/, "")); }
+        catch (cause) { throw Object.assign(new Error(`--scene must be an Excalidraw JSON file: ${cause.message}`), { usage: true }); }
+      }
+      const draft = draftOptions(opts);
+      if (Object.keys(draft).length) request.fields = draft;
+      if (draft.run) request.historyGroup = draft.run;
       const state = await requestBridge(root, request, 60_000, "glass");
       if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
       if (state.error) throw new Error(state.error);
@@ -916,6 +956,10 @@ export async function main(argv = process.argv.slice(2)) {
         } else if (opts.anchor !== undefined) {
           try { fields.anchor = JSON.parse(opts.anchor); } catch { throw new Error("--anchor must be a JSON anchor object."); }
         } else if (opts.near?.trim()) fields.anchor = await stickyAnchor(root, opts.note, opts.near.trim());
+        if (["highlight", "cover", "link"].includes(opts.kind)) {
+          fields.quote = opts.near.trim();
+          if (opts.kind === "link") { fields.url = opts.url.trim(); if (opts.title !== undefined) fields.title = opts.title; }
+        }
         Object.assign(fields, draftOptions(opts));
         if (fields.run) request.historyGroup = fields.run;
         if (Object.keys(fields).length) request.fields = fields;

@@ -7,6 +7,7 @@ import { inkSvg, insertBlock, mergeAnchorOf, noteLineEnding, resolveMergeElement
 import { stickerName, stickerSvg } from "./glass-art.mjs";
 import { arrowConnections, kindOf, magnetLabel, readingOrder, sourceQuote } from "./glass-labels.mjs";
 import { creditOf, isDraft } from "./glass-draft.mjs";
+import { webUrl } from "./glass-quote-marks.mjs";
 export { magnetLabel, readingOrder, sourceQuote } from "./glass-labels.mjs";
 
 export const glassExportModes = ["page", "flat", "handout", "cheatsheet", "bundle"];
@@ -175,6 +176,12 @@ function kindMarkdown(magnet, { noteName, noteText, assets, target = "github" })
   if (kind === "arrow") {
     // Markdown has no connector: the arrow lives in the Connections list, its label as a footnote.
     return { lines: [], files };
+  }
+  if (kind === "link") {
+    const url = webUrl(fields.url);
+    if (!url) return { lines: [], files };
+    const title = escapeText(String(fields.title ?? "").trim() || String(fields.quote ?? "").trim() || url);
+    return { lines: [`[${title}](<${url.replaceAll(">", "%3E")}>)`], files };
   }
   return { lines: [], files };
 }

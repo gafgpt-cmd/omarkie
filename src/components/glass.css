@@ -1924,3 +1924,29 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-draft-groups li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .glass-draft-groups li > span:first-child { flex: 1; }
 .glass-draft-actions { display: inline-flex; gap: 3px; }
+.glass-quote-marks .glass-quote-box { position: absolute; border-radius: 3px; }
+.glass-quote[data-quote-kind="highlight"] .glass-quote-box { z-index: 0; pointer-events: none; background: var(--quote-ink, rgb(255 200 60 / 0.45)); }
+.glass-quote[data-colour="blue"] { --quote-ink: rgb(110 170 240 / 0.4); }
+.glass-quote[data-colour="rose"] { --quote-ink: rgb(240 130 160 / 0.4); }
+.glass-quote[data-colour="green"] { --quote-ink: rgb(120 200 120 / 0.4); }
+.glass-quote[data-quote-kind="cover"] .glass-quote-box { z-index: 3; padding: 0; border: 0; background: var(--line, #8a8a8a); cursor: pointer; pointer-events: auto; }
+.glass-quote[data-quote-kind="cover"][data-revealed] .glass-quote-box { background: none; outline: 1.5px dashed var(--line, #8a8a8a); }
+.glass-quote[data-quote-kind="cover"] .glass-quote-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.glass-quote[data-quote-kind="link"] .glass-quote-box { pointer-events: none; border-bottom: 2px solid var(--accent); border-radius: 0; }
+.glass-quote-chip, .glass-quote-remove {
+  position: absolute;
+  z-index: 4;
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--accent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.glass-quote-remove { width: 16px; height: 16px; color: inherit; opacity: 0.3; }
+.glass-quote-remove:hover, .glass-quote-remove:focus-visible, .glass-quote:hover .glass-quote-remove { opacity: 1; border-color: var(--accent); color: var(--accent); }
