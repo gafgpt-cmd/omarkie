@@ -6,9 +6,12 @@ const dateOf = value => /^\d{8}$/.test(String(value ?? "")) ? `${String(value).s
 
 export function searchVideos(query, { limit = 2, bin = process.env.OMARKIE_YTDLP?.trim() || "yt-dlp" } = {}) {
   const count = Math.max(1, Math.min(limit, 5));
+  const args = ["--ignore-config", "--flat-playlist", "--dump-json", "--skip-download", "--no-warnings", `ytsearch${count}:${query}`];
+  // A JavaScript stand-in runs through this runtime's own node: Windows cannot spawn a script file directly (EFTYPE).
+  const script = /\.[cm]?js$/i.test(bin);
   return new Promise(resolve => {
-    execFile(bin, ["--ignore-config", "--flat-playlist", "--dump-json", "--skip-download", "--no-warnings", `ytsearch${count}:${query}`],
-      { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (error, stdout) => {
+    execFile(script ? process.execPath : bin, script ? [bin, ...args] : args,
+      { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024, windowsHide: true, ...(script ? { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } } : {}) }, (error, stdout) => {
         if (error && !stdout) return resolve({ videos: [], error: error.code === "ENOENT" ? "yt-dlp is not installed." : "Video search failed." });
         const videos = [];
         for (const line of String(stdout).split("\n")) {

@@ -43,7 +43,7 @@
   "The highlight has no words.": "El resaltado no tiene palabras.",
   "The highlight spans lines or holds ==; it stays on Glass.": "El resaltado ocupa varias líneas o contiene ==; queda en el Glass.",
   "The highlight crosses Markdown formatting; it stays on Glass.": "El resaltado cruza formato Markdown; queda en el Glass.",
-  "The highlighted words appear more than once in the paragraph; it stays on Glass.": "Las palabras resaltadas aparecen más de una vez en el párrafo; queda en el Glass.",
+  "These words appear more than once here; the highlight stays on Glass.": "Estas palabras aparecen más de una vez aquí; el resaltado queda en el Glass.",
   "Its paragraph is not in the note any more.": "Su párrafo ya no está en la nota.",
   "The comment is empty.": "El comentario está vacío.",
   "The voice note has no stored audio.": "La nota de voz no tiene audio guardado.",

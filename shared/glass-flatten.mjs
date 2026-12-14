@@ -95,7 +95,7 @@ export function highlightHunk(text, element, quote) {
   const escaped = words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const hits = [...prose.matchAll(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, "gu"))];
   if (!hits.length) return { reason: "The highlight crosses Markdown formatting; it stays on Glass." };
-  if (hits.length > 1) return { reason: "The highlighted words appear more than once in the paragraph; it stays on Glass." };
+  if (hits.length > 1) return { reason: "These words appear more than once here; the highlight stays on Glass." };
   const from = element.from + hits[0].index;
   return { type: "replace", from, to: from + words.length, before: words, text: `==${words}==` };
 }

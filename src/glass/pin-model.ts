@@ -55,8 +55,8 @@ export function pinGeometry(clip: ClipPage, element: HTMLElement, frame: { left:
   const range = quoteRange(element, { anchor: { quote, block: blockOf(clip.anchor) }, start: clip.start ?? 0 } as Parameters<typeof quoteRange>[1]);
   if (!range) return;
   const style = getComputedStyle(element);
-  // The block text is in the key: an edit before the words moves them without changing width or font.
-  const rows = rowsOf(range, element, `${clip.id}|${quote}|${clip.start ?? 0}|${element.clientWidth}|${style.font}|${style.lineHeight}|${element.textContent}`);
+  // The block's text is in the key: an edit before the words moves them even when width and font stay.
+  const rows = rowsOf(range, element, `${clip.id}|${quote}|${clip.start ?? 0}|${element.clientWidth}|${style.fontSize}|${element.textContent}`);
   if (!rows.length) return;
   const left = Math.min(...rows.map(row => row.x)), top = Math.min(...rows.map(row => row.y));
   const right = Math.max(...rows.map(row => row.x + row.w)), bottom = Math.max(...rows.map(row => row.y + row.h));

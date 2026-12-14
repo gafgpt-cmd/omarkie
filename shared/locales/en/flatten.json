@@ -39,7 +39,7 @@
   "The highlight has no words.": "The highlight has no words.",
   "The highlight spans lines or holds ==; it stays on Glass.": "The highlight spans lines or holds ==; it stays on Glass.",
   "The highlight crosses Markdown formatting; it stays on Glass.": "The highlight crosses Markdown formatting; it stays on Glass.",
-  "The highlighted words appear more than once in the paragraph; it stays on Glass.": "The highlighted words appear more than once in the paragraph; it stays on Glass.",
+  "These words appear more than once here; the highlight stays on Glass.": "These words appear more than once here; the highlight stays on Glass.",
   "Its paragraph is not in the note any more.": "Its paragraph is not in the note any more.",
   "The comment is empty.": "The comment is empty.",
   "The voice note has no stored audio.": "The voice note has no stored audio.",

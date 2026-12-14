@@ -188,6 +188,7 @@ export class GlassHistory {
     const entry = source?.at(-1);
     this.lastEntry = null;
     let message;
+    const highlights = { restore: [], drop: [] };
     if (entry) {
       await this.service.initialize();
       const journal = this.service.journalFor(note);
@@ -208,6 +209,10 @@ export class GlassHistory {
       }
       for (const event of events) {
         const records = direction === "undo" ? event.inverse : event.forward;
+        // A flatten also dropped study highlights (another store): report them so the reader restores or drops them again.
+        const merge = !event.asset && [...event.forward, ...event.inverse].find(record => record.op === "merge" && record.kind === "flatten" && record.highlights?.length);
+        const last = merge && records.findLast(record => record.mergeId === merge.mergeId && (record.op === "merge" || record.op === "merge-undo"));
+        if (last) (last.op === "merge-undo" && last.undone !== false ? highlights.restore : highlights.drop).push(...merge.highlights);
         if (event.asset && event.inverse === null) {
           if (direction === "undo") {
             try { await this.service.replaySwapAttachment(event, true); }
@@ -222,6 +227,6 @@ export class GlassHistory {
     }
     return { ...await this.service.list({ note: normalized }), ...this.state(normalized), changed: !!entry,
       markdownChanged: !!entry?.events.some(event => event.source), saved: this.service.pending.length === 0,
-      ...(message ? { message } : {}) };
+      ...(message ? { message } : {}), ...(highlights.restore.length || highlights.drop.length ? { highlights } : {}) };
   }
 }
