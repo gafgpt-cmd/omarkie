@@ -15,7 +15,6 @@ export const desktopTests = [
   "tests/quick-review-desktop.mjs",
   "tests/tutor-bridge-desktop.mjs",
   "tests/concepts-desktop.mjs",
-  "tests/study-up-tutor-desktop.mjs",
 ];
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

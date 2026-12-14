@@ -156,6 +156,22 @@ try {
   await button(panel, "Quiz me").click();
   await expect(panel.getByRole("button", { name: "Quiz me", exact: true })).toHaveCount(1);
   await expect(button(panel, "Send: Quiz me")).toBeVisible();
+  // Study it up needs Glass: off, it says so and keeps the sentence; on with no agent, the local drafts are the whole run.
+  await button(panel, "Study it up").click();
+  const studyPrompt = panel.getByRole("textbox", { name: "One sentence: what to make (optional)" });
+  await studyPrompt.fill("Make two questions");
+  await button(panel, "Send: Study it up").click();
+  await expect(panel.getByRole("alert")).toHaveText("Turn Glass on to study this note up.");
+  await expect(studyPrompt).toHaveValue("Make two questions");
+  const glassToggle = page.getByRole("region", { name: "Layers", exact: true }).locator("[data-glass-toggle]");
+  await glassToggle.click();
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
+  await button(panel, "Send: Study it up").click();
+  await expect(page.locator(".glass-notice[role=status]")).toHaveText("Study it up added 1 drafts. Accept or reject them in the drafts tray.");
+  await expect(studyPrompt).toHaveValue("");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await glassToggle.click();
+  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(0);
   await button(panel, "Answer").click();
   await expect(panel.getByText(offlineEdit, { exact: true })).toBeVisible();
   await expect(panel.getByText("Clarify spacing", { exact: true })).toBeVisible();
