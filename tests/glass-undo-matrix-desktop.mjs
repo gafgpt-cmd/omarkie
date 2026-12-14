@@ -132,6 +132,7 @@ page.on("pageerror", error => errors.push(error.message));try {
   });
   await step("highlight stroke", async () => {
     await page.keyboard.press("h");
+    await expect(tray.locator('[data-glass-tool="highlighter"]')).toHaveAttribute("aria-pressed", "true");
     await drag(page, { x: para.x + 20, y: para.y + 30 }, { x: para.x + 300, y: para.y + 30 });
   });
   await page.keyboard.press("Escape");

@@ -61,7 +61,7 @@ import { formatTime, portableSrc, timelineDefaults, timelineFromMagnet, timestam
 import GlassTimeline from "./GlassTimeline";
 import { attachMedia, mediaCues, transcribeMedia, type AttachedMedia } from "../voice/media-client";
 import { useTimelineDock } from "../glass/side-tile";
-import { appHistory, didStep, kept, ownHistory, redidStep, redoLast, undidStep, undoLast, useAppHistory, useOneStep } from "../app-history";
+import { appHistory, didStep, kept as stepKept, ownHistory, redidStep, redoLast, undidStep, undoLast, useAppHistory, useOneStep } from "../app-history";
 import GlassTiles, { type TileShape } from "./GlassTiles";
 import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
@@ -1189,13 +1189,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const path = latest.current.note;
     if (document.activeElement instanceof HTMLElement && document.activeElement.matches("input, textarea, [contenteditable='true']")) document.activeElement.blur();
     const value = await send({ action, ...(historyConflict.current === action ? { force: true } : {}) });
-    if (!value || owner.current !== scope || latest.current.note !== path) return kept;
+    if (!value || owner.current !== scope || latest.current.note !== path) return stepKept;
     if (value.stale) {
       historyConflict.current = action;
       setNotice(t(action === "undo"
         ? "The note changed after this Glass edit. Press Undo again to restore it anyway."
         : "The note changed after this Glass edit. Press Redo again to restore it anyway."));
-      return kept;
+      return stepKept;
     }
     historyConflict.current = undefined;
     if (value.changed === false) return;
