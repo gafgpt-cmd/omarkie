@@ -642,6 +642,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const focus = (event: FocusEvent) => place(event.target);
     element.addEventListener("pointerover", over);
     element.addEventListener("focusin", focus);
+    // The page may have focused its line before this listener existed.
+    if (element.contains(document.activeElement)) place(document.activeElement);
     return () => { element.removeEventListener("pointerover", over); element.removeEventListener("focusin", focus); resized.disconnect(); };
   }, []);
   useEffect(() => {
