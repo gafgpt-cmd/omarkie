@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { shortcutLabel } from "../commands";
+import { modifierMap } from "../../shared/modifier-map.mjs";
+import { commandDefinitions, commandKey, shortcutLabel } from "../commands";
 import { t } from "../i18n";
 import { Dialog } from "./Dialog";
 import "./user-guide.css";
@@ -10,6 +11,8 @@ interface GuideEntry {
   detail: string;
   // Old names, shown and searched, so a renamed feature is still found by what it was called.
   was?: string;
+  command?: string;
+  modifier?: string;
 }
 // The old English name stays searchable in every language, beside its translation.
 const oldName = (name: string) => t(name) === name ? name : `${t(name)} · ${name}`;
@@ -98,7 +101,20 @@ export default function UserGuideDialog({ close }: { close(): void }) {
         { feature: t("X-ray"), open: `${t("Glass")} → ${t("X-ray")}`, detail: t("Inspect the exact page context sent to an agent and verify any flagged identifiers are redacted first.") },
       ],
     },
+    {
+      id: "commands",
+      title: t("Commands"),
+      entries: commandDefinitions.map(command => ({
+        feature: t(command.label), open: commandKey(command) ? shortcutLabel(commandKey(command)) : "", detail: "", command: command.action,
+      })),
+    },
+    {
+      id: "modifiers",
+      title: t("Modifier keys"),
+      entries: modifierMap.map(row => ({ feature: `${row.key} · ${t(row.meaning)}`, open: "", detail: t(row.examples), modifier: row.key })),
+    },
   ], []);
+  const commandCount = commandDefinitions.length;
 
   const needle = query.trim().toLowerCase();
   const visible = sections
@@ -138,16 +154,17 @@ export default function UserGuideDialog({ close }: { close(): void }) {
             <p className="dialog-note">{t("No matching guide topics.")}</p>
           ) : visible.map(section => (
             <section key={section.id} className="user-guide-section">
-              <h3>{section.title}</h3>
+              <h3>{section.title}{section.id === "commands" && <small className="user-guide-count" data-guide-count={section.entries.length}>
+                {needle ? t("{{shown}} of {{total}}", { shown: section.entries.length, total: commandCount }) : t("Commands: {{total}}", { total: commandCount })}</small>}</h3>
               <dl className="user-guide-list">
                 {section.entries.map(entry => (
-                  <div key={entry.feature} className="user-guide-row">
+                  <div key={entry.command ?? entry.modifier ?? entry.feature} className="user-guide-row" data-guide-command={entry.command} data-guide-modifier={entry.modifier}>
                     <dt>
                       <strong>{entry.feature}</strong>
-                      <span className="user-guide-open">{entry.open}</span>
+                      {entry.open && <span className="user-guide-open">{entry.command ? <kbd>{entry.open}</kbd> : entry.open}</span>}
                       {entry.was && <span className="user-guide-was" data-guide-was>{t("Was: {{names}}", { names: entry.was })}</span>}
                     </dt>
-                    <dd>{entry.detail}</dd>
+                    {entry.detail && <dd>{entry.detail}</dd>}
                   </div>
                 ))}
               </dl>

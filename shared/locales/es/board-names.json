@@ -18,7 +18,6 @@
   "No cards yet: shows how to send one.": "Aún no hay tarjetas: muestra cómo enviar una.",
   "Note board layer, {{number}} cards": "Capa Tablero de la nota, {{number}} tarjetas",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Desactivado por defecto. El motor de dibujo solo se carga al abrir un boceto, y los bocetos quedan sin conexión en .omarkie/assets.",
-  "Open board": "Abrir tablero",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Abrir tablero: el tablero completo de esta nota, con la nota en el centro (Ctrl+rueda hacia fuera)",
   "Sketch": "Boceto",
   "Sketch add-on": "Complemento Boceto",

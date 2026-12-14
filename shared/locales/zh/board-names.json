@@ -18,7 +18,6 @@
   "No cards yet: shows how to send one.": "还没有卡片：显示如何发送一张。",
   "Note board layer, {{number}} cards": "笔记白板图层，{{number}} 张卡片",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "默认关闭。只有打开草图时才加载绘图引擎，草图离线保存在 .omarkie/assets。",
-  "Open board": "打开白板",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "打开白板：这篇笔记的完整白板，笔记居中（Ctrl+滚轮向外）",
   "Sketch": "草图",
   "Sketch add-on": "草图扩展",

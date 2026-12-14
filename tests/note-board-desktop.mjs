@@ -124,7 +124,8 @@ try {
   const search = guide.getByRole("searchbox", { name: t("Filter guide"), exact: true });
   for (const [query, found] of [["board", ["Note board", "Canvas", "Sketch"]], ["canvas board", ["Canvas"]], ["boards", ["Sketch"]], ["board layer", ["Note board"]]]) {
     await search.fill(query);
-    for (const name of found) await expect(guide.locator("dt strong", { hasText: new RegExp(`^${name}$`) })).toBeVisible();
+    // The feature row (it lists the old names); the Commands section can list a command of the same name.
+    for (const name of found) await expect(guide.locator("dt:has([data-guide-was]) strong", { hasText: new RegExp(`^${name}$`) })).toBeVisible();
   }
   await page.keyboard.press("Escape");
 

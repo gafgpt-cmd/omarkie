@@ -18,7 +18,6 @@
   "No cards yet: shows how to send one.": "Encara no hi ha targetes: mostra com enviar-ne una.",
   "Note board layer, {{number}} cards": "Capa Tauler de la nota, {{number}} targetes",
   "Off by default. The drawing engine loads only when you open a sketch, and sketches stay offline in .omarkie/assets.": "Desactivat per defecte. El motor de dibuix només es carrega en obrir un esbós, i els esbossos es queden fora de línia a .omarkie/assets.",
-  "Open board": "Obre el tauler",
   "Open board: this note's whole board, with the note in the middle (Ctrl+wheel out)": "Obre el tauler: el tauler sencer d'aquesta nota, amb la nota al mig (Ctrl+roda enfora)",
   "Sketch": "Esbós",
   "Sketch add-on": "Complement Esbós",
