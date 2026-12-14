@@ -14,8 +14,8 @@ import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
 import { newStudyRun, registerStudyUp, type StudyUpRequest, type StudyUpResult } from "../glass/study-up";
-import { draftRows, type DraftRow } from "../../shared/glass-draft.mjs";
-import { DraftMarks, DraftTray } from "./GlassDrafts";
+import { draftRows, gapRows, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
+import { DraftMarks, DraftTray, GapSheet } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -443,6 +443,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [arrows, setArrows] = useState<ArrowMark[]>([]);
   const [cards, setCards] = useState<GlassCard[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [gaps, setGaps] = useState<GapRow[]>([]);
   const [promptDue, setPromptDue] = useState<Record<string, number>>();
   const [clips, setClips] = useState<ClipPage[]>([]);
   const [extraPages, setExtraPages] = useState<ExtraPage[]>([]);
@@ -1040,6 +1041,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setQuotes(previous => JSON.stringify(previous) === JSON.stringify(nextQuotes) ? previous : nextQuotes);
     const nextDrafts = draftRows(incoming);
     setDrafts(previous => JSON.stringify(previous) === JSON.stringify(nextDrafts) ? previous : nextDrafts);
+    const nextGaps = gapRows(incoming);
+    setGaps(previous => JSON.stringify(previous) === JSON.stringify(nextGaps) ? previous : nextGaps);
     return { marks: stickies.length + nextImages.length + nextStickers.length + nextArrows.length + nextCards.length + nextInk.length,
       bubbles: nextComments.length };
   }, []);
@@ -2401,6 +2404,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [trayAt, setTrayAt] = useState<number>();
   useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} openAt={trayAt} />),
   [acceptDrafts, drafts, rejectDrafts, trayAt]);
+  // One click on a gap: a draft AI card asking what the term is, beside the gap, in the gap's run. No answer is made up.
+  const fixGap = useCallback(async (row: GapRow) => {
+    await send({ action: "add", fields: { kind: "card", card: "ai", title: "", question: t("What is {{term}}?", { term: row.term }), answer: "",
+      anchor: row.anchor, x: 0, y: 0, w: 300, folded: false, proposed: true, by: "local", gap: row.term, ...(row.run ? { run: row.run } : {}) } });
+    await reloadAfterMutation();
+  }, [reloadAfterMutation, send]);
+  useEffect(() => registerLayerRow("gaps", () => <GapSheet rows={gaps} onFix={row => void fixGap(row)} />), [fixGap, gaps]);
 
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {

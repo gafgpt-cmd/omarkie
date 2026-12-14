@@ -292,6 +292,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       </li>;
     })}</ul>
     {rows.drafts?.({ note, vault, saved })}
+    {rows.gaps?.({ note, vault, saved })}
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
     {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
     {allEmpty &&<p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}

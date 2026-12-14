@@ -58,3 +58,13 @@ export function canvasEdit(canvas, edit) {
   }
   throw new CanvasError("A board edit is a card, an edge or a group.");
 }
+
+// A prepared board (cards with relative spots, then arrows) as edits on this board: cards it already holds stay where
+// the user put them; new ones land under everything, or beside the key card when it is already there.
+export function boardPlanEdits(canvas, plan) {
+  const nodes = new Map(canvasNodes(canvas).map(node => [node.id, node]));
+  const root = plan.cards[0] && nodes.get(plan.cards[0].id);
+  const base = root ? { x: root.x - plan.cards[0].x, y: root.y - plan.cards[0].y } : nextSpot(canvas);
+  const edits = plan.cards.filter(card => !nodes.has(card.id)).map(({ x, y, ...card }) => ({ kind: "card", ...card, x: base.x + x, y: base.y + y }));
+  return [...edits, ...plan.edges.map(edge => ({ kind: "edge", ...edge }))];
+}

@@ -1,4 +1,7 @@
 {
+  "Add a definition card for {{term}}": "Adaugă un card de definiție pentru {{term}}",
+  "Add a draft card asking what {{term}} is; ask the Tutor or write the answer. Undo removes it.": "Adaugă un card ciornă care întreabă ce este {{term}}; întreabă tutorul sau scrie răspunsul. Anularea îl elimină.",
+  "Definition card added for {{term}}": "Card de definiție adăugat pentru {{term}}",
   "Not defined in this note: {{term}}. What is it?": "Nedefinit în această notă: {{term}}. Ce este?",
   "Nothing to study in this note yet.": "Încă nu e nimic de studiat în această notă.",
   "One sentence: what to make (optional)": "O frază: ce să pregătesc (opțional)",
@@ -8,5 +11,8 @@
   "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Studiază: întrebări, evidențieri, idei cheie și lacune din această notă, ca ciorne (funcționează offline)",
   "The agent's drafts joined the run. Review them in the drafts tray.": "Ciornele agentului s-au alăturat rundei. Verifică-le în tava de ciorne.",
   "Turn Glass on to study this note up.": "Pornește Glass ca să studiezi această notă.",
-  "Tutor did not return study pieces. Try again.": "Tutorele nu a returnat piese de studiu. Încearcă din nou."
+  "Tutor did not return study pieces. Try again.": "Tutorele nu a returnat piese de studiu. Încearcă din nou.",
+  "What is missing": "Ce lipsește",
+  "What is missing: terms this note uses but never defines.": "Ce lipsește: termeni pe care nota îi folosește, dar nu îi definește.",
+  "What is {{term}}?": "Ce este {{term}}?"
 }

@@ -10,3 +10,5 @@ export declare function isDraft(magnet: { fields?: Record<string, unknown> } | n
 export declare function withoutDrafts<T extends { fields?: Record<string, unknown> }>(magnets: readonly T[]): T[];
 export declare function draftRows(magnets: readonly MagnetLike[], saved?: unknown): DraftRow[];
 export declare function draftRuns(rows: readonly DraftRow[]): DraftRun[];
+export interface GapRow { id: string; term: string; anchor: unknown; run: string | null; fixed: boolean }
+export declare function gapRows(magnets: readonly MagnetLike[]): GapRow[];

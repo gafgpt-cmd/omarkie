@@ -111,6 +111,7 @@ test("study-up runs: the sentence filters both tiers, the vault keeps the recipe
   const kinds = marks => [...new Set(marks.map(magnet => magnet.fields.card ?? magnet.kind))].sort();
   const first = await service.request({ action: "study-up", note: "sepsis.md", sentence: "only cards, no videos", run: "run-cards1", historyGroup: "run-cards1" });
   assert.deepEqual(first.recipe.include, ["cards"]);
+  assert.equal(first.board, undefined, "only cards: no board");
   const agent = await service.request({ action: "study-up", tier: "agent", by: "Test agent", sentence: "only cards, no videos", note: "sepsis.md", run: "run-cards1", historyGroup: "run-cards1",
     pieces: [{ kind: "sticky", near: "qSOFA", text: "x" }, { kind: "card", near: "first 3 hours", question: "Fluids by when?", answer: "Within 3 hours." }, { kind: "link", near: "MAP", url: "https://youtu.be/abc" }] });
   assert.deepEqual(agent.counts, { card: 1 });
@@ -122,4 +123,32 @@ test("study-up runs: the sentence filters both tiers, the vault keeps the recipe
   assert.deepEqual(again.recipe.include, ["cards"]);
   assert.deepEqual(kinds(await live()), ["fold", "prompt"]);
   await assert.rejects(service.request({ action: "study-up", note: "sepsis.md", sentence: "x".repeat(501) }), /one sentence/);
+});
+
+test("gaps carry their term, list once, and count as fixed once a card names the same term", async () => {
+  const { gapRows, splitDraftFields } = await import("../shared/glass-draft.mjs");
+  const gaps = localStudyUp(note).filter(piece => piece.type === "gap");
+  assert.ok(gaps.some(piece => piece.fields.gap === "qSOFA"));
+  assert.throws(() => splitDraftFields({ gap: " " }), /missing term/);
+  const magnets = [{ id: "a", fields: { kind: "sticky", gap: "qSOFA", run: "run-one1", anchor: 1 } }, { id: "b", fields: { kind: "sticky", gap: "qsofa" } },
+    { id: "c", fields: { kind: "sticky", gap: "MAP" } }, { id: "d", deleted: true, fields: { kind: "card", gap: "MAP" } }, { id: "e", fields: { kind: "card", gap: "QSOFA" } }];
+  assert.deepEqual(gapRows(magnets).map(row => [row.term, row.fixed, row.run]), [["qSOFA", true, "run-one1"], ["MAP", false, null]]);
+});
+
+test("a prepared board: the note's key card, a card per section, an arrow to each; a second run adds nothing", async () => {
+  const { studyBoard } = await import("../shared/study-up-local.mjs");
+  const { boardPlanEdits, canvasEdit } = await import("../shared/canvas-edits.mjs");
+  const plan = studyBoard(note, "sepsis.md");
+  assert.equal(plan.cards[0].file, "sepsis.md");
+  assert.deepEqual(plan.cards.slice(1).map(card => card.text.split("\n")[0]), ["### Recognition", "### Treatment"]);
+  assert.equal(plan.edges.length, 2);
+  assert.deepEqual(studyBoard("# One\n\nOnly one section here.\n", "one.md"), { cards: [], edges: [] });
+  const mine = { nodes: [{ id: "mine", type: "text", text: "x", x: 0, y: 0, width: 100, height: 100 }], edges: [] };
+  let canvas = mine;
+  for (const edit of boardPlanEdits(canvas, plan)) canvas = canvasEdit(canvas, edit).canvas;
+  assert.equal(canvas.nodes.length, 4);
+  assert.ok(canvas.nodes.slice(1).every(node => node.y >= 140), "new cards land under the user's card");
+  let again = canvas;
+  for (const edit of boardPlanEdits(again, plan)) again = canvasEdit(again, edit).canvas;
+  assert.deepEqual(again, canvas);
 });

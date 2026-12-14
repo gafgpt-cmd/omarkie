@@ -49,7 +49,7 @@ import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
 import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
-import { agentStudyPieces, localStudyUp } from "../shared/study-up-local.mjs";
+import { agentStudyPieces, localStudyUp, studyBoard } from "../shared/study-up-local.mjs";
 import { keepsFamily, readStudySentence, studyFamily } from "../shared/study-up-sentence.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
@@ -2797,7 +2797,9 @@ export class GlassService {
     const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
     // The vault remembers the last sentence's recipe, so "like last time" means the same mix.
     if (fresh && saved()) await writeFileAtomic(saved(), `${JSON.stringify({ version: 1, sentence: request.sentence.trim(), recipe }, null, 2)}\n`);
-    return { note: request.note, run, tier, added, counts, recipe, ...(skipped.length ? { skipped: skipped.length } : {}) };
+    // The prepared board is a Canvas file the app writes after the drafts, in the same history group.
+    const board = tier === "local" && keepsFamily(recipe, "board") ? studyBoard(text, request.note) : null;
+    return { note: request.note, run, tier, added, counts, recipe, ...(board?.cards.length ? { board } : {}), ...(skipped.length ? { skipped: skipped.length } : {}) };
   }
 
   async boardMagnet(replay, id) {

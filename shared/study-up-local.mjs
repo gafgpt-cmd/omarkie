@@ -87,7 +87,7 @@ export function localStudyUp(markdown, options = {}) {
       asked.add(key);
       const row = stack.get(block.line) ?? 0;
       stack.set(block.line, row + 1);
-      pieces.push({ type: "gap", fields: { kind: "sticky", text: fill(labels.gap, { term }), color: "rose", anchor: anchorOf(block), x: 560, y: 120 * row, w: 200, h: 110, folded: false } });
+      pieces.push({ type: "gap", fields: { kind: "sticky", text: fill(labels.gap, { term }), color: "rose", gap: term.slice(0, 120), anchor: anchorOf(block), x: 560, y: 120 * row, w: 200, h: 110, folded: false } });
     }
   }
   return pieces;
@@ -106,13 +106,36 @@ export function agentStudyPieces(markdown, raw, limit = 40) {
     const holders = near ? blocks.filter(block => block.raw.includes(near) || plain(block.text).includes(near)) : [];
     if (!agentKinds.has(kind) || holders.length !== 1) { skipped.push(kind); continue; }
     const anchor = anchorOf(holders[0]);
-    const fields = kind === "sticky" ? { kind, text: short(item.text, 2000), color: short(item.color, 20) ?? "yellow", anchor, folded: false }
+    const fields = kind === "sticky" ? { kind, text: short(item.text, 2000), color: short(item.color, 20) ?? "yellow", gap: short(item.gap, 120), anchor, folded: false }
       : kind === "card" ? { kind, card: "prompt", title: "", question: short(item.question, 2000), answer: short(item.answer, 2000), anchor, x: 0, y: 0, w: 300, folded: true }
         : kind === "sticker" ? { kind, sticker: short(item.sticker, 40) ?? "star", anchor }
           : { kind, quote: near, anchor, ...(item.color ? { color: short(item.color, 20) } : {}), ...(kind === "link" ? { url: short(item.url, 2000), title: short(item.title, 200) } : {}) };
     if ((agentNeeds[kind] ?? []).some(key => fields[key] === undefined)) { skipped.push(kind); continue; }
     for (const key of Object.keys(fields)) if (fields[key] === undefined) delete fields[key];
-    pieces.push({ type: kind === "link" && /youtu\.?be|vimeo/i.test(String(item.url)) ? "video" : kind, fields });
+    pieces.push({ type: kind === "link" && /youtu\.?be|vimeo/i.test(String(item.url)) ? "video" : fields.gap ? "gap" : kind, fields });
   }
   return { pieces, skipped };
+}
+
+// Prepared board: the note as a key card, one card per section with its first sentence, an arrow to each.
+// Stable ids, so a second run adds only what is new. Spots are relative; the caller puts them under the board's cards.
+const boardId = text => `su-${[...text].reduce((hash, char) => (hash * 31 + char.codePointAt(0)) >>> 0, 7).toString(36)}`;
+export function studyBoard(markdown, note, limit = 9) {
+  const { blocks } = parseBlocks(markdown);
+  const sections = new Map();
+  for (const block of blocks) {
+    const key = block.headings.join("\u0000");
+    if (block.headings.length && !sections.has(key) && plain(block.text).length >= 12 && !/^\s*\|/.test(block.raw)) sections.set(key, block);
+  }
+  if (!note || sections.size < 2) return { cards: [], edges: [] };
+  const root = boardId(note);
+  const cards = [{ id: root, file: note, x: 0, y: 0, width: 300, height: 80 }];
+  const edges = [];
+  [...sections.entries()].slice(0, limit).forEach(([key, block], at) => {
+    const sentence = firstSentence(plain(block.text)).head.slice(0, 280);
+    const id = boardId(`${note}\u0000${key}`);
+    cards.push({ id, text: `### ${block.headings.at(-1)}\n\n${sentence}`, x: (at % 3) * 300, y: 140 + Math.floor(at / 3) * 200, width: 260, height: 160, color: "4" });
+    edges.push({ from: root, to: id });
+  });
+  return { cards, edges };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, X } from "lucide-react";
+import { Bot, Check, CircleHelp, Plus, X } from "lucide-react";
 import { glassLayerNames, glassLayerOf } from "../../shared/glass-layers.mjs";
-import { draftRuns, type DraftCredit, type DraftRow } from "../../shared/glass-draft.mjs";
+import { draftRuns, type DraftCredit, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import type { GlassPlacement } from "../glass/anchor-map";
 import { t } from "../i18n";
 
@@ -75,5 +75,26 @@ export function DraftTray({ rows, onAccept, onReject, openAt }: { rows: readonly
         return <li key={`run:${run.run ?? ""}`} data-draft-run={run.run ?? ""}><span>{name}</span><small>{run.ids.length}</small>{pair(`run:${run.run ?? ""}`, run.ids, name)}</li>;
       })}
     </ul>}
+  </div>;
+}
+
+// What is missing: every term the note uses but never defines, each with a one-click draft definition card.
+export function GapSheet({ rows, onFix }: { rows: readonly GapRow[]; onFix(row: GapRow): void }) {
+  if (!rows.length) return null;
+  return <div className="glass-draft-tray" data-layer-row="gaps" data-glass-gaps={rows.length}>
+    <div className="glass-layer-row glass-layer-overlay">
+      <span className="glass-draft-open" title={t("What is missing: terms this note uses but never defines.")}>
+        <CircleHelp size={14} aria-hidden="true" /><span className="glass-layer-name">{t("What is missing")}</span></span>
+      <small aria-hidden="true">{rows.length}</small>
+    </div>
+    <ul className="glass-draft-groups">
+      {rows.map(row => <li key={row.id} data-gap={row.term}><span>{row.term}</span>
+        <span className="glass-draft-actions">
+          <button type="button" data-gap-fix={row.term} disabled={row.fixed}
+            aria-label={row.fixed ? t("Definition card added for {{term}}", { term: row.term }) : t("Add a definition card for {{term}}", { term: row.term })}
+            title={row.fixed ? t("Definition card added for {{term}}", { term: row.term }) : t("Add a draft card asking what {{term}} is; ask the Tutor or write the answer. Undo removes it.", { term: row.term })}
+            onClick={() => onFix(row)}>{row.fixed ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
+        </span></li>)}
+    </ul>
   </div>;
 }

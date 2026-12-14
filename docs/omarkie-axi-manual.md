@@ -96,7 +96,7 @@ omarkie-axi export --note <note.md> --mode cheatsheet --out <out.md> --vault <va
 | `board add` / `board open` | Pin or open an Excalidraw board magnet | `--note <note.md> --near <quote>` |
 | `board add --scene <file>` | Pin a board that already holds your sketch (Excalidraw scene JSON) | `--note <note.md> --near <quote> --scene <file>` |
 | `canvas card\|edge\|group add` | Add a card, an arrow or a group to the note's JSON Canvas board | `--note <note.md> --text <md>`; `--from <id> --to <id>`; `--nodes <id,id>` |
-| `study up` | Study it up, local tier: questions, highlights, Fold takeaways, outline, gaps as one draft run | `--note <note.md> [--sentence "only cards"] [--run <id>]`; then add your own pieces with the same `--run` |
+| `study up` | Study it up, local tier: questions, highlights, Fold takeaways, outline, gaps (listed under What is missing) and a prepared note board, as one draft run | `--note <note.md> [--sentence "only cards"] [--run <id>]`; then add your own pieces with the same `--run` |
 | `glass add --kind highlight\|cover\|link` | Mark the exact words: highlight, hide for recall, or attach a link/video | `--note <note.md> --near <words> [--color amber\|blue\|rose\|green] [--url <url>]` |
 
 ## Where the User Sees It (Omarkie Window)

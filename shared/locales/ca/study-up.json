@@ -1,4 +1,7 @@
 {
+  "Add a definition card for {{term}}": "Afegeix una targeta de definició per a {{term}}",
+  "Add a draft card asking what {{term}} is; ask the Tutor or write the answer. Undo removes it.": "Afegeix una targeta esborrany que pregunta què és {{term}}; pregunta al tutor o escriu la resposta. Desfer la treu.",
+  "Definition card added for {{term}}": "Targeta de definició afegida per a {{term}}",
   "Not defined in this note: {{term}}. What is it?": "No definit en aquesta nota: {{term}}. Què és?",
   "Nothing to study in this note yet.": "Encara no hi ha res a estudiar en aquesta nota.",
   "One sentence: what to make (optional)": "Una frase: què preparar (opcional)",
@@ -8,5 +11,8 @@
   "Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)": "Estudia-ho: preguntes, ressaltats, idees clau i llacunes d'aquesta nota, com a esborranys (funciona sense connexió)",
   "The agent's drafts joined the run. Review them in the drafts tray.": "Els esborranys de l'agent s'han unit a la tanda. Revisa'ls a la safata d'esborranys.",
   "Turn Glass on to study this note up.": "Activa Glass per estudiar aquesta nota.",
-  "Tutor did not return study pieces. Try again.": "El tutor no ha retornat peces d'estudi. Torna-ho a provar."
+  "Tutor did not return study pieces. Try again.": "El tutor no ha retornat peces d'estudi. Torna-ho a provar.",
+  "What is missing": "Què hi falta",
+  "What is missing: terms this note uses but never defines.": "Què hi falta: termes que aquesta nota fa servir però mai no defineix.",
+  "What is {{term}}?": "Què és {{term}}?"
 }

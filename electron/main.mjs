@@ -455,15 +455,30 @@ async function canvasBridgeEdit(request) {
   if (typeof request.note !== "string") throw new Error("--note is required.");
   const { canvasRequest } = await import("./canvas-store.mjs");
   const { parseCanvas, serializeCanvas } = await import("../shared/json-canvas.mjs");
-  const { canvasEdit } = await import("../shared/canvas-edits.mjs");
+  const { boardPlanEdits, canvasEdit } = await import("../shared/canvas-edits.mjs");
   const board = await canvasRequest(store.folder, { action: "pair", note: request.note }, await canvasHome());
   const { canvas, editable } = parseCanvas(board.text);
   if (!editable) throw new Error("The note's board has parts Omarkie cannot edit; open it in Canvas first.");
-  const edited = canvasEdit(canvas, request.edit);
+  let edited = { canvas, id: null }, cards = 0;
+  for (const edit of request.plan ? boardPlanEdits(canvas, request.plan) : [request.edit]) {
+    edited = canvasEdit(edited.canvas, edit);
+    if (edit.kind === "card") cards += 1;
+  }
+  const text = serializeCanvas(edited.canvas);
+  if (request.plan && text === serializeCanvas(canvas)) return { cards: 0, board: board.file };
   const result = await service.request({ action: "canvas-save", note: request.note, board: board.file, home: board.home === true,
-    base: board.hash, text: serializeCanvas(edited.canvas), ...(request.historyGroup ? { historyGroup: request.historyGroup } : {}) });
+    base: board.hash, text, ...(request.historyGroup ? { historyGroup: request.historyGroup } : {}) });
   window?.webContents.send("glass:changed", { note: request.note, action: "canvas-save" });
-  return { ...result, id: edited.id, board: board.file };
+  return { ...result, id: edited.id, cards, board: board.file };
+}
+
+// Study it up: after the drafts, the run's prepared board lands on the note's board in the same history group.
+async function studyBoardAfter(request, result) {
+  if (request?.action !== "study-up" || !result?.board) return result;
+  const { board, ...rest } = result;
+  const placed = await canvasBridgeEdit({ note: request.note, plan: board, historyGroup: request.historyGroup ?? result.run })
+    .catch(error => ({ cards: 0, error: error.message }));
+  return { ...rest, boardCards: placed.cards, ...(placed.error ? { boardError: placed.error } : {}) };
 }
 
 function serveGlassBridge(request, send) {
@@ -503,7 +518,7 @@ function serveGlassBridge(request, send) {
   }
   if (!glassRuntime.service) return send({ error: glassRuntime.error?.message ?? "Glass storage is not open." });
   const folder = glassRuntime.folder, service = glassRuntime.service;
-  (deckReads.test(String(payload.action)) ? syncDeck() : Promise.resolve()).then(() => service.request(payload)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
+  (deckReads.test(String(payload.action)) ? syncDeck() : Promise.resolve()).then(() => service.request(payload)).then(result => studyBoardAfter(payload, result)).then(result => { announceGlass(payload, result, folder); send(result); }, error => send({ error: error.message }));
 }
 async function bindGlassBridge(folder, root = glassRuntime.root) {
   const ready = glassRuntime.started;
@@ -705,7 +720,7 @@ const handlers = {
       throw new Error("The Glass workspace changed.");
     if (!glassRuntime.service) throw glassRuntime.error ?? new Error(t("请先打开文件夹并保存文档。"));
     if (deckReads.test(String(request?.action))) await syncDeck();
-    const result = await glassRuntime.service.request(request);
+    const result = await studyBoardAfter(request, await glassRuntime.service.request(request));
     const readingClipMutation = (request.action === "add" || request.action === "delete" || request.action === "restore")
       && result.magnet?.fields?.kind === "clip" && result.magnet.id.startsWith("reading-");
     if (readingClipMutation || ["undo", "redo"].includes(request.action) || request.action === "bring" || request.action === "add" && request.anchor !== undefined && request.fields?.kind !== "comment" ||

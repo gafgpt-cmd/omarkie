@@ -98,7 +98,7 @@ const specs = {
   "board open": ["--note <note.md> --magnet <id> [--vault <dir>]", "Ask the open Omarkie window to show a board."],
   "canvas card add": ["--note <note.md> (--text <markdown> | --file <note.md#heading> | --url <url>) [--id <id>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--color <1-6|#rrggbb>] [--run <id>] [--vault <dir>]", "Add a card to the note's Canvas board; with no spot it goes under the cards already there. One Undo (or one --run) takes it back."],
   "canvas edge add": ["--note <note.md> --from <card> --to <card> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Connect two cards on the note's Canvas board with an arrow."],
-  "study up": ["--note <note.md> [--sentence <text>] [--run <id>] [--vault <dir>]", "Study it up, local tier: questions, highlights, Fold takeaways, an outline and gaps from the note's own words, as one draft run (one Undo). --sentence keeps or drops kinds (\"only cards\", \"no highlights\"); \"like last time\" reuses the vault's last recipe. Add your own pieces with the same --run."],
+  "study up": ["--note <note.md> [--sentence <text>] [--run <id>] [--vault <dir>]", "Study it up, local tier: questions, highlights, Fold takeaways, an outline, gaps (each a What is missing row) and a prepared note board (key cards, arrows) from the note's own words, as one draft run (one Undo). --sentence keeps or drops kinds (\"only cards\", \"no highlights\"); \"like last time\" reuses the vault's last recipe. Add your own pieces with the same --run."],
   "canvas group add": ["--note <note.md> --nodes <id,id,...> [--label <text>] [--id <id>] [--run <id>] [--vault <dir>]", "Frame cards on the note's Canvas board as one labelled group."],
   glass: ["[--vault <dir>] [--on | --off]", "Read or set the Glass overlay state for a vault."],
   "glass shared": ["[--vault <dir>] [--on | --off]", "Read or set the other person's read-only glass layer for a vault."],
@@ -460,7 +460,7 @@ export async function main(argv = process.argv.slice(2)) {
         ...(opts.run ? { run: opts.run, historyGroup: opts.run } : {}) }, 60_000, "glass");
       if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
       if (state.error) throw new Error(state.error);
-      emit({ document: opts.note, run: state.run, added: state.added, counts: state.counts, status: "drafts; the user accepts or rejects them in Omarkie" });
+      emit({ document: opts.note, run: state.run, added: state.added, counts: state.counts, boardCards: state.boardCards ?? 0, status: "drafts; the user accepts or rejects them in Omarkie" });
       return;
     }
     if (command.startsWith("canvas ")) {
