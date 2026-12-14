@@ -237,7 +237,7 @@ try {
   const send = page.locator(`[data-glass-send-board="${await excerpt.getAttribute("data-magnet")}"]`);
   await expect(send).toHaveAttribute("title", /.+/);
   await send.click();
-  await expect(page.locator(".glass-notice")).toContainText(t("Sent to this note's board."));
+  await expect(page.locator("[data-glass-board-sent]")).toContainText(t("Sent to this note's board."));
   const boards = (await readdir(folder, { recursive: true })).filter(name => name.endsWith(".canvas"));
   assert.equal(boards.length, 1, "one board beside the note");
   const board = JSON.parse(await readFile(path.join(folder, boards[0]), "utf8"));
