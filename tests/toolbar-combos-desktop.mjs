@@ -107,6 +107,17 @@ const box = async locator => {
   if (!rect) throw new Error("target is not laid out");
   return rect;
 };
+// A preset that brings the glass back reflows the page: stroke where the passage rests, not where it was.
+async function steadyBox(locator) {
+  let last = await box(locator);
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(100);
+    const rect = await box(locator);
+    if (rect.x === last.x && rect.y === last.y && rect.width === last.width && rect.height === last.height) return rect;
+    last = rect;
+  }
+  return last;
+}
 const para = key => rich.locator("p[data-cid]", { hasText: lines[key].slice(0, 24) });
 async function drag(from, to, steps = 8) {
   await page.mouse.move(from.x, from.y);
@@ -115,7 +126,7 @@ async function drag(from, to, steps = 8) {
   await page.mouse.up();
 }
 async function line(key, dy = 0.5, from = 0.15, to = 0.55) {
-  const rect = await box(para(key));
+  const rect = await steadyBox(para(key));
   await drag({ x: rect.x + rect.width * from, y: rect.y + rect.height * dy }, { x: rect.x + rect.width * to, y: rect.y + rect.height * dy }, 10);
 }
 async function clickIn(locator, fx = 0.5, fy = 0.5) {
@@ -173,7 +184,13 @@ async function addImage() {
 }
 
 // One simple action per tool: returns the kind that must grow.
-const inkReady = () => expect(page.locator("[data-ink-surface]")).toHaveCount(1, { timeout: 2_000 }).catch(() => {});
+// The surface mounts before it lies over the passage: wait until the stroke start is on it.
+const inkReady = async key => {
+  if (await expect(page.locator("[data-ink-surface]")).toHaveCount(1, { timeout: 2_000 }).then(() => false, () => true)) return;
+  const rect = await steadyBox(para(key));
+  const start = { x: rect.x + rect.width * 0.15, y: rect.y + rect.height * 0.5 };
+  await expect.poll(() => page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[data-ink-surface]") != null, start), { timeout: 2_000 }).toBe(true).catch(() => {});
+};
 const pick = name => tray.locator(`[data-glass-tool="${name}"]`).click();
 const tools = {
   sticky: async () => { await pick("sticky"); await clickIn(para("a"), 0.9); await page.keyboard.type("hi"); return "note"; },
@@ -186,15 +203,21 @@ const tools = {
     return "label";
   },
   // The stroke waits for the ink surface the tool mounts; a hidden or locked ink layer may never mount it.
-  pen: async () => { await tray.locator('[data-glass-tool="ink"]').click(); await inkReady(); await line("a"); return "ink"; },
-  highlighter: async () => { await pick("highlighter"); await inkReady(); await line("b"); return "ink"; },
+  pen: async () => { await tray.locator('[data-glass-tool="ink"]').click(); await inkReady("a"); await line("a"); return "ink"; },
+  highlighter: async () => { await pick("highlighter"); await inkReady("b"); await line("b"); return "ink"; },
   arrow: async () => { await pick("arrow"); const a = await box(para("a")), c = await box(para("c")); await drag({ x: a.x + 40, y: a.y + a.height / 2 }, { x: c.x + 60, y: c.y + c.height / 2 }); return "arrow"; },
   clip: async () => { await pick("clip"); await clickIn(para("b"), 0.92); return "clip"; },
   "extra-page": async () => { await pick("extra-page"); await clickIn(para("c"), 0.92); return "page"; },
   cutout: async () => { await pick("cutout"); const b = await box(para("b")); await drag({ x: b.x + 10, y: b.y + 2 }, { x: b.x + 160, y: b.y + b.height - 2 }); return "cutout"; },
   card: async () => {
-    await tray.locator('[data-glass-tool="card"]').click();
+    // A click arms the Card tool for a spot on the page; Enter opens the dialog beside the reader's passage.
+    await tray.locator('[data-glass-tool="card"]').focus();
+    await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: t("New card") });
+    // A locked Cards layer refuses at the button, before any typing.
+    const locked = page.getByText(t("AI cards layer is locked."));
+    await expect(dialog.or(locked).first()).toBeVisible();
+    if (!await dialog.count()) return "card";
     await dialog.locator('[data-card-new-kind="prompt"]').click();
     await dialog.locator("[data-card-new-question]").fill("What is kerma?");
     await dialog.getByRole("textbox", { name: t("Answer") }).fill("Energy per unit mass");
@@ -206,6 +229,9 @@ const tools = {
       await dialog.getByRole("button", { name: t("Cancel"), exact: true }).click();
     });
     await expect(dialog).toHaveCount(0);
+    // A new card opens with its title in edit; Escape keeps it untitled and gives the keys back.
+    const naming = page.locator("[data-card-title-edit]:focus");
+    if (await naming.count()) await page.keyboard.press("Escape");
     return "card";
   },
 };
