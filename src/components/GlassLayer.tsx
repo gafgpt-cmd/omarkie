@@ -3864,7 +3864,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         tool={tool === "arrow"} style={arrowStyle} color={arrowColor} scroller={scroller} hitTest={hitTest}
         onCreate={createArrow} onSelect={id => { setSelectedArrow(id); if (id) setSelected(undefined); }}
         onDelete={removeMark} onUpdate={updateArrow} onMissing={() => setNotice("Start on a paragraph or a sticker.")} />}
-      {drafts.length > 0 && <DraftMarks rows={drafts} places={layout.places} onAccept={acceptDrafts} onReject={rejectDrafts} />}
+      {drafts.length > 0 && <DraftMarks rows={drafts} places={layout.places} routes={layout.routes} onAccept={acceptDrafts} onReject={rejectDrafts} />}
     </div></>, scroller)}
     {mergeDialog && createPortal(mergeDialog, document.body)}
     {createPortal(<div className="glass-under" data-glass-under><div className="glass-under-host" ref={setUnderHost} /></div>, scroller)}
