@@ -375,6 +375,112 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }
     });
 
+    await check("G08 Layers rail: a new layer is drawn on, renamed, dimmed, moved, soloed and deleted; Clear empties a layer", async () => {
+      const rail = page.getByRole("region", { name: "Layers", exact: true });
+      const saved = () => page.evaluate(async note => (await window.desktop.glass({ note, action: "layers" })).value, doc);
+      const rows = () => rail.locator(".glass-layer-list [data-glass-layer-row]").evaluateAll(nodes => nodes.map(node => node.dataset.glassLayerRow));
+      await rail.locator("[data-layer-new]").click();
+      await rail.locator(".glass-layer-new input").fill("Exam prep");
+      await rail.locator(".glass-layer-new input").press("Enter");
+      const mine = rail.locator(".glass-layer-row[data-manual]");
+      await expect(mine).toHaveCount(1);
+      const id = await mine.getAttribute("data-glass-layer-row");
+      try {
+        await expect(mine.locator(".glass-layer-pencil")).toHaveAttribute("aria-pressed", "true");
+        await mine.locator(".glass-layer-pencil").click();
+        await expect(mine.locator(".glass-layer-pencil")).toHaveAttribute("aria-pressed", "false");
+        await mine.locator(".glass-layer-name").dblclick();
+        await mine.locator("input.glass-layer-rename").fill("Finals");
+        await mine.locator("input.glass-layer-rename").press("Enter");
+        await expect(mine.locator(".glass-layer-name")).toHaveText("Finals");
+        await expect.poll(async () => (await saved()).stack.find(entry => entry.id === id)?.name).toBe("Finals");
+
+        await mine.locator(".glass-layer-opacity input").fill("50");
+        await mine.locator(".glass-layer-opacity input").blur();
+        await expect.poll(async () => (await saved()).layers[id]?.opacity).toBe(50);
+
+        const notesEye = rail.locator('[data-glass-layer-row="notes"] .glass-layer-eye');
+        await notesEye.click({ modifiers: ["Alt"] });
+        await expect(notesEye).toHaveAttribute("data-solo", "true");
+        await notesEye.click({ modifiers: ["Alt"] });
+        await expect(notesEye).not.toHaveAttribute("data-solo");
+        const key = await mine.locator(".glass-layer-eye").getAttribute("data-layer-key");
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.keyboard.press(`Alt+Digit${key}`);
+        await expect(mine.locator(".glass-layer-eye")).toHaveAttribute("aria-pressed", "false");
+        await page.keyboard.press(`Alt+Digit${key}`);
+        await expect(mine.locator(".glass-layer-eye")).toHaveAttribute("aria-pressed", "true");
+
+        const at = (await rows()).indexOf(id);
+        await mine.focus();
+        await page.keyboard.press("Alt+ArrowDown");
+        await expect.poll(async () => (await rows()).indexOf(id)).toBe(at + 1);
+        await mine.focus();
+        await page.keyboard.press("Alt+ArrowUp");
+        await expect.poll(async () => (await rows()).indexOf(id)).toBe(at);
+        await mine.dragTo(rail.locator(`[data-glass-layer-row="${(await rows())[at + 2]}"]`), { targetPosition: { x: 20, y: 18 } });
+        await expect.poll(async () => (await rows()).indexOf(id)).toBeGreaterThan(at);
+
+        // Clear asks twice, then sends every mark on the layer to Trash.
+        await page.locator('[data-glass-tool="ink"]').click();
+        const target = await rich.getByText(filler[0]).boundingBox();
+        await page.mouse.move(target.x + 20, target.y + 8); await page.mouse.down(); await page.mouse.move(target.x + 160, target.y + 10, { steps: 6 }); await page.mouse.up();
+        await expect.poll(() => count(page, "ink")).toBeGreaterThan(0);
+        await page.locator('[data-glass-tool="select"]').click();
+        const clear = rail.locator('[data-glass-layer-clear="ink"]');
+        await clear.click();
+        await expect(clear).toHaveAttribute("data-confirm", "true");
+        await clear.click();
+        await expect.poll(() => count(page, "ink")).toBe(0);
+      } finally {
+        await page.locator('[data-glass-tool="select"]').click();
+        const remove = mine.locator(".glass-layer-delete");
+        if (await remove.count()) {
+          await remove.click();
+          await expect(remove).toHaveAttribute("data-confirm", "true");
+          await remove.click();
+        }
+        await expect(mine).toHaveCount(0);
+      }
+    });
+
+    await check("G16 an arrow's middle handle adds a corner, double-click drops it, and its end handle re-attaches it", async () => {
+      const id = await arrow(page, filler[7], filler[9]);
+      const fields = async () => (await listed(page)).find(mark => mark.id === id)?.fields;
+      try {
+        const line = page.locator(`[data-arrow-path="${id}"]`);
+        await line.focus();
+        await line.press("Enter");
+        await expect(page.locator(`[data-arrow-tools="${id}"]`)).toBeVisible();
+        const insert = await page.locator('[data-arrow-shape-handle="insert"][data-arrow-shape-index="0"]').boundingBox();
+        await page.mouse.move(insert.x + insert.width / 2, insert.y + insert.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(insert.x + 80, insert.y - 30, { steps: 10 });
+        await page.mouse.up();
+        await expect.poll(async () => (await fields())?.bends?.length ?? 0).toBe(1);
+        await page.locator('[data-arrow-shape-handle="bend"][data-arrow-shape-index="0"]').dblclick();
+        await expect.poll(async () => (await fields())?.bends?.length ?? 0).toBe(0);
+        // The arrow's tool palette can sit over one end; drag the end that is clear.
+        const ends = await Promise.all(["from", "to"].map(async side => {
+          const box = await page.locator(`[data-arrow-handle="${side}"]`).boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+          return { side, x, y, clear: await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.matches("[data-arrow-handle]"), [x, y]) };
+        }));
+        const grip = ends.find(item => item.clear);
+        assert.ok(grip, "one arrow end handle is clear of the palette");
+        const before = JSON.stringify((await fields())[grip.side]);
+        const onto = await rich.getByText(filler[5]).boundingBox();
+        await page.mouse.move(grip.x, grip.y);
+        await page.mouse.down();
+        await page.mouse.move(onto.x + 40, onto.y + 8, { steps: 12 });
+        await page.mouse.up();
+        await expect.poll(async () => JSON.stringify((await fields())?.[grip.side])).not.toBe(before);
+      } finally {
+        await page.keyboard.press("Escape");
+        await page.locator('[data-glass-tool="select"]').click();
+        await removeFixtures(page, [id]);
+      }
+    });
+
     await check("G12 light: a hovered sticky swatch keeps its colour", async () => {
       const note = page.locator('.glass-note[data-magnet="s-one"]');
       await note.click({ position: { x: 100, y: 8 } });
