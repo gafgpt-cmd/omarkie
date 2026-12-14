@@ -26,7 +26,7 @@ export type StudyItem<A = ReadingTarget> = { id: string } & (
 
 export type ReadingItem<A = ReadingTarget> = { id: string } & (
   | { type: "note"; body: string; anchor: A }
-  | { type: "card"; front: string; back: string; anchor?: A }
+  | { type: "card"; front: string; back: string; anchor?: A; deleted?: boolean }
   | { type: "answer"; cardId: string; rating: number }
 ) | StudyItem<A>;
 

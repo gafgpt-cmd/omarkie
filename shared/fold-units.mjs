@@ -708,7 +708,9 @@ function foldRawBlock(raw, markdown, effectiveDepth, knownCodeLines) {
   if (raw === "code") {
     const lines = splitLines(markdown);
     const bodyLines = knownCodeLines ?? codeBodyLines(lines);
-    if (effectiveDepth <= 3 && lines.length <= 8) {
+    const info = (lines[0] ?? "").trim().replace(/^[`~]{3,}/, "").trim();
+    const isDiagram = /^(mermaid|sequence|flow)$/.test(info);
+    if ((isDiagram && effectiveDepth <= 4) || (effectiveDepth <= 3 && lines.length <= 8)) {
       const mark = fenceMark(lines[0] ?? "");
       const closed = mark !== null && lines.length > 1 && fenceClose(lines[lines.length - 1] ?? "", mark);
       return mark && !closed ? `${markdown}\n${mark}` : markdown;
@@ -857,6 +859,7 @@ function foldProseUnit(unit, effectiveDepth, ctx) {
       const s = firstSentence(top.text);
       const more = s.more || all.length > 1 || tail;
       prose = s.head + (more ? MORE : "");
+      if (unit.ordered) prose = `${top.marker} ${prose}`;
     }
     const combined = [prose, ...foldedRaws].filter(Boolean).join("\n\n");
     return preserveInlineMedia(combined, unit.inlineMedia);

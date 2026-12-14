@@ -161,13 +161,10 @@ try {
       await landing.dispose();
       await expect(page.locator(".fold-unit.fold-landed")).toHaveCount(0);
       assert.equal(requests.length, before, "opening Estudio must not call the model");
-      const actions = fold(page, t).locator(".fold-actions-toggle");
       const exportButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Markdown", { level: t("Estudio") }), exact: true, includeHidden: true });
       const slidesButton = fold(page, t).getByRole("button", { name: t("Export {{level}} as Marp slides", { level: t("Estudio") }), exact: true, includeHidden: true });
-      await actions.press("Enter");
       await expect(exportButton).toBeDisabled();
       await expect(slidesButton).toBeDisabled();
-      await actions.press("Escape");
       if (captureSlides && (language === "en" || language === "es")) {
         await zoom(app, page, 1);
         for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
@@ -211,7 +208,7 @@ try {
       const mismatched = await level.evaluate(track => {
         const size = node => getComputedStyle(node).fontSize;
         const stop = size(track.querySelector(".fold-estudio"));
-        return [...track.parentElement.querySelectorAll(".fold-actions-panel button")]
+        return [...track.closest(".fold-bar").querySelectorAll(".fold-extras button")]
           .filter(button => size(button) !== stop).map(button => button.title);
       });
       assert.deepEqual(mismatched, [], "UiFoldStudy:D7 Estudio bar actions use the stop size");
@@ -407,10 +404,9 @@ try {
         };
       }, filePath);
       await saveDialog(exported);
-      await actions.press("Enter");
       await exportButton.press("Enter");
       await expect(fold(page, t).getByRole("status").filter({ hasText: t("{{format}} 已导出。", { format: "Markdown" }) })).toBeVisible();
-      await expect(actions, "Markdown export leaves focus on the visible actions disclosure").toBeFocused();
+      await expect(exportButton, "Markdown export leaves focus on its button").toBeFocused();
       if (language === "en" || language === "es") {
         const options = await app.evaluate(() => globalThis.estudioExportOptions);
         assert.equal(options.defaultPath, `${d.title} (Estudio).md`, "UiFoldStudy:T14 Markdown filename names the visible Estudio stop");
@@ -421,7 +417,6 @@ try {
       if (language === "en" || language === "es") {
         for (const [shade, name] of [["light", "omarchy-light"], ["dark", "omarchy-dark"]]) {
           await theme(page, t, name);
-          await actions.press("Enter");
           await slidesButton.focus();
           await captureSlides?.(page, `om140-${language}-${shade}-estudio-ready`);
           const file = path.join(path.dirname(exported), `estudio-${shade}.marp.md`);
@@ -429,10 +424,8 @@ try {
           await page.context().setOffline(true);
           await slidesButton.press("Enter");
           await expect(fold(page, t).getByRole("status").filter({ hasText: t("Marp slides exported.") })).toBeVisible();
-          await expect(actions, "Marp export leaves focus on the visible actions disclosure").toBeFocused();
-          await actions.press("Enter");
+          await expect(slidesButton, "Marp export leaves focus on its button").toBeFocused();
           await expect(slidesButton).toBeEnabled();
-          await actions.press("Escape");
           const options = await app.evaluate(() => globalThis.estudioExportOptions);
           assert.equal(options.defaultPath, `${d.title} (Estudio).marp.md`, "UiFoldStudy:T14 Marp filename names the visible Estudio stop");
           assert.equal(options.title, language === "es" ? "Exportar Estudio como diapositivas Marp" : "Export Estudio as Marp slides");

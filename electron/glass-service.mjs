@@ -47,11 +47,12 @@ import { findInVault, vaultRoot } from "./vault.mjs";
 import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs";
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
-import { layerCounts, layerPatch, layerStates, validGlassLayer } from "../shared/glass-layers.mjs";
+import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
 import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
 } from "../shared/voice.mjs";
+import { storeHome } from "./store-home.mjs";
 import { GlassHistory, recordsHistory } from "./glass-history.mjs";
 import { createTranslator, resolveLanguage } from "../shared/i18n.mjs";
 
@@ -1226,7 +1227,7 @@ export class GlassService {
 
   // A vault whose only picture store is Learning mode's scraps still opens the glass and migrates them.
   async legacyScraps(name) {
-    const store = path.join(this.root, ".omarkie", "store.jsonl");
+    const store = path.join(storeHome(this.root), "store.jsonl");
     const metadata = await info(store).catch(() => null);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return false;
     const text = await readFile(store, "utf8").catch(() => "");
@@ -1242,7 +1243,7 @@ export class GlassService {
   // Learning mode's image scraps become glass images in place; scraps and their blobs are left alone.
   async importScraps(note) {
     if (this.readOnly || !this.initialized) return 0;
-    const store = path.join(this.root, ".omarkie", "store.jsonl");
+    const store = path.join(storeHome(this.root), "store.jsonl");
     const metadata = await info(store);
     if (!metadata?.isFile() || metadata.isSymbolicLink()) return 0;
     const signature = `${metadata.size}:${metadata.mtimeMs}`;
@@ -1263,7 +1264,7 @@ export class GlassService {
     const file = this.journalFor(note), directory = this.assetDir(file);
     await mkdir(directory, { recursive: true, mode: 0o700 });
     const taken = await this.takenAssets(directory);
-    const replay = await this.readJournal(file), source = path.join(this.root, ".omarkie", "scraps");
+    const replay = await this.readJournal(file), source = path.join(storeHome(this.root), "scraps");
     let imported = 0;
     for (const scrap of scraps) {
       const id = scrapImageMagnet({ scrap, asset: "image.png" }).id;
@@ -1324,7 +1325,7 @@ export class GlassService {
         if (card) promptDue[prompt.id] = scheduleOf(card, study.reviews).due.getTime();
       }
     }
-    return { ...this.describe(note, file), magnets, promptDue, trash: this.trashOf(replay), layers: layerStates(replay.layers), imported,
+    return { ...this.describe(note, file), magnets, promptDue, trash: this.trashOf(replay), ...layerView(replay), imported,
       unknownOps: replay.unknown.length, invalidLines: replay.invalid, quarantinedLines: replay.quarantined.length,
       duplicateLines: replay.duplicates, incompleteTail: replay.incomplete, pending: this.pending.length };
   }
@@ -2397,30 +2398,30 @@ export class GlassService {
     this.assertReady();
     const { note: name } = await this.validateNote(request.note);
     if (!this.initialized) await this.loadExisting();
-    const empty = { note: name, id: null, journal: null, layers: layerStates(), counts: layerCounts([]), initialized: false, pending: this.pending.length };
+    const empty = { note: name, id: null, journal: null, layers: layerStates(), stack: layerStack(), counts: layerCounts([]), members: {}, initialized: false, pending: this.pending.length };
     if (!this.initialized) return empty;
     const note = this.notesByPath.get(name);
     if (!note) return empty;
     const file = this.journalFor(note);
     const replay = await this.readJournal(file);
-    return { ...this.describe(note, file), layers: layerStates(replay.layers),
-      counts: layerCounts(visibleMagnets(replay.magnets)), pending: this.pending.length };
+    return { ...this.describe(note, file), ...layerView(replay), pending: this.pending.length };
   }
 
   // One journal line per changed field, so two devices merging journals keep the newest value alone.
   async layer(request) {
     if (!this.initialized) await this.initialize();
     this.assertWritable();
-    if (!validGlassLayer(request.layer)) throw new Error("Layer must be one of: ink, notes, media, cards, comments.");
+    if (!validLayerId(request.layer)) throw new Error("Layer must be one of: ink, notes, media, cards, comments, or a user- layer.");
     const patch = layerPatch(request);
+    if (!manualLayerId(request.layer) && (patch.name !== undefined || patch.removed !== undefined)) throw new Error("Only a layer you made can be renamed or deleted.");
     const note = await this.identify(request.note);
     const file = this.journalFor(note);
     for (const [field, value] of Object.entries(patch))
       await this.appendRecord(file, { op: "layer", layer: request.layer, field, value, hlc: this.clock.next(), device: this.deviceName });
     const replay = await this.readJournal(file);
     this.notify();
-    return { ...this.describe(note, file), layer: request.layer, changed: Object.keys(patch), layers: layerStates(replay.layers),
-      counts: layerCounts(visibleMagnets(replay.magnets)), pending: this.pending.length, saved: this.pending.length === 0 };
+    return { ...this.describe(note, file), layer: request.layer, changed: Object.keys(patch), ...layerView(replay),
+      pending: this.pending.length, saved: this.pending.length === 0 };
   }
 
   describe(note, file) {
@@ -3231,7 +3232,22 @@ function validBoardScene(input) {
   return { type: "excalidraw", version: 2, source: "omarkie", elements: input.elements, appState, files };
 }
 
+function layerView(replay) {
+  const magnets = visibleMagnets(replay.magnets);
+  return { layers: layerStates(replay.layers), stack: layerStack(replay.layers), counts: layerCounts(magnets, replay.layers), members: layerMembers(magnets, replay.layers) };
+}
+
+// Any magnet but ink can move onto a layer a person made, and back onto its own shelf.
 function validateMagnetFields(kind, fields, partial) {
+  const home = glassLayerOf(kind);
+  const layer = fields?.layer;
+  if (!home || home === "ink" || !(manualLayerId(layer) || layer === home)) return validateKindFields(kind, fields, partial);
+  const { layer: _moved, ...rest } = fields;
+  const values = partial && !Object.keys(rest).length ? {} : validateKindFields(kind, rest, partial);
+  return { ...values, layer: layer === home && kind === "card" ? cardLayer : layer };
+}
+
+function validateKindFields(kind, fields, partial) {
   if (kind === "image") {
     const values = imageFields(partial ? fields : { ...fields, kind: "image" }, { partial });
     if (!partial) {

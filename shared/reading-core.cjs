@@ -111,7 +111,7 @@ module.exports = function readingCore(digest, translate = message => message) {
     const base = { id: identifier(item.id), type: item.type };
     switch (item.type) {
       case "note": return { ...base, body: text(item.body), anchor: target(item.anchor) };
-      case "card": return { ...base, front: text(item.front), back: text(item.back), ...(item.anchor === undefined ? {} : { anchor: target(item.anchor) }) };
+      case "card": return { ...base, front: text(item.front), back: text(item.back), ...(item.anchor === undefined ? {} : { anchor: target(item.anchor) }), ...(item.deleted === undefined ? {} : { deleted: boolean(item.deleted) }) };
       case "answer": return { ...base, cardId: identifier(item.cardId), rating: number(item.rating, 0, 5) };
       case "sheet": return { ...base, name: text(item.name, 80), colour: colour(item.colour), order: number(item.order, 0, 1_000_000), visible: boolean(item.visible) };
       case "scrap": {
@@ -212,7 +212,7 @@ module.exports = function readingCore(digest, translate = message => message) {
     checkPending(entries, document);
     if (item.type !== "card") return document;
     const items = entries.get(document);
-    if (items && !items.has(`card:${item.id}`) && [...items.values()].filter(entry => entry.type === "card").length >= 10) throw invalid();
+    if (items && !items.has(`card:${item.id}`) && !item.deleted && [...items.values()].filter(entry => entry.type === "card" && !entry.deleted).length >= 10) throw invalid();
     return document;
   }
 
@@ -314,11 +314,11 @@ module.exports = function readingCore(digest, translate = message => message) {
     const items = scope === "vault" ? allEntries(entries) : [...(entries.get(document)?.values() ?? [])];
     if (blocks) return resolveReadingAnchors(items.filter(entry => entry.type === "note"), blocks);
     if (types?.includes("sheet")) items.push(...(entries.sheets?.values() ?? []));
-    if (!studyNotes) return types ? items.filter(entry => types.includes(entry.type)) : items;
+    if (!studyNotes) return (types ? items.filter(entry => types.includes(entry.type)) : items).filter(entry => !(entry.type === "card" && entry.deleted));
     const result = [];
     for (const item of items) {
       if (item.type === "note" && entries.get(item.document).has(`scrap:${legacyNotePrefix}${digest(item.id)}`)) continue;
-      if (item.type === "scrap" && item.deleted) continue;
+      if ((item.type === "scrap" || item.type === "card") && item.deleted) continue;
       if (types?.includes("note") && item.type === "scrap" && item.kind === "note" && item.anchor) {
         result.push({ ...item, type: "note" });
       } else if (!types || types.includes(item.type)) result.push(item);

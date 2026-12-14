@@ -68,3 +68,30 @@ test("new boards get unique names; notes for file cards read or report missing",
   assert.equal((await canvasRequest(root, { action: "note", file: "Plexus.md" })).text, "# Plexus\n\nSynthetic.\n");
   assert.deepEqual(await canvasRequest(root, { action: "note", file: "Gone.md" }), { file: "Gone.md", missing: true });
 });
+
+test("a note's board pairs beside it, or in the store home when the folder keeps stores away", async () => {
+  const { home, root } = await vault();
+  const beside = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: path.join(root, ".omarkie"), away: false });
+  assert.deepEqual([beside.file, beside.home, beside.note], ["Plexus.canvas", false, "Plexus.md"]);
+  assert.equal(JSON.parse(await readFile(path.join(root, "Plexus.canvas"), "utf8")).nodes.length, 0);
+  const again = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: path.join(root, ".omarkie"), away: false });
+  assert.equal(again.hash, beside.hash, "pairing twice never rewrites the board");
+
+  const store = path.join(home, "app-data", "glass-vaults", "v1");
+  await mkdir(store, { recursive: true });
+  const away = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: store, away: true });
+  assert.deepEqual([away.file, away.home], ["boards/Plexus.canvas", true]);
+  await readFile(path.join(store, "boards", "Plexus.canvas"), "utf8");
+  const saved = await canvasRequest(root, { action: "save", home: true, file: away.file, text: '{"nodes":[],"edges":[],"x":1}', base: away.hash }, { home: store, away: true });
+  assert.equal(saved.home, true);
+  assert.equal((await canvasRequest(root, { action: "read", home: true, file: away.file }, { home: store, away: true })).text, '{"nodes":[],"edges":[],"x":1}');
+  assert.deepEqual((await canvasRequest(root, { action: "list" })).files.map(file => file.file), ["Boards/Map.canvas", "Plexus.canvas"], "home boards never land in the folder");
+  await assert.rejects(canvasRequest(root, { action: "read", home: true, file: away.file }, { home: store, away: false }), /not valid/);
+  await assert.rejects(canvasRequest(root, { action: "pair", note: "../Outside.md" }, { home: store, away: true }), /not valid/);
+  await assert.rejects(canvasRequest(root, { action: "pair", note: "Map.canvas" }, { home: store, away: true }), /Markdown/);
+  const fresh = path.join(home, "app-data", "glass-vaults", "v2");
+  await mkdir(fresh, { recursive: true });
+  const loose = await canvasRequest(root, { action: "create", name: "Untitled board" }, { home: fresh, away: true, loose: true });
+  assert.deepEqual([loose.file, loose.home], ["boards/Untitled board.canvas", true], "a loose note's new board stays out of Downloads");
+  assert.deepEqual((await canvasRequest(root, { action: "list" })).files.map(file => file.file), ["Boards/Map.canvas", "Plexus.canvas"]);
+});

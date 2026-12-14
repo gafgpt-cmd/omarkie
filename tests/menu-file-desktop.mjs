@@ -1,7 +1,7 @@
 // Menu audit, part 3 of 3: block formatting, exports, sidebar views, insert dialogs, find, files, images, workflows, language and quit.
 import { expect } from "playwright/test";
 import assert from "node:assert/strict";
-import { readFile, readdir, writeFile, mkdir, stat, symlink } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, stat, chmod } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import { createServer } from "node:http";
@@ -12,6 +12,11 @@ import { glassStateFile, readGlassSettings } from "../electron/glass-state.mjs";
 import { application, audit, auditEdits, blockEdits, checks, cleanups, command, data, fixture, inventory, launch, menu, page, pass, preferenceState, preferences, quitted, rich, runMenuAudit, sourceText, t, typeDocument } from "./menu-audit.mjs";
 
 let chosenPandoc = "";
+// A quit that races the Glass close exits with the native watcher's unsubscribe pending: SIGABRT, not exit 0.
+const exitStatus = () => {
+  const child = application.process();
+  return new Promise(resolve => child.once("exit", (code, signal) => resolve({ code, signal })));
+};
 await runMenuAudit(async () => {
   await auditEdits(blockEdits);
   for (const kind of ["html", "pdf", "docx", "rtf", "odt", "epub", "latex", "rst", "mediawiki", "textile", "opml", "revealjs"]) {
@@ -94,31 +99,45 @@ await runMenuAudit(async () => {
   await page.getByRole("button", { name: t("关闭查找"), exact: true }).click({ force: true });
   pass("Find and replace all", "All matching document text is replaced");
   const autosaveFile = await fixture("Audit text\n");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
+  await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
   const autosave = page.getByRole("menuitemcheckbox", { name: t("自动保存已有文件"), exact: true });
   await expect(autosave).toHaveAttribute("aria-checked", "true");
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "false");
+  await autosave.click({ force: true }); await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Escape");
   await rich().getByText("Audit text", { exact: true }).click({ force: true }); await page.keyboard.press("End"); await typeDocument("Audit text", " paused");
   await page.waitForTimeout(1600);
   assert.equal(await readFile(autosaveFile, "utf8"), "Audit text\n");
   await page.reload(); await expect.poll(() => rich().textContent()).toBe("Audit text paused");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
+  await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
   await expect(autosave).toHaveAttribute("aria-checked", "false"); await page.keyboard.press("Escape");
   assert.equal(await readFile(autosaveFile, "utf8"), "Audit text\n");
   await command("save"); await expect.poll(() => readFile(autosaveFile, "utf8")).toBe("Audit text paused\n");
   await rich().getByText("Audit text paused", { exact: true }).click({ force: true }); await page.keyboard.press("End"); await typeDocument("Audit text paused", " resumed");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
+  await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
+  await autosave.click({ force: true }); await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
   await expect.poll(() => readFile(autosaveFile, "utf8")).toBe("Audit text paused resumed\n");
-  pass("More > Autosave Existing Files", "Off pauses disk saves and survives reload; manual Save works; On resumes saving");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await page.locator(".more-menu:not(.menu-bar-panel)").getByRole("menuitem", { name: /^About Omarkie/ }).click({ force: true });
+  pass("File > Autosave Existing Files", "Off pauses disk saves and survives reload; manual Save works; On resumes saving");
+  for (const expected of ["false", "true"]) {
+    await command("autosave");
+    await page.keyboard.press("Escape");
+    await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
+    await expect(autosave).toHaveAttribute("aria-checked", expected); await page.keyboard.press("Escape");
+  }
+  pass("autosave: menu", "Menu command toggles Autosave off and back on");
+  await rich().getByText("Audit text paused resumed", { exact: true }).click({ force: true });
+  await command("tts-paragraph");
+  await expect(page.getByText(t("未配置朗读：请设置 OMARKIE_TTS。")).first()).toBeVisible();
+  await command("tts-cursor");
+  await expect(page.getByText(t("未配置朗读：请设置 OMARKIE_TTS。")).first()).toBeVisible();
+  await command("tts-stop");
+  pass("tts: menu", "Read aloud without a configured voice says so; Stop is safe");
+  await page.locator(".menu-bar").getByRole("button", { name: "Omarkie", exact: true }).click({ force: true });
+  await page.locator(".menu-bar-panel").getByRole("menuitem", { name: /^About Omarkie/ }).click({ force: true });
   await expect(page.getByRole("dialog")).toContainText(manifest.version);
   await page.getByRole("button", { name: t("关闭关于"), exact: true }).click({ force: true });
-  pass("More > About Omarkie", "More menu opens actual version dialog");
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "false"); await page.keyboard.press("Escape");
+  pass("Omarkie > About Omarkie", "The app menu opens the actual version dialog");
+  await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
+  await autosave.click({ force: true }); await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "false"); await page.keyboard.press("Escape");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     const original = await fixture("Audit text\n");
     await rich().getByText("Audit text", { exact: true }).click({ force: true }); await page.keyboard.press("End"); await typeDocument("Audit text", " saved");
@@ -152,8 +171,8 @@ await runMenuAudit(async () => {
     await expect(rich()).toContainText("Audit text saved");
     pass(`Open: ${route}`, "Selected file is displayed");
   }
-  await page.getByRole("button", { name: t("更多操作"), exact: true }).click({ force: true });
-  await autosave.click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
+  await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true });
+  await autosave.click({ force: true }); await page.locator(".menu-bar").getByRole("button", { name: t("文件"), exact: true }).click({ force: true }); await expect(autosave).toHaveAttribute("aria-checked", "true"); await page.keyboard.press("Escape");
   for (const route of ["menu", "toolbar", "native", "shortcut"]) {
     await fixture("Audit text\n"); await rich().click({ force: true }); await page.keyboard.press("End"); await page.keyboard.type(" changed");
     await command("undo", route); await expect(rich()).not.toContainText("changed");
@@ -397,7 +416,10 @@ await runMenuAudit(async () => {
   await command("preferences");
   const pandoc = await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc);
   if (pandoc) {
-    chosenPandoc = path.join(data, "selected-pandoc"); await symlink(pandoc, chosenPandoc);
+    // A wrapper, not a symlink: version managers (mise shims) dispatch by argv[0] name and reject a renamed link.
+    chosenPandoc = path.join(data, "selected-pandoc");
+    await writeFile(chosenPandoc, `#!/bin/sh\nexec '${pandoc.replaceAll("'", "'\\''")}' "$@"\n`);
+    await chmod(chosenPandoc, 0o755);
     await application.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, chosenPandoc);
     await preferences().getByRole("button", { name: t("选择 Pandoc…"), exact: true }).click({ force: true });
     await expect(preferences()).toContainText(chosenPandoc);
@@ -531,6 +553,13 @@ await runMenuAudit(async () => {
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');
   }
+  for (const route of ['menu', 'native']) {
+    await command('note-board', route);
+    const board = page.locator('.canvas-backdrop');
+    await expect(board).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(board).toBeHidden();
+    pass(`note-board: ${route}`, "This note's board opens; Escape closes it");
+  }
   const foldView = page.getByRole('region', { name: t('Fold view'), exact: true });
   for (const route of ['menu', 'native', 'toolbar', 'shortcut']) {
     await rich().focus();
@@ -578,10 +607,11 @@ await runMenuAudit(async () => {
   }
   for (const route of ["menu", "native", "shortcut"]) {
     await application.evaluate(({ dialog }) => { dialog.showMessageBox = async () => ({ response: 2 }); });
-    const closed = application.waitForEvent("close");
+    const closed = application.waitForEvent("close"), exited = exitStatus();
     await command("close-window", route);
     await closed;
-    pass(`Close Window: ${route}`, "Application window actually closes");
+    assert.deepEqual(await exited, { code: 0, signal: null });
+    pass(`Close Window: ${route}`, "Application window actually closes and the app exits cleanly");
     await launch();
     if (chosenPandoc) {
       assert.equal(await page.evaluate(async () => (await window.desktop.conversionSettings()).value.pandoc), chosenPandoc);
@@ -590,11 +620,12 @@ await runMenuAudit(async () => {
   }
   for (const item of inventory.find(item => item.role === "windowmenu")?.submenu || []) checks.push({ item: `Native Window > ${item.label}`, expected: "Native window role changes window state", observed: "Native desktop window state is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
   checks.push({ item: "Native Quit shortcut", expected: "Ctrl+Q quits through the native accelerator", observed: "Native accelerator dispatch is not independently verified by the isolated desktop backend", result: "UNVERIFIABLE" });
-  const closed = application.waitForEvent("close");
+  const closed = application.waitForEvent("close"), exited = exitStatus();
   await application.evaluate(({ Menu, BrowserWindow }, label) => {
     const item = Menu.getApplicationMenu().items[0].submenu.items.find(item => item.label === label);
     item.click(item, BrowserWindow.getAllWindows()[0]);
   }, t("退出 Omarkie"));
   await closed; quitted();
-  pass("Native Quit menu", "Application actually exits");
+  assert.deepEqual(await exited, { code: 0, signal: null });
+  pass("Native Quit menu", "Application actually exits cleanly");
 });

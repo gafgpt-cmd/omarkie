@@ -8,7 +8,7 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import { digest } from "../electron/store.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { appReady, ceiling, readinessReport, saved } from "./app-readiness.mjs";
 
 const data = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-editing-regressions-")));
@@ -60,7 +60,7 @@ async function session(directory, body) {
   async function open(name, bytes) {
     const file = path.join(vault, name); await writeFile(file, bytes);
     await app.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, file);
-    await page.getByRole("button", { name: "更多操作", exact: true }).click(); await page.getByRole("menuitem", { name: "打开文件", exact: true }).click();
+    await menuCommand(page, "打开文件…");
     await expect(page.locator(".document-title")).toContainText(name);
     return file;
   }

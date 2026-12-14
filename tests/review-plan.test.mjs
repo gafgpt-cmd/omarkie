@@ -34,3 +34,8 @@ test("a single note still reviews all fitting cards; ties are deterministic", ()
   assert.deepEqual(reviewPlan(due, 60_000).cards.map(card => card.id), ["a", "b"]);
   assert.deepEqual(reviewPlan([...due].reverse(), 60_000), reviewPlan(due, 60_000));
 });
+
+test("stability below one day still ranks more fragile cards first", () => {
+  const due = [card("a-steady", "a", { stability: 1 }), card("b-fragile", "b", { stability: 0.2 })];
+  assert.deepEqual(reviewPlan(due, 60_000).cards.map(card => card.id), ["b-fragile", "a-steady"]);
+});

@@ -1336,4 +1336,30 @@ describe("foldDocument and edge cases", () => {
     assert.equal(rawClassOf({ kind: "embed" }), "image");
     assert.equal(rawClassOf(null), null);
   });
+
+  test("diagram fences stay intact through takeaway and ordered lists keep their number", () => {
+    const md = [
+      "## Protocol",
+      "",
+      "1. Verify airway patency and capnography. Check oxygen saturation.",
+      "2. Establish vascular access and draw baseline labs.",
+      "",
+      "```mermaid",
+      "flowchart LR",
+      "  A --> B",
+      "  B --> C",
+      "  C --> D",
+      "  D --> E",
+      "  E --> F",
+      "  F --> G",
+      "  G --> H",
+      "  H --> I",
+      "```",
+    ].join("\n");
+    const ladder = foldDocumentLadder(md);
+    for (const stopId of ["brief", "key", "takeaway"]) {
+      assert.match(ladder.stops[stopId].text, /```mermaid[\s\S]*H --> I[\s\S]*```/, `mermaid diagram kept at ${stopId}`);
+    }
+    assert.match(ladder.stops.takeaway.text, /^1\. Verify airway patency/m, "ordered list keeps its number at takeaway");
+  });
 });

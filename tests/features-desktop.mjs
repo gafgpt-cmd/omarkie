@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, mkdir, symlink, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-features-"));
 const file = path.join(directory, "功能验收.md"), original = "# 功能验收\n\n普通文字。\n\n[toc]\n\n## 另一个标题\n\n脚注[^fn1]。\n\n[^fn1]: 注释内容\n\n==高亮== H~2~O X^2^ :smile: <u>下划线</u>\n";
 await writeFile(file, original);
@@ -19,7 +19,7 @@ const state = path.join(directory, "state"); await mkdir(path.join(state, "omarc
 await writeFile(path.join(state, "omarchy", "current", "theme", "colors.toml"), 'background = "#1a1b26"\nforeground = "#a9b1d6"\naccent = "#7aa2f7"\n');
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, XDG_STATE_HOME: state, OMARKIE_LANGUAGE: "zh" }); delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
-const page = await application.firstWindow(), errors = [], passed = [], qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-features-qa";
+const page = await application.firstWindow(), errors = [], passed = [], qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-features-qa");
 page.on("pageerror", error => errors.push(error.message));
 await fullSize(application, page);
 const rich = page.locator(".document-editor:not([hidden]) .rich-document"), source = page.locator(".document-editor:not([hidden]) .source-surface .cm-content");
@@ -36,7 +36,7 @@ async function openQuick(query) {
   await input.press("Enter");
   await expect(quick).toHaveCount(0);
 }
-async function menu(label) { await page.getByRole("button", { name: "更多操作" }).click(); await page.getByRole("menuitem", { name: label, exact: true }).click(); }
+async function menu(label) { await menuCommand(page, label); }
 async function text() { await mode(false); return (await source.locator(".cm-line").allTextContents()).join("\n"); }
 try {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "omarchy");

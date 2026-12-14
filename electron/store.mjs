@@ -90,6 +90,9 @@ export class DocumentStore {
   records = new Map();
   fileTokens = new Map();
   folder = null;
+  // Notes opened on their own in a folder too broad to scan (home, Downloads, a crowded folder): the folder
+  // lists only these, and nothing walks it.
+  pinned = null;
   queues = new Map();
   writeTail = Promise.resolve();
   persistQueue = Promise.resolve();
@@ -222,15 +225,16 @@ export class DocumentStore {
       if (this.queues.get(id) === operation) this.queues.delete(id);
     }
   }
-  scan(folder) {
+  scan(folder, pinned = folder === undefined ? this.pinned : null) {
     // Folder switches and periodic refreshes must commit in request order.
-    const operation = this.scanQueue.then(() => this.scanFolder(folder));
+    const operation = this.scanQueue.then(() => this.scanFolder(folder, pinned));
     this.scanQueue = operation.then(() => {}, () => {});
     return operation;
   }
-  async scanFolder(folder = this.folder) {
+  async scanFolder(folder = this.folder, pinned = null) {
     if (!folder) return { folder: null, files: [], truncated: false, skipped: 0 };
     const root = await realpath(folder), tokens = new Map(), files = [];
+    const only = pinned ? new Set([...pinned].filter(file => path.dirname(file) === root)) : null;
     const readingRecoveryWarning = root !== this.folder && await (await import("./reading-store.mjs")).recoverReadingVault(root);
     let truncated = false, skipped = 0;
     const walk = async (directory, depth) => {
@@ -244,6 +248,7 @@ export class DocumentStore {
       entries.sort((a, b) => fileNameOrder.compare(a.name, b.name));
       for (const entry of entries) {
         if (
+          only && !only.has(path.join(directory, entry.name)) ||
           entry.name.startsWith(".") ||
           entry.name === "node_modules" ||
           entry.isSymbolicLink() ||
@@ -274,7 +279,8 @@ export class DocumentStore {
     // A failed root scan must retain the last usable folder and token grants.
     this.folder = root;
     this.fileTokens = tokens;
-    return { folder: root, files, truncated, skipped, readingRecoveryWarning };
+    this.pinned = only;
+    return { folder: root, files, truncated, skipped, readingRecoveryWarning, ...only && { pinned: true } };
   }
   async openToken(token) {
     const file = this.fileTokens.get(token);
@@ -435,6 +441,7 @@ export class DocumentStore {
       documents,
       activeId: session.activeId,
       folder: this.folder,
+      ...this.pinned && { pinned: [...this.pinned] },
     });
     const operation = this.persistQueue
       .catch(() => {})
@@ -455,7 +462,8 @@ export class DocumentStore {
         try {
           const root = await realpath(session.folder);
           // On renderer reload, the active vault is already authorized. The renderer refreshes its file list separately.
-          if (root !== this.folder) ({ readingRecoveryWarning } = await this.scan(root));
+          const pinned = Array.isArray(session.pinned) ? await Promise.all(session.pinned.filter(file => typeof file === "string").map(file => realpath(file).catch(() => file))) : null;
+          if (root !== this.folder) ({ readingRecoveryWarning } = await this.scan(root, pinned));
         } catch {
           // A stale session folder is ignored; the user can reopen a vault.
         }

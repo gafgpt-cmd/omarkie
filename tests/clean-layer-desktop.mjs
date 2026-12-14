@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(path.join(os.tmpdir(), "omarkie-clean-ui-"));
@@ -21,8 +21,7 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const preview = page.getByRole("region", { name: "Clean layer preview" });
   const open = async () => {
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Clean converted text…", exact: true }).click();
+    await menuCommand(page, "Clean converted text…");
     await expect(preview.getByRole("heading", { name: "Methods", exact: true })).toBeVisible();
   };
   const bake = preview.getByRole("button", { name: "Bake into source" });

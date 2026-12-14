@@ -1,10 +1,10 @@
 {
-  "Study cockpit": "Study cockpit",
+  "Study cockpit": "Study plan",
   "Due cards": "Due cards",
   "Unread sections": "Unread sections",
   "No weak spots yet.": "No weak spots yet.",
   "No unread sections.": "No unread sections.",
-  "Could not load the study cockpit.": "Could not load the study cockpit.",
+  "Could not load the study cockpit.": "Could not load the study plan.",
   "Retry study query": "Retry study query",
   "Skip": "Skip"
 }

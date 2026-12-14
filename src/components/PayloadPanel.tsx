@@ -6,6 +6,7 @@ import { host } from "../host";
 import { t } from "../i18n";
 import type { Preferences } from "../preferences";
 import { PayloadNotice, payloadConnection, renderPayload, validPayloadSource } from "./payload-controls";
+import { useRightPanel } from "./right-panel";
 import "./payload.css";
 
 export default function PayloadPanel({ mode, source, selection, preferences, editable, append, configure, close }: {
@@ -20,6 +21,7 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
   const [inserted, setInserted] = useState(false);
   const pending = useRef(false);
   const panel = useRef<HTMLElement>(null);
+  const side = useRightPanel("payload");
   useEffect(() => { panel.current?.focus(); }, []);
   const connection = payloadConnection(preferences);
   const validSource = useMemo(() => validPayloadSource(source), [source]);
@@ -45,8 +47,10 @@ export default function PayloadPanel({ mode, source, selection, preferences, edi
     finally { pending.current = false; setBusy(false); }
   }
 
-  return <aside className="payload-panel" ref={panel} tabIndex={-1} aria-label={t("Payload")} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
-    <header><h2>{t("Payload")}</h2><button type="button" className="icon-button" aria-label={t("Close Payload")} onClick={close}><X size={16} /></button></header>
+  return <aside className="payload-panel" ref={panel} tabIndex={-1} aria-label={t("Payload")} {...side.attributes} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}>
+    {side.edge}
+    <header><h2>{t("Payload")}</h2><div className="right-panel-actions">{side.toggle}
+      <button type="button" className="icon-button" aria-label={t("Close Payload")} title={t("Close Payload")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} selection={selection} configure={configure} />
       {!validSource && <p className="form-error">{t("Select non-empty text up to 24 KB to use Payload.")}</p>}

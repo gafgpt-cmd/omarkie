@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("desktop", {
   openFolder: () => call("folder"),
   showcase: () => call("showcase"),
   scan: () => call("scan"),
+  adoptFolder: id => call("adoptFolder", id),
   readingStore: (id, request) => call("readingStore", id, request),
   glassState: request => call("glassState", request),
   onGlass: callback => {

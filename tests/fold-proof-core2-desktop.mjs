@@ -197,7 +197,6 @@ async function corte({ page, t, folder, variant, keyboardOnly, check, measure })
 
   // Pointer path: "drag the compare divider across the page".
   await check("dragging the divider with the mouse moves the cut with the pointer", async () => {
-    await page.locator(".fold-actions-toggle").click();
     await page.locator(".fold-cut-toggle").first().click();
     await expect(view(page)).toHaveAttribute("data-cut", "true");
     await settle(page);
@@ -216,7 +215,6 @@ async function corte({ page, t, folder, variant, keyboardOnly, check, measure })
     assert.ok(Math.abs(during.x - target) <= slack && Math.abs(dropped.x - target) <= slack, `divider follows the pointer to x=${target}: ${during.x}, ${dropped.x}`);
     assert.ok(dropped.value < 50, `the value follows: ${dropped.value}`);
     obeys(dropped, "after the drag");
-    await page.locator(".fold-actions-toggle").click();
     await page.locator(".fold-cut-toggle").first().click();
     await expect(view(page)).not.toHaveAttribute("data-cut", "true");
   });

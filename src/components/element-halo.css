@@ -2,7 +2,7 @@
 .element-halo {
   position: absolute;
   inset: 0;
-  z-index: 4;
+  z-index: 12;
   pointer-events: none;
 }
 .element-halo-box {
@@ -17,13 +17,15 @@
 }
 .element-halo-label {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 2px);
   left: -1px;
-  padding: 0 4px;
-  border-radius: 2px;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 4px;
   background: var(--paper);
   color: var(--accent);
-  font: 11px/1.5 var(--interface-font, system-ui);
+  font: 11px/1.4 var(--interface-font, system-ui);
+  box-shadow: 0 2px 8px #0002;
   white-space: nowrap;
 }
 .element-halo-pill {

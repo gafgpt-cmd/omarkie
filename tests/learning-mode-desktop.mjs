@@ -73,7 +73,7 @@ try {
   } else await toggle.click();
   await expect(sheets).toBeVisible();
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await expect(key("Payload")).toHaveCount(0);
+  await expect(key("AI summary")).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("ControlOrMeta+,");
   const preferences = page.getByRole("dialog", { name: "Preferences", exact: true });
   const remote = preferences.getByRole("checkbox", { name: "Show remote images", exact: true });
@@ -119,7 +119,7 @@ try {
   const order = await Promise.all([sheets, rich, tray].map(locator => locator.boundingBox()));
   assert.ok(order[0].x + order[0].width < order[1].x + 1 && order[1].x + order[1].width <= order[2].x);
   if (qa) await capture("1440");
-  await key("Peek").focus();
+  await key("Hold: bare page").focus();
   await page.keyboard.down("Space");
   await expect(tab(one)).toHaveCount(0);
   assert.equal(await page.evaluate(() => CSS.highlights.has("study-amber")), false);

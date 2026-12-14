@@ -27,7 +27,8 @@ export async function vaultSnapshot(store, chaptersOnly = false) {
       notes.push({ token: entry.token, relative: entry.relative.split(path.sep).join("/"), content: decodeText(bytes, store.hasBOM(bytes) ? undefined : encodings.get(file)).content, path: file });
     } catch { truncated = true; }
   }
-  if (chaptersOnly) return { notes, assets, truncated, folder: root };
+  // A broad folder (home, Downloads) lists only its pinned notes; its assets are never walked.
+  if (chaptersOnly || store.pinned) return { notes, assets, truncated, folder: root };
   async function walk(directory, depth) {
     let listing;
     try { listing = await readdir(directory, { withFileTypes: true }); }

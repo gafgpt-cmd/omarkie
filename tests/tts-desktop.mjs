@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-tts-"));
 const note = path.join(scratch, "read.md"), hook = path.join(scratch, "speech hook.cjs"), log = path.join(scratch, "spoken.json");
@@ -32,8 +32,7 @@ async function withApp(name, configured, run) {
 }
 
 async function command(page, name) {
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  await menuCommand(page, name);
 }
 async function spoken(text) {
   let record;

@@ -397,8 +397,6 @@ async function memoria({ page, t, folder, variant, keyboardOnly, check, measure 
     await laidOut(page);
     await check("variant is what is on screen", () => assertVariant(page, variant));
     await check("Memory fold opens from the keyboard, ready to type", async () => {
-      await tabTo(page, focused => focused.label === t("更多操作"), "the Fold actions disclosure");
-      await page.keyboard.press("Enter");
       await tabTo(page, focused => focused.label === copy.recall, "the Memory fold button");
       await page.keyboard.press("Enter");
       await expect(dialog).toBeVisible();
@@ -474,10 +472,10 @@ async function memoria({ page, t, folder, variant, keyboardOnly, check, measure 
     }
     // Both grades were staged from the fixture, or the proof above did not run.
     await check("the ladder offered a numeric line and a second line", async () => assert.deepEqual({ partial, missed }, { partial: true, missed: true }));
-    await check("Escape closes the dialog and returns focus to the Fold actions disclosure", async () => {
+    await check("Escape closes the dialog and returns focus to the Memory fold button", async () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator(".fold-actions-toggle")).toBeFocused();
+      await expect(page.locator(".fold-recall-open")).toBeFocused();
       await expect(fold(page, t)).toBeVisible();
     });
   });

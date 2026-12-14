@@ -21,7 +21,7 @@ function diagramTheme() {
 }
 // Re-colours rendered diagrams after a theme change.
 export async function refreshDiagrams() {
-  for (const container of document.querySelectorAll<HTMLElement>(".rich-document")) {
+  for (const container of document.querySelectorAll<HTMLElement>(".rich-document, .fold-document, .explode-view")) {
     const rendered = container.querySelectorAll<HTMLElement>(".mermaid-block[data-ready]");
     if (!rendered.length) continue;
     for (const element of rendered) { delete element.dataset.ready; element.textContent = element.dataset.mermaid ?? ""; }
