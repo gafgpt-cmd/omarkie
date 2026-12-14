@@ -2,7 +2,7 @@ import { rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, realpath, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -277,6 +277,12 @@ try {
 
   // 4. Open-board request: a stored board opens from another note.
   await check("open-board request: a stored board opens from another note", async () => {
+    // Builds before boards were on by default gate them behind a preference; the fail-first proof runs one.
+    await page.keyboard.press("Control+,");
+    await expect(page.getByRole("dialog", { name: "Preferences", exact: true })).toBeVisible();
+    const enableBoards = page.getByRole("checkbox", { name: "Enable boards (Excalidraw)", exact: true });
+    if (await enableBoards.count()) await enableBoards.check();
+    await page.getByRole("button", { name: "Close Preferences", exact: true }).click();
     await expect(page.locator("[data-glass-board]")).toHaveCount(1);
     await page.locator("[data-glass-board]").click();
     const backdrop = page.locator(".board-backdrop");
@@ -299,6 +305,46 @@ try {
     await expect(page.locator(".excalidraw__canvas.interactive").first()).toBeVisible({ timeout: 120_000 });
     assert.equal(await page.getByText("Board not found in this note.").count(), 0);
     await page.getByRole("button", { name: "Close board", exact: true }).click();
+  });
+
+  // 5. Board picture: a board whose scene file is gone opens from the scene embedded in its saved picture.
+  await check("board picture: a board with only its picture left opens from it", async () => {
+    const backdrop = page.locator(".board-backdrop"), canvas = page.locator(".excalidraw__canvas.interactive").first();
+    const boardDir = path.join(assetRoot, "boards");
+    const pictures = async () => (await readdir(boardDir).catch(() => [])).filter(name => name.endsWith(".excalidraw.svg"));
+    // Sketch opens the board at once when the note has none, else its picker.
+    const open = async () => {
+      await page.locator("[data-glass-board]").click();
+      const picker = page.locator("[data-board-open]").first();
+      await expect(canvas.or(picker)).toBeVisible({ timeout: 120_000 });
+      if (await picker.isVisible()) await picker.click();
+      await expect(canvas).toBeVisible({ timeout: 120_000 });
+    };
+    const draw = async at => {
+      const box = await canvas.boundingBox();
+      await canvas.click();
+      await page.keyboard.press("r");
+      await expect(backdrop.getByTestId("toolbar-rectangle")).toBeChecked();
+      await page.mouse.move(box.x + box.width * at, box.y + box.height * at);
+      await page.mouse.down(); await page.mouse.move(box.x + box.width * (at + 0.1), box.y + box.height * (at + 0.1), { steps: 12 }); await page.mouse.up();
+      await expect(backdrop.locator(".board-status")).toHaveText("Saved locally", { timeout: 30_000 });
+    };
+    await open();
+    await draw(0.3);
+    await page.getByRole("button", { name: "Close board", exact: true }).click();
+    await expect(backdrop).toHaveCount(0);
+    await expect.poll(async () => (await pictures()).length, { timeout: 90_000, message: "closing a drawn board saves its picture" }).toBe(1);
+    const scene = path.join(boardDir, (await pictures())[0].replace(/\.excalidraw\.svg$/, ".excalidraw.json"));
+    await rename(scene, `${scene}.moved`);
+    await open();
+    await expect(backdrop.locator(".board-status")).toHaveText("Saved locally");
+    assert.equal(await backdrop.getByRole("alert").count(), 0, "the picture opens without a damaged-board warning");
+    // A second shape saved on top keeps the first: the scene really came back from the picture.
+    await draw(0.55);
+    await page.getByRole("button", { name: "Close board", exact: true }).click();
+    await expect(backdrop).toHaveCount(0);
+    const rectangles = async () => JSON.parse(await readFile(scene, "utf8").catch(() => "{}")).elements?.filter(element => element.type === "rectangle" && !element.isDeleted).length ?? 0;
+    await expect.poll(rectangles, { timeout: 90_000, message: "the shape drawn before the scene file went is still on the board" }).toBe(2);
   });
 
   // 6. Cache isolation: the glass index of this vault lands under the isolated home, never in the user's cache.
