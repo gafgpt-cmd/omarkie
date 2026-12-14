@@ -390,7 +390,7 @@
   color: inherit; font: inherit; font-family: var(--interface-font, inherit); font-size: 12px; cursor: pointer; white-space: nowrap;
 }
 .fold-close:hover, .fold-close:focus-visible { background: color-mix(in srgb, currentColor 12%, transparent); }
-.fold-close kbd { font: inherit; font-size: 10px; opacity: .7; padding: 0 4px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 3px; }
+.fold-close kbd { font: inherit; font-size: 10px; padding: 0 4px; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 3px; }
 .fold-track { display: flex; min-width: 0; border-radius: 999px; cursor: pointer; touch-action: none; user-select: none; }
 .fold-track:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fold-stop {
