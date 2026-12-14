@@ -3228,7 +3228,7 @@ async function checkCardDefinition(fields) {
 const boardLimit = 16 * 1024 * 1024;
 
 const boardSvgPath = file => file.replace(/\.excalidraw\.json$/, ".excalidraw.svg");
-const boardSvgEditable = svg => /<!-- payload-type:application\/vnd\.excalidraw\+json -->/.test(svg) && /<!-- payload-start -->/.test(svg);
+const boardSvgEditable = svg => svg.includes("<!-- payload-type:application/vnd.excalidraw+json -->") && svg.includes("<!-- payload-start -->");
 
 // An exported board picture: an SVG with its Excalidraw scene embedded, and nothing that runs.
 function validBoardSvg(input) {

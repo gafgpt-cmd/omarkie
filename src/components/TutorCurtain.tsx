@@ -98,8 +98,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   return <aside className="payload-panel tutor-panel" ref={panel} tabIndex={-1} aria-label={t("Tutor")} {...side.attributes}
     onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); close(); } }}>
     {side.edge}
-    <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small><HelpButton topic="tutor" /></h2>
-      <div className="right-panel-actions">{side.toggle}
+    <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small></h2>
+      <div className="right-panel-actions"><HelpButton topic="tutor" />{side.toggle}
         <button type="button" className="icon-button" aria-label={t("Close Tutor")} title={t("Close Tutor")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       {live && <div className="study-actions tutor-routes" role="group" aria-label={t("Tutor route")}>

@@ -865,7 +865,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
   return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown}>
     <section ref={shell} className="board-shell canvas-shell" tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
-        <div><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} />
+        <div><span className="board-title-row"><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} /></span>
           <span className="board-hint">{initial.home ? t("Kept with this note's layers in app data") : meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
           {status === "saving" && <Loader2 size={14} className="board-spin" />}

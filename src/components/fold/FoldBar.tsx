@@ -47,7 +47,7 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   const words = reportsStudy ? label : t("{{level}}, {{percent}}% of words", { level: label, percent: percents[reported] });
   return <div className="fold-bar" data-disabled={disabled || undefined}>
     {children ?? (disabled ? <p className="fold-bar-note" role="status">{t("Too short to fold")}</p> : hint && <p className="fold-bar-note">{t("Local fold · model lines when you choose")}</p>)}
-    <div className="fold-bar-row"><HelpButton topic="fold-modes" />
+    <div className="fold-bar-row">
       <div ref={track} className="fold-track" role="slider" tabIndex={disabled ? -1 : 0} aria-label={t("Fold level")} aria-disabled={disabled || undefined}
         aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={reported + 1} aria-description={study.available ? undefined : study.reason}
         aria-valuetext={disabled ? t("Too short to fold") : tick?.total ? (reportsStudy ? `${label} · ${tick.shown}/${tick.total}` : t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: label, percent: percents[reported], shown: tick.shown, total: tick.total })) : words}
@@ -103,10 +103,12 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
         <span className="fold-listen-slot">{listen}</span>
         {modes}
       </div>
+    </div>
+    {extras}
+    <div className="fold-corner"><HelpButton topic="fold-modes" />
       {close && <button type="button" className="fold-close" data-fold-close aria-label={t("Close fold")} aria-keyshortcuts="Escape"
         data-tip={t("Close fold and go back to the page")} onClick={close}>
         <X size={14} aria-hidden="true" /><span>{t("Close fold")}</span><kbd>Esc</kbd></button>}
     </div>
-    {extras}
   </div>;
 }

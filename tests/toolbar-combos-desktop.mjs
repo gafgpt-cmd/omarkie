@@ -277,7 +277,7 @@ try {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
       "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
-      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr"]);
+      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "help", "gather"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
         if (button.dataset.glassTool) return button.dataset.glassTool;
@@ -403,6 +403,15 @@ try {
       await expect(page.locator("[data-exam-panel]")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-exam-panel]")).toHaveCount(0);
+      await notStuck();
+    });
+    await check("tool", "help", async () => {
+      const help = tray.locator("[data-help]").first();
+      await help.click();
+      await expect(page.locator("[data-help-pop]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-help-pop]")).toHaveCount(0);
+      await expect(help).toBeFocused();
       await notStuck();
     });
     await check("tool", "undo/redo", async () => {

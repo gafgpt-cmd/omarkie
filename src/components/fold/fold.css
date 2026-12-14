@@ -379,8 +379,13 @@
 }
 .fold-bar-note { margin: 0; padding: 2px 10px 0; color: var(--muted); font-size: 12px; }
 .fold-bar-row { display: flex; align-items: stretch; max-width: 100%; }
+/* Help and the way out sit on the bar's top corner, so the level row keeps its width and stops. */
+.fold-corner {
+  position: absolute; bottom: calc(100% + 4px); right: 10px; display: flex; align-items: center; gap: 4px; padding: 2px;
+  border-radius: 8px; background: color-mix(in srgb, var(--paper) 94%, transparent); box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+}
 .fold-close {
-  display: inline-flex; align-items: center; gap: 5px; align-self: center; margin-inline-start: 8px; padding: 4px 8px;
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px;
   border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 6px; background: none;
   color: inherit; font: inherit; font-family: var(--interface-font, inherit); font-size: 12px; cursor: pointer; white-space: nowrap;
 }

@@ -70,6 +70,7 @@
 .glass-layers-open:hover, .glass-layers-open:focus-visible { background: color-mix(in srgb, var(--accent) 16%, var(--paper)); }
 .glass-layers-open kbd { font: 11px/1 var(--mono-font, monospace); padding: 2px 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
 .glass-layers h3, .study-sheet-heading { margin: 10px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.study-sheet-head { display: flex; align-items: center; gap: 4px; }
 .glass-layer-list { display: grid; gap: 3px; }
 .glass-layer-row, .glass-layer-chips > li {
   display: flex; align-items: center; gap: 5px; min-width: 0; border: 1px solid var(--border);

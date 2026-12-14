@@ -147,14 +147,18 @@ try {
   await resize(1440);
   await syncDialog.getByRole("button", { name: "Close", exact: true }).click();
 
-  // Board off by default, enabled in Preferences, then drawn and persisted.
+  // Board on by default (every feature starts on), can be turned off in Preferences, then drawn and persisted.
   await learningMode(true);
   await glassMenu(true);
   await expect(page.locator(".glass-layer")).toHaveCount(1);
-  assert.equal(await page.locator("[data-glass-board]").count(), 0, "board tray button is off by default");
+  await expect(page.locator("[data-glass-board]")).toHaveCount(1);
   await preferences();
   const boardToggle = page.getByRole("checkbox", { name: "Enable boards (Excalidraw)", exact: true });
-  await expect(boardToggle).not.toBeChecked();
+  await expect(boardToggle).toBeChecked();
+  await boardToggle.uncheck();
+  await closePreferences();
+  await expect(page.locator("[data-glass-board]")).toHaveCount(0);
+  await preferences();
   await boardToggle.check();
   await closePreferences();
   await expect(page.locator("[data-glass-board]")).toHaveCount(1);

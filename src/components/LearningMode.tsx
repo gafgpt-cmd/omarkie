@@ -1098,7 +1098,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
               onClick={() => void showSheets(!sheetsShown)}>{sheetsShown ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}</button>
           </div>
           {learningOpen && <>
-            <h4 className="study-sheet-heading">{t("Study sheets")}<HelpButton topic="sheets" /></h4>
+            <div className="study-sheet-head"><h4 className="study-sheet-heading">{t("Study sheets")}</h4><HelpButton topic="sheets" /></div>
             <ul className="study-sheet-list">{sheetButtons}</ul>
           </>}
           {picking && <div className="study-move" role="status"><p>{t("Choose a paragraph, another scrap, or the loose tray.")}</p><button type="button" onClick={() => setPicking(undefined)}>{t("取消")}</button></div>}
