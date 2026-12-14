@@ -35,6 +35,7 @@
   "The highlight has no words.": "高亮没有文字。",
   "The highlight spans lines or holds ==; it stays on Glass.": "高亮跨行或包含 ==；它留在 Glass 上。",
   "The highlight crosses Markdown formatting; it stays on Glass.": "高亮跨越 Markdown 格式；它留在 Glass 上。",
+  "These words appear more than once here; the highlight stays on Glass.": "这些词在此处出现不止一次；高亮留在 Glass 上。",
   "Its paragraph is not in the note any more.": "它所在的段落已不在笔记中。",
   "The comment is empty.": "评论为空。",
   "The voice note has no stored audio.": "语音笔记没有保存的音频。",

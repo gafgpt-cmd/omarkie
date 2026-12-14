@@ -43,6 +43,7 @@
   "The highlight has no words.": "Evidențierea nu are cuvinte.",
   "The highlight spans lines or holds ==; it stays on Glass.": "Evidențierea se întinde pe mai multe rânduri sau conține ==; rămâne pe Glass.",
   "The highlight crosses Markdown formatting; it stays on Glass.": "Evidențierea traversează formatare Markdown; rămâne pe Glass.",
+  "These words appear more than once here; the highlight stays on Glass.": "Aceste cuvinte apar de mai multe ori aici; evidențierea rămâne pe Glass.",
   "Its paragraph is not in the note any more.": "Paragraful său nu mai e în notă.",
   "The comment is empty.": "Comentariul e gol.",
   "The voice note has no stored audio.": "Nota vocală nu are audio salvat.",

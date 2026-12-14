@@ -1893,6 +1893,8 @@ export class GlassService {
     for (const view of views) {
       const { fields, kind, id } = view;
       const label = flattenKinds.includes(kind) ? flattenLabel(kind, fields, mergeKindLabel) : kind;
+      // A draft stays out of the note until it is accepted, as merge and export already require.
+      if (isDraft(view)) { stays.push({ id, kind, label, reason: "Accept the draft first." }); continue; }
       try {
         let lines, element, asset;
         if (kind === "sticky" || kind === "card") ({ lines } = mergeLines(kind, fields, { settings }));
@@ -2900,6 +2902,8 @@ export class GlassService {
     }
     const scene = validBoardScene(request.scene);
     const text = `${JSON.stringify(scene, null, 2)}\n`;
+    // The picture is checked before anything is written: a refused picture leaves the saved scene untouched.
+    const svg = request.svg === undefined ? undefined : validBoardSvg(request.svg);
     if ((await this.readBoard(absolute)).corrupt) await copyFile(absolute, `${absolute}.corrupt-${Date.now()}`);
     if (Buffer.byteLength(text) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
     await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
@@ -2908,8 +2912,8 @@ export class GlassService {
     catch (error) { discardHistory?.(); throw error; }
     // The picture beside the scene: any Markdown app shows it, and Excalidraw reopens it editable (scene embedded).
     let picture;
-    if (request.svg !== undefined) {
-      const svg = validBoardSvg(request.svg), svgFile = boardSvgPath(absolute);
+    if (svg !== undefined) {
+      const svgFile = boardSvgPath(absolute);
       const discardPicture = await this.history.captureFile(svgFile, svg, note.path);
       try { await writeFileAtomic(svgFile, svg); }
       catch (error) { discardPicture?.(); throw error; }
@@ -3537,7 +3541,8 @@ function validBoardSvg(input) {
   if (typeof input !== "string" || !/^\s*<svg[\s>]/.test(input)) throw new Error("A board picture must be an SVG.");
   if (Buffer.byteLength(input) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
   if (!boardSvgEditable(input)) throw new Error("A board picture needs its Excalidraw scene embedded.");
-  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
+  // javascript: counts only inside a tag: a drawn text label may say "JavaScript: event loop".
+  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|<[^>]*javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
   return input.endsWith("\n") ? input : `${input}\n`;
 }
 

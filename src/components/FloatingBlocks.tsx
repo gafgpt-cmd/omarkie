@@ -60,7 +60,7 @@ export default memo(function FloatingBlocks({ boxes, blocks, root, layer, scroll
 
   const elementsOf = (box: TileBox) => box.lines.flatMap(line => latest.current.blocks().find(block => block.line === line)?.element ?? []);
   // A stored tile (fused sheet included) wins over the bare block under the pointer.
-  const known = (box: TileBox) => latest.current.boxes.find(item => item.line === box.line) ?? box;
+  const known = (box: TileBox) => latest.current.boxes.find(item => item.lines.includes(box.line)) ?? box;
 
   // Hover: the block under the pointer gets a grip in the margin. No mode to enter.
   useEffect(() => {
@@ -200,7 +200,7 @@ export default memo(function FloatingBlocks({ boxes, blocks, root, layer, scroll
       style={{ left: lifting.box.x, top: lifting.box.y, width: lifting.box.w, minHeight: lifting.box.h, transform: `translate3d(${lifting.dx}px, ${lifting.dy}px, 0)` }}>
       <div className="floating-words" inert ref={element => { if (element) words.current.set(`lift-${lifting.box.key}`, element); else words.current.delete(`lift-${lifting.box.key}`); }} />
     </div>}
-    {grip && !pieces.some(box => box.line === grip.line) && <button type="button" className="floating-grip" data-floating-grip={grip.line}
+    {grip && !pieces.some(box => box.lines.includes(grip.line)) && <button type="button" className="floating-grip" data-floating-grip={grip.line}
       aria-label={t("Float this block")} data-tip={t("Drag the block aside; fling it to park in the margin. Alt-drag floats a copy.")}
       style={{ left: Math.max(0, grip.x - 24), top: grip.y + 2 }}
       onPointerDown={event => begin(event, grip)} onPointerMove={moveTo} onPointerUp={end} onPointerCancel={end}
