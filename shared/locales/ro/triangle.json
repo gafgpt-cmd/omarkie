@@ -19,5 +19,15 @@
   "Board outline": "Schița tablei",
   "Read only. It is rebuilt from the board every time the board changes.": "Doar pentru citire. Se reface din tablă de fiecare dată când tabla se schimbă.",
   "Close the outline and go back to the board": "Închide schița și revino la tablă",
-  "(empty card)": "(card gol)"
+  "(empty card)": "(card gol)",
+  "Board card": "Card de pe tablă",
+  "{{count}} board cards": "{{count}} carduri de pe tablă",
+  "{{count}} board cards_few": "{{count}} carduri de pe tablă",
+  "{{count}} board cards_one": "{{count}} card de pe tablă",
+  "{{count}} board cards_other": "{{count}} de carduri de pe tablă",
+  "Suggested: keep · these lines have cards on the note board": "Sugerat: păstrează · aceste rânduri au carduri pe tabla notei",
+  "{{count}} board cards folded in here": "{{count}} carduri de pe tablă pliate aici",
+  "{{count}} board cards folded in here_few": "{{count}} carduri de pe tablă pliate aici",
+  "{{count}} board cards folded in here_one": "{{count}} card de pe tablă pliat aici",
+  "{{count}} board cards folded in here_other": "{{count}} de carduri de pe tablă pliate aici"
 }

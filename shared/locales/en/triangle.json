@@ -19,5 +19,13 @@
   "Board outline": "Board outline",
   "Read only. It is rebuilt from the board every time the board changes.": "Read only. It is rebuilt from the board every time the board changes.",
   "Close the outline and go back to the board": "Close the outline and go back to the board",
-  "(empty card)": "(empty card)"
+  "(empty card)": "(empty card)",
+  "Board card": "Board card",
+  "{{count}} board cards": "{{count}} board cards",
+  "{{count}} board cards_one": "{{count}} board card",
+  "{{count}} board cards_other": "{{count}} board cards",
+  "Suggested: keep · these lines have cards on the note board": "Suggested: keep · these lines have cards on the note board",
+  "{{count}} board cards folded in here": "{{count}} board cards folded in here",
+  "{{count}} board cards folded in here_one": "{{count}} board card folded in here",
+  "{{count}} board cards folded in here_other": "{{count}} board cards folded in here"
 }

@@ -33,7 +33,7 @@ export interface FileEntry {
 // home: the board lives in the folder's store home (app data for loose notes), not in the folder itself.
 export type CanvasRequest = { action: "list" } | { action: "read"; file: string; home?: boolean } | { action: "note"; file: string }
   | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
-  | { action: "pair"; note: string };
+  | { action: "pair"; note: string; peek?: boolean };
 export interface CanvasBoard { file: string; name: string; text: string; hash: string; home?: boolean; note?: string }
 export interface CanvasNote { file: string; text?: string; hash?: string; missing?: boolean }
 /** Reply of each canvas action (electron/canvas-store.mjs). */

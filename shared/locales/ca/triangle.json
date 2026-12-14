@@ -19,5 +19,15 @@
   "Board outline": "Esquema del tauler",
   "Read only. It is rebuilt from the board every time the board changes.": "Només lectura. Es refà a partir del tauler cada cop que el tauler canvia.",
   "Close the outline and go back to the board": "Tanca l'esquema i torna al tauler",
-  "(empty card)": "(targeta buida)"
+  "(empty card)": "(targeta buida)",
+  "Board card": "Targeta del tauler",
+  "{{count}} board cards": "{{count}} targetes del tauler",
+  "{{count}} board cards_many": "{{count}} de targetes del tauler",
+  "{{count}} board cards_one": "{{count}} targeta del tauler",
+  "{{count}} board cards_other": "{{count}} targetes del tauler",
+  "Suggested: keep · these lines have cards on the note board": "Suggerit: conservar · aquestes línies tenen targetes al tauler de la nota",
+  "{{count}} board cards folded in here": "{{count}} targetes del tauler plegades aquí",
+  "{{count}} board cards folded in here_many": "{{count}} de targetes del tauler plegades aquí",
+  "{{count}} board cards folded in here_one": "{{count}} targeta del tauler plegada aquí",
+  "{{count}} board cards folded in here_other": "{{count}} targetes del tauler plegades aquí"
 }

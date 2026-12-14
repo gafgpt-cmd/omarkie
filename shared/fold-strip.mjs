@@ -5,9 +5,9 @@ import { quoteSentences, unitAtLine } from "./fold-project.mjs";
 import { unitSentences } from "./fold-units.mjs";
 
 /** Mark groups in strip order. `redflag` is not a mark: unmarked sentences that carry a red flag. */
-export const STRIP_GROUPS = Object.freeze(["highlight", "ink", "card", "magnet", "navigation", "redflag"]);
+export const STRIP_GROUPS = Object.freeze(["highlight", "ink", "card", "magnet", "board", "navigation", "redflag"]);
 // Suggested: keep what the reader marked and every red flag; labels and arrows point the way, they are not facts.
-const SUGGESTED = Object.freeze({ highlight: true, ink: true, card: true, magnet: true, navigation: false, redflag: true });
+const SUGGESTED = Object.freeze({ highlight: true, ink: true, card: true, magnet: true, board: true, navigation: false, redflag: true });
 // Payload a pin may keep that the plain stop drops, most important first.
 const KEPT_CLASSES = Object.freeze(["negation", "condition", "restriction", "number"]);
 const NUMBER = /\d+(?:[.,]\d+)*/g;
@@ -17,6 +17,7 @@ export function markGroup(mark) {
   if (mark.kind === "highlight" || mark.kind === "ink") return mark.kind;
   if (mark.kind !== "magnet") return null;
   if (mark.type === "card") return "card";
+  if (mark.type === "board") return "board";
   return mark.type === "label" || mark.type === "arrow" ? "navigation" : "magnet";
 }
 

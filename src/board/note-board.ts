@@ -1,5 +1,5 @@
 // The note board as a layer: its eye and opacity per note, and sending cards to the paired board.
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { cardLink, sendCard, type CardLink } from "../../shared/board-links.mjs";
 import { canvasNodes, parseCanvas, removeItems, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { host } from "../host";
@@ -40,14 +40,31 @@ export function useBoardLayer(vault: string | null, note: string | undefined): B
 }
 
 export interface LinkedCard { node: CanvasNode & { text?: string }; link: CardLink }
-// Cards on this note's board that came from this note. Pairing makes the board on first use.
-export async function linkedCards(note: string): Promise<LinkedCard[]> {
-  const board = await host.canvas!({ action: "pair", note });
+// Cards on this note's board that came from this note. Pairing makes the board on first use; a peek never does.
+export async function linkedCards(note: string, peek = false): Promise<LinkedCard[]> {
+  const board = await host.canvas!({ action: "pair", note, ...(peek ? { peek: true } : {}) });
   return canvasNodes(parseCanvas(board.text).canvas).flatMap(node => {
     const link = cardLink(node);
     return link && link.file === note ? [{ node, link }] : [];
   });
 }
+
+// The note's linked cards, read without making a board, again on every board change; [] while `note` is unset.
+export function useLinkedCards(note: string | undefined): LinkedCard[] {
+  const [cards, setCards] = useState<{ note?: string; list: LinkedCard[] }>({ list: [] });
+  useEffect(() => {
+    if (!note || !host.canvas) return;
+    let current = true;
+    const load = () => void linkedCards(note, true).then(list => { if (current) setCards({ note, list }); }).catch(() => undefined);
+    load();
+    const changed = (event: Event) => { if ((event as CustomEvent<{ note?: string }>).detail?.note === note) load(); };
+    window.addEventListener(boardChangedEvent, changed);
+    window.addEventListener("focus", load);
+    return () => { current = false; window.removeEventListener(boardChangedEvent, changed); window.removeEventListener("focus", load); };
+  }, [note]);
+  return note && cards.note === note ? cards.list : none;
+}
+const none: LinkedCard[] = [];
 
 // Puts a card on the note's board beside the note card and shows the Board layer. Returns every node it added (the card, and the note card when it was missing), for Undo.
 export async function sendToBoard(vault: string | null, note: string, node: CanvasNode): Promise<string[]> {

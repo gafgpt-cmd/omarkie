@@ -19,5 +19,11 @@
   "Board outline": "画板大纲",
   "Read only. It is rebuilt from the board every time the board changes.": "只读。画板每次变化时都会重新生成。",
   "Close the outline and go back to the board": "关闭大纲，回到画板",
-  "(empty card)": "（空卡片）"
+  "(empty card)": "（空卡片）",
+  "Board card": "画板卡片",
+  "{{count}} board cards": "{{count}} 张画板卡片",
+  "{{count}} board cards_other": "{{count}} 张画板卡片",
+  "Suggested: keep · these lines have cards on the note board": "建议：保留 · 这些行在笔记画板上有卡片",
+  "{{count}} board cards folded in here": "此处折叠了 {{count}} 张画板卡片",
+  "{{count}} board cards folded in here_other": "此处折叠了 {{count}} 张画板卡片"
 }

@@ -29,7 +29,8 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
-import { sendToBoard } from "../board/note-board";
+import { cardTitle } from "../../shared/board-outline.mjs";
+import { sendToBoard, useLinkedCards } from "../board/note-board";
 import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
@@ -529,6 +530,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => { current = false; stop?.(); };
   }, [magnetNote]);
   const glassList = useMemo(() => magnets ? glassMarks(magnets, context) : [], [magnets, context]);
+  // Lines with a card on the note board ride Fold as board marks: kept through Takeaway, kept by Marks, counted on seams.
+  const boardCards = useLinkedCards(foldOpen && note ? note : undefined);
+  const boardList = useMemo(() => boardCards.map(({ node, link }): FoldMark => ({ id: `board:${node.id}`, kind: "magnet", line: link.line, type: "board", text: cardTitle(node) })), [boardCards]);
   // The note's cards, so the fold strip counts highlights still without one; read again when the card panel closes.
   const [noteCards, setNoteCards] = useState<StoredCard[]>();
   const cardsOpen = !!cards;
@@ -560,6 +564,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         doubts.push({ id: entry.id, line: entry.anchor ? locations.get(entry.id) ?? null : null, quote: entry.anchor?.quote, text: entry.body.trim() });
     }
     if (foldGlass) marks.push(...glassList);
+    marks.push(...boardList);
     const canUndo = history?.direction === "undo";
     const signature = JSON.stringify([marks, doubts, canUndo, uncarded]);
     if (signature === published.current) return;

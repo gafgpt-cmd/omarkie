@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
-import { launch, learning } from "./fold-desktop.mjs";
+import { closeFold, launch, learning, openFold, stop } from "./fold-desktop.mjs";
 import { cardLink } from "../shared/board-links.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 
@@ -183,6 +183,37 @@ try {
   await chip.click();
   await expect(shell).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.querySelector(".glass-timeline audio")?.currentTime ?? 0)).toBeGreaterThan(pinCard.time - 0.01);
+
+  // OM-169 Fold keeps board lines: at Takeaway a board-linked line stays (strip group on by default, with an off switch);
+  // a range collapse over board lines shows a card chip on its seam.
+  await openFold(page, t);
+  const foldLine = line => page.locator(`.fold-unit[data-line="${line}"]`);
+  const words = line => foldLine(line).evaluate(root => root.classList.contains("fold-off") ? "" : [...root.querySelectorAll(".fold-w:not(.fold-off):not(.fold-added)")].map(token => token.textContent).join(""));
+  const keepBox = group => page.locator(`.fold-strip-list label[data-group="${group}"] input`);
+  await page.locator(".fold-document").focus();
+  await stop(page, "4", "takeaway");
+  const adjust = page.getByRole("group", { name: t("What the fold keeps"), exact: true }).getByRole("button", { name: t("Adjust"), exact: true });
+  if ((await adjust.getAttribute("aria-expanded")) !== "true") await adjust.click();
+  await expect(keepBox("board")).toBeChecked();
+  await expect(page.locator(".fold-strip-list label[data-group=\"board\"]")).toContainText(t("Suggested: keep · these lines have cards on the note board"));
+  for (const group of ["magnet", "ink"]) if (await keepBox(group).count() && await keepBox(group).isChecked()) await keepBox(group).click();
+  await expect.poll(() => words(SLEEP)).toMatch(/Sleepconsolidates/);
+  await keepBox("board").click();
+  await expect(keepBox("board")).not.toBeChecked();
+  await expect.poll(() => words(SLEEP)).not.toMatch(/Sleepconsolidates/);
+  await keepBox("board").click();
+  await expect.poll(() => words(SLEEP)).toMatch(/Sleepconsolidates/);
+  await page.locator(".fold-document").focus();
+  await stop(page, "3", "key");
+  await foldLine(lineOf("Filler paragraph 8")).click({ modifiers: ["Shift"] });
+  await foldLine(SLEEP).click({ modifiers: ["Shift"] });
+  const seamChip = page.locator(".fold-seam [data-fold-seam-board]");
+  await expect(seamChip).toHaveCount(1);
+  assert.ok(Number(await seamChip.getAttribute("data-fold-seam-board")) >= 1);
+  assert.match(await seamChip.getAttribute("title"), /board cards folded in here$/);
+  await page.locator(".fold-seam").click();
+  await expect(seamChip).toHaveCount(0);
+  await closeFold(page);
 
   assert.equal(await readFile(path.join(folder, "lecture.md"), "utf8"), note, "sending never edits the note");
   assert.deepEqual(requests, []);

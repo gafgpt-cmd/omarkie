@@ -19,5 +19,15 @@
   "Board outline": "Esquema del tablero",
   "Read only. It is rebuilt from the board every time the board changes.": "Solo lectura. Se rehace a partir del tablero cada vez que el tablero cambia.",
   "Close the outline and go back to the board": "Cerrar el esquema y volver al tablero",
-  "(empty card)": "(tarjeta vacía)"
+  "(empty card)": "(tarjeta vacía)",
+  "Board card": "Tarjeta del tablero",
+  "{{count}} board cards": "{{count}} tarjetas del tablero",
+  "{{count}} board cards_many": "{{count}} de tarjetas del tablero",
+  "{{count}} board cards_one": "{{count}} tarjeta del tablero",
+  "{{count}} board cards_other": "{{count}} tarjetas del tablero",
+  "Suggested: keep · these lines have cards on the note board": "Sugerido: conservar · estas líneas tienen tarjetas en el tablero de la nota",
+  "{{count}} board cards folded in here": "{{count}} tarjetas del tablero plegadas aquí",
+  "{{count}} board cards folded in here_many": "{{count}} de tarjetas del tablero plegadas aquí",
+  "{{count}} board cards folded in here_one": "{{count}} tarjeta del tablero plegada aquí",
+  "{{count}} board cards folded in here_other": "{{count}} tarjetas del tablero plegadas aquí"
 }
