@@ -770,6 +770,12 @@ export class GlassService {
     return !!magnet && !magnet.deleted?.active && isDraft(magnetView(magnet));
   }
 
+  async draftCardIds(study) {
+    const ids = new Set();
+    for (const card of study.cards.values()) if (await this.draftMagnet(card.noteId, card.magnet)) ids.add(card.id);
+    return ids;
+  }
+
   async appendRecord(file, record) {
     if (!this.writerReady) await this.initialize();
     this.assertWritable();
@@ -1417,6 +1423,7 @@ export class GlassService {
     this.assertReady();
     const study = await this.readStudy();
     for (const card of study.cards.values()) if (card.source === promptSource) study.cards.delete(card.id);
+    for (const id of await this.draftCardIds(study)) study.cards.delete(id);
     const now = this.now();
     const summary = studySummary(study, now);
     return { count: summary.due, total: summary.total, learning: summary.learning,
@@ -1471,6 +1478,7 @@ export class GlassService {
     this.assertWritable();
     const note = await this.identify(request.note);
     const id = cardId(note.id, request.magnet);
+    if (await this.draftMagnet(note.id, request.magnet)) throw new Error("Accept this draft before it joins review.");
     const before = await this.readStudy(), existing = before.cards.get(id);
     if (existing?.suspended) throw new Error("Study card not found.");
     if (!existing && grade !== "again" && request.create !== true) return { created: false, card: null };
@@ -1496,6 +1504,7 @@ export class GlassService {
     const card = study.cards.get(request.id);
     if (!card || card.suspended) throw new Error("Study card not found.");
     if (card.source === promptSource) throw new Error("Review this prompt in its note.");
+    if (await this.draftMagnet(card.noteId, card.magnet)) throw new Error("Accept this draft before it joins review.");
     if (request.preview === true) return { card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
     this.assertWritable();
     await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString(),
@@ -2897,7 +2906,10 @@ export class GlassService {
         if (input.after !== undefined && typeof input.after !== "string") throw new Error("Invalid study cursor.");
         return this.sync.studySections(input.after);
       }
-      const cards = await this.sync.requestIndex("study-cards", { text: await this.studyText(), now: this.now() });
+      const text = await this.studyText();
+      const cards = await this.sync.requestIndex("study-cards", { text, now: this.now() });
+      const drafts = await this.draftCardIds(parseStudyText(text));
+      if (drafts.size) for (const key of ["due", "weak", "mastery"]) if (cards[key]) cards[key] = cards[key].filter(card => !drafts.has(card.id));
       for (const group of [cards.due, cards.weak, cards.mastery ?? []]) for (const card of group) card.note = this.currentStudyNote(card);
       return cards;
     }
