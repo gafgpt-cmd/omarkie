@@ -323,7 +323,7 @@ export async function launchBench(testInfo, flow) {
   async function capture(view) {
     assert.ok(declaredViews.includes(view), `Unlisted view ${flow}/${view}`);
     assert.ok(!captured.includes(view), `Duplicate view ${flow}/${view}`);
-    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked"],
+    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked", "lecture-saved"],
       "recording-save": ["dictation-recording", "memo-recording", "memo-saved"] }[flow]?.includes(view) ?? false;
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -389,14 +389,26 @@ export async function launchBench(testInfo, flow) {
       rawPng = png;
       if (liveCounter) {
         const mode = view.split("-")[0];
-        // A saved memo shows its wall-clock recorded length, which varies like the live counter.
-        const counter = view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
+        // A saved memo or lecture shows its wall-clock recorded length, which varies like the live counter.
+        const counter = view === "lecture-saved" ? page.locator(".glass-timeline [data-glass-player-clock]")
+          : view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
           : page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"] [data-voice-clock]`);
         if (view.endsWith("-saved")) await expect.poll(() => counter.count()).toBeGreaterThan(0);
         else await expect(counter).toHaveCount(1);
         await expect(counter.first()).toBeVisible();
         // Mask the stable frame itself; 2px padding covers glyph ink that overhangs the layout box.
-        const boxes = await counter.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+        // The lecture card's clock is as wide as its text ("00:05" or "00:05.3") and pushes the Help button beside it:
+        // one fixed box holds the button and the clock at the clock's widest form, whatever length was recorded.
+        const boxes = view === "lecture-saved" ? await counter.evaluateAll(nodes => nodes.map(node => {
+          const probe = node.cloneNode(false);
+          probe.textContent = "00:00.0 / 00:00.0";
+          probe.style.cssText = "position:absolute;visibility:hidden";
+          node.parentNode.append(probe);
+          const widest = probe.getBoundingClientRect().width;
+          probe.remove();
+          const r = node.getBoundingClientRect(), help = node.parentNode.querySelector("[data-help]").getBoundingClientRect();
+          return [r.right - widest - (r.left - help.left), Math.min(r.top, help.top), r.right, Math.max(r.bottom, help.bottom)];
+        })) : await counter.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
         png = await sharp(rawPng).composite(boxes.map(([left, top, right, bottom]) => {
           const x = Math.max(0, Math.floor(left * renderer.dpr) - 2), y = Math.max(0, Math.floor(top * renderer.dpr) - 2);
           const width = Math.min(variant.width, Math.ceil(right * renderer.dpr) + 2) - x, height = Math.min(variant.height, Math.ceil(bottom * renderer.dpr) + 2) - y;

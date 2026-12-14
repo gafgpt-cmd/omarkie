@@ -218,7 +218,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ### Preview media
 
-- Learning mode and Clean block remote media even if editing allows it.
+- Learning mode and Clean block remote media even if editing allows it. One exception: a Glass Timeline card the user makes on a YouTube embed plays it when Show remote images is on ([Glass voice](glass-voice.md)).
 - Vault media and supported inline `data:` and page-created `blob:` media still render. In mixed image or audio/video sources, previews drop remote candidates and keep supported local fallbacks.
 - Dropping an HTTPS image URL asks before sending a direct request to its origin. No note data, credentials, or redirects. Limit: 20 MB per image.
 

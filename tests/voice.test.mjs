@@ -4,9 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { archiveLag, clockLabel, encodeVoiceWav, energyFrames, lectureDefaults, lectureNote, transcriptStamp, UtteranceSegmenter, validSpeakerSegments, validVoiceLanguage, validVoiceWav, voiceKeyMatches, wavInfo } from "../shared/voice.mjs";
-import { runStt, sttArgv, sttConfigured } from "../electron/stt.mjs";
+import { resolveStt, runStt, sttArgv, sttConfigured } from "../electron/stt.mjs";
+import { speechCommand, transcribe as transcribeHook } from "../electron/image-hooks.mjs";
 import { Voice } from "../electron/voice.mjs";
 import { GlassService, voiceFields } from "../electron/glass-service.mjs";
+import { appendStream, clearStreams, dropStream, streamFile, streamLimit } from "../electron/lecture-stream.mjs";
 import { voiceFromMagnet } from "../src/glass/voice-model.ts";
 
 const scratch = [];
@@ -162,10 +164,106 @@ test("a cancelled transcription keeps no audio at all", async () => {
 test("missing hook is a config answer, never a crash", async () => {
   const root = await area();
   const voice = new Voice({ dataDir: root, environment: {} });
-  assert.equal(voice.info().configured, false);
+  assert.equal((await voice.info()).configured, false);
   const result = await voice.transcribe({ wavBase64: wav().toString("base64") });
   assert.equal(result.ok, false);
   assert.equal(result.code, "config");
+});
+
+// A machine on disk: a bin folder on PATH, an XDG config with Omarchy's dictation choice, an XDG data folder.
+async function machine({ dictation, tools = {}, models = [] } = {}) {
+  const root = await area();
+  const bin = path.join(root, "bin"), config = path.join(root, "config"), data = path.join(root, "share");
+  await mkdir(bin, { recursive: true });
+  for (const [name, script] of Object.entries(tools)) await writeFile(path.join(bin, name), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  if (dictation) {
+    await mkdir(path.join(config, "omarchy", "defaults"), { recursive: true });
+    await writeFile(path.join(config, "omarchy", "defaults", "dictation"), `${dictation}\n`, "utf8");
+  }
+  for (const name of models) {
+    await mkdir(path.join(data, "whisper.cpp", "models"), { recursive: true });
+    await writeFile(path.join(data, "whisper.cpp", "models", name), "model", "utf8");
+  }
+  return { root, bin, environment: { PATH: bin, XDG_CONFIG_HOME: config, XDG_DATA_HOME: data } };
+}
+
+const voxtypeTool = `[ "$1" = transcribe ] || exit 64\nprintf 'Loading audio file: "%s"\\nAudio format: 16000 Hz, 1 channel(s), Int\\nProcessing 8000 samples (0.50s)...\\n\\nThe median nerve.\\n' "$2"`;
+
+test("with no env var, Omarchy's chosen voxtype is found, run in file mode, and its progress lines dropped", async () => {
+  const { bin, environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
+  const engine = await resolveStt({ environment });
+  assert.deepEqual({ source: engine.source, engine: engine.engine, argv: engine.argv },
+    { source: "omarchy", engine: "voxtype", argv: [path.join(bin, "voxtype"), "transcribe", "{wav}"] });
+  const voice = new Voice({ dataDir: root, environment });
+  const info = await voice.info();
+  assert.deepEqual({ configured: info.configured, engine: info.engine, source: info.source }, { configured: true, engine: "voxtype", source: "omarchy" });
+  const result = await voice.transcribe({ wavBase64: wav().toString("base64") });
+  assert.deepEqual({ ok: result.ok, text: result.text }, { ok: true, text: "The median nerve." });
+});
+
+test("superwhisper in cloud mode is never used and says why; offline mode is used", async () => {
+  const cloud = await machine({ dictation: "superwhisper", tools: { superwhisper: `[ "$1 $2" = "models show" ] && echo '{"processing":"cloud"}'` } });
+  const refused = await resolveStt({ environment: cloud.environment });
+  assert.equal(refused.argv, null);
+  assert.deepEqual(refused.notes, [{ engine: "superwhisper", reason: "cloud" }]);
+  const offline = await machine({ dictation: "superwhisper", tools: { superwhisper: `[ "$1 $2" = "models show" ] && echo '{"processing":"offline_lite"}'` } });
+  const used = await resolveStt({ environment: offline.environment });
+  assert.deepEqual({ engine: used.engine, argv: used.argv }, { engine: "superwhisper", argv: [path.join(offline.bin, "superwhisper"), "transcribe", "{wav}"] });
+});
+
+test("a backend with no file mode, or a missing one, falls through to whisper-cli with a local model, else none", async () => {
+  const hex = await machine({ dictation: "hex", tools: { hex: "exit 0", "whisper-cli": "exit 0" }, models: ["ggml-base.en.bin", "ggml-small.bin"] });
+  const whisper = await resolveStt({ environment: hex.environment });
+  assert.equal(whisper.engine, "whisper-cli");
+  assert.deepEqual(whisper.notes, [{ engine: "hex", reason: "no-file-mode" }]);
+  assert.equal(whisper.argv.at(-3), path.join(hex.root, "share", "whisper.cpp", "models", "ggml-small.bin"));
+  const bare = await machine({ dictation: "voxtype", tools: { "whisper-cli": "exit 0" } });
+  const none = await resolveStt({ environment: bare.environment });
+  assert.equal(none.argv, null);
+  assert.deepEqual(none.notes, [{ engine: "voxtype", reason: "missing" }, { engine: "whisper-cli", reason: "no-model" }]);
+});
+
+test("OMARKIE_STT still wins over the app-data file and Omarchy; the file wins over Omarchy", async () => {
+  const { environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
+  await writeFile(path.join(root, "stt"), '["saved-engine", "{wav}"]', "utf8");
+  assert.deepEqual((await resolveStt({ environment: { ...environment, OMARKIE_STT: '["mine", "{wav}"]' }, appData: root })).argv, ["mine", "{wav}"]);
+  const file = await resolveStt({ environment, appData: root });
+  assert.deepEqual({ source: file.source, argv: file.argv }, { source: "file", argv: ["saved-engine", "{wav}"] });
+});
+
+test("a Voice without an app-data folder never reads an stt file from its scratch data folder", async () => {
+  const root = await area();
+  await writeFile(path.join(root, "stt"), '["planted", "{wav}"]', "utf8");
+  const scratch = await new Voice({ dataDir: root, environment: {} }).stt();
+  assert.equal(scratch.argv, null);
+  const owned = await new Voice({ dataDir: root, appData: root, environment: {} }).stt();
+  assert.deepEqual(owned.argv, ["planted", "{wav}"]);
+});
+
+test("auto-found whisper-cli gets the chosen language through {lang}", async () => {
+  const hex = await machine({ dictation: "hex", tools: { hex: "exit 0", "whisper-cli": "printf '%s ' \"$@\"" }, models: ["ggml-small.bin"] });
+  const { argv } = await resolveStt({ environment: hex.environment });
+  const root = await area(), audio = path.join(root, "a.wav");
+  await writeFile(audio, wav());
+  const spanish = await runStt({ argv, audio, language: "es-ES", environment: hex.environment });
+  assert.match(spanish.text, / -l es /);
+  const auto = await runStt({ argv, audio, environment: hex.environment });
+  assert.match(auto.text, / -l auto /);
+});
+
+test("the voice reader and the Swap speech reader return the same command for the same machine", async () => {
+  const { environment, root } = await machine({ dictation: "voxtype", tools: { voxtype: voxtypeTool } });
+  const saved = { PATH: process.env.PATH, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME, XDG_DATA_HOME: process.env.XDG_DATA_HOME, OMARKIE_STT: process.env.OMARKIE_STT };
+  try {
+    delete process.env.OMARKIE_STT;
+    Object.assign(process.env, environment);
+    const voice = await new Voice({ dataDir: root, appData: root }).stt();
+    assert.deepEqual(await speechCommand(root), voice.argv);
+    const swap = await transcribeHook(wav(), { appData: root });
+    assert.deepEqual(swap, { ok: true, text: "The median nerve." });
+  } finally {
+    for (const [name, value] of Object.entries(saved)) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+  }
 });
 
 test("a memo needs its audio, transcript, duration, language and one block anchor", () => {
@@ -306,6 +404,38 @@ test("Save writes one lecture note and its audio beside the source note, never o
     assert.equal(bare.audio, null);
     assert.doesNotMatch(await readFile(path.join(vault, bare.note), "utf8"), /!\[\[/);
   } finally { await service.close(); }
+});
+
+test("a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM", async () => {
+  const root = await area(), vault = path.join(root, "vault"), app = path.join(root, "app");
+  await mkdir(path.join(vault, "class"), { recursive: true });
+  await writeFile(path.join(vault, "class", "source.md"), "# Source\n\nNotes.\n");
+  const id = "0b7e6a52-3c1d-4f4e-9a55-6d2c1b0e8f11", parts = [Buffer.from("webm head "), Buffer.from("second one "), Buffer.from("third")];
+  assert.equal(streamFile(app, "../escape"), null);
+  await assert.rejects(appendStream(app, { id: "../escape", mime: "video/webm", base64: "AAAA" }), /cannot be stored/);
+  await assert.rejects(appendStream(app, { id, mime: "text/html", base64: "AAAA" }), /cannot be stored/);
+  assert.equal(streamLimit("video/webm"), 2 * 1024 ** 3);
+  for (const [index, part] of parts.entries()) {
+    const { bytes } = await appendStream(app, { id, mime: "video/webm", base64: part.toString("base64") });
+    assert.equal(bytes, Buffer.concat(parts.slice(0, index + 1)).length);
+  }
+  const service = await new GlassService({ root: vault, appData: app }).open({ passive: false });
+  try {
+    await assert.rejects(service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, audio: { stream: "../escape", mime: "video/webm" } }), /not available/);
+    const saved = await service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, marks: [], audio: { stream: id, mime: "video/webm" } });
+    assert.equal(saved.audio, `${saved.title}.webm`);
+    assert.deepEqual(await readFile(path.join(vault, "class", saved.audio)), Buffer.concat(parts));
+    assert.ok((await readFile(path.join(vault, saved.note), "utf8")).includes(`![[${saved.title}.webm]]`));
+    await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+    await assert.rejects(service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, audio: { stream: id, mime: "video/webm" } }), /not available/);
+  } finally { await service.close(); }
+  await appendStream(app, { id, mime: "audio/mp4", base64: "AAAA" });
+  await dropStream(app, id);
+  await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+  await appendStream(app, { id, mime: "audio/mp4", base64: "AAAA" });
+  await clearStreams(app);
+  await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+  await clearStreams(app);
 });
 
 test("a lecture that runs past the four-hour cap keeps its transcript, marks and audio up to the cap", async () => {

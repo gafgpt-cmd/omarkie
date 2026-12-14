@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     runs-on: ${{ fromJSON(vars.CI_SHARD_RUNS_ON || '{}')[format('{0}', matrix.shard)] || fromJSON(vars.CI_ROUTE_M || '["ubicloud-standard-4-ubuntu-2204"]') }}
     timeout-minutes: 40
     steps:
@@ -89,10 +89,12 @@ jobs:
           pkgs=(xvfb xauth)
           if [ "${NEEDS_POPPLER}" = "true" ]; then pkgs+=(poppler-utils); fi
           if [ "${NEEDS_LIBREOFFICE}" = "true" ]; then pkgs+=(libreoffice-writer); fi
+          if [ "${NEEDS_MEDIA}" = "true" ]; then pkgs+=(ffmpeg); fi
           sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
         env:
           NEEDS_POPPLER: ${{ steps.needs.outputs.poppler }}
           NEEDS_LIBREOFFICE: ${{ steps.needs.outputs.libreoffice }}
+          NEEDS_MEDIA: ${{ steps.needs.outputs.media }}
       - name: Install the latest Pandoc, verified against its release digest
         if: steps.needs.outputs.pandoc == 'true'
         run: bash scripts/install-pandoc.sh

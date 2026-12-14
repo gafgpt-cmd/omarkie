@@ -11,13 +11,13 @@ export const voiceDefaults = {
 };
 // Lecture: one archive file, utterances cut at pauses, paragraphs and sections built from them.
 export const lectureDefaults = {
-  seconds: 4 * 3_600, audioBytes: 64 * 1024 * 1024, segmentLimit: 12_000,
+  seconds: 4 * 3_600, audioBytes: 64 * 1024 * 1024, videoBytes: 2 * 1024 ** 3, segmentLimit: 12_000,
   frameMs: 20, onsetFrames: 3, pauseMs: 700, minSpeechMs: 300, maxUtteranceMs: 25_000, cutSearchMs: 5_000, paddingMs: 200,
   level: 0.004, snr: 3, floorRise: 1.001,
   paragraphPauseMs: 1_500, paragraphMs: 45_000, sectionMs: 300_000,
 };
-// MP4/Opus (.m4a): an audio embed in Omarkie and Obsidian alike, with a real duration for seeking.
-export const lectureExtensions = { "audio/mp4": "m4a" };
+// MP4/Opus (.m4a) or WebM (camera, screen): an embed in Omarkie and Obsidian alike, with a real duration for seeking.
+export const lectureExtensions = { "audio/mp4": "m4a", "video/webm": "webm" };
 export const voiceModes = ["dictation", "memo", "lecture", "ask"];
 export const voiceMimes = ["audio/webm", "audio/ogg", "audio/wav", "audio/mpeg", "audio/mp4"];
 
@@ -318,4 +318,22 @@ export function lectureNote({ title, audio = null, segments, marks = [], at }) {
   ];
   if (audio) head.push(`![[${audio}]]`, "");
   return `${head.join("\n")}\n${blocks.join("\n\n")}\n`;
+}
+
+// OM-163: the reverse of lectureNote. Paragraph stamps become cues; each "## mm:ss" section becomes a pin
+// named by its first paragraph.
+export function readLectureNote(text, limit = 2_000) {
+  const cues = [], sections = [];
+  let open = null;
+  for (const line of typeof text === "string" ? text.split(/\r?\n/u) : []) {
+    const heading = /^##\s+(\S+)\s*$/u.exec(line), section = heading && transcriptStamp(`${heading[1]} x`);
+    if (section) { open = { t: section.seconds, label: "" }; sections.push(open); continue; }
+    const stamp = /^#/u.test(line) ? null : transcriptStamp(line);
+    if (!stamp || cues.length >= limit) continue;
+    const spoken = cleanTranscript(line.slice(stamp.length)).slice(0, 4_000);
+    if (!spoken) continue;
+    cues.push({ start: stamp.seconds, end: stamp.seconds + 0.05, text: spoken });
+    if (open && !open.label) open.label = spoken.slice(0, 120);
+  }
+  return { cues, sections: sections.slice(0, voiceDefaults.markLimit) };
 }
