@@ -6,7 +6,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 import { GlassService, arrowFields, stickerFields } from "../electron/glass-service.mjs";
 import { indexBlocks, matchIndexed } from "../src/glass/anchor-map.ts";
-import { arrowFromMagnet, arrowPath, edgePoint, headPath, jumpFor, midpoint, resolveArrowEnd, routeArrow, routeArrows } from "../src/glass/arrow-model.ts";
+import { arrowFromMagnet, arrowPath, bendOf, bendPoint, depthAt, edgePoint, headPath, jumpFor, midpoint, resolveArrowEnd, routeArrow, routeArrows } from "../src/glass/arrow-model.ts";
+import { validArrowBends, validArrowDepth } from "../shared/glass-marks.mjs";
 import { stickerFromMagnet } from "../src/glass/sticker-model.ts";
 
 const scratch = [];
@@ -37,6 +38,60 @@ test("a curved arrow bends away from the straight line and keeps both edge ends"
   assert.notDeepEqual(curved.label, straight.label);
   const bend = midpoint(curved.from, curved.to, "curved");
   assert.deepEqual(bend, curved.label);
+});
+
+test("a bend point rides the from-to line and survives the round trip", () => {
+  const from = { x: 10, y: 20 }, to = { x: 210, y: 120 };
+  for (const point of [{ x: 110, y: 0 }, { x: 300, y: 300 }, { x: 10, y: 20 }]) {
+    const back = bendPoint(from, to, bendOf(from, to, point));
+    assert.ok(Math.abs(back.x - point.x) < 0.1 && Math.abs(back.y - point.y) < 0.1, JSON.stringify({ point, back }));
+  }
+  assert.deepEqual(bendOf(from, from, { x: 50, y: 50 }), { t: 0.5, n: 0 });
+  assert.equal(bendOf(from, to, { x: 1e6, y: 0 }).t, 4);
+  const moved = bendPoint({ x: 0, y: 0 }, { x: 400, y: 0 }, { t: 0.5, n: 0.25 });
+  assert.deepEqual(moved, { x: 200, y: 100 });
+});
+
+test("bent arrows pass through every bend: straight with corners, curved smoothly", () => {
+  const from = box(0, 0, 10, 10), to = box(400, 0, 10, 10);
+  const one = [{ t: 0.5, n: 0.25 }], two = [{ t: 0.3, n: 0.2 }, { t: 0.7, n: -0.2 }];
+  const straight = routeArrow(arrow({ bends: one }), { ...from, point: { x: 0, y: 0 } }, { ...to, point: { x: 400, y: 0 } });
+  assert.equal(straight.d, "M 0 0 L 200 100 L 400 0");
+  assert.deepEqual(straight.bends, [{ x: 200, y: 100 }]);
+  assert.deepEqual(straight.label, { x: 200, y: 100 });
+  const curved = routeArrow(arrow({ style: "curved", bends: one }), { ...from, point: { x: 0, y: 0 } }, { ...to, point: { x: 400, y: 0 } });
+  assert.equal(curved.d, "M 0 0 Q 200 200 400 0");
+  const smooth = routeArrow(arrow({ style: "curved", bends: two }), { ...from, point: { x: 0, y: 0 } }, { ...to, point: { x: 400, y: 0 } });
+  assert.equal((smooth.d.match(/ C /g) ?? []).length, 3);
+  assert.equal(smooth.bends.length, 2);
+});
+
+test("a U dips under both ends, flips over with a negative depth, and the C runs down a margin", () => {
+  const from = { x: 0, y: 100 }, to = { x: 200, y: 140 };
+  const under = arrowPath(from, to, "u", { depth: 30 });
+  assert.deepEqual(under.mid, { x: 100, y: 170 });
+  const over = arrowPath(from, to, "u", { depth: -30 });
+  assert.deepEqual(over.mid, { x: 100, y: 70 });
+  const span = { left: -20, right: 260 };
+  const left = arrowPath(from, to, "c", { depth: 28, span });
+  assert.deepEqual(left.mid, { x: -48, y: 120 });
+  assert.match(left.d, / L -48 /);
+  const right = arrowPath(from, to, "c", { depth: -28, span });
+  assert.deepEqual(right.mid, { x: 288, y: 120 });
+  assert.equal(depthAt("u", from, to, span, { x: 100, y: 200 }), 60);
+  assert.equal(depthAt("u", from, to, span, { x: 100, y: 120 }), 6);
+  assert.equal(depthAt("u", from, to, span, { x: 100, y: 40 }), -60);
+  assert.equal(depthAt("c", from, to, span, { x: -70, y: 0 }), 50);
+  assert.equal(depthAt("c", from, to, span, { x: 300, y: 0 }), -40);
+  assert.equal(depthAt("c", from, to, span, { x: 9_000, y: 0 }), -400);
+});
+
+test("bends and depth validate their shape and range", () => {
+  assert.ok(validArrowBends([]) && validArrowBends([{ t: 0.5, n: -0.2 }]));
+  for (const bad of [{}, [{ t: 0.5 }], [{ t: 5, n: 0 }], [{ t: 0.5, n: 0, x: 1 }], [{ t: Number.NaN, n: 0 }], Array.from({ length: 9 }, () => ({ t: 0.5, n: 0 }))])
+    assert.equal(validArrowBends(bad), false, JSON.stringify(bad));
+  assert.ok(validArrowDepth(-400) && validArrowDepth(22));
+  for (const bad of [401, Number.POSITIVE_INFINITY, "22"]) assert.equal(validArrowDepth(bad), false);
 });
 
 test("head shapes: solid closes, open stays two strokes, none draws nothing", () => {
@@ -215,5 +270,11 @@ test("arrows reject a self link, an unanchored element end and unknown fields", 
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, colour: "red" } }), /Unknown arrow field/);
     await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, label: "x".repeat(241) } }), /label must be text/);
     await assert.rejects(service.request({ action: "set", note: "map.md", magnet: "m-missing", fields: { label: "x" } }), /not found/);
+    await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, bends: [{ t: 9, n: 0 }] } }), /bends must be/);
+    await assert.rejects(service.request({ action: "add", note: "map.md", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, style: "u", depth: 999 } }), /depth must be/);
+    const shaped = await service.request({ action: "add", note: "map.md", magnet: "m-slur", fields: { kind: "arrow", from: end, to: { kind: "magnet", magnet: "m-two" }, style: "u", depth: -40 } });
+    assert.equal(shaped.magnet.fields.depth, -40);
+    const bent = await service.request({ action: "set", note: "map.md", magnet: "m-slur", fields: { style: "curved", bends: [{ t: 0.4, n: 0.1 }] } });
+    assert.deepEqual(arrowFromMagnet(bent.magnet)?.bends, [{ t: 0.4, n: 0.1 }]);
   } finally { await service.close(); }
 });
