@@ -72,7 +72,14 @@ try {
   await board.page.keyboard.press("x");
   const explode = board.page.locator(".explode-view");
   await expect(explode).toHaveAttribute("data-ready", "true");
-  await explode.locator('.react-flow__node[data-id="a:note-1"]').click();
+  // Under host load the explode layout keeps moving after data-ready; click only once the node stops moving.
+  const exploded = explode.locator('.react-flow__node[data-id="a:note-1"]');
+  await expect.poll(async () => {
+    const before = JSON.stringify(await exploded.boundingBox());
+    await board.page.waitForTimeout(150);
+    return before === JSON.stringify(await exploded.boundingBox());
+  }, { timeout: 15000 }).toBe(true);
+  await exploded.click();
   await explode.locator("[data-explode-board]").click();
   await expect(board.page.locator(".canvas-shell")).toContainText("ward.canvas");
   await quitClean("open board", board, () => board.page.evaluate(() => { void window.desktop.closeWindow(); }).catch(() => {}));
