@@ -43,6 +43,7 @@
   "The highlight has no words.": "El ressaltat no té paraules.",
   "The highlight spans lines or holds ==; it stays on Glass.": "El ressaltat ocupa diverses línies o conté ==; es queda al Glass.",
   "The highlight crosses Markdown formatting; it stays on Glass.": "El ressaltat creua format Markdown; es queda al Glass.",
+  "These words appear more than once here; the highlight stays on Glass.": "Aquestes paraules hi apareixen més d'una vegada; el ressaltat es queda al Glass.",
   "Its paragraph is not in the note any more.": "El seu paràgraf ja no és a la nota.",
   "The comment is empty.": "El comentari és buit.",
   "The voice note has no stored audio.": "La nota de veu no té àudio desat.",

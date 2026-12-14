@@ -576,6 +576,17 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       await write(entry, { ...entry, deleted: true });
     }
   }
+  // Glass undo/redo of a flatten: its highlights come back or go again with it.
+  const onFlattenHistory = useEffectEvent((detail: { note?: string; restore?: string[]; drop?: string[] }) => {
+    if (detail.note !== note) return;
+    if (detail.restore?.length) void restoreHighlights(detail.restore);
+    if (detail.drop?.length) void dropHighlights(detail.drop);
+  });
+  useEffect(() => {
+    const listen = (event: Event) => onFlattenHistory((event as CustomEvent).detail ?? {});
+    window.addEventListener("omarkie:flatten-history", listen);
+    return () => window.removeEventListener("omarkie:flatten-history", listen);
+  }, []);
   function paragraphTarget(line: number): ReadingTarget | undefined {
     const current = editor()?.readingContext();
     const block = current && current.nodes.some(node => node.line === line && node.kind === "paragraph_open")

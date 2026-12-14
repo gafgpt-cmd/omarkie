@@ -33,6 +33,8 @@ test("pure rules: highlight, timestamp, voice, see link, bottom-up apply", () =>
   assert.equal(hunk.type, "replace");
   assert.match(highlightHunk(text, first, "not here").reason, /formatting/);
   assert.match(highlightHunk(text, first, "a\nb").reason, /spans lines/);
+  const twice = "Give 5 mg now. Repeat 5 mg at night.\n";
+  assert.match(highlightHunk(twice, markdownElements(twice)[0], "5 mg").reason, /more than once/, "a repeated phrase never highlights a guessed copy");
   assert.equal(clock(65), "01:05");
   assert.equal(clock(3725), "1:02:05");
   assert.deepEqual(timestampLines({ t: 65, label: "Key point", src: "https://example.org/talk.mp3" }), ["[\\[01:05\\]](<https://example.org/talk.mp3#t=65>) Key point"]);

@@ -92,6 +92,8 @@ export function highlightHunk(text, element, quote) {
   const source = text.slice(element.from, element.to);
   const at = source.indexOf(words);
   if (at < 0) return { reason: "The highlight crosses Markdown formatting; it stays on Glass." };
+  // Repeated words: the source cannot tell which copy was marked, so none is guessed.
+  if (source.indexOf(words, at + 1) >= 0) return { reason: "These words appear more than once here; the highlight stays on Glass." };
   const from = element.from + at;
   return { type: "replace", from, to: from + words.length, before: words, text: `==${words}==` };
 }
