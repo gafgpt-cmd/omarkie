@@ -8,7 +8,8 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import { digest } from "../electron/store.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { menuCommand } from "./menu-command.mjs";
 import { appReady, ceiling, readinessReport, saved } from "./app-readiness.mjs";
 
 const data = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-editing-regressions-")));

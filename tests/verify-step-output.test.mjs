@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -19,7 +19,8 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
-  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  // Older runners predate verify-lock.mjs; copy the modules this checkout has.
+  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) if (existsSync(path.join(scripts, name))) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
   // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
   symlinkSync(path.join(scripts, "..", "node_modules"), path.join(root, "node_modules"), "junction");
   writeFileSync(path.join(root, "step.mjs"), source);

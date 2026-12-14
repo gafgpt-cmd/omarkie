@@ -3,6 +3,8 @@ import { Bot, Check, CircleHelp, Plus, X } from "lucide-react";
 import { glassLayerNames, glassLayerOf } from "../../shared/glass-layers.mjs";
 import { draftRuns, type DraftCredit, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import type { GlassPlacement } from "../glass/anchor-map";
+import type { ArrowRoute } from "../glass/arrow-model";
+import { host } from "../host";
 import { t } from "../i18n";
 
 // Cards have their own Accept button; every other draft gets a dashed frame and this pair.
@@ -12,17 +14,29 @@ function CreditChip({ credit }: { credit: DraftCredit }) {
   const name = credit.title || (URL.parse(credit.url ?? "")?.hostname ?? credit.url ?? "");
   const extra = [credit.date, credit.licence].filter(Boolean).join(" · ");
   const title = [t("Source: {{name}}", { name }), extra, credit.url].filter(Boolean).join("\n");
-  return credit.url
-    ? <a className="glass-draft-credit" data-draft-credit href={credit.url} target="_blank" rel="noreferrer" title={title}>{name}</a>
+  const url = credit.url;
+  return url
+    ? <a className="glass-draft-credit" data-draft-credit href={url} rel="noreferrer" title={title}
+      onClick={event => { event.preventDefault(); void host.openLink(url).catch(() => undefined); }}>{name}</a>
     : <span className="glass-draft-credit" data-draft-credit title={title}>{name}</span>;
 }
 
-export function DraftMarks({ rows, places, onAccept, onReject }: {
-  rows: readonly DraftRow[]; places: Record<string, GlassPlacement>; onAccept(ids: string[]): void; onReject(ids: string[]): void;
+function routeBox(route: ArrowRoute) {
+  const points = [route.from, route.to, route.label, ...route.bends];
+  const xs = points.map(point => point.x), ys = points.map(point => point.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+export function DraftMarks({ rows, places, routes, onAccept, onReject }: {
+  rows: readonly DraftRow[]; places: Record<string, GlassPlacement>; routes: readonly ArrowRoute[]; onAccept(ids: string[]): void; onReject(ids: string[]): void;
 }) {
   return <>{rows.map(row => {
-    const place = places[row.id];
-    if (ownControls.has(row.kind) || place?.status !== "resolved") return null;
+    if (ownControls.has(row.kind)) return null;
+    const route = routes.find(item => item.id === row.id);
+    const placed = places[row.id];
+    const place = route ? routeBox(route) : placed?.status === "resolved" ? placed : undefined;
+    if (!place) return null;
     const by = row.by || "ai";
     return <div key={row.id} className="glass-draft" data-glass-draft={row.id} data-glass-layer={glassLayerOf(row.kind) ?? "notes"}
       style={{ left: `${place.x - 4}px`, top: `${place.y - 4}px`, width: `${place.width + 8}px`, height: `${place.height + 8}px` }}>
