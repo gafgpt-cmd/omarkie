@@ -28,6 +28,8 @@ export function installTooltips(doc: Document = document) {
   tip.hidden = true;
   doc.body.append(tip);
   let timer = 0, owner: Element | null = null;
+  // After a press, a control re-rendered under a still pointer gets no hover tip until the pointer moves.
+  let pressed: { x: number; y: number } | null = null;
 
   const hide = () => {
     window.clearTimeout(timer);
@@ -54,14 +56,15 @@ export function installTooltips(doc: Document = document) {
   };
   const target = (event: Event) => (event.target instanceof Element ? event.target.closest(controls) : null);
 
-  doc.addEventListener("pointerover", event => {
-    const element = target(event);
+  const arm = (element: Element | null) => {
     if (element === owner) return;
     if (owner && owner === doc.activeElement && owner.matches(":focus-visible")) return;
     hide();
-    if (!element || !tooltipText(element, false)) return;
+    if (!element || !tooltipText(element, false) || pressed) return;
     timer = window.setTimeout(() => show(element, false), tooltipDelay);
-  }, true);
+  };
+
+  doc.addEventListener("pointerover", event => arm(target(event)), true);
   doc.addEventListener("pointerout", event => {
     const element = target(event);
     if (!element || element !== owner && !timer) return;
@@ -77,7 +80,12 @@ export function installTooltips(doc: Document = document) {
     show(element, true);
   }, true);
   doc.addEventListener("focusout", event => { if (target(event) === owner) hide(); }, true);
-  doc.addEventListener("pointerdown", hide, true);
+  doc.addEventListener("pointerdown", event => { hide(); pressed = { x: event.clientX, y: event.clientY }; }, true);
+  doc.addEventListener("pointermove", event => {
+    if (!pressed || event.clientX === pressed.x && event.clientY === pressed.y) return;
+    pressed = null;
+    if (!timer && !owner && event.buttons === 0) arm(target(event));
+  }, true);
   doc.addEventListener("keydown", event => { if (event.key === "Escape" && owner) hide(); }, true);
   window.addEventListener("scroll", () => { if (owner) hide(); }, true);
   window.addEventListener("blur", hide);
