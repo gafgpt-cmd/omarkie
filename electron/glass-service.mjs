@@ -48,7 +48,8 @@ import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
-import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
+import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
+import { localStudyUp } from "../shared/study-up-local.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import {
@@ -2760,6 +2761,29 @@ export class GlassService {
     return { note: note.path, board: relative, hash: hashBytes(Buffer.from(request.text)) };
   }
 
+  // Local tier: the note's own words become drafts, one run, one Undo. No agent and no network.
+  async studyUp(request) {
+    if (request.tier !== undefined && request.tier !== "local") throw new Error("Only the local tier runs without an agent.");
+    const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
+    if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    const labels = {};
+    for (const key of ["gap", "outline", "placeholder"]) {
+      const value = request.labels?.[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Study-up labels are short text.");
+      labels[key] = value;
+    }
+    const text = await this.readNoteText(request.note);
+    if (text === null) throw new Error("Open a saved note to study it up.");
+    const pieces = localStudyUp(text, { note: request.note, labels });
+    const counts = {};
+    for (const piece of pieces) {
+      await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by: "local", run } });
+      counts[piece.type] = (counts[piece.type] ?? 0) + 1;
+    }
+    return { note: request.note, run, added: pieces.length, counts };
+  }
+
   async boardMagnet(replay, id) {
     if (typeof id !== "string" || !id.trim()) throw new Error("--magnet is required for a board.");
     const magnet = replay.magnets.get(id);
@@ -2865,6 +2889,7 @@ export class GlassService {
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
     if (input.action === "canvas-save") return this.canvasSave(input);
+    if (input.action === "study-up") return this.studyUp(input);
     if (input.action === "study-sections" || input.action === "study-cards") {
       this.assertReady();
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");

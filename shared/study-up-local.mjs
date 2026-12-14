@@ -1,0 +1,94 @@
+// Study it up, local tier: no agent, no network. The note's own words become draft marks beside their source:
+// review prompts (cloze, short, MCQ), highlights on key terms and doses, a takeaway card per section,
+// an outline of the headings and a sticky for each term the note uses but never defines.
+import { firstSentence } from "./fold-text.mjs";
+import { generateQuestions, parseBlocks } from "./question-gen.mjs";
+
+const defaults = { questions: 8, highlights: 8, takeaways: 6, gaps: 5 };
+const doseRe = /\b\d+(?:[.,]\d+)?\s*(?:mg\/kg|mcg\/kg|mL\/kg|mg|mcg|µg|mL|mmol\/L|mEq\/L|mmHg|cmH2O|min|kg|L\/min|%)(?![\p{L}\p{N}])/giu;
+const acronymRe = /(?<![\p{L}\p{N}])[a-z]?[A-Z][A-Z0-9]{1,5}(?![\p{L}\p{N}])/gu;
+const plain = text => String(text).replace(/==([^=]+)==/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1")
+  .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+const anchorOf = block => ({ version: 2, landmarks: [{ kind: "block", block: block.raw.trim(), headings: [...block.headings], line: block.line }] });
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const fill = (template, values) => template.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? "");
+
+// A term counts as defined when the note says what it is: "Term: …", "Term (…)", "Long words (TERM)", "Term is / es / = …".
+function defined(term, texts) {
+  const at = escape(term);
+  const rules = [new RegExp(`(?:^|[\\s*])${at}\\s*[:=(—–-]`, "iu"), new RegExp(`\\(\\s*${at}\\s*\\)`, "u"),
+    new RegExp(`(?:^|\\s)${at}\\s+(?:is|are|means|refers to|es|son|significa|se define)\\b`, "iu")];
+  return texts.some(text => rules.some(rule => rule.test(text)));
+}
+
+export function localStudyUp(markdown, options = {}) {
+  const limits = { ...defaults, ...options.limits };
+  const labels = { gap: "Not defined in this note: {{term}}. What is it?", outline: "Outline", placeholder: "[…]", ...options.labels };
+  const note = typeof options.note === "string" ? options.note.replace(/\.(?:md|markdown|mdown)$/i, "") : "";
+  const { blocks } = parseBlocks(markdown);
+  const prose = blocks.filter(block => !/^\s*\|/.test(block.raw) && plain(block.text).length >= 12);
+  const pieces = [];
+
+  // Questions: the offline generator, as review prompts pinned to the line they ask about.
+  for (const question of generateQuestions(markdown, { limit: limits.questions, placeholder: labels.placeholder })) {
+    const block = blocks.find(item => item.line === question.anchor.line) ?? { raw: question.anchor.block, headings: question.anchor.headings, line: question.anchor.line };
+    const front = question.choices?.length ? `${question.front}\n${question.choices.map((choice, at) => `${String.fromCharCode(65 + at)}. ${choice}`).join("\n")}` : question.front;
+    pieces.push({ type: `question-${question.kind}`, fields: { kind: "card", card: "prompt", title: "", question: front, answer: question.back, anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: true } });
+  }
+
+  // Highlights: bold terms and doses, each once, on the words themselves.
+  const seen = new Set();
+  outer: for (const block of prose) {
+    const text = plain(block.text);
+    const found = [...block.text.matchAll(/\*\*([^*]{2,80})\*\*/g)].map(match => plain(match[1])).concat([...text.matchAll(doseRe)].map(match => match[0].trim()));
+    for (const quote of found) {
+      if (pieces.filter(piece => piece.type === "highlight").length >= limits.highlights) break outer;
+      const key = quote.toLowerCase();
+      if (!quote || seen.has(key) || !text.includes(quote)) continue;
+      seen.add(key);
+      pieces.push({ type: "highlight", fields: { kind: "highlight", quote, color: new RegExp(doseRe.source, "iu").test(quote) ? "rose" : "amber", anchor: anchorOf(block) } });
+    }
+  }
+
+  // Fold, Takeaway stop: the first sentence of each section, as a card that links back to the section.
+  const sections = new Map();
+  for (const block of prose) {
+    const key = block.headings.join("\u0000");
+    if (block.headings.length && !sections.has(key)) sections.set(key, block);
+  }
+  for (const block of [...sections.values()].slice(0, limits.takeaways)) {
+    const sentence = firstSentence(plain(block.text)).head;
+    if (sentence.length < 12) continue;
+    const heading = block.headings.at(-1)?.replace(/[[\]|#^]+/g, " ").replace(/\s+/g, " ").trim();
+    pieces.push({ type: "takeaway", fields: { kind: "card", card: "fold", title: "", question: sentence.slice(0, 2000), answer: plain(block.text).slice(0, 2000),
+      stop: "takeaway", ...(note && heading ? { link: `[[${note}#${heading}]]` } : {}), anchor: anchorOf(block), x: 0, y: 0, w: 300, folded: false } });
+  }
+
+  // Heading tree: one sticky at the top with the note's outline.
+  const tree = [];
+  for (const block of blocks) {
+    const path = block.headings.join("\u0000");
+    if (block.headings.length && !tree.some(item => item.path === path)) tree.push({ path, depth: block.headings.length, text: block.headings.at(-1) });
+  }
+  if (tree.length >= 2 && prose[0]) {
+    const lines = tree.slice(0, 30).map(item => `${"  ".repeat(Math.max(0, item.depth - 1))}- ${item.text}`);
+    pieces.push({ type: "outline", fields: { kind: "sticky", text: `${labels.outline}\n${lines.join("\n")}`.slice(0, 4000), color: "blue", anchor: anchorOf(prose[0]), x: 560, y: 0, w: 220, h: 168, folded: false } });
+  }
+
+  // Gaps: bold terms and acronyms the note uses but never defines, pinned at first use.
+  const texts = blocks.map(block => plain(block.raw)), asked = new Set(), stack = new Map();
+  if (pieces.some(piece => piece.type === "outline")) stack.set(prose[0].line, 2);
+  for (const block of prose) {
+    const terms = [...block.text.matchAll(/\*\*([^*]{2,40})\*\*/g)].map(match => plain(match[1])).concat([...plain(block.text).matchAll(acronymRe)].map(match => match[0]));
+    for (const term of terms) {
+      if (asked.size >= limits.gaps) break;
+      const key = term.toLowerCase();
+      if (asked.has(key) || defined(term, texts)) continue;
+      asked.add(key);
+      const row = stack.get(block.line) ?? 0;
+      stack.set(block.line, row + 1);
+      pieces.push({ type: "gap", fields: { kind: "sticky", text: fill(labels.gap, { term }), color: "rose", anchor: anchorOf(block), x: 560, y: 120 * row, w: 200, h: 110, folded: false } });
+    }
+  }
+  return pieces;
+}

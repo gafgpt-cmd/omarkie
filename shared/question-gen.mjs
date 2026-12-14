@@ -17,7 +17,7 @@ function isSeparatorRow(line) {
   return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
 }
 
-function parseBlocks(markdown) {
+export function parseBlocks(markdown) {
   const lines = String(markdown ?? "").replace(/\r\n?/g, "\n").split("\n");
   const blocks = [];
   const tables = [];

@@ -2676,6 +2676,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
   }, [applyMagnets]);
 
+  // Study it up, local tier: the note's own words become drafts in one run; one Undo takes the run back.
+  const studyUp = useCallback(async () => {
+    const note = latest.current.note;
+    if (!note) return;
+    const value = await send({ action: "study-up", tier: "local", labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), placeholder: "[…]" } }) as { added?: number } | undefined;
+    if (!value || latest.current.note !== note) return;
+    await reloadAfterMutation();
+    setNotice(value.added ? t("Study it up added {{n}} drafts. Accept or reject them in the drafts tray.", { n: value.added }) : t("Nothing to study in this note yet."));
+  }, [reloadAfterMutation, send]);
+
   const openScrub = useCallback(async () => {
     const note = latest.current.note;
     if (!note || scrubSession.current) return;
@@ -3404,6 +3414,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }}><Wand2 size={15} /></button>
     <button type="button" data-glass-ask aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
       onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
+    <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
+      onClick={() => void studyUp()}><GraduationCap size={15} /></button>
     {ocrReady && <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")} title={t("Read a drawn stroke with the OCR hook")}
       onClick={() => { setOcrMode(current => !current); setTool("select"); setChip(null); setNotice(t(ocrMode ? "Ink reading off." : "Click an ink stroke to read it.")); }}><ScanText size={15} /></button>}
     <button type="button" data-glass-scrub-open aria-label={t("Time scrub")} title={t("Time scrub: replay how the glass grew")}

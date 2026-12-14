@@ -33,3 +33,7 @@ export function mimicExam(
   pastExamText: string,
   options?: { limit?: number; placeholder?: string }
 ): { profile: PastExamProfile; questions: GeneratedQuestion[] };
+
+export interface NoteBlock { raw: string; text: string; line: number; headings: string[] }
+export interface NoteTable { headers: string[]; rows: { cells: string[]; line: number; raw: string }[]; headings: string[]; line: number }
+export function parseBlocks(markdown: string): { blocks: NoteBlock[]; tables: NoteTable[] };
