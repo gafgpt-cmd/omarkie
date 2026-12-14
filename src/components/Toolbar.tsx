@@ -15,7 +15,7 @@ import {
   StickyNote,
   Undo2,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
 import { MenuBar } from "./MenuBar";
 import { t } from "../i18n";
@@ -50,9 +50,18 @@ interface Props {
 }
 const levelNames: Record<UiLevel, string> = { simple: "Simple", student: "Student", research: "Research" };
 function LevelSwitch({ level, setLevel }: { level: UiLevel; setLevel(level: UiLevel): void }) {
-  return <div className="level-switch" role="radiogroup" data-testid="level-switch" aria-label={t("Level")} title={t("How many controls show. Your notes stay the same.")}>
+  // One Tab stop; arrows move between levels, as radio buttons do. The header can remount, so focus follows a frame later.
+  const step = (event: KeyboardEvent) => {
+    const move = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!move) return;
+    event.preventDefault();
+    const next = uiLevels[(uiLevels.indexOf(level) + move + uiLevels.length) % uiLevels.length];
+    setLevel(next);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.level-switch [data-level="${next}"]`)?.focus());
+  };
+  return <div className="level-switch" role="radiogroup" data-testid="level-switch" aria-label={t("Level")} title={t("How many controls show. Your notes stay the same.")} onKeyDown={step}>
     {uiLevels.map(value => <button type="button" role="radio" key={value} data-level={value} aria-checked={value === level}
-      onClick={() => setLevel(value)}>{t(levelNames[value])}</button>)}
+      tabIndex={value === level ? 0 : -1} onClick={() => setLevel(value)}>{t(levelNames[value])}</button>)}
   </div>;
 }
 // Simple: three tools and undo, each a big labelled button that does one thing.

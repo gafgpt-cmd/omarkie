@@ -393,6 +393,16 @@ await run(async ({ page, rich, notePath }) => {
   await expect(kid).toHaveCount(0);
   const back = await controls();
   for (const control of research) assert.ok(back.includes(control), `Research still has ${control}`);
+  // Keyboard: arrows move the level and focus follows; Research is the only Tab stop of the three.
+  const researchRadio = level.getByRole("radio", { name: "Research", exact: true });
+  await expect(level.locator('[tabindex="0"]')).toHaveCount(1);
+  await researchRadio.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(level.getByRole("radio", { name: "Student", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(level.getByRole("radio", { name: "Student", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(researchRadio).toHaveAttribute("aria-checked", "true");
+  await expect(researchRadio).toBeFocused();
   assert.equal(await readFile(notePath, "utf8"), disk, "switching level never changes the note");
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.keyboard.press("Escape");
