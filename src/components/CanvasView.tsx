@@ -1235,7 +1235,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
               <button type="button" onClick={play} disabled={!edges.length} title={t("Play the story along the strings, from the selected card")}><Play size={15} />{t("Play")}</button>
               <button type="button" onClick={() => void capture("png")} title={t("Save the board as on screen as a PNG")} aria-label={t("Export PNG")}><ImageIcon size={15} />PNG</button>
               <button type="button" onClick={() => void capture("print")} title={t("Print the board as on screen to PDF")} aria-label={t("Print board")}><Printer size={15} />{t("Print")}</button>
-              {research && <button type="button" aria-pressed={ledgerOpen} aria-controls="canvas-ledger" onClick={() => setLedgerOpen(!ledgerOpen)}
+              {research && <button type="button" aria-pressed={ledgerOpen} aria-controls={ledgerOpen ? "canvas-ledger" : undefined} onClick={() => setLedgerOpen(!ledgerOpen)}
                 title={t("Claim ledger: contradictions and cards with no source")}><Scale size={15} />{t("Ledger")}<small>{ledger.contradictions.length + ledger.unsourced.length}</small></button>}
               {research && !readOnly && selectedEdges.length > 0 && <span className="canvas-relations" role="group" aria-label={t("Connection type")}>
                 {(["supports", "contradicts"] as const).map(relation => <button type="button" key={relation} data-relation={relation}
