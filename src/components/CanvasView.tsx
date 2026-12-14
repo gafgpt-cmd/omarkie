@@ -458,7 +458,7 @@ function Board({ board: initial, parsed, vault, clips, study, focusId, close, op
       saving.current = false;
       if (queued.current) { queued.current = false; void saveBoard(); }
     }
-  }, [readOnly, where]);
+  }, [readOnly, where, initial.note, initial.file]);
 
   const schedule = useCallback(() => {
     clearTimeout(timer.current);
