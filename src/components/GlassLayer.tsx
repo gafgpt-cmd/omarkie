@@ -2242,7 +2242,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       } });
       if (!value) { setTimelines(current => current.filter(item => item.id !== id)); return; }
       const stored = value.magnet && timelineFromMagnet(value.magnet, documentId);
-      if (stored) setTimelines(current => current.map(item => item.id === id ? stored : item));
+      // The reply is the card as it was added: what changed on it while the add was on its way (duration, transcript) stays.
+      if (stored) setTimelines(current => current.map(item => {
+        if (item.id !== id) return item;
+        const changed = Object.fromEntries(Object.entries(item).filter(([key, field]) => field !== timeline[key as keyof TimelineMark]));
+        return { ...stored, ...changed };
+      }));
     } catch (error) {
       setTimelines(current => current.filter(item => item.id !== id));
       setNotice(message(error));

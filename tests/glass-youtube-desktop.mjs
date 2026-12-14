@@ -58,6 +58,19 @@ await app.evaluate(({ protocol }, html) => {
   });
 }, fakeEmbed);
 const requests = () => app.evaluate(() => globalThis.remoteRequests);
+// The Timeline add answers late (a slow disk): its reply is held until the transcript is on the card.
+await app.evaluate(({ ipcMain }) => {
+  const channel = "document:glass", original = ipcMain._invokeHandlers.get(channel);
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  globalThis.releaseTimelineAdd = () => { ipcMain.removeHandler(channel); ipcMain.handle(channel, original); release(); };
+  ipcMain.removeHandler(channel);
+  ipcMain.handle(channel, async (event, request, ...rest) => {
+    const value = await original(event, request, ...rest);
+    if (request?.action === "add" && request.fields?.kind === "timeline") await gate;
+    return value;
+  });
+});
 const page = await app.firstWindow(), errors = [];
 page.on("pageerror", error => errors.push(error.message));
 try {
@@ -112,6 +125,11 @@ try {
   await expect(cues).toHaveCount(2);
   await expect(cues.nth(1)).toContainText("Test yourself the next day.");
   assert.match((await readFile(calls, "utf8")).split("\n")[0], /--skip-download .* -- https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ$/u);
+
+  // The late add reply lands now: the transcript and the duration the card got meanwhile stay on it.
+  await app.evaluate(() => globalThis.releaseTimelineAdd());
+  await expect(page.locator("[data-glass-saved]")).toHaveAttribute("data-glass-saved", "saved");
+  await expect(cues).toHaveCount(2);
 
   // A cue click seeks the embed (pointer), and the card clock follows the player.
   await cues.nth(1).click();
