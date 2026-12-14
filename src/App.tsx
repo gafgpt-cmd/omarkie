@@ -81,7 +81,7 @@ const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
-import type { CockpitTarget } from "./components/StudyCockpit";
+import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
 
 function subscribeHalfTile(listener: () => void) {
   const tile = window.matchMedia("(max-width: 820px)");
@@ -859,6 +859,40 @@ export default function App() {
       setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, target, answer, highlights });
     }
   }
+  // One Study flow door (Make → Quiz → Grade → Review): Learning mode hosts the panel, so it turns on.
+  function openStudy(start?: FlashcardPanel["start"], generate?: boolean) {
+    if (!readingSupported) { session.setMessage(t("Study cards need the desktop app.")); return; }
+    if (!active?.path || !session.folder) { session.setMessage(t("Save this note in the open folder to study it.")); return; }
+    if (editor()?.composing()) return;
+    if (!learningEnabled) {
+      setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { ...previous[learningPluginId], enabled: true } }));
+      setShowFiles(false);
+      setFocus(false);
+    }
+    setTutor(null);
+    if (halfTile) setDrawer(false);
+    setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, start, generate });
+  }
+  const studyOpen = useEffectEvent((event: Event) => {
+    const detail = (event as CustomEvent<{ start?: FlashcardPanel["start"]; generate?: boolean }>).detail;
+    openStudy(detail?.start, detail?.generate);
+  });
+  useEffect(() => {
+    const listen = (event: Event) => studyOpen(event);
+    window.addEventListener("omarkie:study-open", listen);
+    return () => window.removeEventListener("omarkie:study-open", listen);
+  }, []);
+  // The cockpit's counts open where each is made; a place already open stays open.
+  function cockpitGo(place: StudyPlace) {
+    setCockpitVault(null);
+    if (place === "study-make") openStudy();
+    else if (place === "study-quiz") openStudy("auto");
+    else if (place === "study-review") openStudy("review");
+    else if (place === "learning") { if (!learningEnabled) toggleReading(); }
+    else if (place === "fold") { if (!foldVisible) toggleFold(); }
+    else if (place === "glass") { if (!glassOnRef.current) toggleGlass(); }
+    else if (place === "board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
+  }
   // Spaced Repetition port drafts open in Study cards for review; Learning mode hosts that panel, so it turns on.
   function importCards(drafts: NonNullable<FlashcardPanel["imported"]>["drafts"], found: number) {
     if (!readingSupported) throw new Error(t("Study cards need the desktop app."));
@@ -1465,7 +1499,7 @@ export default function App() {
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
-        close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>
+        close={() => setCockpitVault(null)} openSource={openCockpitSource} go={cockpitGo} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
