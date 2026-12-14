@@ -307,6 +307,21 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     await openFold(page, t);
     await barChecks(page, "en");
 
+    // T03: Home, End and the down/left arrows move the level from the keyboard; other keys leave it.
+    {
+      const slider = page.getByRole("slider", { name: t("Fold level"), exact: true }), level = async () => Number(await slider.getAttribute("aria-valuenow"));
+      await slider.focus();
+      await page.keyboard.press("Home"); await expect.poll(level).toBe(1); await settle(page);
+      await page.keyboard.press("End"); await expect.poll(level).toBeGreaterThan(4); await settle(page);
+      const end = await level();
+      await page.keyboard.press("ArrowLeft"); await expect.poll(level).toBeLessThan(end); await settle(page);
+      const left = await level();
+      await page.keyboard.press("ArrowDown"); await expect.poll(level).toBeLessThan(left); await settle(page);
+      const down = await level();
+      await page.keyboard.press("Enter"); await settle(page);
+      gate(await level() === down, `T03 en: Enter keeps the level at ${down}`);
+    }
+
     // T04: the accessible value follows the nearest stop during real pointer capture, before the document commits.
     await keyStop(page, "1", "full");
     const track = page.getByRole("slider", { name: t("Fold level"), exact: true });

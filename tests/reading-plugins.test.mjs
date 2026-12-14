@@ -49,6 +49,23 @@ test("nested callouts and compact custom titles keep their original leaf positio
     assert.equal(state.doc.toMarkdown(), source);
   } finally { await state.run.destroy(); }
 });
+test("unfoldable callouts get no toggle; a two-line folded title keeps both lines visible", async () => {
+  const source = "> [!note] Plain note\n> body\n\n> [!warning]- First title line\\\n> second title line\n> body\n";
+  const proto = dom.window.Range.prototype, had = Object.hasOwn(proto, "getBoundingClientRect"), original = proto.getBoundingClientRect;
+  proto.getBoundingClientRect = () => ({ top: 0, bottom: 60, height: 60 });
+  const state = await start("callouts", source);
+  try {
+    const [plain, folded] = root().querySelectorAll("blockquote[data-alert]");
+    assert.ok(plain.classList.contains("reading-callout")); assert.equal(plain.querySelector(".reading-fold"), null);
+    const title = folded.querySelector(":scope>p"); assert.ok(title.querySelector("br"));
+    assert.ok(folded.classList.contains("reading-folded")); assert.equal(title.style.getPropertyValue("--callout-title-height"), "60px");
+    await state.run.setEnabled(state.definition, false);
+    assert.equal(plain.classList.contains("reading-callout"), false); assert.equal(title.style.getPropertyValue("--callout-title-height"), "");
+  } finally {
+    if (had) proto.getBoundingClientRect = original; else delete proto.getBoundingClientRect;
+    await state.run.destroy();
+  }
+});
 test("table folding retains the header, restores across replacement, and unloads without edits", async () => {
   const source = "| A | B |\n| --- | --- |\n| one | two |\n", state = await start("foldTables", source);
   try {
