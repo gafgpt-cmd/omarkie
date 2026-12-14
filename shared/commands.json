@@ -149,6 +149,7 @@
   ]},
   {"title":"帮助","items":[
     {"label":"使用指南","action":"user-guide","key":"F1"},
+    {"label":"Keyboard & modifiers","action":"keyboard-modifiers"},
     {"label":"展示示例","action":"showcase"}
   ]}
 ]
