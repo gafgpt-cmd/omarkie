@@ -137,6 +137,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
         }}
         onPointerMove={event => {
           if (!drag || drag.id !== card.node.id || drag.pointer !== event.pointerId) return;
+          if ((event.buttons & 1) === 0) { setDrag(undefined); return; }
           const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
           if (!drag.moving && Math.hypot(dx, dy) < 6) return;
           if (!drag.moving) event.currentTarget.setPointerCapture(event.pointerId);
