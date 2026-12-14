@@ -6,8 +6,9 @@
   max-width: min(320px, calc(100vw - 8px));
   padding: 4px 8px;
   border-radius: 5px;
-  background: var(--ink);
-  color: var(--paper);
+  border: 1px solid var(--border);
+  background: var(--sidebar);
+  color: var(--ink);
   font: 12px/1.35 var(--interface-font);
   pointer-events: none;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
@@ -16,8 +17,7 @@
 .om-tip kbd {
   margin-left: 6px;
   padding: 0 4px;
-  border: 1px solid color-mix(in srgb, var(--paper) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
   border-radius: 3px;
   font: inherit;
-  opacity: 0.85;
 }

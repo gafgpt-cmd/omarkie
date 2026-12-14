@@ -145,7 +145,7 @@
 .study-snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
 .study-scrap > header[draggable="true"], .study-tab[draggable="true"] { cursor: grab; }
 .study-tray[data-dragging] { min-height: 70px; border-style: dashed; }
-.study-right[data-drop-only] { position: absolute; z-index: 4; inset-block-end: 0; inset-inline-end: 0; }
+.study-right[data-drop-only] { position: absolute; z-index: 29; /* above the floating fold bar and its corner: while dragging, the drop target wins */ inset-block-end: 0; inset-inline-end: 0; }
 .study-floats { display: contents; user-select: none; }
 .study-image {
   display: block; width: var(--scrap-width); max-width: 100%; min-width: 0;
