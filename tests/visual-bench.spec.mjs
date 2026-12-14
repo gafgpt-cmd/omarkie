@@ -968,6 +968,16 @@ test("recording", async ({}, info) => {
     await expect(memo).not.toHaveAttribute("data-voice-playing", "true");
     await capture("memo-played");
     const directory = path.join(folder, "Studies"), before = new Set(await readdir(directory));
+    // The saved lecture's native player prints its archive's real length, so Stop lands at one fixed archive length.
+    // 9.2 s reads 0:09 whether the player truncates or rounds, with room for click latency on either side.
+    const archiveSeconds = 9.2;
+    await page.evaluate(() => {
+      const start = MediaRecorder.prototype.start;
+      MediaRecorder.prototype.start = function benchArchiveStart(...args) {
+        globalThis.__benchArchiveStartedAt = performance.now();
+        return Reflect.apply(start, this, args);
+      };
+    });
     await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     const pill = page.locator('[data-voice-pill="recording"][data-voice-mode="lecture"]'), clock = pill.locator("[data-voice-clock]");
@@ -983,6 +993,9 @@ test("recording", async ({}, info) => {
     await expect(pill.locator("[data-voice-mark]")).toHaveText(`${t("Mark")} (1)`);
     await capture("lecture-marked");
     expect(seconds(await clock.innerText())).toBeGreaterThanOrEqual(progressed);
+    const archived = await page.evaluate(() => (performance.now() - globalThis.__benchArchiveStartedAt) / 1000);
+    expect(archived, "Lecture views captured before the fixed archive length").toBeLessThan(archiveSeconds - 1);
+    await page.waitForFunction(ms => performance.now() - globalThis.__benchArchiveStartedAt >= ms, archiveSeconds * 1000, { polling: 10 });
     await pill.locator('[data-voice-stop="save"]').click();
     await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
     let saved;
@@ -994,6 +1007,9 @@ test("recording", async ({}, info) => {
     assert.ok((await readFile(path.join(directory, audio[1]))).length > 16);
     await expect(page.locator(".glass-notice")).toHaveText(t("Saved {{note}}", { note: relative }));
     await expect(page.locator(".glass-notice")).not.toContainText(folder);
+    await expect.poll(() => page.locator(".glass-timeline audio[data-glass-player]").evaluate(audio => audio.duration),
+      { message: "Saved lecture archive has the fixed length" }).toBeGreaterThanOrEqual(Math.trunc(archiveSeconds));
+    expect(await page.locator(".glass-timeline audio[data-glass-player]").evaluate(audio => audio.duration)).toBeLessThan(Math.trunc(archiveSeconds) + 0.5);
     await capture("lecture-saved");
     await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
