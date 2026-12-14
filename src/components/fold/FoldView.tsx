@@ -16,6 +16,7 @@ import { renderDiagrams } from "../../editor/diagrams";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
+import { useOneStep } from "../../app-history";
 import type { Preferences } from "../../preferences";
 import { speech } from "../../speech";
 import CompareSlider from "../CompareSlider";
@@ -1005,6 +1006,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     setMenu(null);
     if (open?.from.isConnected) open.from.focus({ preventScroll: true });
   }
+  useOneStep("send-fold", notice?.undo && notice, () => { const undo = notice?.undo; if (notice) dismissNotice(notice); return undo?.(); });
   function dismissNotice(notice: FoldNotice) {
     const root = section.current, from = notice.from;
     const focused = root?.querySelector(".fold-sent")?.contains(document.activeElement);

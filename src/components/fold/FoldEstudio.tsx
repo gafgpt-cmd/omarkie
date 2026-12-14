@@ -6,6 +6,7 @@ import { isWeak, weakElements, type PersonalQuote } from "../../../shared/fold-p
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
 import { t } from "../../i18n";
+import { useOneStep } from "../../app-history";
 import type { SrsGrade } from "../../glass/srs-model";
 import type { DesktopReply } from "../../types";
 import ExamPanel from "../ExamPanel";
@@ -424,6 +425,7 @@ export function FoldEstudio({ title, study, projection, saved, note, vault, canW
     }
   }
 
+  useOneStep("cards-accepted", undoCards.length > 0 && undoCards, () => undoAccept());
   async function undoAccept() {
     if (!api || !canAccept || accepting.current) return;
     accepting.current = true; setSaving(true); setCardError("");

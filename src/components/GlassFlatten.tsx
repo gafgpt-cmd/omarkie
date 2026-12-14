@@ -19,6 +19,9 @@ async function glass(request: Record<string, unknown>) {
   if (!reply?.ok) throw new Error(reply?.error ?? "Glass storage refused the change.");
   return reply.value ?? {};
 }
+// A flatten is a Glass step: the open Glass layer hears the journal moved and reports it to the app history.
+const tellHistory = (note: string, vault: string | null, history: unknown) =>
+  window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history } }));
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Flatten: one reviewed diff of every Glass mark that has a Markdown rule. Nothing is written before Accept.
@@ -59,6 +62,7 @@ export default function GlassFlatten({ note, vault, highlights, live, targetAt, 
         if (value.stale) { setStale(true); show(value.preview as FlattenPreview); return; }
         const merge = value.merge as { id: string; highlights: string[] };
         mergeId = merge.id; flattened = merge.highlights;
+        tellHistory(note, vault, value.undoState);
         await reloadNote?.();
         await onFlattened(flattened);
       }
@@ -79,6 +83,7 @@ export default function GlassFlatten({ note, vault, highlights, live, targetAt, 
     try {
       const value = await glass({ action: "merge-undo", note, vault, merge: done.id });
       if (value.undoStale) { setError(t("The note changed after the flatten; undo it from the Glass history instead.")); return; }
+      tellHistory(note, vault, value.undoState);
       await reloadNote?.();
       await onUndone((value.merge as { highlights?: string[] })?.highlights ?? done.highlights);
       close();
