@@ -1,6 +1,22 @@
 import { spawn } from "node:child_process";
+import { access, constants } from "node:fs/promises";
+import { delimiter, join } from "node:path";
 import { hookArguments } from "./cli-hook.mjs";
 import { t } from "./i18n.mjs";
+
+// No OMARKIE_TTS: use an offline system voice when one is installed, reading the text from stdin.
+const voices = [["spd-say", "-w", "-e"], ["espeak-ng", "--stdin"], ["espeak", "--stdin"]];
+
+export async function offlineVoice(path = process.env.PATH ?? "") {
+  for (const [name, ...args] of voices) {
+    for (const folder of path.split(delimiter).filter(Boolean)) {
+      const file = join(folder, name);
+      try { await access(file, constants.X_OK); return JSON.stringify([file, ...args]); }
+      catch { /* not here */ }
+    }
+  }
+  return "";
+}
 
 export function speak(configured, text, signal) {
   if (signal.aborted) return;

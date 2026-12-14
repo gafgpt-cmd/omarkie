@@ -39,7 +39,8 @@ import GlassCardView, { NewCardDialog } from "./GlassCard";
 import GlassPrompt from "./GlassPrompt";
 import GlassLabelView from "./GlassLabel";
 import ExamPanel, { examPosition, examShown, type ExamItem } from "./ExamPanel";
-import GlassExamBlanks, { examPlaces, examUnits } from "./GlassExamBlanks";
+import GlassExamBlanks, { examPlaces, examUnits, quoteRange } from "./GlassExamBlanks";
+import GlassQuoteMarks, { quoteFromMagnet, type QuoteBox, type QuoteMark } from "./GlassQuoteMarks";
 import { examBlanks } from "../glass/exam-blanks";
 import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type GlassLabel } from "../glass/label-model";
 import type { SrsGrade, StudyState } from "../glass/srs-model";
@@ -100,6 +101,7 @@ interface Layout {
   routes: ArrowRoute[];
   names: Record<string, { from: string; to: string }>;
   orphanArrows: string[];
+  quotes?: Record<string, QuoteBox[]>;
   checks: Record<string, NonNullable<ReanchorRow["candidate"]> extends never ? never : {
     line: number | null; confidence: number; tier: string;
     old: ReanchorRow["old"]; candidate?: ReanchorRow["candidate"];
@@ -474,6 +476,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [compares, setCompares] = useState<CompareMark[]>([]);
   const [voices, setVoices] = useState<VoiceMemo[]>([]);
   const [timelines, setTimelines] = useState<TimelineMark[]>([]);
+  const [quotes, setQuotes] = useState<QuoteMark[]>([]);
   const timelineDock = useTimelineDock();
   const [timestamps, setTimestamps] = useState<TimestampMark[]>([]);
   const [tiles, setTiles] = useState<TileMark[]>([]);
@@ -592,9 +595,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const measureArrowsNow = useRef(false);
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
-  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool });
+  const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool });
   const fingerprint = useRef(""), mounted = useRef(false), ready = useRef(false), loaded = useRef(!note), dragging = useRef(false);
-  latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool };
+  latest.current = { magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, quotes, note, tool };
 
   // A wrapped picture reserves its box in the paragraph, so the page text flows around it.
   const flow = useCallback((image: GlassImage, element: HTMLElement, width = image.w, height = image.h) => {
@@ -657,7 +660,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     performance.mark("omarkie:glass-anchored");
     const anchored = [...latest.current.magnets, ...latest.current.stickers, ...latest.current.timelines, ...latest.current.images,
       ...latest.current.cards, ...latest.current.voices, ...latest.current.labels, ...latest.current.clips, ...latest.current.cutouts,
-      ...latest.current.extraPages, ...latest.current.measures, ...latest.current.compares];
+      ...latest.current.extraPages, ...latest.current.measures, ...latest.current.compares, ...latest.current.quotes];
     // One bulk pass answers every mark: the check tray lists what moved, nothing is deleted.
     const checks: Layout["checks"] = {};
     const rows = new Map<string, ReanchorRow>();
@@ -823,6 +826,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       places[compare.id] = { status: "resolved", x: rect.left - frame.left + compare.x, y: rect.top - frame.top + compare.y,
         width: compare.w, height: compare.h };
     }
+    const quoteBoxes: Record<string, QuoteBox[]> = {};
+    for (const mark of latest.current.quotes) {
+      const line = lineOf(mark), element = line === null ? undefined : byLine.get(line)?.element;
+      const range = element?.isConnected ? quoteRange(element, mark.quote) : undefined;
+      const boxes = range ? [...range.getClientRects()].filter(rect => rect.width > 1 && rect.height > 1)
+        .map(rect => ({ x: Math.round(rect.left - frame.left), y: Math.round(rect.top - frame.top), w: Math.round(rect.width), h: Math.round(rect.height) })) : [];
+      if (!boxes.length) { places[mark.id] = { status: "orphan" }; continue; }
+      quoteBoxes[mark.id] = boxes;
+      const left = Math.min(...boxes.map(box => box.x)), top = Math.min(...boxes.map(box => box.y));
+      places[mark.id] = { status: "resolved", x: left, y: top, width: Math.max(...boxes.map(box => box.x + box.w)) - left, height: Math.max(...boxes.map(box => box.y + box.h)) - top };
+    }
     // GS-08: a narrower window draws every mark inside the surface; the journal keeps the saved spot.
     for (const place of Object.values(places)) if (place.status === "resolved") place.x = insideSurface(place.x, place.width, frame.width);
     dropSpacers(flowing);
@@ -891,10 +905,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const rect = block.element.getBoundingClientRect();
       return [`${block.line}:${Math.round(rect.left - frame.left)}:${Math.round(rect.top - frame.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`];
     }).join(",") : null;
-    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted]);
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted, quoteBoxes]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
-    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, ...(tileList ? { tiles: tileList } : {}) });
+    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, quotes: quoteBoxes, ...(tileList ? { tiles: tileList } : {}) });
   }, [dropSpacers, editor, fixture, flow, layers, root, rtlNow, scroller, seeds]);
 
   useEffect(() => () => { for (const spacer of spacers.current.values()) spacer.remove(); spacers.current.clear(); }, []);
@@ -960,7 +974,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const nextClips: ClipPage[] = [], nextPages: ExtraPage[] = [], nextCutouts: Cutout[] = [];
     const nextTraces: TraceMark[] = [], nextSheetLabels: SheetLabel[] = [], nextMeasures: MeasureMark[] = [], nextCompares: CompareMark[] = [];
     const nextVoices: VoiceMemo[] = [];
-    const nextTimelines: TimelineMark[] = [], nextTimestamps: TimestampMark[] = [], nextTiles: TileMark[] = [];
+    const nextTimelines: TimelineMark[] = [], nextTimestamps: TimestampMark[] = [], nextTiles: TileMark[] = [], nextQuotes: QuoteMark[] = [];
     const landmarks: GlassMagnet[] = [], nextComments: GlassMagnet[] = [], nextInk: GlassMagnet[] = [], nextBoards: BoardMark[] = [];
     for (const magnet of incoming) {
       const anchor = magnet.fields?.anchor;
@@ -1019,6 +1033,9 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       } else if (kind === "tile") {
         const tile = tileFromMagnet(magnet);
         if (tile) nextTiles.push(tile);
+      } else if (kind === "highlight" || kind === "cover" || kind === "link") {
+        const quote = quoteFromMagnet(magnet);
+        if (quote) nextQuotes.push(quote);
       } else if (kind === "comment") nextComments.push(magnet);
       else if (kind === "ink") nextInk.push(magnet);
       else {
@@ -1050,6 +1067,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setTimelines(previous => JSON.stringify(previous) === JSON.stringify(nextTimelines) ? previous : nextTimelines);
     setTimestamps(previous => JSON.stringify(previous) === JSON.stringify(nextTimestamps) ? previous : nextTimestamps);
     setTiles(previous => JSON.stringify(previous) === JSON.stringify(nextTiles) ? previous : nextTiles);
+    setQuotes(previous => JSON.stringify(previous) === JSON.stringify(nextQuotes) ? previous : nextQuotes);
     const nextDrafts = draftRows(incoming);
     setDrafts(previous => JSON.stringify(previous) === JSON.stringify(nextDrafts) ? previous : nextDrafts);
     return { marks: stickies.length + nextImages.length + nextStickers.length + nextArrows.length + nextCards.length + nextInk.length,
@@ -1173,7 +1191,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, [scroller, root, measure]);
 
   const showingArrows = arrows.length > 0 || tool === "arrow" || labels.length > 0 || tool === "label";
-  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, tilesOn, tool, showingArrows, measure]);
+  useLayoutEffect(() => { measure(); }, [nodes, groups, magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, compares, traces, measures, timelines, timestamps, tiles, quotes, tilesOn, tool, showingArrows, measure]);
 
   // The visible band in content coordinates: it changes with scroll, not with layout, and both the
   // arrow jump chip and the mount window read it.
@@ -2400,6 +2418,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setSheetLabels(current => current.filter(item => item.id !== id && item.image !== id));
     setMeasures(current => current.filter(item => item.id !== id && item.image !== id));
     setCompares(current => current.filter(item => item.id !== id && item.left !== id && item.right !== id));
+    setQuotes(current => current.filter(item => item.id !== id));
     setSelected(current => current === id ? undefined : current);
     setSelectedArrow(current => current === id ? undefined : current);
   }, []);
@@ -2410,14 +2429,20 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       : arrows.some(item => item.id === id) ? "arrow" : cards.some(item => item.id === id) ? "card"
       : images.some(item => item.id === id) ? "image" : clips.some(item => item.id === id) ? "clip"
       : extraPages.some(item => item.id === id) ? "extra-page" : cutouts.some(item => item.id === id) ? "cutout"
-      : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment" : undefined;
+      : voices.some(item => item.id === id) ? "voice" : comments.some(item => item.id === id) ? "comment"
+      : quotes.find(item => item.id === id)?.kind;
     if (kind && lockedLayer(kind)) { setNotice("That layer is locked."); return; }
     const key = CSS.escape(id);
     const held = document.activeElement?.closest(`[data-magnet="${key}"], [data-arrow="${key}"], [data-bubble="${key}"], [data-bubble-panel="${key}"], [data-glass-orphan="${key}"], [data-glass-orphan-arrow="${key}"]`);
     forget(id);
     if (held) focusTray();
     void send({ action: "delete", magnet: id });
-  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, send, stickers, voices]);
+  }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, quotes, send, stickers, voices]);
+  const toggleCover = useCallback((id: string, revealed: boolean) => {
+    if (lockedLayer("cover")) { setNotice("That layer is locked."); return; }
+    setQuotes(current => current.map(item => item.id === id ? { ...item, revealed } : item));
+    void send({ action: "set", magnet: id, fields: { revealed } });
+  }, [send]);
 
   // Draft review: a batch is one undo step, whether it is one mark, a layer or a whole run.
   const acceptDrafts = useCallback((ids: string[]) => {
@@ -3990,6 +4015,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         tool={tool === "arrow"} style={arrowStyle} color={arrowColor} scroller={scroller} hitTest={hitTest}
         onCreate={createArrow} onSelect={id => { setSelectedArrow(id); if (id) setSelected(undefined); }}
         onDelete={removeMark} onUpdate={updateArrow} onMissing={() => setNotice("Start on a paragraph or a sticker.")} />}
+      {quotes.length > 0 && layout.quotes && <GlassQuoteMarks marks={quotes} boxes={layout.quotes} onToggle={toggleCover} onDelete={removeMark} />}
       {drafts.length > 0 && <DraftMarks rows={drafts} places={layout.places} routes={layout.routes} onAccept={acceptDrafts} onReject={rejectDrafts} />}
     </div></>, scroller)}
     {mergeDialog && createPortal(mergeDialog, document.body)}

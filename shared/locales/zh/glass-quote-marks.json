@@ -1,0 +1,12 @@
+{
+  "Cover these words again": "重新遮住这些词",
+  "Highlight: {{quote}}": "高亮：{{quote}}",
+  "Open link: {{name}}": "打开链接：{{name}}",
+  "Play video: {{name}}": "播放视频：{{name}}",
+  "Remove this mark (Undo brings it back)": "删除此标记（撤销可恢复）",
+  "Remove {{kind}}": "删除{{kind}}",
+  "Reveal the covered words": "显示被遮住的词",
+  "cover": "遮盖",
+  "highlight": "高亮",
+  "link": "链接"
+}

@@ -94,6 +94,9 @@ omarkie-axi export --note <note.md> --mode cheatsheet --out <out.md> --vault <va
 | `export --note <note.md>` | Export note + Glass artefacts | `--mode page\|flat\|handout\|cheatsheet\|bundle\|fold\|slides --out <path>` |
 | `import --bundle <folder>` | Import a portable Omarkie bundle | `--vault <dir>` |
 | `board add` / `board open` | Pin or open an Excalidraw board magnet | `--note <note.md> --near <quote>` |
+| `board add --scene <file>` | Pin a board that already holds your sketch (Excalidraw scene JSON) | `--note <note.md> --near <quote> --scene <file>` |
+| `canvas card\|edge\|group add` | Add a card, an arrow or a group to the note's JSON Canvas board | `--note <note.md> --text <md>`; `--from <id> --to <id>`; `--nodes <id,id>` |
+| `glass add --kind highlight\|cover\|link` | Mark the exact words: highlight, hide for recall, or attach a link/video | `--note <note.md> --near <words> [--color amber\|blue\|rose\|green] [--url <url>]` |
 
 ## Where the User Sees It (Omarkie Window)
 
@@ -121,6 +124,8 @@ Use these names when telling the user where to click. Same names as the menu bar
 | Sticky colours | Must be one of: `yellow`, `rose`, `blue`, `green`, `violet`, `slate` (`pink` is rejected). |
 | Magnet IDs | Always pass `--magnet <id>` if you plan to `move`/`edit`/`delete` immediately, or read `magnet.id` (not the top-level note `id` hash) from output. |
 | Calculator / flow cards | `glass card add --card calc` lands as `status: proposed; Accept it in Omarkie` until the user clicks Accept. |
+| Quote marks | `--near` must be the exact words on the page; highlight/cover/link sit on them. `--url` http(s) only. |
+| Agent runs | Same `--run <id>` on `glass add`, `board add`, `canvas ... add` = one Undo for the whole run. |
 | Drafts | Stay out of SRS (`srs-card` refuses), export and Send to board until accepted. Credits: http(s) links only. |
 | Five fixed layers | `ink`, `notes`, `media`, `cards`, `comments`. Never create per-element layers. |
 | Bulk delete via CLI | Run `glass list`, filter by layer/kind, call `glass delete --magnet <id>` per target (all land safely in Glass Trash, undoable). |
