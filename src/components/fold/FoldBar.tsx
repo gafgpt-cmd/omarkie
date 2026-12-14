@@ -1,12 +1,14 @@
 import { useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
 import { t } from "../../i18n";
+import { HelpButton } from "../HelpButton";
 import { STOPS, snapStop, stepStop, stopLabel as labelOf } from "./stops";
 
 const stopLabel = (index: number) => labelOf(STOPS[index]);
 
 // Five local stops, then Estudio. Playback, fold modes and the extras group each keep their own place.
 // With marks on the note, each stop also says how many of them it shows. The growth scrubber or fold-mode row takes the hint's row.
-export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, children }: {
+export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, pick, scrub, release, study, player, listen, extras, modes, close, children }: {
   index: number;
   percents: number[];
   // A stop that shows the same as the one before it: hidden, and the slider steps over it.
@@ -24,6 +26,8 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   extras?: ReactNode;
   // Fold modes that keep only some passages (marked ones, search hits), beside the stops.
   modes?: ReactNode;
+  // The visible way out of Fold: same as Esc.
+  close?(): void;
   children?: ReactNode;
 }) {
   const track = useRef<HTMLDivElement>(null), drag = useRef<{ id: number; moved: boolean; x: number; value: number } | null>(null);
@@ -43,7 +47,7 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
   const words = reportsStudy ? label : t("{{level}}, {{percent}}% of words", { level: label, percent: percents[reported] });
   return <div className="fold-bar" data-disabled={disabled || undefined}>
     {children ?? (disabled ? <p className="fold-bar-note" role="status">{t("Too short to fold")}</p> : hint && <p className="fold-bar-note">{t("Local fold · model lines when you choose")}</p>)}
-    <div className="fold-bar-row">
+    <div className="fold-bar-row"><HelpButton topic="fold-modes" />
       <div ref={track} className="fold-track" role="slider" tabIndex={disabled ? -1 : 0} aria-label={t("Fold level")} aria-disabled={disabled || undefined}
         aria-valuemin={1} aria-valuemax={last + 1} aria-valuenow={reported + 1} aria-description={study.available ? undefined : study.reason}
         aria-valuetext={disabled ? t("Too short to fold") : tick?.total ? (reportsStudy ? `${label} · ${tick.shown}/${tick.total}` : t("{{level}}, {{percent}}% of words, {{shown}}/{{total}} marks", { level: label, percent: percents[reported], shown: tick.shown, total: tick.total })) : words}
@@ -99,6 +103,9 @@ export function FoldBar({ index, percents, merged = -1, ticks, disabled, hint, p
         <span className="fold-listen-slot">{listen}</span>
         {modes}
       </div>
+      {close && <button type="button" className="fold-close" data-fold-close aria-label={t("Close fold")} aria-keyshortcuts="Escape"
+        data-tip={t("Close fold and go back to the page")} onClick={close}>
+        <X size={14} aria-hidden="true" /><span>{t("Close fold")}</span><kbd>Esc</kbd></button>}
     </div>
     {extras}
   </div>;

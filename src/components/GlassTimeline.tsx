@@ -1,6 +1,7 @@
 import { t } from "../i18n";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
+import { HelpButton } from "./HelpButton";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
 
@@ -99,7 +100,7 @@ export default function GlassTimeline({ mark, timestamps, place, selected, onSel
     }}>
     <header className="glass-timeline-head">
       <span className="glass-timeline-kind" aria-hidden="true" data-media={mark.media} />
-      <strong>{mark.title}</strong>
+      <strong>{mark.title}</strong><HelpButton topic="timeline" />
       <span className="glass-timeline-clock" data-glass-player-clock>{formatTime(time)} / {formatTime(total)}</span>
       <button type="button" className="glass-timeline-close" aria-label={t("Delete timeline")} title={t("Delete timeline")} onClick={onDelete}>×</button>
     </header>

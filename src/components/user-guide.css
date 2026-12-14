@@ -86,3 +86,9 @@
   line-height: 1.45;
   color: var(--ink);
 }
+.user-guide-needs {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.user-guide-row .help-goto { display: block; margin-top: 6px; font-size: 12px; }

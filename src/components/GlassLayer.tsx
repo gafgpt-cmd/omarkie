@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Magnet, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -51,6 +51,7 @@ import { glassWindow } from "../glass/glass-window";
 import { timelineDefaults, timelineFromMagnet, timestampFromMagnet, transcriptLine, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
 import GlassTimeline from "./GlassTimeline";
 import GlassTiles, { type TileShape } from "./GlassTiles";
+import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
 import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, type StickerMark } from "../glass/sticker-model";
 import { arrowDefaults, arrowFields, arrowFromMagnet, routeArrows, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
@@ -82,6 +83,8 @@ import MoveToLayer from "./MoveToLayer";
 import { t } from "../i18n";
 import "./glass.css";
 import "./board.css";
+import { HelpButton } from "./HelpButton";
+import { glassToolTopic, helpOpenEvent } from "../help/help-topics";
 
 const BoardView = lazy(() => import("./BoardView"));
 
@@ -191,8 +194,8 @@ function readHidden(key: string): boolean {
   try { return localStorage.getItem(key) === "1"; } catch { return false; }
 }
 // A Glass overlay shown as a Layers panel row: eye (Alt-click shows only it), name and live count.
-function OverlayRow({ id, scope, name, shown, count, hint, shortcut, toggle }: {
-  id: string; scope?: string; name: string; shown: boolean; count: number; hint: string; shortcut?: number; toggle(): void;
+function OverlayRow({ id, scope, name, shown, count, hint, shortcut, help, toggle }: {
+  id: string; scope?: string; name: string; shown: boolean; count: number; hint: string; shortcut?: number; help?: string; toggle(): void;
 }) {
   const { solo } = useGlassLayerSnapshot(scope);
   const click = (event: ReactMouseEvent) => {
@@ -210,6 +213,7 @@ function OverlayRow({ id, scope, name, shown, count, hint, shortcut, toggle }: {
     </button>
     <span className="glass-layer-name">{name}</span>
     <small aria-hidden="true">{count || ""}</small>
+    {help && <HelpButton topic={help} />}
   </div>;
 }
 interface MagicChip {
@@ -468,6 +472,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [tiles, setTiles] = useState<TileMark[]>([]);
   const [tilesOn, setTilesOn] = useState(readGlassTiles);
   const [selectedTile, setSelectedTile] = useState<string>();
+  const floatingCount = tiles.filter(tile => tile.dx || tile.dy).length;
   const tileShift = useRef(new Map<number, { dx: number; dy: number }>());
   const offsetOf = (block: GlassBlock, point: { x: number; y: number }, rtl = false) => {
     const shift = tileShift.current.get(block.line) ?? { dx: 0, dy: 0 };
@@ -507,6 +512,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
   const [tool, setTool] = useState<"select" | "sticky" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
@@ -686,7 +693,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     // Tiles first: a moved tile carries everything stuck to its blocks, so their paragraphs read shifted.
     let tileList: TileBox[] | undefined;
     tileShift.current = new Map();
-    if (latest.current.tilesOn) {
+    // Stored tiles are floating blocks too, so they are measured with the ice off as well.
+    if (latest.current.tilesOn || latest.current.tiles.length) {
       const marks = new Map<number, TileMark>();
       for (const tile of latest.current.tiles) { const line = matchLine(tile.anchor); if (line !== null && !marks.has(line)) marks.set(line, tile); }
       const rects: TileRect[] = [];
@@ -699,7 +707,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }
       tileList = tileBoxes(rects, marks);
       for (const box of tileList) {
-        if (!box.dx && !box.dy) continue;
+        if (!box.dx && !box.dy || box.copy) continue;
         for (const line of box.lines) {
           tileShift.current.set(line, { dx: box.dx, dy: box.dy });
           const rect = paragraphRects.get(line);
@@ -1225,6 +1233,15 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!box.id) return;
     setTiles(list => list.filter(tile => tile.id !== box.id));
     void send({ action: "delete", magnet: box.id });
+  }, [send]);
+
+  // Gather: every floating block flies home in one history step.
+  const gather = useCallback(async () => {
+    const moved = latest.current.tiles.filter(tile => tile.dx || tile.dy);
+    if (!moved.length) return;
+    const historyGroup = `gather-${Date.now().toString(36)}`, ids = new Set(moved.map(tile => tile.id));
+    setTiles(list => list.filter(tile => !ids.has(tile.id)));
+    for (const tile of moved) await send({ action: "delete", magnet: tile.id, historyGroup });
   }, [send]);
 
   const patchCompare = useCallback((id: string, patch: Partial<CompareMark>, persist = true) => {
@@ -1989,7 +2006,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     });
   }, [landmarksKey]);
   useEffect(() => registerLayerRow("exam", context => <OverlayRow id="exam" scope={scope} name={t("Exam blanks")} shown={study.exam} count={examItems.length}
-    hint={t("Hide the key facts on the page and fold every bubble, card and label to a cue.")} shortcut={context.shortcut} toggle={() => toggleExamRef.current()} />),
+    hint={t("Hide the key facts on the page and fold every bubble, card and label to a cue.")} shortcut={context.shortcut} help="exam-blanks" toggle={() => toggleExamRef.current()} />),
   [scope, study.exam, examItems.length]);
   useEffect(() => registerLayerRow("landmarks", context => <OverlayRow id="landmarks" scope={scope} name={t("Landmarks")} shown={landmarksShown} count={landmarks.length}
     hint={t("Pins that mark where you are in a long note.")} shortcut={context.shortcut} toggle={toggleLandmarks} />),
@@ -2689,6 +2706,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       if (event.key !== "Alt" || event.repeat || latest.current.tool !== "select" || dragging.current) return;
       // Fold view hides the page; its own Rayos X lens owns Alt there.
       if (!root.getClientRects().length) return;
+      // Over a floating block or its grip, Alt means "drag a copy" (modifier map), not the lens.
+      if (document.querySelector(".floating-grip:hover, .floating-block:hover")) return;
       const target = event.target instanceof Element ? event.target : null;
       setLensOn(true);
       if (pointer.current) setLens(pointer.current);
@@ -2911,7 +2930,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (target?.closest("input, textarea, [contenteditable='true'], .cm-content")) return;
-      if (event.key === "n" || event.key === "N") { event.preventDefault(); createAtCenter(); }
+      if (event.key === "?") { event.preventDefault(); window.dispatchEvent(new CustomEvent(helpOpenEvent, { detail: glassToolTopic(toolRef.current) })); }
+      else if (event.key === "n" || event.key === "N") { event.preventDefault(); createAtCenter(); }
       else if (event.key === "p" || event.key === "P") { event.preventDefault(); chooseInk("pen"); }
       else if (event.key === "h" || event.key === "H") { event.preventDefault(); chooseInk("highlighter"); }
       else if (event.key === "e" || event.key === "E") { event.preventDefault(); chooseInk("eraser"); }
@@ -3345,6 +3365,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => { const next = !tilesOn; setTilesOn(next); writeGlassTiles(next); setSelectedTile(undefined); if (!next && tool === "tile") setTool("select"); }}><Gem size={15} /></button>
     {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label={t("Move tiles")} title={t("Move tiles: drag, size, turn and fuse the ice")}
       onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
+    {floatingCount > 0 && <button type="button" data-glass-gather aria-label={t("Gather floating blocks")} title={t("Gather: every floating block flies home (one undo)")}
+      onClick={() => void gather()}><Magnet size={15} /><span className="glass-tray-count">{floatingCount}</span></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")} title={t("Smart ink: circle words, underline, draw an arrow")}
       onClick={() => {
@@ -3381,6 +3403,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     </>}
     <button type="button" data-glass-trash aria-expanded={openTrash} aria-haspopup="dialog" aria-label={`${t("Glass trash")}, ${trash.length}`}
       title={t("Glass trash")} onClick={() => setOpenTrash(open => !open)}><Trash2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Trash")}</span><span className="glass-tray-count" data-glass-trash-count data-empty={trash.length === 0 || undefined}>{trash.length}</span></button>
+    <HelpButton topic={glassToolTopic(tool)} />
     <span className="glass-tray-status" data-glass-saved={saved} role="status">{statusLabel}</span>
   </div>;
   const marksPalette = tool === "sticker" ? <div className="glass-palette glass-palette-stickers" ref={measurePopover} role="group" aria-label={t("Stickers")} data-glass-palette="sticker">
@@ -3581,7 +3604,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   </div>}</div></>;
   const mergeDialog = mergeOpen && <div className="glass-merge-dialog" ref={mergeBox} role="dialog" aria-modal="true" aria-label={t("Merge down preview")} data-glass-merge-dialog>
     <header role="none">
-      <div><strong>{t(mergeOpen.label)}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
+      <div><strong>{t(mergeOpen.label)}</strong><HelpButton topic="merge" /><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(mergeOpen.element.kind)), line: mergeOpen.element.line })}</span></div>
       <button type="button" className="glass-merge-close" aria-label={t("Cancel merge")} data-glass-merge-cancel
         onClick={() => { setMergeOpen(undefined); setMergeStale(undefined); }}>×</button>
     </header>
@@ -3681,6 +3704,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         revealed={revealed} current={examCurrent} onReveal={revealItem} />}
       {tilesOn && !study.exam && layout.tiles && <GlassTiles boxes={layout.tiles} band={tileBand(viewport)} scroller={scroller} editing={tool === "tile" && !scrub} selected={selectedTile}
         onSelect={setSelectedTile} onShape={shapeTile} onReset={resetTile} />}
+      {note && !study.exam && <FloatingBlocks boxes={layout.tiles ?? []} blocks={() => blocks.current} root={root} layer={layer.current} scroller={scroller}
+        enabled={tool === "select" && !scrub} onShape={shapeTile} onHome={resetTile} />}
       {grid.on && <div className="glass-grid" aria-hidden="true" data-glass-grid={grid.size} />}
       <div className="glass-guides" ref={guidesEl} aria-hidden="true" data-snap="off">
         <span className="glass-guide" data-guide="x" hidden />
@@ -3856,6 +3881,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
       <header role="none">
         <div><strong>{xray.label}</strong><span>{t("{{kind}} · line {{line}}", { kind: t(elementKindName(xray.kind)), line: xray.bundle.element.line })}</span></div>
+        <HelpButton topic="xray" />
         <button type="button" className="glass-xray-close" aria-label={t("Close X-ray")} data-glass-xray-close onClick={() => setXray(undefined)}>×</button>
       </header>
       <p className="glass-xray-meta" data-glass-xray-flags={xray.flags.length}>

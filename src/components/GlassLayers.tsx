@@ -11,6 +11,7 @@ import { useLayerRows } from "../glass/layer-rows";
 import { commandForKey } from "../commands";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
+import { HelpButton } from "./HelpButton";
 
 interface Props {
   note?: string;
@@ -251,6 +252,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
   const board = rows.board?.({ note, vault, saved, shortcut: shortcutOf("board") });
   const allEmpty = glassLayerIds.every(id => !total(id));
   return <section className="glass-layers" aria-label={t("Glass layers")}>
+    <HelpButton topic="layers" />
     <div className="glass-layer-board" data-layer-row="board">
       {board ?? <button type="button" className="glass-layer-board-open" disabled={!openBoard}
         title={openBoard ? t("Board: lay out cards and marks on a free canvas.") : t("The board needs a note saved in a folder.")}

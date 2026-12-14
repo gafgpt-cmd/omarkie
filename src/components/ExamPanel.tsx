@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
 import { QuickReview } from "./QuickReview";
+import { HelpButton } from "./HelpButton";
 import "./study-review.css";
 
 const grades = ["again", "hard", "good", "easy"] as const;
@@ -137,7 +138,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     <div className="exam-head">
       <strong>{shown.length}</strong>
       <span className="exam-cue">{quickLabel}</span>
-      {closeButton}
+      <HelpButton topic="exam" />{closeButton}
     </div>
     <QuickReview label={quickLabel} items={sheet}
       note={t("Answers shown · nothing graded · ↑↓ move")} />
@@ -146,7 +147,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
     <div className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
       <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "blank" ? t("Fill the blank") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>
-      {closeButton}
+      <HelpButton topic="exam" />{closeButton}
     </div>
     {vignette ? <>
       <small className="exam-wait">{t("From the study sheet")}</small>

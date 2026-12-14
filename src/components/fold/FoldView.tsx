@@ -1232,7 +1232,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
       {squeezed.buttons(editing || estudioShown || !!growth, true)}
     </>, rowExtras)}
-    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick} close={close}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
       listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}

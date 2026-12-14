@@ -82,6 +82,7 @@ const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
 import type { CockpitTarget } from "./components/StudyCockpit";
+import { commandEvent } from "./help/help-topics";
 
 function subscribeHalfTile(listener: () => void) {
   const tile = window.matchMedia("(max-width: 820px)");
@@ -1115,6 +1116,11 @@ export default function App() {
     });
   }, [session.ready, activeId, activeEditorReady]);
   useEffect(() => host.onCommand((command) => commands.current(command)), []);
+  useEffect(() => {
+    const run = (event: Event) => { const action = (event as CustomEvent<unknown>).detail; if (typeof action === "string") commands.current({ action }); };
+    window.addEventListener(commandEvent, run);
+    return () => window.removeEventListener(commandEvent, run);
+  }, []);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (imeKey(event) || pluginContext.current.editor()?.composing() || document.querySelector(".utility-dialog") || (event.target as HTMLElement)?.closest('input,textarea,select,[role="dialog"]')) return;

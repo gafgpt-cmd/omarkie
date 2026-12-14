@@ -3,7 +3,7 @@ import { Link2, RotateCcw, Unlink2 } from "lucide-react";
 import { tileAt, tileDefaults, tilesInBand, type TileBox } from "../glass/tile-model";
 import "./glass-tiles.css";
 
-export interface TileShape { dx?: number; dy?: number; dw?: number; dh?: number; rotate?: number; fuse?: boolean }
+export interface TileShape { dx?: number; dy?: number; dw?: number; dh?: number; rotate?: number; fuse?: boolean; copy?: boolean }
 type Gesture = { kind: "move" | "size" | "turn"; box: TileBox; element: HTMLElement; x: number; y: number; center?: { x: number; y: number }; angle?: number };
 
 const clamp = (value: number, limit: number) => Math.max(-limit, Math.min(limit, Math.round(value)));

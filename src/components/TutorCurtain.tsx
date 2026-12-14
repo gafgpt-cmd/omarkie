@@ -14,6 +14,7 @@ import type { LiveTutor } from "./tutor-live";
 import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
 import "./payload.css";
+import { HelpButton } from "./HelpButton";
 
 export function ProposalDiff({ before, after }: { before: string; after: string }) {
   return <div className="tutor-diff">
@@ -97,7 +98,7 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   return <aside className="payload-panel tutor-panel" ref={panel} tabIndex={-1} aria-label={t("Tutor")} {...side.attributes}
     onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); close(); } }}>
     {side.edge}
-    <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small></h2>
+    <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small><HelpButton topic="tutor" /></h2>
       <div className="right-panel-actions">{side.toggle}
         <button type="button" className="icon-button" aria-label={t("Close Tutor")} title={t("Close Tutor")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
