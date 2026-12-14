@@ -332,6 +332,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
           onClick={() => void clearLayer(id as GlassLayerId)}><Trash2 size={13} aria-hidden="true" /></button>}
       </li>;
     })}</ul>
+    {rows.drafts?.({ note, vault, saved })}
     {rows.exam?.({ note, vault, saved, shortcut: shortcutOf("exam") })}
     {rows.landmarks?.({ note, vault, saved, shortcut: shortcutOf("landmarks") })}
     {allEmpty &&<p className="glass-layers-empty">{t("Layers appear when you first add ink, a note, a photo, a card or a comment.")}</p>}

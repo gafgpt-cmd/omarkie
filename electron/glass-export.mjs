@@ -5,6 +5,7 @@ import { copyFile, lstat, mkdir, readFile, readdir, realpath, rename, unlink, wr
 import os from "node:os";
 import path from "node:path";
 import { glassFileName, replayJournalText, replayNotesText, sanitizeTitle, visibleMagnets, glassVersion } from "../shared/glass-core.mjs";
+import { withoutDrafts } from "../shared/glass-draft.mjs";
 import { buildMarkdownExport, glassExportModes, glassExportTargets } from "../shared/glass-export.mjs";
 import { estudioMarkdown, topicMarkdown } from "../shared/fold-export.mjs";
 import { isLevelId } from "../shared/fold-format.mjs";
@@ -375,7 +376,8 @@ export async function exportGlassNote({ root, note, mode = "flat", stop, out, ta
   catch { throw new Error("This note is not UTF-8; export leaves it untouched."); }
   const title = path.basename(resolved.note).replace(markdown, "");
   const glass = await glassForNote(root, resolved.note, { appData });
-  const magnets = glass.magnets.filter(magnet => !magnet.deleted);
+  // Drafts wait for the user's accept; an export carries only marks the user kept.
+  const magnets = withoutDrafts(glass.magnets.filter(magnet => !magnet.deleted));
   if (["flat", "handout", "cheatsheet", "bundle"].includes(mode) && !magnets.length) throw new Error("No magnets to export.");
   if (!out) throw new Error("Name the file or folder to export to.");
   const taken = new Set();

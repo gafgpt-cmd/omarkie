@@ -1872,3 +1872,55 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
   outline-offset: 2px;
 }
 .glass-layer [tabindex]:focus-visible { outline: var(--focus-ring, 2px solid var(--accent)); outline-offset: 2px; }
+
+/* L1: an AI draft is a dashed frame with its maker and a keep/drop pair; the mark under it stays live. */
+.glass-draft {
+  position: absolute;
+  z-index: 4;
+  border: 1.5px dashed var(--accent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.glass-draft-bar {
+  position: absolute;
+  right: -2px;
+  top: -22px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: auto;
+  font: 11px/1 var(--ui-font, system-ui);
+}
+.glass-draft-tag, .glass-draft-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 180px;
+  padding: 3px 6px;
+  overflow: hidden;
+  border: 1px dashed var(--accent);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glass-draft-credit { border-style: solid; text-decoration: none; }
+.glass-draft-bar button, .glass-draft-tray button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 5px;
+  background: var(--paper);
+  color: inherit;
+  cursor: pointer;
+}
+.glass-draft-bar button:hover, .glass-draft-bar button:focus-visible,
+.glass-draft-tray button:hover, .glass-draft-tray button:focus-visible { border-color: var(--accent); color: var(--accent); }
+.glass-draft-tray .glass-draft-open { display: inline-flex; flex: 1; gap: 6px; border: 0; background: none; justify-content: start; }
+.glass-draft-groups { margin: 0 0 4px 22px; padding: 0; list-style: none; font-size: 12px; }
+.glass-draft-groups li { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.glass-draft-groups li > span:first-child { flex: 1; }
+.glass-draft-actions { display: inline-flex; gap: 3px; }
