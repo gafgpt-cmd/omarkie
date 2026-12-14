@@ -1,6 +1,6 @@
 # OM-194 · Study it up eval
 
-**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: Study it up 1.75/5 vs hand-made 5.0/5.
+**Bar not cleared.** Local tier is safe (0 invented words, note untouched, one Undo). Blind Claude rating fails: Study it up 1.875/5 vs hand-made 5.0/5 after 4 rounds.
 
 - Scope: local tier only (no agent, no network), `shared/study-up-local.mjs`. Agent tier: unmeasured here.
 - Corpus: [fold fixtures](../tests/fixtures/fold/manifest.json) 01–08 (4 EN, 4 ES). Hand-made = `expected-estudio.md`.
@@ -14,38 +14,47 @@
 | Highlights verbatim | **Pass · 01–08** | Every highlight quote is a source substring. |
 | Note untouched | **Pass · 01–08** | Base files byte-identical before, after run, after Undo. |
 | One Undo clears a run | **Pass · 01–08** | One Undo leaves zero drafts. |
-| Blind Claude ≥4/5 vs hand-made | **Fail · 01–08** | Round 2: 1.75/5 vs 5.0/5; hand-made preferred 8/8. |
+| Blind Claude ≥4/5 vs hand-made | **Fail · 01–08** | Round 4: 1.875/5 vs 5.0/5; hand-made preferred 8/8. |
 
 ## Blind Claude rating
 
 - Export: `OMARKIE_STUDY_EVAL_OUT=<dir> node --import ./tests/setup-language.mjs --test tests/study-up-eval.test.mjs`. Writes `<id>.study-up.md`, `<id>.hand-made.md`, `<id>.source.md`.
-- Blinding: pairs shuffled A/B. Format tells remain (study-up = copied sentences + clozes).
+- Export shows each highlight inside its sentence, mark in bold (as on the page).
+- Blinding: pairs shuffled A/B, fresh key per round. Format tells remain (study-up = copied sentences + clozes).
 - Judge: two Claude Opus agents, 4 fixtures each, source + A + B only. Facts outside the source count as invented.
 - Scores: scan / discrimination / traps / density / overall, 1–5.
 
 | Round | Study it up | Hand-made | Prefer hand-made | Invented (study-up / hand-made) |
 | --- | ---: | ---: | ---: | --- |
 | 1 · first build | 1.75 | 5.0 | 8/8 | 0 / few interpretive |
-| 2 · after fixes | 1.75 | 5.0 | 8/8 | 0 / 10 interpretive |
+| 2 · parser fixes | 1.75 | 5.0 | 8/8 | 0 / 10 interpretive |
+| 3 · sharper self-test | 1.875 | 5.0 | 8/8 | 0 / 9 interpretive |
+| 4 · no repeats, context | 1.875 | 5.0 | 8/8 | 0 / 11 interpretive |
 
-Round 1 defects, fixed before round 2:
+Fixed after round 1:
 
 - MCQ choices listed twice.
-- Cut compound units (`1,4 mg/dL`, `2 mL/kg/h`).
+- Cut compound units (`1,4 mg/dL`, `2 mL/kg/h`, `mL/min/1,73 m²`).
 - Bold `**Label:**` lead-ins taken as key terms.
 - Roman numerals (`II`, `IV`) taken as undefined acronyms.
 - Formula / display math taken as prose.
 - Takeaway = a sentence ending in `:`.
 
-Round 2 left:
+Fixed after rounds 2–3 (`shared/question-gen.mjs`, also used by Flashcards):
 
-- Cloze on `mL/min/1,73 m²` cut to `60 mL`: fixed after round 2.
+- Cloze front = one sentence, not the paragraph.
+- Whole ranges blanked (`30 y 44 mL/min`, `8 to 12 mEq/L`).
+- Never-do clozes: blank `never` / `nunca` / `do not` / `contraindicated` (traps score 2 → 3–4).
+- Clozes spread over paragraphs; MCQ over columns and rows.
+- MCQ distractors same shape only (a dose never vs a time).
+- Short Q: label ≤5 words, answer = first sentence.
+- No answer twice; no answer inside an earlier one from the same paragraph.
+- Every dose highlighted (`g/day`, `g/dL`, `h`).
 
-Why it still fails (judges, round 2):
+Why it still fails (judges, round 4):
 
-- Copies whole source sentences; no compression.
-- No comparison tables, no `vs` contrasts.
-- No never-do / trap list.
-- Clozes blank trivial words; self-test repeats.
+- Copies source sentences; no compression.
+- No comparison tables, no `vs` contrasts (discrimination 1–2).
+- Misses rules without a number or negation word.
 
-Takeaway: a verbatim-only tier cannot reach ≥4 on synthesis criteria. Closing the gap needs the agent tier (tables, contrasts, traps), checked by the same invented-words gate.
+Takeaway: verbatim-only tier plateaus near 2/5. Reaching ≥4 needs synthesis (tables, contrasts, grouped never-dos): agent tier, held by the same invented-words gate.
