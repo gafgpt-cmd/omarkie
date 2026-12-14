@@ -33,7 +33,7 @@ export interface FileEntry {
 // home: the board lives in the folder's store home (app data for loose notes), not in the folder itself.
 export type CanvasRequest = { action: "list" } | { action: "read"; file: string; home?: boolean } | { action: "note"; file: string }
   | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
-  | { action: "pair"; note: string } | { action: "peek"; note: string }
+  | { action: "pair"; note: string; peek?: boolean } | { action: "peek"; note: string }
   | { action: "asset"; board: string; name: string; extension: string; text?: string; base64?: string; replace?: string; home?: boolean }
   | { action: "photo"; board: string; home?: boolean } | { action: "picture"; file: string; home?: boolean }
   | { action: "png" | "print"; name: string; rect: { x: number; y: number; width: number; height: number } };

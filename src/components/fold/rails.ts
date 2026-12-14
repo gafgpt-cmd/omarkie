@@ -50,6 +50,7 @@ export function markKind(mark: FoldMark) {
     case "label": return t("Label");
     case "comment": return t("Comment bubble");
     case "voice": return t("Voice memo");
+    case "board": return t("Board card");
     default: return t("Magnet");
   }
 }

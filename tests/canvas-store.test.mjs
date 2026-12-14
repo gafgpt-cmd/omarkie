@@ -71,6 +71,9 @@ test("new boards get unique names; notes for file cards read or report missing",
 
 test("a note's board pairs beside it, or in the store home when the folder keeps stores away", async () => {
   const { home, root } = await vault();
+  const peek = await canvasRequest(root, { action: "pair", note: "Plexus.md", peek: true }, { home: path.join(root, ".omarkie"), away: false });
+  assert.deepEqual([peek.file, JSON.parse(peek.text).nodes.length, peek.hash], ["Plexus.canvas", 0, null]);
+  await assert.rejects(readFile(path.join(root, "Plexus.canvas"), "utf8"), /ENOENT/, "a peek never makes the board");
   const beside = await canvasRequest(root, { action: "pair", note: "Plexus.md" }, { home: path.join(root, ".omarkie"), away: false });
   assert.deepEqual([beside.file, beside.home, beside.note], ["Plexus.canvas", false, "Plexus.md"]);
   assert.equal(JSON.parse(await readFile(path.join(root, "Plexus.canvas"), "utf8")).nodes.length, 0);

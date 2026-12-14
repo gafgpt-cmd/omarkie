@@ -104,6 +104,16 @@ test("marks pin by group: labels and arrows fold unless kept, stickies and unpla
     [{ group: "highlight", count: 1 }, { group: "ink", count: 1 }, { group: "card", count: 1 }, { group: "navigation", count: 1 }, { group: "redflag", count: 1 }]);
 });
 
+test("a line with a board card is kept through Takeaway by default, and the reader can let it fold", () => {
+  const marks = [{ kind: "magnet", type: "board", line: 5 }];
+  assert.deepEqual(stripGroups(marks, []), [{ group: "board", count: 1 }]);
+  assert.deepEqual(markPins(marks, { seen: true, keep: {} }), [{ line: 5 }]);
+  assert.deepEqual(markPins(marks, { seen: true, keep: { board: false } }), []);
+  const ladder = foldDocumentLadder(NOTE, { pins: markPins(marks, { seen: true, keep: {} }) });
+  assert.match(ladder.byUnit[2].stops.takeaway ?? "", /Never mix the infusion/, "the board line reaches Takeaway");
+  assert.ok(!(foldDocumentLadder(NOTE).byUnit[2].stops.takeaway ?? "").includes("Never mix"), "without the card it folds away");
+});
+
 test("a highlight pin reports the payload class its plain stop would drop", () => {
   const ladder = foldDocumentLadder(NOTE, { pins: [STOP_PIN] });
   assert.deepEqual([...keptPayload(ladder, [STOP_PIN])], [[1, { key: "condition", takeaway: "condition" }]]);

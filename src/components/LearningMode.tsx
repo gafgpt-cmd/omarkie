@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, ChevronDown, ChevronRight, Expand, Eye, EyeOff, FolderOpen, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Expand, Eye, EyeOff, FolderOpen, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, Send, Undo2, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -31,7 +31,8 @@ import type { TutorDraft, TutorReply, TutorVerb } from "./tutor-verbs";
 import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json-canvas.mjs";
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
-import { sendToBoard } from "../board/note-board";
+import { cardTitle } from "../../shared/board-outline.mjs";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, sendToBoard, timelinePlayEvent, unsendFromBoard, useLinkedCards } from "../board/note-board";
 import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
@@ -146,6 +147,14 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const side = useRightPanel("study");
   // Closed until something new lands in the tray: a drag, a pick, or another loose scrap.
   const [sideClosedAt, setSideClosedAt] = useState<string>();
+  // OM-171: one Send to menu on the selection; every send leaves an Undo for 8 s.
+  const [sendMenu, setSendMenu] = useState(false), [sent, setSent] = useState<{ message: string; undo(): Promise<unknown> }>();
+  const sendMenuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(undefined), 8_000);
+    return () => clearTimeout(timer);
+  }, [sent]);
   const [remote, setRemote] = useState<{ url: URL; anchor: ReadingTarget | null; side: "left" | "right" }>();
   const [tutorDraft, setTutorDraft] = useState<TutorDraft>();
   const tutorOpen = tutor?.open ?? false;
@@ -207,7 +216,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }, [id, saved, ready, content, revision, store]);
 
   function dismiss(restore = false) {
-    select(undefined); setDraft(undefined);
+    select(undefined); setDraft(undefined); setSendMenu(false);
     if (restore) editor()?.focus();
   }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
@@ -264,13 +273,27 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useLayoutEffect(() => { openBoardRef.current = openBoard; });
   useEffect(() => registerLayerRow("board", context => context.note && context.saved && host.canvas
     ? <BoardRow note={context.note} vault={context.vault} shortcut={context.shortcut} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
+  // OM-169: a card pinned from the board needs Glass on to land; a pinned sticky opens its card on the board.
+  const glassOnForPin = useEffectEvent(() => { if (!glass && (pinWaiting(note) || playWaiting(note))) toggleGlass?.(); });
+  useEffect(() => {
+    glassOnForPin();
+    const open = (event: Event) => {
+      const detail = (event as CustomEvent<{ note?: string; card?: string }>).detail;
+      if (detail?.note && detail.note === note) openBoardRef.current?.(undefined, { note: detail.note, focusId: detail.card });
+    };
+    window.addEventListener(glassPinEvent, glassOnForPin);
+    window.addEventListener(timelinePlayEvent, glassOnForPin);
+    window.addEventListener(openBoardCardEvent, open);
+    return () => { window.removeEventListener(glassPinEvent, glassOnForPin); window.removeEventListener(timelinePlayEvent, glassOnForPin); window.removeEventListener(openBoardCardEvent, open); };
+  }, [note]);
   // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
   function sendSelection(heading: boolean) {
     if (!selection || !note || !host.canvas) return;
     const { target } = selection;
     const card = heading ? { ...headingNode({ file: note, headings: target.headings }), [linkKey]: { file: note, layer: "text", kind: "heading", line: target.line } }
       : selectionCard({ file: note, quote: target.quote, line: target.line, headings: target.headings }, t("Snapshot"));
-    void sendToBoard(vault, note, card).catch((failure: Error) => setError(t(failure.message)));
+    void sendToBoard(vault, note, card).then(ids => setSent({ message: "Sent to the note board", undo: () => unsendFromBoard(note, ids) }),
+      (failure: Error) => setError(t(failure.message)));
     dismiss();
   }
   function clipToBoard(heading: boolean) {
@@ -576,6 +599,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return () => { current = false; stop?.(); };
   }, [magnetNote]);
   const glassList = useMemo(() => magnets ? glassMarks(magnets, context) : [], [magnets, context]);
+  // Lines with a card on the note board ride Fold as board marks: kept through Takeaway, kept by Marks, counted on seams.
+  const boardCards = useLinkedCards(foldOpen && note ? note : undefined);
+  const boardList = useMemo(() => boardCards.map(({ node, link }): FoldMark => ({ id: `board:${node.id}`, kind: "magnet", line: link.line, type: "board", text: cardTitle(node) })), [boardCards]);
   // The note's cards, so the fold strip counts highlights still without one; read again when the card panel closes.
   const [noteCards, setNoteCards] = useState<StoredCard[]>();
   const cardsOpen = !!cards;
@@ -607,6 +633,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         doubts.push({ id: entry.id, line: entry.anchor ? locations.get(entry.id) ?? null : null, quote: entry.anchor?.quote, text: entry.body.trim() });
     }
     if (foldGlass) marks.push(...glassList);
+    marks.push(...boardList);
     const canUndo = history?.direction === "undo";
     const signature = JSON.stringify([marks, doubts, canUndo, uncarded]);
     if (signature === published.current) return;
@@ -689,6 +716,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
           start: start ?? Math.max(0, target.block.indexOf(quote)) },
       });
       if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
+      setSent({ message: "Pulled out as an excerpt", undo: async () => {
+        const undone = await api({ note, action: "delete", magnet });
+        if (!undone?.ok) throw new Error(undone?.error ?? "Could not keep the line.");
+      } });
       dismiss();
       if (open) setExploded(target.line);
     } catch (failure) {
@@ -1319,6 +1350,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       <div className="study-actions"><button type="button" onClick={() => setRemote(undefined)}>{t("取消")}</button>
         <button type="button" disabled={busy} onClick={fetchImage}>{t("Download image")}</button></div>
     </Dialog>}
+    {sent && <div className="board-cards-moved layers-sent" role="status" data-selection-sent>
+      <span>{t(sent.message)}</span>
+      <button type="button" data-selection-sent-undo title={t("Undo the send")} onClick={() => { const { undo } = sent; setSent(undefined); void undo().catch((failure: Error) => setError(t(failure.message))); }}><Undo2 size={14} aria-hidden="true" />{t("撤销")}</button>
+    </div>}
     {!peek && selection && createPortal(<section aria-label={t("选区操作")}><div className="layers-selection" role="group" aria-label={t("选区操作")} ref={popup}
       style={{ left: Math.max(4, Math.min(selection.x, window.innerWidth - 284)) }}
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); dismiss(true); } }}>
@@ -1331,6 +1366,23 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         </div>}
         {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><Highlighter size={15} aria-hidden="true" />{t("Capture")}</button>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}><SquareStack size={15} aria-hidden="true" />{t("制作卡片")}<kbd className="layers-key" aria-hidden="true">C</kbd></button>
+        {note && (host.canvas || openBoard || (saved && window.desktop?.glass)) && <div className="layers-send">
+          <button type="button" data-send-to-menu aria-haspopup="menu" aria-expanded={sendMenu} title={t("Send the selected words to a board or out as an excerpt")}
+            onClick={() => setSendMenu(open => !open)}><Send size={15} aria-hidden="true" />{t("Send to")}<ChevronDown size={13} aria-hidden="true" /></button>
+          {sendMenu && <div ref={sendMenuRef} role="menu" aria-label={t("Send to")} className="layers-send-menu" onKeyDown={event => {
+            const items = [...sendMenuRef.current!.querySelectorAll<HTMLElement>('[role="menuitem"]')], at = items.indexOf(document.activeElement as HTMLElement);
+            if (event.key === "ArrowDown") items[(at + 1) % items.length]?.focus();
+            else if (event.key === "ArrowUp") items[(at - 1 + items.length) % items.length]?.focus();
+            else if (event.key === "Escape") { setSendMenu(false); popup.current?.querySelector<HTMLElement>("[data-send-to-menu]")?.focus(); }
+            else return;
+            event.preventDefault(); event.stopPropagation();
+          }}>
+            {host.canvas && <button type="button" role="menuitem" data-send-to="board" autoFocus title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={14} aria-hidden="true" />{t("Note board")}</button>}
+            {openBoard && <button type="button" role="menuitem" data-send-to="canvas" autoFocus={!host.canvas} title={t("Copy the selected words to the board as a snapshot")} onClick={() => clipToBoard(false)}><Scissors size={14} aria-hidden="true" />{t("A board you pick")}</button>}
+            {openBoard && selection.target.headings.length > 0 && <button type="button" role="menuitem" data-send-to="heading" title={t("Add this section to the board as a live card")} onClick={() => clipToBoard(true)}><Heading size={14} aria-hidden="true" />{t("Heading")}</button>}
+            {saved && window.desktop?.glass && <button type="button" role="menuitem" data-send-to="excerpt" title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={14} aria-hidden="true" />{t("Excerpt")}</button>}
+          </div>}
+        </div>}
         {saved && note && window.desktop?.glass && <button type="button" data-pull-excerpt title={t("Keep these words as an excerpt pinned on the page")} onClick={() => void pullExcerpt(selection.target, false, "excerpt", selection.range?.start)}><Expand size={15} aria-hidden="true" />{t("Pull excerpt")}</button>}
         {saved && note && window.desktop?.glass && <button type="button" data-send-sticker title={t("Lift these words into a sticker over themselves; drag it off, it stays tethered")} onClick={() => void pullExcerpt(selection.target, false, "sticker", selection.range?.start)}><StickyNote size={15} aria-hidden="true" />{t("Send to sticker")}</button>}
         {host.canvas && note && <button type="button" data-send-to-board title={t("Put the selected words on this note's board as a card that links back here")} onClick={() => sendSelection(false)}><LayoutDashboard size={15} aria-hidden="true" />{t("Send to board")}</button>}

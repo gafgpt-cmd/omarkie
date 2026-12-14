@@ -105,6 +105,7 @@ Every row:
 - While Fold is on: **Marks** and **Hits** sit in the Fold row.
   - **Marks** (`M`): keep only marked passages.
   - **Hits** (`/`): keep only search hits.
+- Lines with a card on the note board stay through **Takeaway** (strip **Adjust** → **N board cards** box, on by default). A collapsed range shows **▦ N** on its seam: board cards folded in.
 - Editing and the Glass toolbar work on the full page. **Show full page** gets back to it.
 
 ### Live Preview
@@ -147,9 +148,10 @@ Select any text in Learning mode (press `Alt+Enter` if the popup is not open):
 - **Highlight 1–4**: amber, blue, rose, green study highlights.
 - **Capture**: **one-capture** — creates a highlight that is immediately a flashcard in your FSRS review queue (no duplicate copy).
 - **Make it a card** (`C`): open Study cards with a pre-filled cloze draft.
+- **Send to** ▾: one menu for the selection: **Note board**, **A board you pick**, **Heading**, **Excerpt**. `Enter` opens, `↑`/`↓` walk, `Esc` closes. Note board and Excerpt leave an **Undo** pill for 8 s. The entries below stay too.
 - **Pull excerpt**: pull the selected quote into Explode view with a live tether.
 - **Clip to board / Heading to board**: send the quote or section to a Canvas board you pick.
-- **Send to board**: put the quote on this note's own board (Board layer). See [canvas](canvas.md).
+- **Send to board**: put the quote on this note's own board (Board layer). Ink, comments, voice memos, Timeline pins and tiles send too, each with **Undo**. On the board, **Fold board** shows it as a read-only outline. See [canvas](canvas.md).
 - **Comment**: open a Glass comment bubble on this block.
 - **Ask Tutor** (`A`): open Tutor with this paragraph as context (`A` answer, `E` explain, `Q` quiz, `P` propose rewrite).
 
@@ -198,6 +200,7 @@ Open from **Practice → Study cards**:
 - **Mimic exam**: paste past exam questions; matches their style and MCQ percentage using your note's content.
 - **Quick review**: shows every question + answer together (`↑`/`↓` to walk) without changing due dates.
 - **Test me**: blurs the document and runs FSRS spaced repetition (`Space` reveal; `1` Again, `2` Hard, `3` Good, `4` Easy).
+  - **Spatial recall** (on by default, switch at the bottom of Test me): a card that is also on its note board shows a small map of the board, neighbours blurred, card as **?** in the middle. Reveal flies it to its place. Grades unchanged.
 
 ### B. Glass Cards (Pinned on the Page)
 Open from **Glass toolbar → Card**:

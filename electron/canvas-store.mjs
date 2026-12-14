@@ -134,7 +134,7 @@ async function pair(root, request, store, peek = false) {
   await resolve(root, note, noteFile, false);
   const away = !!store?.away && !!store.home;
   const relative = away ? `${boardsFolder}/${note.replace(noteFile, "").replaceAll("/", " - ")}.canvas` : note.replace(noteFile, ".canvas");
-  if (peek) {
+  if (peek || request.peek === true) {
     const base = away ? await realpath(store.home).catch(() => null) : root;
     const found = base && (!away || await lstat(path.join(base, boardsFolder)).then(() => true, () => false));
     const { metadata } = found ? await resolve(base, relative, boardFile, false) : { metadata: null };

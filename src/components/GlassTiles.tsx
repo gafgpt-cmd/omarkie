@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Link2, RotateCcw, Unlink2 } from "lucide-react";
+import { LayoutDashboard, Link2, RotateCcw, Unlink2 } from "lucide-react";
+import { t } from "../i18n";
 import { tileAt, tileDefaults, tilesInBand, type TileBox } from "../glass/tile-model";
 import "./glass-tiles.css";
 
@@ -15,9 +16,10 @@ const restore = (element: HTMLElement, box: TileBox) => {
 // Pieces of ice over the page: one clear square per block. The shine is a static gradient and a thin edge;
 // only the hovered or picked tile lights up, and only through opacity and transform.
 // `band` (tileBand) is the stretch of page drawn: tiles far off screen are not in the DOM at all.
-export default memo(function GlassTiles({ boxes, band, scroller, editing, selected, onSelect, onShape, onReset }: {
+export default memo(function GlassTiles({ boxes, band, scroller, editing, selected, onSelect, onShape, onReset, onSend }: {
   boxes: readonly TileBox[]; band: string; scroller: HTMLElement; editing: boolean; selected?: string;
   onSelect(key: string | undefined): void; onShape(box: TileBox, shape: TileShape): void; onReset(box: TileBox): void;
+  onSend?(box: TileBox): void;
 }) {
   const host = useRef<HTMLDivElement>(null), latest = useRef(boxes);
   latest.current = boxes;
@@ -125,6 +127,7 @@ export default memo(function GlassTiles({ boxes, band, scroller, editing, select
             <button type="button" data-tile-action="fuse" aria-pressed={box.fuse} title={box.fuse ? "Split from the next tile (F)" : "Fuse with the next tile (F)"}
               onClick={() => onShape(box, { fuse: !box.fuse })}>{box.fuse ? <Unlink2 size={13} /> : <Link2 size={13} />}<span>{box.fuse ? "Split" : "Fuse"}</span></button>
             <button type="button" data-tile-action="reset" disabled={!box.id} title="Reset the tile (Delete)" onClick={() => onReset(box)}><RotateCcw size={13} /><span>Reset</span></button>
+            {onSend && <button type="button" data-tile-action="board" title={t("Put this block on this note's board as a card that links back here")} onClick={() => onSend(box)}><LayoutDashboard size={13} /><span>{t("Board")}</span></button>}
           </span>
         </>}
       </div>;

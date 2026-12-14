@@ -64,6 +64,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
   const query = useDeferredValue(squeeze.query), hitsMode = squeeze.mode === "hits";
   const texts = useMemo(() => hitsMode ? ladder.byUnit.map(entry => speechText(entry.stops.full ?? "")) : null, [ladder, hitsMode]);
   const marked = useMemo(() => new Set(marks.flatMap(mark => mark.line === null ? [] : [unitAtLine(ladder.units, mark.line)]).filter(at => at >= 0)), [marks, ladder]);
+  const boardUnits = useMemo(() => marks.flatMap(mark => mark.type === "board" && mark.line !== null ? [unitAtLine(ladder.units, mark.line)] : []).filter(at => at >= 0), [marks, ladder]);
   const keep = useMemo(() => {
     const found = squeeze.mode === "marks" ? marked : squeeze.mode === "hits" && texts ? hitUnits(texts, query) : null;
     return found?.size ? found : null;
@@ -102,7 +103,7 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
   };
   const onPaintHits = useEffectEvent(() => paintHits());
   const runsKey = hiddenRuns(hidden, ladder.byUnit.length).map(run => run.join("-")).join();
-  const applyKey = `${runsKey}|${[...reveal].sort((a, b) => a - b).join(",")}`;
+  const applyKey = `${runsKey}|${[...reveal].sort((a, b) => a - b).join(",")}|${boardUnits.join(",")}`;
   useLayoutEffect(() => {
     const view = engine.current;
     if (!view) return;
@@ -121,6 +122,13 @@ export function useFoldSqueeze({ engine, scroller, article, ladder, id, marks, o
       const head = document.createElement("span");
       head.className = "fold-seam-count"; head.textContent = t("~{{n}} ¶ folded", { n: count });
       button.append(head);
+      const cards = boardUnits.filter(at => at >= run[0] && at <= run[1]).length;
+      if (cards) {
+        const chip = document.createElement("span");
+        chip.className = "fold-seam-board"; chip.dataset.foldSeamBoard = String(cards);
+        chip.textContent = `▦ ${cards}`; chip.title = t("{{count}} board cards folded in here", { count: cards });
+        button.append(chip);
+      }
       if (text) {
         const lead = document.createElement("span"), body = document.createElement("span");
         lead.className = "fold-seam-level"; lead.textContent = stopLabel(level);

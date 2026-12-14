@@ -19,7 +19,17 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | **Display → Note board** | the note's board |
 | Explode **Open free board** | lays the pages out on the same board |
 | Selection popup **Send to board** | quote card, linked back |
-| Glass: select a sticky, sticker, AI card or image → **Send to board** | element card, linked back |
+| Selection popup **Send to** ▾ → **Note board** / **A board you pick** / **Heading** / **Excerpt** | same actions as the single entries, one menu; Undo pill |
+| Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
+| Glass tray **Send ink**, then click a stroke | ink card, linked back |
+| Comment bubble **Board** | comment + thread card |
+| Tiles: selected tile **Board** | block card, Note text layer |
+| Timeline **Send pin to board** | timestamp card; its **Play** chip plays the note from that second |
+| Board toolbar **Fold board** | read-only outline: group = heading, card = bullet (reading order), connection = `A → B` line; rebuilt on every change; Esc or **Close** folds back |
+| Board: text card from the note **Pin to note** | Glass sticky on the card's line; sticky **▦** opens the card on the board; Glass **Undo** takes it off |
+| Board eye on: drag a margin card onto another passage, or focus it + `Alt+↑/↓` | re-anchor: the card now links to that line; pill **Undo** puts it back |
+
+- Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
 - Made on first send or first open (Spread, Open board, Explode). Showing the layer or counting never writes a file.
@@ -138,6 +148,7 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 - In **Estudio**, choose **Add to memory palace**, then pick a board or create one.
 - Each note gets one study sheet snapshot per board. Re-adding centers the card without changing its text or position.
 - Move and connect the cards like any others. The `.canvas` has the sheet, AI attribution and source quotes, so it opens in Obsidian without Omarkie.
+- **Spatial recall**: in **Test me**, a due card that sits on its note board asks where it was; the answer flies it there among its blurred neighbours. Switch in Test me, on by default.
 
 ## Offline
 
