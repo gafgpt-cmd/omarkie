@@ -1,0 +1,17 @@
+{
+  "Keyboard & modifiers": "Tastatură și modificatori",
+  "Hold a key while you draw, drag or resize on Glass.": "Ține apăsată o tastă în timp ce desenezi, tragi sau redimensionezi pe Glass.",
+  "{{keys}}: straight line": "{{keys}}: linie dreaptă",
+  "While drawing or resizing": "În timp ce desenezi sau redimensionezi",
+  "Straight line in 45° steps; keep the aspect ratio": "Linie dreaptă în pași de 45°; păstrează proporțiile",
+  "While dragging": "În timp ce tragi",
+  "Drag a copy, leave the original": "Trage o copie, lasă originalul",
+  "While drawing or moving": "În timp ce desenezi sau muți",
+  "No snapping; boxes draw from the center": "Fără aliniere; casetele se desenează din centru",
+  "While a drawing tool is on": "Cu un instrument de desen activ",
+  "Select and move while held": "Selectează și mută cât timp e ținută",
+  "With a mark selected": "Cu un semn selectat",
+  "Fine nudge, one pixel": "Deplasare fină, un pixel",
+  "Hold and drag": "Ține apăsat și trage",
+  "Pan the page": "Deplasează pagina"
+}

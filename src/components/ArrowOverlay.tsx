@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { arrowColors, arrowHeads, arrowStyles, type ArrowColor, type ArrowEnd, type ArrowStyle } from "../../shared/glass-marks.mjs";
-import { arrowDistanceOpacity, arrowPath, edgePoint, headPath, type ArrowMark, type ArrowRoute, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
+import { arrowColors, arrowEndKey, arrowHeads, arrowStyles, type ArrowBend, type ArrowColor, type ArrowEnd, type ArrowStyle } from "../../shared/glass-marks.mjs";
+import { arrowDistanceOpacity, arrowPath, bendOf, depthAt, edgePoint, headPath, type ArrowMark, type ArrowRoute, type ArrowSnap, type Box, type EndMark, type Jump, type Point, jumpFor } from "../glass/arrow-model";
 import { t } from "../i18n";
 import "./arrows.css";
 
-export interface Hit { end: ArrowEnd; box: EndMark; name: string }
+export interface Hit { end: ArrowEnd; box: EndMark; name: string; point?: Point; word?: Box; snap?: ArrowSnap }
 
 interface Props {
   routes: readonly ArrowRoute[];
@@ -22,6 +22,14 @@ interface Props {
   onDelete(id: string): void;
   onUpdate(id: string, patch: Partial<ArrowMark>): void;
   onMissing(): void;
+}
+
+// One place names each style, so the palette and the selected-arrow tools say the same thing.
+export function arrowStyleInfo(style: ArrowStyle): { glyph: string; label: string; title: string } {
+  if (style === "curved") return { glyph: "⌒", label: t("Curved arrow"), title: t("Curved arrow: bends between its two ends; drag its middle handle to reshape the curve") };
+  if (style === "u") return { glyph: "◡", label: t("U arrow"), title: t("U arrow: dips under the words like a slur; drag its handle up or down to set the depth") };
+  if (style === "c") return { glyph: "⊏", label: t("C arrow"), title: t("C arrow: runs down the margin beside rows or paragraphs; drag its handle to pick the side") };
+  return { glyph: "╱", label: t("Straight arrow"), title: t("Straight arrow: a direct line between its two ends; drag its middle handle to add a corner") };
 }
 
 const colorOf = (color: ArrowColor) => color === "red" ? "#cf3b32" : color === "blue" ? "#2f6fb5" : color === "green" ? "#2f9e5f" : "var(--ink, #333)";
@@ -94,16 +102,16 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
   const settled = useRef(false);
   const commit = () => { if (!settled.current && label !== arrow.label) onUpdate(arrow.id, { label }); };
   return <div className="glass-arrow-tools" role="group" aria-label={t("Arrow")} data-arrow-tools={arrow.id} data-glass-layer="notes"
-    style={{ left: `${clamp(route.label.x, 132, Math.max(132, view.width - 132))}px`, top: `${clamp(route.label.y, view.top + 10, view.top + view.height - 96)}px` }}>
+    style={{ left: `${clamp(route.label.x, 132, Math.max(132, view.width - 132))}px`, top: `${clamp(Math.min(route.label.y, route.from.y, route.to.y, ...route.bends.map(point => point.y)) - 16, view.top + 96, view.top + view.height - 10)}px` }}>
     <div className="glass-arrow-row">
       {arrowStyles.map(style => <button type="button" key={style} data-arrow-style={style} aria-pressed={arrow.style === style}
-        aria-label={t(style === "curved" ? "Curved arrow" : "Straight arrow")} title={t(style === "curved" ? "Curved" : "Straight")}
-        onClick={() => onUpdate(arrow.id, { style })}>{style === "curved" ? "⌒" : "╱"}</button>)}
+        aria-label={arrowStyleInfo(style).label} title={arrowStyleInfo(style).title}
+        onClick={() => onUpdate(arrow.id, { style })}>{arrowStyleInfo(style).glyph}</button>)}
       {arrowColors.map(color => <button type="button" key={color} data-arrow-colour={color} aria-pressed={arrow.color === color}
-        aria-label={t("{{color}} arrow", { color: t(color) })} title={t(color)} className="glass-arrow-swatch" style={{ color: colorOf(color) }}
+        aria-label={t("{{color}} arrow", { color: t(color) })} title={t("{{color}} arrow", { color: t(color) })} className="glass-arrow-swatch" style={{ color: colorOf(color) }}
         onClick={() => onUpdate(arrow.id, { color })}>●</button>)}
       {arrowHeads.map(head => <button type="button" key={head} data-arrow-head-shape={head} aria-pressed={arrow.head === head}
-        aria-label={t("{{shape}} head", { shape: t(head) })} title={t(head)} onClick={() => onUpdate(arrow.id, { head })}>{head === "solid" ? "▸" : head === "open" ? "›" : "—"}</button>)}
+        aria-label={t("{{shape}} head", { shape: t(head) })} title={t("{{shape}} head", { shape: t(head) })} onClick={() => onUpdate(arrow.id, { head })}>{head === "solid" ? "▸" : head === "open" ? "›" : "—"}</button>)}
     </div>
     <div className="glass-arrow-row">
       <input className="glass-arrow-label-input" aria-label={t("Arrow label")} placeholder={t("Label")} value={label} maxLength={240} data-arrow-label
@@ -123,37 +131,74 @@ function ArrowTools({ arrow, route, view, onUpdate, onDelete, onSelect }: {
 }
 
 type Drag =
-  | { from: ArrowEnd; box: EndMark; origin: Point }
-  | { end: "from" | "to"; route: ArrowRoute; arrow: ArrowMark; line: SVGPathElement | null; head: SVGPathElement | null };
+  | { from: ArrowEnd; box: EndMark; origin: Point; point?: Point }
+  | { end: "from" | "to"; route: ArrowRoute; arrow: ArrowMark; line: SVGPathElement | null; head: SVGPathElement | null }
+  | { shape: "bend" | "insert" | "depth"; index: number; route: ArrowRoute; arrow: ArrowMark; line: SVGPathElement | null; head: SVGPathElement | null;
+      origin: Point; patch?: Pick<ArrowMark, "bends" | "depth"> };
+
+// Excalidraw-style handles: each bend point, a midpoint on every segment that adds a point, or the U/C depth.
+function shapeHandles(arrow: ArrowMark, route: ArrowRoute): { shape: "bend" | "insert" | "depth"; index: number; point: Point }[] {
+  if (arrow.style === "u" || arrow.style === "c") return [{ shape: "depth", index: 0, point: route.label }];
+  const points = [route.from, ...route.bends, route.to];
+  const inserts = route.bends.length >= 8 ? [] : route.bends.length
+    ? points.slice(1).map((point, index) => ({ shape: "insert" as const, index, point: { x: (points[index].x + point.x) / 2, y: (points[index].y + point.y) / 2 } }))
+    : [{ shape: "insert" as const, index: 0, point: arrowPath(route.from, route.to, arrow.style).mid }];
+  return [...route.bends.map((point, index) => ({ shape: "bend" as const, index, point })), ...inserts];
+}
+
+function reshape(state: Extract<Drag, { shape: string }>, at: Point): Pick<ArrowMark, "bends" | "depth"> {
+  const { arrow, route } = state;
+  if (state.shape === "depth") return { depth: depthAt(arrow.style, route.from, route.to, route.span, at) };
+  const bends: ArrowBend[] = [...(arrow.bends ?? [])], bend = bendOf(route.from, route.to, at);
+  if (state.shape === "insert") bends.splice(state.index, 0, bend);
+  else bends[state.index] = bend;
+  return { bends: bends.slice(0, 8) };
+}
 
 export default function ArrowOverlay(props: Props) {
   const { routes, arrows, selected, view, names, tool, style, color, scroller, hitTest, onCreate, onSelect, onDelete, onUpdate, onMissing } = props;
   const root = useRef<HTMLDivElement>(null);
   const preview = useRef<SVGPathElement>(null), previewHead = useRef<SVGPathElement>(null), snap = useRef<HTMLDivElement>(null);
+  const snapWord = useRef<HTMLDivElement>(null), snapPoint = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | undefined>(undefined), last = useRef<Point | undefined>(undefined), frame = useRef<number | undefined>(undefined);
-  const live = useRef({ hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color });
+  const live = useRef({ hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color, tool });
   useLayoutEffect(() => {
-    live.current = { hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color };
-  }, [hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color]);
+    live.current = { hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color, tool };
+  }, [hitTest, onCreate, onUpdate, onSelect, onDelete, onMissing, scroller, arrows, style, color, tool]);
   const arrow = arrows.find(item => item.id === selected), route = routes.find(item => item.id === selected);
 
   const showSnap = useCallback((hit: Hit | undefined) => {
-    const element = snap.current;
-    if (!element) return;
-    if (!hit) { element.hidden = true; return; }
+    const element = snap.current, word = snapWord.current, dot = snapPoint.current;
+    if (!element || !word || !dot) return;
+    if (!hit) { element.hidden = true; word.hidden = true; dot.hidden = true; return; }
     element.hidden = false;
     element.style.left = `${hit.box.x}px`;
     element.style.top = `${hit.box.y}px`;
     element.style.width = `${hit.box.width}px`;
     element.style.height = `${hit.box.height}px`;
     element.dataset.arrowSnapName = hit.name;
+    word.hidden = !hit.word;
+    if (hit.word) {
+      word.style.left = `${hit.word.x}px`;
+      word.style.top = `${hit.word.y}px`;
+      word.style.width = `${hit.word.width}px`;
+      word.style.height = `${hit.word.height}px`;
+    }
+    dot.hidden = !hit.point;
+    if (hit.point) {
+      dot.style.left = `${hit.point.x}px`;
+      dot.style.top = `${hit.point.y}px`;
+      dot.dataset.arrowSnap = hit.snap ?? "free";
+    }
   }, []);
+
+  useEffect(() => { if (!tool && !drag.current) showSnap(undefined); }, [tool, showSnap]);
 
   const drawPreview = useCallback((at: Point) => {
     const state = drag.current;
     if (!state || !("box" in state)) return;
     const start = state.box, current = live.current;
-    const path = arrowPath(edgePoint(start, at), at, current.style);
+    const path = arrowPath(state.point ?? edgePoint(start, at), at, current.style);
     preview.current?.setAttribute("d", path.d);
     previewHead.current?.setAttribute("d", headPath(path.end, path.angle, "solid"));
     preview.current?.style.setProperty("stroke", colorOf(current.color));
@@ -168,7 +213,7 @@ export default function ArrowOverlay(props: Props) {
   const redrawEnd = useCallback((state: Extract<Drag, { end: string }>, at: Point) => {
     const other = state.end === "from" ? state.route.to : state.route.from;
     const start = state.end === "from" ? at : other, finish = state.end === "from" ? other : at;
-    const path = arrowPath(start, finish, state.arrow.style);
+    const path = arrowPath(start, finish, state.arrow.style, { bends: state.arrow.bends, depth: state.arrow.depth, span: state.route.span });
     state.line?.setAttribute("d", path.d);
     state.head?.setAttribute("d", headPath(path.end, path.angle, state.arrow.head));
   }, []);
@@ -179,8 +224,10 @@ export default function ArrowOverlay(props: Props) {
       frame.current = undefined;
       const point = last.current, state = drag.current;
       last.current = undefined;
-      if (!point || !state) return;
+      if (!point) return;
       const current = live.current;
+      // Before a press the arrow tool shows where an end would land: box, corners, word, spot.
+      if (!state) { if (current.tool) showSnap(current.hitTest(point.x, point.y)); return; }
       // One layout read per frame: the zone and page rects only move when this drag scrolls.
       if (rectFor !== state) { rectFor = state; pageRect = undefined; zoneRect = undefined; }
       const rect = zoneRect ??= current.scroller.getBoundingClientRect();
@@ -198,15 +245,23 @@ export default function ArrowOverlay(props: Props) {
       // The product's own work for this frame: hit test, geometry and the two path writes.
       const own = performance.now();
       const pageBox = pageRect ??= root.current?.getBoundingClientRect();
-      const at = pageBox ? { x: point.x - pageBox.left, y: point.y - pageBox.top } : { x: point.x, y: point.y };
+      const raw = pageBox ? { x: point.x - pageBox.left, y: point.y - pageBox.top } : { x: point.x, y: point.y };
+      if ("shape" in state) {
+        state.patch = reshape(state, raw);
+        const path = arrowPath(state.route.from, state.route.to, state.arrow.style, { ...state.patch, span: state.route.span });
+        state.line?.setAttribute("d", path.d);
+        state.head?.setAttribute("d", headPath(path.end, path.angle, state.arrow.head));
+        return;
+      }
       const hit = current.hitTest(point.x, point.y, pageBox);
+      const at = hit?.point ?? raw;
       if ("end" in state) redrawEnd(state, at);
       else drawPreview(at);
       showSnap(hit);
       document.documentElement.dataset.glassArrowMs = (performance.now() - own).toFixed(2);
     };
     const move = (event: PointerEvent) => {
-      if (!drag.current) return;
+      if (!drag.current && !live.current.tool) return;
       last.current = { x: event.clientX, y: event.clientY };
       if (frame.current === undefined) frame.current = requestAnimationFrame(step);
     };
@@ -220,7 +275,7 @@ export default function ArrowOverlay(props: Props) {
       showSnap(undefined);
       preview.current?.setAttribute("d", "");
       previewHead.current?.setAttribute("d", "");
-      if (state && "end" in state) {
+      if (state && ("end" in state || "shape" in state)) {
         state.line?.setAttribute("d", state.route.d);
         state.head?.setAttribute("d", state.route.head ?? "");
       }
@@ -229,6 +284,14 @@ export default function ArrowOverlay(props: Props) {
       const state = drag.current;
       if (!state) return;
       const current = live.current;
+      if ("shape" in state) {
+        const moved = Math.hypot(event.clientX - state.origin.x, event.clientY - state.origin.y) >= 3;
+        const pageBox = root.current?.getBoundingClientRect();
+        const at = pageBox ? { x: event.clientX - pageBox.left, y: event.clientY - pageBox.top } : { x: event.clientX, y: event.clientY };
+        cancel();
+        if (moved) current.onUpdate(state.arrow.id, reshape(state, at));
+        return;
+      }
       const hit = current.hitTest(event.clientX, event.clientY);
       cancel();
       if (!hit) return;
@@ -254,7 +317,7 @@ export default function ArrowOverlay(props: Props) {
   const begin = (state: Drag) => {
     drag.current = state;
     last.current = undefined;
-    if ("box" in state) showSnap({ end: state.from, box: state.box, name: "" });
+    if ("box" in state) showSnap({ end: state.from, box: state.box, name: "", point: state.point });
   };
 
   const startCreate = (event: React.PointerEvent) => {
@@ -262,7 +325,7 @@ export default function ArrowOverlay(props: Props) {
     const hit = hitTest(event.clientX, event.clientY);
     if (!hit) { onMissing(); return; }
     event.preventDefault();
-    begin({ from: hit.end, box: hit.box, origin: { x: event.clientX, y: event.clientY } });
+    begin({ from: hit.end, box: hit.box, origin: { x: event.clientX, y: event.clientY }, ...(hit.point ? { point: hit.point } : {}) });
   };
 
   const startEnd = (end: "from" | "to") => (event: React.PointerEvent) => {
@@ -275,6 +338,21 @@ export default function ArrowOverlay(props: Props) {
       head: root.current.querySelector(`[data-arrow-head="${route.id}"]`) });
   };
 
+  const startShape = (shape: "bend" | "insert" | "depth", index: number) => (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!route || !arrow || !root.current) return;
+    begin({ route, arrow, shape, index, origin: { x: event.clientX, y: event.clientY },
+      line: root.current.querySelector(`[data-arrow-path="${route.id}"]`),
+      head: root.current.querySelector(`[data-arrow-head="${route.id}"]`) });
+  };
+
+  const dropBend = (index: number) => {
+    if (!arrow?.bends) return;
+    onUpdate(arrow.id, { bends: arrow.bends.filter((_, item) => item !== index) });
+  };
+
   const flyTo = useCallback((point: Point) => {
     scroller.scrollTo({ top: Math.max(0, point.y - 120), behavior: "smooth" });
   }, [scroller]);
@@ -282,7 +360,14 @@ export default function ArrowOverlay(props: Props) {
   return <div className="glass-arrow-overlay" ref={root} data-glass-arrows style={{ height: `${view.page}px` }}>
     <ArrowPaths routes={routes} arrows={arrows} selected={selected} onSelect={onSelect} onFly={flyTo} />
     <ArrowJumps routes={routes} view={view} names={names} scroller={scroller} />
-    <div className="glass-arrow-snap" ref={snap} hidden />
+    <div className="glass-arrow-snap" ref={snap} hidden>
+      {["0 0", "50% 0", "100% 0", "0 50%", "50% 50%", "100% 50%", "0 100%", "50% 100%", "100% 100%"].map(spot => {
+        const [left, top] = spot.split(" ");
+        return <i key={spot} className="glass-arrow-snap-spot" style={{ left, top }} />;
+      })}
+    </div>
+    <div className="glass-arrow-snap-word" ref={snapWord} hidden />
+    <div className="glass-arrow-snap-point" ref={snapPoint} hidden />
     {arrow && route && <ArrowTools arrow={arrow} route={route} view={view} onUpdate={onUpdate} onDelete={onDelete} onSelect={onSelect} />}
     {selected && route && ["from", "to"].map(end => {
       const point = end === "from" ? route.from : route.to;
@@ -290,9 +375,17 @@ export default function ArrowOverlay(props: Props) {
         aria-label={t(end === "from" ? "Move the start of the arrow" : "Move the end of the arrow")} title={t("Drag to re-attach")}
         style={{ left: `${point.x}px`, top: `${point.y}px` }} onPointerDown={startEnd(end as "from" | "to")} />;
     })}
+    {arrow && route && shapeHandles(arrow, route).map(({ shape, index, point }) =>
+      <button type="button" key={`${shape}-${index}`} className="glass-arrow-handle glass-arrow-bend" data-arrow-shape-handle={shape} data-arrow-shape-index={index}
+        aria-label={shape === "depth" ? t("Move the arrow's dip") : shape === "bend" ? t("Move this bend") : t("Drag to bend the arrow here")}
+        title={shape === "depth" ? t("Drag to set how far the arrow dips and on which side") : shape === "bend" ? t("Drag to move this bend; double-click or Delete removes it") : t("Drag to bend the arrow here")}
+        style={{ left: `${point.x}px`, top: `${point.y}px` }} onPointerDown={startShape(shape, index)}
+        onDoubleClick={shape === "bend" ? () => dropBend(index) : undefined}
+        onKeyDown={shape === "bend" ? event => { if (event.key === "Delete" || event.key === "Backspace") { event.preventDefault(); dropBend(index); } } : undefined} />)}
     <svg className="glass-arrow-preview" aria-hidden="true" style={{ height: `${view.page}px` }}><path ref={preview} /><path ref={previewHead} fill="currentColor" stroke="none" /></svg>
     {tool && <div className="glass-arrow-surface" data-glass-arrow-surface role="region" aria-label={t("Drag from one paragraph or sticker to another")}
-      style={{ top: `${view.top}px`, height: `${view.height}px` }} onPointerDown={startCreate} />}
+      style={{ top: `${view.top}px`, height: `${view.height}px` }} onPointerDown={startCreate}
+      onPointerLeave={() => { if (!drag.current) showSnap(undefined); }} />}
   </div>;
 }
 
@@ -305,8 +398,5 @@ function glyph(direction: "up" | "down") {
 }
 
 function sameEnd(left: ArrowEnd, right: ArrowEnd | undefined) {
-  if (!right) return false;
-  return "element" in left
-    ? "element" in right && left.element === right.element
-    : "magnet" in right && left.magnet === right.magnet;
+  return !!right && arrowEndKey(left) === arrowEndKey(right);
 }
