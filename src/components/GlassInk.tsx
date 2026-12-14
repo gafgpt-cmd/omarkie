@@ -193,10 +193,16 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
   // A field edit is on screen before the journal echoes it; the echo must not undo it.
   const pendingFields = useRef(new Map<string, { fields: Record<string, unknown>; at: number }>());
+  // A fresh stroke is on screen before its add reaches the journal; an older snapshot must not drop it.
+  const pendingAdds = useRef(new Map<string, { stroke: InkStroke; at: number }>());
+  useEffect(() => { pendingAdds.current.clear(); }, [note]);
   useEffect(() => {
     if (drawing.current) { reload.current = true; return; }
     const now = performance.now();
-    setStrokes((previous) => !previous.length && !magnets.length ? previous : magnets.flatMap(magnet => {
+    const echoed = new Set(magnets.map(magnet => magnet.id));
+    for (const [id, add] of pendingAdds.current) if (echoed.has(id) || now - add.at > 4_000) pendingAdds.current.delete(id);
+    const unsaved = [...pendingAdds.current.values()].map(add => add.stroke);
+    setStrokes((previous) => !previous.length && !magnets.length ? previous : [...magnets.flatMap(magnet => {
       const stroke = inkStrokeFromMagnet(magnet);
       if (!stroke) return [];
       const pending = pendingFields.current.get(stroke.id);
@@ -204,7 +210,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
       const settled = Object.entries(pending.fields).every(([field, value]) => stroke[field as "tool" | "color" | "size"] === value);
       if (settled || now - pending.at > 4_000) { pendingFields.current.delete(stroke.id); return [stroke]; }
       return [{ ...stroke, ...(pending.fields as Partial<Pick<InkStroke, "tool" | "color" | "size">>) }];
-    }));
+    }), ...unsaved.map(stroke => previous.find(item => item.id === stroke.id) ?? stroke)]);
   }, [magnets]);
 
   useEffect(() => {
@@ -306,6 +312,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
 
 
   const addStroke = useCallback((stroke: InkStroke, historyGroup: string) => {
+    pendingAdds.current.set(stroke.id, { stroke, at: performance.now() });
     setStrokes(current => [...current, stroke]);
     void send({ action: "add", magnet: stroke.id, fields: inkFields(stroke), historyGroup });
   }, [send]);
@@ -313,6 +320,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   // A magic gesture may transform or replace its raw stroke; every change keeps the same
   // magnet id so the chip can restore exactly what the hand drew.
   const removeStroke = useCallback((id: string) => {
+    pendingAdds.current.delete(id);
     setStrokes(current => current.filter(stroke => stroke.id !== id));
     void send({ action: "delete", magnet: id });
   }, [send]);
