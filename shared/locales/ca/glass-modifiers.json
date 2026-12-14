@@ -1,0 +1,17 @@
+{
+  "Keyboard & modifiers": "Teclat i modificadors",
+  "Hold a key while you draw, drag or resize on Glass.": "Mantén una tecla mentre dibuixes, arrossegues o redimensiones a Glass.",
+  "{{keys}}: straight line": "{{keys}}: línia recta",
+  "While drawing or resizing": "En dibuixar o redimensionar",
+  "Straight line in 45° steps; keep the aspect ratio": "Línia recta en passos de 45°; mantenir la proporció",
+  "While dragging": "En arrossegar",
+  "Drag a copy, leave the original": "Arrossegar una còpia, deixar l'original",
+  "While drawing or moving": "En dibuixar o moure",
+  "No snapping; boxes draw from the center": "Sense ajust; les caixes es dibuixen des del centre",
+  "While a drawing tool is on": "Amb una eina de dibuix activa",
+  "Select and move while held": "Seleccionar i moure mentre es manté",
+  "With a mark selected": "Amb una marca seleccionada",
+  "Fine nudge, one pixel": "Desplaçament fi, un píxel",
+  "Hold and drag": "Mantenir i arrossegar",
+  "Pan the page": "Desplaçar la pàgina"
+}
