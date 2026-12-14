@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { BookOpen, ChevronDown, ChevronRight, Expand, Eye, EyeOff, FolderOpen, Heading, HelpCircle, Highlighter, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, Expand, Eye, EyeOff, FolderOpen, Heading, HelpCircle, Highlighter, Layers2, LayoutDashboard, LockKeyhole, MessageSquare, PencilLine, PenTool, Scissors, Sparkles, SquareStack, StickyNote, X } from "lucide-react";
 import { sourceLines } from "../../shared/source-lines.mjs";
 import { studySheetLayer, type GlassLayerId } from "../../shared/glass-layers.mjs";
 import type { ConfidenceLevel, ReadingAnchor, ReadingBlock, ReadingResults, ReadingTarget, SheetColour, StudyItem } from "../../shared/reading-store.ts";
@@ -57,6 +57,7 @@ import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
 const ExplodeView = lazy(() => import("./explode/ExplodeView"));
+const GlassFlatten = lazy(() => import("./GlassFlatten"));
 
 type Sheet = Extract<StudyItem, { type: "sheet" }>;
 type Scrap = Extract<StudyItem<ReadingAnchor>, { type: "scrap" }>;
@@ -512,6 +513,32 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     const line = locations.get(entry.id);
     if (line != null) atLine(line).marks.push(entry);
   }
+  // Flatten writes visible highlights as ==text==; the study marks it wrote are kept here so its Undo brings them back.
+  const [flattenOpen, setFlattenOpen] = useState(false);
+  type MarkEntry = Extract<typeof study.entries[number], { type: "mark" }>;
+  const flattenMarks = study.entries.filter((entry): entry is MarkEntry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry));
+  const flattenHighlights = flattenMarks.map(entry => ({ id: entry.id, quote: entry.anchor.quote, line: entry.anchor.line }));
+  const flattened = useRef(new Map<string, MarkEntry>());
+  async function dropHighlights(ids: string[]) {
+    for (const entry of flattenMarks.filter(item => ids.includes(item.id))) {
+      flattened.current.set(entry.id, entry);
+      await write({ ...entry, deleted: true }, entry);
+    }
+  }
+  async function restoreHighlights(ids: string[]) {
+    for (const id of ids) {
+      const entry = flattened.current.get(id);
+      if (!entry) continue;
+      flattened.current.delete(id);
+      await write(entry, { ...entry, deleted: true });
+    }
+  }
+  function paragraphTarget(line: number): ReadingTarget | undefined {
+    const current = editor()?.readingContext();
+    const block = current && current.nodes.some(node => node.line === line && node.kind === "paragraph_open")
+      ? readingBlocks(current).find(candidate => candidate.line === line) : undefined;
+    return block && { ...block, quote: block.block.trim().slice(0, 240) };
+  }
   // Exploded note: undefined closed, else the source line the reader was at when it opened.
   const [exploded, setExploded] = useState<number | null>();
   const foldOpen = fold.open, foldGlass = foldOpen && glass && !!note, glassWanted = ((foldOpen && glass) || exploded !== undefined) && !!note;
@@ -933,6 +960,22 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     makeCard={reply => openCard(reply?.anchor ?? tutorTarget, reply ? { front: reply.text || reply.anchor.quote, back: reply.body } : undefined)}
     openSource={openCitation}
     proposals={scraps.filter(scrap => scrap.kind === "proposal").map(proposalCard)} />, tutor.root);
+  // Edits row: every proposed rewrite (Tutor or Flatten's AI step) as a tracked change with Accept / Reject.
+  const proposals = scraps.filter(scrap => scrap.kind === "proposal");
+  const editsKey = proposals.map(scrap => scrap.id).join(" ");
+  const edits = useRef({ card: proposalCard, proposals });
+  useLayoutEffect(() => { edits.current = { card: proposalCard, proposals }; });
+  useEffect(() => {
+    if (!saved) return;
+    const count = editsKey ? editsKey.split(" ").length : 0;
+    return registerLayerRow("edits", () => <section className="glass-layer-row glass-layer-edits" data-layer-row="edits" data-empty={!count || undefined}
+      aria-label={t("Edits layer, {{count}} tracked changes", { count })}>
+      <header title={t("Edits: rewrites waiting for you. Accept writes one into the Markdown; Reject drops it.")}>
+        <PencilLine size={14} aria-hidden="true" /><span className="glass-layer-name">{t("Edits")}</span><small>{count || ""}</small>
+      </header>
+      {edits.current.proposals.map(scrap => edits.current.card(scrap))}
+    </section>);
+  }, [saved, editsKey, busy, canWrite]);
   const counts = new Map<string, number>();
   for (const item of study.entries) if ("sheet" in item) counts.set(item.sheet, (counts.get(item.sheet) ?? 0) + 1);
   const studyCounts: Partial<Record<GlassLayerId, number>> = {};
@@ -998,6 +1041,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       } catch { /* not a fold payload */ }
     }}
     title={`${t("Explode the note: spread every part into cards you can move.")} (X)`}><Expand size={14} />{t("Explode the note")}</button>;
+  const flattenButton = glass && saved && note && window.desktop?.glass && <button type="button" className="explode-toggle" aria-pressed={flattenOpen} data-glass-flatten-open
+    disabled={!glassSaved} onClick={() => setFlattenOpen(value => !value)}
+    title={t(glassSaved ? "Flatten: write the Glass marks into the Markdown as one reviewed diff." : "Save the note before flattening.")}><Layers2 size={14} aria-hidden="true" />{t("Flatten")}</button>;
   const writingArea = exploded !== undefined ? document.querySelector<HTMLElement>(".writing-area") : null;
   async function activateSheet(sheet: Sheet) {
     if (!sheet.visible && !await write({ ...sheet, visible: true }, sheet)) return;
@@ -1074,7 +1120,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       {presetBar}
       <section className="rail-group" data-rail-group="read" aria-label={t("Read")}>
         <h3 className="rail-word" data-rail-word="read">{t("Read")}</h3>
-        <div className="rail-read-controls">{glassButton}{explodeButton}{saved && peekButton}</div>
+        <div className="rail-read-controls">{glassButton}{explodeButton}{flattenButton}{saved && peekButton}</div>
         <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} openBoard={note && saved ? openBoard : undefined} saved={saved} compact={false} studyCounts={studyCounts} onNotice={setError} />
         {saved ? <div className="rail-learning-group" data-layer-row="learning">
           <div className="rail-layer-row rail-learning-row">
@@ -1112,7 +1158,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     <div className="study-chips" role="group" aria-label={t("Layers")} data-expanded={chipsExpanded || undefined} data-fold={fold.open || undefined}>
       <button type="button" className="study-chips-toggle" aria-expanded={chipsExpanded} onClick={() => setChipsExpanded(value => !value)}>{t("Layers")}</button>
       {presetBar}
-      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{saved && <ul>{sheetButtons}</ul>}</div>
+      <div className="study-chip-row">{baseLayer}{previewButton}{cleanButton}{foldButton}{glassButton}{explodeButton}{flattenButton}{saved && <ul>{sheetButtons}</ul>}</div>
       {foldNote}
       <GlassLayers note={note} vault={vault} glassOn={glass} onToggleGlass={toggleGlass} saved={saved} compact studyCounts={studyCounts} onNotice={setError} />
       {saved && <>{tools}{!!paragraphs.length && <Understanding paragraphs={paragraphs} confidence={confidence} busy={busy} rate={rate} hidden={peek} compact />}</>}
@@ -1142,6 +1188,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}
     {tutorView}
+    {flattenOpen && note && glass && <Suspense fallback={null}><GlassFlatten note={note} vault={vault} live={live} highlights={flattenHighlights}
+      targetAt={paragraphTarget} reloadNote={reloadNote} onFlattened={dropHighlights} onUndone={restoreHighlights} close={() => setFlattenOpen(false)} /></Suspense>}
     {saved && !peek && !tutor?.open && (loose.length > 0 || looseInk.length > 0 || picking || dragging || cards) && (cards || sideClosedAt !== sideState) && <div className="layers-right study-right" data-drop-only={!!dragging && !loose.length && !looseInk.length && !cards || undefined} {...side.attributes}>
       {side.edge}
       <header className="right-panel-head"><div className="right-panel-actions">{side.toggle}

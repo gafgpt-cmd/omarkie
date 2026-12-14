@@ -285,7 +285,7 @@ function announceGlass(request, result, folder) {
   if (folder !== store?.folder) return;
   const action = request?.action;
   if (!(action === "card" && request.mode === "review") &&
-    !["add", "set", "delete", "restore", "undo", "redo", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "lift-up",
+    !["add", "set", "delete", "restore", "undo", "redo", "bring", "clip-save", "layer", "board", "merge-accept", "merge-undo", "flatten-accept", "lift-up",
       "swap-apply", "swap-restore", "swap-propose", "swap-dismiss",
       "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-set"].includes(action)) return;
   const markdownChanged = action === "swap-apply" && result?.applied === true && result.swap?.mode === "replace" ||
