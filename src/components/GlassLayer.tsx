@@ -13,6 +13,8 @@ import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type 
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
+import { draftRows, type DraftRow } from "../../shared/glass-draft.mjs";
+import { DraftMarks, DraftTray } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -437,6 +439,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [stickers, setStickers] = useState<StickerMark[]>([]);
   const [arrows, setArrows] = useState<ArrowMark[]>([]);
   const [cards, setCards] = useState<GlassCard[]>([]);
+  const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [promptDue, setPromptDue] = useState<Record<string, number>>();
   const [clips, setClips] = useState<ClipPage[]>([]);
   const [extraPages, setExtraPages] = useState<ExtraPage[]>([]);
@@ -1016,6 +1019,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setTimelines(previous => JSON.stringify(previous) === JSON.stringify(nextTimelines) ? previous : nextTimelines);
     setTimestamps(previous => JSON.stringify(previous) === JSON.stringify(nextTimestamps) ? previous : nextTimestamps);
     setTiles(previous => JSON.stringify(previous) === JSON.stringify(nextTiles) ? previous : nextTiles);
+    const nextDrafts = draftRows(incoming);
+    setDrafts(previous => JSON.stringify(previous) === JSON.stringify(nextDrafts) ? previous : nextDrafts);
     return { marks: stickies.length + nextImages.length + nextStickers.length + nextArrows.length + nextCards.length + nextInk.length,
       bubbles: nextComments.length };
   }, []);
@@ -2353,6 +2358,23 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     void send({ action: "delete", magnet: id });
   }, [arrows, cards, clips, comments, cutouts, extraPages, forget, images, magnets, send, stickers, voices]);
 
+  // Draft review: a batch is one undo step, whether it is one mark, a layer or a whole run.
+  const acceptDrafts = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const chosen = new Set(ids), historyGroup = crypto.randomUUID();
+    setDrafts(current => current.filter(row => !chosen.has(row.id)));
+    setCards(current => current.map(card => chosen.has(card.id) ? { ...card, proposed: false } : card));
+    for (const id of ids) void send({ action: "set", magnet: id, fields: { proposed: false }, historyGroup });
+  }, [send]);
+  const rejectDrafts = useCallback((ids: string[]) => {
+    if (!ids.length) return;
+    const chosen = new Set(ids), historyGroup = crypto.randomUUID();
+    setDrafts(current => current.filter(row => !chosen.has(row.id)));
+    for (const id of ids) { forget(id); void send({ action: "delete", magnet: id, historyGroup }); }
+  }, [forget, send]);
+  useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} />),
+  [acceptDrafts, drafts, rejectDrafts]);
+
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {
     if (!points.length) return [];
@@ -2559,13 +2581,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const card = cards.find(item => item.id === id), image = images.find(item => item.id === id);
     const mark = sticky ?? sticker ?? card ?? image;
     if (!mark) return;
+    if (drafts.some(row => row.id === id)) { setNotice("Accept the draft first."); return; }
     const kind = sticky ? "sticky" : sticker ? "sticker" : card ? "card" : "image";
     const text = sticky ? sticky.text : card ? [card.title, card.question].filter(Boolean).join("\n") : sticker ? t(stickerName(sticker)) : image?.name;
     const label = t(sticky ? "Sticky note" : sticker ? "Sticker" : card ? "Card" : "Image");
     const line = matchIndexed(index.current, mark.anchor) ?? mark.anchor.landmarks.find(landmark => landmark.kind === "block")?.line;
     void sendToBoard(vault, note, elementCard({ file: note, id, kind, text, line: line ?? 1 }, label))
       .then(() => setNotice("Sent to this note's board."), (failure: Error) => setNotice(failure.message));
-  }, [cards, images, magnets, note, stickers, vault]);
+  }, [cards, drafts, images, magnets, note, stickers, vault]);
   useEffect(() => {
     const focus = (event: Event) => {
       const detail = (event as CustomEvent<{ note?: string; id?: string }>).detail;
@@ -3822,6 +3845,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         tool={tool === "arrow"} style={arrowStyle} color={arrowColor} scroller={scroller} hitTest={hitTest}
         onCreate={createArrow} onSelect={id => { setSelectedArrow(id); if (id) setSelected(undefined); }}
         onDelete={removeMark} onUpdate={updateArrow} onMissing={() => setNotice("Start on a paragraph or a sticker.")} />}
+      {drafts.length > 0 && <DraftMarks rows={drafts} places={layout.places} onAccept={acceptDrafts} onReject={rejectDrafts} />}
     </div></>, scroller)}
     {mergeDialog && createPortal(mergeDialog, document.body)}
     {createPortal(<div className="glass-under" data-glass-under><div className="glass-under-host" ref={setUnderHost} /></div>, scroller)}

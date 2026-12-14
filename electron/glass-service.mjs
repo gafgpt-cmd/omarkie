@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { imageSize } from "image-size";
 import {
-  anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, newMagnetId, parseClock, parseJournalText,
+  anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, magnetView, newMagnetId, parseClock, parseJournalText,
   replayJournalText, replayNotesText, sanitizeTitle, stickyColors, validAnchor, visibleMagnets,
 } from "../shared/glass-core.mjs";
 import {
@@ -48,6 +48,7 @@ import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
+import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
 import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
@@ -759,6 +760,13 @@ export class GlassService {
     return file;
   }
 
+  async draftMagnet(noteId, magnetId) {
+    const file = this.journals.get(noteId);
+    if (!file || typeof magnetId !== "string") return false;
+    const magnet = (await this.readJournal(file).catch(() => null))?.magnets.get(magnetId);
+    return !!magnet && !magnet.deleted?.active && isDraft(magnetView(magnet));
+  }
+
   async appendRecord(file, record) {
     if (!this.writerReady) await this.initialize();
     this.assertWritable();
@@ -1391,6 +1399,7 @@ export class GlassService {
       || (existing.front === front && existing.back === back && (!inline || existing.source === promptSource))))
       return { study, card: existing, created: false };
     if (!existing && !front) throw new Error("A new study card needs a front.");
+    if (!existing && await this.draftMagnet(note.id, request.magnet)) throw new Error("Accept this draft before it joins review.");
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
       front: existing?.front && !front ? existing.front : front, back: existing && !front ? existing.back : back,
       source: typeof request.source === "string" ? request.source.slice(0, srsDefaults.sourceLimit) : existing?.source ?? "label",
@@ -1676,6 +1685,7 @@ export class GlassService {
     const fields = view.fields;
     const kind = fields.kind;
     if (!mergeableKinds.includes(kind)) throw new Error("Only sticky notes, pictures, ink and cards can merge down.");
+    if (isDraft(view)) throw new Error("Accept this draft before it merges into the note.");
     const anchor = mergeAnchorOf(fields);
     if (!anchor) throw new Error("This magnet has no paragraph anchor to merge into.");
     const before = await readFile(file);
@@ -3239,6 +3249,14 @@ function layerView(replay) {
 
 // Any magnet but ink can move onto a layer a person made, and back onto its own shelf.
 function validateMagnetFields(kind, fields, partial) {
+  const { draft, rest } = splitDraftFields(fields);
+  if (!Object.keys(draft).length) return validateLayeredFields(kind, fields, partial);
+  // Accept or reject touches only the draft fields; the kind's own rules stay as they were.
+  const values = partial && !Object.keys(rest).length ? {} : validateLayeredFields(kind, rest, partial);
+  return { ...values, ...draft };
+}
+
+function validateLayeredFields(kind, fields, partial) {
   const home = glassLayerOf(kind);
   const layer = fields?.layer;
   if (!home || home === "ink" || !(manualLayerId(layer) || layer === home)) return validateKindFields(kind, fields, partial);
