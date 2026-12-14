@@ -178,6 +178,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }, [context]);
   // The read in flight, for a reader that must not work from the state before the reader's own last write.
   const studyRead = useRef<Promise<ReadingResults["study"] | undefined>>(undefined);
+  // The write revision the shown study state was read at: behind `revision`, the rows still show the state before the last write.
+  const [readAt, setReadAt] = useState(revision);
   useEffect(() => {
     studyRead.current = undefined;
     if (!saved || !ready) return;
@@ -188,7 +190,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     studyRead.current = read.catch(() => undefined);
     void read.then(result => {
       if (current) { studiedNodes.current = context.nodes; setStudy(result); }
-    }).catch(error => { if (current) setError(t(error.message)); });
+    }).catch(error => { if (current) setError(t(error.message)); }).finally(() => { if (current) setReadAt(revision); });
     return () => { current = false; };
   }, [id, saved, ready, content, revision, store]);
 
@@ -1109,7 +1111,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const presetNames: Record<Preset, string> = { clean: "Clean reader", study: "Study", annotate: "Annotate" };
   const presetBar = <div className="rail-presets" role="group" aria-label={t("Presets")}>
     {(["clean", "study", "annotate"] as const).map(name => <button key={name} type="button" data-preset={name} aria-pressed={preset === name}
-      disabled={busy || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => applyPreset(name)}>{t(presetNames[name])}</button>)}
+      disabled={busy || (saved && ready && readAt !== revision) || (name === "annotate" && !toggleGlass)} title={t(presetHints[name])} onClick={() => applyPreset(name)}>{t(presetNames[name])}</button>)}
     {!preset && <span className="rail-preset-custom" data-preset-custom><span title={t("Custom: your own mix of layers.")}>{t("Custom")}</span>
       <button type="button" className="rail-workspace-save" data-workspace-save title={t("Save this mix as a workspace on a digit key.")}
         onClick={startSavingWorkspace}>{t("Save workspace…")}</button></span>}
