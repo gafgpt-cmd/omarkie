@@ -121,7 +121,7 @@ const InkPaths = memo(function InkPaths({ placed, pathOf }: { placed: InkPlaceme
   return children;
 });
 
-export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, onOcrPick, magnets, send, reloadInk, saved, locked = false }: {
+export default function GlassInk({ editor, root, note, tool, color, size, eraser, api, onNotice, onStroke, ocr, ocrMiss = "Click an ink stroke to read it.", onOcrPick, magnets, send, reloadInk, saved, locked = false }: {
   editor(): EditorHandle | undefined;
   root: HTMLElement;
   note?: string;
@@ -133,6 +133,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   onNotice?(text: string): void;
   onStroke?(stroke: InkStroke, points: readonly InkSample[], historyGroup: string): void;
   ocr?: boolean;
+  ocrMiss?: string;
   onOcrPick?(pick: InkPick): void;
   magnets: readonly GlassMagnet[];
   send(request: Record<string, unknown>): Promise<unknown>;
@@ -507,7 +508,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
         if (event.button !== 0) return;
         event.preventDefault();
         const pick = pickAt(event.clientX, event.clientY);
-        if (!pick) { callbacks.current.onNotice?.("Click an ink stroke to read it."); return; }
+        if (!pick) { callbacks.current.onNotice?.(ocrMiss); return; }
         callbacks.current.onOcrPick?.(pick);
       }} />, document.body)}
   </>;

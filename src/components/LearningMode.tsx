@@ -30,7 +30,7 @@ import { parseCanvas, serializeCanvas, type CanvasNode } from "../../shared/json
 import { headingNode, snapshotNode } from "../../shared/papercut.mjs";
 import { linkKey, selectionCard } from "../../shared/board-links.mjs";
 import { cardTitle } from "../../shared/board-outline.mjs";
-import { glassPinEvent, openBoardCardEvent, pinWaiting, sendToBoard, unsendFromBoard, useLinkedCards } from "../board/note-board";
+import { glassPinEvent, openBoardCardEvent, pinWaiting, playWaiting, sendToBoard, timelinePlayEvent, unsendFromBoard, useLinkedCards } from "../board/note-board";
 import BoardRow from "../board/BoardRow";
 import { registerLayerRow } from "../glass/layer-rows";
 import BoardCards from "./BoardCards";
@@ -257,7 +257,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   useEffect(() => registerLayerRow("board", context => context.note && context.saved && host.canvas
     ? <BoardRow note={context.note} vault={context.vault} shortcut={context.shortcut} onSpread={() => openBoardRef.current?.(undefined, { note: context.note })} /> : null), []);
   // OM-169: a card pinned from the board needs Glass on to land; a pinned sticky opens its card on the board.
-  const glassOnForPin = useEffectEvent(() => { if (!glass && pinWaiting(note)) toggleGlass?.(); });
+  const glassOnForPin = useEffectEvent(() => { if (!glass && (pinWaiting(note) || playWaiting(note))) toggleGlass?.(); });
   useEffect(() => {
     glassOnForPin();
     const open = (event: Event) => {
@@ -265,8 +265,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       if (detail?.note && detail.note === note) openBoardRef.current?.(undefined, { note: detail.note, focusId: detail.card });
     };
     window.addEventListener(glassPinEvent, glassOnForPin);
+    window.addEventListener(timelinePlayEvent, glassOnForPin);
     window.addEventListener(openBoardCardEvent, open);
-    return () => { window.removeEventListener(glassPinEvent, glassOnForPin); window.removeEventListener(openBoardCardEvent, open); };
+    return () => { window.removeEventListener(glassPinEvent, glassOnForPin); window.removeEventListener(timelinePlayEvent, glassOnForPin); window.removeEventListener(openBoardCardEvent, open); };
   }, [note]);
   // Send to board: the card lands on this note's own board and shows beside the passage on the Board layer.
   function sendSelection(heading: boolean) {
@@ -658,7 +659,10 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         fields: { kind: "clip", title: "", text: quote, anchor: cardAnchor(target) },
       });
       if (!reply?.ok) { setError(t(reply?.error ?? "Could not keep the line.")); return; }
-      setSent({ message: "Pulled out as an excerpt", undo: () => api({ note, action: "delete", magnet }) });
+      setSent({ message: "Pulled out as an excerpt", undo: async () => {
+        const undone = await api({ note, action: "delete", magnet });
+        if (!undone?.ok) throw new Error(undone?.error ?? "Could not keep the line.");
+      } });
       dismiss();
       if (open) setExploded(target.line);
     } catch (failure) {

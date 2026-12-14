@@ -3756,7 +3756,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       {(ink.length > 0 || tool === "ink") && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
-        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked} />}
+        onStroke={onInkStroke} ocr={(ocrMode || inkSend) && !scrub} ocrMiss={inkSend ? "Click an ink stroke to send it to the board." : undefined} onOcrPick={inkSend ? sendInk : ocrPick} locked={layers.ink.locked} />}
       {(tool === "sticky" || tool === "sticker" || tool === "clip" || tool === "extra-page" || tool === "label" || tool === "voice" || tool === "memo" || tool === "lecture") && note && <div className="glass-surface" data-glass-surface data-placement={tool} data-glass-layer="notes"
         onPointerDown={event => {
           if (event.button !== 0 || event.target !== event.currentTarget || dragging.current) return;

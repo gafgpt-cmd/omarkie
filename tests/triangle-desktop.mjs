@@ -134,7 +134,9 @@ try {
   assert.match((await sent("tile"))[0].text, /^Sleep consolidates/);
   await page.locator('[data-glass-tool="select"]').click().catch(() => {});
 
-  // The board: every card jumps back; the timestamp chip plays the note from its second.
+  // The board: every card jumps back; the timestamp chip plays the note from its second, even with Glass off.
+  await page.locator("[data-glass-toggle]").first().click();
+  await expect(page.locator(".glass-timeline audio")).toHaveCount(0);
   await page.getByRole("button", { name: t("显示"), exact: true }).click();
   await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
   const shell = page.locator(".canvas-shell");
@@ -183,6 +185,20 @@ try {
   await chip.click();
   await expect(shell).toBeHidden();
   await expect.poll(() => page.evaluate(() => document.querySelector(".glass-timeline audio")?.currentTime ?? 0)).toBeGreaterThan(pinCard.time - 0.01);
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+
+  for (const kind of ["ink", "comment", "voice", "timestamp"]) {
+    const [card] = await sent(kind), link = cardLink(card);
+    await page.getByRole("button", { name: t("显示"), exact: true }).click();
+    await page.getByRole("menuitem", { name: t("Note board"), exact: true }).click();
+    await expect(shell).toBeVisible();
+    await shell.locator(`.react-flow__node[data-id="${card.id}"]`).getByRole("button", { name: t("Jump to source"), exact: true }).click();
+    await expect(shell).toBeHidden();
+    const words = lines[link.line - 1].replace(/<[^>]*>|^#+\s*|^\[[^\]]*\]\s*/g, "").trim().slice(0, 20);
+    if (kind !== "timestamp") assert.ok(words, `${kind} card links a text line`);
+    if (words) await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p, li, h1, h2, h3")?.textContent ?? ""), { message: `${kind} card jumps to its line` })
+      .toContain(words);
+  }
 
   // OM-169 Fold keeps board lines: at Takeaway a board-linked line stays (strip group on by default, with an off switch);
   // a range collapse over board lines shows a card chip on its seam.
