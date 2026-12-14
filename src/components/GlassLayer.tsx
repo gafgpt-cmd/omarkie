@@ -13,6 +13,7 @@ import { arrowEndKey, arrowStyles, customStickerBytes, type ArrowColor, type Arr
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
+import { modifierFor } from "../glass/modifiers";
 import { draftRows, type DraftRow } from "../../shared/glass-draft.mjs";
 import { DraftMarks, DraftTray } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
@@ -409,6 +410,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [magnets, setMagnets] = useState<StickyNote[]>([]);
   const [images, setImages] = useState<GlassImage[]>([]);
   const [ink, setInk] = useState<GlassMagnet[]>([]);
+  // Once the pen was out on this note, the ink surface stays: a stroke still on its way to the journal must not unmount with the tool.
+  const [inkNote, setInkNote] = useState<string>();
   const [inkTool, setInkTool] = useState<InkTool | "eraser">("pen");
   const [inkSize, setInkSize] = useState(inkDefaults("pen").size);
   const [inkColor, setInkColor] = useState(inkDefaults("pen").color);
@@ -514,6 +517,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [focusedMagnet, setFocusedMagnet] = useState<string | undefined>(undefined);
   const [offscreenOpen, setOffscreenOpen] = useState(false);
   const [tool, setTool] = useState<"select" | "sticky" | "card" | "label" | "ink" | "sticker" | "arrow" | "grid" | "clip" | "extra-page" | "cutout" | "trace" | "measure" | "voice" | "memo" | "lecture" | "tile">("select");
+  if (tool === "ink" && note && inkNote !== note) setInkNote(note);
   const [stickerChoice, setStickerChoice] = useState<string>(stickerIds[0]);
   const [customImage, setCustomImage] = useState<string>();
   const [arrowStyle, setArrowStyle] = useState<ArrowStyle>(arrowDefaults.style);
@@ -581,6 +585,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const elements = useRef<{ text: string; list: PageElement[] }>({ text: "", list: [] });
   const elementBoxes = useRef<Record<string, EndMark>>({});
   const elementNodes = useRef<Record<string, HTMLElement>>({});
+  // A smart-ink arrow measures the page once, on its own stroke, not on every layout pass.
+  const measureArrowsNow = useRef(false);
   const placesRef = useRef<Record<string, GlassPlacement>>({});
   const fileInput = useRef<HTMLInputElement>(null);
   const latest = useRef({ magnets, images, stickers, arrows, cards, clips, extraPages, cutouts, labels, study, compares, traces, measures, voices, timelines, timestamps, tiles, tilesOn, note, tool });
@@ -628,7 +634,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     const frame = surface.getBoundingClientRect();
     const places: Record<string, GlassPlacement> = {};
     const needsArrows = latest.current.arrows.length > 0 || latest.current.tool === "arrow"
-      || latest.current.labels.length > 0 || latest.current.tool === "label";
+      || latest.current.labels.length > 0 || latest.current.tool === "label" || measureArrowsNow.current;
     const lines = new Map<string, number | null>();
     // Exact block first, then the six-landmark resolver: an edited paragraph keeps its mark.
     const matchLine = (anchor: Parameters<typeof matchIndexed>[1] | undefined) => {
@@ -2487,7 +2493,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const arrowEndAt = useCallback((clientX: number, clientY: number): ArrowMark["from"] | undefined => {
     const surface = layer.current;
     if (!surface) return undefined;
+    if (!Object.keys(elementBoxes.current).length) {
+      measureArrowsNow.current = true;
+      try { measure(); } finally { measureArrowsNow.current = false; }
+    }
     const frame = surface.getBoundingClientRect();
+    // The Arrow tool's own end first, so a drawn arrow lands where the Arrow tool would put it.
+    const hit = hitTest(clientX, clientY, frame);
+    if (hit) return hit.end;
     const x = clientX - frame.left, y = clientY - frame.top;
     let best: { area: number; end: ArrowMark["from"] } | undefined;
     let near: { dist: number; area: number; end: ArrowMark["from"] } | undefined;
@@ -2514,13 +2527,14 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       consider(dist, box.width * box.height, { kind: "element", element: id, anchor: anchorOf(block) });
     }
     return best?.end ?? near?.end;
-  }, []);
+  }, [hitTest, measure]);
 
   // Circle = bubble on the enclosed words; underline = highlight; stroke between marks = connector.
   // A weak guess never silently rewrites the page: its chip offers "use gesture" first.
   const onInkStroke = useCallback((stroke: InkStroke, samples: readonly InkSample[], strokeGroup: string) => {
     setChip(null);
-    if (!magicRef.current || stroke.tool !== "pen") return;
+    // Smart ink reads every freehand stroke: the Pen and the pen highlighter.
+    if (!magicRef.current || (stroke.tool !== "pen" && stroke.tool !== "highlighter")) return;
     const points = samples.map(sample => [sample.x, sample.y] as [number, number]);
     if (points.length < 3) return;
     const result = classifyGesture(points, { lines: lineRects(points) });
@@ -2537,6 +2551,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       else { apply(); setChip({ kind: chipKind, low: false, at, revert }); }
     };
     if (result.kind === "underline") {
+      // A highlighter stroke along a line already is the highlight.
+      if (stroke.tool === "highlighter") return;
       startChip(() => {
         const apply = () => inkApi.current?.setFields(stroke.id, {
           tool: "highlighter", size: inkWidths.highlighter[0], color: inkColors.highlighter[0] });
@@ -2566,7 +2582,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       startChip(() => {
         let arrow: string | undefined;
         return {
-          apply: () => { arrow = createArrow(from, to); inkApi.current?.remove(stroke.id); },
+          // A refused arrow (locked layer) keeps the ink.
+          apply: () => { arrow = createArrow(from, to); if (arrow) inkApi.current?.remove(stroke.id); },
           revert: () => { if (arrow) removeMark(arrow); inkApi.current?.restore(stroke); },
         };
       });
@@ -3448,7 +3465,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="ink" aria-pressed={tool === "ink" && inkTool === "pen"} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span></button>
-    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
+    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H) · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
     <button type="button" data-glass-tool="eraser" aria-pressed={tool === "ink" && inkTool === "eraser"} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
     <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /></button>
     <button type="button" data-glass-tool="arrow" aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow: drag from a word, corner or edge to another")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /></button>
@@ -3481,7 +3498,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     {tilesOn && <button type="button" data-glass-tool="tile" aria-pressed={tool === "tile"} aria-label={t("Move tiles")} title={t("Move tiles: drag, size, turn and fuse the ice")}
       onClick={() => { setSelectedTile(undefined); setTool(current => current === "tile" ? "select" : "tile"); }}><Move size={15} /></button>}
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")} title={t("Smart ink: circle words, underline, draw an arrow")}
+    <button type="button" data-glass-magic aria-pressed={magic} aria-label={t("Smart ink")}
+      title={t(tool === "ink" && inkTool !== "eraser" ? "Smart ink: circle words, underline, draw an arrow" : "Smart ink works with the Pen and pen highlighter")}
       onClick={() => {
         const next = !magic;
         setMagic(next);
@@ -3822,7 +3840,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
         <span className="glass-guide" data-guide="y" hidden />
         <span className="glass-guide" data-guide="spacing" hidden />
       </div>
-      {(ink.length > 0 || tool === "ink") && <GlassInk
+      {(ink.length > 0 || tool === "ink" || (!!note && inkNote === note)) && <GlassInk
         editor={editor} root={root} note={note} tool={scrub ? null : tool === "ink" ? inkTool : null} color={inkColor} size={inkSize}
         magnets={ink} send={send} reloadInk={load} saved={saved} eraser={eraserMode} api={inkApi} onNotice={setNotice}
         onStroke={onInkStroke} ocr={ocrMode && !scrub} onOcrPick={ocrPick} locked={layers.ink.locked} />}
