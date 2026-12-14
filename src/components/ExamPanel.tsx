@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { SrsGrade } from "../glass/srs-model";
 import { t } from "../i18n";
 import { QuickReview } from "./QuickReview";
+import { StudySteps } from "./StudySteps";
 import "./study-review.css";
 
 const grades = ["again", "hard", "good", "easy"] as const;
@@ -129,11 +130,23 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
   const filter = <label className="exam-filter"><input type="checkbox" data-exam-marked checked={markedOnly} onChange={event => { onMarkedOnly(event.target.checked); if (vignette) dialog.current?.focus(); }} />
     {t(caseMode ? "Only marked cases" : "Quiz only what I marked")}</label>;
   const closeButton = <button type="button" className="exam-close" data-exam-close aria-label={t("Leave exam mode")} onClick={onClose}>×</button>;
+  // Exam on the page is the Quiz + Grade face of the one Study flow; Make and the graded list live in the Study panel.
+  const study = (detail: { start?: "auto" | "review"; generate?: boolean }) => window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail }));
+  const steps = !modal && !caseMode && <StudySteps current={!item ? "make" : quick ? "review" : isRevealed ? "grade" : "quiz"} go={{
+    make: () => study({}),
+    quiz: item ? () => { setQuick(false); aside.current?.focus(); } : undefined,
+    review: item ? () => { setQuick(true); aside.current?.focus(); } : () => study({ start: "review" }),
+  }} />;
   const body = !item ? <>
+    {steps}
     <p>{caseMode ? t(markedOnly ? "No marked cases." : "No case questions available.") : modal ? t("No marked cells.") : t(markedOnly ? "Nothing is marked yet. Mark a bubble, card or label with ★." : "This note has no bubbles, cards or labels yet.")}</p>
+    {!modal && !caseMode && !items.length && <button type="button" className="primary-button" data-exam-generate
+      title={t("Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.")}
+      onClick={() => { study({ generate: true }); onClose(); }}>{t("Generate questions from this note")}</button>}
     {markedOnly && items.length > 0 && <button type="button" data-exam-show-all onClick={() => { onMarkedOnly(false); dialog.current?.focus(); }}>{t(caseMode ? "Show all cases" : modal ? "Show all cells" : "Show all items")}</button>}
     <div className="exam-actions"><button type="button" data-exam-close onClick={onClose}>{t("Close")}</button></div>
   </> : quick ? <>
+    {steps}
     <div className="exam-head">
       <strong>{shown.length}</strong>
       <span className="exam-cue">{quickLabel}</span>
@@ -143,6 +156,7 @@ export default function ExamPanel({ items, revealed, index, markedOnly, onIndex,
       note={t("Answers shown · nothing graded · ↑↓ move")} />
     <div className="exam-actions">{quickToggle}{filter}</div>
   </> : <>
+    {steps}
     <div className="exam-head">
       <strong>{position + 1} / {shown.length}</strong>
       <span className="exam-cue" data-exam-cue={!vignette || undefined}>{vignette ? t("Which option best fits?") : item.kind === "label" ? t("Name the pinned structure") : item.kind === "blank" ? t("Fill the blank") : item.kind === "bubble" ? item.cue || t("Comment") : item.cue}</span>

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import {
   asCard, cardsPerNote, fallbackQuestion, freshImports, plainHighlights, rateFlashcard, sourceDraft, startFlashcardReview, suggestCards,
@@ -16,6 +16,7 @@ import { QuestionSpeech } from "./QuestionSpeech";
 import { QuickReview } from "./QuickReview";
 import SpatialRecall from "./SpatialRecall";
 import { glassCall, interval } from "./SrsPanel";
+import { HelpTip, StudySteps, type StudyStep } from "./StudySteps";
 import "./flashcards.css";
 
 export interface FlashcardPanel {
@@ -25,6 +26,10 @@ export interface FlashcardPanel {
   imported?: { drafts: Omit<CardDraft, "id" | "type">[]; found: number };
   /** Study highlights still without a card (from Fold view's strip): their drafts wait for review, never saved by themselves. */
   highlights?: ReadingTarget[];
+  /** OM-203 Study button: "auto" opens at the first step with work (cards made: Quiz; none: Make); "review" opens at Review. */
+  start?: "auto" | "review";
+  /** One click from an empty Exam: generate questions from the note, save them, then quiz them. */
+  generate?: boolean;
 }
 
 type Draft = CardDraft & { selected: boolean };
@@ -41,12 +46,17 @@ export default function Flashcards({ id, note, content, panel, close }: {
   const [error, setError] = useState("");
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
   const [importNote, setImportNote] = useState("");
-  const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
+  const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(panel.start === "review");
   const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
   const [editingCard, setEditingCard] = useState<{ id: string; front: string; back: string; capture: boolean } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   // OM-170: on by default; the review remembers an off switch.
   const [spatial, setSpatial] = useState(() => localStorage.getItem(spatialKey) !== "off");
+  // Study flow: cards graded in this panel (Review shows them with their next date) and the last one-click batch (Undo removes it).
+  const [graded, setGraded] = useState<{ id: string; front: string; due?: string }[]>([]);
+  const [made, setMade] = useState<string[] | null>(null);
+  const [pending, setPending] = useState<FlashcardPanel | null>(panel.start === "auto" || panel.generate ? panel : null);
+  const [loadedFor, setLoadedFor] = useState<FlashcardPanel | null>(null);
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const activePanel = useRef(panel);
@@ -68,11 +78,14 @@ export default function Flashcards({ id, note, content, panel, close }: {
   if (prevPanel !== panel) {
     setPrevPanel(panel);
     setSession(null);
-    setQuick(false);
+    setQuick(panel.start === "review");
     setDrafts(null);
     setEditingCard(null);
     setConfirmClearAll(false);
     setError("");
+    setGraded([]);
+    setMade(null);
+    setPending(panel.start === "auto" || panel.generate ? panel : null);
   }
 
   useEffect(() => {
@@ -81,6 +94,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
     void store(id, { action: "list", types: ["card", "note", "mark"], studyNotes: true }).then(items => {
       if (!current) return;
       setEntries(items);
+      setLoadedFor(panel);
       const existing = items.flatMap(item => asCard(item) ?? []), manual = items.filter(item => item.type === "card").length;
       if (panel.imported) {
         const { fresh, saved, skipped } = freshImports(existing, panel.imported.drafts, manual);
@@ -103,6 +117,19 @@ export default function Flashcards({ id, note, content, panel, close }: {
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [id, panel, store]);
+
+  // Study opens at the first step with work: cards made go straight to Quiz; none and asked to generate, make them first.
+  const autoStart = useEffectEvent(() => {
+    if (!pending || loadedFor !== pending) return;
+    setPending(null);
+    if (cards.length) { if (pending.start === "auto") void run(review); }
+    else if (pending.generate) void run(quickStart);
+  });
+  useEffect(() => {
+    let live = true;
+    queueMicrotask(() => { if (live) autoStart(); });
+    return () => { live = false; };
+  }, [loadedFor, pending]);
 
   // The panel takes focus on open and gives it back to its opener on close.
   useLayoutEffect(() => {
@@ -184,6 +211,37 @@ export default function Flashcards({ id, note, content, panel, close }: {
     const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
     setImportNote(fresh.length ? t("Offline generator: {{total}} questions ready to review.", { total: fresh.length }) : "");
     setDrafts(fresh.map(draft => ({ ...draft, id: crypto.randomUUID(), type: "card", selected: true })));
+  }
+
+  // One click from an empty note: offline questions are saved as cards and the Quiz opens on them. Undo removes the batch.
+  async function quickStart() {
+    if (!store) throw new Error(t("Study storage is not available here."));
+    const produced = generateQuestions(content, { limit: cardsPerNote + cards.length, placeholder: t("[…]") });
+    const { fresh } = freshImports(cards, produced.map(q => ({ front: q.front, back: q.back, anchor: q.anchor })), manualCards);
+    const picked = fresh.filter(draft => draft.front.trim() && draft.back.trim()).slice(0, Math.max(0, cardsPerNote - manualCards));
+    if (!picked.length) throw new Error(t("No questions found in this note. Add some text, a highlight or a Q:/A: line first."));
+    const ids: string[] = [];
+    try {
+      for (const draft of picked) {
+        const entry = await store(id, { action: "put", item: { id: crypto.randomUUID(), type: "card", anchor: draft.anchor, front: draft.front.trim(), back: draft.back.trim() } });
+        ids.push(entry.id);
+        setEntries(items => [...(items ?? []), entry]);
+      }
+    } finally {
+      if (ids.length) { setMade(ids); window.dispatchEvent(new CustomEvent("omarkie:study-changed")); }
+    }
+    await review();
+  }
+
+  async function undoMade() {
+    if (!store || !made) return;
+    const ids = new Set(made);
+    for (const existing of entries ?? []) {
+      if (ids.has(existing.id) && existing.type === "card") await store(id, { action: "put", item: { ...existing, deleted: true } });
+    }
+    setEntries(items => items?.filter(item => !ids.has(item.id)) ?? null);
+    setMade(null); setSession(null); setGraded([]); setQuick(false); setImportNote("");
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
 
   function buildMimicExam() {
@@ -280,6 +338,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
   async function rate(grade: SrsGrade, when: number) {
     if (!card || !session?.revealed) return;
     const durationMs = Math.max(1000, Math.round(when - shown.current));
+    const rated = card;
     const next = await rateFlashcard(id, session, grade, {
       glass: window.desktop?.glass ? glassCall : undefined,
       readingStore: store,
@@ -287,11 +346,17 @@ export default function Flashcards({ id, note, content, panel, close }: {
       unavailable: t("Study storage is not available here."),
     });
     setSession(next);
+    setGraded(list => [...list.filter(item => item.id !== rated.id), { id: rated.id, front: rated.front, due: next.next }]);
     window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
 
   const labels = { again: t("Again"), hard: t("Hard"), good: t("Good"), easy: t("Easy") };
   const title = session ? t("考考我") : t("学习卡片");
+  const step: StudyStep = session ? card ? session.revealed ? "grade" : "quiz" : "review" : quick && !drafts ? "review" : "make";
+  const gradedList = graded.length > 0 && <ul className="study-graded" aria-label={t("Graded just now")} data-study-graded>
+    {graded.map(item => <li key={item.id}><span>{plainHighlights(item.front)}</span>
+      <small>{item.due ? t("Next: {{interval}}", { interval: interval(item.due) }) : ""}</small></li>)}
+  </ul>;
   return <aside className="layers-cards" aria-label={title} ref={region} tabIndex={-1}
     onKeyDown={event => {
       if (event.key === "Escape" && !locked.current) {
@@ -306,8 +371,22 @@ export default function Flashcards({ id, note, content, panel, close }: {
         void run(() => rate(grades[Number(event.key) - 1], when));
       }
     }}>
-    <header><h2>{title}</h2><button type="button" disabled={busy} aria-label={t("关闭{{title}}", { title })} onClick={close}><X size={16} /></button></header>
+    <header><h2>{title}</h2>
+      <HelpTip feature={t("Study")} who={t("You study · the app makes questions offline")}
+        does={t("Study runs Make → Quiz → Grade → Review over one question list.")}
+        needs={t("Needs questions or cards on this note.")}
+        jump={!session && manualCards < cardsPerNote ? { label: t("Generate questions"), run: () => void run(generateOfflineQuestions) } : undefined} />
+      <button type="button" disabled={busy} aria-label={t("关闭{{title}}", { title })} title={t("关闭{{title}}", { title })} onClick={close}><X size={16} /></button></header>
     <div className="flashcards" aria-busy={loading || busy}>
+      <StudySteps current={step} go={{
+        make: () => { setSession(null); setQuick(false); },
+        quiz: busy ? undefined : () => void run(review),
+        review: busy ? undefined : () => { setSession(null); setDrafts(null); setQuick(true); },
+      }} />
+      {made && <p className="study-made" role="status" data-study-made={made.length}>
+        {t("{{total}} questions made from this note.", { total: made.length })}
+        <button type="button" data-study-undo disabled={busy} title={t("Undo: remove the questions just made")} onClick={() => void run(undoMade)}>{t("Undo")}</button>
+      </p>}
       {loading && <p role="status">{t("正在读取卡片…")}</p>}
       {error && <p role="alert">{error}</p>}
       {session ? <>
@@ -327,7 +406,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
                 void run(() => rate(grade, when));
               }}>{index + 1} · {labels[grade]}</button>)}
           </div> : <div className="dialog-actions"><button ref={action} className="primary-button" type="button" onClick={() => setSession({ ...session, revealed: true })}>{t("显示答案")}</button></div>}
-        </> : <p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>}
+        </> : <><p role="status">{session.rated ? t("复习完成。") : t("资料库没有到期的新卡或复习卡。")}</p>{gradedList}</>}
         <div className="dialog-actions">
           {card && <QuestionSpeech turn={card.id} question={session.revealed ? undefined : card.front} />}
           {session.mode === "glass" && card && <label className="spatial-recall-switch" title={t("Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.")}>
@@ -365,6 +444,14 @@ export default function Flashcards({ id, note, content, panel, close }: {
           {t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}
           {capturedCards > 0 && <> · {t("{{count}} captured", { count: capturedCards })}</>}
         </p>
+        {!cards.length && !mimicOpen && <div className="study-empty" data-study-empty>
+          <p><strong>{t("Nothing to quiz yet.")}</strong></p>
+          <p>{t("Study quizzes only what is made on this note. Make questions first.")}</p>
+          <button type="button" className="primary-button" data-study-generate disabled={busy || !store}
+            title={t("Generate questions from this note: offline, saved as cards, then the Quiz starts. Undo removes them.")}
+            onClick={() => void run(quickStart)}>{t("Generate questions from this note")}</button>
+        </div>}
+        {quick && gradedList}
         {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
           items={cards.map(item => ({ id: item.id, question: plainHighlights(item.front), answer: plainHighlights(item.back) }))} />
           : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}>

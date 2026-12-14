@@ -1,0 +1,15 @@
+{
+  "Straight arrow: a direct line between its two ends; drag its middle handle to add a corner": "Flecha recta: una línea directa entre sus dos extremos; arrastra el tirador central para añadir una esquina",
+  "Curved arrow: bends between its two ends; drag its middle handle to reshape the curve": "Flecha curva: se arquea entre sus dos extremos; arrastra el tirador central para cambiar la curva",
+  "U arrow": "Flecha en U",
+  "U arrow: dips under the words like a slur; drag its handle up or down to set the depth": "Flecha en U: pasa bajo las palabras como una ligadura; arrastra el tirador arriba o abajo para fijar la profundidad",
+  "C arrow": "Flecha en C",
+  "C arrow: runs down the margin beside rows or paragraphs; drag its handle to pick the side": "Flecha en C: baja por el margen junto a filas o párrafos; arrastra el tirador para elegir el lado",
+  "Move the arrow's dip": "Mover la curva de la flecha",
+  "Move this bend": "Mover este doblez",
+  "Drag to bend the arrow here": "Arrastra para doblar la flecha aquí",
+  "Drag to set how far the arrow dips and on which side": "Arrastra para fijar cuánto se curva la flecha y hacia qué lado",
+  "Drag to move this bend; double-click or Delete removes it": "Arrastra para mover este doblez; doble clic o Supr lo quita",
+  "Drag from a word, corner, edge or any spot to another; the far end scrolls into view.": "Arrastra desde una palabra, esquina, borde o cualquier punto hasta otro; el extremo lejano se desplaza a la vista.",
+  "Arrow: drag from a word, corner or edge to another": "Flecha: arrastra desde una palabra, esquina o borde hasta otro"
+}
