@@ -1,0 +1,18 @@
+{
+  "{{engine}} (found on this computer)": "{{engine}} (encontrado en este equipo)",
+  "{{engine}} (Omarchy dictation default)": "{{engine}} (dictado predeterminado de Omarchy)",
+  "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} no puede transcribir un archivo, así que no se usa.",
+  "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} es el dictado predeterminado de Omarchy, pero no está instalado.",
+  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "Mostrar también Línea de tiempo, Voz, Nota de voz y Clase como botones sueltos del estuche junto a Medios",
+  "Media: record, attach, transcribe, Timeline": "Medios: grabar, adjuntar, transcribir, Línea de tiempo",
+  "Record lecture": "Grabar clase",
+  "Separate media buttons in the pencil case": "Botones de medios sueltos en el estuche",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Configura la voz: elige voxtype en Omarchy Setup > Defaults > Dictation, instala whisper-cli con un modelo o define OMARKIE_STT.",
+  "Speech command saved in app data": "Comando de voz guardado en los datos de la app",
+  "Speech engine: {{engine}}": "Motor de voz: {{engine}}",
+  "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.": "Superwhisper está en modo nube, así que no se usa: el audio saldría de este equipo. Cámbialo a un modelo sin conexión.",
+  "Superwhisper's mode could not be read, so it is not used.": "No se pudo leer el modo de Superwhisper, así que no se usa.",
+  "Voice and media": "Voz y medios",
+  "Voxtype's default model is English only; Spanish needs a multilingual model.": "El modelo predeterminado de voxtype solo entiende inglés; para español hace falta un modelo multilingüe.",
+  "whisper-cli has no model in ~/.local/share/whisper.cpp/models.": "whisper-cli no tiene modelo en ~/.local/share/whisper.cpp/models."
+}

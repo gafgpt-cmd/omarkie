@@ -1,0 +1,18 @@
+{
+  "{{engine}} (found on this computer)": "{{engine}}（在本机找到）",
+  "{{engine}} (Omarchy dictation default)": "{{engine}}（Omarchy 默认听写）",
+  "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} 无法转写文件，因此未使用。",
+  "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} 是 Omarchy 默认听写，但尚未安装。",
+  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "在“媒体”旁另外显示时间轴、语音、语音备忘和讲座按钮",
+  "Media: record, attach, transcribe, Timeline": "媒体：录制、附加、转写、时间轴",
+  "Record lecture": "录制讲座",
+  "Separate media buttons in the pencil case": "笔袋中的独立媒体按钮",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "设置语音：在 Omarchy Setup > Defaults > Dictation 中选择 voxtype，安装带模型的 whisper-cli，或设置 OMARKIE_STT。",
+  "Speech command saved in app data": "保存在应用数据中的语音命令",
+  "Speech engine: {{engine}}": "语音引擎：{{engine}}",
+  "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.": "Superwhisper 处于云端模式，因此未使用：音频会离开本机。请切换到离线模型。",
+  "Superwhisper's mode could not be read, so it is not used.": "无法读取 Superwhisper 的模式，因此未使用。",
+  "Voice and media": "语音与媒体",
+  "Voxtype's default model is English only; Spanish needs a multilingual model.": "voxtype 默认模型只支持英语；西班牙语需要多语言模型。",
+  "whisper-cli has no model in ~/.local/share/whisper.cpp/models.": "whisper-cli 在 ~/.local/share/whisper.cpp/models 中没有模型。"
+}

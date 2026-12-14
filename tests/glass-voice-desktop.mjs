@@ -83,6 +83,12 @@ async function open(environment) {
 }
 const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
 const trayOf = page => page.locator(".glass-tray");
+// OM-161: every voice tool sits in the Media menu under its old tool id.
+async function mediaPick(page, id) {
+  await page.locator("[data-glass-media]").click();
+  await page.locator(`[data-glass-media-menu] [data-glass-tool="${id}"]`).click();
+  await expect(page.locator("[data-glass-media-menu]")).toHaveCount(0);
+}
 async function ready(page) {
   await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -134,8 +140,8 @@ try {
 
   // Dictation: mic tool, click a paragraph, speak, stop -> one sticky with the transcript.
   const tray = trayOf(page);
-  await expect(tray.locator('[data-glass-tool="voice"]')).toHaveCount(1);
-  await tray.locator('[data-glass-tool="voice"]').click();
+  await expect(tray.locator("[data-glass-media]")).toContainText("Media");
+  await mediaPick(page, "voice");
   await clickBlock(page, second);
   await expect(page.locator('[data-voice-pill="recording"]')).toBeVisible();
   await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", "dictation");
@@ -149,7 +155,7 @@ try {
   await shot(page, "voice-sticky-light-1440");
 
   // Memo: audio stays in the vault, the transcript is the visible text and AXI lists it.
-  await tray.locator('[data-glass-tool="memo"]').click();
+  await mediaPick(page, "memo");
   await clickBlock(page, first);
   await expect(page.locator('[data-voice-pill="recording"]')).toBeVisible();
   await page.waitForTimeout(1_200);
@@ -197,7 +203,7 @@ try {
   await expect(panel).toHaveCount(0);
 
   // Lecture: one save, exactly one new note with a timestamped transcript, its sections and its audio beside it.
-  await tray.locator('[data-glass-tool="lecture"]').click();
+  await mediaPick(page, "lecture");
   await clickBlock(page, second);
   await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", "lecture");
   await page.waitForTimeout(1_200);
@@ -246,7 +252,7 @@ try {
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 
-// Without the hook there is no microphone anywhere: tray, palette and bubble agree.
+// Without any engine the voice items stay drawn, disabled, with the setup hint; the bubble has no microphone.
 const bare = await open(noHook);
 try {
   const { app: bareApp, page: barePage, errors: bareErrors } = bare;
@@ -256,9 +262,25 @@ try {
   await glass(barePage);
   const tray = trayOf(barePage);
   await expect(tray).toBeVisible();
-  await expect(tray.locator('[data-glass-tool="voice"]')).toHaveCount(0);
-  await expect(tray.locator('[data-glass-tool="memo"]')).toHaveCount(0);
-  await expect(tray.locator('[data-glass-tool="lecture"]')).toHaveCount(0);
+  await tray.locator("[data-glass-media]").click();
+  const menu = barePage.locator("[data-glass-media-menu]");
+  for (const id of ["voice", "memo", "lecture"]) {
+    await expect(menu.locator(`[data-glass-tool="${id}"]`)).toHaveAttribute("aria-disabled", "true");
+    await expect(menu.locator(`[data-glass-tool="${id}"]`)).toHaveAttribute("title", /Set up voice/);
+  }
+  await expect(menu.locator('[data-glass-tool="timeline"]')).not.toHaveAttribute("aria-disabled", "true");
+  await expect(menu.locator("[data-voice-setup]")).toContainText("multilingual model");
+  // Playwright refuses aria-disabled targets, so a real pointer press on the drawn item stands in for the person.
+  const disabled = await menu.locator('[data-glass-tool="memo"]').boundingBox();
+  await barePage.mouse.click(disabled.x + disabled.width / 2, disabled.y + disabled.height / 2);
+  await expect(barePage.locator(".glass-notice")).toContainText("Set up voice");
+  await expect(barePage.locator("[data-voice-pill]")).toHaveCount(0);
+  await expect(barePage.locator("[data-voice-palette]")).toHaveCount(0);
+  await barePage.keyboard.press("ControlOrMeta+,");
+  const preferences = barePage.getByRole("dialog", { name: "Preferences", exact: true });
+  await expect(preferences.locator("[data-voice-engine]")).toHaveAttribute("data-voice-engine", "none");
+  await expect(preferences.locator("[data-voice-setup]")).toContainText("Set up voice");
+  await preferences.getByRole("button", { name: "Done", exact: true }).click();
   const firstBox = await blockBox(barePage, first);
   await barePage.mouse.click(firstBox.x + 60, firstBox.y + 8);
   await expect(barePage.locator(".element-halo-pill")).toBeVisible();
@@ -268,5 +290,76 @@ try {
   assert.deepEqual(bareErrors, []);
 } finally { await bare.app.close(); }
 
+// OM-160: no env var, Omarchy's dictation default is voxtype -> voice is live through its file mode.
+const config = path.join(baseEnv.XDG_CONFIG_HOME, "omarchy", "defaults"), tools = path.join(home, "bin");
+await mkdir(config, { recursive: true });
+await mkdir(tools, { recursive: true });
+await writeFile(path.join(config, "dictation"), "voxtype\n", "utf8");
+await writeFile(path.join(tools, "voxtype"), `#!/bin/sh
+[ "$1" = transcribe ] || exit 64
+printf 'Loading audio file: "%s"\\nAudio format: 16000 Hz, 1 channel(s), Int\\nProcessing 8000 samples (0.50s)...\\n\\nHeard through voxtype.\\n' "$2"
+`, "utf8");
+chmodSync(path.join(tools, "voxtype"), 0o755);
+await writeFile(path.join(tools, "superwhisper"), `#!/bin/sh
+[ "$1 $2" = "models show" ] && printf '{"processing":"cloud"}\\n'
+`, "utf8");
+chmodSync(path.join(tools, "superwhisper"), 0o755);
+const omarchy = { ...noHook, PATH: `${tools}${path.delimiter}${noHook.PATH}` };
+// Superwhisper in cloud mode is the default: it is not used, and Preferences says why.
+await writeFile(path.join(config, "dictation"), "superwhisper\n", "utf8");
+const cloud = await open(omarchy);
+try {
+  await ready(cloud.page);
+  await cloud.page.keyboard.press("ControlOrMeta+,");
+  const preferences = cloud.page.getByRole("dialog", { name: "Preferences", exact: true });
+  await expect(preferences.locator("[data-voice-engine]")).toHaveAttribute("data-voice-engine", "none");
+  await expect(preferences.locator("[data-voice-setup]")).toContainText("Superwhisper is in cloud mode, so it is not used");
+  await preferences.getByRole("button", { name: "Done", exact: true }).click();
+  assert.deepEqual(cloud.errors, []);
+} finally { await cloud.app.close(); }
+await writeFile(path.join(config, "dictation"), "voxtype\n", "utf8");
+const detected = await open(omarchy);
+try {
+  const { app: liveApp, page: livePage, errors: liveErrors } = detected;
+  await resize(liveApp, livePage, 1440);
+  await ready(livePage);
+  await learning(livePage);
+  await glass(livePage);
+  await livePage.keyboard.press("ControlOrMeta+,");
+  const preferences = livePage.getByRole("dialog", { name: "Preferences", exact: true });
+  await expect(preferences.locator("[data-voice-engine]")).toHaveText("Speech engine: voxtype (Omarchy dictation default)");
+  await expect(preferences.locator("[data-voice-setup]")).toHaveCount(0);
+  await preferences.getByRole("button", { name: "Done", exact: true }).click();
+  // Keyboard path: Media opens with ArrowDown on the first item; Escape closes and gives focus back.
+  const button = livePage.locator("[data-glass-media]");
+  await button.focus();
+  await livePage.keyboard.press("ArrowDown");
+  const menu = livePage.locator("[data-glass-media-menu]");
+  await expect(menu.locator('[data-glass-tool="lecture"]')).toBeFocused();
+  await expect(menu.locator('[data-glass-tool="voice"]')).not.toHaveAttribute("aria-disabled", "true");
+  await livePage.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+  await livePage.keyboard.press("ArrowDown");
+  await livePage.keyboard.press("ArrowDown");
+  await livePage.keyboard.press("ArrowDown");
+  await expect(menu.locator('[data-glass-tool="voice"]')).toBeFocused();
+  await livePage.keyboard.press("Enter");
+  await expect(livePage.locator('[data-voice-palette="voice"]')).toBeVisible();
+  await clickBlock(livePage, first);
+  await expect(livePage.locator('[data-voice-pill="recording"]')).toBeVisible();
+  await livePage.waitForTimeout(1_200);
+  await livePage.locator('[data-voice-stop="stop"]').click();
+  await expect(livePage.locator(".glass-note").filter({ hasText: "Heard through voxtype." })).toHaveCount(1);
+  // The old shortcut still works with a detected engine: a tap starts, the next tap stops.
+  await livePage.locator('.glass-tray [data-glass-tool="select"]').click();
+  await livePage.keyboard.press("Alt+KeyV");
+  await expect(livePage.locator('[data-voice-pill="recording"]')).toBeVisible();
+  await livePage.waitForTimeout(1_200);
+  await livePage.keyboard.press("Alt+KeyV");
+  await expect(livePage.locator(".glass-note").filter({ hasText: "Heard through voxtype." })).toHaveCount(2);
+  assert.deepEqual(liveErrors, []);
+} finally { await detected.app.close(); }
+
 assert.ok((await stat(stub)).isFile());
-console.log("PASS: push-to-talk sticky, memo create/play/search, voice ask with X-ray, lecture note with sections and its m4a, hidden without hook, light/dark 1440/720");
+console.log("PASS: push-to-talk sticky, memo create/play/search, voice ask with X-ray, lecture note with sections and its m4a, disabled with setup hint without an engine, Omarchy voxtype detected, light/dark 1440/720");

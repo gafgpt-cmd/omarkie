@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -74,7 +74,10 @@ import GlassVoice from "./GlassVoice";
 import { newVoiceId, voiceFromMagnet, voiceMemoDefaults, type VoiceMemo } from "../glass/voice-model";
 import {
   blobBase64, blobBase64Async, cancelTranscribe, LectureRecorder, transcribeCapture, VoiceRecorder, voiceInfo,
+  type VoiceInfo,
 } from "../voice/voice-client";
+import { voiceSetupHint } from "../voice/voice-setup";
+import { GlassMediaButton, type MediaItem } from "./GlassMediaMenu";
 import { encodeVoiceWav, lectureDefaults, timestampLabel, voiceDefaults, voiceKeyMatches, type Utterance } from "../../shared/voice.mjs";
 import GlassSwapPanel from "./GlassSwapPanel";
 import type { MeasureMode } from "./ImageVisuals";
@@ -370,9 +373,9 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 
 const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
 
-export default function GlassLayer({ editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardEnabled, boardRequest }: {
+export default function GlassLayer({ editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardEnabled, boardRequest, looseMedia }: {
   editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
-  live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number };
+  live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardEnabled?: boolean; boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean;
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -474,7 +477,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return offsetIn(block, { x: point.x - shift.dx, y: point.y - shift.dy }, rtl);
   };
   const nearestAt = (point: { x: number; y: number }) => nearestBlock(blocks.current, point, block => tileShift.current.get(block.line));
-  const [voice, setVoice] = useState({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto" });
+  const [voice, setVoice] = useState<Pick<VoiceInfo, "configured" | "valid" | "key" | "language" | "notes">>({ configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", notes: [] });
   const [run, setRun] = useState<VoiceRun>();
   const runRef = useRef<VoiceRun | undefined>(undefined);
   const voiceStarting = useRef(false);
@@ -1586,7 +1589,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   };
   const beginVoice = async (mode: VoiceRun["mode"], point: { x: number; y: number }) => {
     if (runRef.current || voiceStarting.current || !latest.current.note) return;
-    if (!voice.configured) { setNotice("Set OMARKIE_STT to use voice."); return; }
+    if (!voice.configured) { setNotice(voiceSetupHint(voice)); return; }
     const block = nearestAt(point);
     if (!block) { setNotice("Click a paragraph to record there."); return; }
     if (mode === "memo" && lockedLayer("image")) { setNotice("Media layer is locked."); return; }
@@ -3114,11 +3117,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     return rect ? { x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + 4 } : { x: surface.left + 160, y: surface.top + 140 };
   }, [editor, scroller]);
 
-  // The hook decides whether voice exists at all; without OMARKIE_STT the buttons never appear.
+  // One resolver decides the engine; with none the voice items stay drawn, disabled, with the setup hint.
   useEffect(() => {
     let live = true;
     void voiceInfo().then(info => {
-      if (live) setVoice({ configured: info.configured, valid: info.valid, key: info.key, language: info.language });
+      if (live) setVoice({ configured: info.configured, valid: info.valid, key: info.key, language: info.language, notes: info.notes });
     });
     return () => { live = false; };
   }, []);
@@ -3286,20 +3289,33 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   }, []);
   useLayoutEffect(publishBottomLayout, [tool, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
-    [voice.configured, boardEnabled, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
+    [voice.configured, looseMedia, boardEnabled, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
 
   const pickTool = (next: typeof tool) => { setTool(next); setOpenTrash(false); setNotice(""); if (next !== "ink") setChip(null); };
+  const pickVoice = (next: "voice" | "memo" | "lecture") => voice.configured ? pickTool(next) : setNotice(voiceSetupHint(voice));
+  const voiceTitle = (title: string) => voice.configured ? title : `${title}. ${voiceSetupHint(voice)}`;
+  const mediaItems: MediaItem[] = [
+    { id: "lecture", label: t("Record lecture"), icon: <FileAudio size={14} aria-hidden="true" />, pressed: tool === "lecture", disabled: !voice.configured,
+      title: voiceTitle(t("Lecture: transcribe a long session, save it as a new note")), pick: () => pickVoice("lecture") },
+    { id: "memo", label: t("Voice memo"), icon: <AudioLines size={14} aria-hidden="true" />, pressed: tool === "memo", disabled: !voice.configured,
+      title: voiceTitle(t("Voice memo: audio plus transcript on the Media layer")), pick: () => pickVoice("memo") },
+    { id: "voice", label: t("Voice to note"), icon: <Mic size={14} aria-hidden="true" />, pressed: tool === "voice", disabled: !voice.configured,
+      title: voiceTitle(t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })), pick: () => pickVoice("voice") },
+    { id: "timeline", label: t("Timeline"), icon: <ListVideo size={14} aria-hidden="true" />, divider: true,
+      title: t("Timeline: pin audio or video, link the transcript"), pick: () => void createTimeline() },
+  ];
   const tray = <div className="glass-tray" ref={measureTray} role="toolbar" aria-label={t("Pencil case")} aria-orientation="horizontal" data-glass-tray
     onKeyDown={toolbarKey} onFocusCapture={event => { if (event.target instanceof HTMLButtonElement) toolbarStop(event.currentTarget, event.target); }}>
     <button type="button" data-glass-tool="select" aria-pressed={tool === "select"} aria-label={t("Select")} title={t("Select, move, resize")} onClick={() => pickTool("select")}><MousePointer2 size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Select")}</span></button>
-    <button type="button" data-glass-tool="timeline" aria-label={t("Timeline")} title={t("Timeline: pin audio or video, link the transcript")}
-      onClick={() => void createTimeline()}><AudioLines size={15} /></button>
+    <GlassMediaButton items={mediaItems} hint={voiceSetupHint(voice)} />
+    {looseMedia && <button type="button" data-glass-tool="timeline" aria-label={t("Timeline")} title={t("Timeline: pin audio or video, link the transcript")}
+      onClick={() => void createTimeline()}><AudioLines size={15} /></button>}
     <button type="button" data-glass-tool="sticky" aria-pressed={tool === "sticky"} aria-label={t("Sticky note")} title={`${t("Sticky note")} (N)`} onClick={() => pickTool("sticky")}><StickyIcon size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Sticky")}</span></button>
     <button type="button" data-glass-tool="image" aria-label={t("Image")} title={t("Image: drop, paste or choose a file")} onClick={() => picker.current?.click()}><ImageIcon size={15} /></button>
     {boardEnabled && <button type="button" data-glass-board aria-label={t("Boards")} title={t("Boards: optional Excalidraw diagrams")}
       onClick={() => boards.length ? setBoardPicker(true) : void createBoard()}><LayoutGrid size={15} />{boards.length > 0 && <span className="glass-tray-count">{boards.length}</span>}</button>}
     <button type="button" data-glass-tool="label" aria-pressed={tool === "label"} aria-label={t("Label")} title={t("Label: pin a name on a picture")} onClick={() => pickTool("label")}><Tag size={15} /></button>
-    {voice.configured && <>
+    {looseMedia && voice.configured && <>
       <button type="button" data-glass-tool="voice" aria-pressed={tool === "voice"} aria-label={t("Voice to sticky")} title={t("Voice: hold {{key}}, or click a paragraph", { key: voice.key })} onClick={() => pickTool("voice")}><Mic size={15} /></button>
       <button type="button" data-glass-tool="memo" aria-pressed={tool === "memo"} aria-label={t("Voice memo")} title={t("Voice memo: audio plus transcript on the Media layer")} onClick={() => pickTool("memo")}><AudioLines size={15} /></button>
       <button type="button" data-glass-tool="lecture" aria-pressed={tool === "lecture"} aria-label={t("Lecture recording")} title={t("Lecture: transcribe a long session, save it as a new note")} onClick={() => pickTool("lecture")}><FileAudio size={15} /></button>

@@ -8,6 +8,9 @@ export interface VoiceInfo {
   key: string;
   language: string;
   maxSeconds: number;
+  engine: string | null;
+  source: "env" | "file" | "omarchy" | "path" | null;
+  notes: { engine: string; reason: string }[];
 }
 
 export interface TranscribeResult {
@@ -20,7 +23,7 @@ export interface TranscribeResult {
 
 export interface CapturePart { blob: Blob; wav: Uint8Array; durationMs: number }
 
-const unavailable = { configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", maxSeconds: voiceDefaults.maxSeconds };
+const unavailable: VoiceInfo = { configured: false, valid: false, key: voiceDefaults.defaultKey, language: "auto", maxSeconds: voiceDefaults.maxSeconds, engine: null, source: null, notes: [] };
 
 let info: Promise<VoiceInfo> | undefined;
 

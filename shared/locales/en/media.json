@@ -1,0 +1,18 @@
+{
+  "{{engine}} (found on this computer)": "{{engine}} (found on this computer)",
+  "{{engine}} (Omarchy dictation default)": "{{engine}} (Omarchy dictation default)",
+  "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} cannot transcribe a file, so it is not used.",
+  "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} is the Omarchy dictation default but is not installed.",
+  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media",
+  "Media: record, attach, transcribe, Timeline": "Media: record, attach, transcribe, Timeline",
+  "Record lecture": "Record lecture",
+  "Separate media buttons in the pencil case": "Separate media buttons in the pencil case",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.",
+  "Speech command saved in app data": "Speech command saved in app data",
+  "Speech engine: {{engine}}": "Speech engine: {{engine}}",
+  "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.": "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.",
+  "Superwhisper's mode could not be read, so it is not used.": "Superwhisper's mode could not be read, so it is not used.",
+  "Voice and media": "Voice and media",
+  "Voxtype's default model is English only; Spanish needs a multilingual model.": "Voxtype's default model is English only; Spanish needs a multilingual model.",
+  "whisper-cli has no model in ~/.local/share/whisper.cpp/models.": "whisper-cli has no model in ~/.local/share/whisper.cpp/models."
+}

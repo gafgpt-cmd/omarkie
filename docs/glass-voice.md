@@ -13,16 +13,33 @@ OMARKIE_STT_LANG="auto"                    # or es, en, en-GB; optional
 - Hook gets `OMARKIE_STT_AUDIO` = path to a 16 kHz mono 16-bit PCM WAV.
 - Print the transcript on stdout; exit 0.
 - Exit codes: 2 no speech, 3 bad audio, 4 missing model, 5 language, 64 config.
-- No hook: voice buttons and the bubble microphone do not render.
+## Engine without setup (OM-160)
+
+First match wins:
+
+| Order | Source | Command |
+|---|---|---|
+| 1 | `OMARKIE_STT` | as set |
+| 2 | `stt` file in app data | as saved |
+| 3 | Omarchy dictation default (`~/.config/omarchy/defaults/dictation`) | voxtype: `voxtype transcribe {wav}`; superwhisper: only in offline mode |
+| 4 | `whisper-cli` on PATH + a `ggml-*.bin` model in `$XDG_DATA_HOME/whisper.cpp/models` | `whisper-cli -nt -np -l auto -m <model> -f {wav}` |
+
+- Voice and the image-hook STT read the same resolver.
+- voxtype header lines are stripped from the transcript.
+- Preferences > Voice and media shows the engine in use.
+- No engine: Media menu voice items stay visible, disabled, with a setup hint; the bubble microphone does not render.
+- voxtype's default model is English only; Spanish needs a multilingual model.
 
 ## Use
 
+All record tools and Timeline sit in the pencil case **Media** menu (OM-161). Preferences > Voice and media > "Separate media buttons in the pencil case" brings back the loose buttons.
+
 | Surface | Action |
 |---|---|
-| Pencil case mic | Click a paragraph to dictate; speech lands as a sticky there. |
+| Media > Voice to note | Click a paragraph to dictate; speech lands as a sticky there. |
 | `Alt+V` | Hold to talk; a quick tap keeps listening, next tap stops. Escape cancels. |
-| Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |
-| Lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |
+| Media > Voice memo | Click a paragraph; audio + transcript become a magnet on the Media layer. |
+| Media > Record lecture | One recording, split at pauses; Mark starts a section; Save writes one new note. |
 | Bubble mic | Fills the question only. X-ray and Send are unchanged. |
 
 - Dictation and memos reset the tool to Select when recording ends, so the next click never records by accident.

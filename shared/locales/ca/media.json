@@ -1,0 +1,18 @@
+{
+  "{{engine}} (found on this computer)": "{{engine}} (trobat en aquest ordinador)",
+  "{{engine}} (Omarchy dictation default)": "{{engine}} (dictat predeterminat d'Omarchy)",
+  "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} no pot transcriure un fitxer, així que no s'utilitza.",
+  "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} és el dictat predeterminat d'Omarchy, però no està instal·lat.",
+  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "Mostra també Línia de temps, Veu, Nota de veu i Classe com a botons solts de l'estoig al costat de Mitjans",
+  "Media: record, attach, transcribe, Timeline": "Mitjans: enregistrar, adjuntar, transcriure, Línia de temps",
+  "Record lecture": "Enregistrar classe",
+  "Separate media buttons in the pencil case": "Botons de mitjans solts a l'estoig",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Configura la veu: tria voxtype a Omarchy Setup > Defaults > Dictation, instal·la whisper-cli amb un model o defineix OMARKIE_STT.",
+  "Speech command saved in app data": "Ordre de veu desada a les dades de l'app",
+  "Speech engine: {{engine}}": "Motor de veu: {{engine}}",
+  "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.": "Superwhisper és en mode núvol, així que no s'utilitza: l'àudio sortiria d'aquest ordinador. Canvia'l a un model sense connexió.",
+  "Superwhisper's mode could not be read, so it is not used.": "No s'ha pogut llegir el mode de Superwhisper, així que no s'utilitza.",
+  "Voice and media": "Veu i mitjans",
+  "Voxtype's default model is English only; Spanish needs a multilingual model.": "El model predeterminat de voxtype només entén anglès; per a l'espanyol cal un model multilingüe.",
+  "whisper-cli has no model in ~/.local/share/whisper.cpp/models.": "whisper-cli no té cap model a ~/.local/share/whisper.cpp/models."
+}

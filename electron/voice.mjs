@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { cleanTranscript, validVoiceLanguage, validVoiceMode, validVoiceWav, voiceDefaults } from "../shared/voice.mjs";
-import { keepAudio, runStt, sttArgv, sttConfigured, sttFailures } from "./stt.mjs";
+import { keepAudio, resolveStt, runStt, sttFailures } from "./stt.mjs";
 
 export class Voice {
   constructor({ dataDir, environment = process.env }) {
@@ -12,11 +12,19 @@ export class Voice {
     this.environment = environment;
   }
 
-  info() {
-    const configured = sttConfigured(this.environment);
+  // The data folder doubles as the app-data folder the `stt` file lives in.
+  stt() {
+    return resolveStt({ environment: this.environment, appData: this.dataDir });
+  }
+
+  async info() {
+    const engine = await this.stt();
     return {
-      configured,
-      valid: configured ? !!sttArgv(this.environment.OMARKIE_STT) : false,
+      configured: !!engine.source,
+      valid: engine.valid,
+      engine: engine.engine,
+      source: engine.source,
+      notes: engine.notes ?? [],
       key: (this.environment.OMARKIE_STT_KEY || voiceDefaults.defaultKey).trim(),
       language: validVoiceLanguage(this.environment.OMARKIE_STT_LANG) ? this.environment.OMARKIE_STT_LANG : "auto",
       maxSeconds: voiceDefaults.maxSeconds,
@@ -24,8 +32,7 @@ export class Voice {
   }
 
   async transcribe({ wavBase64, mode = "dictation", language, signal, discardOnFailure = false }) {
-    if (!sttConfigured(this.environment)) return { ok: false, code: "config", text: null, message: sttFailures.config };
-    const argv = sttArgv(this.environment.OMARKIE_STT);
+    const { argv } = await this.stt();
     if (!argv) return { ok: false, code: "config", text: null, message: sttFailures.config };
     if (typeof wavBase64 !== "string" || !wavBase64) return { ok: false, code: "bad-audio", text: null, message: sttFailures["bad-audio"] };
     const bytes = Buffer.from(wavBase64, "base64");
@@ -51,8 +58,7 @@ export class Voice {
 
   // omarkie-axi path: one existing WAV file, no renderer and no temporary copy.
   async transcribeFile(file, { mode = "dictation", language } = {}) {
-    if (!sttConfigured(this.environment)) return { ok: false, code: "config", text: null, message: sttFailures.config };
-    const argv = sttArgv(this.environment.OMARKIE_STT);
+    const { argv } = await this.stt();
     if (!argv) return { ok: false, code: "config", text: null, message: sttFailures.config };
     const bytes = await readFile(file).catch(() => null);
     if (!bytes?.length) return { ok: false, code: "bad-audio", text: null, message: "Audio file not found." };

@@ -1,0 +1,18 @@
+{
+  "{{engine}} (found on this computer)": "{{engine}} (găsit pe acest computer)",
+  "{{engine}} (Omarchy dictation default)": "{{engine}} (dictarea implicită Omarchy)",
+  "{{engine}} cannot transcribe a file, so it is not used.": "{{engine}} nu poate transcrie un fișier, așa că nu este folosit.",
+  "{{engine}} is the Omarchy dictation default but is not installed.": "{{engine}} este dictarea implicită Omarchy, dar nu este instalat.",
+  "Also show Timeline, Voice, Memo and Lecture as separate pencil-case buttons beside Media": "Arată și Cronologie, Voce, Notă vocală și Curs ca butoane separate în penar, lângă Media",
+  "Media: record, attach, transcribe, Timeline": "Media: înregistrează, atașează, transcrie, Cronologie",
+  "Record lecture": "Înregistrează cursul",
+  "Separate media buttons in the pencil case": "Butoane media separate în penar",
+  "Set up voice: choose voxtype in Omarchy Setup > Defaults > Dictation, install whisper-cli with a model, or set OMARKIE_STT.": "Configurează vocea: alege voxtype în Omarchy Setup > Defaults > Dictation, instalează whisper-cli cu un model sau setează OMARKIE_STT.",
+  "Speech command saved in app data": "Comandă vocală salvată în datele aplicației",
+  "Speech engine: {{engine}}": "Motor de voce: {{engine}}",
+  "Superwhisper is in cloud mode, so it is not used: audio would leave this computer. Switch it to an offline model.": "Superwhisper este în modul cloud, așa că nu este folosit: sunetul ar părăsi acest computer. Treci la un model offline.",
+  "Superwhisper's mode could not be read, so it is not used.": "Modul Superwhisper nu a putut fi citit, așa că nu este folosit.",
+  "Voice and media": "Voce și media",
+  "Voxtype's default model is English only; Spanish needs a multilingual model.": "Modelul implicit voxtype înțelege doar engleza; spaniola are nevoie de un model multilingv.",
+  "whisper-cli has no model in ~/.local/share/whisper.cpp/models.": "whisper-cli nu are niciun model în ~/.local/share/whisper.cpp/models."
+}
