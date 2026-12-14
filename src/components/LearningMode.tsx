@@ -561,7 +561,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   // Flatten writes visible highlights as ==text==; the study marks it wrote are kept here so its Undo brings them back.
   const [flattenOpen, setFlattenOpen] = useState(false);
   const flattenMarks = study.entries.filter((entry): entry is MarkEntry => entry.type === "mark" && visibleSheet(entry.sheet) && !isCapture(entry));
-  const flattenHighlights = flattenMarks.map(entry => ({ id: entry.id, quote: entry.anchor.quote, line: entry.anchor.line }));
+  const flattenHighlights = flattenMarks.map(entry => ({ id: entry.id, quote: entry.anchor.quote, line: locations.get(entry.id) ?? entry.anchor.line }));
   const flattenKey = (id: string) => JSON.stringify([vault, note, id]);
   async function dropHighlights(ids: string[]) {
     for (const entry of flattenMarks.filter(item => ids.includes(item.id))) {
