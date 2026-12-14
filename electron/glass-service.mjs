@@ -3542,7 +3542,7 @@ function validBoardSvg(input) {
   if (Buffer.byteLength(input) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
   if (!boardSvgEditable(input)) throw new Error("A board picture needs its Excalidraw scene embedded.");
   // javascript: counts only inside a tag: a drawn text label may say "JavaScript: event loop".
-  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|<[^>]*javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
+  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|<[^>]*javascript:|url\(\s*["']?\s*javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
   return input.endsWith("\n") ? input : `${input}\n`;
 }
 

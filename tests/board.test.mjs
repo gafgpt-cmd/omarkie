@@ -57,7 +57,7 @@ test("a saved board also writes its picture: an SVG with the scene embedded, whi
 
     const sceneFile = path.join(vault, saved.asset), sceneBytes = await readFile(sceneFile, "utf8");
     const changed = { ...scene, elements: [{ id: "moved", type: "rectangle", x: 9, y: 9 }] };
-    for (const bad of ["<p>no</p>", svg.replace("<rect", "<script>alert(1)</script><rect"), svg.replace("<rect", "<rect onload=\"x()\""), svg.replace("<rect", "<a href=\"javascript:x()\"/><rect"), svg.replace(/<metadata>.*<\/metadata>/, "")])
+    for (const bad of ["<p>no</p>", svg.replace("<rect", "<script>alert(1)</script><rect"), svg.replace("<rect", "<rect onload=\"x()\""), svg.replace("<rect", "<a href=\"javascript:x()\"/><rect"), svg.replace("<rect", "<style>a{background:url(javascript:x)}</style><rect"), svg.replace(/<metadata>.*<\/metadata>/, "")])
       await assert.rejects(service.request({ action: "board", mode: "save", note: "note.md", magnet: "pic", scene: changed, svg: bad }));
     assert.equal(await readFile(path.join(vault, saved.picture), "utf8"), picture, "a refused picture never replaces the saved one");
     assert.equal(await readFile(sceneFile, "utf8"), sceneBytes, "a refused picture leaves the saved scene untouched");
