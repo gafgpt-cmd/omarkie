@@ -2,13 +2,13 @@ import type { GlassAnchor } from "./anchor-map";
 import type { GlassMagnet } from "./glass-model";
 import {
   arrowColors, arrowHeads, arrowStyles, validArrowEnd,
-  type ArrowColor, type ArrowEnd, type ArrowHead, type ArrowStyle,
+  type ArrowColor, type ArrowEnd, type ArrowHead, type ArrowSpot, type ArrowStyle, type ArrowWord,
 } from "../../shared/glass-marks.mjs";
 
 // G8 arrows: pure geometry, so the renderer only draws and the unit test can prove the route.
 export interface Box { x: number; y: number; width: number; height: number }
 export interface Point { x: number; y: number }
-export interface EndMark extends Box { name?: string }
+export interface EndMark extends Box { name?: string; point?: Point }
 
 export interface ArrowMark {
   id: string;
@@ -108,10 +108,11 @@ export function midpoint(from: Point, to: Point, style: ArrowStyle, bend = 44): 
   return { x: (from.x + to.x) / 2 + nx * offset * 0.75, y: (from.y + to.y) / 2 + ny * offset * 0.75 };
 }
 
-export function routeArrow(arrow: ArrowMark, fromBox: Box, toBox: Box): ArrowRoute {
-  const rawFrom = { x: fromBox.x + fromBox.width / 2, y: fromBox.y + fromBox.height / 2 };
-  const rawTo = { x: toBox.x + toBox.width / 2, y: toBox.y + toBox.height / 2 };
-  const from = edgePoint(fromBox, rawTo), to = edgePoint(toBox, rawFrom);
+// A pinned end (word, corner, edge or free spot) is used as is; an unpinned end meets its box edge.
+export function routeArrow(arrow: ArrowMark, fromBox: EndMark, toBox: EndMark): ArrowRoute {
+  const rawFrom = fromBox.point ?? { x: fromBox.x + fromBox.width / 2, y: fromBox.y + fromBox.height / 2 };
+  const rawTo = toBox.point ?? { x: toBox.x + toBox.width / 2, y: toBox.y + toBox.height / 2 };
+  const from = fromBox.point ?? edgePoint(fromBox, rawTo), to = toBox.point ?? edgePoint(toBox, rawFrom);
   const path = arrowPath(from, to, arrow.style);
   return { id: arrow.id, d: path.d, head: headPath(path.end, path.angle, arrow.head), filled: arrow.head === "solid",
     from, to, label: midpoint(from, to, arrow.style) };
@@ -133,14 +134,53 @@ export interface ArrowEndContext {
   line(anchor: GlassAnchor): number | null;
   elementAt(line: number, id?: string): EndMark | undefined;
   magnet(id: string): EndMark | undefined;
+  word?(line: number, id: string, word: ArrowWord): Box | undefined;
+}
+
+export function spotIn(box: Box, at: ArrowSpot): Point {
+  return { x: box.x + box.width * at.x, y: box.y + box.height * at.y };
+}
+
+export type ArrowSnap = "corner" | "edge" | "center" | "word" | "free";
+
+const edgeSpots: readonly (readonly [number, number, ArrowSnap])[] = [
+  [0, 0, "corner"], [0.5, 0, "edge"], [1, 0, "corner"], [0, 0.5, "edge"],
+  [1, 0.5, "edge"], [0, 1, "corner"], [0.5, 1, "edge"], [1, 1, "corner"],
+];
+
+// Corners and edge midpoints pull the end within `radius`; anywhere else the end stays where it was pressed.
+export function snapSpot(box: Box, at: Point, radius = 8, center = true): { at: ArrowSpot; point: Point; snap: ArrowSnap } {
+  let best: { at: ArrowSpot; point: Point; snap: ArrowSnap; distance: number } | undefined;
+  const spots = center ? [...edgeSpots, [0.5, 0.5, "center"] as const] : edgeSpots;
+  for (const [x, y, snap] of spots) {
+    const point = spotIn(box, { x, y }), distance = Math.hypot(point.x - at.x, point.y - at.y);
+    if (distance <= radius && (!best || distance < best.distance)) best = { at: { x, y }, point, snap, distance };
+  }
+  if (best) return { at: best.at, point: best.point, snap: best.snap };
+  return { at: fractionIn(box, at), point: at, snap: "free" };
+}
+
+export function fractionIn(box: Box, at: Point): ArrowSpot {
+  const part = (value: number, size: number) => size > 0 ? Math.round(Math.min(1, Math.max(0, value / size)) * 10_000) / 10_000 : 0.5;
+  return { x: part(at.x - box.x, box.width), y: part(at.y - box.y, box.height) };
 }
 
 // Both ends stay anchored: an element end re-finds its paragraph, a magnet end reads the magnet's box.
+// A word end re-finds its word in the reflowed text; a spot end keeps its place relative to the box.
 export function resolveArrowEnd(end: ArrowEnd, context: ArrowEndContext): EndMark | undefined {
-  if (end.kind === "magnet") return context.magnet(end.magnet);
+  if (end.kind === "magnet") {
+    const box = context.magnet(end.magnet);
+    return box && end.at ? { ...box, point: spotIn(box, end.at) } : box;
+  }
   const line = context.line(end.anchor);
   if (line === null) return;
-  return context.elementAt(line, end.element);
+  const box = context.elementAt(line, end.element);
+  if (!box) return;
+  if (end.word) {
+    const word = context.word?.(line, end.element, end.word);
+    return word ? { ...box, point: spotIn(word, end.at ?? { x: 0.5, y: 0.5 }) } : box;
+  }
+  return end.at ? { ...box, point: spotIn(box, end.at) } : box;
 }
 
 export function routeArrows(arrows: readonly ArrowMark[], context: ArrowEndContext): { routes: ArrowRoute[]; orphans: string[] } {

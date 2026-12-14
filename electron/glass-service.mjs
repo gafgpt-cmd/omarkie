@@ -17,7 +17,7 @@ import {
 import {
   inkColors, inkWidths, validInkBox, validInkColor, validInkParts, validInkSize, validInkTool,
 } from "../shared/ink-core.mjs";
-import { arrowColors, arrowHeads, arrowStyles, stickerIds, stickerLayer, validArrowEnd, validStickerImage } from "../shared/glass-marks.mjs";
+import { arrowColors, arrowEndKey, arrowHeads, arrowStyles, stickerIds, stickerLayer, validArrowEnd, validStickerImage } from "../shared/glass-marks.mjs";
 import {
   validCompareFields, validMeasureFields, validSheetLabelFields, validTraceFields,
 } from "../shared/glass-visual.mjs";
@@ -3196,8 +3196,7 @@ export function arrowFields(fields, partial) {
     values.head ??= "solid";
     values.label ??= "";
   }
-  if (values.from && values.to && values.from.kind === values.to.kind &&
-      (values.from.element ?? values.from.magnet) === (values.to.element ?? values.to.magnet))
+  if (values.from && values.to && arrowEndKey(values.from) === arrowEndKey(values.to))
     throw new Error("An arrow needs two different ends.");
   return values;
 }
