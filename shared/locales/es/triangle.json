@@ -35,5 +35,9 @@
   "Pinned to the note. Undo takes it off.": "Fijado en la nota. Deshacer lo quita.",
   "Open the card on the board": "Abrir la tarjeta en el tablero",
   "Card re-anchored to line {{line}}": "Tarjeta reanclada a la línea {{line}}",
-  "Put the card back on line {{line}}": "Devolver la tarjeta a la línea {{line}}"
+  "Put the card back on line {{line}}": "Devolver la tarjeta a la línea {{line}}",
+  "Spatial recall": "Recuerdo espacial",
+  "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Recuerdo espacial: antes de la respuesta, pregunta dónde está la tarjeta en el tablero de la nota; la respuesta la lleva volando allí. Las notas no cambian.",
+  "Where was it on the note board?": "¿Dónde estaba en el tablero de la nota?",
+  "Here on the note board": "Aquí, en el tablero de la nota"
 }

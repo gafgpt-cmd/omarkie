@@ -35,5 +35,9 @@
   "Pinned to the note. Undo takes it off.": "Fixat în notă. Anulează îl scoate.",
   "Open the card on the board": "Deschide cardul pe tablă",
   "Card re-anchored to line {{line}}": "Card reancorat la rândul {{line}}",
-  "Put the card back on line {{line}}": "Pune cardul înapoi la rândul {{line}}"
+  "Put the card back on line {{line}}": "Pune cardul înapoi la rândul {{line}}",
+  "Spatial recall": "Reamintire spațială",
+  "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Reamintire spațială: înainte de răspuns, întreabă unde stă cardul pe tabla notei; răspunsul îl duce în zbor acolo. Notele nu se schimbă.",
+  "Where was it on the note board?": "Unde era pe tabla notei?",
+  "Here on the note board": "Aici, pe tabla notei"
 }

@@ -31,5 +31,9 @@
   "Pinned to the note. Undo takes it off.": "已钉到笔记。撤销即可移除。",
   "Open the card on the board": "在白板上打开这张卡片",
   "Card re-anchored to line {{line}}": "卡片已重新锚定到第 {{line}} 行",
-  "Put the card back on line {{line}}": "把卡片放回第 {{line}} 行"
+  "Put the card back on line {{line}}": "把卡片放回第 {{line}} 行",
+  "Spatial recall": "空间回忆",
+  "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "空间回忆：显示答案前，先问卡片在笔记白板上的位置；答案会把它飞回原处。评分不变。",
+  "Where was it on the note board?": "它在笔记白板的哪里？",
+  "Here on the note board": "就在笔记白板这里"
 }

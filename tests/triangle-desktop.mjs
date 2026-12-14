@@ -273,6 +273,43 @@ try {
   await shell.getByRole("button", { name: t("Close board"), exact: true }).click();
   await expect(shell).toBeHidden();
 
+  // OM-170 spatial recall: a due card that sits on the board asks where it was; Show answer flies it to its place.
+  // On by default; the switch turns it off and stays off. Grading is the same FSRS queue.
+  assert.equal(cardLink((await sent("comment"))[0]).id, "m-comment");
+  assert.deepEqual(await page.evaluate(async () => {
+    const reply = await window.desktop.glass({ action: "srs-card", note: "lecture.md", magnet: "m-comment", front: "Why does mixing help?", back: "Interleaving." });
+    return reply?.ok ? [] : [reply?.error];
+  }), []);
+  const rail = page.getByRole("region", { name: "Layers", exact: true }).or(page.getByRole("group", { name: "Layers", exact: true }));
+  const cardsPanel = page.getByRole("complementary", { name: "Study cards", exact: true });
+  const study = page.getByRole("complementary", { name: "Test me", exact: true });
+  const testMe = async () => {
+    const compact = rail.getByRole("button", { name: "Layers", exact: true }).and(page.locator('[aria-expanded="false"]'));
+    if (await compact.isVisible()) await compact.click();
+    await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+    await cardsPanel.getByRole("button", { name: "Test me", exact: true }).click();
+  };
+  await testMe();
+  const recall = study.locator('[data-spatial-recall]'), flying = recall.locator("[data-spatial-recall-card]");
+  await expect(recall).toBeVisible();
+  await expect(flying).toHaveText("?");
+  await expect(recall).toContainText("Where was it on the note board?");
+  assert.ok((await recall.locator(".spatial-recall-near").count()) >= 3, "the card's neighbours show, blurred");
+  const before = await flying.boundingBox();
+  const toggle = study.locator("[data-spatial-recall-switch]");
+  assert.equal(await toggle.locator("xpath=..").getAttribute("title"), t("Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged."));
+  await study.getByRole("button", { name: "Show answer", exact: true }).click();
+  await expect(recall).toHaveAttribute("data-revealed", "true");
+  await expect(flying).toContainText("Why does mixing help?");
+  await expect.poll(async () => { const box = await flying.boundingBox(); return Math.round(Math.hypot(box.x - before.x, box.y - before.y)); }).toBeGreaterThan(4);
+  await expect(recall).toContainText("Here on the note board");
+  await toggle.click();
+  await expect(recall).toHaveCount(0);
+  await study.getByRole("button", { name: "3 · Good", exact: true }).click();
+  await expect(study).toContainText("Rated: 1");
+  await study.getByRole("button", { name: "Back to cards", exact: true }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem("omarkie:spatial-recall")), "off");
+
   assert.equal(await readFile(path.join(folder, "lecture.md"), "utf8"), note, "sending never edits the note");
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);

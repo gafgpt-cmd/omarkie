@@ -199,6 +199,7 @@ Open from **Practice → Study cards**:
 - **Mimic exam**: paste past exam questions; matches their style and MCQ percentage using your note's content.
 - **Quick review**: shows every question + answer together (`↑`/`↓` to walk) without changing due dates.
 - **Test me**: blurs the document and runs FSRS spaced repetition (`Space` reveal; `1` Again, `2` Hard, `3` Good, `4` Easy).
+  - **Spatial recall** (on by default, switch at the bottom of Test me): a card that is also on its note board shows a small map of the board, neighbours blurred, card as **?** in the middle. Reveal flies it to its place. Grades unchanged.
 
 ### B. Glass Cards (Pinned on the Page)
 Open from **Glass toolbar → Card**:

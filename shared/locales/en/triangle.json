@@ -33,5 +33,9 @@
   "Pinned to the note. Undo takes it off.": "Pinned to the note. Undo takes it off.",
   "Open the card on the board": "Open the card on the board",
   "Card re-anchored to line {{line}}": "Card re-anchored to line {{line}}",
-  "Put the card back on line {{line}}": "Put the card back on line {{line}}"
+  "Put the card back on line {{line}}": "Put the card back on line {{line}}",
+  "Spatial recall": "Spatial recall",
+  "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.",
+  "Where was it on the note board?": "Where was it on the note board?",
+  "Here on the note board": "Here on the note board"
 }

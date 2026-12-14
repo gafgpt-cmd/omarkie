@@ -124,6 +124,7 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 - In **Estudio**, choose **Add to memory palace**, then pick a board or create one.
 - Each note gets one study sheet snapshot per board. Re-adding centers the card without changing its text or position.
 - Move and connect the cards like any others. The `.canvas` has the sheet, AI attribution and source quotes, so it opens in Obsidian without Omarkie.
+- **Spatial recall**: in **Test me**, a due card that sits on its note board asks where it was; the answer flies it there among its blurred neighbours. Switch in Test me, on by default.
 
 ## Offline
 

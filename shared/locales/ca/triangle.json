@@ -35,5 +35,9 @@
   "Pinned to the note. Undo takes it off.": "Fixat a la nota. Desfer el treu.",
   "Open the card on the board": "Obre la targeta al tauler",
   "Card re-anchored to line {{line}}": "Targeta reancorada a la línia {{line}}",
-  "Put the card back on line {{line}}": "Torna la targeta a la línia {{line}}"
+  "Put the card back on line {{line}}": "Torna la targeta a la línia {{line}}",
+  "Spatial recall": "Record espacial",
+  "Spatial recall: before the answer, ask where the card sits on the note board; the answer flies it there. Grades are unchanged.": "Record espacial: abans de la resposta, pregunta on és la targeta al tauler de la nota; la resposta l'hi porta volant. Les qualificacions no canvien.",
+  "Where was it on the note board?": "On era al tauler de la nota?",
+  "Here on the note board": "Aquí, al tauler de la nota"
 }
