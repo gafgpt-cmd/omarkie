@@ -2,10 +2,11 @@ import { RenderedHtml } from "./RenderedHtml";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, BookMarked, Calculator, Check, ChevronDown, CircleHelp, ExternalLink, FoldVertical, GitBranch, ListChecks, Sparkles, Trash2 } from "lucide-react";
 import { findIdentifiers } from "../../shared/bubble-context.mjs";
-import { cardTitle, foldLineIsEvidence, type CardKind } from "../../shared/glass-cards.mjs";
-import { anchorOf, nearestBlock } from "../glass/glass-model";
+import { cardDefaults, cardTitle, foldLineIsEvidence, noteHeadings, type CardKind } from "../../shared/glass-cards.mjs";
+import { anchorOf } from "../glass/glass-model";
 import { captureAnchor, type GlassBlock } from "../glass/anchor-map";
-import { newCardId, cardBlock, type GlassCard } from "../glass/card-model";
+import { newCardId, cardBlock, cardMaxWidth, cardMinWidth, type GlassCard } from "../glass/card-model";
+import { vaultFiles, vaultNotes } from "../editor/embeds";
 import { assertCalcDefinition, CalcError, normalizeCalcInputs, type CalcInput } from "../../shared/calc-model.mjs";
 import { flowOutline, parseFlowOutline } from "../../shared/flow-model.mjs";
 import srsLimits from "../../shared/srs-card-limits.json";
@@ -39,14 +40,19 @@ function brokenText(state: StaticState) {
   return "";
 }
 
-// G9: a card is one pill in the margin; unfolding stays on the glass and never reflows the page.
+// G9: a card is a pill on the glass; unfolding stays on the glass and never reflows the page.
+// The pill is the card's handle: drag it anywhere, click it to open. A free card sits where it was put.
 // The wrapper stays mounted across fold/unfold, so keyboard focus survives; the body's state only exists while open.
-function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, onMerge, onMark, onAccept, onLayer }: {
-  card: GlassCard; place: Place; note: string; live?: LiveTutor;
+function GlassCardView({ card, place, note, live, fresh, locked, onToggle, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, onMove, onResize }: {
+  card: GlassCard; place: Place; note: string; live?: LiveTutor; fresh?: boolean; locked?: boolean;
   onToggle(): void; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void; onLayer(layer: string): void;
+  onTitle(title: string): void; onMove(left: number, top: number): void; onResize(width: number): void;
 }) {
   // Inputs stay in the session, not the journal; folding the card must not wipe what was typed.
   const [calcValues, setCalcValues] = useState<CalcValues>({});
+  const wrapper = useRef<HTMLDivElement>(null);
+  const press = useRef<{ pointer: number; x: number; y: number; moved: boolean }>(undefined);
+  const dragged = useRef(false);
   // A card made without a title is named the way a reload names it (an AI card by its question).
   const title = cardTitle(card);
   // Opening a card clears the page element selection, as a comment bubble does, so its pill never covers the card.
@@ -54,8 +60,39 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
     if (card.folded) window.dispatchEvent(new CustomEvent("omarkie:element-dismiss"));
     onToggle();
   };
-  return <div className="glass-card" data-card={card.id} data-card-kind={card.card} data-card-layer="ai-cards" data-glass-layer="cards"
-    data-folded={card.folded || undefined} data-compact={place.width === 24 || undefined} style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
+  const drop = (left: number, top: number) => {
+    const element = wrapper.current;
+    if (element) { element.style.left = `${left}px`; element.style.top = `${top}px`; }
+    onMove(left, top);
+  };
+  const grab = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || locked) return;
+    press.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const drag = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const start = press.current, element = wrapper.current;
+    if (!start || start.pointer !== event.pointerId || !element) return;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    if (!start.moved && Math.hypot(dx, dy) < 5) return;
+    start.moved = true;
+    element.classList.add("is-lifting");
+    element.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  };
+  const release = (event: React.PointerEvent<HTMLButtonElement>, cancel = false) => {
+    const start = press.current, element = wrapper.current;
+    if (!start || start.pointer !== event.pointerId) return;
+    press.current = undefined;
+    if (!start.moved || !element) return;
+    element.classList.remove("is-lifting");
+    element.style.removeProperty("transform");
+    if (cancel) return;
+    dragged.current = true;
+    drop(place.x + event.clientX - start.x, place.y + event.clientY - start.y);
+  };
+  return <div className="glass-card" ref={wrapper} data-card={card.id} data-card-kind={card.card} data-card-layer="ai-cards" data-glass-layer="cards"
+    data-folded={card.folded || undefined} data-free={card.free || undefined} data-compact={place.width === 24 || undefined}
+    style={{ left: `${place.x}px`, top: `${place.y}px`, width: `${place.width}px` }}
     tabIndex={0} role="group" aria-label={t("{{kind}} card: {{title}}", { kind: kindLabel(card.card), title })}
     onKeyDown={event => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -68,11 +105,16 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
       }
       if (!typing && (event.key === "f" || event.key === "F")) { event.preventDefault(); toggle(); return; }
       if (event.target !== event.currentTarget) return;
-      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
+      const step = event.shiftKey ? 32 : 8, arrows: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      if (arrows[event.key] && !locked) { event.preventDefault(); drop(place.x + arrows[event.key][0], place.y + arrows[event.key][1]); }
+      else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggle(); }
       else if (!typing && (event.key === "Delete" || event.key === "Backspace")) { event.preventDefault(); onDelete(); }
     }}>
     <button type="button" className="glass-card-pill" data-card-pill aria-expanded={!card.folded}
-      title={`${title} · ${kindLabel(card.card)}`} aria-label={`${title} · ${kindLabel(card.card)}`} onClick={toggle}>
+      title={locked ? `${title} · ${kindLabel(card.card)}` : t("{{title}} · {{kind}}. Click to open, drag to move.", { title, kind: kindLabel(card.card) })}
+      aria-label={`${title} · ${kindLabel(card.card)}`}
+      onPointerDown={grab} onPointerMove={drag} onPointerUp={event => release(event)} onPointerCancel={event => release(event, true)}
+      onClick={() => { if (dragged.current) { dragged.current = false; return; } toggle(); }}>
       <KindIcon kind={card.card} />
       <span className="glass-card-title">{title}</span>
       <small className="glass-card-kind">{kindLabel(card.card)}</small>
@@ -80,19 +122,70 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
       {card.proposed && <small className="glass-card-proposal-badge" data-card-proposal-badge>{t("Proposal")}</small>}
       <ChevronDown size={12} className="glass-card-chevron" aria-hidden="true" />
     </button>
-    {!card.folded && <CardBody card={card} note={note} live={live} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
-      onAccept={onAccept} onLayer={onLayer} calcValues={calcValues} onCalcChange={setCalcValues} />}
+    {!card.folded && <CardBody card={card} note={note} live={live} fresh={fresh} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
+      onAccept={onAccept} onLayer={onLayer} onTitle={onTitle} calcValues={calcValues} onCalcChange={setCalcValues} />}
+    {!card.folded && card.free && !locked && <ResizeGrip wrapper={wrapper} width={place.width} onResize={onResize} />}
   </div>;
 }
 
 // Card callbacks only close over the card id, so a fold or cache patch must not re-render the other pills.
 export default memo(GlassCardView, (previous, next) =>
   previous.card === next.card && previous.note === next.note && previous.live === next.live
+  && previous.fresh === next.fresh && previous.locked === next.locked
   && previous.place.x === next.place.x && previous.place.y === next.place.y && previous.place.width === next.place.width);
 
-function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAccept, onLayer, calcValues, onCalcChange }: {
-  card: GlassCard; note: string; live?: LiveTutor; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
-  onAccept(): void; onLayer(layer: string): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
+// The right edge of an open free card: drag to make it wider or narrower.
+function ResizeGrip({ wrapper, width, onResize }: { wrapper: { current: HTMLDivElement | null }; width: number; onResize(width: number): void }) {
+  const press = useRef<{ pointer: number; x: number }>(undefined);
+  const clamp = (value: number) => Math.round(Math.max(cardMinWidth, Math.min(cardMaxWidth, value)));
+  return <span className="glass-card-grip" data-card-grip role="separator" aria-orientation="vertical" title={t("Drag to resize the card")}
+    onPointerDown={event => {
+      if (event.button !== 0) return;
+      event.preventDefault(); event.stopPropagation();
+      press.current = { pointer: event.pointerId, x: event.clientX };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={event => {
+      if (press.current?.pointer !== event.pointerId || !wrapper.current) return;
+      wrapper.current.style.width = `${clamp(width + event.clientX - press.current.x)}px`;
+    }}
+    onPointerUp={event => {
+      const start = press.current;
+      press.current = undefined;
+      if (start?.pointer !== event.pointerId) return;
+      const next = clamp(width + event.clientX - start.x);
+      if (next !== width) onResize(next);
+    }}
+    onPointerCancel={() => { press.current = undefined; if (wrapper.current) wrapper.current.style.width = `${width}px`; }} />;
+}
+
+// The card's name, typed over in place; Enter or leaving the field keeps it, Escape puts the old one back.
+// The title reads as wrapped text; a click (or a new card) turns it into a field.
+function TitleField({ title, named, fresh, onTitle }: { title: string; named: string; fresh?: boolean; onTitle(title: string): void }) {
+  const [draft, setDraft] = useState(title);
+  const [editing, setEditing] = useState(!!fresh);
+  const field = useRef<HTMLInputElement>(null);
+  const kept = useRef(false);
+  useEffect(() => { setDraft(title); }, [title]);
+  useEffect(() => { if (fresh) setEditing(true); }, [fresh]);
+  useEffect(() => { if (editing) { field.current?.focus(); field.current?.select(); } }, [editing]);
+  if (!editing) return <button type="button" className="glass-card-title-text" data-card-title-show data-empty={!draft && !named || undefined}
+    title={t("Card title: click to rename")} onClick={() => setEditing(true)}>{draft || named || t("Name this card")}</button>;
+  const done = (value: string) => { onTitle(value); setEditing(false); };
+  return <input ref={field} className="glass-card-title-edit" data-card-title-edit value={draft} maxLength={cardDefaults.titleLimit}
+    aria-label={t("Card title")} title={t("Card title: type to rename")} placeholder={named || t("Name this card")}
+    onChange={event => setDraft(event.target.value)}
+    onFocus={() => { kept.current = false; }}
+    onBlur={() => { if (!kept.current) done(draft.trim()); }}
+    onKeyDown={event => {
+      if (event.key === "Enter") { event.preventDefault(); kept.current = true; done(draft.trim()); }
+      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); kept.current = true; setDraft(title); done(title); }
+    }} />;
+}
+
+function CardBody({ card, note, live, fresh, onCached, onDelete, onMerge, onMark, onAccept, onLayer, onTitle, calcValues, onCalcChange }: {
+  card: GlassCard; note: string; live?: LiveTutor; fresh?: boolean; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
+  onAccept(): void; onLayer(layer: string): void; onTitle(title: string): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
 }) {
   const [staticState, setStaticState] = useState<StaticState>({ status: "ok" });
   const [choice, setChoice] = useState<number>();
@@ -110,10 +203,24 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
     const fit = () => {
       const tray = document.querySelector<HTMLElement>("[data-glass-tray]")?.getBoundingClientRect();
       const limit = Math.min(window.innerHeight - 12, tray ? tray.top - 8 : window.innerHeight - 72);
+      const wrapper = element.parentElement!, box = wrapper.getBoundingClientRect(), top = box.top;
+      // A free card opens under its pill, or over it when the window has no room below; never over the pill itself.
+      if (wrapper.dataset.free) {
+        const pill = wrapper.querySelector<HTMLElement>("[data-card-pill]")?.offsetHeight ?? 0;
+        const below = limit - (top + pill + 4), above = top - 12;
+        const down = below >= Math.min(220, element.scrollHeight) || below >= above;
+        element.style.maxHeight = `${Math.max(48, down ? below : above)}px`;
+        element.style.top = down ? `${pill + 4}px` : `${-Math.min(element.offsetHeight, above) - 4}px`;
+        const width = element.offsetWidth;
+        const shift = Math.max(8 - box.left, Math.min(0, window.innerWidth - 12 - box.left - width));
+        element.style.left = `${shift}px`;
+        const grip = wrapper.querySelector<HTMLElement>("[data-card-grip]");
+        if (grip) { grip.style.transform = `translateX(${shift}px)`; grip.style.top = element.style.top; }
+        return;
+      }
       element.style.maxHeight = `${Math.max(48, limit - 8)}px`;
-      const origin = element.parentElement!.getBoundingClientRect().top;
       const height = element.offsetHeight;
-      element.style.top = `${Math.max(8, Math.min(origin, limit - height)) - origin}px`;
+      element.style.top = `${Math.max(8, Math.min(top, limit - height)) - top}px`;
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -181,7 +288,9 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
     ? kindLabel(card.card) : title;
   return <section className="glass-card-panel" data-card-panel ref={panel}>
     <header className="glass-card-head">
-      <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{heading}</span>
+      {card.card === "fold" || card.card === "prompt"
+        ? <span className="glass-card-heading"><KindIcon kind={card.card} size={13} />{heading}</span>
+        : <span className="glass-card-heading"><KindIcon kind={card.card} size={13} /><TitleField title={card.title} named={title} fresh={fresh} onTitle={onTitle} /></span>}
       <div className="glass-card-actions">
         <button type="button" data-card-mark aria-label={t("Mark for exam")} title={card.marked ? t("Marked for exam") : t("Mark for exam")}
           aria-pressed={card.marked} onClick={() => onMark(!card.marked)}>★</button>
@@ -282,14 +391,72 @@ function parseCalcInputLines(source: string): CalcInput[] {
   });
 }
 
-// Creation stays explicit: one dialog for the kinds, anchored to the paragraph the reader last clicked,
-// else the one under the first visible block.
-export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
-  blocks: GlassBlock[]; point: { x: number; y: number }; pickedBlock?: GlassBlock;
+type LinkOption = { link: string; label: string; detail: string; note?: string };
+const noteName = (relative: string) => relative.replace(/\.md$/i, "");
+
+// Picks what a section card shows: a heading in this note, another note, or a heading inside it.
+// Plain labels first; the raw [[link]] stays under "Link text" for people who want to type it.
+function LinkPicker({ note, markdown, link, setLink }: { note: string; markdown(): string; link: string; setLink(link: string): void }) {
+  const [query, setQuery] = useState("");
+  const [browse, setBrowse] = useState<{ relative: string; headings: string[] }>();
+  const [active, setActive] = useState(0);
+  const here = useMemo(() => noteHeadings(markdown()).map(({ text }) => text), [markdown]);
+  const files = useMemo(() => vaultFiles().map(file => file.relative)
+    .filter(relative => /\.md$/i.test(relative) && relative !== note).sort((a, b) => a.localeCompare(b)), [note]);
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const fits = (value: string) => words.every(word => value.toLowerCase().includes(word));
+  const options: LinkOption[] = browse
+    ? [{ link: `[[${noteName(browse.relative)}]]`, label: t("Whole note"), detail: noteName(browse.relative) },
+      ...browse.headings.filter(fits).map(heading => ({ link: `[[${noteName(browse.relative)}#${heading}]]`, label: heading, detail: noteName(browse.relative) }))]
+    : [...here.filter(fits).map(heading => ({ link: `[[#${heading}]]`, label: heading, detail: t("This note") })),
+      ...files.filter(relative => fits(noteName(relative))).slice(0, 60)
+        .map(relative => ({ link: `[[${noteName(relative)}]]`, label: noteName(relative).split("/").pop()!, detail: noteName(relative), note: relative }))];
+  const shown = options.slice(0, 80);
+  useEffect(() => { setActive(0); }, [query, browse]);
+  async function open(relative: string) {
+    const [found] = await vaultNotes([relative]);
+    setQuery("");
+    setBrowse({ relative, headings: found ? noteHeadings(found.content).map(({ text }) => text) : [] });
+  }
+  const choose = (option: LinkOption) => setLink(option.link);
+  const picked = options.find(option => option.link === link);
+  return <div className="glass-card-picker" data-card-new-picker>
+    <span className="glass-card-picker-label">{t("What should the card show?")}</span>
+    {browse && <button type="button" className="glass-card-picker-back" data-card-new-link-back title={t("Back to all notes")}
+      onClick={() => { setBrowse(undefined); setQuery(""); }}>{t("‹ All notes")} · {noteName(browse.relative)}</button>}
+    <input type="search" value={query} placeholder={browse ? t("Search headings in this note") : t("Search headings and notes")}
+      aria-label={t("Search headings and notes")} data-card-new-link-search role="combobox" aria-expanded="true" aria-controls="glass-card-picker-list"
+      onChange={event => setQuery(event.target.value)}
+      onKeyDown={event => {
+        if (event.key === "ArrowDown") { event.preventDefault(); setActive(Math.min(shown.length - 1, active + 1)); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); setActive(Math.max(0, active - 1)); }
+        else if (event.key === "Enter" && shown[active]) { event.preventDefault(); choose(shown[active]); }
+        else if (event.key === "ArrowRight" && shown[active]?.note) { event.preventDefault(); void open(shown[active].note!); }
+      }} />
+    <ul className="glass-card-picker-list" id="glass-card-picker-list" role="listbox" aria-label={t("Headings and notes")}>
+      {shown.map((option, index) => <li key={option.link} role="option" aria-selected={option.link === link}
+        data-active={index === active || undefined}>
+        <button type="button" data-card-new-link-option={option.link} title={t("Show this in the card")}
+          onClick={() => choose(option)} onMouseEnter={() => setActive(index)}>
+          <span>{option.label}</span><small>{option.detail}</small>
+        </button>
+        {option.note && <button type="button" className="glass-card-picker-open" data-card-new-link-browse={option.note}
+          title={t("Pick a heading inside this note")} aria-label={t("Headings in {{note}}", { note: option.label })} onClick={() => void open(option.note!)}>›</button>}
+      </li>)}
+      {!shown.length && <li className="glass-card-picker-empty">{t("Nothing matches. Type the link below.")}</li>}
+    </ul>
+    {link && <p className="glass-card-picker-picked" data-card-new-link-picked>{t("Shows: {{target}}", { target: picked ? `${picked.detail} › ${picked.label}` : link.replace(/^\[\[|\]\]$/g, "") })}</p>}
+  </div>;
+}
+
+// Creation stays explicit: one dialog for the kinds; the card lands where the reader clicked or dropped it.
+// The title is typed on the card itself once it is on the page.
+export function NewCardDialog({ blocks, block, note, markdown, close, create }: {
+  blocks: GlassBlock[]; block: GlassBlock; note: string; markdown(): string;
   close(): void; create(card: GlassCard): void | Promise<boolean>;
 }) {
   const [kind, setKind] = useState<CardKind>("static");
-  const [title, setTitle] = useState(""), [link, setLink] = useState(""), [question, setQuestion] = useState("");
+  const [link, setLink] = useState(""), [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [choiceText, setChoiceText] = useState("");
   const [citation, setCitation] = useState(""), [formula, setFormula] = useState(""), [outputUnit, setOutputUnit] = useState("");
@@ -297,7 +464,7 @@ export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
-  const anchorBlock = pickedBlock ?? nearestBlock(blocks, point) ?? blocks[0];
+  const anchorBlock = block;
   const choices = choiceText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
     const at = line.indexOf("|");
     return at < 0 ? { label: line, body: "" } : { label: line.slice(0, at).trim(), body: line.slice(at + 1).trim() };
@@ -322,7 +489,7 @@ export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
       }
       if (kind === "flow") flow = parseFlowOutline(flowText);
       const result = create({
-        id: newCardId(), card: kind, title: kind === "prompt" ? "" : title.trim(),
+        id: newCardId(), card: kind, title: "",
         link: kind === "static" ? link.trim() : "", question: kind === "ai" || kind === "prompt" ? question.trim() : "",
         answer: kind === "prompt" ? answer.trim() : "", answerAt: "", choices: kind === "menu" ? choices : [],
         formula: kind === "calc" ? formula.trim() : "", inputs, unit: kind === "calc" ? outputUnit.trim() : "",
@@ -349,10 +516,14 @@ export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
         {(["static", "ai", "menu", "calc", "flow", "prompt"] as const).map(value => <button type="button" key={value} data-card-new-kind={value}
           disabled={saving} aria-pressed={kind === value} onClick={() => setKind(value)}><KindIcon kind={value} /><span>{kindLabel(value)}</span></button>)}
       </div>
-      {kind !== "prompt" && <label>{t("Title")}<input value={title} maxLength={200} placeholder={t("Shown in the margin")}
-        onChange={event => setTitle(event.target.value)} data-card-new-title /></label>}
-      {kind === "static" && <label>{t("Link")}<input value={link} maxLength={2048} placeholder="[[Note#Section]]"
-        onChange={event => setLink(event.target.value)} data-card-new-link required /></label>}
+      {kind === "static" && <>
+        <LinkPicker note={note} markdown={markdown} link={link} setLink={setLink} />
+        <details className="glass-card-link-raw">
+          <summary title={t("Type the link yourself, e.g. [[Note#Section]]")}>{t("Link text (advanced)")}</summary>
+          <input value={link} maxLength={cardDefaults.linkLimit} placeholder="[[Note#Section]]" aria-label={t("Link text")}
+            onChange={event => setLink(event.target.value)} data-card-new-link />
+        </details>
+      </>}
       {kind === "ai" && <label>{t("Question")}<textarea value={question} maxLength={4000} rows={2} placeholder={t("Ask one thing; the answer is cached")}
         onChange={event => setQuestion(event.target.value)} data-card-new-question required /></label>}
       {kind === "prompt" && <>
@@ -387,7 +558,7 @@ export function NewCardDialog({ blocks, point, pickedBlock, close, create }: {
           onChange={event => setCitation(event.target.value)} data-card-new-citation required /></label>
       </>}
       {error && <p className="glass-card-error" role="alert" data-card-new-error>{error}</p>}
-      <p className="glass-card-note">{t("Anchor: {{block}}", { block: (anchorBlock?.block ?? t("the first paragraph")).slice(0, 90) })}</p>
+      <p className="glass-card-note">{t("The card goes where you clicked, next to: {{block}}", { block: (anchorBlock?.block ?? "").slice(0, 90) })}</p>
       <div className="glass-card-new-actions">
         <button type="button" onClick={close}>{t("Cancel")}</button>
         <button type="submit" className="primary-button" data-card-new-submit disabled={!valid || !anchorBlock || saving}>{saving ? t("Saving…") : t("Add card")}</button>

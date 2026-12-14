@@ -374,26 +374,33 @@ export async function clip(page, text, words) {
   return id;
 }
 
-// Fills the "New card" dialog by keyboard: the card tool is the only pointer step when `keyboard` is off.
+// Fills the "New card" dialog by keyboard: Enter on the Card tool puts the card beside the reader's passage,
+// the body goes in the first field, and the title is typed on the new card itself.
 export async function card(page, t, kind, title, body, { keyboard = false } = {}) {
   const before = await page.locator(".glass-card").evaluateAll(nodes => nodes.map(node => node.dataset.card));
   const tool = page.locator('[data-glass-tool="card"]');
-  if (keyboard) { await tabTo(page, tool); await page.keyboard.press("Enter"); } else await tool.click();
+  if (keyboard) await tabTo(page, tool); else await tool.focus();
+  await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog").filter({ has: page.locator("[data-card-new]") });
   await expect(dialog).toBeVisible();
   const pick = dialog.locator(`[data-card-new-kind="${kind}"]`);
   if (keyboard) { await tabTo(page, pick); await page.keyboard.press("Enter"); } else await pick.click();
   await expect(pick).toHaveAttribute("aria-pressed", "true");
-  const name = dialog.locator("[data-card-new-title]");
-  if (keyboard) await tabTo(page, name); else await name.focus();
-  await page.keyboard.type(title);
-  await page.keyboard.press("Tab");
+  if (kind === "static") {
+    const advanced = dialog.locator(".glass-card-link-raw summary");
+    if (keyboard) { await tabTo(page, advanced); await page.keyboard.press("Enter"); } else await advanced.click();
+  }
+  const field = dialog.locator(kind === "static" ? "[data-card-new-link]" : "[data-card-new] textarea, [data-card-new] input:not([type=hidden])").first();
+  if (keyboard) await tabTo(page, field); else await field.focus();
   await page.keyboard.type(body);
   if (keyboard) { await tabTo(page, dialog.locator("[data-card-new-submit]")); await page.keyboard.press("Enter"); }
   else await dialog.locator("[data-card-new-submit]").click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => page.locator(".glass-card").count()).toBe(before.length + 1);
   const id = (await page.locator(".glass-card").evaluateAll(nodes => nodes.map(node => node.dataset.card))).find(id => !before.includes(id));
+  await expect(page.locator(`.glass-card[data-card="${id}"] [data-card-title-edit]`)).toBeFocused();
+  await page.keyboard.type(title);
+  await page.keyboard.press("Enter");
   await glassSaved(page);
   return id;
 }

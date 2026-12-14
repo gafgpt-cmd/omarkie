@@ -515,22 +515,29 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("GS-09 a new card anchors to the paragraph the reader clicked", async () => {
-      await rich.getByText(filler[9]).click();
+      // Armed, the card tool's surface takes the click: the card lands where the reader clicks.
       await page.locator('[data-glass-tool="card"]').click();
+      await rich.getByText(filler[9]).click({ force: true });
       const dialog = page.locator("[data-card-new]");
       await expect(dialog).toBeVisible();
       await dialog.locator('[data-card-new-kind="static"]').click();
+      await dialog.locator(".glass-card-link-raw summary").click();
       await dialog.locator("[data-card-new-link]").fill("[[Other#Section]]");
       await dialog.locator("[data-card-new-submit]").click();
       await expect(dialog).toHaveCount(0);
       await expect.poll(async () => (await listed(page)).filter(magnet => magnet.fields?.card === "static").map(magnet => magnet.fields.anchor?.landmarks?.[0]?.block)).toEqual([filler[9]]);
+      // A new card opens; fold it so its panel does not cover the next paragraph.
+      const made = page.locator('.glass-card[data-card-kind="static"]').last();
+      await made.locator("[data-card-pill]").click();
+      await expect(made).toHaveAttribute("data-folded", "true");
     });
 
     await check("GS-28 an AI card made without a title is named by its question", async () => {
       // The pencil case floats over the pane's bottom edge; a reader scrolls the paragraph up before clicking it.
       await rich.getByText(filler[11]).evaluate(element => element.scrollIntoView({ block: "center" }));
-      await rich.getByText(filler[11]).click();
+      // Armed, the card tool's surface takes the click: the card lands where the reader clicks.
       await page.locator('[data-glass-tool="card"]').click();
+      await rich.getByText(filler[11]).click({ force: true });
       const dialog = page.locator("[data-card-new]");
       await dialog.locator('[data-card-new-kind="ai"]').click();
       await dialog.locator("[data-card-new-question]").fill("What is kerma measured in?");

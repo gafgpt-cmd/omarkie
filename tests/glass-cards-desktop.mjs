@@ -116,7 +116,8 @@ const card = page => page.locator(`.glass-card`);
 async function foldState(page, kind, open) {
   const card = page.locator(`.glass-card[data-card-kind="${kind}"]`);
   const folded = await card.getAttribute("data-folded");
-  if (open ? folded === "true" : folded !== "true") await card.locator("[data-card-pill]").click();
+  // Enter on the pill: an open card's panel may float over another card's pill.
+  if (open ? folded === "true" : folded !== "true") await card.locator("[data-card-pill]").press("Enter");
   // A cold runner mounts the panel a few seconds after the pill click; the 5 s default failed on CI.
   if (open) await expect(card.locator("[data-card-panel]")).toBeVisible({ timeout: 30_000 });
   else await expect(card.locator("[data-card-panel]")).toHaveCount(0);
@@ -132,19 +133,25 @@ async function foldState(page, kind, open) {
     // Put the caret in the first paragraph so new cards anchor there.
     await rich.locator("p[data-cid]", { hasText: sourceText }).click();
     const add = async (kind, title, fill) => {
-      await page.locator('[data-glass-tool="card"]').click();
+      // Enter on the Card tool puts the card beside the passage with the caret; the title is typed on the card.
+      await page.locator('[data-glass-tool="card"]').press("Enter");
       const dialog = page.getByRole("dialog", { name: "New card" });
       await expect(dialog).toBeVisible();
       await dialog.locator(`[data-card-new-kind="${kind}"]`).click();
-      await dialog.locator("[data-card-new-title]").fill(title);
       await fill(dialog);
       await dialog.locator("[data-card-new-submit]").click();
       await expect(dialog).toHaveCount(0);
+      const name = page.locator("[data-card-title-edit]:focus");
+      await expect(name).toBeVisible();
+      await name.fill(title);
+      await name.press("Enter");
     };
 
     // Static: embeds the section and never copies it into the source note.
     await add("static", "Kerma section", async dialog => {
-      await dialog.locator("[data-card-new-link]").fill("[[reference#Kerma]]");
+      await dialog.locator("[data-card-new-link-search]").fill("reference");
+      await dialog.locator('[data-card-new-link-browse="reference.md"]').click();
+      await dialog.locator('[data-card-new-link-option="[[reference#Kerma]]"]').click();
     });
     const staticPill = page.locator('.glass-card[data-card-kind="static"] [data-card-pill]');
     await expect(staticPill).toContainText("Kerma section");
@@ -212,7 +219,11 @@ async function foldState(page, kind, open) {
     await expect(menu.locator('[data-card-choice="1"] [data-card-choice-body]')).toContainText("J/kg");
     await expect(menu.locator('[data-card-choice="0"] [data-card-choice-body]')).toHaveCount(0);
 
-    // A broken static link states its reason.
+    // A broken static link states its reason. Fold the open cards first: their panels float over the margin.
+    for (const open of [menu, ai]) {
+      if (await open.getAttribute("data-folded") !== "true") await open.locator("[data-card-pill]").click();
+      await expect(open).toHaveAttribute("data-folded", "true");
+    }
     await axiIn(vault, env, "glass", "add", "--note", doc, "--kind", "card", "--card", "static",
       "--title", "Missing source", "--link", "[[missing#Kerma]]", "--near", "Pair each short link");
     const broken = page.locator('.glass-card[data-card-kind="static"]', { hasText: "Missing source" });
