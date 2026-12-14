@@ -193,8 +193,14 @@ const tools = {
   "extra-page": async () => { await pick("extra-page"); await clickIn(para("c"), 0.92); return "page"; },
   cutout: async () => { await pick("cutout"); const b = await box(para("b")); await drag({ x: b.x + 10, y: b.y + 2 }, { x: b.x + 160, y: b.y + b.height - 2 }); return "cutout"; },
   card: async () => {
-    await tray.locator('[data-glass-tool="card"]').click();
+    // A click arms the Card tool for a spot on the page; Enter opens the dialog beside the reader's passage.
+    await tray.locator('[data-glass-tool="card"]').focus();
+    await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: t("New card") });
+    // A locked Cards layer refuses at the button, before any typing.
+    const locked = page.getByText(t("AI cards layer is locked."));
+    await expect(dialog.or(locked).first()).toBeVisible();
+    if (!await dialog.count()) return "card";
     await dialog.locator('[data-card-new-kind="prompt"]').click();
     await dialog.locator("[data-card-new-question]").fill("What is kerma?");
     await dialog.getByRole("textbox", { name: t("Answer") }).fill("Energy per unit mass");
@@ -206,6 +212,9 @@ const tools = {
       await dialog.getByRole("button", { name: t("Cancel"), exact: true }).click();
     });
     await expect(dialog).toHaveCount(0);
+    // A new card opens with its title in edit; Escape keeps it untitled and gives the keys back.
+    const naming = page.locator("[data-card-title-edit]:focus");
+    if (await naming.count()) await page.keyboard.press("Escape");
     return "card";
   },
 };
