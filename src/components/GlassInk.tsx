@@ -23,7 +23,20 @@ export interface InkPick { stroke: InkStroke; rect: { x: number; y: number; widt
 
 type InkEdit = { type: "del"; id: string } | { type: "set"; id: string; after: InkPart[] };
 
-interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string }
+interface Pending { pointerId: number; points: InkSample[]; eraser: boolean; historyGroup: string; straight: boolean }
+
+// Shift on the pen highlighter: one straight line from the press to the pointer, in 45° steps.
+// Samples every few pixels, so the line splits across paragraphs like any stroke.
+function straightLine(points: readonly InkSample[]): InkSample[] {
+  const start = points[0], end = points.at(-1)!;
+  const step = Math.PI / 4, angle = Math.round(Math.atan2(end.y - start.y, end.x - start.x) / step) * step;
+  const length = (end.x - start.x) * Math.cos(angle) + (end.y - start.y) * Math.sin(angle);
+  const count = Math.max(1, Math.ceil(Math.abs(length) / 6));
+  return Array.from({ length: count + 1 }, (_, index) => ({
+    x: start.x + Math.cos(angle) * length * index / count, y: start.y + Math.sin(angle) * length * index / count, pressure: start.pressure,
+  }));
+}
+const drawnPoints = (gesture: Pending) => gesture.straight && gesture.points.length > 1 ? straightLine(gesture.points) : gesture.points;
 
 const eraserRadius = 14;
 
@@ -339,7 +352,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     const gesture = pending.current, path = live.current;
     if (!gesture || !path) return;
     const tool = latest.current.tool === "eraser" ? "pen" : latest.current.tool ?? "pen";
-    path.setAttribute("d", inkPath(inkPoints(gesture.points), { tool, size: latest.current.size }));
+    path.setAttribute("d", inkPath(inkPoints(drawnPoints(gesture)), { tool, size: latest.current.size }));
   }, []);
 
   const scheduleLive = useCallback(() => {
@@ -352,7 +365,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   useEffect(() => () => cancelAnimationFrame(liveFrame.current), []);
 
   const finishDraw = useCallback((gesture: Pending) => {
-    const points = gesture.points;
+    const points = drawnPoints(gesture);
     if (!points.length || !latest.current.note) return;
     const list = liveBlocks(latest.current.editor()?.readingContext(), root);
     const parts = splitStroke(points, liveBoxes(list), list);
@@ -431,6 +444,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     if (latest.current.tool === "eraser") { applyErase({ x: event.clientX, y: event.clientY }); return; }
     for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+    gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
     // Pointer moves already arrive once per frame: drawing here puts the stroke in the frame being built,
     // where a scheduled frame would show it one refresh late.
     cancelAnimationFrame(liveFrame.current);
@@ -441,7 +455,10 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
   const endGesture = useCallback((event: PointerEvent) => {
     const gesture = pending.current;
     if (!gesture || event.pointerId !== gesture.pointerId) return;
-    if (latest.current.tool !== "eraser") for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+    if (latest.current.tool !== "eraser") {
+      for (const item of coalesced(event)) appendSample(gesture.points, sampleOf(item));
+      gesture.straight = event.shiftKey && latest.current.tool === "highlighter";
+    }
     stopGesture();
   }, [stopGesture]);
 
@@ -456,7 +473,7 @@ export default function GlassInk({ editor, root, note, tool, color, size, eraser
     event.preventDefault();
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic pointers have no capture */ }
     drawing.current = true;
-    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID() };
+    pending.current = { pointerId: event.pointerId, points: [sampleOf(event)], eraser: latest.current.tool === "eraser", historyGroup: crypto.randomUUID(), straight: false };
     if (latest.current.tool === "eraser") applyErase({ x: event.clientX, y: event.clientY });
     else scheduleLive();
   }, [applyErase, scheduleLive]);

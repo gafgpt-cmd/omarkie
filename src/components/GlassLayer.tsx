@@ -13,6 +13,7 @@ import { arrowEndKey, customStickerBytes, type ArrowColor, type ArrowHead, type 
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
+import { modifierFor } from "../glass/modifiers";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -3319,7 +3320,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       }} />
     <span className="glass-tray-rule" aria-hidden="true" />
     <button type="button" data-glass-tool="ink" aria-pressed={tool === "ink" && inkTool === "pen"} aria-label={t("Pen")} title={`${t("Pen")} (P)`} onClick={() => chooseInk("pen")}><PenLine size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Pen")}</span></button>
-    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H)`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
+    <button type="button" data-glass-tool="highlighter" aria-pressed={tool === "ink" && inkTool === "highlighter"} aria-label={t("Highlighter")} title={`${t("Highlighter")} (H) · ${t("{{keys}}: straight line", { keys: modifierFor("highlighter", "constrain")?.keys })}`} onClick={() => chooseInk("highlighter")}><Highlighter size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Highlight")}</span></button>
     <button type="button" data-glass-tool="eraser" aria-pressed={tool === "ink" && inkTool === "eraser"} aria-label={t("Eraser")} title={t("Eraser (E)")} onClick={() => chooseInk("eraser")}><Eraser size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Eraser")}</span></button>
     <button type="button" data-glass-tool="sticker" aria-pressed={tool === "sticker"} aria-label={t("Sticker")} title={t("Stickers")} onClick={() => pickTool("sticker")}><Star size={15} /></button>
     <button type="button" data-glass-tool="arrow" aria-pressed={tool === "arrow"} aria-label={t("Arrow")} title={t("Arrow between two things")} onClick={() => pickTool("arrow")}><ArrowUpRight size={15} /></button>
