@@ -1058,6 +1058,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     onPointerUp={() => setPeek(false)} onLostPointerCapture={() => setPeek(false)}
     onKeyDown={event => { if (event.key === " " || event.key === "Enter") { event.preventDefault(); setPeek(true); } }} onKeyUp={() => setPeek(false)} onBlur={() => setPeek(false)}>{t("Hold: bare page")}</button>;
   const practiceButtons = <>
+    <button type="button" className="primary-button" data-study-open title={t("Study: Make → Quiz → Grade → Review in one place. Starts the quiz when this note has cards.")}
+      onClick={() => window.dispatchEvent(new CustomEvent("omarkie:study-open", { detail: { start: "auto" } }))}>{t("Study")}</button>
     <button type="button" data-open-cards onClick={() => openCard()}>{t("学习卡片")}</button>
     <button type="button" onClick={() => setSearching(true)}>{t("Search scraps")}</button>
     {note && ready && window.desktop?.glass && <button type="button" className="study-reading" onClick={() => setDailyReading(editor()?.readingContext())}

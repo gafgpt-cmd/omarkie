@@ -10,6 +10,7 @@ import { readingClipId } from "../../shared/incremental-reading.mjs";
 import { needsRescue } from "../../shared/leech-rescue.mjs";
 import LeechRescue from "./LeechRescue";
 import { QuickReview } from "./QuickReview";
+import { StudySteps } from "./StudySteps";
 import "./study-review.css";
 import { HelpButton } from "./HelpButton";
 
@@ -254,6 +255,9 @@ export default function SrsPanel({ close, openSource, notes, start }: {
       <button type="button" className="srs-quick quick-review-toggle" data-srs-quick aria-pressed={quick} disabled={loading || busy} onClick={toggleQuick}>{t("Quick review")}</button><HelpButton topic={quick ? "quick-review" : "test-me"} />
       <button type="button" className="srs-close" data-srs-close aria-label={t("Close review")} onClick={close}>×</button>
     </header>
+    <StudySteps current={quick || !card ? "review" : revealed ? "grade" : "quiz"} go={loading || busy ? undefined : {
+      quiz: quick ? toggleQuick : undefined, review: !quick && card ? toggleQuick : undefined,
+    }} />
     {quick ? <QuickReview label={t("Quick review")} items={sheet} note={t("Answers shown · nothing graded · ↑↓ move")} empty={t("No cards due")} /> : <>
     <label className="srs-budget">{t("Minutes today")}
       <input data-srs-budget type="number" min="1" max="240" step="1" value={minutes} disabled={index > 0 || busy}
