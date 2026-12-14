@@ -187,7 +187,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     setChoice({ ...choice, seen: true });
   }
   const [peek, setPeekState] = useState<Peek | null>(null), peekRef = useRef<Peek | null>(null);
-  const [lens, setLens] = useState<Lens | null>(null);
+  const [lens, setLens] = useState<Lens | null>(null), refreshLens = useRef(() => {});
   const [cut, setCut] = useState(false), [cutValue, setCutValue] = useState(50), cutRef = useRef(cutValue);
   const [picking, setPicking] = useState<Pick | null>(null), [deck, setDeck] = useState<Deck | null>(null), [tray, setTray] = useState(false), [toast, setToast] = useState(false);
   // Cómo creció: the fold shows the marks standing at one past moment instead of the live ones.
@@ -529,12 +529,14 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const down = (event: KeyboardEvent) => {
       if (event.key !== "Alt" || event.repeat || outside(event)) return;
       if (scroller.current?.inert || scroller.current?.hidden) return;
+      // Alt is held even when no line is under it yet (a rebuild in flight): the lens shows once the units are back.
+      alt = true; suppressed = false;
       const hit = target();
       if (!hit) return;
       event.preventDefault();
-      alt = true; suppressed = false;
       setLens(hit);
     };
+    refreshLens.current = () => { if (alt || pen?.on) update(); };
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
     const cancelPen = () => { if (!pen) return; window.clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
     const blur = () => { alt = false; cancelPen(); update(); };
@@ -618,8 +620,11 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       element.removeEventListener("pointerdown", press);
       element.removeEventListener("click", click);
       element.removeEventListener("scroll", scroll);
+      refreshLens.current = () => {};
     };
   }, []);
+  // A rebuild (new pins) drops the lens with the old units: a held Alt or pen brings it back on the new ones.
+  useEffect(() => { if (ready) refreshLens.current(); }, [ready]);
   // One drag grip for the whole page, beside the hovered or focused line.
   useEffect(() => {
     const element = scroller.current!;
