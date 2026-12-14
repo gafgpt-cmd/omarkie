@@ -621,20 +621,79 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     await check("GS-09 a new card anchors to the paragraph the reader clicked", async () => {
+      // Unarmed, a click on the paragraph selects it as a page element.
+      await rich.getByText(filler[9]).click();
+      await expect(page.locator(".element-halo-box.is-selected")).toBeVisible();
       // Armed, the card tool's surface takes the click: the card lands where the reader clicks.
       await page.locator('[data-glass-tool="card"]').click();
       await rich.getByText(filler[9]).click({ force: true });
       const dialog = page.locator("[data-card-new]");
       await expect(dialog).toBeVisible();
       await dialog.locator('[data-card-new-kind="static"]').click();
+      // The picker walks this note's headings by keyboard; the typed link below replaces the pick.
+      const search = dialog.locator("[data-card-new-link-search]");
+      await search.fill("glass audit");
+      await search.press("ArrowDown");
+      await search.press("ArrowUp");
+      await search.press("Enter");
+      await expect(dialog.locator("[data-card-new-link-picked]")).toContainText("Glass audit");
       await dialog.locator(".glass-card-link-raw summary").click();
       await dialog.locator("[data-card-new-link]").fill("[[Other#Section]]");
       await dialog.locator("[data-card-new-submit]").click();
       await expect(dialog).toHaveCount(0);
       await expect.poll(async () => (await listed(page)).filter(magnet => magnet.fields?.card === "static").map(magnet => magnet.fields.anchor?.landmarks?.[0]?.block)).toEqual([filler[9]]);
-      // A new card opens; fold it so its panel does not cover the next paragraph.
       const made = page.locator('.glass-card[data-card-kind="static"]').last();
+      // A new card opens on its title field: Enter keeps the name, Escape puts the kept name back.
+      const field = made.locator("[data-card-title-edit]"), shown = made.locator("[data-card-title-show]");
+      await expect(field).toBeFocused();
+      await field.fill("Anchor card");
+      await field.press("Enter");
+      await expect(shown).toHaveText("Anchor card");
+      await shown.click();
+      await expect(field).toBeFocused();
+      await field.fill("Discarded name");
+      await field.press("Escape");
+      await expect(shown).toHaveText("Anchor card");
+      await expect.poll(async () => (await listed(page)).find(magnet => magnet.fields?.card === "static")?.fields.title).toBe("Anchor card");
+      // A placed card is free: its edge widens it and narrows it back.
+      const width = async () => Math.round((await made.boundingBox()).width);
+      const wide = await width(), grip = await made.locator("[data-card-grip]").boundingBox();
+      const edge = { x: grip.x + grip.width / 2, y: grip.y + grip.height / 2 };
+      await page.mouse.move(edge.x, edge.y);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + 40, edge.y, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(width).toBe(wide + 40);
+      const back = await made.locator("[data-card-grip]").boundingBox();
+      await page.mouse.move(back.x + back.width / 2, back.y + back.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(back.x + back.width / 2 - 40, back.y + back.height / 2, { steps: 6 });
+      await page.mouse.up();
+      await expect.poll(width).toBe(wide);
+      // Fold it so its panel does not cover the next paragraph.
       await made.locator("[data-card-pill]").click();
+      await expect(made).toHaveAttribute("data-folded", "true");
+      // The pill is the handle: a drag moves the card and stays folded; arrow keys nudge it; each comes back.
+      const corner = async () => { const box = await made.boundingBox(); return { x: Math.round(box.x), y: Math.round(box.y) }; };
+      const rest = await corner();
+      const drag = async (dx, dy) => {
+        const pill = await made.locator("[data-card-pill]").boundingBox(), from = { x: pill.x + 10, y: pill.y + pill.height / 2 };
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(from.x + dx / 2, from.y + dy / 2, { steps: 5 });
+        await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 });
+        await page.mouse.up();
+      };
+      await drag(60, 30);
+      await expect.poll(corner).toEqual({ x: rest.x + 60, y: rest.y + 30 });
+      await expect(made).toHaveAttribute("data-folded", "true");
+      await drag(-60, -30);
+      await expect.poll(corner).toEqual(rest);
+      await made.focus();
+      await page.keyboard.press("ArrowDown");
+      await expect.poll(corner).toEqual({ x: rest.x, y: rest.y + 8 });
+      await page.keyboard.press("ArrowUp");
+      await expect.poll(corner).toEqual(rest);
       await expect(made).toHaveAttribute("data-folded", "true");
     });
 
