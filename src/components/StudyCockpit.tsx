@@ -3,12 +3,17 @@ import { BookOpen, NotebookTabs } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
 import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
+import { layerCounts } from "../../shared/glass-layers.mjs";
+import type { GlassMagnet } from "../glass/glass-model";
 import { t } from "../i18n";
 import { Dialog } from "./Dialog";
 import { Bolt } from "./fold/Bolt";
-import SrsPanel from "./SrsPanel";
+import SrsPanel, { glassCall } from "./SrsPanel";
+import { HelpTip, StudySteps } from "./StudySteps";
 import "./study-cockpit.css";
 
+// Where a cockpit number is made: the Study panel, Learning mode (layers + presets), Fold, Glass, or the note board.
+export type StudyPlace = "study-make" | "study-quiz" | "study-review" | "learning" | "fold" | "glass" | "board";
 export interface CockpitTarget { note: string; section?: string; source?: string; evidence?: readonly PersonalQuote[]; exact?: boolean }
 interface Due { id: string; note: string; front: string }
 interface Weak extends CockpitTarget { id: string; front: string; weight: number; kind: "card" | "exam" }
@@ -16,6 +21,7 @@ interface Unread { note: string; section: StudySection }
 interface Inventory { notes: Set<string>; sectionsByNote: Map<string, StudySection[]>; unread: Unread[]; misses: Weak[] }
 interface Snapshot extends Inventory { due: Due[]; weak: Weak[]; mastery: MasteryCardSample[]; retention: RetentionSummary }
 interface CardRows { due: Due[]; weak: Omit<Weak, "kind">[]; nextDue: number | null; mastery?: MasteryCardSample[]; retention?: RetentionSummary }
+interface NoteCounts { layers: number; drafts: number; media: number; board: number }
 interface SectionPage { notes: { note: string; sections: StudySection[] }[]; next: string | null }
 
 const pageSize = 10;
@@ -66,20 +72,20 @@ function Lane<T>({ id, icon, title, empty, rows, action, row }: {
 }
 
 // `note` is the note on screen: its unread sections lead the list.
-export default function StudyCockpit({ vault, note: current, close, openSource }: {
-  vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>;
+export default function StudyCockpit({ vault, note: current, close, openSource, go }: {
+  vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>; go?(place: StudyPlace): void;
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [onNote, setOnNote] = useState<NoteCounts>();
   const [failed, setFailed] = useState(false), [retry, setRetry] = useState(0);
-  const [review, setReview] = useState<{ id?: string } | null>(null);
+  const [review, setReview] = useState<{ id?: string } | null>(null), [returnTo, setReturnTo] = useState<HTMLButtonElement | null>(null);
   const [jumping, setJumping] = useState(false), [jumpError, setJumpError] = useState("");
-  const sheet = useRef<HTMLDivElement>(null), reviewTrigger = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (review || !reviewTrigger.current) return;
-    const trigger = reviewTrigger.current;
-    reviewTrigger.current = null;
+    if (review || !returnTo) return;
+    const trigger = returnTo;
     (trigger.isConnected ? trigger : sheet.current?.closest(".utility-dialog")?.querySelector<HTMLButtonElement>(".dialog-heading button"))?.focus();
-  }, [review]);
+  }, [review, returnTo]);
 
   useEffect(() => {
     const life = new AbortController();
@@ -141,6 +147,32 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
     };
   }, [vault, retry]);
 
+  // This note's Glass: which layers hold something, AI drafts waiting for a yes, media/timeline marks, board clips.
+  useEffect(() => {
+    if (!current || !window.desktop?.glass) return;
+    let live = true;
+    const load = () => void glassCall({ note: current, action: "show" })
+      .then((value: { magnets?: GlassMagnet[] }) => {
+        if (!live) return;
+        const magnets = (value.magnets ?? []).filter(magnet => !magnet.deleted);
+        const counts = layerCounts(magnets);
+        const kind = (magnet: GlassMagnet) => magnet.kind ?? magnet.fields.kind;
+        setOnNote({
+          layers: Object.values(counts).filter(count => count > 0).length,
+          drafts: magnets.filter(magnet => kind(magnet) === "card" && magnet.fields.proposed === true).length,
+          media: counts.media ?? 0,
+          board: magnets.filter(magnet => kind(magnet) === "board").length,
+        });
+      }, () => { if (live) setOnNote(undefined); });
+    load();
+    window.addEventListener("omarkie:study-changed", load);
+    return () => { live = false; window.removeEventListener("omarkie:study-changed", load); };
+  }, [current]);
+
+  function place(to: StudyPlace) { go?.(to); }
+  // A step or pill with cards due starts the inline review; focus comes back to the button that started it.
+  function startHere() { const at = document.activeElement; if (at instanceof HTMLButtonElement) start(at); }
+
   async function jump(target: CockpitTarget) {
     setJumping(true); setJumpError("");
     try { await openSource(target); close(); }
@@ -148,7 +180,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
     finally { setJumping(false); }
   }
   function start(trigger: HTMLButtonElement, id?: string) {
-    reviewTrigger.current = trigger;
+    setReturnTo(trigger);
     setReview({ id });
   }
 
@@ -162,18 +194,52 @@ export default function StudyCockpit({ vault, note: current, close, openSource }
         const mapSections = mapNote ? snapshot.sectionsByNote.get(mapNote) ?? [] : [];
         const mapCards = mapNote ? snapshot.mastery.filter(c => c.note === mapNote) : [];
         const masteryMap = mapNote && mapSections.length ? noteMasteryMap(mapSections, mapCards) : null;
+        const quizGo = snapshot.due.length ? startHere : current && go ? () => place("study-quiz") : undefined;
+        const noteCount = (key: keyof NoteCounts | "fold", count: number, label: string, tip: string, to: StudyPlace) =>
+          <li key={key}><button type="button" data-cockpit-count={key} title={tip} aria-label={t("{{step}}: {{total}}", { step: label, total: count })}
+            disabled={!go} onClick={() => place(to)}><strong>{count}</strong><small>{label}</small></button></li>;
         return <>
+          <section className="cockpit-flow" aria-label={t("Study flow")} data-cockpit-flow>
+            <header>
+              <h3>{t("One review queue")}</h3>
+              <HelpTip feature={t("Study cockpit")} who={t("You study · the app counts and plans")}
+                does={t("Every card, quiz and exam answer lands in one review queue. Each number opens where it is made.")}
+                needs={t("Needs cards or questions: open a note, then Make.")}
+                jump={current && go ? { label: t("Make questions"), run: () => place("study-make") } : undefined} />
+            </header>
+            <StudySteps counts={{ make: snapshot.mastery.length, quiz: snapshot.due.length, grade: snapshot.retention.windows[0]?.total ?? 0, review: snapshot.weak.length }}
+              says={{ make: t("{{count}} cards in the review queue.", { count: snapshot.mastery.length }), quiz: t("{{count}} due now.", { count: snapshot.due.length }),
+                grade: t("{{count}} graded in the last 7 days.", { count: snapshot.retention.windows[0]?.total ?? 0 }), review: t("{{count}} weak spots to look at again.", { count: snapshot.weak.length }) }}
+              go={{
+                make: current && go ? () => place("study-make") : undefined,
+                quiz: quizGo,
+                grade: quizGo,
+                review: current && go ? () => place("study-review") : undefined,
+              }} />
+          </section>
+          {current && <section className="cockpit-note" aria-label={t("This note")} data-cockpit-note={current}>
+            <h3>{t("This note")} <small>{current}</small></h3>
+            <ul>
+              {noteCount("layers", onNote?.layers ?? 0, t("Layers"), t("Glass layers holding something. Opens Learning mode: layers and presets."), "learning")}
+              {noteCount("fold", snapshot.unread.filter(row => row.note === current).length, t("Unread in Fold"), t("Sections not read yet. Opens Fold."), "fold")}
+              {noteCount("drafts", onNote?.drafts ?? 0, t("AI drafts"), t("Study-up cards drafted by AI, waiting for your yes. Opens Glass."), "glass")}
+              {noteCount("media", onNote?.media ?? 0, t("Media and timeline"), t("Voice, images, timestamps and timeline marks. Opens Glass."), "glass")}
+              {noteCount("board", onNote?.board ?? 0, t("Board"), t("Clips sent to this note's board. Opens the board."), "board")}
+            </ul>
+          </section>}
           <section className="cockpit-retention" aria-label={t("Retention stats")} data-retention-stats>
             <div className="cockpit-retention-windows">
-              {snapshot.retention.windows.map(win => <div key={win.days} className="cockpit-retention-pill" data-retention-days={win.days}>
+              {snapshot.retention.windows.map(win => <button type="button" key={win.days} className="cockpit-retention-pill" data-retention-days={win.days}
+                title={t("Grades from the review queue. Opens the quiz.")} aria-disabled={!quizGo || undefined} onClick={() => quizGo?.()}>
                 <small>{t("{{days}}d retention", { days: win.days })}</small>
                 <strong>{win.rate === null ? "—" : `${win.rate}%`}</strong>
                 <span>{t("{{passed}}/{{total}}", { passed: win.passed, total: win.total })}</span>
-              </div>)}
-              <div className="cockpit-retention-pill" data-retention-streak>
+              </button>)}
+              <button type="button" className="cockpit-retention-pill" data-retention-streak
+                title={t("Days in a row with a graded card. Opens the quiz.")} aria-disabled={!quizGo || undefined} onClick={() => quizGo?.()}>
                 <small>{t("Streak")}</small>
                 <strong>{t("{{days}}d", { days: snapshot.retention.streakDays })}</strong>
-              </div>
+              </button>
             </div>
           </section>
           {masteryMap && <section className="cockpit-mastery" aria-label={t("Mastery map")} data-mastery-map={mapNote}>
