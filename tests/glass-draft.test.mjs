@@ -82,6 +82,9 @@ test("a run lands as drafts, accept keeps it, one undo removes a whole run, and 
 
   await service.request({ action: "undo", note: "note.md" });
   assert.equal((await listed(service)).filter(isDraft).length, 2, "undo of the accept brings the draft back");
+  const studied = marks.find(mark => !isDraft(mark)).id;
+  assert.deepEqual((await service.request({ action: "srs-due" })).due, [], "a card on a draft drops out of the due list");
+  await assert.rejects(service.request({ action: "srs-answer", note: "note.md", magnet: studied, grade: "good" }), /Accept this draft/);
   await service.request({ action: "undo", note: "note.md" });
   assert.deepEqual(await listed(service), [], "one undo clears the whole run");
 });

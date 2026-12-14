@@ -101,6 +101,8 @@ try {
   // Accept all from the row button.
   await page.locator("[data-draft-accept-all]").click();
   await expect(page.locator("[data-glass-draft]")).toHaveCount(0);
+  // The tray hides drafts at once; wait for every accept to be saved, or a late one splits the next run's Undo group.
+  await expect.poll(async () => (await stored()).filter(magnet => magnet.fields.proposed === true).length).toBe(0);
 
   // A new run of three: one undo takes the whole run away.
   for (const id of ["r-a", "r-b", "r-c"]) assert.equal((await glass({ ...draftNote(id, id, 600, 0), historyGroup: "run-desk2",
