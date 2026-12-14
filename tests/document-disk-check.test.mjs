@@ -103,6 +103,26 @@ test("a disk change reported while a save of the same note is in flight is left 
   assert.equal(app.session().documents[0].diskHash, "saved-hash");
 });
 
+test("a check that started before a save and answers before the next render never calls that save a conflict", async t => {
+  const check = deferred(), save = deferred();
+  const app = await openWindow(t, { check: () => check.promise, save: () => save.promise });
+  await act(async () => app.session().update(record.id, { content: "edited" }));
+  await app.tick();
+  assert.equal(app.called("check").length, 1);
+  await act(async () => {
+    const saving = app.session().save();
+    save.resolve({ path: record.path, name: record.name, diskHash: "saved-hash" });
+    await saving;
+    // No render yet: the check now reports the window's own save as a disk change.
+    check.resolve({ content: "edited", diskHash: "saved-hash" });
+    for (let at = 0; at < 10; at++) await Promise.resolve();
+  });
+  await turns();
+  const note = app.session().documents[0];
+  assert.equal(note.diskHash, "saved-hash");
+  assert.notEqual(note.conflict, true, "its own save is no outside change, so the next Ctrl+S still writes");
+});
+
 test("a Glass merge reload that lands while a switched-away note is still composing never lets autosave overwrite the merge", async t => {
   const other = { ...record, id: "/vault/other.md", path: "/vault/other.md", name: "other.md" };
   const merged = { ...record, content: "merged", savedContent: "merged", diskHash: "merged-hash" };
