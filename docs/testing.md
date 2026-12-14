@@ -53,6 +53,7 @@
 - Later comparisons reuse the captured epoch. Do not substitute the current date.
 - `OMARKIE_VISUAL_PROOF_ONLY=1` measures actual UI without comparing references. It is not a visual-regression pass.
 - Only audio durations may be masked: active counters and a just-saved memo's or lecture's recorded length. Raw evidence stays unmasked.
+- Lecture card mask is one fixed box: the clock at its widest form plus the Help button it pushes. Same box for `00:05` and `00:05.3`.
 - Deterministic capture (`tests/bench-ui.mjs`):
   - software raster, one raster thread, no LCD text, DPR 1, sRGB (switches recorded in `capture.json` runtime);
   - before each shot: fonts, images and finite animations settle, infinite animations pause at 0, caret hidden, two frames painted;
