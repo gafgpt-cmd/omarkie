@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -19,14 +19,16 @@ function verifyStep(t, source, seconds, extraEnv = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "verify-step-output-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(path.join(root, "scripts", "verify-durations"), { recursive: true });
-  for (const name of ["verify.mjs", "verify-steps.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  for (const name of ["verify.mjs", "verify-steps.mjs", "verify-lock.mjs"]) copyFileSync(path.join(scripts, name), path.join(root, "scripts", name));
+  // The host lock loads koffi; its own lock file keeps this run off the real host lock, which the outer verify run holds.
+  symlinkSync(path.join(scripts, "..", "node_modules"), path.join(root, "node_modules"), "junction");
   writeFileSync(path.join(root, "step.mjs"), source);
   writeFileSync(path.join(root, "clock.mjs"), clock);
   const command = `"${process.execPath}" step.mjs`;
   writeFileSync(path.join(root, "package.json"), JSON.stringify({ type: "module", scripts: { "verify:steps": command } }), "utf8");
   if (seconds !== undefined) writeFileSync(path.join(root, "scripts", "verify-durations", "step.json"), JSON.stringify({ command, seconds }), "utf8");
   const result = path.join(root, "result.json");
-  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", ...extraEnv };
+  const env = { ...process.env, CI: "", GITHUB_ACTIONS: "", OMARKIE_VERIFY_PERF: "", OMARKIE_ELECTRON_LOCK: path.join(root, "electron.lock"), ...extraEnv };
   const run = spawnSync(process.execPath, ["--import", "./clock.mjs", path.join(root, "scripts", "verify.mjs"), "--json", result], { cwd: root, encoding: "utf8", env });
   return { run, root, result: JSON.parse(readFileSync(result, "utf8")) };
 }
