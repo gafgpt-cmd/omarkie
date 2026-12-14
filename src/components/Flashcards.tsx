@@ -41,6 +41,8 @@ export default function Flashcards({ id, note, content, panel, close }: {
   const [importNote, setImportNote] = useState("");
   const [session, setSession] = useState<ReviewSession | null>(null), [quick, setQuick] = useState(false);
   const [mimicOpen, setMimicOpen] = useState(false), [pastExam, setPastExam] = useState("");
+  const [editingCard, setEditingCard] = useState<{ id: string; front: string; back: string; capture: boolean } | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const locked = useRef(false), action = useRef<HTMLButtonElement>(null), shown = useRef(0);
   const region = useRef<HTMLElement>(null);
   const activePanel = useRef(panel);
@@ -52,6 +54,7 @@ export default function Flashcards({ id, note, content, panel, close }: {
     return stored ? [{ ...stored, capture: entry.type === "mark" }] : [];
   });
   const manualCards = cards.filter(item => !item.capture).length;
+  const capturedCards = cards.length - manualCards;
   const card = session?.queue[0];
   const cardSource = !session ? "" : session.mode === "glass"
     ? (session.queue[0]?.note ?? "")
@@ -63,6 +66,8 @@ export default function Flashcards({ id, note, content, panel, close }: {
     setSession(null);
     setQuick(false);
     setDrafts(null);
+    setEditingCard(null);
+    setConfirmClearAll(false);
     setError("");
   }
 
@@ -205,6 +210,58 @@ export default function Flashcards({ id, note, content, panel, close }: {
     }
   }
 
+  function startNewCard() {
+    setImportNote("");
+    setEditingCard(null);
+    setDrafts([{ id: crypto.randomUUID(), type: "card", front: "", back: "", selected: true }]);
+  }
+
+  async function saveCardEdit() {
+    if (!store || !editingCard) return;
+    const front = editingCard.front.trim(), back = editingCard.back.trim();
+    if (!front || (!editingCard.capture && !back)) return;
+    const existing = entries?.find(item => item.id === editingCard.id);
+    if (!existing) return;
+    const nextItem = existing.type === "mark"
+      ? { ...existing, front }
+      : existing.type === "card"
+        ? { ...existing, front, back }
+        : null;
+    if (!nextItem) return;
+    const updated = await store(id, { action: "put", item: nextItem });
+    setEntries(items => items?.map(item => item.id === updated.id ? updated : item) ?? null);
+    setEditingCard(null);
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  }
+
+  async function deleteCard(cardId: string) {
+    if (!store) return;
+    const existing = entries?.find(item => item.id === cardId);
+    if (!existing || (existing.type !== "card" && existing.type !== "mark")) return;
+    await store(id, { action: "put", item: { ...existing, deleted: true } });
+    setEntries(items => items?.filter(item => item.id !== cardId) ?? null);
+    if (editingCard?.id === cardId) setEditingCard(null);
+    setConfirmClearAll(false);
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  }
+
+  async function deleteAllCards() {
+    if (!store || !cards.length) return;
+    if (!confirmClearAll) {
+      setConfirmClearAll(true);
+      return;
+    }
+    const ids = new Set(cards.map(c => c.id));
+    for (const existing of entries ?? []) {
+      if (!ids.has(existing.id) || (existing.type !== "card" && existing.type !== "mark")) continue;
+      await store(id, { action: "put", item: { ...existing, deleted: true } });
+    }
+    setEntries(items => items?.filter(item => !ids.has(item.id)) ?? null);
+    setEditingCard(null);
+    setConfirmClearAll(false);
+    window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
+  }
+
   async function review() {
     const next = await startFlashcardReview(id, {
       glass: window.desktop?.glass ? glassCall : undefined,
@@ -291,13 +348,32 @@ export default function Flashcards({ id, note, content, panel, close }: {
             }} /></label>
           </>}
         </fieldset>)}
-        <div className="dialog-actions"><button type="button" disabled={busy} onClick={() => setDrafts(null)}>{t("取消")}</button>
+        <div className="dialog-actions flashcard-draft-actions"><button type="button" disabled={busy} onClick={() => setDrafts(null)}>{t("取消")}</button>
           <button type="submit" className="primary-button" disabled={busy || !selected.length || selected.some(draft => !draft.front.trim() || !draft.back.trim())}>{t("保存选中卡片")}</button></div>
       </form> : !loading && entries && <>
-        <p className="dialog-note">{t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}</p>
+        <p className="dialog-note">
+          {t("本笔记卡片：{{total}} / {{limit}}", { total: manualCards, limit: cardsPerNote })}
+          {capturedCards > 0 && <> · {t("{{count}} captured", { count: capturedCards })}</>}
+        </p>
         {cards.length > 0 && (quick ? <QuickReview label={t("Quick review")} note={t("Answers shown · nothing graded · ↑↓ move")}
           items={cards.map(item => ({ id: item.id, question: plainHighlights(item.front), answer: plainHighlights(item.back) }))} />
-          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}><details><summary>{plainHighlights(item.front)}</summary><p>{plainHighlights(item.back)}</p></details></li>)}</ul>)}
+          : <ul className="flashcard-list">{cards.map(item => <li key={item.id} data-one-capture={item.capture || undefined}>
+            {editingCard?.id === item.id ? <form className="flashcard-edit-form" onSubmit={event => { event.preventDefault(); void run(saveCardEdit); }}>
+              <label>{t("问题")}<textarea value={editingCard.front} maxLength={65536} required onChange={event => setEditingCard(cur => cur && { ...cur, front: event.target.value })} /></label>
+              {!editingCard.capture && <label>{t("答案")}<textarea value={editingCard.back} maxLength={65536} required onChange={event => setEditingCard(cur => cur && { ...cur, back: event.target.value })} /></label>}
+              <div className="dialog-actions">
+                <button type="button" disabled={busy} onClick={() => setEditingCard(null)}>{t("取消")}</button>
+                <button type="submit" className="primary-button" disabled={busy || !editingCard.front.trim() || (!editingCard.capture && !editingCard.back.trim())}>{t("保存")}</button>
+              </div>
+            </form> : <details>
+              <summary>{plainHighlights(item.front)}</summary>
+              <p>{plainHighlights(item.back)}</p>
+              <div className="flashcard-item-actions">
+                <button type="button" data-card-edit={item.id} disabled={busy} onClick={() => setEditingCard({ id: item.id, front: item.front, back: item.back, capture: item.capture })}>{t("Edit")}</button>
+                <button type="button" data-card-remove={item.id} disabled={busy} onClick={() => void run(() => deleteCard(item.id))}>{t("Delete")}</button>
+              </div>
+            </details>}
+          </li>)}</ul>)}
         {manualCards >= cardsPerNote && <p>{t("此笔记已达到卡片上限。")}</p>}
         {mimicOpen && <form className="mimic-exam-form" onSubmit={event => { event.preventDefault(); buildMimicExam(); }}>
           <label>{t("Paste past exam questions")}
@@ -309,6 +385,10 @@ export default function Flashcards({ id, note, content, panel, close }: {
           </div>
         </form>}
         <div className="dialog-actions">
+          <button type="button" data-new-card disabled={busy || manualCards >= cardsPerNote} onClick={startNewCard}>{t("New card")}</button>
+          {cards.length > 1 && <button type="button" data-delete-all-cards data-confirm={confirmClearAll || undefined} disabled={busy}
+            onBlur={() => setConfirmClearAll(false)}
+            onClick={() => void run(deleteAllCards)}>{confirmClearAll ? t("Confirm delete all ({{total}})", { total: cards.length }) : t("Delete all")}</button>}
           <button type="button" className="quick-review-toggle" aria-pressed={quick} disabled={busy || !cards.length} onClick={() => setQuick(!quick)}>{t("Quick review")}</button>
           <button type="button" disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generate)}>{t("从高亮和笔记生成卡片")}</button>
           <button type="button" data-generate-questions disabled={busy || manualCards >= cardsPerNote} onClick={() => void run(generateOfflineQuestions)}>{t("Generate questions")}</button>

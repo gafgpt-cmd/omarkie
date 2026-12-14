@@ -4,7 +4,7 @@ import { appendFileSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, readinessReport, saved as savedFile } from "./app-readiness.mjs";
 
 const data = await mkdtemp(path.join(os.tmpdir(), "omarkie-parity-"));
@@ -28,8 +28,8 @@ try {
   await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible({ timeout: 30_000 });
   await appReady(application, page); mark('app ready');
   await application.evaluate(({dialog},file) => {dialog.showOpenDialog = async () => ({canceled:false,filePaths:[file]});},file);
-  const menu = async name => {await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name,exact:true}).click();};
-  await menu('打开文件');
+  const menu = name => menuCommand(page, name);
+  await menu('打开文件…');
   const surface = page.locator('.document-editor:not([hidden])'), root = surface.locator('.rich-document');
   await expect(root.getByRole('heading',{name:'Editing parity',exact:true})).toBeVisible({ timeout: 15_000 });
   const point = async (start,end=start,offset=0) => root.evaluate((element,{start,end,offset}) => {
@@ -104,7 +104,7 @@ try {
   await saved(original, () => code.press('Shift+Tab'));
   checks.push('Local code selection indents and outdents all lines without replacing selected code');
   await root.getByRole('heading',{name:'Editing parity',exact:true}).click();
-  await page.getByRole('button',{name:'源码',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="false"]').click();
   await expect(surface.locator('.source-surface .cm-content')).toContainText('Alice->Bob: Hello Bob');
   const sourceContent = surface.locator('.source-surface .cm-content');
   // The lazily loaded source editor may still place its caret after the switch; retry until the caret is at the document start.
@@ -113,7 +113,7 @@ try {
   await sourceContent.press(`${mod}+d`); await saved(original.replace('Editing parity','Selected parity'), () => page.keyboard.insertText('Selected'));
   await saved(original, () => page.keyboard.press(`${mod}+z`));
   checks.push('Full source and local code views share word selection, replacement and undo');
-  await saved(original, () => page.getByRole('button',{name:'即时渲染',exact:true}).click());
+  await saved(original, () => page.locator('.source-toggle[aria-pressed="true"]').click());
   const html = path.join(data,'portable.html');
   await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},html);
   await menu('导出 HTML…');
@@ -131,15 +131,15 @@ try {
   const headerFile=path.join(data,'Table header.md'), header='# Table header\n\n| Name | 中文 |';
   await writeFile(headerFile,header);
   await application.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},headerFile);
-  await menu('打开文件'); await expect(root.getByRole('heading',{name:'Table header',exact:true})).toBeVisible();
+  await menu('打开文件…'); await expect(root.getByRole('heading',{name:'Table header',exact:true})).toBeVisible();
   await point('| Name | 中文 |','| Name | 中文 |','| Name | 中文 |'.length);
   const emptyTable=header+'\n| --- | --- |\n|  |  |';
   await savedFile(application, headerFile, emptyTable, () => page.keyboard.press('Enter'));
   await expect(root.locator('thead th')).toHaveCount(2);await expect(root.locator('tbody td')).toHaveCount(2);
   const filled=emptyTable.replace('|  |  |','| 路径\\|中文 |  |');
   await savedFile(application, headerFile, filled, () => page.keyboard.insertText('路径|中文'));
-  await page.getByRole('button',{name:'源码',exact:true}).click();await expect(sourceContent).toContainText('路径\\|中文');
-  await page.getByRole('button',{name:'即时渲染',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="false"]').click();await expect(sourceContent).toContainText('路径\\|中文');
+  await page.locator('.source-toggle[aria-pressed="true"]').click();
   await savedFile(application, headerFile, emptyTable, () => page.keyboard.press(`${mod}+z`));
   await savedFile(application, headerFile, header, () => page.keyboard.press(`${mod}+z`));
   await page.keyboard.press(`${mod}+Shift+z`);await expect(root.locator('tbody td')).toHaveCount(2);

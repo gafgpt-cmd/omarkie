@@ -1,0 +1,51 @@
+import { randomUUID } from "node:crypto";
+import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
+import path from "node:path";
+import { atomicWrite } from "./store.mjs";
+
+// Omarkie keeps a folder's study and Glass stores in <folder>/.omarkie, or in app data when the
+// folder keeps them away: a folder opened only because a loose note sits in it never gets new files.
+let appData = null;
+const homes = new Map();
+const goodVaultId = value => typeof value === "string" && /^[a-zA-Z0-9-]{8,64}$/.test(value) ? value : null;
+const exists = file => lstat(file).then(() => true, error => { if (error.code !== "ENOENT") throw error; return false; });
+const registryFile = () => path.join(appData, "glass-vaults", "roots.json");
+async function registry() {
+  try {
+    const value = JSON.parse(await readFile(registryFile(), "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch (error) { if (error instanceof SyntaxError || error.code === "ENOENT") return {}; throw error; }
+}
+
+export function storeHomesIn(directory) { appData = directory; homes.clear(); }
+export const storeHome = root => homes.get(root) ?? path.join(root, ".omarkie");
+
+export async function settleHome(root) {
+  if (homes.has(root)) return homes.get(root);
+  let home = path.join(root, ".omarkie");
+  if (appData && !await exists(home)) {
+    const entry = (await registry())[root], vaultId = entry?.mode === "outside" && goodVaultId(entry.vaultId);
+    const away = vaultId && path.join(appData, "glass-vaults", vaultId);
+    if (away && await exists(path.join(away, "settings.json"))) home = await realpath(away);
+  }
+  homes.set(root, home);
+  return home;
+}
+
+// A folder adopted for a loose note: its Glass vault is registered in app data before anything writes,
+// so Glass, study sheets and cards all land there. A folder that already has .omarkie keeps it.
+export async function keepStoresAway(root) {
+  if (!appData || await exists(path.join(root, ".omarkie"))) return settleHome(root);
+  const roots = await registry(), vaultId = goodVaultId(roots[root]?.vaultId) || randomUUID();
+  const away = path.join(appData, "glass-vaults", vaultId), settings = path.join(away, "settings.json");
+  await mkdir(away, { recursive: true, mode: 0o700 });
+  const { glassVersion } = await import("../shared/glass-core.mjs");
+  if (!await exists(settings))
+    await atomicWrite(settings, `${JSON.stringify({ version: glassVersion, vaultId, mode: "outside", createdAt: new Date().toISOString() }, null, 2)}\n`);
+  if (roots[root]?.vaultId !== vaultId || roots[root]?.mode !== "outside") {
+    roots[root] = { vaultId, mode: "outside", updatedAt: new Date().toISOString() };
+    await atomicWrite(registryFile(), `${JSON.stringify(roots, null, 2)}\n`);
+  }
+  homes.delete(root);
+  return settleHome(root);
+}

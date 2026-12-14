@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent as ReactDragEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Brain, FileText, GripVertical, Square, Volume2 } from "lucide-react";
+import { Brain, Download, FileText, GripVertical, Presentation, Square, Volume2 } from "lucide-react";
 import { foldLineAnswer } from "../../../shared/fold-ask.mjs";
 import { growthAt, growthCounts } from "../../../shared/fold-growth.mjs";
 import { unitKeys } from "../../../shared/fold-personal.mjs";
@@ -12,6 +12,7 @@ import { extractUnits, foldDocumentLadder, type FoldDocumentLadder, type FoldPin
 import { centroid, classifyGesture, gestureDefaults } from "../../../shared/glass-gestures.mjs";
 import type { SheetColour } from "../../../shared/reading-store.ts";
 import { embedURL, speechText } from "../../editor/markdown";
+import { renderDiagrams } from "../../editor/diagrams";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
@@ -25,6 +26,7 @@ import { compareEditions } from "./edition";
 import { FoldAsk } from "./FoldAsk";
 import { FoldAudio } from "./FoldAudio";
 import { FoldBar } from "./FoldBar";
+import { FoldExtras } from "./FoldExtras";
 import { foldDragType, foldPayload, readFoldTransfer, writeFoldTransfer, type FoldOut, type FoldPayload, type FoldTarget } from "./drag";
 import { EditionPicker, FoldEdition, projectEdition, type EditionSource, type EditionSources, type EditionStatus } from "./FoldEdition";
 import { FoldEstudio, projectEstudio } from "./FoldEstudio";
@@ -76,6 +78,12 @@ interface Grip { unit: FoldUnitView; top: number; left: number }
 interface Menu { from: HTMLElement; payload: FoldPayload; x: number; y: number; targets: FoldTarget[] }
 type Growth = GrowthScrub & { items: GrowthData["items"] };
 const failure = (error: unknown) => error instanceof Error ? error.message : String(error);
+const findRowExtras = () => document.querySelector<HTMLElement>("[data-fold-extras]");
+function watchRowExtras(changed: () => void) {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
 export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
@@ -132,6 +140,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     return previous.current = last && sameLadder(last, next) ? last : next;
   }, [content, units, pins]);
   const topic = useMemo(() => foldTopic(ladder), [ladder]);
+  const hasDiagrams = useMemo(() => ladder.units.some(u => u.raw === "code" && /^(mermaid|sequence|flow)$/.test(u.language ?? "")), [ladder]);
   const modelState = ladderModel.offline ? null : ladderModel.state;
   const failedUnits = ladderModel.run?.failedUnits;
   const modelLines = useMemo(() => projectLadder(modelState, units, failedUnits), [modelState, units, failedUnits]);
@@ -165,7 +174,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // Glass tiles ride Fold as panes on every unit; the setting is the Glass toggle, read once per open.
   const [tiles] = useState(readGlassTiles);
   const [recall, setRecall] = useState<{ ladder: FoldDocumentLadder; content: string } | null>(null);
-  const actionsButton = useRef<HTMLButtonElement>(null), [patient, setPatient] = useState(false);
+  const extrasGroup = useRef<HTMLDivElement>(null), [patient, setPatient] = useState(false);
+  // The Fold row in the Layers panel carries Cut, Growth, Edition and the exports too.
+  const rowExtras = useSyncExternalStore(watchRowExtras, findRowExtras);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
@@ -252,6 +263,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       const active = document.activeElement, waiting = active === root || active === document.body;
       if (!strip.contains(active) && (!sliced || waiting)) (focus && unit ? unit.root : root).focus({ preventScroll: true });
       void renderMath(root).catch(() => {});
+      if (root.querySelector(".mermaid-block")) void renderDiagrams(root).catch(() => {});
       setReady(engineView);
     });
     sliced = true;
@@ -337,11 +349,13 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (wasEditing.current) {
       wasEditing.current = false;
       view.jump(index);
+      if (hasDiagrams) queueMicrotask(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); });
       syncTabLine(view, active);
       if (!target && !mark) { dropHiddenPeek(view); article.current?.focus({ preventScroll: true }); return; }
     }
     if (!target) {
       view.switchTo(index);
+      if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
       syncTabLine(view, active);
       dropHiddenPeek(view);
       // Out of fold: the jump lands on the first mark it brought back.
@@ -350,6 +364,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       return;
     }
     const landed = view.reveal(index, target.unit, target.top);
+    if (hasDiagrams) setTimeout(() => { if (article.current) void renderDiagrams(article.current).catch(() => {}); }, 0);
     syncTabLine(view, active);
     dropHiddenPeek(view);
     if (!landed) return;
@@ -537,6 +552,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const move = (event: PointerEvent) => {
       const box = element.getBoundingClientRect();
       pointer = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom ? { x: event.clientX, y: event.clientY } : null;
+      // The menu bar or the compositor can swallow Alt's keyup: the pointer says whether Alt is still held.
+      if (alt && !event.altKey) { alt = false; update(); }
       if (stroke?.id === event.pointerId && !pen?.on) trace(event, stroke);
       if (pen && event.pointerId === pen.id) {
         if (!pen.on) { if (Math.hypot(event.clientX - pen.x, event.clientY - pen.y) > HOLD_SLOP) cancelPen(); return; }
@@ -608,7 +625,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const element = scroller.current!;
     const at = (unit: FoldUnitView): Grip => {
       const box = element.getBoundingClientRect(), rect = unit.root.getBoundingClientRect();
-      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(rect.left - box.left + element.scrollLeft - 28)) };
+      // The grip stands left of the line's start rail, so it never covers the line's ★ or other start marks.
+      const rail = unit.root.querySelector(":scope > .fold-rail-start")?.getBoundingClientRect(), start = rail?.width ? Math.min(rect.left, rail.left - 4) : rect.left;
+      return { unit, top: Math.round(rect.top - box.top + element.scrollTop), left: Math.max(4, Math.round(start - box.left + element.scrollLeft - 28)) };
     };
     const place = (target: EventTarget | null) => {
       const unit = target instanceof Element ? engine.current?.unitOf(target) : undefined;
@@ -623,6 +642,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const focus = (event: FocusEvent) => place(event.target);
     element.addEventListener("pointerover", over);
     element.addEventListener("focusin", focus);
+    // The page may have focused its line before this listener existed.
+    if (element.contains(document.activeElement)) place(document.activeElement);
     return () => { element.removeEventListener("pointerover", over); element.removeEventListener("focusin", focus); resized.disconnect(); };
   }, []);
   useEffect(() => {
@@ -938,6 +959,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
 
   const exportLevel = estudioShown ? "estudio" : STOPS[index];
   const exportDisabled = exporting || !note || content !== savedContent || !!edition || (estudioShown && !sheet?.checks.lines);
+  const exportReason = !note ? t("Open the folder that holds this note first.") : content !== savedContent ? t("Save the note first.") : edition ? t("Close the edition comparison first.") : estudioShown && !sheet?.checks.lines ? t("Nothing to export at Estudio yet.") : undefined;
   async function exportStop(mode: "fold" | "slides") {
     if (exporting || !host.exportGlass) return;
     setExporting(true);
@@ -1195,24 +1217,42 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     </div>}
     {toast && <div className="fold-toast" role="status">{t("Highlight added")}
       {feed.canUndo && <button type="button" onClick={undo}>{t("Undo")}</button>}</div>}
+    {rowExtras && createPortal(<>
+      <button type="button" className="rail-fold-extra" aria-pressed={cut} disabled={(short && !editing) || editing || estudioShown || index === 0 || index === STOPS.length - 1}
+        aria-label={`${t("Fold view")}: ${t("Corte")}`} title={t("Compare with Full · C")} onClick={toggleCut}>{t("Corte")}</button>
+      <button type="button" className="rail-fold-extra" aria-pressed={!!growth} disabled={(short && !editing) || editing || estudioShown}
+        aria-label={`${t("Fold view")}: ${t("Growth")}`} title={t("How it grew · T")} onClick={() => void toggleGrowth()}>{t("Growth")}</button>
+      <button type="button" className="rail-fold-extra" aria-pressed={editing} disabled={!editions || estudioShown}
+        aria-label={`${t("Fold view")}: ${t("Edition")}`} title={t("Compare with an earlier edition · E")} onClick={toggleEdition}>{t("Edition")}</button>
+      {window.desktop?.exportGlass && <button type="button" className="rail-fold-extra" aria-disabled={exportDisabled || undefined}
+        aria-label={`${t("Fold view")}: ${t("Export {{level}} as Markdown", { level: stopLabel(exportLevel) })}`}
+        title={t("Export {{level}} as Markdown", { level: stopLabel(exportLevel) })} onClick={() => { if (!exportDisabled) void exportStop("fold"); }}>
+        <Download size={13} aria-hidden="true" />{t("Markdown")}</button>}
+      {window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio") && <button type="button" className="rail-fold-extra" aria-disabled={exportDisabled || short || undefined}
+        aria-label={`${t("Fold view")}: ${t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })}`}
+        title={t("Export {{level}} as Marp slides", { level: stopLabel(exportLevel) })} onClick={() => { if (!exportDisabled && !short) void exportStop("slides"); }}>
+        <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
+      {squeezed.buttons(editing || estudioShown || !!growth, true)}
+    </>, rowExtras)}
     <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
-      cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
-      edition={editing} toggleEdition={editions ? toggleEdition : undefined}
-      actionsButton={actionsButton} modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
+      modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
       listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}
         aria-label={listenLabel} title={`${listenLabel} · Enter`} onClick={listenToKey}>
         {speaking ? <Square size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
       </button>}
-      exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, run: () => void exportStop("fold") } : undefined}
-      exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
-        ? { disabled: exportDisabled || short, run: () => void exportStop("slides") } : undefined}
-      recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
-        aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
-        <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
-      patient={!edition && !choosing && <button type="button" className="fold-recall-toggle" aria-haspopup="dialog"
-        aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
-        <FileText size={15} aria-hidden="true" /><span>{t("Handout")}</span></button>}
+      extras={<FoldExtras group={extrasGroup} index={estudioShown ? STOPS.length : index} disabled={short && !edition}
+        cut={cut} toggleCut={toggleCut} growing={!!growth} toggleGrowth={() => void toggleGrowth()}
+        edition={editing} toggleEdition={editions ? toggleEdition : undefined}
+        exportFold={window.desktop?.exportGlass ? { disabled: exportDisabled, reason: exportReason, run: () => void exportStop("fold") } : undefined}
+        exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
+          ? { disabled: exportDisabled || short, reason: exportReason ?? (short ? t("Too short to fold") : undefined), run: () => void exportStop("slides") } : undefined}
+        recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle fold-recall-open" aria-haspopup="dialog"
+          aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
+          <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
+        patient={!edition && !choosing && <button type="button" className="fold-recall-toggle fold-patient-open" aria-haspopup="dialog"
+          aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
+          <FileText size={15} aria-hidden="true" /><span>{t("Handout")}</span></button>} />}
       scrub={value => { if (!edition) { setScrubbing(true); engine.current?.scrub(Math.min(localLast, value)); } }}
       release={value => {
         const settled = snapStop(value, merged);
@@ -1228,9 +1268,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     </FoldBar>
     {recall && <FoldRecall ladder={recall.ladder} title={title} note={note} judge={recallJudge}
       canAccept={!!note && !!window.desktop?.glass && canWrite && content === savedContent && recall.content === content}
-      close={() => { setRecall(null); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
+      close={() => { setRecall(null); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-recall-open")?.focus({ preventScroll: true })); }} />}
     {patient && <FoldPatient content={content} units={units}
-      close={() => { setPatient(false); requestAnimationFrame(() => actionsButton.current?.focus({ preventScroll: true })); }} />}
+      close={() => { setPatient(false); requestAnimationFrame(() => extrasGroup.current?.querySelector<HTMLElement>(".fold-patient-open")?.focus({ preventScroll: true })); }} />}
     {lectureSrc && <audio ref={player} preload="metadata" src={lectureSrc} onLoadedMetadata={event => {
       const position = resumeLecture.current;
       resumeLecture.current = undefined;

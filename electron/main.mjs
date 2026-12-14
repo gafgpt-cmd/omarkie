@@ -21,7 +21,8 @@ import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
 import { atomicWrite, DocumentStore } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
-import { readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
 import { launchFiles, launchLinks } from "./launch-files.mjs";
 import { readOmarchyTheme, watchOmarchyTheme } from "./omarchy.mjs";
 import { languages, resolveLanguage } from "../shared/i18n.mjs";
@@ -31,8 +32,11 @@ import { openShowcase, showcaseDocuments, showcaseFolderName, showcaseSource } f
 import { dictionaryDownloadURL, dictionarySource, seedDictionaries } from "./spellcheck.mjs";
 import { convertPdf, isPdf, pdfConverter } from "./pdf.mjs";
 import { ttsTextLimit } from "../shared/tts.mjs";
+import { keepStoresAway, settleHome, storeHome, storeHomesIn } from "./store-home.mjs";
 // Feature modules load on first use, not before the window (launch budget, tests/perf-budgets.json).
 // Asset modules a first document needs are warmed once the window's page has loaded.
+// A loose note adopts its folder only when that folder is small enough to scan whole.
+const adoptEntryLimit = 500;
 const interchange = () => import("./interchange.mjs");
 const documentWorkflows = () => import("./document-workflows.mjs");
 const pluginHost = () => import("./plugins.mjs");
@@ -113,6 +117,7 @@ if (process.env.OMARKIE_DATA_DIR)
   app.setPath("userData", process.env.OMARKIE_DATA_DIR);
 app.setName("Omarkie");
 seedDictionaries(dictionarySource(root), app.getPath("userData"));
+storeHomesIn(app.getPath("userData"));
 protocol.registerSchemesAsPrivileged([
   { scheme: "omarkie", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   {
@@ -122,7 +127,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 let languageChoice = "auto", language = "zh", buildMenu = () => {}, remoteImages = false;
 let viewChecked = {};
-const checkedActions = ["source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass"];
+const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass"];
 let menuDefinitions = [], viewDisabled = true, viewContext = "";
 const commandEnabled = item => !item.context || !viewDisabled && (!["rich", "table"].includes(item.context) || !viewChecked.source) && (item.context !== "table" || viewContext === "table_open");
 function applyLanguage(choice) {
@@ -295,7 +300,7 @@ function announceGlass(request, result, folder) {
 let deckQueue = { service: null, dirty: true, signature: null, run: Promise.resolve() };
 const deckReads = /^(?:srs-|study-cards$)/;
 function deckSignature(root) {
-  return stat(path.join(root, ".omarkie", "store.jsonl"), { bigint: true })
+  return stat(path.join(storeHome(root), "store.jsonl"), { bigint: true })
     .then(info => `${info.dev}:${info.ino}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`, error => error.code === "ENOENT" ? "" : null);
 }
 function markDeck() {
@@ -400,6 +405,7 @@ async function syncGlassNow(folder) {
     const [{ GlassService }, { GlassSync }] = await Promise.all([import("./glass-service.mjs"), import("./glass-sync.mjs")]);
     step("import");
     if (glassRuntime.folder !== folder) return;
+    await settleHome(root);
     const service = await new GlassService({ root, appData: app.getPath("userData"), t, trashItem: file => shell.trashItem(file) }).open({ passive: true });
     step("service-open");
     if (glassRuntime.folder !== folder) { await service.close(); return; }
@@ -409,7 +415,7 @@ async function syncGlassNow(folder) {
     service.subscribe(status => window?.webContents.send("glass:storage", status));
     let sync = null;
     try {
-      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`) });
+      sync = new GlassSync({ service, cacheDir: path.join(app.getPath("cache"), "omarkie"), appData: app.getPath("userData"), trace: (name, ms) => debugLog("glass", name, `${ms}ms`), only: () => store.pinned });
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
@@ -661,7 +667,14 @@ const handlers = {
     }
     throw new Error("Sync action must be status, configure, token, clear-token or now.");
   },
-  canvas: async (_, request) => (await import("./canvas-store.mjs")).canvasRequest(store.folder, request),
+  // A broad folder lists only its pinned notes; its boards are never searched for.
+  canvas: async (_, request) => {
+    if (store.pinned && request?.action === "list") return { files: [], truncated: false };
+    // A pinned folder or one whose stores live in app data keeps note boards there too.
+    const root = store.folder && await realpath(store.folder).catch(() => null), home = root && await settleHome(root);
+    const away = !!store.pinned || !!home && home !== path.join(root, ".omarkie");
+    return (await import("./canvas-store.mjs")).canvasRequest(store.folder, request, { home, away, loose: !!store.pinned });
+  },
   glass: async (_, request) => {
     if (testGlassHold) await globalThis.omarkieTestGlassHold?.(request);
     if (request?.image?.path !== undefined) throw new Error("Desktop image magnets require image bytes.");
@@ -986,6 +999,27 @@ const handlers = {
     return scanned;
   },
   scan: () => store.scan(),
+  // A note opened on its own gets its folder's layers, Glass and panels: its folder becomes the open folder.
+  adoptFolder: async (_, id) => {
+    const record = store.require(id).path;
+    if (!record || isPdf(record)) return null;
+    const file = await realpath(record).catch(() => record), folder = await realpath(path.dirname(file)).catch(() => null);
+    if (!folder || (store.pinned ? store.pinned.has(file) : store.folder && path.relative(store.folder, file).split(path.sep)[0] !== "..")) return null;
+    // Home, Downloads, Desktop, temp, the file system root and crowded folders are never scanned for one note:
+    // the folder lists only the notes opened on their own, and their layers live in app data.
+    // Without an XDG user-dirs entry, Electron reports Home for Downloads: also name the default folders.
+    const named = [...["home", "downloads", "desktop"].map(name => { try { return app.getPath(name); } catch { return null; } }),
+      ...["Downloads", "Desktop"].map(name => path.join(os.homedir(), name))];
+    const broad = await Promise.all([...named, os.tmpdir(), "/tmp", path.parse(folder).root].filter(Boolean)
+      .map(place => realpath(place).catch(() => place)));
+    const pin = broad.includes(folder) || (await readdir(folder).catch(() => [])).length > adoptEntryLimit;
+    await keepStoresAway(folder);
+    const scanned = await store.scan(folder, pin ? [...store.folder === folder && store.pinned || [], file] : null);
+    if (!pin) void workspace.remember(scanned.folder, true).catch(showError);
+    else void glassRuntime.sync?.scan("pinned").catch(() => {});
+    prioritizeGlass(file);
+    return scanned;
+  },
   token: async (_, token) => { const record = await store.openToken(token); void workspace.remember(record.path).catch(showError); prioritizeGlass(record.path); return record; },
   reopen: (_, id) => store.reload(id),
   writeClipboard: (_, text) => clipboard.writeText(String(text)),

@@ -98,8 +98,7 @@ test("Recall Accept persists a real FSRS card whose reviewed lapse returns as a 
     service = await openService();
     await showFold();
     assert.equal(container.querySelectorAll(".fold-weak").length, 0);
-    await press(container.querySelector(".fold-actions-toggle"));
-    await press(container.querySelector(".fold-recall-toggle"));
+    await press(container.querySelector(".fold-recall-open"));
     const dialog = document.querySelector(".fold-recall");
     assert.ok(dialog);
     const action = key => [...dialog.querySelectorAll("button")].find(button => button.textContent === t(key));
@@ -157,7 +156,7 @@ test("Recall Accept persists a real FSRS card whose reviewed lapse returns as a 
   }
 });
 
-test("Fold actions disclose live Corte and Handout without adding slider stops or stealing Escape", async () => {
+test("Fold extras show live Corte and Handout without adding slider stops or stealing Escape", async () => {
   const { createRoot } = await import("react-dom/client");
   const container = document.getElementById("root"), root = createRoot(container);
   const desktop = window.desktop, marks = createFoldMarks();
@@ -173,46 +172,37 @@ test("Fold actions disclose live Corte and Handout without adding slider stops o
   try {
     delete window.desktop;
     await render();
-    const track = container.querySelector('[role="slider"]'), trigger = container.querySelector(".fold-actions-toggle");
-    const panel = document.getElementById(trigger.getAttribute("aria-controls"));
-    const cut = panel.querySelector(".fold-cut-toggle"), handout = panel.querySelector('[aria-keyshortcuts="P"]');
+    const track = container.querySelector('[role="slider"]'), extras = container.querySelector('[role="group"].fold-extras');
+    assert.ok(extras, "Corte and Handout sit in the always-visible Compare and export group");
+    assert.equal(extras.getAttribute("aria-label"), t("Compare and export"));
+    const cut = extras.querySelector(".fold-cut-toggle"), handout = extras.querySelector('.fold-patient-open[aria-keyshortcuts="P"]');
+    assert.ok(handout);
+    assert.equal(track.contains(cut) || track.contains(handout), false, "extras are not slider stops");
     assert.deepEqual([...track.querySelectorAll("[data-stop]")].map(element => element.dataset.stop), ["full", "brief", "key", "takeaway", "topic", "estudio"]);
     assert.equal(track.querySelector(".fold-gap")?.nextElementSibling.dataset.stop, "estudio");
-    assert.equal(panel.hidden, true);
     assert.equal(cut.disabled, false);
-    await click(trigger);
-    await act(async () => cut.focus());
-    await press(cut, "Escape");
-    assert.equal(panel.hidden, true);
-    assert.equal(document.activeElement, trigger);
-    assert.equal(closes, 0, "Escape dismisses actions before leaving Fold");
 
-    await click(trigger);
-    await act(async () => track.focus());
-    assert.equal(panel.hidden, true, "Tabbing out dismisses without taking focus back");
-    assert.equal(document.activeElement, track);
-
-    await click(trigger);
     await click(cut);
-    assert.equal(panel.hidden, true);
     const handle = container.querySelector("[data-compare-handle]");
     assert.ok(handle, "Corte actually opens the compare divider");
     await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
     assert.equal(document.activeElement, handle, "Corte moves focus to its divider on the next frame");
+    await press(handle, "Escape");
+    assert.equal(container.querySelector("[data-compare-handle]"), null, "Escape closes Corte first");
+    assert.equal(closes, 0, "Escape closes Corte before leaving Fold");
+
     await press(track, "Home");
     await render();
-    await click(trigger);
     assert.equal(cut.disabled, true, "Corte cannot compare Full against itself");
     await click(handout);
     const dialog = document.querySelector(".fold-patient");
     assert.ok(dialog?.open);
-    assert.equal(panel.hidden, true);
     await act(async () => {
       dialog.dispatchEvent(new window.Event("cancel", { cancelable: true }));
     });
     await act(async () => new Promise(resolve => window.requestAnimationFrame(resolve)));
     assert.equal(document.querySelector(".fold-patient"), null);
-    assert.equal(document.activeElement, trigger, "closing the dialog returns to the visible disclosure");
+    assert.equal(document.activeElement, handout, "closing the dialog returns to the Handout button");
   } finally {
     await act(async () => root.unmount());
     window.desktop = desktop;

@@ -558,8 +558,8 @@
   "Only the first 64 views are shown.": "仅显示前 64 个视图。",
   "Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.": "仅将选中的段落和问题交给本地代理，不向精要发送任何内容。",
   "Only these selected clips are shared. Nothing else on the board is sent.": "只共享这些所选摘录，白板上的其他内容不会发送。",
-  "Open a folder first. Queries read only notes in the open folder.": "请先打开文件夹。查询只读取已打开文件夹中的笔记。",
-  "Open a folder in the desktop app to use {{plugin}}.": "请在桌面应用中打开文件夹以使用 {{plugin}}。",
+  "Open a folder first. Queries read only notes in the open folder.": "请先将笔记保存到它自己的文件夹。查询只读取该文件夹中的笔记。",
+  "Open a folder in the desktop app to use {{plugin}}.": "请在桌面应用中将笔记保存到它自己的文件夹以使用 {{plugin}}。",
   "Open a note folder before folding.": "折叠前请先打开笔记文件夹。",
   "Open a notes folder first.": "请先打开笔记文件夹。",
   "Open a notes folder to use canvas boards.": "请先打开笔记文件夹再使用画布白板。",
@@ -1198,7 +1198,7 @@
   "给自己写笔记": "给自己写笔记",
   "考考我": "考考我",
   "询问选中内容": "询问选中内容",
-  "请先打开文件夹并保存文档。": "请先打开文件夹并保存文档。",
+  "请先打开文件夹并保存文档。": "将笔记保存到它自己的文件夹即可添加图层。",
   "请先打开笔记文件夹": "请先打开笔记文件夹",
   "资料库没有到期的新卡或复习卡。": "资料库没有到期的新卡或复习卡。",
   "跳到段落": "跳到段落",
@@ -1218,5 +1218,8 @@
   "隐藏{{layer}}": "隐藏{{layer}}",
   "页边笔记": "页边笔记",
   "项目导出": "项目导出",
-  "项目文件夹中没有 Markdown 章节。": "项目文件夹中没有 Markdown 章节。"
+  "项目文件夹中没有 Markdown 章节。": "项目文件夹中没有 Markdown 章节。",
+  "打开文件夹后即可搜索。": "打开或保存一篇笔记即可搜索其文件夹。",
+  "没有匹配文档。打开文件夹后可搜索其中的 Markdown 文件。": "没有匹配文档。打开或保存一篇笔记即可搜索其文件夹中的 Markdown 文件。",
+  "请在桌面应用中打开文件夹以使用知识库工具": "知识库工具需要桌面应用"
 }

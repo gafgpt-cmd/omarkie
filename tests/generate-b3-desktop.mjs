@@ -126,8 +126,8 @@ try {
     grade: "again",
   });
 
-  await page.getByRole("button", { name: "Study cockpit", exact: true }).click();
-  const cockpit = page.getByRole("dialog", { name: "Study cockpit", exact: true });
+  await page.getByRole("button", { name: "Study plan", exact: true }).click();
+  const cockpit = page.getByRole("dialog", { name: "Study plan", exact: true });
   await expect(cockpit).toBeVisible();
   const retention = cockpit.locator("[data-retention-stats]");
   await expect(retention).toBeVisible();

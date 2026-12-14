@@ -21,7 +21,8 @@ export async function isolatedEnvironment(environment) {
   const isolated = { MESA_SHADER_CACHE_DIR: sharedCache, ...environment, OMARKIE_TEST_HIDDEN: environment.OMARKIE_TEST_HIDDEN ?? (display ? "0" : "1"), XDG_RUNTIME_DIR: runtime, XDG_CONFIG_HOME: path.join(directory, "config"), XDG_STATE_HOME: path.join(directory, "state"), XDG_DATA_HOME: path.join(directory, "share"), XDG_CACHE_HOME: path.join(directory, "cache") };
   // mise shims for converter tools refuse to run when their trust store moves with the isolated XDG dirs, so keep mise on the real user dirs.
   const home = environment.HOME || homedir();
-  const userDirs = { config: environment.XDG_CONFIG_HOME || path.join(home, ".config"), state: environment.XDG_STATE_HOME || path.join(home, ".local", "state"), data: environment.XDG_DATA_HOME || path.join(home, ".local", "share") };
+  // Read the user's XDG dirs from the real process env: callers already redirect XDG_* in `environment` to the isolated launch dirs.
+  const userDirs = { config: process.env.XDG_CONFIG_HOME || path.join(home, ".config"), state: process.env.XDG_STATE_HOME || path.join(home, ".local", "state"), data: process.env.XDG_DATA_HOME || path.join(home, ".local", "share") };
   Object.assign(isolated, { MISE_CONFIG_DIR: environment.MISE_CONFIG_DIR ?? path.join(userDirs.config, "mise"), MISE_STATE_DIR: environment.MISE_STATE_DIR ?? path.join(userDirs.state, "mise"), MISE_DATA_DIR: environment.MISE_DATA_DIR ?? path.join(userDirs.data, "mise") });
   for (const key of ["DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "XAUTHORITY"]) delete isolated[key];
   if (display) {
@@ -39,6 +40,20 @@ export async function fullSize(application, page) {
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1380, height: 960 }));
   await page.reload(); await shell.waitFor();
   if (await shell.evaluate(element => element.classList.contains("sidebar-hidden"))) await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
+}
+
+// Runs a command from the in-window menu bar: opens each menu in turn until one has the item (exact name or RegExp).
+export async function menuCommand(page, name) {
+  const menus = page.locator(".menu-bar > .menu-bar-item");
+  for (let index = 0, count = await menus.count(); index < count; index++) {
+    const menu = menus.nth(index), trigger = menu.locator(":scope > button");
+    await trigger.click();
+    const panel = menu.locator(".menu-bar-panel");
+    const item = panel.getByRole("menuitem", { name, exact: true }).or(panel.getByRole("menuitemcheckbox", { name, exact: true }));
+    if (await item.count()) { await item.first().click(); return; }
+    await trigger.click();
+  }
+  throw new Error(`menuCommand: no menu-bar entry ${name}`);
 }
 
 // Press G only when the saved glass state is off.  Checking .glass-layer.count() is racy after a

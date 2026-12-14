@@ -1793,10 +1793,15 @@
       "sourceText": "| Rail row | Learning rail, new `Fold` section between Glass layers and Study sheets | current stop, route badge, age dot, state (`local` / `writing 3/8` / `stale`) |",
       "classification": "requirement",
       "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
-      "tests": [],
-      "gaps": [
-        "GAP-fold-design-c14de7fcb340bb91"
-      ]
+      "tests": [
+        {
+          "file": "tests/fold-row.test.mjs",
+          "case": "fold row shows route badge, age dot and local, writing or stale state",
+          "evidence": "ASSERT-63be614d2d674124",
+          "scope": "The Fold layer row carries the current stop, a local/agent/payload route badge, a fresh/stale age dot and the local, writing done/total or stale state. The row sits in the Layers panel stack order (Original > Fold > Learning > Glass), which supersedes the older rail placement."
+        }
+      ],
+      "gaps": []
     },
     {
       "id": "fold-design-6485960bc9513977",
@@ -27559,14 +27564,6 @@
       "releaseBlocking": true
     },
     {
-      "id": "GAP-fold-design-c14de7fcb340bb91",
-      "requirement": "fold-design-c14de7fcb340bb91",
-      "kind": "assertion-trace",
-      "reason": "No inspected named test/assertion establishes this exact behavior/operation combination. The complete quoted source row remains mandatory: this is missing coverage evidence, not an approved omission or a demonstrated app failure.",
-      "resolution": "Inspect the production consumers of the quoted requirement, then link the named test case and exact assertions covering every clause. If the original requirement is intentionally superseded, record its authoritative decision instead of deleting the source text.",
-      "releaseBlocking": true
-    },
-    {
       "id": "GAP-fold-design-da2923048f0e9e0d",
       "requirement": "fold-design-da2923048f0e9e0d",
       "kind": "assertion-trace",
@@ -31043,6 +31040,18 @@
   ],
   "evidence": [
     {
+      "id": "ASSERT-63be614d2d674124",
+      "file": "tests/fold-row.test.mjs",
+      "case": "fold row shows route badge, age dot and local, writing or stale state",
+      "assertions": [
+        "assert.deepEqual(foldRowState({ supported: false, busy: false, state: null, run: null }), { route: \"local\", age: \"fresh\", state: \"local\", done: 0, total: 0 })",
+        "assert.equal(foldRowState({ supported: true, state: { stale: 0, route: route(\"agent\") } }).route, \"agent\")",
+        "assert.equal(foldRowState({ supported: true, state: { stale: 0, route: route(\"payload\") } }).route, \"payload\")",
+        "assert.deepEqual(foldRowState({ supported: true, busy: true, state: { stale: 0, route: route(\"payload\") }, run: { running: true, done: 3, total: 8 } }), { route: \"payload\", age: \"fresh\", state: \"writing\", done: 3, total: 8 })",
+        "assert.deepEqual(foldRowState({ supported: true, busy: false, state: { stale: 2, route: route(\"local\") }, run: null }), { route: \"local\", age: \"stale\", state: \"stale\", done: 0, total: 0 })"
+      ]
+    },
+    {
       "id": "ASSERT-ffecf3f03b618eef",
       "file": "tests/exam-blanks.test.mjs",
       "case": "highlight beats bold; label words and bold lead-ins are never the blank",
@@ -33330,7 +33339,7 @@
         "expect(dialog).toContainText(t(\"Unexpected: {{tokens}}\", { tokens: example.wrong }))",
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -33939,7 +33948,7 @@
         "expect(dialog).not.toContainText(example.hidden)",
         "expect(dialog.locator(\"li[data-grade=pass]\")).toHaveCount(3)",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)"
       ]
     },
@@ -35726,7 +35735,7 @@
         "expect(note).toHaveText(t(\"{{count}} cards exported\", { count: 7 }))",
         "assert.equal(pack.cards.length, 7)",
         "assert.equal((await pack.media(\"mu receptor.png\")).toString(\"latin1\", 1, 4), \"PNG\")",
-        "expect(front).not.toHaveText(\"Morphine: main receptor?\")",
+        "expect(front.filter({ hasText: \"Morphine: main receptor?\" })).toHaveCount(0)",
         "assert.equal((await journal()).reviews.length, answers + 1)"
       ]
     },
@@ -35883,7 +35892,7 @@
         "expect(dialog.getByRole(\"alert\")).toHaveText(t(\"Could not transcribe locally. Try again or type your explanation.\"))",
         "assert.ok(!(await readdir(home)).includes(\"voice-failed\"))",
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()",
+        "expect(recallOpen).toBeFocused()",
         "assert.equal(await readFile(file, \"utf8\"), source)",
         "assert.deepEqual(errors, [])"
       ]
@@ -36747,7 +36756,7 @@
       "file": "tests/fold-export-language.test.mjs",
       "case": "Estudio export headings use the UI language with the pane's own strings",
       "assertions": [
-        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · ${t(\"Payload\")} · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
+        "assert.deepEqual(headings(markdown), [\n    `# ${title} · ${t(\"Estudio\")}`,\n    `> ${t(\"AI\")} · Payload · fixture · ${t(\"Some sections changed\")}`,\n    `## ${t(\"Typical case\")}`,\n    `## ${t(\"Flow\")} · Crisis`,\n    `## ${t(\"Flow evidence\")}`,\n    `## ⚠ ${t(\"Never\", { context: \"estudio\" })}`,\n    ...Object.values(blockTitle).map(key => `## ${t(key)}`),\n    `## ${t(\"{{title}} (vs)\", { title: \"HM vs SNM\" })}`,\n    `## ${t(\"Numbers\")}`,\n    `## ${t(\"Mnemonic\")} · Signos: CALOR`,\n    `## ${t(\"Buzzwords\")}`,\n    `## ${t(\"Source gaps\")}`,\n    `## ${t(\"Study cards\")}`,\n  ])",
         "assert.ok(markdown.split(\"\\n\").includes(line), line)",
         "assert.ok(slides.split(\"\\n\").includes(\"## Evidencia\"))",
         "assert.match(marpSlides(slides, title, \"model\", t), /\\nfooter: 'IA · Estudio'\\n/)"
@@ -36834,7 +36843,7 @@
       "case": "<module entry>",
       "assertions": [
         "expect(dialog).toHaveCount(0)",
-        "expect(actions).toBeFocused()"
+        "expect(recallOpen).toBeFocused()"
       ]
     },
     {

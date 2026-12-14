@@ -18,7 +18,7 @@ Remove personal information and credentials from examples.
 
 Use Node.js 26 and npm. Linux and Windows use Electron; macOS needs macOS 14+ and Xcode Command Line Tools.
 - `npm run verify` requires Pandoc 3, LibreOffice, Playwright Chromium and Poppler's `pdftotext` on PATH.
-- Linux also needs `flock`, Xvfb and xauth for the command below.
+- Linux also needs Xvfb and xauth for the command below. The host lock needs no `flock(1)` locally; CI uses it.
 - Missing Chromium libraries: `npx playwright install --with-deps chromium`.
 - The Linux CI job uses Ubicloud Ubuntu with these dependencies and the latest digest-verified Pandoc; converters are mandatory via `OMARKIE_REQUIRE_CONVERTERS=1`.
 
@@ -62,7 +62,7 @@ Platform package checks run in the [release workflow](#publish-a-release).
 Linux CI-equivalent invocation:
 
 ```sh
-OMARKIE_REQUIRE_CONVERTERS=1 flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
+OMARKIE_REQUIRE_CONVERTERS=1 xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify'
 ```
 
 Focused suites:
@@ -131,6 +131,6 @@ Do not commit generated bundles, test output, credentials, personal documents, o
 
 ## Publish a release
 
-Set the package version, commit the change, and push a matching `v<version>` tag. The [release workflow](.github/workflows/release.yml) builds on Ubuntu 22.04 x64, Windows x64 and Apple Silicon macOS runners, plus an `archlinux:base-devel` container for the Arch package. All four builds and required tests must pass before publication. Windows is installed and uninstalled; Linux tests the installed DEB and extracted AppImage payload, including recovery preservation on uninstall; Arch lints with `namcap`, checks that installation pulls in the official `electron` package, verifies launcher dispatch, and checks that a window opens on a shared `electronNN-bin` runtime built from the locked Electron. The bundle job builds `SHA256SUMS.txt` (see below); the publisher re-verifies it before publishing DMG, EXE, two ZIPs, DEB, RPM, Arch package, AppImage and `SHA256SUMS.txt`. Published assets are never overwritten by a rerun.
+Set the package version, commit the change, and push a matching `v<version>` tag. The [release workflow](.github/workflows/release.yml) builds on Ubuntu 22.04 x64, Windows x64 and Apple Silicon macOS runners, plus an `archlinux:base-devel` container for the Arch package. All four builds and required tests must pass before publication. Windows is installed and uninstalled; Linux tests the installed DEB and extracted AppImage payload, including recovery preservation on uninstall; Arch lints with `namcap`, checks that installation pulls in the official `electron` package, verifies launcher dispatch, and runs `tests/packaged-editing-desktop.mjs` through the installed launcher on Arch's own Electron (sidebar, bottom bar, editing from Learning mode, Glass, highlight, restart with a torn index). The bundle job builds `SHA256SUMS.txt` (see below); the publisher re-verifies it before publishing DMG, EXE, two ZIPs, DEB, RPM, Arch package, AppImage and `SHA256SUMS.txt`. Published assets are never overwritten by a rerun.
 
 Changes on `main` that touch the app build and test the Linux, Arch and Windows packages without publishing. `scripts/release-bundle.mjs` then merges their checksums into one verified `SHA256SUMS.txt` (artifact `release-bundle`), so a tag rebuilds with the same recipe main already proved. Release notes are generated from merged pull requests. Linux builds use `npm run package:linux`; in an isolated Ubuntu x64 environment, `xvfb-run -a node tests/linux-install.mjs` installs/removes the DEB with sudo and runs both packaged payloads. Never run that installer test against your ordinary Linux installation.

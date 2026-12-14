@@ -292,21 +292,18 @@ try {
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Tab");
   await expect(fold(page, t).getByRole("button", { name: t("Listen to Key"), exact: true })).toBeFocused();
-  // The Marks and Hits fold modes sit between Listen and the actions menu; a disabled one is skipped.
+  // The Marks and Hits fold modes sit between Listen and the Compare and export group; a disabled one is skipped.
   const modes = page.locator(".fold-bar .fold-mode:not(:disabled)"), enabledModes = await modes.count();
   for (let mode = 0; mode < enabledModes; mode++) {
     await page.keyboard.press("Tab");
     await expect(modes.nth(mode)).toBeFocused();
   }
-  const actions = page.locator(".fold-actions-toggle");
+  const extras = page.locator(".fold-extras button:not(:disabled)").first();
   await page.keyboard.press("Tab");
-  await expect(actions).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(actions).toHaveAttribute("aria-expanded", "true");
+  await expect(extras).toBeFocused();
   await expect(lecturePlayer(page, t)).toBeVisible();
   await expect.poll(async () => (await audioState(page)).paused).toBe(false);
   await page.keyboard.press("Shift+Tab");
-  await expect(actions).toHaveAttribute("aria-expanded", "false");
   for (let step = 0; step <= enabledModes; step++) await page.keyboard.press("Shift+Tab");
   await expect(lecturePlayer(page, t)).toBeFocused();
 

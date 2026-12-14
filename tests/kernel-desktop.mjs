@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -92,8 +92,7 @@ try {
   );
   passed.push("editing a nested code block retains quote prefixes");
   await mode(true);
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page.getByRole("menuitem", { name: "查找与替换", exact: true }).click();
+  await menuCommand(page, "查找与替换");
   await page
     .getByRole("textbox", { name: "查找内容", exact: true })
     .fill("changed");
@@ -138,15 +137,14 @@ try {
   passed.push("typing a math fence and Enter opens its formula editor");
   await emptyDocument();
   await page.keyboard.type("paragraph");
-  await page.getByRole("button", { name: "更多操作" }).click();
-  await page.getByRole("menuitem", { name: "代码块", exact: true }).click();
+  await menuCommand(page, "代码块");
   await expect(rich.locator(".md-fence .cm-content")).toBeFocused();
   assert.equal(await text(), "```\nparagraph\n```");
   passed.push("the code-block command converts the paragraph and focuses its local editor");
   await mode(true);
   assert.deepEqual(errors, []);
   passed.push("no renderer errors");
-  const qa = process.env.OMARKIE_QA_DIR || "/tmp/omarkie-kernel-qa";
+  const qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-kernel-qa");
   await mkdir(qa, { recursive: true });
   await page.screenshot({ path: path.join(qa, "kernel-desktop.png") });
   await writeFile(

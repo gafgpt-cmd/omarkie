@@ -30,9 +30,11 @@ export interface FileEntry {
   modified?: string;
   created?: string;
 }
-export type CanvasRequest = { action: "list" } | { action: "read"; file: string } | { action: "note"; file: string }
-  | { action: "save"; file: string; text: string; base: string | null } | { action: "create"; folder?: string; name?: string };
-export interface CanvasBoard { file: string; name: string; text: string; hash: string }
+// home: the board lives in the folder's store home (app data for loose notes), not in the folder itself.
+export type CanvasRequest = { action: "list" } | { action: "read"; file: string; home?: boolean } | { action: "note"; file: string }
+  | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
+  | { action: "pair"; note: string };
+export interface CanvasBoard { file: string; name: string; text: string; hash: string; home?: boolean; note?: string }
 export interface CanvasNote { file: string; text?: string; hash?: string; missing?: boolean }
 /** Reply of each canvas action (electron/canvas-store.mjs). */
 export interface CanvasReplies {
@@ -41,6 +43,7 @@ export interface CanvasReplies {
   create: CanvasBoard;
   note: CanvasNote;
   save: Omit<CanvasBoard, "text">;
+  pair: CanvasBoard & { note: string; home: boolean };
 }
 export interface RecentEntry { path: string; name: string; folder: boolean; pinned: boolean }
 export interface FileOperation { action: "new-file" | "new-folder" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }
@@ -53,6 +56,7 @@ export interface FolderResult {
   files: FileEntry[];
   truncated: boolean;
   skipped?: number;
+  pinned?: boolean;
 }
 export interface Recovery {
   readingRecoveryWarning?: boolean;
@@ -199,6 +203,7 @@ export interface Host {
   open(): Promise<DocumentRecord | null>;
   openFolder(): Promise<FolderResult | null>;
   scan(): Promise<FolderResult>;
+  adoptFolder(id: string): Promise<FolderResult | null>;
   fileOperation(operation: FileOperation): Promise<PathChange | null>;
   onFileOperation(callback: (phase: string, change: PathChange) => Promise<boolean>): () => void;
   recent(): Promise<RecentEntry[]>;

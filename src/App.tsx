@@ -11,6 +11,7 @@ import { Toolbar } from "./components/Toolbar";
 import { Sidebar } from "./components/Sidebar";
 import { MarkdownEditor } from "./editor/MarkdownEditor";
 import type { EditorHandle, EditorRange } from "./editor/MarkdownEditor";
+import { selectionActions } from "./editor/selectionCommands";
 import { ConceptCards } from "./components/ConceptCards";
 import { fontFacesReady } from "./fontFaces.ts";
 import { loadHighlighting, extractHeadings, renderMarkdown, setMarkdownOptions } from "./editor/markdown";
@@ -46,7 +47,7 @@ const PayloadPanel = lazy(() => import("./components/PayloadPanel"));
 const BaseView = lazy(() => import("./components/BaseView").then(module => ({ default: module.BaseView })));
 const FoldView = lazy(() => import("./components/fold/FoldView"));
 const FoldCourse = lazy(() => import("./components/fold/FoldCourse"));
-import { STOPS, type FoldStart, type FoldStop } from "./components/fold/stops";
+import { STOPS, stopLabel, type FoldStart, type FoldStop } from "./components/fold/stops";
 import { useLadder } from "./components/fold/useLadder";
 import { createFoldMarks } from "./components/fold/fold-marks";
 import type { FoldOut } from "./components/fold/drag";
@@ -79,6 +80,7 @@ const VersionCompare = lazy(() => import("./components/VersionCompare"));
 const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
+const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
 import type { CockpitTarget } from "./components/StudyCockpit";
 
 function subscribeHalfTile(listener: () => void) {
@@ -166,7 +168,7 @@ export default function App() {
   const [readOnly, setReadOnly] = useState(false);
   const pluginRuntime = useRef<PluginRuntime | null>(null);
   const [typewriter, setTypewriter] = useState(false);
-  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | InsertKind | null>(null);
+  const [dialog, setDialog] = useState<"preferences" | "plugins" | "quick-open" | "statistics" | "recent" | "global-search" | "encoding" | "glass-export" | "image-export" | "user-guide" | InsertKind | null>(null);
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
@@ -600,18 +602,19 @@ export default function App() {
     if (halfTile) setDrawer(false);
   }
   function closeTutor() { setTutor(null); editor()?.focus(); }
-  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; focusId?: string }) {
+  function openCanvas(clips?: CanvasNode[], last = false, options?: { file?: string; note?: string; focusId?: string }) {
     if (!host.canvas || !session.folder) { session.setMessage(t("Open a notes folder to use canvas boards.")); return; }
     const trigger = document.activeElement instanceof HTMLButtonElement ? document.activeElement : undefined;
-    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
+    setCanvasRequest({ last, clips, trigger, ...(options?.file ? { file: options.file } : {}), ...(options?.note ? { note: options.note } : {}), ...(options?.focusId ? { focusId: options.focusId } : {}), at: Date.now() });
   }
-  async function openCanvasNote(file: string, line: number) {
+  async function openCanvasNote(file: string, line: number, focus?: string) {
     setCanvasRequest(null);
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
     setFoldId(null);
     jumpTo(record.id, line);
+    if (focus) window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note: file, id: focus } })), 300);
   }
   function openFilesRail() {
     setShowFiles(true);
@@ -636,8 +639,14 @@ export default function App() {
     if (!target.replaceRange(source.length, source.length, (source ? eol.repeat(2) : "") + callout + eol, "", true)) throw new Error(t("当前不可编辑"));
   }
   const [learningViews, setLearningViews] = useState<Record<string, boolean>>({});
-  const renderedFor = (id: string) => learningEnabled ? learningViews[id] ?? rendered : rendered;
-  const renderedView = active ? renderedFor(active.id) : rendered;
+  // The Live Preview layer is remembered per note on this computer.
+  const previewKey = (path: string | null) => path ? `omarkie:live-preview:${path}` : undefined;
+  const storedPreview = (path: string | null) => {
+    const key = previewKey(path);
+    try { const value = key ? localStorage.getItem(key) : null; return value === null ? undefined : value === "1"; } catch { return undefined; }
+  };
+  const renderedFor = (record: DocumentRecord) => learningEnabled ? learningViews[record.id] ?? storedPreview(record.path) ?? rendered : rendered;
+  const renderedView = active ? renderedFor(active) : rendered;
   const suppressRemoteImages = readingVisible || cleanVisible;
   const remoteImages = preferences.remoteImages && !suppressRemoteImages;
   useInsertionEffect(() => {
@@ -645,8 +654,11 @@ export default function App() {
     setMarkdownOptions({ ...preferences, remoteImages });
   }, [preferences, remoteImages]);
   function setRenderedView(value: boolean) {
-    if (learningEnabled && active) setLearningViews(previous => ({ ...previous, [active.id]: value }));
-    else setRendered(value);
+    if (learningEnabled && active) {
+      setLearningViews(previous => ({ ...previous, [active.id]: value }));
+      const key = previewKey(active.path);
+      try { if (key) localStorage.setItem(key, value ? "1" : "0"); } catch { /* storage unavailable */ }
+    } else setRendered(value);
   }
   const [mountedScope, setMountedScope] = useState<{ id: string; documents: DocumentRecord[] }>();
   const documents = session.documents;
@@ -780,8 +792,8 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = useMemo(() => ({ source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
-    [renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
+  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
@@ -812,6 +824,14 @@ export default function App() {
     learningOffFocus.current = undefined;
     if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
   }, [learningEnabled, editor]);
+  // An edit command that turned Learning mode off runs once the editor is writable again.
+  const learningEdit = useRef<Command | null>(null);
+  useEffect(() => {
+    const pending = learningEdit.current;
+    if (!pending || learningEnabled) return;
+    learningEdit.current = null;
+    commands.current(pending);
+  }, [learningEnabled]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
@@ -867,18 +887,28 @@ export default function App() {
       setFocus(false);
     }
   }
+  // Tiling window managers map the window small, then grow it: show the sidebar once it fits, unless the user chose.
+  const sidebarChosen = useRef(false);
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const grown = () => { if (narrow.matches || sidebarChosen.current) return; sidebarChosen.current = true; setSidebar(true); };
+    narrow.addEventListener("change", grown);
+    return () => narrow.removeEventListener("change", grown);
+  }, []);
   function openSidebar() {
     if (readingVisible && halfTile) {
       setTutor(null); setPayload(null); closeFlashcards(); setDrawer(true);
     } else { if (drawerTile()) setPayload(null); setSidebar(true); }
   }
   function toggleSidebar() {
+    sidebarChosen.current = true;
     if (readingVisible && halfTile) {
       if (sidebarVisible) setDrawer(false);
       else openSidebar();
     } else { if (!sidebar && drawerTile()) setPayload(null); setSidebar(value => !value); }
   }
-  function closeDialog() { setDialog(null); queueMicrotask(() => editor()?.focus()); }
+  // The dialog hands focus back to its opener; the editor takes it only when that opener is gone (a menu item).
+  function closeDialog() { setDialog(null); setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) editor()?.focus(); }); }
   function closeAbout() { setAbout(false); if (aboutOpener.current?.isConnected) aboutOpener.current.focus(); }
   function changePreferences(next: typeof preferences) {
     if (next.foldDefaultStop !== preferences.foldDefaultStop) setNextFoldDefault(next.foldDefaultStop);
@@ -938,6 +968,13 @@ export default function App() {
     if (action === "undo" && foldVisible) { const feed = foldMarks.get(); if (feed.canUndo) void feed.undo(); return; }
     const context = commandsByAction.get(action)?.context;
     if (readOnly && ((context && context !== "document") || ["delete-word", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
+    // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.
+    if (learningEnabled && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
+      learningEdit.current = { action };
+      toggleReading();
+      session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
+      return;
+    }
     if (context && !active) return;
     if (["rich", "table"].includes(context || "") && !editor()?.richMode()) return;
     if (action === "notice") { if (message) session.setMessage(message); }
@@ -983,6 +1020,7 @@ export default function App() {
     else if (action === "glass-export" && active) setDialog("glass-export");
     else if (action === "image-export" && active) { const range = editor()?.selectionRange(); imageRange.current = range && range.to > range.from ? range : null; setDialog("image-export"); }
     else if (action === "canvas-boards") openCanvas();
+    else if (action === "note-board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
     else if (action === "open-board") {
       if (!boardNote || !boardMagnet) return;
       if (!preferences.boardEnabled) { session.setMessage(t("Enable the Board add-on in Settings first.")); return; }
@@ -1016,7 +1054,7 @@ export default function App() {
     }
     else if (action === "new-file" || action === "new-folder") setFileOperation({ action, path: session.folder || undefined, name: action === "new-file" ? t("未命名.md") : t("新文件夹") });
     else if (action === "undo-file") void session.fileOperation({ action: "undo" }).catch(e => session.setMessage(e.message));
-    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "table", "link", "reference-link", "footnote"].includes(action)) {
+    else if (["preferences", "plugins", "quick-open", "statistics", "recent", "global-search", "user-guide", "table", "link", "reference-link", "footnote"].includes(action)) {
       setSelectedText(editor()?.selectionText() || ""); setDialog(action as typeof dialog);
     }
     else if (action === "find") editor()?.find();
@@ -1140,14 +1178,17 @@ export default function App() {
         setRendered={setRenderedView}
         sidebar={toggleSidebar}
         command={(action) => commands.current({ action })}
-        autosave={session.autosave}
         disabled={!active}
         context={editor()?.context() || ""}
         learning={readingSupported ? learningEnabled : undefined}
-        cockpit={window.desktop?.glass && session.folder ? { open: cockpitOpen, show: () => setCockpitVault(session.folder) } : undefined}
-        sync={window.desktop ? window.desktop.sync && session.folder ? { open: syncOpen, show: () => setSyncOpen(true) } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
+        theme={theme}
+        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
+        cockpit={window.desktop?.glass ? { open: cockpitOpen, show: () => { if (session.folder) setCockpitVault(session.folder); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
-        payload={payloadAvailable ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary") } : undefined}
+        fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
+        payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
+          reason: !payloadEnabled ? t("Turn it on in Preferences first.") : tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
       {glassOffer && (
         <div className="glass-banner" role="status">
@@ -1177,8 +1218,6 @@ export default function App() {
         refresh={session.refresh}
         close={session.close}
         jump={(line) => editor()?.jump(line)}
-        theme={theme}
-        toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
@@ -1252,7 +1291,7 @@ export default function App() {
                     } else editors.current.delete(record.id);
                   }}
                   document={record}
-                  rendered={renderedFor(record.id)}
+                  rendered={renderedFor(record)}
                   active={record.id === session.activeId}
                   readOnly={readOnly}
                   reading={learningEnabled}
@@ -1322,10 +1361,10 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardEnabled={preferences.boardEnabled === true} boardRequest={boardRequest}
-              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file, options) : undefined} tutorRequest={tutorRequest}
+              openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
               glassSaved={active.content === active.savedContent}
               reloadNote={() => session.reload({ id: active.id, path: active.path, folder: session.folder })}
               ready={!!activeEditorReady} rendered={activeEditorReady === "rich"} sheetsRoot={sheetsRoot}
@@ -1344,6 +1383,7 @@ export default function App() {
                 if (match.line != null) jumpTo(record.id, match.line);
                 return true;
               }}
+              closeCards={closeFlashcards}
               cards={flashcardsVisible && flashcardPanel && <Suspense fallback={null}><Flashcards
                 id={active.id} note={vaultRelative(session.folder, active.path)} content={active.content} panel={flashcardPanel} close={closeFlashcards}
               /></Suspense>}
@@ -1409,6 +1449,7 @@ export default function App() {
       {dialog === "image-export" && active && <ImageExport key={active.id} selection={Boolean(imageRange.current)} close={closeDialog} run={choice => { closeDialog(); return exportDocument("png", undefined, undefined, choice); }} />}
       {dialog === "recent" && <RecentDialog entries={session.recent} action={session.recentAction} close={closeDialog} />}
       {dialog === "global-search" && <GlobalSearch folder={session.folder} close={closeDialog} open={async match => { const record = await session.openToken(match.token); if (record) jumpTo(record.id, match.line); }} />}
+      {dialog === "user-guide" && <Suspense fallback={null}><UserGuideDialog close={closeDialog} /></Suspense>}
       <Suspense fallback={null}>{syncOpen && (window.desktop ? <SyncDialog close={() => setSyncOpen(false)} notify={session.setMessage} />
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
@@ -1421,7 +1462,7 @@ export default function App() {
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });
-        }} openNote={(file, line) => void openCanvasNote(file, line)}
+        }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
       <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={() => setCockpitVault(null)} openSource={openCockpitSource} />}</Suspense>

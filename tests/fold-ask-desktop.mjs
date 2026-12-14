@@ -63,6 +63,9 @@ try {
   // 250 ms on a stable runner (CI, OMARKIE_STRICT_BUDGETS=1); a loaded dev host logs it under a loose bound, as the other fold budgets do.
   const budget = stableHost() ? 250 : 500;
   await focusUnit(page, DEFINITION);
+  // The line starts near the top, so the card has room above the floating bar and no reason to scroll.
+  await definition.evaluate(line => { const frame = line.closest(".fold-scroller"); frame.scrollTop += line.getBoundingClientRect().top - frame.getBoundingClientRect().top - 24; });
+  await laidOut(page);
   const y0 = await top(definition);
   await watchWork(page);
   await page.evaluate(() => {

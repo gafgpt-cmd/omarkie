@@ -308,7 +308,7 @@ async function neverLies(language, fx) {
     const label = await badge.innerText();
     report(name, `${fx.id}/estudio`, { "ai-label": JSON.stringify(label) });
     // Rule: AI parts are labelled: the sheet names itself AI and says which route and model wrote it (fold-design: badge shows route + model).
-    gate(label.startsWith(`${t("AI")} · `) && label.includes("Payload") && label.includes("fixture"), `${name} ${fx.id}/estudio: the sheet's label is ${JSON.stringify(label)}, not AI · route · model`);
+    gate(label.startsWith(`${t("AI")} · `) && label.includes(t("Payload")) && label.includes("fixture"), `${name} ${fx.id}/estudio: the sheet's label is ${JSON.stringify(label)}, not AI · route · model`);
     const inView = () => page.evaluate(word => {
       const pane = document.querySelector(".fold-estudio-pane").getBoundingClientRect();
       return [...document.querySelectorAll(".fold-view *")].filter(element => [...element.childNodes].some(node => node.nodeType === 3 && new RegExp(`(^|[^\\p{L}])${word}([^\\p{L}]|$)`, "u").test(node.nodeValue)) && element.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
@@ -745,7 +745,6 @@ async function offlineFirst(language, fx) {
     const next = dialog.getByRole("button", { name: new RegExp(`^(${[t("Next"), t("Next round"), t("Finish")].map(escape).join("|")})$`) });
     const done = dialog.getByText(t("Recall complete"), { exact: true }), source = wordsOf(fx.markdown);
     const round = async answers => {
-      await fold(page, t).locator(".fold-actions-toggle").press("Enter");
       await memory.focus();
       await page.keyboard.press("Enter");
       const seen = [];
@@ -986,8 +985,6 @@ async function reversible(language, fx, other) {
     before = await steadyState(page);
     const memory = fold(page, t).getByRole("button", { name: t("Memory fold"), exact: true }), dialog = page.getByRole("dialog", { name: t("Memory fold"), exact: true });
     const box = dialog.getByRole("textbox", { name: t("Your answer"), exact: true }), covered = dialog.getByRole("img", { name: t("Answer covered"), exact: true });
-    const actions = fold(page, t).locator(".fold-actions-toggle");
-    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     await expect(covered).toBeVisible();
@@ -999,7 +996,6 @@ async function reversible(language, fx, other) {
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     const foldBack = await returns(page, before);
-    await actions.press("Enter");
     await memory.focus();
     await page.keyboard.press("Enter");
     const again = { cue: await dialog.locator(".fold-recall-cue").innerText(), covered: await covered.count(), answer: await box.inputValue(), graded: await dialog.locator(".fold-recall-grade").count() };

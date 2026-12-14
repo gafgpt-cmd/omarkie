@@ -184,6 +184,7 @@ const browser: Host = {
   async scan() {
     return await companionFolder() ?? { folder: null, files: [], truncated: false };
   },
+  async adoptFolder() { return null; },
   async openToken(token) {
     const [vault, row] = await Promise.all([companion.status(), companion.note(token)]);
     if (!vault || !row) throw new Error(t("目录已更新，请刷新后重试。"));

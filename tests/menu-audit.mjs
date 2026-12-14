@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { appReady, saved } from "./app-readiness.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 import { createTranslator } from "../shared/i18n.mjs";
@@ -64,8 +64,6 @@ export async function typeDocument(before, text) {
 }
 export async function menu(group, name) {
   await page.mouse.move(0, 0);
-  const more = page.getByRole("button", { name: t("更多操作"), exact: true });
-  if (await more.getAttribute("aria-expanded") === "true") await more.press("Enter");
   const opener = page.locator(".menu-bar").getByRole("button", { name: group, exact: true });
   if (await opener.getAttribute("aria-expanded") !== "true") await opener.press("Enter");
   await expect(opener).toHaveAttribute("aria-expanded", "true");
@@ -114,14 +112,10 @@ export async function command(action, route = "menu") {
   } else if (route === "toolbar") {
     if (action === "source") { await page.locator(".source-toggle").click({ force: true }); return; }
     if (action === "sidebar") { await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click({ force: true }); return; }
+    if (action === "focus") { await page.locator(".quick-actions .focus-toggle").click({ force: true }); return; }
     const expanded = page.locator('.menu-bar button[aria-haspopup="menu"][aria-expanded="true"]');
     if (await expanded.count()) await expanded.press("Enter");
-    const opener = page.getByRole("button", { name: t("更多操作"), exact: true });
-    if (await opener.getAttribute("aria-expanded") !== "true") await opener.press("Enter");
-    const label = t(({ new: "新建文档", open: "打开文件", pdf: "导出 PDF" })[action] || item.label);
-    const panel = page.locator(".more-menu:not(.menu-bar-panel)");
-    const button = panel.getByRole("menuitem", { name: label, exact: true }).or(panel.getByRole("menuitemcheckbox", { name: label, exact: true }));
-    await expect(button).toBeEnabled(); await button.click({ force: true });
+    await menuCommand(page, t(item.label));
   } else if (route === "native") {
     await application.evaluate(({ Menu, BrowserWindow }, { action, label }) => {
       const find = menu => menu.items.find(item => item.label === label) || menu.items.map(item => item.submenu && find(item.submenu)).find(Boolean);
@@ -185,7 +179,7 @@ export async function auditEdits(edits) {
   }
 }
 // Commands that open a dialog: action, dialog title.
-export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"]];
+export const dialogs = [["preferences", "偏好设置"], ["plugins", "插件管理"], ["quick-open", "快速打开"], ["statistics", "字数统计"], ["recent", "最近文件与文件夹"], ["global-search", "搜索文件夹内容"], ["encoding", "文本编码"], ["user-guide", "使用指南"]];
 // Block commands: action, starting Markdown, expected Markdown after the command.
 export const blockCommands = [["task-toggle", "- [ ] Audit text\n", /\[x\]/], ["task-done", "- [ ] Audit text\n", /\[x\]/], ["task-undone", "- [x] Audit text\n", /\[ \]/], ["indent", "- Parent\n- Audit text\n", / {2}- Audit/], ["outdent", "- Parent\n  - Audit text\n", /\n- Audit/], ["paragraph-above", "Audit text\n", /^\n/], ["paragraph-below", "Audit text\n", /Audit text\n\n/]];
 // Shared commands each suite must invoke; menu-file owns every supported command not listed here.
@@ -196,8 +190,8 @@ const owned = {
 
 function assertCoverage() {
   // Export opens a person-facing dialog and shared glass needs a second device; both have their
-  // own suites (glass-export, shared-glass), so the in-app inventory audit leaves them out.
-  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass"].includes(item.action)).map(item => item.action);
+  // own suites (glass-export, shared-glass), and read-aloud needs a speech hook (tts-desktop), so the in-app inventory audit leaves them out.
+  const visible = groups.flatMap(group => group.items).filter(item => !["newWindow", "newTab", "glass-export", "shared-glass", "tts-paragraph", "tts-cursor", "tts-stop"].includes(item.action)).map(item => item.action);
   const required = owned[name] ?? visible.filter(action => !Object.values(owned).flat().includes(action));
   assert.deepEqual(required.filter(action => !invokedActions.has(action)), []);
   pass("Menu inventory coverage", "Every supported shared command this suite owns was invoked in the built app", `${required.length} of ${visible.length} supported commands; unsupported window/tab entries hidden`);

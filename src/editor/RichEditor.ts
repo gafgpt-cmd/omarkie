@@ -1428,10 +1428,14 @@ export class RichEditor {
       if (line.trim() === "$$") { const at = lineStart + 3; if (this.model.replace(lineStart, to, "$$\n\n$$", "structure", { anchor: at, head: at })) this.publish(); return; }
     }
     const list = /^(\s*(?:>\s*)*)([-+*]|\d+[.)])\s+(\[[ xX]\]\s+)?/.exec(line);
+    const literal = node?.kind === "fence" || node?.kind === "frontmatter";
+    // A lone newline is a CommonMark soft break (shown as a space), so Shift-Enter writes a hard break.
     let insert =
-      soft || node?.kind === "fence" || node?.kind === "frontmatter"
-        ? "\n"
-        : "\n\n";
+      soft && !literal && !/^ {0,3}#{1,6}(?:\s|$)/.test(line)
+        ? "\\\n"
+        : soft || literal
+          ? "\n"
+          : "\n\n";
     if (!soft && list) {
       if (!line.slice(list[0].length).trim()) {
         if (this.model.replace(lineStart, to, "\n", "structure"))

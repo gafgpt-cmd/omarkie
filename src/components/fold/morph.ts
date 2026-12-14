@@ -155,6 +155,12 @@ function buildUnit({ unit, stops }: FoldDocumentLadder["byUnit"][number], html: 
     return { kind: "raw", unit, root, present, stop: 0, variants };
   } else {
     root.replaceChildren(fragment(html(texts[0])));
+    if (unit.kind === "list") for (const list of root.querySelectorAll("ol")) {
+      let value = list.start;
+      for (const item of list.querySelectorAll<HTMLLIElement>(":scope > li")) item.value = value++;
+      const digits = String(value - 1).length;
+      if (digits > 1) list.style.paddingInlineStart = `max(1.25rem, ${digits + 2}ch)`;
+    }
     const { keys, nodes } = scan(root, true);
     const tokens = [...nodes], bits = nodes.map(() => 1), index = new Map<HTMLElement, number>(nodes.map((node, i) => [node, i]));
     const added = new Map<string, HTMLElement>();

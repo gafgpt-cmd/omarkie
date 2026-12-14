@@ -1,7 +1,7 @@
 import {_electron as electron,expect} from 'playwright/test';
 import assert from 'node:assert/strict';
 import {mkdtemp,mkdir,cp,rename,readFile,writeFile} from 'node:fs/promises';
-import {fullSize,headlessArguments,isolatedEnvironment,packagedScreenshotArguments} from './desktop-window.mjs';
+import {fullSize,headlessArguments,isolatedEnvironment,menuCommand,packagedScreenshotArguments} from './desktop-window.mjs';
 import {appReady,readinessReport,saved} from './app-readiness.mjs';
 import path from 'node:path';
 import os from 'node:os';
@@ -12,7 +12,7 @@ const env=await isolatedEnvironment({...process.env,OMARKIE_DATA_DIR:profile,OMA
 let app,page;const errors=[],checks=[];
 const launch=async()=>{app=await electron.launch({...(process.env.OMARKIE_EXECUTABLE?{executablePath:process.env.OMARKIE_EXECUTABLE,args:packagedScreenshotArguments}:{args:[process.cwd(),...headlessArguments]}),env,timeout:30000});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await fullSize(app,page);await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible({timeout:30_000});await appReady(app,page);};
 const stop=async()=>{if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});app=null;}};
-const openPlugins=async()=>{await page.getByRole('button',{name:'更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'插件管理…',exact:true}).click();};
+const openPlugins=()=>menuCommand(page,'插件管理…');
 const card=()=>page.locator('.plugin-card').filter({has:page.getByRole('heading',{name:'Package fixture',exact:true})});
 try {
   await launch();

@@ -164,7 +164,7 @@ try {
       await shot.screenshot({ path: path.join(qa, `companion-note-${locale.slice(0, 2)}-${scheme}.png`) });
       // Phone width: the reader hides the sidebar to read the note.
       await shot.setViewportSize({ width: 412, height: 860 });
-      await shot.getByRole("button", { name: locale === "es-ES" ? "Mostrar u ocultar barra lateral" : "Toggle Sidebar", exact: true }).click();
+      await shot.getByRole("button", { name: locale === "es-ES" ? "Mostrar u ocultar barra lateral" : "Show/hide sidebar", exact: true }).click();
       await shot.screenshot({ path: path.join(qa, `companion-phone-${locale.slice(0, 2)}-${scheme}.png`) });
       await shots.close();
     }

@@ -53,43 +53,15 @@ jobs:
       - name: Verify the Arch package pulls in the official Electron dependency
         run: |
           namcap release/arch/*.pkg.tar.zst
-          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth xdotool
+          pacman -S --noconfirm --needed xorg-server-xvfb xorg-xauth
           pacman -U --noconfirm release/arch/*.pkg.tar.zst
           pacman -Q electron
           grep -qx 'Exec=omarkie %U' /usr/share/applications/omarkie.desktop
           su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
-      - name: Install locked Electron as a shared runtime for the smoke test
-        run: |
-          su builder -c "cd '$GITHUB_WORKSPACE' && node -e \"require('electron')\""
-          version=$(node -p "require('./node_modules/electron/package.json').version")
-          series=electron${version%%.*}
-          runtime=$(mktemp -d)
-          cat > "$runtime/PKGBUILD" <<EOF
-          pkgname=$series-bin
-          pkgver=$version
-          pkgrel=1
-          arch=('any')
-          depends=('alsa-lib' 'gtk3' 'nss')
-          provides=('$series=$version')
-          package() {
-            install -d "\$pkgdir/usr/bin"
-            ln -s "$GITHUB_WORKSPACE/node_modules/electron/dist/electron" "\$pkgdir/usr/bin/$series"
-          }
-          EOF
-          chown -R builder: "$runtime"
-          su builder -c "cd '$runtime' && makepkg --nodeps --noconfirm"
-          pacman -U --noconfirm "$runtime"/*.pkg.tar.*
-      - name: Start the installed package on shared Electron
-        run: |
-          su builder -c "cd '$GITHUB_WORKSPACE' && node tests/packaged-axi.mjs omarkie-axi"
-          su builder -c 'xvfb-run -a bash -se' <<'BASH'
-            # The container cannot create Chromium sandbox namespaces.
-            omarkie --no-sandbox &
-            app=$!
-            trap "kill $app 2>/dev/null || true" EXIT
-            timeout 30s xdotool search --sync --onlyvisible --all --pid "$app" --name 'Omarkie$'
-            kill -0 "$app"
-          BASH
+      # Through the installed launcher, on the Arch electron it picks: no locked runtime stands in for it.
+      # The container cannot create Chromium sandbox namespaces.
+      - name: Edit, highlight and use Glass in the installed package on Arch's Electron
+        run: su builder -c "cd '$GITHUB_WORKSPACE' && OMARKIE_EXECUTABLE=/usr/bin/omarkie OMARKIE_NO_SANDBOX=1 xvfb-run -a node tests/packaged-editing-desktop.mjs"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: arch-packages

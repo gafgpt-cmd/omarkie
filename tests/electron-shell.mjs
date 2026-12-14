@@ -10,6 +10,7 @@ import { installPlugin } from "../electron/plugins.mjs";
 import { builtInThemes } from "../src/themes.ts";
 import backgroundFormats from "./background-formats.json" with {type:"json"};
 import { appReady, readinessReport } from "./app-readiness.mjs";
+import { menuCommand } from "./desktop-window.mjs";
 
 const executablePath = process.env.OMARKIE_EXECUTABLE;
 assert.ok(["win32", "linux"].includes(process.platform));
@@ -43,7 +44,7 @@ try {
   await expect(page.getByRole("heading", { name: "Windows 文件关联" })).toBeVisible();
   assert.equal(await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1);
   await page.screenshot({ path: path.join(qa, "windows-file-open.png") });
-  const openMenu = async name => { await page.getByRole('button',{name:'更多操作',exact:true}).click(); await page.getByRole('menuitem',{name,exact:true}).click(); };
+  const openMenu = name => menuCommand(page, name);
   await openMenu('偏好设置…');
   for (const theme of builtInThemes) {
     await page.getByRole('button',{name:`使用${theme.name}主题`,exact:true}).click();
@@ -72,9 +73,9 @@ try {
   await expect(page.locator('.editor-background')).toHaveCSS('opacity','0.55');
   await expect(page.locator('.editor-background')).toHaveCSS('filter','blur(5px)');
   await page.getByRole('button',{name:'关闭偏好设置',exact:true}).click();
-  await page.getByRole('button',{name:'源码',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="false"]').click();
   await expect(page.locator('.document-editor:not([hidden]) .source-surface>.cm-editor')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await page.getByRole('button',{name:'即时渲染',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="true"]').click();
   await application.close();
   const fs = await import('node:fs/promises'); await fs.rm(backgroundFile);
   application = await electron.launch({executablePath,args:[second],env,timeout:30000}); page = await application.firstWindow(); currentPage = page;
@@ -116,9 +117,9 @@ try {
   await openMenu('插件管理…'); await page.getByRole('checkbox',{name:'启用只读模式',exact:true}).check();
   await expect(page.locator('#write')).toHaveAttribute('aria-readonly','true');
   await page.getByRole('dialog',{name:'插件管理',exact:true}).getByRole('button',{name:'完成',exact:true}).click();
-  await page.getByRole('button',{name:'源码',exact:true}).click();
+  await page.locator('.source-toggle[aria-pressed="false"]').click();
   await expect(page.getByRole('textbox',{name:'Markdown 源码编辑器',exact:true})).toHaveAttribute('contenteditable','false');
-  await page.getByRole('button',{name:'即时渲染',exact:true}).click(); await openMenu('插件管理…');
+  await page.locator('.source-toggle[aria-pressed="true"]').click(); await openMenu('插件管理…');
   await page.getByRole('checkbox',{name:'启用只读模式',exact:true}).uncheck(); await plugin.getByRole('checkbox').uncheck();
   await expect(page.locator('#write')).toHaveAttribute('aria-readonly','false');
   await expect(page.locator('style[data-plugin]')).toHaveCount(0);

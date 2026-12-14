@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const t = createTranslator("en");
 
@@ -36,8 +36,7 @@ try {
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   const results = rich.locator(".dataview-result");
   async function manager() {
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: t("插件管理…"), exact: true }).click();
+    await menuCommand(page, t("插件管理…"));
     return page.getByRole("dialog", { name: "Plugin Manager", exact: true });
   }
   async function toggle(name, enabled) {

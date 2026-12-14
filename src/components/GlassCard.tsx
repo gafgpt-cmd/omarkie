@@ -15,6 +15,7 @@ import { Dialog } from "./Dialog";
 import type { LiveTutor } from "./tutor-live";
 import { t } from "../i18n";
 import { stopLabel } from "./fold/stops";
+import MoveToLayer from "./MoveToLayer";
 
 interface Place { x: number; y: number; width: number }
 interface StaticState { status: "ok" | "empty" | "section-missing" | "missing" | "invalid" | "error"; markdown?: string; target?: string | null; section?: string | null; message?: string }
@@ -40,9 +41,9 @@ function brokenText(state: StaticState) {
 
 // G9: a card is one pill in the margin; unfolding stays on the glass and never reflows the page.
 // The wrapper stays mounted across fold/unfold, so keyboard focus survives; the body's state only exists while open.
-function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, onMerge, onMark, onAccept }: {
+function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, onMerge, onMark, onAccept, onLayer }: {
   card: GlassCard; place: Place; note: string; live?: LiveTutor;
-  onToggle(): void; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void;
+  onToggle(): void; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void; onAccept(): void; onLayer(layer: string): void;
 }) {
   // Inputs stay in the session, not the journal; folding the card must not wipe what was typed.
   const [calcValues, setCalcValues] = useState<CalcValues>({});
@@ -80,7 +81,7 @@ function GlassCardView({ card, place, note, live, onToggle, onCached, onDelete, 
       <ChevronDown size={12} className="glass-card-chevron" aria-hidden="true" />
     </button>
     {!card.folded && <CardBody card={card} note={note} live={live} onCached={onCached} onDelete={onDelete} onMerge={onMerge} onMark={onMark}
-      onAccept={onAccept} calcValues={calcValues} onCalcChange={setCalcValues} />}
+      onAccept={onAccept} onLayer={onLayer} calcValues={calcValues} onCalcChange={setCalcValues} />}
   </div>;
 }
 
@@ -89,9 +90,9 @@ export default memo(GlassCardView, (previous, next) =>
   previous.card === next.card && previous.note === next.note && previous.live === next.live
   && previous.place.x === next.place.x && previous.place.y === next.place.y && previous.place.width === next.place.width);
 
-function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAccept, calcValues, onCalcChange }: {
+function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAccept, onLayer, calcValues, onCalcChange }: {
   card: GlassCard; note: string; live?: LiveTutor; onCached(answer: string, answerAt: string): Promise<unknown>; onDelete(): void; onMerge(): void; onMark(marked: boolean): void;
-  onAccept(): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
+  onAccept(): void; onLayer(layer: string): void; calcValues: CalcValues; onCalcChange(values: CalcValues): void;
 }) {
   const [staticState, setStaticState] = useState<StaticState>({ status: "ok" });
   const [choice, setChoice] = useState<number>();
@@ -191,6 +192,7 @@ function CardBody({ card, note, live, onCached, onDelete, onMerge, onMark, onAcc
           && <button type="button" data-card-merge={card.id} aria-label={t("Merge down into the page")} title={t("Merge down into the page")} onClick={onMerge}>
             <ArrowDownToLine size={13} aria-hidden="true" />
           </button>}
+        <MoveToLayer magnet={card.id} home="cards" onMove={onLayer} />
         <button type="button" data-card-delete aria-label={t("Move card to trash")} title={t("Move to trash")} onClick={onDelete}>
           <Trash2 size={13} aria-hidden="true" />
         </button>

@@ -1,0 +1,27 @@
+import { useSyncExternalStore, type ReactNode } from "react";
+
+// Rows another feature mounts into the Layers panel. "board" (Canvas board) sits above the manual layers;
+// "exam" and "landmarks" (Glass overlays) sit below them.
+export const reservedLayerRows = ["board", "exam", "landmarks"] as const;
+export type LayerRowId = typeof reservedLayerRows[number];
+// `shortcut` is the row's Alt+digit: it toggles the eye; Alt+Shift+digit shows only that row.
+export interface LayerRowContext { note?: string; vault: string | null; saved: boolean; shortcut?: number }
+export type LayerRowRender = (context: LayerRowContext) => ReactNode;
+
+let rows: Partial<Record<LayerRowId, LayerRowRender>> = {};
+const listeners = new Set<() => void>();
+
+// Returns the unregister call; a second registration for the same row replaces the first.
+export function registerLayerRow(id: LayerRowId, render: LayerRowRender) {
+  rows = { ...rows, [id]: render };
+  for (const listener of listeners) listener();
+  return () => {
+    if (rows[id] !== render) return;
+    rows = { ...rows };
+    delete rows[id];
+    for (const listener of listeners) listener();
+  };
+}
+
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export const useLayerRows = () => useSyncExternalStore(subscribe, () => rows, () => rows);

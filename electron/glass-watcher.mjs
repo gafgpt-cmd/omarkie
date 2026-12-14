@@ -69,7 +69,7 @@ async function snapshot(root) {
 }
 
 // Native inotify when present, Node's recursive watch otherwise, polling for network and FUSE mounts.
-export async function createWatcher({ root, onBatch, env = process.env, onMode, pollEvery = pollEveryDefault } = {}) {
+export async function createWatcher({ root, onBatch, env = process.env, onMode, pollEvery = pollEveryDefault, only = () => null } = {}) {
   let closed = false, mode = "none", subscription = null, nodeWatcher = null, pollTimer = null, previous = null;
   let pending = new Map(), quietTimer = null, maxTimer = null;
 
@@ -87,7 +87,8 @@ export async function createWatcher({ root, onBatch, env = process.env, onMode, 
   const queue = event => {
     if (closed) return;
     const relative = relativeOf(root, event.path);
-    if (!relative || !relative || ignoredPath(relative)) return;
+    const pinned = only();
+    if (!relative || ignoredPath(relative) || pinned && !pinned.has(path.join(root, relative))) return;
     pending.set(relative, { type: event.type, path: relative });
     clearTimeout(quietTimer);
     quietTimer = setTimeout(flush, quietFor);
@@ -125,8 +126,15 @@ export async function createWatcher({ root, onBatch, env = process.env, onMode, 
     } catch { return false; }
   };
 
-  const polling = await pollingRequired(root, env);
-  if (!polling) {
+  // A broad folder (home, Downloads) is never watched whole: only its top level, for the notes it lists.
+  if (only()) {
+    try {
+      nodeWatcher = fsWatch(root, { encoding: "utf8" }, (_event, name) => { if (name) queue({ type: "update", path: path.join(root, name) }); });
+      nodeWatcher.on("error", () => {});
+      mode = "fs.watch";
+    } catch { mode = "none"; }
+    onMode?.(mode);
+  } else if (!await pollingRequired(root, env)) {
     try {
       const watcher = await import("@parcel/watcher");
       subscription = await watcher.subscribe(root, (error, events) => {
