@@ -345,7 +345,9 @@ test("fold", async ({}, info) => {
     await expect(page.locator("[data-cid]:focus")).toHaveCount(1);
     await expect(page.locator(".fold-reveal-flash")).toHaveCount(0);
     await capture("source-jump");
-    await page.getByRole("button", exact(t("Back to fold · Esc"))).click();
+    // Pointer parked off the page: a fold line appearing under a still pointer gets a timer-driven hover grip.
+    await page.mouse.move(0, 0);
+    await page.getByRole("button", exact(t("Back to fold · Esc"))).press("Enter");
     await expect(page.locator(".fold-view")).toBeVisible();
     await capture("back-to-fold");
     await page.getByRole("button", exact(t("Edition"))).click();

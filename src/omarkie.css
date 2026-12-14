@@ -37,7 +37,7 @@
   background: var(--selected);
   outline: none;
 }
-:root:not(#_) :is(.dialog-backdrop, .more-menu, .menu-bar, .sidebar, .statusbar, .toolbar, .file-context-menu, .layers-rail, .glass-layers) :is(input, select, textarea, kbd) {
+:root:not(#_) :is(.dialog-backdrop, .more-menu, .menu-bar, .sidebar, .statusbar, .toolbar, .file-context-menu, .layers-rail, .glass-layers, .fold-view, .fold-extras, .layers-selection) :is(input, select, textarea, kbd) {
   font-family: inherit;
 }
 .menu-bar-panel button > span {

@@ -340,7 +340,7 @@ test("Spanish catalogs never fall back to English UI labels", () => {
     ["Base", "Spanish cognate"], ["Kraft", "Spanish paper name"], ["Corte", "Spanish source mode name"], ["Estudio", "Spanish mode name"],
     ["No", "Spanish negation"], ["Tutor", "Spanish cognate"], ["local", "Spanish cognate"], ["variable", "Spanish cognate"],
     ["排版", "Visual is a Spanish adjective"], ["编辑器", "Editor is a Spanish noun"],
-    ["Dataview", "plugin name"], ["Glass", "feature name"], ["Payload", "feature name"], ["OKF", "format identifier"], ["HTML", "format identifier"], ["Markdown", "format identifier"], ["Marp", "format identifier"],
+    ["Dataview", "plugin name"], ["Glass", "feature name"], ["Canvas", "feature name (JSON Canvas board)"], ["Canvas…", "feature name (JSON Canvas board)"], ["Payload", "feature name"], ["OKF", "format identifier"], ["HTML", "format identifier"], ["Markdown", "format identifier"], ["Marp", "format identifier"],
     ["Emoji：:smile:", "emoji shortcode syntax"], ["{{what}}: {{old}} → {{new}}", "interpolation and punctuation only"], ["{{what}}: {{value}}", "interpolation and punctuation only"],
     ["{{value}} min", "standard time unit"], ["{{value}} h", "standard time unit"], ["{{value}} d", "standard time unit"],
   ]);
