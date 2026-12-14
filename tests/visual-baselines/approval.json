@@ -741,19 +741,19 @@
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/swap-never-online.png": {
-      "sha256": "924be36965103b08c6ec0338bc76f84cafd1c46064cb5f23506f3f59a012b0fa",
+      "sha256": "1b72385febfdfccaa012b1d647c4f9107c8056f79ca03d7b1925251d71dddad4",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/swap-preview-cancelled.png": {
-      "sha256": "81856e934232c4f7d0dfeeb911aad7eed52ef21713113e4cc9c822c901e7939d",
+      "sha256": "aa6f6fda82e075048b5db1988dcc794edf41d92defcd1a0187a974e889c66074",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
     },
     "en-light-1440-100/swap-replace-preview.png": {
-      "sha256": "f050b592fa20da5ba0e9d46ac295c8fcf66db09bd9e429814b4ff6a554bb250f",
+      "sha256": "9d078842d9744ce4dfc5ea78e6704fdb2e3ae8fb94f546edc57ad77aabccfffc",
       "epoch": 1796510027,
       "seed": "db4469f94070ddfab32b52dae24153d9b97f75890ec618598e2ec1e9d5c05fba",
       "runtimeHash": "5d937289cc2bd1b784253526de188d2eeab5b9f17f213186f4058417071d46fa"
