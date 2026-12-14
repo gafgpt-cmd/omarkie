@@ -261,6 +261,20 @@ try {
   near(await pinRect(excerpt), await wordsRect("pulmonary congestion"), "Show on page lands on the pin");
 
   assert.equal(await readFile(path.join(folder, "ward.md"), "utf8"), note, "the note text is never touched");
+
+  // An edit before the pinned words moves them at the same width and font: the pin follows.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: t("显示"), exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: t("Learning mode"), exact: true }).click();
+  await expect(rich(page)).toHaveAttribute("contenteditable", "true");
+  await rich(page).getByText(top, { exact: true }).click();
+  await page.keyboard.press("Home");
+  await page.keyboard.insertText("Today, ");
+  await expect.poll(() => readFile(path.join(folder, "ward.md"), "utf8")).toContain(`Today, ${top}`);
+  await learning(page, t);
+  await excerpt.evaluate(node => node.scrollIntoView({ block: "center" }));
+  await settle(page);
+  near(await pinRect(excerpt), await wordsRect("pulmonary congestion"), "pin follows an edit before its words");
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 } finally {
