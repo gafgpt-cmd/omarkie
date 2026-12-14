@@ -1,0 +1,17 @@
+{
+  "Keyboard & modifiers": "键盘与修饰键",
+  "Hold a key while you draw, drag or resize on Glass.": "在 Glass 上绘制、拖动或调整大小时按住一个键。",
+  "{{keys}}: straight line": "{{keys}}：直线",
+  "While drawing or resizing": "绘制或调整大小时",
+  "Straight line in 45° steps; keep the aspect ratio": "以 45° 为步长的直线；保持宽高比",
+  "While dragging": "拖动时",
+  "Drag a copy, leave the original": "拖出副本，保留原件",
+  "While drawing or moving": "绘制或移动时",
+  "No snapping; boxes draw from the center": "不吸附；方框从中心绘制",
+  "While a drawing tool is on": "绘图工具开启时",
+  "Select and move while held": "按住时选择并移动",
+  "With a mark selected": "选中标记时",
+  "Fine nudge, one pixel": "微调，一个像素",
+  "Hold and drag": "按住并拖动",
+  "Pan the page": "平移页面"
+}

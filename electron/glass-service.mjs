@@ -857,7 +857,7 @@ export class GlassService {
 
   trashOf(replay) {
     return [...replay.magnets.values()]
-      .filter(magnet => magnet.deleted?.active)
+      .filter(magnet => magnet.deleted?.active && !magnet.deleted.undone)
       .map(magnet => ({ ...magnetViewFromMap(magnet), clock: parseClock(magnet.deleted.hlc) ?? { t: 0, c: 0 } }))
       .sort((left, right) => right.clock.t - left.clock.t || right.clock.c - left.clock.c)
       .map(({ clock: _, ...magnet }) => magnet);

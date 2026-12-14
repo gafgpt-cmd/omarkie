@@ -86,6 +86,20 @@ test("one contiguous ink gesture is one undo; another mutation breaks the group"
   assert.equal((await request("history")).undoDepth, 3, "the reused token does not cross another mutation");
 });
 
+test("undoing a creation leaves no trash entry; undoing a delete still restores from the trash", async t => {
+  const { request } = await vault(t);
+  await request("add", { magnet: "sticky", fields: sticky });
+  await request("add", { magnet: "stroke", fields: ink });
+  await request("delete", { magnet: "stroke" });
+  assert.deepEqual((await request("list")).trash.map(item => item.id), ["stroke"]);
+  assert.deepEqual((await request("undo")).trash, []);
+  const undone = await request("undo");
+  assert.deepEqual([undone.magnets.map(item => item.id), undone.trash], [["sticky"], []]);
+  const redone = await request("redo");
+  assert.deepEqual([redone.magnets.map(item => item.id).sort(), redone.trash], [["sticky", "stroke"], []]);
+  assert.deepEqual((await request("redo")).trash.map(item => item.id), ["stroke"]);
+});
+
 test("optional absence stays absent, explicit null stays null, and histories are per note", async t => {
   const { request } = await vault(t);
   await request("add", { magnet: "plain", fields: { kind: "note", text: "Plain", explicit: null } });
