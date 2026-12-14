@@ -1,0 +1,17 @@
+{
+  "Accept all drafts": "Accept all drafts",
+  "Accept draft": "Accept draft",
+  "Accept draft: keep it as your own mark": "Accept draft: keep it as your own mark",
+  "Accept drafts in {{name}} ({{n}})": "Accept drafts in {{name}} ({{n}})",
+  "Accept the draft first.": "Accept the draft first.",
+  "Draft by {{by}}": "Draft by {{by}}",
+  "Draft by {{by}}. Not in review, export or the board until you accept it.": "Draft by {{by}}. Not in review, export or the board until you accept it.",
+  "Drafts": "Drafts",
+  "Drafts the agent proposed. Accept keeps them; reject removes them.": "Drafts the agent proposed. Accept keeps them; reject removes them.",
+  "Reject draft": "Reject draft",
+  "Reject draft: remove it (Undo brings it back)": "Reject draft: remove it (Undo brings it back)",
+  "Reject drafts in {{name}} ({{n}})": "Reject drafts in {{name}} ({{n}})",
+  "Reject drafts in {{name}} ({{n}}). One Undo brings them back.": "Reject drafts in {{name}} ({{n}}). One Undo brings them back.",
+  "Run {{n}}": "Run {{n}}",
+  "Your layer": "Your layer"
+}
