@@ -271,13 +271,13 @@ details.study-confidence button { display: grid; place-items: center; width: 24p
 .glass-layer-delete[data-confirm="true"] { color: var(--paper); background: var(--error, #bf566f); }
 .glass-layer-rename { min-width: 0; font: inherit; font-size: 12px; padding: 1px 4px; border: 1px solid var(--accent); border-radius: 4px; background: var(--paper); color: var(--ink); }
 .glass-layer-board, .glass-layer-new { margin-bottom: 3px; }
-.glass-layer-board { display: flex; align-items: center; gap: 4px; }
-.glass-layer-board > :not(.help-button) { flex: 1; min-width: 0; }
-:is(.glass-layer-board, .glass-layer-new) > button {
+.glass-layer-new { display: flex; align-items: center; gap: 4px; }
+.glass-layer-new > :not(.help-button) { flex: 1; min-width: 0; }
+:is(.glass-layer-board, .glass-layer-new) > button:not(.help-button) {
   display: flex; align-items: center; gap: 6px; width: 100%; border: 1px solid var(--border); border-radius: 6px;
   padding: 4px 7px; font: inherit; font-size: 12px; background: var(--paper); color: var(--ink); text-align: start;
 }
-.glass-layer-new > button { border-style: dashed; color: var(--muted); }
+.glass-layer-new > button:not(.help-button) { border-style: dashed; color: var(--muted); }
 :is(.glass-layer-board, .glass-layer-new) > button:disabled { opacity: 0.55; }
 .glass-layer-new > .glass-layer-rename { width: 100%; padding: 4px 7px; }
 .rail-learning-group { margin: 6px 0; }
