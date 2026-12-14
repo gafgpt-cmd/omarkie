@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -13,9 +13,10 @@ import { arrowEndKey, arrowStyles, customStickerBytes, type ArrowColor, type Arr
 import { anchorFrom, fixtureAnchor, glassFixture, rememberFixtureAnchor } from "../glass/glass-state";
 import GlassLandmarks, { landmarkSeeds } from "./GlassLandmarks";
 import { registerLayerRow } from "../glass/layer-rows";
+import { newStudyRun, registerStudyUp, type StudyUpRequest, type StudyUpResult } from "../glass/study-up";
 import { modifierFor } from "../glass/modifiers";
-import { draftRows, type DraftRow } from "../../shared/glass-draft.mjs";
-import { DraftMarks, DraftTray } from "./GlassDrafts";
+import { draftRows, gapRows, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
+import { DraftMarks, DraftTray, GapSheet } from "./GlassDrafts";
 import BubbleLayer from "./BubbleLayer";
 import ArrowOverlay, { arrowStyleInfo, type Hit } from "./ArrowOverlay";
 import StickerView from "./StickerView";
@@ -450,6 +451,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const [arrows, setArrows] = useState<ArrowMark[]>([]);
   const [cards, setCards] = useState<GlassCard[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [gaps, setGaps] = useState<GapRow[]>([]);
   const [promptDue, setPromptDue] = useState<Record<string, number>>();
   const [clips, setClips] = useState<ClipPage[]>([]);
   const [extraPages, setExtraPages] = useState<ExtraPage[]>([]);
@@ -1071,6 +1073,8 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setQuotes(previous => JSON.stringify(previous) === JSON.stringify(nextQuotes) ? previous : nextQuotes);
     const nextDrafts = draftRows(incoming);
     setDrafts(previous => JSON.stringify(previous) === JSON.stringify(nextDrafts) ? previous : nextDrafts);
+    const nextGaps = gapRows(incoming);
+    setGaps(previous => JSON.stringify(previous) === JSON.stringify(nextGaps) ? previous : nextGaps);
     return { marks: stickies.length + nextImages.length + nextStickers.length + nextArrows.length + nextCards.length + nextInk.length,
       bubbles: nextComments.length };
   }, []);
@@ -2500,8 +2504,16 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setDrafts(current => current.filter(row => !chosen.has(row.id)));
     for (const id of ids) { forget(id); void send({ action: "delete", magnet: id, historyGroup }); }
   }, [forget, send]);
-  useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} />),
-  [acceptDrafts, drafts, rejectDrafts]);
+  const [trayAt, setTrayAt] = useState<number>();
+  useEffect(() => registerLayerRow("drafts", () => <DraftTray rows={drafts} onAccept={acceptDrafts} onReject={rejectDrafts} openAt={trayAt} />),
+  [acceptDrafts, drafts, rejectDrafts, trayAt]);
+  // One click on a gap: a draft AI card asking what the term is, beside the gap, in the gap's run. No answer is made up.
+  const fixGap = useCallback(async (row: GapRow) => {
+    await send({ action: "add", fields: { kind: "card", card: "ai", title: "", question: t("What is {{term}}?", { term: row.term }), answer: "",
+      anchor: row.anchor, x: 0, y: 0, w: 300, folded: false, proposed: true, by: "local", gap: row.term, ...(row.run ? { run: row.run } : {}) } });
+    await reloadAfterMutation();
+  }, [reloadAfterMutation, send]);
+  useEffect(() => registerLayerRow("gaps", () => <GapSheet rows={gaps} onFix={row => void fixGap(row)} />), [fixGap, gaps]);
 
   // Every page line in view, so a flat underline knows whether it sits under words.
   const lineRects = useCallback((points: readonly (readonly [number, number])[]) => {
@@ -2821,6 +2833,50 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setScrubAim(null);
     setScrub({ points: session.points, index, at: session.points[index].at, marks: counts.marks, bubbles: counts.bubbles });
   }, [applyMagnets]);
+
+  // Study it up: one run of drafts, one history group, one Undo. Local tier from the note; agent tier from the Tutor's pieces.
+  const studyUp = useCallback(async (request: StudyUpRequest = {}) => {
+    const note = latest.current.note;
+    if (!note) return undefined;
+    const run = request.run ?? newStudyRun();
+    const value = await send({ action: "study-up", tier: request.tier ?? "local", run, historyGroup: run,
+      ...(request.sentence?.trim() ? { sentence: request.sentence.trim() } : {}), ...(request.pieces ? { pieces: request.pieces } : {}), ...(request.by ? { by: request.by } : {}),
+      labels: { gap: t("Not defined in this note: {{term}}. What is it?"), outline: t("Outline"), traps: t("Never do"), placeholder: "[…]" } }) as StudyUpResult | undefined;
+    if (!value || latest.current.note !== note) return value;
+    await reloadAfterMutation();
+    setNotice(value.added ? t("Study it up added {{n}} drafts. Accept or reject them in the drafts tray.", { n: value.added }) : t("Nothing to study in this note yet."));
+    if (value.added) setTrayAt(Date.now());
+    return value;
+  }, [reloadAfterMutation, send]);
+  useEffect(() => registerStudyUp(studyUp), [studyUp]);
+  // Online tier: the search words (headings only) show first; only "Search online" mints the one-shot consent.
+  const [findAsk, setFindAsk] = useState<{ note: string; queries: string[] }>();
+  const findBox = useRef<HTMLDivElement>(null);
+  useDialogFocus(findBox, !!findAsk, () => setFindAsk(undefined), { modal: true, fallback: () => document.querySelector<HTMLElement>("[data-glass-study-find]") });
+  const askFind = useCallback(async () => {
+    const note = latest.current.note;
+    if (!note) return;
+    const value = await glassCall({ note, action: "study-find", preview: true }).catch((error: Error) => { setNotice(error.message); return undefined; }) as { queries?: string[] } | undefined;
+    if (!value || latest.current.note !== note) return;
+    if (!value.queries?.length) { setNotice(t("Nothing to search for: this note has no headings or text yet.")); return; }
+    setFindAsk({ note, queries: value.queries });
+  }, [glassCall]);
+  const goFind = useCallback(async () => {
+    const ask = findAsk;
+    setFindAsk(undefined);
+    if (!ask || latest.current.note !== ask.note) return;
+    const granted = await window.desktop?.glassConsent?.({ note: ask.note, vault, element: "study-find" }) as { token?: string; value?: { token?: string } } | undefined;
+    const consent = granted?.value?.token ?? granted?.token;
+    if (!consent) { setNotice(t("Online search needs your click in this window.")); return; }
+    const run = newStudyRun();
+    setNotice(t("Searching online for {{n}} topics…", { n: ask.queries.length }));
+    const value = await send({ action: "study-find", consent, run, historyGroup: run }) as { added?: number; warnings?: string[] } | undefined;
+    if (!value || latest.current.note !== ask.note) return;
+    await reloadAfterMutation();
+    setNotice(value.added ? t("Found {{n}} videos and pictures as drafts, each with its source.", { n: value.added })
+      : value.warnings?.[0] ?? t("Nothing found online for this note."));
+    if (value.added) setTrayAt(Date.now());
+  }, [findAsk, reloadAfterMutation, send, vault]);
 
   const openScrub = useCallback(async () => {
     const note = latest.current.note;
@@ -3619,6 +3675,11 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
     {note && host.canvas && ink.length > 0 && <button type="button" data-glass-send-ink aria-pressed={inkSend} aria-label={t("Send ink to board")} title={t("Click an ink stroke to put it on this note's board")}
       onClick={() => { setInkSend(current => !current); setOcrMode(false); setTool("select"); setChip(null); setNotice(t(inkSend ? "Ink sending off." : "Click an ink stroke to send it to the board.")); }}><LayoutDashboard size={15} /></button>}
+    <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
+      onClick={() => void studyUp()}><BookOpenCheck size={15} /></button>
+    <button type="button" data-glass-study-find aria-haspopup="dialog" aria-label={t("Find videos and pictures online")}
+      title={t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes.")}
+      onClick={() => void askFind()}><Globe size={15} /></button>
     {ocrReady && <button type="button" data-glass-ocr aria-pressed={ocrMode} aria-label={t("Read ink")} title={t("Read a drawn stroke with the OCR hook")}
       onClick={() => { setOcrMode(current => !current); setInkSend(false); setTool("select"); setChip(null); setNotice(t(ocrMode ? "Ink reading off." : "Click an ink stroke to read it.")); }}><ScanText size={15} /></button>}
     <button type="button" data-glass-scrub-open aria-label={t("Time scrub")} title={t("Time scrub: replay how the glass grew")}
@@ -4128,6 +4189,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       <button type="button" data-glass-scrub-play aria-pressed={playing} disabled={scrub.index >= scrub.points.length - 1}
         onClick={() => setPlaying(value => !value)}>{t(playing ? "Pause" : "Play")}</button>
       <button type="button" data-glass-scrub-now onClick={returnToNow}>{t("Return to now")}</button>
+    </div>, document.body)}
+    {findAsk && createPortal(<div className="glass-xray glass-study-find" ref={findBox} role="dialog" aria-modal="true" aria-label={t("Find videos and pictures online")} data-study-find>
+      <header role="none">
+        <div><strong>{t("Search online for these words?")}</strong><span>{t("Only these words leave this computer, never your note's sentences.")}</span></div>
+      </header>
+      <ul data-study-find-queries>{findAsk.queries.map(query => <li key={query}>{query}</li>)}</ul>
+      <p className="glass-xray-meta">{t("Videos: YouTube search through yt-dlp. Pictures: Wikimedia Commons and Openverse.")}</p>
+      <footer>
+        <button type="button" data-study-find-go title={t("Search now; every find arrives as a draft with its source. One Undo removes them.")} onClick={() => void goFind()}>{t("Search online")}</button>
+        <button type="button" data-study-find-cancel title={t("Close without going online")} onClick={() => setFindAsk(undefined)}>{t("Cancel")}</button>
+      </footer>
     </div>, document.body)}
     {xray && createPortal(<div className="glass-xray" ref={xrayBox} role="dialog" aria-modal="true" aria-label={t("What the agent sees")} data-glass-xray>
       <header role="none">

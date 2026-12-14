@@ -48,7 +48,10 @@ import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
-import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
+import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
+import { agentStudyPieces, localStudyUp, studyBoard, studyQueries } from "../shared/study-up-local.mjs";
+import { searchVideos } from "./study-find.mjs";
+import { keepsFamily, readStudySentence, studyFamily } from "../shared/study-up-sentence.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import {
@@ -2769,6 +2772,82 @@ export class GlassService {
     return { note: note.path, board: relative, hash: hashBytes(Buffer.from(request.text)) };
   }
 
+  // Local tier: the note's own words become drafts, one run, one Undo. No agent and no network.
+  // Study it up: one run of drafts. Local tier from the note's own words; agent tier from an agent's quoted pieces.
+  // The sentence keeps or drops piece families; "like last time" reuses the vault's saved recipe.
+  async studyUp(request) {
+    const tier = request.tier ?? "local";
+    if (tier !== "local" && tier !== "agent") throw new Error("Study it up runs the local or the agent tier.");
+    const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
+    if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    if (request.sentence !== undefined && (typeof request.sentence !== "string" || request.sentence.length > 500)) throw new Error("Say it in one sentence (up to 500 characters).");
+    const labels = {};
+    for (const key of ["gap", "outline", "traps", "placeholder"]) {
+      const value = request.labels?.[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Study-up labels are short text.");
+      labels[key] = value;
+    }
+    const by = tier === "local" ? "local" : typeof request.by === "string" && /^[\p{L}\p{N} ._-]{1,40}$/u.test(request.by) ? request.by : "ai";
+    const text = await this.readNoteText(request.note);
+    if (text === null) throw new Error("Open a saved note to study it up.");
+    const saved = () => this.storeDir ? path.join(this.storeDir, "study-up.json") : null;
+    let recipe = readStudySentence(request.sentence ?? "");
+    const fresh = !recipe.again && !!request.sentence?.trim();
+    if (recipe.again) recipe = (saved() && (await readJson(saved()))?.recipe) || { include: null, exclude: [], level: null, again: false };
+    const found = tier === "local" ? { pieces: localStudyUp(text, { note: request.note, labels, ...(recipe.level === "kid" ? { limits: { questions: 4 } } : {}) }), skipped: [] }
+      : agentStudyPieces(text, request.pieces);
+    const pieces = found.pieces.filter(piece => keepsFamily(recipe, studyFamily(piece.type)));
+    const counts = {}, skipped = [...found.skipped];
+    for (const piece of pieces) {
+      try { await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by, run } }); }
+      catch (error) { if (tier === "local") throw error; skipped.push(piece.type); continue; }
+      counts[piece.type] = (counts[piece.type] ?? 0) + 1;
+    }
+    const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    // The vault remembers the last sentence's recipe, so "like last time" means the same mix.
+    if (fresh && saved()) await writeFileAtomic(saved(), `${JSON.stringify({ version: 1, sentence: request.sentence.trim(), recipe }, null, 2)}\n`);
+    // The prepared board is a Canvas file the app writes after the drafts, in the same history group.
+    const board = tier === "local" && keepsFamily(recipe, "board") ? studyBoard(text, request.note) : null;
+    return { note: request.note, run, tier, added, counts, recipe, ...(board?.cards.length ? { board } : {}), ...(skipped.length ? { skipped: skipped.length } : {}) };
+  }
+
+  // Online tier: preview shows the queries (headings only) and touches no network; a search needs the window's one-shot
+  // consent and a vault that may go online. Each find lands as a draft link with its source chip.
+  async studyFind(request) {
+    const { name, file, text } = await this.swapContext(request);
+    const queries = studyQueries(text, name);
+    if (request.preview === true) return { note: name, queries: queries.map(item => item.query) };
+    const settings = await readGlassSettings(await vaultRoot(path.dirname(file), this.root), { appData: this.appData });
+    const clicked = this.takeSwapConsent(request.consent, { notes: [name], element: "study-find" });
+    const online = onlineAllowed({ requested: clicked, neverOnline: settings.neverOnline });
+    if (!online.allowed) throw Object.assign(new Error(online.reason), { code: online.code });
+    const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
+    if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    const fixture = process.env.OMARKIE_SWAP_SEARCH?.trim();
+    const counts = {}, warnings = [];
+    const land = async (item, url, title, credit, type) => {
+      try { await this.add({ note: name, fields: { kind: "link", quote: item.quote, anchor: item.anchor, url, title, proposed: true, by: "web", run, credit } }); }
+      catch (error) { warnings.push(error.message); return; }
+      counts[type] = (counts[type] ?? 0) + 1;
+    };
+    for (const item of queries) {
+      const { videos, error } = await searchVideos(item.query, { limit: 2 });
+      if (error) warnings.push(error);
+      for (const video of videos) await land(item, video.url, video.title, { url: video.url, title: video.channel ? `${video.title} (${video.channel})` : video.title, ...(video.date ? { date: video.date } : {}) }, "video");
+      const found = fixture ? { candidates: JSON.parse(await readFile(fixture, "utf8")), errors: [] } : await searchOnline(item.query, { limit: 1 });
+      for (const failed of found.errors) warnings.push(`${failed.source}: ${failed.message}`);
+      for (const candidate of found.candidates.slice(0, 2)) {
+        const licence = normalLicence(candidate.licence);
+        if (!candidateAllowed({ ...candidate, licence, online: true }).ok || !/^https?:\/\//i.test(String(candidate.sourceUrl ?? ""))) continue;
+        const named = [licence.code === "cc0" ? "CC0" : `CC ${licence.code.toUpperCase()}`, licence.version].filter(Boolean).join(" ");
+        await land(item, candidate.sourceUrl, candidate.title, { url: candidate.sourceUrl, title: `${candidate.title} (${candidate.sourceLabel ?? candidate.source})`, licence: named }, "picture");
+      }
+    }
+    const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    return { note: name, run, queries: queries.map(item => item.query), added, counts, ...(warnings.length ? { warnings: [...new Set(warnings)].slice(0, 5) } : {}) };
+  }
+
   async boardMagnet(replay, id) {
     if (typeof id !== "string" || !id.trim()) throw new Error("--magnet is required for a board.");
     const magnet = replay.magnets.get(id);
@@ -2874,6 +2953,8 @@ export class GlassService {
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
     if (input.action === "canvas-save") return this.canvasSave(input);
+    if (input.action === "study-up") return this.studyUp(input);
+    if (input.action === "study-find") return this.studyFind(input);
     if (input.action === "study-sections" || input.action === "study-cards") {
       this.assertReady();
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
