@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { _electron as launch, expect } from "playwright/test";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+
+// Undo like a paint program: real keys and a real mouse on the built app.
+// Every Glass action is one step; Ctrl+Z walks back one step at a time, Ctrl+Shift+Z and Ctrl+Y walk forward,
+// a new action drops the redo branch, and view switches (tool, scroll, preset) never land on the stack.
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-undo-matrix-")));
+const vault = path.join(home, "vault"), doc = "undo.md", file = path.join(vault, doc);
+const heading = "Undo study";
+const first = "Recall the answer before looking it up, then check it against the source and write down what you missed.";
+const second = "Leave a day before your next review.";
+const source = `# ${heading}\n\n${first}\n\n${second}\n\n- Alpha item\n- Beta item\n`;
+await mkdir(path.join(vault, ".omarkie", "glass"), { recursive: true });
+await writeFile(path.join(vault, ".omarkie", "glass", "vault.json"), `${JSON.stringify({ version: 1, visible: true })}\n`);
+await writeFile(file, source, "utf8");
+const record = { id: "fixture", path: file, name: doc, content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" };
+await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }), "utf8");
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
+delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+
+const richOf = page => page.locator(".document-editor:not([hidden]) .rich-document");
+const railOf = page => page.getByRole("region", { name: "Layers", exact: true });
+const trayOf = page => page.locator(".glass-tray");
+
+async function learning(page, on) {
+  await page.getByRole("button", { name: "Display", exact: true }).click();
+  const item = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
+  if ((await item.getAttribute("aria-checked")) !== String(on)) await item.click();
+  else await page.keyboard.press("Escape");
+  await expect(richOf(page)).toHaveAttribute("contenteditable", String(!on));
+}
+
+const call = (page, request) => page.evaluate(async request => {
+  const reply = await window.desktop.glass(request);
+  if (!reply?.ok) throw new Error(reply?.error ?? "glass call failed");
+  return reply.value;
+}, { note: doc, ...request });
+const depth = async page => { const state = await call(page, { action: "history" }); return [state.undoDepth, state.redoDepth]; };
+
+// The stored glass: live magnets with their fields, the trash, and the layer stack.
+async function snapshot(page) {
+  const [list, layers] = await Promise.all([call(page, { action: "list" }), call(page, { action: "layers" })]);
+  const magnets = Object.fromEntries((list.magnets ?? []).map(magnet => [magnet.id, magnet.fields ?? magnet]).sort(([a], [b]) => a.localeCompare(b)));
+  const trash = (list.trash ?? []).map(item => item.id).sort();
+  return { magnets, trash, layers: layers.layers, stack: (layers.stack ?? []).map(entry => [entry.id, entry.order]) };
+}
+// What the eye sees: one count per kind of mark on the glass.
+const screen = page => page.evaluate(() => ({
+  ink: new Set([...document.querySelectorAll(".glass-ink path[data-ink]")].map(node => node.dataset.ink)).size,
+  notes: document.querySelectorAll(".glass-note").length,
+  stickers: document.querySelectorAll(".glass-sticker").length,
+  cards: document.querySelectorAll(".glass-card").length,
+}));
+
+const matrix = [];
+const row = (step, check, ok, detail = "") => {
+  matrix.push({ step, check, result: ok ? "pass" : "FAIL", detail });
+  console.log(`${ok ? "pass" : "FAIL"}  ${step}  ${check}${detail ? `  ${detail}` : ""}`);
+};
+async function settle(page, want) {
+  try { await expect.poll(() => depth(page), { timeout: 8_000 }).toEqual(want); return true; }
+  catch { return false; }
+}
+// Names what differs: magnet ids with their changed fields, then trash, layers and stack.
+function diff(now, want) {
+  const out = [];
+  for (const id of new Set([...Object.keys(now.magnets), ...Object.keys(want.magnets)])) {
+    const a = now.magnets[id], b = want.magnets[id];
+    if (!a || !b) out.push(`${id} ${a ? "extra" : "missing"}`);
+    else for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) if (!isDeepStrictEqual(a[key], b[key])) out.push(`${id}.${key} ${JSON.stringify(a[key])?.slice(0, 60)} want ${JSON.stringify(b[key])?.slice(0, 60)}`);
+  }
+  for (const key of ["trash", "layers", "stack"]) if (!isDeepStrictEqual(now[key], want[key])) out.push(`${key} ${JSON.stringify(now[key]).slice(0, 120)} want ${JSON.stringify(want[key]).slice(0, 120)}`);
+  return out.join("; ").slice(0, 600);
+}
+
+async function center(locator) {
+  const box = await locator.boundingBox();
+  assert.ok(box, "element has a box");
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+async function drag(page, from, to, steps = 8) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps });
+  await page.mouse.up();
+}
+async function blockBox(page, text) {
+  const box = await richOf(page).locator("p[data-cid]", { hasText: text }).boundingBox();
+  assert.ok(box, `paragraph ${text.slice(0, 12)} has a box`);
+  return box;
+}
+async function releaseFocus(page) {
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+}
+
+const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
+const page = await app.firstWindow(), errors = [];
+page.on("pageerror", error => errors.push(error.message));
+try {
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  await expect.poll(() => page.evaluate(() => [innerWidth, innerHeight])).toEqual([1440, 900]);
+  await expect(richOf(page).getByRole("heading", { name: heading, exact: true })).toBeVisible();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await learning(page, true);
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+  const tray = trayOf(page);
+  await expect(tray).toBeVisible();
+
+  // Each step: perform with real input, wait for the stack to grow by one, keep the snapshot.
+  const states = [await snapshot(page)], screens = [await screen(page)], names = [];
+  const step = async (name, act) => {
+    const [before] = await depth(page);
+    await act();
+    const grew = await settle(page, [before + 1, 0]);
+    row(name, "one step recorded", grew, grew ? "" : `depth ${JSON.stringify(await depth(page))}, wanted [${before + 1},0], screen ${JSON.stringify(await screen(page))}`);
+    await releaseFocus(page);
+    await page.waitForTimeout(150);
+    states.push(await snapshot(page)); screens.push(await screen(page)); names.push(name);
+  };
+
+  const para = await blockBox(page, first);
+  await step("pen stroke", async () => {
+    // Focus sits in the read-only page: the tool key must still reach the glass.
+    assert.ok(await richOf(page).evaluate(node => node === document.activeElement || node.contains(document.activeElement)), "the page holds focus");
+    await page.keyboard.press("p");
+    await drag(page, { x: para.x + 30, y: para.y + 10 }, { x: para.x + 260, y: para.y + 14 });
+  });
+  await step("highlight stroke", async () => {
+    await page.keyboard.press("h");
+    await drag(page, { x: para.x + 20, y: para.y + 30 }, { x: para.x + 300, y: para.y + 30 });
+  });
+  await page.keyboard.press("Escape");
+  await tray.locator('[data-glass-tool="select"]').click();
+  await step("sticky note", async () => { await releaseFocus(page); await page.keyboard.press("n"); });
+  const note = page.locator(".glass-note").first();
+  await expect(note).toBeVisible();
+  await step("sticky text", async () => {
+    await note.locator(".glass-note-text").click();
+    await page.keyboard.type("Spacing", { delay: 20 });
+    await page.keyboard.press("Escape");
+  });
+  await step("sticky move", async () => {
+    const head = await center(note.locator(".glass-note-head"));
+    await drag(page, head, { x: head.x - 120, y: head.y + 40 });
+  });
+  await step("sticky resize", async () => {
+    const grip = await center(note.locator('[data-grip="right"]'));
+    await drag(page, grip, { x: grip.x + 60, y: grip.y });
+  });
+  const later = await blockBox(page, second);
+  await step("sticker", async () => {
+    await tray.locator('[data-glass-tool="sticker"]').click();
+    await page.locator('[data-glass-palette="sticker"] [data-sticker="star"]').click();
+    await page.mouse.click(later.x + 80, later.y + 8);
+  });
+  await page.keyboard.press("Escape");
+  await tray.locator('[data-glass-tool="select"]').click();
+  await step("card", async () => {
+    await richOf(page).locator("p[data-cid]", { hasText: second }).click();
+    await tray.locator('[data-glass-tool="card"]').click();
+    const dialog = page.getByRole("dialog", { name: "New card" });
+    await dialog.locator('[data-card-new-kind="ai"]').click();
+    await dialog.locator("[data-card-new-question]").fill("Why space reviews?");
+    await dialog.locator("[data-card-new-submit]").click();
+    await expect(dialog).toHaveCount(0);
+  });
+  await step("delete sticker", async () => {
+    await page.locator('.glass-sticker[data-sticker="star"]').click();
+    await page.keyboard.press("Delete");
+  });
+  const rail = railOf(page);
+  await step("layer hide", async () => {
+    await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Hide Notes & stickers layer", exact: true }).click();
+  });
+  await step("layer opacity", async () => {
+    const slider = rail.locator('[data-glass-layer-row="ink"]').getByRole("slider", { name: "Ink opacity", exact: true });
+    const box = await slider.boundingBox();
+    await page.mouse.click(box.x + box.width * 0.4, box.y + box.height / 2);
+  });
+  await step("layer reorder", async () => {
+    await rail.locator('[data-glass-layer-row="ink"]').focus();
+    await page.keyboard.press("Alt+ArrowDown");
+  });
+  await step("layer show", async () => {
+    await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Show Notes & stickers layer", exact: true }).click();
+  });
+  await step("sticky delete", async () => {
+    await note.click({ position: { x: 6, y: 4 } });
+    await page.keyboard.press("Delete");
+  });
+
+  // View switches between the edits and the undo run: none of them is a step.
+  await page.keyboard.press("p");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(700, 450);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(300);
+  const [deep] = await depth(page);
+  row("view switch", "tool change and scroll add no step", deep === states.length - 1, `depth ${deep}, steps ${states.length - 1}`);
+  await releaseFocus(page);
+
+  // Back one step at a time.
+  for (let index = names.length; index > 0; index--) {
+    await page.keyboard.press("Control+z");
+    const moved = await settle(page, [index - 1, names.length - index + 1]);
+    const now = await snapshot(page);
+    const same = isDeepStrictEqual(now, states[index - 1]);
+    await expect.poll(() => screen(page), { timeout: 4_000 }).toEqual(screens[index - 1]).catch(() => {});
+    const seen = isDeepStrictEqual(await screen(page), screens[index - 1]);
+    row(names[index - 1], "Ctrl+Z undoes exactly it", moved && same && seen, same ? (seen ? "" : `screen ${JSON.stringify(await screen(page))}`) : diff(now, states[index - 1]));
+  }
+  // And forward again, alternating the two redo keys, now with focus in the read-only page.
+  await richOf(page).focus();
+  for (let index = 1; index <= names.length; index++) {
+    const keys = index % 2 ? "Control+Shift+Z" : "Control+y";
+    await page.keyboard.press(keys);
+    const moved = await settle(page, [index, names.length - index]);
+    const now = await snapshot(page);
+    const same = isDeepStrictEqual(now, states[index]);
+    await expect.poll(() => screen(page), { timeout: 4_000 }).toEqual(screens[index]).catch(() => {});
+    const seen = isDeepStrictEqual(await screen(page), screens[index]);
+    row(names[index - 1], `${keys} redoes exactly it`, moved && same && seen, same ? (seen ? "" : `screen ${JSON.stringify(await screen(page))}`) : diff(now, states[index]));
+  }
+
+  // A new action after two undos drops the redo branch.
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await settle(page, [names.length - 2, 2]);
+  await page.keyboard.press("p");
+  const fresh = await blockBox(page, second);
+  await drag(page, { x: fresh.x + 30, y: fresh.y + 10 }, { x: fresh.x + 200, y: fresh.y + 12 });
+  const cleared = await settle(page, [names.length - 1, 0]);
+  await page.keyboard.press("Escape");
+  await releaseFocus(page);
+  await page.keyboard.press("Control+y");
+  await page.waitForTimeout(400);
+  row("new action", "drops the redo branch", cleared && isDeepStrictEqual(await depth(page), [names.length - 1, 0]), JSON.stringify(await depth(page)));
+  await expect(tray.locator("[data-glass-redo]")).toBeDisabled();
+
+  // A preset switch is a view change: the stack and its next undo are untouched.
+  const presets = page.getByRole("group", { name: "Presets", exact: true });
+  const beforePreset = await depth(page);
+  await presets.locator('[data-preset="clean"]').click();
+  await expect(page.locator(".glass-layer")).toHaveCount(0);
+  await presets.locator('[data-preset="annotate"]').click();
+  await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
+  const afterPreset = await depth(page);
+  await releaseFocus(page);
+  await page.keyboard.press("Control+z");
+  const undid = await settle(page, [beforePreset[0] - 1, 1]);
+  row("preset switch", "adds no step; next Ctrl+Z still undoes the last edit", isDeepStrictEqual(beforePreset, afterPreset) && undid, `${JSON.stringify(beforePreset)} -> ${JSON.stringify(afterPreset)}`);
+  assert.equal(await readFile(file, "utf8"), source, "Glass never wrote the page");
+
+  // Text editing owns its own history: with the caret in the page, Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y act on the text.
+  await learning(page, false);
+  const tail = richOf(page).locator("p[data-cid]", { hasText: second });
+  await tail.click();
+  await page.keyboard.press("End");
+  const typed = [];
+  for (const word of [" one", " two"]) {
+    await page.keyboard.type(word, { delay: 15 });
+    await page.waitForTimeout(1_200);
+    typed.push(await richOf(page).evaluate(node => node.textContent));
+  }
+  const [glassBefore] = await depth(page);
+  const text = () => richOf(page).evaluate(node => node.textContent);
+  await page.keyboard.press("Control+z");
+  row("text", "Ctrl+Z undoes the last word only", await expect.poll(text).toBe(typed[0]).then(() => true, () => false), (await text()).slice(-40));
+  await page.keyboard.press("Control+Shift+Z");
+  row("text", "Ctrl+Shift+Z redoes it", await expect.poll(text).toBe(typed[1]).then(() => true, () => false), (await text()).slice(-40));
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+y");
+  row("text", "Ctrl+Y redoes it", await expect.poll(text).toBe(typed[1]).then(() => true, () => false), (await text()).slice(-40));
+  row("text", "text undo leaves the Glass stack alone", (await depth(page))[0] === glassBefore, JSON.stringify(await depth(page)));
+  assert.deepEqual(errors, []);
+} finally {
+  await app.close();
+  const failed = matrix.filter(item => item.result === "FAIL");
+  console.table(matrix);
+  if (process.env.OMARKIE_QA_DIR) await writeFile(path.join(process.env.OMARKIE_QA_DIR, "undo-matrix.json"), JSON.stringify(matrix, null, 2));
+  if (failed.length) { console.error(`${failed.length} undo checks failed`); process.exitCode = 1; }
+}

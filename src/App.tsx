@@ -1132,7 +1132,10 @@ export default function App() {
           "copy-markdown", "paste-plain", "find", "find-next", "find-previous", "image", "source", "glass"].includes(action) ||
         (action === "undo" && !!document.querySelector(".explode-view"))
       )) return;
-      if ((action === "undo" || action === "redo") && event.target instanceof Element && event.target.closest(".glass-layer, [data-glass-tray]")) return;
+      // With Glass on the page is read-only, so outside a text field Ctrl+Z belongs to the glass, wherever focus sits.
+      if ((action === "undo" || action === "redo") && event.target instanceof Element && (event.target.closest(".glass-layer, [data-glass-tray]") ||
+        (document.querySelector('.glass-layer[data-glass="on"]') && !document.querySelector(".fold-view") &&
+          !event.target.closest('input, textarea, [contenteditable="true"], .cm-content')))) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
       if (action) {
         event.preventDefault();
