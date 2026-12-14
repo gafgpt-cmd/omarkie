@@ -47,6 +47,8 @@ import { labelCue, labelFieldsOf, labelFromMagnet, labelPoint, newLabelId, type 
 import type { SrsGrade, StudyState } from "../glass/srs-model";
 import GlassImageFrame from "./GlassImage";
 import { ClipView, CutoutView, ExtraPageView } from "./GlassClippings";
+import { PinView } from "./GlassPins";
+import { pinGeometry, type PinGeometry } from "../glass/pin-model";
 import {
   clipDefaults, clipFields, clipFromMagnet, cutoutDefaults, cutoutFields, cutoutFromMagnet, extraPageDefaults,
   extraPageFields, extraPageFromMagnet, extraPagePapers, newClipId, type ClipPage, type Cutout, type ExtraPage,
@@ -113,6 +115,7 @@ interface Layout {
   fixture?: GlassPlacement;
   loaded?: boolean;
   tiles?: TileBox[];
+  pins?: Record<string, PinGeometry>;
 }
 interface Reply { ok: boolean; value?: GlassReply; error?: string }
 interface BoardMark { id: string; name: string; asset: string }
@@ -811,10 +814,19 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       places[card.id] = { status: "resolved", x, y, width: spot.width, height: 0 };
     }
     // G13: clipped pages, cutouts and extra sheets are pinned to their paragraph like paper.
+    const pins: Record<string, PinGeometry> = {};
     for (const clip of latest.current.clips) {
       const line = lineOf(clip);
       const rect = rectOf(line);
       if (!rect) { places[clip.id] = { status: "orphan" }; continue; }
+      // OM-202: a pinned piece rides its words; one whose words are gone falls back to its paragraph.
+      const element = clip.pin && line !== null ? byLine.get(line)?.element : undefined;
+      const pin = element ? pinGeometry(clip, element, frame) : undefined;
+      if (pin) {
+        pins[clip.id] = pin;
+        places[clip.id] = { status: "resolved", x: pin.home.x + clip.x, y: pin.home.y + clip.y, width: pin.home.w, height: pin.home.h };
+        continue;
+      }
       places[clip.id] = { status: "resolved", x: rect.left - frame.left + clip.x, y: rect.top - frame.top + clip.y,
         width: clip.folded ? clipDefaults.foldedW : clip.w, height: clip.folded ? clipDefaults.foldedH : clip.h };
     }
@@ -916,10 +928,10 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
       const rect = block.element.getBoundingClientRect();
       return [`${block.line}:${Math.round(rect.left - frame.left)}:${Math.round(rect.top - frame.top)}:${Math.round(rect.width)}:${Math.round(rect.height)}`];
     }).join(",") : null;
-    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted, quoteBoxes]);
+    const serialized = JSON.stringify([places, promptLines, routed.routes, names, routed.orphans, marker ?? null, loaded.current, labelPins, checks, tileList ?? null, examMounted, quoteBoxes, pins]);
     if (serialized === fingerprint.current) return;
     fingerprint.current = serialized;
-    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, quotes: quoteBoxes, ...(tileList ? { tiles: tileList } : {}) });
+    setLayout({ places, promptLines, routes: routed.routes, names, orphanArrows: routed.orphans, checks, fixture: marker, loaded: loaded.current, quotes: quoteBoxes, pins, ...(tileList ? { tiles: tileList } : {}) });
   }, [dropSpacers, editor, fixture, flow, layers, root, rtlNow, scroller, seeds]);
 
   useEffect(() => () => { for (const spacer of spacers.current.values()) spacer.remove(); spacers.current.clear(); }, []);
@@ -1531,10 +1543,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
             drag.element.classList.add("is-lifting");
           }
           let x = dx, y = dy;
-          if (drag.place) {
+          // OM-202 pins follow the modifier map: Shift = axis lock, Alt = copy, Ctrl = no snap.
+          const pinned = !!drag.element.dataset.pin;
+          if (pinned && event.shiftKey) { if (Math.abs(dx) >= Math.abs(dy)) y = 0; else x = 0; }
+          if (drag.place && !(pinned && event.shiftKey)) {
             drag.context ??= snapContext(drag.id);
             const proposal = { x: drag.place.x + dx, y: drag.place.y + dy, w: drag.place.w, h: drag.place.h };
-            const result = resolveSnap(proposal, drag.context, event.altKey);
+            const result = resolveSnap(proposal, drag.context, pinned ? event.ctrlKey || event.altKey : event.altKey);
             x += result.x - proposal.x;
             y += result.y - proposal.y;
           }
@@ -1553,7 +1568,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           const dx = event.pageX - start.pageX, dy = event.pageY - start.pageY;
           const rtl = rtlNow();
           let x = start.x + (rtl ? -dx : dx), y = start.y + dy;
-          if (start.place) {
+          const pin = start.element.dataset.pin ? latest.current.clips.find(item => item.id === start.id) : undefined;
+          if (pin && event.shiftKey) {
+            if (Math.abs(dx) >= Math.abs(dy)) y = start.y; else x = start.x;
+          } else if (start.place && pin && (event.ctrlKey || event.altKey)) {
+            // no snap
+          } else if (start.place) {
             const proposal = { x: start.place.x + dx, y: start.place.y + dy, w: start.place.w, h: start.place.h };
             const result = resolveSnap(proposal, start.context ?? snapContext(start.id), event.altKey);
             const moved = result.x - start.place.x, raised = result.y - start.place.y;
@@ -1563,7 +1583,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
             x = Math.round(x / gridRef.current.size) * gridRef.current.size;
             y = Math.round(y / gridRef.current.size) * gridRef.current.size;
           }
-          place(start.id, { x: Math.round(x), y: Math.round(y) });
+          if (pin && event.altKey) {
+            // Alt-drag leaves the piece home and floats a second one on the same words and tether.
+            const copy = { ...pin, id: newClipId(), x: Math.round(x), y: Math.round(y) };
+            setClips(current => [...current, copy]);
+            void send({ action: "add", magnet: copy.id, fields: clipFields(copy) });
+          } else place(start.id, { x: Math.round(x), y: Math.round(y) });
           settle(start.element);
         },
       },
@@ -1842,10 +1867,12 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setClips(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
     if (!persist) return;
     const fields: Record<string, unknown> = {};
-    for (const key of ["text", "title", "folded", "strokes"] as const)
+    for (const key of ["text", "title", "folded", "strokes", "cover", "x", "y"] as const)
       if (patch[key] !== undefined) fields[key] = patch[key];
     if (Object.keys(fields).length) void send({ action: "set", magnet: id, fields });
   }, [send]);
+  // OM-202: Snap home = zero offset; the words decide where home is.
+  const homePin = useCallback((id: string) => patchClip(id, { x: 0, y: 0 }), [patchClip]);
 
   const patchPage = useCallback((id: string, patch: Partial<ExtraPage>, persist = true) => {
     setExtraPages(current => current.map(item => item.id === id ? { ...item, ...patch } : item));
@@ -2705,16 +2732,17 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     if (!note || !host.canvas) return;
     const sticky = magnets.find(item => item.id === id), sticker = stickers.find(item => item.id === id);
     const card = cards.find(item => item.id === id), image = images.find(item => item.id === id);
-    const mark = sticky ?? sticker ?? card ?? image;
+    const piece = clips.find(item => item.id === id && item.pin);
+    const mark = sticky ?? sticker ?? card ?? image ?? piece;
     if (!mark) return;
     if (drafts.some(row => row.id === id)) { setNotice("Accept the draft first."); return; }
-    const kind = sticky ? "sticky" : sticker ? "sticker" : card ? "card" : "image";
-    const text = sticky ? sticky.text : card ? [card.title, card.question].filter(Boolean).join("\n") : sticker ? t(stickerName(sticker)) : image?.name;
-    const label = t(sticky ? "Sticky note" : sticker ? "Sticker" : card ? "Card" : "Image");
+    const kind = sticky ? "sticky" : sticker ? "sticker" : card ? "card" : piece ? "clip" : "image";
+    const text = sticky ? sticky.text : card ? [card.title, card.question].filter(Boolean).join("\n") : sticker ? t(stickerName(sticker)) : piece ? piece.text : image?.name;
+    const label = t(sticky ? "Sticky note" : sticker ? "Sticker" : card ? "Card" : piece ? "Excerpt" : "Image");
     const line = matchIndexed(index.current, mark.anchor) ?? mark.anchor.landmarks.find(landmark => landmark.kind === "block")?.line;
     void sendToBoard(vault, note, elementCard({ file: note, id, kind, text, line: line ?? 1 }, label))
       .then(() => setNotice("Sent to this note's board."), (failure: Error) => setNotice(failure.message));
-  }, [cards, drafts, images, magnets, note, stickers, vault]);
+  }, [cards, clips, drafts, images, magnets, note, stickers, vault]);
   useEffect(() => {
     const focus = (event: Event) => {
       const detail = (event as CustomEvent<{ note?: string; id?: string }>).detail;
@@ -3787,7 +3815,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
   const panel = <>{tray}{!openTrash && voicePalette}{voicePill}{!openTrash && (inkPalette ?? marksPalette)}{!openTrash && (cutoutPalette ?? pagePalette ?? visualPalette)}{(selected || selectedArrow) && <div className="glass-selection-actions" role="group" aria-label={t("Selected mark")} data-glass-selection>
     <button type="button" data-glass-xray-open={selected ?? selectedArrow} aria-haspopup="dialog" title={t("X-ray: exactly what the agent will see")}
       onClick={() => { const id = selected ?? selectedArrow; if (id) openXray(id); }}><ScanEye size={14} /> {t("X-ray")}</button>
-    {selected && note && host.canvas && [...magnets, ...stickers, ...cards, ...images].some(item => item.id === selected) && <button type="button" data-glass-send-board={selected}
+    {selected && note && host.canvas && [...magnets, ...stickers, ...cards, ...images, ...clips.filter(item => item.pin)].some(item => item.id === selected) && <button type="button" data-glass-send-board={selected}
       title={t("Put this mark on this note's board as a card that links back here")} onClick={() => sendMark(selected)}><LayoutDashboard size={14} aria-hidden="true" /> {t("Send to board")}</button>}
   </div>}{openTrash && <div className="glass-trash" ref={measureTrash} tabIndex={-1} role="dialog" aria-label={t("Glass trash")}>
     <strong>{t("Glass trash")}</strong>
@@ -3995,8 +4023,13 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
           } else create(point);
         }}
         onPointerCancel={() => { surfaceDown.current = undefined; }} />}
-      {clips.map(clip => { const place = layout.places[clip.id]; return place?.status !== "resolved" ? null :
-        <ClipView key={clip.id} clip={clip} place={place} selected={selected === clip.id} savedNote={clip.notePath}
+      {clips.map(clip => { const place = layout.places[clip.id]; if (place?.status !== "resolved") return null;
+        const pin = layout.pins?.[clip.id];
+        if (pin) return <PinView key={clip.id} clip={clip} geometry={pin} selected={selected === clip.id}
+          onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
+          onHome={() => homePin(clip.id)} onCover={cover => patchClip(clip.id, { cover })} onDelete={() => removeMark(clip.id)}
+          onNudge={(dx, dy) => patchClip(clip.id, { x: clip.x + dx, y: clip.y + dy })} />;
+        return <ClipView key={clip.id} clip={clip} place={place} selected={selected === clip.id} savedNote={clip.notePath}
           inkColor={sheetInkColors[0]} inkSize={inkSize}
           onSelect={() => { setSelected(clip.id); setSelectedArrow(undefined); }}
           onText={text => patchClip(clip.id, { text })}
