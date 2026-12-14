@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, MessageSquarePlus, Mic, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import type { PageElement } from "../../shared/element-model.mjs";
@@ -3571,7 +3571,7 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     <button type="button" data-glass-ask aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
       onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
     <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
-      onClick={() => void studyUp()}><GraduationCap size={15} /></button>
+      onClick={() => void studyUp()}><BookOpenCheck size={15} /></button>
     <button type="button" data-glass-study-find aria-haspopup="dialog" aria-label={t("Find videos and pictures online")}
       title={t("Find videos and pictures online for this note. Shows the search words first; nothing leaves this computer until you say yes.")}
       onClick={() => void askFind()}><Globe size={15} /></button>
