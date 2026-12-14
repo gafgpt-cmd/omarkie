@@ -233,6 +233,8 @@ function cleanHtml(html: string, documentId?: string, standalone?: boolean) {
     } else {
       const source = normalizedURL(remote[0].getAttribute("src") || "");
       const placeholder = document.createElement("span"); placeholder.className = "remote-image"; placeholder.textContent = t("（远程图片：{{source}}）", { source }).trim();
+      // OM-165: Glass can still make a Timeline card for a blocked embed; the card asks for remote media itself.
+      if (media.localName === "iframe") placeholder.dataset.remoteEmbed = source;
       if (media.matches("source,track")) media.remove(); else media.replaceWith(placeholder);
     }
   }

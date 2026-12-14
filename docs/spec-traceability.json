@@ -66,7 +66,7 @@
       "id": "glass-voice",
       "path": "docs/glass-voice.md",
       "origin": "repository/docs/glass-voice.md",
-      "sha256": "883494be076196dfa83eb69decf86fb02c480a62d4913feb24af8bd24c04015c"
+      "sha256": "eedbd04ca9ef5e2810a4fb9306160afa3d2c79fc454efc5285e2c633988abc5d"
     },
     {
       "id": "captain-decisions",
@@ -23378,12 +23378,35 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-37f4b9e7e42cab26",
+      "id": "glass-voice-827e329fc654ac95",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
         43,
         43
+      ],
+      "kind": "table-row",
+      "text": "| Media > Record lecture with camera / with screen | Same, plus video (camera, or a screen/window you pick). Save also opens a Timeline card for it. |",
+      "sourceText": "| Media > Record lecture with camera / with screen | Same, plus video (camera, or a screen/window you pick). Save also opens a Timeline card for it. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-47b4df3ffec7334d",
+          "scope": "Camera and screen lectures save a WebM beside the note and open a Timeline card for it."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-37f4b9e7e42cab26",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Use",
+      "lines": [
+        44,
+        44
       ],
       "kind": "table-row",
       "text": "| Bubble mic | Fills the question only. X-ray and Send are unchanged. |",
@@ -23407,8 +23430,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        45,
-        45
+        46,
+        46
       ],
       "kind": "prose",
       "text": "- Dictation and memos reset the tool to Select when recording ends, so the next click never records by accident.",
@@ -23432,8 +23455,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        46,
-        46
+        47,
+        47
       ],
       "kind": "prose",
       "text": "- Memo transcript is indexed; `omarkie-axi find <word>` finds it.",
@@ -23450,8 +23473,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Use",
       "lines": [
-        47,
-        47
+        48,
+        48
       ],
       "kind": "prose",
       "text": "- Audio lives in `.omarkie/assets/` (inside-vault mode) and never leaves the machine.",
@@ -23468,8 +23491,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        49,
-        49
+        50,
+        50
       ],
       "kind": "heading",
       "text": "## Attach, transcribe, pin (OM-162, OM-163, OM-165)",
@@ -23484,8 +23507,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        51,
-        51
+        52,
+        52
       ],
       "kind": "table-header",
       "text": "| Surface | Action |",
@@ -23500,8 +23523,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        52,
-        52
+        53,
+        53
       ],
       "kind": "table-separator",
       "text": "|---|---|",
@@ -23516,8 +23539,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        53,
-        53
+        54,
+        54
       ],
       "kind": "table-row",
       "text": "| Media > Timeline | Card for the audio/video in the note. None: pick a file. Two or more: asks which. |",
@@ -23539,8 +23562,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        54,
-        54
+        55,
+        55
       ],
       "kind": "table-row",
       "text": "| Media > Attach audio or video | Pick a file; card at the passage in view. Note text not touched. |",
@@ -23562,8 +23585,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        55,
-        55
+        56,
+        56
       ],
       "kind": "table-row",
       "text": "| Card > Transcribe / Media > Get transcript | File -> ffmpeg -> pause split -> speech engine. One cue per utterance, source time. Cancel stops, saves nothing. |",
@@ -23591,8 +23614,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        56,
-        56
+        57,
+        57
       ],
       "kind": "table-row",
       "text": "| Card > Pin here | Pins the current time to the passage crossing 40% of the view. |",
@@ -23614,8 +23637,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        57,
-        57
+        58,
+        58
       ],
       "kind": "table-row",
       "text": "| Passage pin time chip | Plays from that moment. Playback lights the passage reached and keeps it in view. |",
@@ -23637,8 +23660,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        58,
-        58
+        59,
+        59
       ],
       "kind": "table-row",
       "text": "| Card > Pin sections (n) | Lecture `## mm:ss` sections found beside the file become pins. |",
@@ -23662,12 +23685,76 @@
       "gaps": []
     },
     {
-      "id": "glass-voice-7e73fa869f68fc93",
+      "id": "glass-voice-17ca6c11eb2e4ccb",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
         60,
         60
+      ],
+      "kind": "table-row",
+      "text": "| Media > Timeline on a YouTube embed | Card plays the video in a `youtube-nocookie.com` embed; cue click, pins, Space, arrows seek it. |",
+      "sourceText": "| Media > Timeline on a YouTube embed | Card plays the video in a `youtube-nocookie.com` embed; cue click, pins, Space, arrows seek it. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-youtube-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-36764ee8e1ef924a",
+          "scope": "A YouTube card plays the nocookie embed; cue click, arrows and Space drive it."
+        },
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "youtube: only https YouTube addresses give a video id; the card plays the privacy-enhanced embed",
+          "evidence": "ASSERT-b0b059f146e6fb32",
+          "scope": "Only https YouTube addresses give an id; the card plays the privacy-enhanced embed."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-83a4c4da9cecfa2d",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        61,
+        61
+      ],
+      "kind": "table-row",
+      "text": "| YouTube card > Transcribe | Captions via `yt-dlp` (note language, then English). No captions: audio -> speech engine. |",
+      "sourceText": "| YouTube card > Transcribe | Captions via `yt-dlp` (note language, then English). No captions: audio -> speech engine. |",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned",
+          "evidence": "ASSERT-727fa965fabfa9e1",
+          "scope": "Captions in the note language first, then English."
+        },
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "youtube transcript: a video with no captions falls back to its audio and the speech engine",
+          "evidence": "ASSERT-da79d75e7073b12f",
+          "scope": "No captions: the audio goes to the speech engine."
+        },
+        {
+          "file": "tests/glass-youtube-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-99bee445397d4e7f",
+          "scope": "Transcribe on the desktop fills the card with the caption cues."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-7e73fa869f68fc93",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        63,
+        63
       ],
       "kind": "prose",
       "text": "- Cues already on disk win, no engine run: `<base>.vtt` / `<base>.<lang>.vtt` / `.srt` beside the file, else `<base>.md` lecture note.",
@@ -23695,8 +23782,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        61,
-        61
+        64,
+        64
       ],
       "kind": "prose",
       "text": "- Attached files are served only by a token the pick registered (`omarkie-asset://media/<token>`, app data `attached-media.json`, newest 500).",
@@ -23718,8 +23805,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        62,
-        62
+        65,
+        65
       ],
       "kind": "prose",
       "text": "- Transcribe needs `ffmpeg` on `PATH`; cap 4 h, 2000 cues.",
@@ -23741,8 +23828,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        63,
-        63
+        66,
+        66
       ],
       "kind": "prose",
       "text": "- Undo: attach, transcript, every pin = Glass undo.",
@@ -23764,8 +23851,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
       "lines": [
-        64,
-        64
+        67,
+        67
       ],
       "kind": "prose",
       "text": "- Card and Fold lecture bar share one player clock (`src/voice/use-media-clock.ts`).",
@@ -23783,12 +23870,81 @@
       "gaps": []
     },
     {
+      "id": "glass-voice-fd467f499d5032be",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        68,
+        68
+      ],
+      "kind": "prose",
+      "text": "- YouTube needs Preferences > Show remote images. Off: card says so, no embed, no transcript fetch, zero requests.",
+      "sourceText": "- YouTube needs Preferences > Show remote images. Off: card says so, no embed, no transcript fetch, zero requests.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-youtube-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-d5b87cf81d045147",
+          "scope": "Remote off: no embed, the card says so, zero requests."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-079ecdaab3e48607",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        69,
+        69
+      ],
+      "kind": "prose",
+      "text": "- Learning mode still blocks the note's own embed (placeholder). Timeline binds the placeholder; only the card loads the player.",
+      "sourceText": "- Learning mode still blocks the note's own embed (placeholder). Timeline binds the placeholder; only the card loads the player.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-youtube-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-44efb7caf8a15aa4",
+          "scope": "Learning mode keeps the note's embed a placeholder; the card made from it loads the player."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-30f6d8d28b08715e",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Attach, transcribe, pin (OM-162, OM-163, OM-165)",
+      "lines": [
+        70,
+        70
+      ],
+      "kind": "prose",
+      "text": "- YouTube transcript needs `yt-dlp` on `PATH`; scratch files go to the temp folder and are removed after.",
+      "sourceText": "- YouTube transcript needs `yt-dlp` on `PATH`; scratch files go to the temp folder and are removed after.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/media-attach.test.mjs",
+          "case": "youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned",
+          "evidence": "ASSERT-ec0d39c806c09178",
+          "scope": "No yt-dlp is a named failure; scratch is emptied after."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-voice-b713d37aa7c905da",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        66,
-        66
+        72,
+        72
       ],
       "kind": "heading",
       "text": "## Lecture note",
@@ -23803,8 +23959,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        68,
-        68
+        74,
+        74
       ],
       "kind": "prose",
       "text": "- `Lecture YYYY-MM-DD HHMM.md` beside the source note; `(2)` on a clash.",
@@ -23840,8 +23996,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        69,
-        69
+        75,
+        75
       ],
       "kind": "prose",
       "text": "- Audio: `<title>.m4a` (MP4/Opus) beside it, embedded as `![[<title>.m4a]]`. No MP4 recorder: note only, no audio.",
@@ -23885,12 +24041,87 @@
       ]
     },
     {
+      "id": "glass-voice-25a38cffb6074215",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Lecture note",
+      "lines": [
+        76,
+        76
+      ],
+      "kind": "prose",
+      "text": "- Camera / screen: `<title>.webm` (VP8/Opus, 15 fps screen), embedded as `![[<title>.webm]]`. Cap 2 GB.",
+      "sourceText": "- Camera / screen: `<title>.webm` (VP8/Opus, 15 fps screen), embedded as `![[<title>.webm]]`. Cap 2 GB.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM",
+          "evidence": "ASSERT-a5329bce6ddbc002",
+          "scope": "WebM beside the note, embedded, capped at 2 GB."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-b9f1353db5b58ff7",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Lecture note",
+      "lines": [
+        77,
+        77
+      ],
+      "kind": "prose",
+      "text": "- Recording streams to app data `lecture-streams/<id>.part` one second at a time, never held whole in memory; Save moves it beside the note, Cancel/Escape deletes it.",
+      "sourceText": "- Recording streams to app data `lecture-streams/<id>.part` one second at a time, never held whole in memory; Save moves it beside the note, Cancel/Escape deletes it.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/voice.test.mjs",
+          "case": "a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM",
+          "evidence": "ASSERT-fe626d932f19d3d2",
+          "scope": "The stream grows chunk by chunk and is gone after Save or drop."
+        },
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-14a03791ce2d3687",
+          "scope": "On the desktop the part file grows while recording and is removed on Save and on Escape."
+        }
+      ],
+      "gaps": []
+    },
+    {
+      "id": "glass-voice-29ac8bd5d6f102de",
+      "source": "glass-voice",
+      "section": "Glass voice (G21) / Lecture note",
+      "lines": [
+        78,
+        78
+      ],
+      "kind": "prose",
+      "text": "- Screen: the system picker (Wayland portal) chooses the screen or window.",
+      "sourceText": "- Screen: the system picker (Wayland portal) chooses the screen or window.",
+      "classification": "requirement",
+      "classificationReason": "Behavior, data/host contract, explicit constraint, acceptance proof or proposed feature stated by the original source.",
+      "tests": [
+        {
+          "file": "tests/glass-voice-desktop.mjs",
+          "case": "<module entry>",
+          "evidence": "ASSERT-e53da1f8fdacf79a",
+          "scope": "The screen lecture records through the display-media request (headless: the X11 source)."
+        }
+      ],
+      "gaps": []
+    },
+    {
       "id": "glass-voice-b12e4c2ef2ffd371",
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        70,
-        70
+        79,
+        79
       ],
       "kind": "prose",
       "text": "- Sections `## mm:ss`: at 0:00, at each Mark, every 5 min.",
@@ -23924,8 +24155,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        71,
-        71
+        80,
+        80
       ],
       "kind": "prose",
       "text": "- Paragraphs: `mm:ss.t text`, time = first word in the audio (0.1 s, floored). New paragraph after a 1.5 s pause or 45 s.",
@@ -23961,8 +24192,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        72,
-        72
+        81,
+        81
       ],
       "kind": "prose",
       "text": "- Times are on the `.m4a` clock: the first 20 s of recorder and transcriber audio are matched at Save, so a seek lands on the word.",
@@ -23990,8 +24221,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Lecture note",
       "lines": [
-        73,
-        73
+        82,
+        82
       ],
       "kind": "prose",
       "text": "- Fold Topic lines and cards play the audio from that second (see `document-workflows.md`).",
@@ -24019,8 +24250,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / AXI",
       "lines": [
-        75,
-        75
+        84,
+        84
       ],
       "kind": "heading",
       "text": "## AXI",
@@ -24035,8 +24266,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / AXI",
       "lines": [
-        77,
-        80
+        86,
+        89
       ],
       "kind": "fence",
       "text": "```\nomarkie-axi voice transcribe --wav take.wav [--mode dictation|memo|lecture|ask] [--language es]\nomarkie-axi memo list --note note.md [--full]\n```",
@@ -24053,8 +24284,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        82,
-        82
+        91,
+        91
       ],
       "kind": "heading",
       "text": "## Failure rules",
@@ -24069,8 +24300,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        84,
-        84
+        93,
+        93
       ],
       "kind": "prose",
       "text": "- Hook fails: audio is kept under `voice-failed/` (newest 20) and the UI says why.",
@@ -24094,8 +24325,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        85,
-        85
+        94,
+        94
       ],
       "kind": "prose",
       "text": "- Empty transcript: no sticky, no memo; notice `No speech was heard.`",
@@ -24119,8 +24350,8 @@
       "source": "glass-voice",
       "section": "Glass voice (G21) / Failure rules",
       "lines": [
-        86,
-        86
+        95,
+        95
       ],
       "kind": "prose",
       "text": "- Lecture with no transcript: nothing is written.",
@@ -38929,6 +39160,130 @@
       "assertions": [
         "expect.poll(() => media(card, element => element.currentTime)).toBeGreaterThan(0.3)",
         "expect.poll(() => media(card, element => element.paused)).toBe(true)"
+      ]
+    },
+    {
+      "id": "ASSERT-47b4df3ffec7334d",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(item).toHaveAttribute(\"title\", new RegExp(`^Lecture with ${kind}: `))",
+        "assert.ok((await readFile(made, \"utf8\")).includes(`![[${title}.webm]]`), `the ${kind} lecture embeds its video`)",
+        "expect(card.locator(\"video[data-glass-player]\")).toHaveAttribute(\"src\", new RegExp(`${encodeURIComponent(`${title}.webm`).replace(/[.()]/gu, \"\\\\$&\")}$`))"
+      ]
+    },
+    {
+      "id": "ASSERT-36764ee8e1ef924a",
+      "file": "tests/glass-youtube-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(player).toHaveAttribute(\"src\", /^https:\\/\\/www\\.youtube-nocookie\\.com\\/embed\\/dQw4w9WgXcQ\\?enablejsapi=1/)",
+        "expect(timeline.locator(\"[data-glass-player-clock]\")).toHaveText(\"00:42 / 01:30\")",
+        "expect.poll(async () => (await requests()).some(url => decodeURIComponent(url).includes(\"/command?seekTo:[37,true]\"))).toBe(true)",
+        "expect.poll(async () => (await requests()).some(url => url.includes(\"/command?playVideo\"))).toBe(true)"
+      ]
+    },
+    {
+      "id": "ASSERT-b0b059f146e6fb32",
+      "file": "tests/media-attach.test.mjs",
+      "case": "youtube: only https YouTube addresses give a video id; the card plays the privacy-enhanced embed",
+      "assertions": [
+        "assert.equal(new URL(youtubeEmbed(id)).hostname, \"www.youtube-nocookie.com\")",
+        "assert.equal(timelineFromMagnet({ id: \"tl\", fields: { kind: \"timeline\", src: youtubeEmbed(id) } })?.media, \"youtube\")"
+      ]
+    },
+    {
+      "id": "ASSERT-727fa965fabfa9e1",
+      "file": "tests/media-attach.test.mjs",
+      "case": "youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned",
+      "assertions": [
+        "assert.match(first, /--sub-langs es,es\\.\\*,es-orig,en,en\\.\\*,en-orig /u)",
+        "assert.equal(captions.from, \"captions\")"
+      ]
+    },
+    {
+      "id": "ASSERT-da79d75e7073b12f",
+      "file": "tests/media-attach.test.mjs",
+      "case": "youtube transcript: a video with no captions falls back to its audio and the speech engine",
+      "assertions": [
+        "assert.equal(heard.from, \"audio\")",
+        "assert.equal(heard.cues.length, 2)"
+      ]
+    },
+    {
+      "id": "ASSERT-99bee445397d4e7f",
+      "file": "tests/glass-youtube-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(cues).toHaveCount(2)",
+        "assert.match((await readFile(calls, \"utf8\")).split(\"\\n\")[0], /--skip-download .* -- https:\\/\\/www\\.youtube\\.com\\/watch\\?v=dQw4w9WgXcQ$/u)"
+      ]
+    },
+    {
+      "id": "ASSERT-d5b87cf81d045147",
+      "file": "tests/glass-youtube-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "assert.deepEqual(await requests(), [])",
+        "expect(timeline.locator(\"[data-glass-remote-off]\")).toHaveText(t(\"Remote media is off: turn on Show remote images in Preferences to play this video.\"))",
+        "assert.equal((await requests()).length, before)"
+      ]
+    },
+    {
+      "id": "ASSERT-ec0d39c806c09178",
+      "file": "tests/media-attach.test.mjs",
+      "case": "youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned",
+      "assertions": [
+        "assert.deepEqual(missing, { ok: false, code: \"no-yt-dlp\", cues: [], message: \"Getting a YouTube transcript needs yt-dlp.\" })",
+        "assert.deepEqual(await readdir(scratchDir), [])"
+      ]
+    },
+    {
+      "id": "ASSERT-a5329bce6ddbc002",
+      "file": "tests/voice.test.mjs",
+      "case": "a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM",
+      "assertions": [
+        "assert.equal(saved.audio, `${saved.title}.webm`)",
+        "assert.ok((await readFile(path.join(vault, saved.note), \"utf8\")).includes(`![[${saved.title}.webm]]`))",
+        "assert.equal(streamLimit(\"video/webm\"), 2 * 1024 ** 3)"
+      ]
+    },
+    {
+      "id": "ASSERT-fe626d932f19d3d2",
+      "file": "tests/voice.test.mjs",
+      "case": "a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM",
+      "assertions": [
+        "assert.equal(bytes, Buffer.concat(parts.slice(0, index + 1)).length)",
+        "assert.rejects(readFile(streamFile(app, id)), { code: \"ENOENT\" })"
+      ]
+    },
+    {
+      "id": "ASSERT-14a03791ce2d3687",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect.poll(streamBytes, { timeout: 15_000 }).toBeGreaterThan(early)",
+        "assert.equal(await streamBytes(), 0, \"the streamed part file is gone once saved\")",
+        "expect.poll(streamBytes, { timeout: 15_000 }).toBe(0)"
+      ]
+    },
+    {
+      "id": "ASSERT-e53da1f8fdacf79a",
+      "file": "tests/glass-voice-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(item).toHaveAttribute(\"title\", new RegExp(`^Lecture with ${kind}: `))",
+        "assert.ok((await stat(video)).size > 0, `the ${kind} video sits beside the note`)"
+      ]
+    },
+    {
+      "id": "ASSERT-44efb7caf8a15aa4",
+      "file": "tests/glass-youtube-desktop.mjs",
+      "case": "<module entry>",
+      "assertions": [
+        "expect(placeholder).toHaveCount(1)",
+        "expect(rich.locator(\"iframe\")).toHaveCount(0)",
+        "expect.poll(async () => (await requests()).some(url => url.startsWith(embed))).toBe(true)"
       ]
     }
   ]

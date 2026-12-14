@@ -33,8 +33,11 @@ export function GlassMediaButton({ items, hint }: { items: MediaItem[]; hint?: s
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !button.current?.contains(target)) close();
     };
+    // A menu opened by pointer leaves focus on the button, so Escape is heard on the document.
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); } };
     document.addEventListener("pointerdown", away, true);
-    return () => document.removeEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", escape, true);
+    return () => { document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", escape, true); };
   }, [open]);
   const pressed = items.some(item => item.pressed);
   return <>

@@ -1,11 +1,13 @@
 // OM-162: audio or video the person picked, kept out of the note text. Served only by a token the
-// pick registered; transcribed through ffmpeg, the lecture segmenter and the STT hook. No network.
+// pick registered; transcribed through ffmpeg, the lecture segmenter and the STT hook. No network, except a YouTube
+// transcript while remote media is on.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, realpath, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { captionDefaults, parseCaptions } from "../shared/captions.mjs";
 import { encodeVoiceWav, lectureDefaults, readLectureNote, UtteranceSegmenter, voiceDefaults } from "../shared/voice.mjs";
+import { youtubeWatch } from "../shared/youtube.mjs";
 import { atomicWrite } from "./store.mjs";
 
 export const mediaTypes = {
@@ -109,4 +111,38 @@ export async function transcribeMedia(file, { transcribe, language, signal, envi
   if (failure) return { ok: false, code: failure.code, cues, message: failure.message };
   if (ended.code !== 0 && heard === 0) return { ok: false, code: "bad-audio", cues: [], message: "ffmpeg could not read this file." };
   return { ok: true, cues };
+}
+
+// OM-165: a YouTube Timeline's transcript. yt-dlp fetches the published captions (made or automatic); a video
+// without any falls back to its audio through the same speech hook. Runs only when remote media is on.
+const ytdlp = (args, { environment, signal }) => new Promise(resolve => {
+  const child = spawn("yt-dlp", args, { env: environment, stdio: ["ignore", "ignore", "pipe"], windowsHide: true, signal });
+  let error = "";
+  child.stderr.on("data", chunk => { if (error.length < 4_000) error += chunk; });
+  child.once("error", failure => resolve({ missing: failure.code === "ENOENT", aborted: failure.name === "AbortError", code: -1, error }));
+  child.once("close", code => resolve({ code, error }));
+});
+
+export async function youtubeTranscript(id, { transcribe, language, signal, environment = process.env, scratch, limits = transcribeLimits }) {
+  const url = youtubeWatch(id), folder = await mkdtemp(path.join(scratch, "omarkie-youtube-"));
+  try {
+    const wanted = [...new Set([language?.split("-")[0], "en"].filter(Boolean))].flatMap(code => [code, `${code}.*`, `${code}-orig`]).join(",");
+    const captions = await ytdlp(["--ignore-config", "--no-playlist", "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", wanted,
+      "--sub-format", "vtt", "-o", path.join(folder, "captions.%(ext)s"), "--", url], { environment, signal });
+    if (signal?.aborted || captions.aborted) return { ok: false, code: "cancelled", cues: [] };
+    if (captions.missing) return { ok: false, code: "no-yt-dlp", cues: [], message: "Getting a YouTube transcript needs yt-dlp." };
+    const files = (await readdir(folder)).filter(name => name.endsWith(".vtt"));
+    const order = name => { const code = name.split(".").at(-2) ?? ""; const at = wanted.split(",").findIndex(item => item === code || item.endsWith(".*") && code.startsWith(item.slice(0, -1))); return at < 0 ? 99 : at; };
+    for (const name of files.sort((a, b) => order(a) - order(b))) {
+      const cues = parseCaptions(await small(path.join(folder, name)), limits.cues);
+      if (cues.length) return { ok: true, cues, from: "captions" };
+    }
+    if (captions.code !== 0) return { ok: false, code: "yt-dlp", cues: [], message: "yt-dlp could not read this video." };
+    const audio = await ytdlp(["--ignore-config", "--no-playlist", "-f", "bestaudio/best", "-o", path.join(folder, "audio.%(ext)s"), "--", url], { environment, signal });
+    if (signal?.aborted || audio.aborted) return { ok: false, code: "cancelled", cues: [] };
+    const file = (await readdir(folder)).find(name => name.startsWith("audio."));
+    if (audio.code !== 0 || !file) return { ok: false, code: "yt-dlp", cues: [], message: "This video has no captions and its audio could not be fetched." };
+    const heard = await transcribeMedia(path.join(folder, file), { transcribe, language, signal, environment, limits });
+    return heard.ok ? { ...heard, from: "audio" } : heard;
+  } finally { await rm(folder, { recursive: true, force: true }); }
 }

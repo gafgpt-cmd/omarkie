@@ -4,6 +4,7 @@ import type { GlassAnchor } from "./anchor-map";
 import type { GlassMagnet } from "./glass-model";
 import { anchorFrom } from "./glass-state.ts";
 import { transcriptStamp } from "../../shared/voice.mjs";
+import { youtubeId } from "../../shared/youtube.mjs";
 
 export interface TranscriptCue { start: number; end: number; text: string }
 
@@ -12,7 +13,8 @@ export interface TimelineMark {
   kind: "timeline";
   src: string;
   title: string;
-  media: "audio" | "video";
+  // OM-165: "youtube" plays in a privacy-enhanced embed, only while remote media is on.
+  media: "audio" | "video" | "youtube";
   duration: number;
   transcript: TranscriptCue[];
   // OM-163: lecture "## mm:ss" sections found beside the media, offered as pins.
@@ -85,7 +87,7 @@ export function timelineFromMagnet(magnet: GlassMagnet): TimelineMark | undefine
   if ((fields.kind ?? magnet.kind) !== "timeline") return;
   const src = typeof fields.src === "string" ? fields.src.trim().slice(0, 64_000) : "";
   if (!src) return;
-  const media = fields.media === "video" || /\.(?:mp4|webm|mov)$/iu.test(src) ? "video" : "audio";
+  const media = youtubeId(src) ? "youtube" : fields.media === "video" || /\.(?:mp4|webm|mov)$/iu.test(src) ? "video" : "audio";
   return {
     id: magnet.id,
     kind: "timeline",

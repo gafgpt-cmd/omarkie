@@ -223,6 +223,11 @@ try {
   assert.ok(lecture.includes(`![[${lectureTitle}.m4a]]`), "the lecture embeds its audio");
   assert.ok((await stat(path.join(path.dirname(lecturePath), `${lectureTitle}.m4a`))).size > 0, "the audio sits beside the note");
 
+  // OM-164: the lecture also lands as a Timeline card; one undo takes it away (its title carries the clock, so the shots go without it).
+  const lectureCard = page.locator(".glass-timeline", { hasText: lectureTitle });
+  await expect(lectureCard).toHaveCount(1);
+  await page.locator("[data-glass-undo]").click();
+  await expect(lectureCard).toHaveCount(0);
   // Light and dark, wide and narrow.
   await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
   await page.reload();
@@ -249,6 +254,55 @@ try {
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
   await capture(page, "voice-light-720");
   await resize(app, page, 1440);
+
+  // OM-164: a lecture with the camera, then one with the screen. The recording streams to app data while it runs,
+  // lands beside a new note as WebM, and a Timeline card for it opens with the lecture's sections. Undo removes the card.
+  const streams = path.join(home, "lecture-streams");
+  const streamBytes = async () => existsSync(streams) ? (await Promise.all((await readdir(streams)).map(name => stat(path.join(streams, name)))))
+    .reduce((sum, info) => sum + info.size, 0) : 0;
+  const timelines = page.locator(".glass-timeline");
+  for (const [kind, label] of [["camera", "Record lecture with camera"], ["screen", "Record lecture with screen"]]) {
+    const before = await noteList(), cards = await timelines.count();
+    await page.locator("[data-glass-media]").click();
+    const item = page.locator(`[data-glass-media-menu] [data-glass-tool="lecture-${kind}"]`);
+    await expect(item).toHaveAccessibleName(label);
+    await expect(item).toHaveAttribute("title", new RegExp(`^Lecture with ${kind}: `));
+    await item.click();
+    await clickBlock(page, first);
+    await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", "lecture");
+    await expect.poll(streamBytes, { timeout: 15_000 }).toBeGreaterThan(0);
+    const early = await streamBytes();
+    await page.waitForTimeout(2_500);
+    await expect.poll(streamBytes, { timeout: 15_000 }).toBeGreaterThan(early);
+    await page.locator('[data-voice-stop="save"]').click();
+    await expect(page.locator(".glass-notice")).toContainText("Saved", { timeout: 20_000 });
+    await expect.poll(noteList, { timeout: 15_000 }).toHaveLength(before.length + 1);
+    const made = path.join(vault, String((await noteList()).find(name => !before.includes(name))));
+    const title = path.basename(made, ".md"), video = path.join(path.dirname(made), `${title}.webm`);
+    assert.ok((await readFile(made, "utf8")).includes(`![[${title}.webm]]`), `the ${kind} lecture embeds its video`);
+    assert.ok((await stat(video)).size > 0, `the ${kind} video sits beside the note`);
+    assert.equal(await streamBytes(), 0, "the streamed part file is gone once saved");
+    await expect(timelines).toHaveCount(cards + 1);
+    const card = timelines.last();
+    await expect(card.locator("video[data-glass-player]")).toHaveAttribute("src", new RegExp(`${encodeURIComponent(`${title}.webm`).replace(/[.()]/gu, "\\$&")}$`));
+    await expect(card.locator("[data-glass-pin-sections]")).toBeVisible();
+    await page.locator("[data-glass-undo]").click();
+    await expect(timelines).toHaveCount(cards);
+    await page.locator("[data-glass-redo]").click();
+    await expect(timelines).toHaveCount(cards + 1);
+  }
+  // Escape during a camera lecture throws the recording away: no note, no video, no part file left behind.
+  {
+    const before = await noteList();
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="lecture-camera"]').click();
+    await clickBlock(page, first);
+    await expect.poll(streamBytes, { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
+    await expect.poll(streamBytes, { timeout: 15_000 }).toBe(0);
+    assert.deepEqual(await noteList(), before);
+  }
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 
@@ -340,9 +394,8 @@ try {
   await livePage.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(button).toBeFocused();
-  await livePage.keyboard.press("ArrowDown");
-  await livePage.keyboard.press("ArrowDown");
-  await livePage.keyboard.press("ArrowDown");
+  // lecture, lecture-camera, lecture-screen, memo, voice
+  for (let step = 0; step < 5; step += 1) await livePage.keyboard.press("ArrowDown");
   await expect(menu.locator('[data-glass-tool="voice"]')).toBeFocused();
   await livePage.keyboard.press("Enter");
   await expect(livePage.locator('[data-voice-palette="voice"]')).toBeVisible();

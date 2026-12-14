@@ -53,21 +53,24 @@ const menu = async tool => {
 // Put a passage across 40% of the visible page, the line Pin here reads.
 const bring = text => page.evaluate(text => {
   const paragraph = [...document.querySelectorAll(".document-editor:not([hidden]) .rich-document p")].find(item => item.textContent?.startsWith(text));
-  const scroller = document.querySelector(".glass-layer")?.parentElement?.parentElement ?? paragraph?.parentElement;
+  const surface = document.querySelector(".glass-layer")?.parentElement;
   let box = paragraph.parentElement;
   while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/u.test(getComputedStyle(box).overflowY))) box = box.parentElement;
-  const area = (box ?? scroller).getBoundingClientRect(), rect = paragraph.getBoundingClientRect();
+  const area = (surface ?? box).getBoundingClientRect(), rect = paragraph.getBoundingClientRect();
   (box ?? document.scrollingElement).scrollTop += rect.top + rect.height / 2 - (area.top + area.height * 0.4);
-}, text);
-const media = (card, script) => card.locator("audio, video").evaluate(script);
-const press = async (box, name) => { const rect = await box.boundingBox(); assert.ok(rect, `${name} is on screen`); await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2); };
+  const line = area.top + area.height * 0.4, after = paragraph.getBoundingClientRect();
+  return after.top <= line && line <= after.bottom;
+}, text).then(onLine => assert.ok(onLine, `${text.trim()} reaches the Pin here line`));
+const media = (card, script, arg) => card.locator("audio, video").evaluate(script, arg);
+const press = async (box, name) => { const rect = await box.boundingBox(), height = await page.evaluate(() => innerHeight); assert.ok(rect && rect.y >= 0 && rect.y + rect.height <= height, `${name} is on screen`); await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2); };
 
 try {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(1440);
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Reading", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Show", exact: true }).click();
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await page.getByRole("button", { name: "Display", exact: true }).click();
   const learning = page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true });
   if ((await learning.getAttribute("aria-checked")) !== "true") await learning.click();
   await page.keyboard.press("Escape");
@@ -113,7 +116,7 @@ try {
   await expect(card.locator("[data-glass-cue]")).toHaveCount(20);
 
   // Pin here on three passages; each pin is a band over its passage.
-  const moments = [["Passage 6 ", 60], ["Passage 9 ", 200], ["Passage 12 ", 400]];
+  const moments = [["Passage 12 ", 60], ["Passage 15 ", 200], ["Passage 18 ", 400]];
   for (const [text, seconds] of moments) {
     await bring(text);
     await media(card, (element, seconds) => { element.currentTime = seconds; }, seconds);

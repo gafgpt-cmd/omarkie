@@ -144,27 +144,35 @@ export class VoiceRecorder {
 }
 
 // offsetMs: where the archive starts on the tap's clock; utterance and mark times subtract it to land on the word.
-export interface LectureAudio { blob: Blob; mime: string; offsetMs: number }
-const lectureArchive = "audio/mp4;codecs=opus";
+// stream: the app-data file the archive went to, a second at a time; Save moves it beside the lecture note.
+export interface LectureAudio { stream: string; mime: string; offsetMs: number }
+export type LectureSource = "audio" | "camera" | "screen";
+const lectureArchive = "audio/mp4;codecs=opus", videoArchive = "video/webm;codecs=vp8,opus";
 const alignSeconds = 20;
 
 // Lecture: one continuous archive recording plus a 16 kHz PCM tap cut into utterances at pauses. Utterance times
 // count from the tap's first sample; the archive starts on that first buffer, and stop() measures by how much.
+// OM-164: camera or screen adds a video track to the archive; the tap stays on the microphone. Only the first
+// seconds stay in memory, for that measure; the rest goes straight to disk.
 export class LectureRecorder {
   private stream: MediaStream | undefined;
+  private tracks: MediaStreamTrack[] = [];
   private recorder: MediaRecorder | undefined;
   private context: AudioContext | undefined;
   private source: MediaStreamAudioSourceNode | undefined;
   private processor: ScriptProcessorNode | undefined;
   private segmenter = new UtteranceSegmenter(voiceDefaults.rate);
   private chunks: Blob[] = [];
+  private written: Promise<unknown> = Promise.resolve();
+  private failed: Error | undefined;
+  private readonly id = crypto.randomUUID();
   private samples = 0;
   // The tap's first seconds, matched against the archive's; lead is the fallback offset when they do not agree.
   private head = new Float32Array(voiceDefaults.rate * alignSeconds);
   private lead = 0;
   private stopped: Promise<LectureAudio | null> | undefined;
 
-  constructor(private readonly onUtterance: (utterance: Utterance) => void) {}
+  constructor(private readonly onUtterance: (utterance: Utterance) => void, private readonly kind: LectureSource = "audio") {}
 
   get durationMs() {
     return this.samples * 1000 / voiceDefaults.rate;
@@ -172,11 +180,24 @@ export class LectureRecorder {
 
   async start() {
     if (!VoiceRecorder.supported()) throw new Error("Recording is not available on this machine.");
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true };
+    if (this.kind === "screen") {
+      if (!navigator.mediaDevices.getDisplayMedia) throw new Error("Screen recording is not available on this machine.");
+      // The system picker comes first; a cancelled pick records nothing.
+      const screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+      this.tracks.push(...screen.getTracks());
+      const mic = await navigator.mediaDevices.getUserMedia({ audio });
+      this.tracks.push(...mic.getTracks());
+      this.stream = new MediaStream([...screen.getVideoTracks(), ...mic.getAudioTracks()]);
+    } else {
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio, video: this.kind === "camera" ? { width: 1280, height: 720 } : false });
+      this.tracks.push(...this.stream.getTracks());
+    }
     const context = this.context = new AudioContext({ sampleRate: voiceDefaults.rate });
-    this.source = context.createMediaStreamSource(this.stream);
+    this.source = context.createMediaStreamSource(new MediaStream(this.stream.getAudioTracks()));
     this.processor = context.createScriptProcessor(1024, 1, 1);
-    const archive = MediaRecorder.isTypeSupported(lectureArchive) ? lectureArchive : undefined;
+    const wanted = this.kind === "audio" ? lectureArchive : videoArchive;
+    const archive = MediaRecorder.isTypeSupported(wanted) ? wanted : undefined;
     this.processor.onaudioprocess = event => {
       const chunk = event.inputBuffer.getChannelData(0);
       if (archive && !this.recorder) { this.record(archive); this.lead = this.samples + chunk.length; }
@@ -190,14 +211,28 @@ export class LectureRecorder {
   }
 
   private record(type: string) {
-    const recorder = this.recorder = new MediaRecorder(this.stream!, { mimeType: type, audioBitsPerSecond: 32_000 });
-    recorder.addEventListener("dataavailable", event => { if (event.data.size) this.chunks.push(event.data); });
+    const video = type.startsWith("video/");
+    const recorder = this.recorder = new MediaRecorder(this.stream!, { mimeType: type, audioBitsPerSecond: 32_000, ...video ? { videoBitsPerSecond: 1_000_000 } : {} });
+    const mime = type.split(";")[0];
+    let sent = 0;
+    recorder.addEventListener("dataavailable", event => {
+      if (!event.data.size || this.failed) return;
+      if (this.chunks.length <= alignSeconds) this.chunks.push(event.data);
+      // Chunks reach disk in order, one at a time.
+      this.written = this.written.then(async () => {
+        if (this.failed) return;
+        const reply = await window.desktop?.voice?.({ action: "stream", id: this.id, mime, base64: await blobBase64Async(event.data) });
+        if (!reply?.ok) throw new Error(reply?.error ?? "The recording could not be saved.");
+        sent += 1;
+      }).catch((failure: Error) => { this.failed = failure; });
+    });
     const { promise, resolve } = Promise.withResolvers<LectureAudio | null>();
     this.stopped = promise;
     recorder.addEventListener("stop", () => {
-      const mime = type.split(";")[0];
-      if (!this.chunks.length || !lectureExtensions[mime]) { resolve(null); return; }
-      void this.offsetMs(mime).then(offsetMs => resolve({ blob: new Blob(this.chunks, { type: mime }), mime, offsetMs }));
+      void this.written.then(async () => {
+        if (this.failed || !sent || !lectureExtensions[mime]) { this.drop(); resolve(null); return; }
+        resolve({ stream: this.id, mime, offsetMs: await this.offsetMs(mime) });
+      });
     }, { once: true });
     recorder.start(1_000);
   }
@@ -206,7 +241,7 @@ export class LectureRecorder {
   private async offsetMs(mime: string) {
     const fallback = this.lead * 1000 / voiceDefaults.rate;
     try {
-      const head = new Blob(this.chunks.slice(0, alignSeconds + 1), { type: mime });
+      const head = new Blob(this.chunks, { type: mime });
       const decoded = await new OfflineAudioContext(1, 1, voiceDefaults.rate).decodeAudioData(await head.arrayBuffer());
       const tap = energyFrames(this.head.subarray(0, Math.min(this.samples, this.head.length)), voiceDefaults.rate);
       const lag = archiveLag(tap, energyFrames(decoded.getChannelData(0), voiceDefaults.rate));
@@ -219,23 +254,30 @@ export class LectureRecorder {
     if (this.processor) this.processor.onaudioprocess = null;
     for (const utterance of this.segmenter.flush()) this.onUtterance(utterance);
     if (this.recorder?.state !== "inactive") this.recorder?.stop();
-    try { return this.stopped ? await this.stopped : null; }
-    finally { this.release(); }
+    try {
+      const audio = this.stopped ? await this.stopped : null;
+      if (this.failed) throw this.failed;
+      return audio;
+    } finally { this.release(); }
   }
 
   cancel() {
     if (this.processor) this.processor.onaudioprocess = null;
+    this.failed ??= new Error("Cancelled.");
     try { if (this.recorder?.state !== "inactive") this.recorder?.stop(); } catch { /* already stopped */ }
+    this.drop();
     this.release();
   }
 
+  private drop() { void this.written.then(() => window.desktop?.voice?.({ action: "stream-drop", id: this.id })).catch(() => {}); }
+
   private release() {
-    for (const track of this.stream?.getTracks() ?? []) track.stop();
+    for (const track of this.tracks) track.stop();
     this.source?.disconnect();
     this.processor?.disconnect();
     void this.context?.close().catch(() => {});
     this.stream = undefined; this.recorder = undefined; this.context = undefined; this.source = undefined; this.processor = undefined;
-    this.stopped = undefined; this.chunks = [];
+    this.stopped = undefined; this.chunks = []; this.tracks = [];
   }
 }
 

@@ -1,7 +1,9 @@
 import { t } from "../i18n";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { formatTime, pinPercent, type TimelineMark, type TimestampMark } from "../glass/timeline-model";
-import { useMediaClock } from "../voice/use-media-clock";
+import { useMediaClock, type MediaLike } from "../voice/use-media-clock";
+import { YouTubePlayer } from "../voice/youtube-player";
+import { youtubeEmbed, youtubeId } from "../../shared/youtube.mjs";
 
 export interface TimelinePlace { x: number; y: number; width: number; height: number }
 // OM-162: Transcribe on the card. `hint` is set when no speech engine is ready.
@@ -9,15 +11,19 @@ export interface TimelineTranscribe { running: boolean; hint: string; start(): v
 
 // Timeline glass: the player, its timestamp magnets and the transcript share one clock.
 // The time axis stays left-to-right in RTL notes; only the card and its text mirror.
-export default function GlassTimeline({ mark, timestamps, place, selected, transcribe, seekTo, onSelect, onPin, onPinSections, onActivePin, onDuration, onDelete }: {
-  mark: TimelineMark; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean;
+export default function GlassTimeline({ mark, timestamps, place, selected, remote, transcribe, seekTo, onSelect, onPin, onPinSections, onActivePin, onDuration, onDelete }: {
+  mark: TimelineMark; timestamps: TimestampMark[]; place: TimelinePlace; selected: boolean; remote: boolean;
   transcribe: TimelineTranscribe; seekTo?: { t: number; at: number };
   onSelect(): void; onPin(time: number, label: string): void; onPinSections(): void; onActivePin(pin: string | undefined, playing: boolean): void;
   onDuration(seconds: number): void; onDelete(): void;
 }) {
-  const player = useRef<HTMLMediaElement>(null);
+  const player = useRef<MediaLike>(null);
+  const video = mark.media === "youtube" ? youtubeId(mark.src) : null;
+  const youtube = useMemo(() => video ? new YouTubePlayer() : null, [video]);
+  const embed = useCallback((frame: HTMLIFrameElement | null) => { youtube?.attach(frame); player.current = frame && youtube; }, [youtube]);
   const cueList = useRef<HTMLOListElement>(null);
-  const clock = useMediaClock(player, mark.src), { time, playing, seek, toggle } = clock;
+  // A YouTube card hooks its clock again when remote media turns on and the embed appears.
+  const clock = useMediaClock(player, video && !remote ? undefined : mark.src), { time, playing, seek, toggle } = clock;
   const [error, setError] = useState("");
   const reportDuration = useEffectEvent(onDuration), reportPin = useEffectEvent(onActivePin);
   const duration = clock.duration || mark.duration;
@@ -85,6 +91,11 @@ export default function GlassTimeline({ mark, timestamps, place, selected, trans
     {mark.media === "audio" && <audio ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls data-glass-player={mark.id} />}
     {mark.media === "video" && <video ref={element => { player.current = element; }} src={mark.src} preload="metadata" controls
       className="glass-timeline-video" data-glass-player={mark.id} />}
+    {video && youtube && (remote
+      ? <iframe ref={embed} src={youtubeEmbed(video)} title={mark.title}
+        className="glass-timeline-video" data-glass-player={mark.id} sandbox="allow-scripts allow-same-origin allow-presentation"
+        allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
+      : <p className="glass-timeline-error" data-glass-remote-off>{t("Remote media is off: turn on Show remote images in Preferences to play this video.")}</p>)}
     {shownError && <p className="glass-timeline-error" role="alert">{t(shownError)}</p>}
     <div className="glass-timeline-track" role="group" aria-label={t("Timestamp magnets")} dir="ltr"
       onPointerDown={event => {

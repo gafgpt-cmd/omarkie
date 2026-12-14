@@ -8,6 +8,7 @@ import { resolveStt, runStt, sttArgv, sttConfigured } from "../electron/stt.mjs"
 import { speechCommand, transcribe as transcribeHook } from "../electron/image-hooks.mjs";
 import { Voice } from "../electron/voice.mjs";
 import { GlassService, voiceFields } from "../electron/glass-service.mjs";
+import { appendStream, dropStream, streamFile, streamLimit } from "../electron/lecture-stream.mjs";
 import { voiceFromMagnet } from "../src/glass/voice-model.ts";
 
 const scratch = [];
@@ -383,6 +384,34 @@ test("Save writes one lecture note and its audio beside the source note, never o
     assert.equal(bare.audio, null);
     assert.doesNotMatch(await readFile(path.join(vault, bare.note), "utf8"), /!\[\[/);
   } finally { await service.close(); }
+});
+
+test("a camera or screen lecture streams to app data a chunk at a time, then moves beside the note as WebM", async () => {
+  const root = await area(), vault = path.join(root, "vault"), app = path.join(root, "app");
+  await mkdir(path.join(vault, "class"), { recursive: true });
+  await writeFile(path.join(vault, "class", "source.md"), "# Source\n\nNotes.\n");
+  const id = "0b7e6a52-3c1d-4f4e-9a55-6d2c1b0e8f11", parts = [Buffer.from("webm head "), Buffer.from("second one "), Buffer.from("third")];
+  assert.equal(streamFile(app, "../escape"), null);
+  await assert.rejects(appendStream(app, { id: "../escape", mime: "video/webm", base64: "AAAA" }), /cannot be stored/);
+  await assert.rejects(appendStream(app, { id, mime: "text/html", base64: "AAAA" }), /cannot be stored/);
+  assert.equal(streamLimit("video/webm"), 2 * 1024 ** 3);
+  for (const [index, part] of parts.entries()) {
+    const { bytes } = await appendStream(app, { id, mime: "video/webm", base64: part.toString("base64") });
+    assert.equal(bytes, Buffer.concat(parts.slice(0, index + 1)).length);
+  }
+  const service = await new GlassService({ root: vault, appData: app }).open({ passive: false });
+  try {
+    await assert.rejects(service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, audio: { stream: "../escape", mime: "video/webm" } }), /not available/);
+    const saved = await service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, marks: [], audio: { stream: id, mime: "video/webm" } });
+    assert.equal(saved.audio, `${saved.title}.webm`);
+    assert.deepEqual(await readFile(path.join(vault, "class", saved.audio)), Buffer.concat(parts));
+    assert.ok((await readFile(path.join(vault, saved.note), "utf8")).includes(`![[${saved.title}.webm]]`));
+    await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
+    await assert.rejects(service.request({ action: "voice-lecture", note: "class/source.md", transcript: LECTURE_SEGMENTS, audio: { stream: id, mime: "video/webm" } }), /not available/);
+  } finally { await service.close(); }
+  await appendStream(app, { id, mime: "audio/mp4", base64: "AAAA" });
+  await dropStream(app, id);
+  await assert.rejects(readFile(streamFile(app, id)), { code: "ENOENT" });
 });
 
 test("a lecture that runs past the four-hour cap keeps its transcript, marks and audio up to the cap", async () => {

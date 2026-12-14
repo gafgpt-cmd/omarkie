@@ -1,12 +1,15 @@
 import { useEffect, useState, type RefObject } from "react";
 
-function moveTo(element: HTMLMediaElement, seconds: number) {
+// A media element, or anything that acts like one (the YouTube embed adapter).
+export type MediaLike = EventTarget & Pick<HTMLMediaElement, "currentTime" | "duration" | "paused" | "readyState" | "play" | "pause">;
+
+function moveTo(element: MediaLike, seconds: number) {
   element.currentTime = Math.max(0, Math.min(element.duration || seconds, seconds));
   return element.currentTime;
 }
 
 // Resolves false when the browser refused to start playback (no user gesture, bad file).
-async function flip(element: HTMLMediaElement | null) {
+async function flip(element: MediaLike | null) {
   if (!element) return false;
   if (!element.paused) { element.pause(); return true; }
   return element.play().then(() => true, () => false);
@@ -14,7 +17,7 @@ async function flip(element: HTMLMediaElement | null) {
 
 // OM-163: one player clock for every face of it (Timeline card, Fold lecture bar): time, playing,
 // duration, play/pause and seek over one media element.
-export function useMediaClock(media: RefObject<HTMLMediaElement | null>, source?: string) {
+export function useMediaClock(media: RefObject<MediaLike | null>, source?: string) {
   const [time, setTime] = useState(0), [playing, setPlaying] = useState(false), [duration, setDuration] = useState(0);
   const [failedOn, setFailedOn] = useState<string>();
   useEffect(() => {

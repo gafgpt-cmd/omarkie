@@ -6,7 +6,7 @@ export const voiceDefaults: {
   keyLimit: number; defaultKey: string; transcriptBytes: number;
 };
 export const lectureDefaults: {
-  seconds: number; audioBytes: number; segmentLimit: number;
+  seconds: number; audioBytes: number; videoBytes: number; segmentLimit: number;
   frameMs: number; onsetFrames: number; pauseMs: number; minSpeechMs: number; maxUtteranceMs: number; cutSearchMs: number; paddingMs: number;
   level: number; snr: number; floorRise: number;
   paragraphPauseMs: number; paragraphMs: number; sectionMs: number;

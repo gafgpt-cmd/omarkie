@@ -10,6 +10,8 @@ import {
   session,
   clipboard,
   safeStorage,
+  desktopCapturer,
+  webContents,
 } from "electron";
 import { appendFileSync } from "node:fs";
 import path from "node:path";
@@ -123,7 +125,7 @@ protocol.registerSchemesAsPrivileged([
     privileges: { standard: true, secure: true, supportFetchAPI: true },
   },
 ]);
-let languageChoice = "auto", language = "zh", buildMenu = () => {}, remoteImages = false;
+let languageChoice = "auto", language = "zh", buildMenu = () => {}, remoteImages = false, remoteEmbeds = false;
 let viewChecked = {};
 const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass"];
 let menuDefinitions = [], viewDisabled = true, viewContext = "";
@@ -622,7 +624,8 @@ const handlers = {
     return available;
   },
   checkGrammar: async (_, url, approvedOrigin, text) => (await import("./grammar.mjs")).checkGrammar(url, approvedOrigin, text),
-  setRemoteImages: async (_, value) => { remoteImages = value === true; return true; },
+  // OM-165: embeds follow the preference even where the page blocks remote media (Learning mode); only sub-frames get it.
+  setRemoteImages: async (_, value, embeds) => { remoteImages = value === true; remoteEmbeds = remoteImages || embeds === true; return true; },
   setLanguage: async (_, choice) => {
     if (choice !== "auto" && !languages.some(([code]) => code === choice)) throw new Error(t("语言无效。"));
     await atomicWrite(path.join(store.dataDir, "language"), choice);
@@ -638,6 +641,9 @@ const handlers = {
     voiceRuntime ??= new Voice({ dataDir: app.getPath("userData") });
     if (request.action === "info") return voiceRuntime.info();
     if (request.action === "cancel") { voiceRuns.get(request.id)?.abort(); return true; }
+    // OM-164: a lecture's recording is appended a second at a time, then moved into the vault on save.
+    if (request.action === "stream") return (await import("./lecture-stream.mjs")).appendStream(app.getPath("userData"), request);
+    if (request.action === "stream-drop") return (await import("./lecture-stream.mjs")).dropStream(app.getPath("userData"), request.id);
     if (request.action === "transcribe") {
       const id = typeof request.id === "string" ? request.id.slice(0, 64) : randomUUID();
       const controller = new AbortController();
@@ -654,6 +660,17 @@ const handlers = {
       return result.canceled ? null : (await attachedMedia()).attach(result.filePaths[0]);
     }
     if (request.action === "companions" || request.action === "transcribe-media") {
+      const { youtubeId } = await import("../shared/youtube.mjs"), video = youtubeId(request.src);
+      if (video) {
+        if (request.action === "companions") return { ok: false, code: "remote" };
+        if (!remoteEmbeds) return { ok: false, code: "remote-off", cues: [], message: "Turn on Show remote images in Preferences to get a YouTube transcript." };
+        const { youtubeTranscript } = await import("./media-attach.mjs");
+        const id = typeof request.id === "string" ? request.id.slice(0, 64) : randomUUID();
+        const controller = new AbortController();
+        voiceRuns.set(id, controller);
+        try { return await youtubeTranscript(video, { transcribe: options => voiceRuntime.transcribe(options), language: request.language, signal: controller.signal, scratch: app.getPath("temp") }); }
+        finally { voiceRuns.delete(id); }
+      }
       const file = await mediaSource(request.src);
       if (!file) return { ok: false, code: "missing", message: "That audio or video file is not available." };
       const { companions, transcribeMedia } = await import("./media-attach.mjs");
@@ -1382,8 +1399,9 @@ app
     });
     session.defaultSession.setSpellCheckerDictionaryDownloadURL(dictionaryDownloadURL(dictionarySource(root)));
     const devOrigin = development ? new URL(development).origin : null;
+    const subFrame = details => { try { return details.resourceType === "subFrame" || !!details.frame && details.frame !== window?.webContents.mainFrame; } catch { return false; } };
     session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] }, (details, callback) =>
-      callback({ cancel: !!window && details.webContentsId === window.webContents.id && blocksRequest(details.url, devOrigin, remoteImages) }));
+      callback({ cancel: !!window && details.webContentsId === window.webContents.id && blocksRequest(details.url, devOrigin, remoteImages || remoteEmbeds && subFrame(details)) }));
     for (const [name, handler] of Object.entries(handlers))
       ipcMain.handle(`document:${name}`, async (event, ...args) => {
         if (
@@ -1453,20 +1471,30 @@ app
         });
       };
       created.once("ready-to-show", () => { startupMark("ready-to-show"); paintReady = true; revealWindow(); });
-      // G21: voice needs the microphone and nothing else. Audio-only, main frame, local app origin.
-      const audioPermission = (contents, details) => {
+      // G21, OM-164: voice needs the microphone; a lecture may add the camera. Main frame, local app origin only.
+      const appContents = contents => {
         if (!contents || contents !== created.webContents) return false;
         const url = contents.getURL();
-        if (!url.startsWith("file:") && !(development && url.startsWith(development))) return false;
-        if (details?.mediaType !== undefined) return details.mediaType === "audio";
-        return Array.isArray(details?.mediaTypes) && details.mediaTypes.length === 1 && details.mediaTypes[0] === "audio";
+        return url.startsWith("file:") || !!development && url.startsWith(development);
+      };
+      const mediaPermission = (contents, details) => {
+        if (!appContents(contents)) return false;
+        const allowed = type => type === "audio" || type === "video";
+        if (details?.mediaType !== undefined) return allowed(details.mediaType);
+        return Array.isArray(details?.mediaTypes) && details.mediaTypes.length > 0 && details.mediaTypes.every(allowed);
       };
       session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) =>
-        callback(permission === "media" && audioPermission(contents, details)),
+        callback(permission === "media" && mediaPermission(contents, details)),
       );
       session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
-        permission === "media" && audioPermission(contents, details),
+        permission === "media" && mediaPermission(contents, details),
       );
+      // OM-164: Record lecture with screen. On Wayland the portal shows the system picker and returns the one source chosen.
+      session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+        if (!appContents(request.frame && webContents.fromFrame(request.frame)) || request.frame !== request.frame.top) { callback(null); return; }
+        desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } })
+          .then(sources => callback(sources[0] ? { video: sources[0] } : null), () => callback(null));
+      }, { useSystemPicker: true });
       window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       const contents = created.webContents;
       contents.on("render-process-gone", () => { stopSpeech(); detachTutor(contents); });

@@ -30,6 +30,7 @@ import { localReadingDay, readingClipId, validReadingProgress } from "../shared/
 import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
+import { dropStream, streamFile, streamLimit } from "./lecture-stream.mjs";
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -2541,7 +2542,12 @@ export class GlassService {
         let handle;
         try { handle = await open(extra, "wx", 0o600); }
         catch (error) { if (error.code === "EEXIST") continue; throw error; }
-        try { await handle.writeFile(attachment.bytes); await handle.sync(); }
+        try {
+          // A streamed recording is copied a chunk at a time, never read whole.
+          if (attachment.file) for await (const chunk of createReadStream(attachment.file)) await handle.write(chunk);
+          else await handle.writeFile(attachment.bytes);
+          await handle.sync();
+        }
         catch (error) { await handle.close(); await unlink(extra).catch(() => {}); throw error; }
         await handle.close();
       }
@@ -2633,7 +2639,13 @@ export class GlassService {
     if (!segments?.length) throw new Error("A lecture needs at least one transcribed segment.");
     const marks = Array.isArray(request.marks) ? request.marks.slice(0, voiceDefaults.markLimit) : [];
     let attachment = null;
-    if (request.audio != null) {
+    if (request.audio?.stream !== undefined) {
+      const extension = lectureExtensions[request.audio.mime], file = streamFile(this.appData, request.audio.stream);
+      const size = file && await stat(file).then(info => info.size, () => 0);
+      if (!extension || !size) throw new Error("That lecture recording is not available.");
+      if (size > streamLimit(request.audio.mime)) throw new Error("That lecture recording is too large to store.");
+      attachment = { extension, file };
+    } else if (request.audio != null) {
       const extension = lectureExtensions[request.audio?.mime];
       if (!extension || typeof request.audio.base64 !== "string" || !request.audio.base64) throw new Error("Lecture audio must be MP4 (Opus).");
       const bytes = Buffer.from(request.audio.base64, "base64");
@@ -2646,6 +2658,7 @@ export class GlassService {
     const body = title => lectureNote({ title, audio: attachment && `${title}.${attachment.extension}`, segments, marks, at: at.toISOString() });
     if (Buffer.byteLength(body(stem)) > voiceDefaults.transcriptBytes) throw new Error("That lecture transcript is too large for one note.");
     const written = await this.writeCardPage(source, stem, body, attachment);
+    if (attachment?.file) await dropStream(this.appData, request.audio.stream);
     this.notify();
     return { note: written.path, title: written.name, bytes: written.bytes, segments: segments.length, audio: written.attachment };
   }

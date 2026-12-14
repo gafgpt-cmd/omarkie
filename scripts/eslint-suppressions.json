@@ -1,1 +1,19 @@
-{}
+{
+  "src/components/GlassLayer.tsx": {
+    "react-hooks/immutability": {
+      "count": 3
+    },
+    "react-hooks/preserve-manual-memoization": {
+      "count": 27
+    },
+    "react-hooks/purity": {
+      "count": 7
+    },
+    "react-hooks/refs": {
+      "count": 25
+    },
+    "react-hooks/use-memo": {
+      "count": 2
+    }
+  }
+}

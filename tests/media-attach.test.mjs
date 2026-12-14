@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { parseCaptions } from "../shared/captions.mjs";
 import { lectureNote, readLectureNote } from "../shared/voice.mjs";
-import { AttachedMedia, companions, mediaKind, mediaMime, transcribeLimits, transcribeMedia } from "../electron/media-attach.mjs";
+import { AttachedMedia, companions, mediaKind, mediaMime, transcribeLimits, transcribeMedia, youtubeTranscript } from "../electron/media-attach.mjs";
+import { youtubeEmbed, youtubeId } from "../shared/youtube.mjs";
 import { timelineFromMagnet, timestampFromMagnet } from "../src/glass/timeline-model.ts";
 
 const scratch = [];
@@ -103,4 +104,67 @@ test("timeline magnets keep sections and a passage anchor", () => {
   const stamp = timestampFromMagnet({ id: "ts", fields: { kind: "timestamp", timeline: "tl", t: 4, label: "x", anchor } });
   assert.ok(stamp?.anchor);
   assert.equal(timestampFromMagnet({ id: "ts2", fields: { kind: "timestamp", timeline: "tl", t: 4 } })?.anchor, undefined);
+});
+
+test("youtube: only https YouTube addresses give a video id; the card plays the privacy-enhanced embed", () => {
+  const id = "dQw4w9WgXcQ";
+  for (const src of [`https://www.youtube.com/watch?v=${id}&t=30`, `https://youtu.be/${id}`, `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1`,
+    `https://m.youtube.com/shorts/${id}`, `https://youtube.com/live/${id}`]) assert.equal(youtubeId(src), id, src);
+  for (const src of [`http://www.youtube.com/watch?v=${id}`, `https://evil.example/embed/${id}`, `https://www.youtube.com/watch?v=short`,
+    `https://www.youtube.com.evil.example/watch?v=${id}`, "omarkie-asset://local/x/talk.mp4", "", null]) assert.equal(youtubeId(src), null, String(src));
+  assert.equal(new URL(youtubeEmbed(id)).hostname, "www.youtube-nocookie.com");
+  assert.equal(timelineFromMagnet({ id: "tl", fields: { kind: "timeline", src: youtubeEmbed(id) } })?.media, "youtube");
+  assert.equal(timelineFromMagnet({ id: "tl", fields: { kind: "timeline", src: "omarkie-asset://local/x/talk.webm" } })?.media, "video");
+});
+
+// A stand-in yt-dlp: captions, a failure, or no captions and an audio file, picked by STUB_MODE.
+const fakeYtdlp = `#!/bin/sh
+echo "$*" >> "$STUB_LOG"
+out=""; skip=""
+while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; --skip-download) skip=1;; esac; shift; done
+dir=$(dirname "$out")
+case "$STUB_MODE" in
+fail) echo "ERROR: private video" >&2; exit 1;;
+captions) printf 'WEBVTT\\n\\n00:00:04.000 --> 00:00:05.000\\nHello there\\n' > "$dir/captions.en.vtt"
+  printf 'WEBVTT\\n\\n00:00:01.000 --> 00:00:02.500\\nHola a todos\\n' > "$dir/captions.es.vtt"; exit 0;;
+audio) [ -n "$skip" ] && exit 0; [ -n "$STUB_WAV" ] && cp "$STUB_WAV" "$dir/audio.wav"; exit 0;;
+esac
+`;
+
+test("youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned", async () => {
+  const root = await area(), bin = path.join(root, "bin"), scratchDir = path.join(root, "scratch"), log = path.join(root, "calls.log");
+  await mkdir(bin); await mkdir(scratchDir);
+  await writeFile(path.join(bin, "yt-dlp"), fakeYtdlp, { mode: 0o755 });
+  const run = (mode, extra = {}) => youtubeTranscript("dQw4w9WgXcQ", { language: "es-ES", scratch: scratchDir,
+    environment: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, STUB_MODE: mode, STUB_LOG: log, ...extra },
+    transcribe: async () => { throw new Error("speech is not used when captions exist"); } });
+  const captions = await run("captions");
+  assert.equal(captions.ok, true);
+  assert.equal(captions.from, "captions");
+  assert.deepEqual(captions.cues.map(cue => [cue.start, cue.text]), [[1, "Hola a todos"]]);
+  const first = (await readFile(log, "utf8")).split("\n")[0];
+  assert.match(first, /^--ignore-config --no-playlist --skip-download /u);
+  assert.match(first, /--sub-langs es,es\.\*,es-orig,en,en\.\*,en-orig /u);
+  assert.match(first, / -- https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ$/u);
+  assert.deepEqual(await run("fail"), { ok: false, code: "yt-dlp", cues: [], message: "yt-dlp could not read this video." });
+  const noAudio = await run("audio");
+  assert.equal(noAudio.message, "This video has no captions and its audio could not be fetched.");
+  const missing = await youtubeTranscript("dQw4w9WgXcQ", { scratch: scratchDir, environment: { PATH: root }, transcribe: async () => ({ ok: false }) });
+  assert.deepEqual(missing, { ok: false, code: "no-yt-dlp", cues: [], message: "Getting a YouTube transcript needs yt-dlp." });
+  assert.deepEqual(await readdir(scratchDir), []);
+});
+
+test("youtube transcript: a video with no captions falls back to its audio and the speech engine", { skip: !hasFfmpeg && "ffmpeg not installed" }, async () => {
+  const root = await area(), bin = path.join(root, "bin"), scratchDir = path.join(root, "scratch"), wav = path.join(root, "talk.wav");
+  await mkdir(bin); await mkdir(scratchDir);
+  await writeFile(path.join(bin, "yt-dlp"), fakeYtdlp, { mode: 0o755 });
+  bursts(wav, 6);
+  let calls = 0;
+  const heard = await youtubeTranscript("dQw4w9WgXcQ", { language: "en", scratch: scratchDir,
+    environment: { PATH: `${bin}${path.delimiter}${process.env.PATH}`, STUB_MODE: "audio", STUB_WAV: wav, STUB_LOG: path.join(root, "calls.log") },
+    transcribe: async () => { calls += 1; return { ok: true, text: `part ${calls}` }; } });
+  assert.equal(heard.ok, true);
+  assert.equal(heard.from, "audio");
+  assert.equal(heard.cues.length, 2);
+  assert.deepEqual(await readdir(scratchDir), []);
 });
