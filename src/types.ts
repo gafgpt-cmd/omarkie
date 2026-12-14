@@ -33,7 +33,10 @@ export interface FileEntry {
 // home: the board lives in the folder's store home (app data for loose notes), not in the folder itself.
 export type CanvasRequest = { action: "list" } | { action: "read"; file: string; home?: boolean } | { action: "note"; file: string }
   | { action: "save"; file: string; text: string; base: string | null; home?: boolean } | { action: "create"; folder?: string; name?: string; home?: boolean }
-  | { action: "pair"; note: string };
+  | { action: "pair"; note: string }
+  | { action: "asset"; board: string; name: string; extension: string; text?: string; base64?: string; replace?: string; home?: boolean }
+  | { action: "photo"; board: string; home?: boolean } | { action: "picture"; file: string; home?: boolean }
+  | { action: "png" | "print"; name: string; rect: { x: number; y: number; width: number; height: number } };
 export interface CanvasBoard { file: string; name: string; text: string; hash: string; home?: boolean; note?: string }
 export interface CanvasNote { file: string; text?: string; hash?: string; missing?: boolean }
 /** Reply of each canvas action (electron/canvas-store.mjs). */
@@ -44,6 +47,11 @@ export interface CanvasReplies {
   note: CanvasNote;
   save: Omit<CanvasBoard, "text">;
   pair: CanvasBoard & { note: string; home: boolean };
+  asset: { file: string };
+  photo: { file: string } | null;
+  picture: { file: string; url?: string; missing?: boolean };
+  png: { file: string } | null;
+  print: { file: string } | null;
 }
 export interface RecentEntry { path: string; name: string; folder: boolean; pinned: boolean }
 export interface FileOperation { action: "new-file" | "new-folder" | "duplicate" | "rename" | "move" | "trash" | "undo"; path?: string; name?: string; target?: string }

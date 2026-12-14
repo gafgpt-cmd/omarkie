@@ -91,6 +91,9 @@ test("EN shell: T1 centered title, T2 sentence-case menus, T3 dialog spacing, T4
 
     await page.getByTestId("learning-mode-toggle").focus();
     await page.keyboard.press("Tab");
+    // The Level switch ends the header and is one Tab stop: its checked level.
+    await expect(page.getByTestId("level-switch").locator('[aria-checked="true"]')).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(switcher).toBeFocused();
     await page.locator(".sidebar-footer button").last().focus();
     await page.keyboard.press("Tab");
