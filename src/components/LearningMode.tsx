@@ -966,9 +966,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const edits = useRef({ card: proposalCard, proposals });
   useLayoutEffect(() => { edits.current = { card: proposalCard, proposals }; });
   useEffect(() => {
-    if (!saved) return;
-    const count = editsKey ? editsKey.split(" ").length : 0;
-    return registerLayerRow("edits", () => <section className="glass-layer-row glass-layer-edits" data-layer-row="edits" data-empty={!count || undefined}
+    if (!saved || !editsKey) return;
+    const count = editsKey.split(" ").length;
+    return registerLayerRow("edits", () => <section className="glass-layer-row glass-layer-edits" data-layer-row="edits"
       aria-label={t("Edits layer, {{count}} tracked changes", { count })}>
       <header title={t("Edits: rewrites waiting for you. Accept writes one into the Markdown; Reject drops it.")}>
         <PencilLine size={14} aria-hidden="true" /><span className="glass-layer-name">{t("Edits")}</span><small>{count || ""}</small>
