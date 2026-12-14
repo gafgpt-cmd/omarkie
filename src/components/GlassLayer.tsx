@@ -82,7 +82,6 @@ import GlassSwapPanel from "./GlassSwapPanel";
 import type { MeasureMode } from "./ImageVisuals";
 import MoveToLayer from "./MoveToLayer";
 import { t } from "../i18n";
-import { takeGlassTools } from "../glass/tool-request";
 import "./glass.css";
 import "./board.css";
 
@@ -2121,12 +2120,6 @@ export default function GlassLayer({ editor, root, nodes, groups, note, vault, s
     setInkSize(current => inkWidths[next].includes(current) ? current : inkDefaults(next).size);
     setInkColor(current => inkColors[next].includes(current) ? current : inkDefaults(next).color);
   }, []);
-  // The Simple level's big buttons pick a Glass tool from outside the pencil case.
-  useEffect(() => takeGlassTools(request => {
-    if (request === "ink") chooseInk("pen");
-    else if (request === "undo") void changeHistory("undo");
-    else { setTool(request); setOpenTrash(false); setNotice(""); setChip(null); }
-  }), [chooseInk, changeHistory]);
 
 
   const stickyCascade = useRef(0);
