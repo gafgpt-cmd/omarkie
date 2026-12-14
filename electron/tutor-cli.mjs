@@ -51,7 +51,7 @@ const specs = {
   propose: ["--doc <note.md> --block <hash> --after-file <file> [--reason <text>] [--vault <dir>]", "Draft a paragraph rewrite. Does not change the note."],
   proposals: ["[--doc <note.md>] [--vault <dir>] [--full]", "List open proposals for the vault or one document."],
   "setup hooks": ["[--vault <dir>] [--agent <claude|codex|opencode>]", "Opt in to project-only hooks; defaults to all three. Keeps existing hook entries."],
-  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--folded] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page."],
+  "glass add": ["--note <note.md> [--kind <kind>] [--text <text>] [--near <quote> | --anchor <json>] [--file <path>] [--wrap <left|right|behind|front>] [--rot <deg>] [--tape] [--lock] [--folded] [--color <colour>] [--x <px>] [--y <px>] [--w <px>] [--h <px>] [--rotate <deg>] [--sticker <id> | --image <path>] [--from <end>] [--to <end>] [--style <style>] [--head <shape>] [--label <text>] [--card <static|ai|menu>] [--title <text>] [--link <note#section>] [--question <text>] [--answer <text>] [--choices <json>] [--paper <lined|grid|dotted|kraft|plain>] [--name <text>] [--aspect <ratio>] [--region <json>] [--source <json>] [--source-kind <image|region>] [--magnet <id>] [--draft] [--run <id>] [--by <name>] [--credit <json>] [--vault <dir>]", "Add a sticky note, photo, sticker, arrow, card, paper clip, cutout or extra page. --draft or --run lands it as a dashed AI draft the user accepts; one --run is one undo step."],
   "glass clip-save": ["--note <note.md> --magnet <id> [--vault <dir>]", "Save a clipped mini-page as one new Markdown note; a second save returns the same file."],
   "glass page": ["--note <note.md> --magnet <id> [--vault <dir>]", "Write one card to its own Markdown note; the source note is never edited."],
   "glass move": ["--note <note.md> --magnet <id> --x <px> --y <px> [--w <px>] [--h <px>] [--rot <deg>] [--snap] [--grid <px>] [--vault <dir>]", "Move or resize a magnet; x and y are offsets from its anchored paragraph. --snap applies the app's guides: grid, page column and the magnets on the same paragraph."],
@@ -75,7 +75,7 @@ const specs = {
   "glass layers lock": ["--note <note.md> <layer> [--vault <dir>]", "Lock one layer so its magnets refuse edits."],
   "glass layers unlock": ["--note <note.md> <layer> [--vault <dir>]", "Unlock one layer so its magnets accept edits again."],
   "glass layers opacity": ["--note <note.md> <layer> <0-100> [--vault <dir>]", "Dim one layer to a percentage."],
-  "glass card add": ["--note <note.md> --card <calc|flow> (--near <quote> | --anchor <json>) --citation <text> [--title <text>] [--formula <text>] [--inputs <json>] [--unit <unit>] [--precision <n>] [--flow <json>] [--vault <dir>]", "Propose a live calculator or decision-flow card; the user accepts it in Omarkie."],
+  "glass card add": ["--note <note.md> --card <calc|flow> (--near <quote> | --anchor <json>) --citation <text> [--title <text>] [--formula <text>] [--inputs <json>] [--unit <unit>] [--precision <n>] [--flow <json>] [--run <id>] [--credit <json>] [--vault <dir>]", "Propose a live calculator or decision-flow card; the user accepts it in Omarkie."],
   "glass card eval": ["<id> --note <note.md> --input <key=value> [--input <key=value>] [--vault <dir>]", "Evaluate a calculator card with this session's inputs; the result is never written into the note."],
   "glass tracing add": ["--note <note.md> --image <id> --sheet <id> [--name <sheet name>] [--tool <pen|highlighter>] [--color <colour>] [--size <px>] [--ref-width <px>] --points <json> [--vault <dir>]", "Add one tracing stroke to a sheet on a picture; creates the sheet when it is new. Points are normalized [x,y,pressure] pairs."],
   "glass tracing show": ["--note <note.md> --image <id> --sheet <id> [--vault <dir>]", "Show one tracing sheet on a picture."],
@@ -137,6 +137,19 @@ function emit(value) { console.log(encode(value)); }
 function error(message, hint, code = 1, name) {
   emit({ error: message, code: name ?? (code === 2 ? "VALIDATION_ERROR" : "UNKNOWN"), help: [hint] });
   process.exitCode = code;
+}
+// --draft or --run lands an agent mark as a draft by the AI; --credit is its source chip.
+function draftOptions(opts) {
+  if (!opts.draft && opts.run === undefined && opts.credit === undefined && opts.by === undefined) return {};
+  const fields = { proposed: true, by: opts.by?.trim() || "ai" };
+  if (opts.run !== undefined) {
+    requireArgument(/^[A-Za-z0-9_-]{4,64}$/.test(opts.run), "--run is 4-64 letters, digits, _ or -.");
+    fields.run = opts.run;
+  }
+  if (opts.credit !== undefined) {
+    try { fields.credit = JSON.parse(opts.credit); } catch { requireArgument(false, "--credit must be JSON: {url, title, date, licence}."); }
+  }
+  return fields;
 }
 function requireArgument(present, message) { if (!present) throw Object.assign(new Error(message), { usage: true }); }
 function preview(text, full = false, limit = 700) { return full || text.length <= limit ? text : `${text.slice(0, limit).toWellFormed()}… (${text.length} chars; use --full)`; }
@@ -759,7 +772,7 @@ export async function main(argv = process.argv.slice(2)) {
       if (opts.flow !== undefined) {
         try { flow = JSON.parse(opts.flow); } catch { throw new Error("--flow must be a JSON decision tree."); }
       }
-      const fields = { kind: "card", card: opts.card, layer: "ai-cards", citation: opts.citation, proposed: true };
+      const fields = { kind: "card", card: opts.card, layer: "ai-cards", citation: opts.citation, proposed: true, by: "ai", ...draftOptions(opts) };
       if (opts.title !== undefined) fields.title = opts.title;
       if (opts.card === "calc") Object.assign(fields, { formula: opts.formula, inputs, unit: opts.unit });
       if (opts.card === "flow") fields.flow = flow;
@@ -767,7 +780,7 @@ export async function main(argv = process.argv.slice(2)) {
       if (opts.anchor !== undefined) {
         try { fields.anchor = JSON.parse(opts.anchor); } catch { throw new Error("--anchor must be a JSON anchor object."); }
       } else fields.anchor = await stickyAnchor(root, opts.note, opts.near.trim());
-      const state = await requestBridge(root, { op: "glass", action: "add", note: opts.note, fields }, 60_000, "glass");
+      const state = await requestBridge(root, { op: "glass", action: "add", note: opts.note, fields, ...(fields.run ? { historyGroup: fields.run } : {}) }, 60_000, "glass");
       if (!state) throw new Error("Glass is not running in this vault. Open the folder in Omarkie first.");
       emit({ note: opts.note, card: state.magnet?.id ?? null, status: "proposed; Accept it in Omarkie" });
       return;
@@ -903,6 +916,8 @@ export async function main(argv = process.argv.slice(2)) {
         } else if (opts.anchor !== undefined) {
           try { fields.anchor = JSON.parse(opts.anchor); } catch { throw new Error("--anchor must be a JSON anchor object."); }
         } else if (opts.near?.trim()) fields.anchor = await stickyAnchor(root, opts.note, opts.near.trim());
+        Object.assign(fields, draftOptions(opts));
+        if (fields.run) request.historyGroup = fields.run;
         if (Object.keys(fields).length) request.fields = fields;
       } else if (action === "move") {
         const fields = { x: Number(opts.x), y: Number(opts.y) };

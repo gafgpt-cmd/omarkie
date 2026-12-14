@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { imageSize } from "image-size";
 import {
-  anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, newMagnetId, parseClock, parseJournalText,
+  anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, magnetView, newMagnetId, parseClock, parseJournalText,
   replayJournalText, replayNotesText, sanitizeTitle, stickyColors, validAnchor, visibleMagnets,
 } from "../shared/glass-core.mjs";
 import {
@@ -48,6 +48,7 @@ import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
+import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
 import {
   cleanTranscript, lectureDefaults, lectureExtensions, lectureNote, validSpeakerSegments, validVoiceLanguage, validVoiceWav,
   voiceDefaults, voiceMimes,
@@ -759,6 +760,19 @@ export class GlassService {
     return file;
   }
 
+  async draftMagnet(noteId, magnetId) {
+    const file = this.journals.get(noteId);
+    if (!file || typeof magnetId !== "string") return false;
+    const magnet = (await this.readJournal(file).catch(() => null))?.magnets.get(magnetId);
+    return !!magnet && !magnet.deleted?.active && isDraft(magnetView(magnet));
+  }
+
+  async draftCardIds(study) {
+    const ids = new Set();
+    for (const card of study.cards.values()) if (await this.draftMagnet(card.noteId, card.magnet)) ids.add(card.id);
+    return ids;
+  }
+
   async appendRecord(file, record) {
     if (!this.writerReady) await this.initialize();
     this.assertWritable();
@@ -1391,6 +1405,7 @@ export class GlassService {
       || (existing.front === front && existing.back === back && (!inline || existing.source === promptSource))))
       return { study, card: existing, created: false };
     if (!existing && !front) throw new Error("A new study card needs a front.");
+    if (!existing && await this.draftMagnet(note.id, request.magnet)) throw new Error("Accept this draft before it joins review.");
     const record = { op: "card", id, noteId: note.id, note: note.path, magnet: request.magnet,
       front: existing?.front && !front ? existing.front : front, back: existing && !front ? existing.back : back,
       source: typeof request.source === "string" ? request.source.slice(0, srsDefaults.sourceLimit) : existing?.source ?? "label",
@@ -1405,6 +1420,7 @@ export class GlassService {
     this.assertReady();
     const study = await this.readStudy();
     for (const card of study.cards.values()) if (card.source === promptSource) study.cards.delete(card.id);
+    for (const id of await this.draftCardIds(study)) study.cards.delete(id);
     const now = this.now();
     const summary = studySummary(study, now);
     return { count: summary.due, total: summary.total, learning: summary.learning,
@@ -1459,6 +1475,7 @@ export class GlassService {
     this.assertWritable();
     const note = await this.identify(request.note);
     const id = cardId(note.id, request.magnet);
+    if (await this.draftMagnet(note.id, request.magnet)) throw new Error("Accept this draft before it joins review.");
     const before = await this.readStudy(), existing = before.cards.get(id);
     if (existing?.suspended) throw new Error("Study card not found.");
     if (!existing && grade !== "again" && request.create !== true) return { created: false, card: null };
@@ -1484,6 +1501,7 @@ export class GlassService {
     const card = study.cards.get(request.id);
     if (!card || card.suspended) throw new Error("Study card not found.");
     if (card.source === promptSource) throw new Error("Review this prompt in its note.");
+    if (await this.draftMagnet(card.noteId, card.magnet)) throw new Error("Accept this draft before it joins review.");
     if (request.preview === true) return { card: this.studyCardView(card, study), preview: previewGrade(card, study.reviews, grade, this.now()) };
     this.assertWritable();
     await this.appendRecord(this.studyFile(), { op: "review", id: card.id, rating: grade, at: new Date(this.now()).toISOString(),
@@ -1676,6 +1694,7 @@ export class GlassService {
     const fields = view.fields;
     const kind = fields.kind;
     if (!mergeableKinds.includes(kind)) throw new Error("Only sticky notes, pictures, ink and cards can merge down.");
+    if (isDraft(view)) throw new Error("Accept this draft before it merges into the note.");
     const anchor = mergeAnchorOf(fields);
     if (!anchor) throw new Error("This magnet has no paragraph anchor to merge into.");
     const before = await readFile(file);
@@ -2843,7 +2862,10 @@ export class GlassService {
         if (input.after !== undefined && typeof input.after !== "string") throw new Error("Invalid study cursor.");
         return this.sync.studySections(input.after);
       }
-      const cards = await this.sync.requestIndex("study-cards", { text: await this.studyText(), now: this.now() });
+      const text = await this.studyText();
+      const cards = await this.sync.requestIndex("study-cards", { text, now: this.now() });
+      const drafts = await this.draftCardIds(parseStudyText(text));
+      if (drafts.size) for (const key of ["due", "weak", "mastery"]) if (cards[key]) cards[key] = cards[key].filter(card => !drafts.has(card.id));
       for (const group of [cards.due, cards.weak, cards.mastery ?? []]) for (const card of group) card.note = this.currentStudyNote(card);
       return cards;
     }
@@ -3268,6 +3290,14 @@ function layerView(replay) {
 
 // Any magnet but ink can move onto a layer a person made, and back onto its own shelf.
 function validateMagnetFields(kind, fields, partial) {
+  const { draft, rest } = splitDraftFields(fields);
+  if (!Object.keys(draft).length) return validateLayeredFields(kind, fields, partial);
+  // Accept or reject touches only the draft fields; the kind's own rules stay as they were.
+  const values = partial && !Object.keys(rest).length ? {} : validateLayeredFields(kind, rest, partial);
+  return { ...values, ...draft };
+}
+
+function validateLayeredFields(kind, fields, partial) {
   const home = glassLayerOf(kind);
   const layer = fields?.layer;
   if (!home || home === "ink" || !(manualLayerId(layer) || layer === home)) return validateKindFields(kind, fields, partial);

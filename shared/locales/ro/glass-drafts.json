@@ -1,0 +1,17 @@
+{
+  "Accept all drafts": "Acceptă toate ciornele",
+  "Accept draft": "Acceptă ciorna",
+  "Accept draft: keep it as your own mark": "Acceptă ciorna: păstreaz-o ca marcaj propriu",
+  "Accept drafts in {{name}} ({{n}})": "Acceptă ciornele din {{name}} ({{n}})",
+  "Accept the draft first.": "Acceptă mai întâi ciorna.",
+  "Draft by {{by}}": "Ciornă de la {{by}}",
+  "Draft by {{by}}. Not in review, export or the board until you accept it.": "Ciornă de la {{by}}. Nu intră în recapitulare, export sau tablă până nu o accepți.",
+  "Drafts": "Ciorne",
+  "Drafts the agent proposed. Accept keeps them; reject removes them.": "Ciorne propuse de agent. Acceptarea le păstrează; respingerea le șterge.",
+  "Reject draft": "Respinge ciorna",
+  "Reject draft: remove it (Undo brings it back)": "Respinge ciorna: o șterge (Anulează o readuce)",
+  "Reject drafts in {{name}} ({{n}})": "Respinge ciornele din {{name}} ({{n}})",
+  "Reject drafts in {{name}} ({{n}}). One Undo brings them back.": "Respinge ciornele din {{name}} ({{n}}). Un singur Anulează le readuce.",
+  "Run {{n}}": "Rularea {{n}}",
+  "Your layer": "Stratul tău"
+}
