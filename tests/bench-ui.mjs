@@ -323,7 +323,7 @@ export async function launchBench(testInfo, flow) {
   async function capture(view) {
     assert.ok(declaredViews.includes(view), `Unlisted view ${flow}/${view}`);
     assert.ok(!captured.includes(view), `Duplicate view ${flow}/${view}`);
-    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked"],
+    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked", "lecture-saved"],
       "recording-save": ["dictation-recording", "memo-recording", "memo-saved"] }[flow]?.includes(view) ?? false;
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -389,8 +389,9 @@ export async function launchBench(testInfo, flow) {
       rawPng = png;
       if (liveCounter) {
         const mode = view.split("-")[0];
-        // A saved memo shows its wall-clock recorded length, which varies like the live counter.
-        const counter = view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
+        // A saved memo or lecture shows its wall-clock recorded length, which varies like the live counter.
+        const counter = view === "lecture-saved" ? page.locator(".glass-timeline [data-glass-player-clock]")
+          : view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
           : page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"] [data-voice-clock]`);
         if (view.endsWith("-saved")) await expect.poll(() => counter.count()).toBeGreaterThan(0);
         else await expect(counter).toHaveCount(1);
