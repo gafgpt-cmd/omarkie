@@ -40,9 +40,8 @@ function sentenceAt(text: string, caret: number, segmenter: Intl.Segmenter): [nu
 function paintSentence(segmenter: Intl.Segmenter) {
   const selection = window.getSelection(), anchor = selection?.rangeCount ? selection.anchorNode : null;
   const paragraph = block(anchor);
-  if (!anchor || !paragraph) return;
-  const nodes = texts(paragraph);
-  if (!nodes.length) { CSS.highlights.delete(focusDimHighlight); return; }
+  const nodes = paragraph ? texts(paragraph) : [];
+  if (!anchor || !paragraph || !nodes.length) { CSS.highlights.delete(focusDimHighlight); return; }
   let caret = 0;
   if (anchor instanceof Text) {
     for (const node of nodes) { if (node === anchor) { caret += selection!.anchorOffset; break; } caret += node.length; }

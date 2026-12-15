@@ -759,7 +759,8 @@ body:has(.glass-banner) .toast {
 .focus-mode .toolbar:hover {
   opacity: 1;
 }
-.focus-controls {
+.focus-controls,
+:not(.focus-controls) > .leave-focus {
   position: fixed;
   right: 24px;
   bottom: 43px;
@@ -924,6 +925,7 @@ body:has(.glass-banner) .toast {
   .document-editor,
   .toast,
   .focus-controls,
+  .leave-focus,
   .conflict-banner {
     display: none !important;
   }
