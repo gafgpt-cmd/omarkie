@@ -142,7 +142,19 @@ async function checkScopes(page, t, label) {
     await again.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await rich(again).getByText("Another paragraph.").click();
     await again.keyboard.press("F8");
-    await expect(again.getByRole("radiogroup", { name: t("Focus on"), exact: true }).getByRole("radio", { name: t("Sentence"), exact: true })).toBeChecked();
+    const scopes = again.getByRole("radiogroup", { name: t("Focus on"), exact: true });
+    await expect(scopes.getByRole("radio", { name: t("Sentence"), exact: true })).toBeChecked();
+
+    // Source view stays line-based: no picker there, Focus mode and its exit stay.
+    const sourceToggle = again.locator(".source-toggle");
+    await sourceToggle.click();
+    await expect(again.locator(".document-editor:not([hidden]) .source-surface .cm-content")).toBeVisible();
+    await expect(scopes).toHaveCount(0);
+    await expect(again.locator(".app-shell")).toHaveClass(/focus-mode/);
+    await expect(again.locator(".focus-controls .leave-focus")).toBeVisible();
+    await sourceToggle.click();
+    await expect(rich(again)).toBeVisible();
+    await expect(scopes.getByRole("radio", { name: t("Sentence"), exact: true })).toBeChecked();
   } finally { await reopened.close(); }
 }
 console.log("PASS: Study plan docks and stays open on item press (plain + Learning); Focus Line/Sentence/Paragraph dims the right range and persists.");
