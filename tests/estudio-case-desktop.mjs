@@ -119,9 +119,16 @@ try {
         const line = source.split("\n").indexOf(d.outcomes[0]) + 1;
         await page.keyboard.press("Tab");
         await expect(button(t("Source · line {{line}}", { line }))).toBeFocused();
+        await page.evaluate(() => {
+          const flashed = window.__flashed = [];
+          new MutationObserver(records => {
+            for (const record of records) if (record.target.classList?.contains("fold-reveal-flash")) flashed.push(record.target.textContent.trim());
+          }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+        });
         await page.keyboard.press("Enter");
         await expect(view).toHaveCount(0);
         await expect(rich(page).locator("[data-cid]:focus")).toHaveText(d.outcomes[0]);
+        await expect.poll(() => page.evaluate(() => window.__flashed)).toContain(d.outcomes[0]);
         await page.getByRole("button", exact(t("Back to fold · Esc"))).press("Enter");
         await expect(heading(d.consequence)).toBeFocused();
         await expect(quotes).toHaveText([d.outcomes[0]]);
