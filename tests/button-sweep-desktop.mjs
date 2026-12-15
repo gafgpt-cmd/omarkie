@@ -152,7 +152,15 @@ const controls = async () => { await still(); return page.evaluate(listControls,
 const keysOf = list => new Set(list.map(item => item.key));
 
 // Marks the control with this key so a plain locator can click it; returns false when it is gone.
-const mark = async key => { await still(); return page.evaluate(listControls, [CONTROLS, key]); };
+// Rows filled in by a store read after a relaunch (study sheets) can arrive late: wait up to 4 s for the key.
+const mark = async key => {
+  await still();
+  for (const until = Date.now() + 4_000; ;) {
+    if (await page.evaluate(listControls, [CONTROLS, key])) return true;
+    if (Date.now() > until) return false;
+    await page.waitForTimeout(250);
+  }
+};
 
 // Watches the whole page from just before the click: any DOM change outside tooltips and the sweep's own mark counts.
 async function watch() {
