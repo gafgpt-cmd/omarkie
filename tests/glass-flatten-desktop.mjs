@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -12,7 +12,7 @@ import { decode } from "@toon-format/toon";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
-const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-flatten-"));
+const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-flatten-")));
 const vault = path.join(home, "vault"), doc = "salt.md", file = path.join(vault, doc);
 const heading = "Salt", first = "First paragraph with salt water.", last = "Last paragraph.";
 const source = `# ${heading}\n\n${first}\n\n${last}\n`;
