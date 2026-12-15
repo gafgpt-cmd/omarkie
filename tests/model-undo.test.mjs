@@ -252,6 +252,22 @@ test("typing on a no-break-space line right under a table turns it into a table 
   model.replace(13, 13, "a", "typing", caret(14));
   assert.deepEqual(tree(model), freshTree(model));
   assert.deepEqual(tree(model).map(node => node.kind), ["table_open"]);
+  for (const blank of ["\u00A0", "\uFEFF"]) {
+    const lines = new MarkdownDocument(`| a |\n| - |\n${blank}\nfoo`);
+    lines.selection = caret(13); lines.refreshCaret();
+    lines.replace(13, 13, "x", "typing", caret(14));
+    assert.deepEqual(tree(lines), freshTree(lines));
+    assert.deepEqual(tree(lines).map(node => node.kind), ["table_open"]);
+  }
+});
+
+test("typing in an unclosed opening --- document keeps the fast path correct", () => {
+  const model = new MarkdownDocument("---\n\nword\n\nmore");
+  model.replace(9, 9, "s", "typing", caret(10));
+  assert.deepEqual(tree(model), freshTree(model));
+  model.replace(16, 16, "\n...", "typing");
+  assert.deepEqual(tree(model), freshTree(model));
+  assert.equal(tree(model)[0].kind, "frontmatter");
 });
 
 test("an edit that changes nothing still moves the caret block a block command acts on", () => {

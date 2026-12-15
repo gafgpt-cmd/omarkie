@@ -40,6 +40,7 @@ export const richBlockLimit = 256_000;
 let sequence = 0;
 // A document opening with a bare --- line becomes front matter as soon as any later line closes it.
 const openFrontMatter = /^\uFEFF?---[ \t]*(?:\n|$)/;
+const frontMatterCloser = /^(?:---|\.\.\.)[ \t]*$/m;
 // An unclosed $$ is rejected rather than extended, so a paragraph line can turn into a far opener's closer.
 const displayMath = /^\s*(?:[>*+-]\s*|\d+[.)]\s*)*\$\$/m;
 const newlines = (text: string) => {
@@ -346,11 +347,12 @@ export class MarkdownDocument {
       else { index = from >= node.from && to <= node.to ? middle : -1; break; }
     }
     const node = old[index];
-    if (!node || node.kind !== "paragraph_open" || (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter")) return false;
+    if (!node || node.kind !== "paragraph_open") return false;
     const delta = insert.length - (to - from);
     const source = this.text.slice(node.from, node.to + delta);
     // A line only JavaScript sees as blank (BOM, no-break space) ends a table; its first character makes it a row.
-    if (displayMath.test(source) || displayMath.test(node.source) || !node.source.trim()) return false;
+    if (displayMath.test(source) || displayMath.test(node.source) || !node.source.split("\n", 1)[0].trim()) return false;
+    if (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(source)) return false;
     // An indented first line may continue the previous list item; the windowed parse decides.
     if (/^[ \t]/.test(source) || /^[ \t]/.test(node.source)) return false;
     const blocks = parseBlocks(source, {});
@@ -389,9 +391,9 @@ export class MarkdownDocument {
     // Document-global state, a front-matter marker that only the document start may own, or a
     // display-math line: an unclosed $$ is rejected rather than extended, so its closer may sit
     // beyond the window.
-    const global = /\[\^|^ {0,3}\[[^\]]*\]:|^\s*(?:[>*+-]\s*|\d+[.)]\s*)*\$\$/m;
-    if (global.test(oldSlice) || global.test(newSlice)) return false;
-    if (/^\uFEFF?---/.test(oldSlice) || /^\uFEFF?---/.test(newSlice) || (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter")) return false;
+    const global = /\[\^|^ {0,3}\[[^\]]*\]:/m;
+    if (global.test(oldSlice) || global.test(newSlice) || displayMath.test(oldSlice) || displayMath.test(newSlice)) return false;
+    if (/^\uFEFF?---/.test(oldSlice) || /^\uFEFF?---/.test(newSlice) || (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(newSlice))) return false;
     const lineBase = s === 0 ? 1 : old[s].line, oldLastLine = lineBase + newlines(oldSlice) - (oldSlice.endsWith("\n") ? 1 : 0);
     const environment: { headings?: DocumentHeading[] } = {};
     const blocks = parseBlocks(newSlice, environment);
