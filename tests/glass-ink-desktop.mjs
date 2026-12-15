@@ -210,7 +210,7 @@ try {
   const penId = (await inkIds(page))[0];
   assert.match(penId, /^m-/);
   await expect.poll(async () => (await axi("glass", "list", "--note", doc)).magnets.find(magnet => magnet.id === penId)?.fields.kind).toBe("ink");
-  const stored = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", penId));
+  const stored = await strokeOf(penId);
   assert.equal(stored.tool, "pen");
   assert.equal(stored.layer, "ink");
   assert.equal(stored.parts.length, 1);
