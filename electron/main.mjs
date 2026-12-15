@@ -1409,6 +1409,7 @@ app
     const holdQuitForGlass = event => {
       if (!quitAfterGlass && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
+      firstWindowShown();
       quitAfterGlass ??= (async () => {
         // The writes the page still holds are Glass requests: they go in before the latch refuses them.
         await drainGlassWrites();
@@ -1652,7 +1653,7 @@ app
       // a renderer that keeps dying is left alone after three tries in a minute.
       let reloads = [];
       contents.on("render-process-gone", (_event, details) => {
-        stopSpeech(); detachTutor(contents);
+        stopSpeech(); detachTutor(contents); firstWindowShown();
         console.error(`Omarkie renderer gone: ${details.reason} (exit ${details.exitCode})`);
         debugLog("renderer gone", details.reason, details.exitCode);
         rendererReady = false;
@@ -1667,6 +1668,7 @@ app
       });
       created.on("unresponsive", () => { console.error("Omarkie window unresponsive"); debugLog("window unresponsive"); });
       created.on("responsive", () => { console.error("Omarkie window responsive again"); debugLog("window responsive"); });
+      contents.on("did-fail-load", () => firstWindowShown());
       contents.on("did-start-navigation", details => { if (details.isMainFrame && !details.isSameDocument) detachTutor(contents); });
       window.webContents.on("will-navigate", (event) => event.preventDefault());
       if (process.platform === "linux") window.setMenuBarVisibility(false);
