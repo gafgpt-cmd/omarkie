@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -17,6 +17,8 @@ async function area() {
   scratch.push(root);
   return root;
 }
+// Fake shell tools cannot be spawned on Windows: cases that run one skip there.
+const shellTools = { skip: process.platform === "win32" && "fake shell tools cannot run on Windows" };
 const hasFfmpeg = (() => { try { execFileSync("ffmpeg", ["-version"], { stdio: "ignore" }); return true; } catch { return false; } })();
 // Tone bursts with pauses between them: the segmenter cuts one utterance per burst.
 function bursts(file, seconds, codec = []) {
@@ -48,7 +50,7 @@ test("attach registers only the picked file and serves it by token", async () =>
   assert.match(picked.src, /^omarkie-asset:\/\/media\/[0-9a-f]{32}$/u);
   assert.equal(picked.title, "talk");
   assert.equal(picked.media, "audio");
-  assert.equal(await media.file(picked.src.split("/").at(-1)), file);
+  assert.equal(await media.file(picked.src.split("/").at(-1)), await realpath(file));
   assert.equal(await media.file("../etc/passwd"), null);
   assert.equal(await media.file("0".repeat(32)), null);
   await assert.rejects(media.attach(path.join(root, "notes.txt")));
@@ -97,7 +99,7 @@ test("transcribe a file: one cue per utterance at source time; cancel; no ffmpeg
   assert.ok(shorter.cues.length >= 1 && shorter.cues.length < 3, `${shorter.cues.length} cues in the first 4 s`);
 });
 
-test("transcribe a file: a damaged file's flood of ffmpeg errors cannot stall the decode", async () => {
+test("transcribe a file: a damaged file's flood of ffmpeg errors cannot stall the decode", shellTools, async () => {
   const root = await area(), bin = path.join(root, "bin"), file = path.join(root, "damaged.mp3");
   await mkdir(bin); await writeFile(file, "x");
   // Far past a pipe buffer of error lines, then a little silence on stdout.
@@ -142,7 +144,7 @@ audio) [ -n "$skip" ] && exit 0; [ -n "$STUB_WAV" ] && cp "$STUB_WAV" "$dir/audi
 esac
 `;
 
-test("youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned", async () => {
+test("youtube transcript: captions in the note's language first; no yt-dlp, a failure and no audio each say why; scratch is cleaned", shellTools, async () => {
   const root = await area(), bin = path.join(root, "bin"), scratchDir = path.join(root, "scratch"), log = path.join(root, "calls.log");
   await mkdir(bin); await mkdir(scratchDir);
   await writeFile(path.join(bin, "yt-dlp"), fakeYtdlp, { mode: 0o755 });
@@ -166,7 +168,7 @@ test("youtube transcript: captions in the note's language first; no yt-dlp, a fa
   assert.deepEqual(await readdir(scratchDir), []);
 });
 
-test("youtube transcript: a video with no captions falls back to its audio and the speech engine", { skip: !hasFfmpeg && "ffmpeg not installed" }, async () => {
+test("youtube transcript: a video with no captions falls back to its audio and the speech engine", { skip: shellTools.skip || (!hasFfmpeg && "ffmpeg not installed") }, async () => {
   const root = await area(), bin = path.join(root, "bin"), scratchDir = path.join(root, "scratch"), wav = path.join(root, "talk.wav");
   await mkdir(bin); await mkdir(scratchDir);
   await writeFile(path.join(bin, "yt-dlp"), fakeYtdlp, { mode: 0o755 });

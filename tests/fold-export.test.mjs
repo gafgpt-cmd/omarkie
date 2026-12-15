@@ -53,7 +53,9 @@ async function vault(t) {
 test("Fold CLI shows five local stops offline and exports the selected Markdown without touching the note", async t => {
   const { root, out, axi, show, save } = await vault(t);
   const stops = ["full", "brief", "key", "takeaway", "topic"];
-  const views = await Promise.all(stops.map(stop => show(stop, "--full")));
+  // One call fills the empty compile cache first; parallel cold calls each write it at exit and outrun the timeout on Windows.
+  const views = [await show(stops[0], "--full")];
+  views.push(...await Promise.all(stops.slice(1).map(stop => show(stop, "--full"))));
   assert.equal(views[0].markdown, source);
   for (const [index, view] of views.entries()) {
     assert.deepEqual([view.note, view.stop, view.by], [note, stops[index], "author"]);
