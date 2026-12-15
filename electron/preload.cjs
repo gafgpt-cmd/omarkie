@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
+// A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
+let glassDrain = null;
+ipcRenderer.on("glass:drain", (_, id) => { void Promise.resolve().then(() => glassDrain?.()).catch(() => {}).then(() => ipcRenderer.send("glass:drained", id)); });
 contextBridge.exposeInMainWorld("desktop", {
   viewState: (focus, typewriter, sidebar, checked, disabled, context) => call("viewState", focus, typewriter, sidebar, checked, disabled, context),
   language: () => ipcRenderer.sendSync("app:language"), setLanguage: choice => call("setLanguage", choice),
@@ -65,6 +68,7 @@ contextBridge.exposeInMainWorld("desktop", {
     ipcRenderer.on("glass:changed", listener);
     return () => ipcRenderer.removeListener("glass:changed", listener);
   },
+  onGlassDrain: callback => { glassDrain = callback; },
   onGlassStorage: callback => {
     const listener = (_, status) => callback(status);
     ipcRenderer.on("glass:storage", listener);
