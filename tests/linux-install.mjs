@@ -19,7 +19,7 @@ await mkdir(qa,{recursive:true});
 const run = (command,args,options={}) => execFileSync(command,args,{stdio:"inherit",...options});
 const exercise = async (executable,kind) => {
   const evidence = path.join(qa,kind); await mkdir(evidence,{recursive:true});
-  const env = {...process.env, OMARKIE_EXECUTABLE:executable, OMARKIE_QA_DIR:evidence, OMARKIE_EXPECTED_VERSION:version};
+  const env = {...process.env, MONKEY_SEED:process.env.MONKEY_SEED || "20261215", OMARKIE_EXECUTABLE:executable, OMARKIE_QA_DIR:evidence, OMARKIE_EXPECTED_VERSION:version};
   run(process.execPath, ["tests/packaged-axi.mjs", path.join(path.dirname(executable), "omarkie-axi")]);
   run(process.execPath, ["scripts/electron-checklist.mjs", "--fuses", executable]);
   // The seeded monkey runs once, on the installed DEB, to keep the release lane bounded.

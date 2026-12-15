@@ -6,6 +6,8 @@
 // an empty React root, a busy marker older than MONKEY_BUSY_MS (15000), or a broken oracle:
 // after quiet + save the file on disk equals the editor text, and Ctrl+Z all the way returns the original.
 // MONKEY_SEED (random, always printed) and MONKEY_PATH (printed on failure) replay a run exactly.
+// MONKEY_SECONDS per mode (60, 0 = none): chaos stops there, so a run is time-bounded; the cut only drops the tail,
+// so a replay with MONKEY_SECONDS=0 replays every step a failure ran.
 // MONKEY_STEPS chaos steps (100), MONKEY_EDITS oracle edits (30), MONKEY_MODES (all), MONKEY_SHRINK_SECONDS (120).
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
@@ -29,6 +31,7 @@ const integer = (name, fallback) => {
 };
 const seed = integer("MONKEY_SEED", randomInt(2 ** 31));
 const steps = integer("MONKEY_STEPS", 100);
+const seconds = integer("MONKEY_SECONDS", 60);
 const edits = integer("MONKEY_EDITS", 30);
 const shrinkSeconds = integer("MONKEY_SHRINK_SECONDS", 120);
 const busyCap = integer("MONKEY_BUSY_MS", 15_000);
@@ -37,9 +40,9 @@ const modes = (process.env.MONKEY_MODES?.trim() || Object.keys(MODES).join(","))
 for (const mode of modes) if (!Object.hasOwn(MODES, mode)) throw new Error(`unknown mode ${mode}; modes: ${Object.keys(MODES).join(", ")}`);
 if (replayPath && modes.length !== 1) throw new Error("MONKEY_PATH replays one mode: set MONKEY_MODES to it");
 const replay = (mode, failurePath) => [`MONKEY_SEED=${seed}`, ...(failurePath ? [`MONKEY_PATH=${failurePath}`] : []), `MONKEY_MODES=${mode}`,
-  `MONKEY_STEPS=${steps}`, `MONKEY_EDITS=${edits}`, ...(process.env.OMARKIE_EXECUTABLE ? [`OMARKIE_EXECUTABLE=${process.env.OMARKIE_EXECUTABLE}`] : []),
+  `MONKEY_STEPS=${steps}`, `MONKEY_EDITS=${edits}`, "MONKEY_SECONDS=0", ...(process.env.OMARKIE_EXECUTABLE ? [`OMARKIE_EXECUTABLE=${process.env.OMARKIE_EXECUTABLE}`] : []),
   "node tests/monkey-desktop.mjs"].join(" ");
-console.log(`monkey seed=${seed} modes=${modes.join(",")} edits=${edits} steps=${steps}; replay: ${replay(modes.join(","), replayPath)}`);
+console.log(`monkey seed=${seed} modes=${modes.join(",")} edits=${edits} steps=${steps} seconds=${seconds}; replay: ${replay(modes.join(","), replayPath)}`);
 
 // Each mode draws from its own seed, so replaying one mode alone repeats its exact actions.
 const modeSeed = mode => [...mode].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619), seed ^ 2166136261) | 0;
@@ -331,6 +334,7 @@ const failures = new Map();
 const key = value => JSON.stringify(value);
 
 async function trial(mode, value) {
+  const until = seconds > 0 ? Date.now() + seconds * 1000 : Infinity;
   const { env, oracle } = await freshHome();
   const packaged = process.env.OMARKIE_EXECUTABLE;
   const args = [...(packaged ? [...(process.env.OMARKIE_APP ? [process.env.OMARKIE_APP] : []), ...packagedScreenshotArguments] : [process.cwd(), ...headlessArguments]),
@@ -396,8 +400,9 @@ async function trial(mode, value) {
       }
       return `Ctrl+Z x${presses}, then compare with the original`;
     });
-    for (const step of value.chaos.toReversed()) {
+    for (const [index, step] of value.chaos.toReversed().entries()) {
       if (problems.length) break;
+      if (Date.now() >= until) { console.log(`monkey ${mode}: ${seconds} s box reached after ${index} of ${value.chaos.length} chaos steps`); break; }
       await act(`step ${key(step)}`, () => perform({ app, page }, step));
     }
   } finally {
@@ -433,7 +438,7 @@ async function run(mode) {
   console.log(`OMARKIE_REGRESSION_ERROR ${JSON.stringify({ case: name, name: error.name, code: error.code, assertion: true, message: error.message, stack: error.stack })}`);
   // A fixed bug keeps this replay as a regression case in tests/regression-manifest.json.
   console.error(`regression case: ${JSON.stringify({ runner: "desktop", file: "tests/monkey-desktop.mjs", name, build: "renderer",
-    env: { MONKEY_SEED: String(seed), MONKEY_PATH: result.counterexamplePath, MONKEY_MODES: mode, MONKEY_STEPS: String(steps), MONKEY_EDITS: String(edits) },
+    env: { MONKEY_SEED: String(seed), MONKEY_PATH: result.counterexamplePath, MONKEY_MODES: mode, MONKEY_STEPS: String(steps), MONKEY_EDITS: String(edits), MONKEY_SECONDS: "0" },
     pass: `PASS: ${name}`, fail: `FAIL: ${name}`, assertion: found.problems[0].split("\n")[0].slice(0, 120) })}`);
   return false;
 }

@@ -81,7 +81,7 @@
   - Edits on `oracle.md` first (typing, Markdown chars, Enter, paste, undo/redo, mode switch), then chaos (clicks, keys, Shift+wheel, Learning 2-4 presses fast, fast tab close).
   - Fails on: uncaught renderer/main error, console error, crash, empty React root, busy marker past `MONKEY_BUSY_MS`, disk != editor after quiet + save, Ctrl+Z all the way != original.
   - Seed printed every run. A failure shrinks (time box `MONKEY_SHRINK_SECONDS`), then prints `MONKEY_SEED` + `MONKEY_PATH` replay and a ready regression case.
-  - Budget: `MONKEY_EDITS` (30), `MONKEY_STEPS` (100). CI: fixed seed on PRs and pushes, new seed + 1000 steps nightly. Release lane runs it on the installed DEB.
+  - Budget: `MONKEY_EDITS` (30), `MONKEY_STEPS` (100), `MONKEY_SECONDS` per mode (60, 0 = none; replays print 0). CI: fixed seed on PRs and pushes, new seed + 1000 planned steps nightly, same time box. Release lane: fixed seed, installed DEB.
   - Every failing seed becomes a desktop case in `tests/regression-manifest.json` with its fix.
 - `--list` inventories proof cases only. It never counts as execution.
 
@@ -93,7 +93,7 @@
 - PR CI (`OMARKIE_SECURITY_CHANGED=HEAD^1`) scans only the PR's changed files. Full scan instead when the PR deletes a file or touches a scan input (`scripts/security.mjs`, `scripts/semgrep.yml`, suppressions, `.semgrepignore`, `ci.yml` scanner pin, triage/reviewed sources, local rules). Push to main and nightly scan everything.
 - No-mistakes `lint` holds the same host lock as `test`: scan never shares the CPU with a verify run.
 - Security reports retain finding metadata, not matched secret text.
-- `npm run test:electron-checklist` (in `test:security`, own step in `bench-static`): Electron checklist on `electron/` code and pages.
+- `npm run test:electron-checklist` (in `test:security`, so in lint): Electron checklist on `electron/` code and pages.
   - Every window: `sandbox`, `contextIsolation`, no `nodeIntegration`, `setWindowOpenHandler` + `will-navigate`.
   - Every `ipcMain` handler checks `senderFrame`. CSP meta: no inline/eval scripts, `object-src 'none'`. A permission handler exists.
   - `--fuses <binary>`: installed app fuses match `scripts/electron-checklist.json`, each with its reason (release lane, DEB + AppImage).

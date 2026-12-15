@@ -1,3 +1,4 @@
 {
-  "command": "node tests/monkey-desktop.mjs"
+  "command": "node tests/monkey-desktop.mjs",
+  "seconds": 360
 }
