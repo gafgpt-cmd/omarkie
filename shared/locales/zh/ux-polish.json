@@ -17,7 +17,6 @@
   "Confirm clear {{layer}} layer": "确认清空 {{layer}} 图层",
   "Confirm delete all ({{total}})": "确认删除全部 ({{total}})",
   "Delete all": "全部删除",
-  "Dim everything outside the active paragraph (Focus) or keep your cursor centered (Typewriter).": "淡化当前段落以外的内容（专注模式），或让光标始终居中（打字机模式）。",
   "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "在玻璃层书写或荧光标记。开启智能墨迹后，画圈变气泡、下划线变高亮、箭头自动连接。",
   "Edit": "编辑",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "以即时渲染直接编辑 Markdown，随时切换纯源码视图。",

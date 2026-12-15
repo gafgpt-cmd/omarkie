@@ -127,7 +127,7 @@ try {
   });
 
   await page.getByRole("button", { name: "Study plan", exact: true }).click();
-  const cockpit = page.getByRole("dialog", { name: "Study plan", exact: true });
+  const cockpit = page.getByRole("complementary", { name: "Study plan", exact: true });
   await expect(cockpit).toBeVisible();
   const retention = cockpit.locator("[data-retention-stats]");
   await expect(retention).toBeVisible();
@@ -141,8 +141,12 @@ try {
   assert.ok(await sections.count() >= 2, "mastery map should list sections");
   await expect(mastery.locator('[data-mastery-section][data-mastery-state="weak"]')).toHaveCount(1);
   await expect(mastery.locator('[data-mastery-section][data-mastery-state="shaky"]')).toHaveCount(1);
-  await sections.first().click();
-  await expect(cockpit).toBeHidden();
+  // A section jumps the page to its heading; the plan stays docked and marks it.
+  const reversal = mastery.locator('[data-mastery-section]', { hasText: "Reversal" });
+  await reversal.click();
+  await expect(cockpit).toBeVisible();
+  await expect(reversal).toHaveAttribute("aria-current", "location");
+  await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("[data-cid]")?.textContent)).toBe("Reversal");
 
   assert.equal(await readFile(file, "utf8"), source);
   assert.deepEqual(requests, []);

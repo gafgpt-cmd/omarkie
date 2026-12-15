@@ -64,17 +64,17 @@ test("every saved preference round-trips through its own check; invalid values a
     saved = JSON.stringify({ backgroundOpacity: 140, backgroundBlur: -4, backgroundPosition: "top", backgroundSize: "repeat",
       imageAutoUpload: true, imageUploader: "http://127.0.0.1:1/upload", imageFolder: "pictures", pdfHeader: "H", pdfFooter: "F",
       payloadModernLimit: true, grammarUrl: "http://127.0.0.1:8081/v2", grammarOrigin: "http://127.0.0.1:8081", pdfPaper: "letter",
-      smartPunctuation: "es", level: "simple", pdfMargin: 500, readingSpeed: 10, fontSize: 99, tabSize: 4, documentFont: "pt-serif", interfaceFont: "open-sans" });
+      smartPunctuation: "es", level: "simple", focusScope: "sentence", pdfMargin: 500, readingSpeed: 10, fontSize: 99, tabSize: 4, documentFont: "pt-serif", interfaceFont: "open-sans" });
     let preferences = loadPreferences();
     assert.deepEqual([preferences.backgroundOpacity, preferences.backgroundBlur, preferences.backgroundPosition, preferences.backgroundSize], [100, 0, "top", "repeat"]);
     assert.deepEqual([preferences.imageAutoUpload, preferences.imageUploader, preferences.imageFolder, preferences.pdfHeader, preferences.pdfFooter], [true, "http://127.0.0.1:1/upload", "pictures", "H", "F"]);
     assert.deepEqual([preferences.payloadModernLimit, preferences.grammarUrl, preferences.grammarOrigin, preferences.pdfPaper], [true, "http://127.0.0.1:8081/v2", "http://127.0.0.1:8081", "letter"]);
-    assert.deepEqual([preferences.smartPunctuation, preferences.level, preferences.pdfMargin, preferences.readingSpeed, preferences.fontSize, preferences.tabSize], ["es", "simple", 100, 50, 28, 4]);
+    assert.deepEqual([preferences.smartPunctuation, preferences.level, preferences.focusScope, preferences.pdfMargin, preferences.readingSpeed, preferences.fontSize, preferences.tabSize], ["es", "simple", "sentence", 100, 50, 28, 4]);
     assert.deepEqual([preferences.documentFont, preferences.interfaceFont, preferences.headingFont], ["pt-serif", "open-sans", "theme"]);
     saved = JSON.stringify({ backgroundOpacity: "18", backgroundPosition: "middle", backgroundSize: "fill", imageFolder: "x".repeat(501), pdfPaper: "a3",
-      smartPunctuation: "fr", level: "expert", tabSize: 3, grammarUrl: 7, payloadModernLimit: "yes", documentFont: "missing-font" });
+      smartPunctuation: "fr", level: "expert", focusScope: "word", tabSize: 3, grammarUrl: 7, payloadModernLimit: "yes", documentFont: "missing-font" });
     preferences = loadPreferences();
-    for (const key of ["backgroundOpacity", "backgroundPosition", "backgroundSize", "imageFolder", "pdfPaper", "smartPunctuation", "level", "tabSize", "payloadModernLimit", "documentFont"])
+    for (const key of ["backgroundOpacity", "backgroundPosition", "backgroundSize", "imageFolder", "pdfPaper", "smartPunctuation", "level", "focusScope", "tabSize", "payloadModernLimit", "documentFont"])
       assert.deepEqual(preferences[key], defaultPreferences[key], key);
     assert.equal(preferences.grammarUrl, undefined);
     saved = "{not json";

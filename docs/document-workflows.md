@@ -249,6 +249,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 ### Study cockpit
 
 - Open a folder in the Electron app. Choose **Study cockpit** in the toolbar.
+- Docks beside the page. Choosing an item moves the note there; the plan stays open and marks the item shown. `Esc` or `×` closes it.
 - **Retention stats**: 7-, 30- and 90-day pass rates (real non-Again reviews, previews excluded) and consecutive-day review streak (UTC days).
 - **Mastery map**: per-section FSRS stability for the open note (or the first vault note with sections). Cards match headings by whole words or CJK runs. States: `solid` (median ≥14 d), `shaky` (3–<14 d), `weak` (<3 d or last rating Again), `unseen` (no reviewed cards). Click a section to jump there.
 - **Due cards**: start anywhere in the FSRS queue. `Space` reveals; `1`–`4` grades. Study cards included.

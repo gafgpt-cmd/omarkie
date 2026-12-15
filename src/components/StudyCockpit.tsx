@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, NotebookTabs } from "lucide-react";
+import { BookOpen, NotebookTabs, X } from "lucide-react";
 import { MISS_STORE, READ_STORE, readKeys, readMisses, type PersonalQuote } from "../../shared/fold-personal.mjs";
 import { noteMasteryMap, selectMasteryNote, type MasteryCardSample, type RetentionSummary } from "../../shared/mastery-map.mjs";
 import { studyMemory, type StudySection } from "../../shared/study-sections.mjs";
 import { layerCounts } from "../../shared/glass-layers.mjs";
 import type { GlassMagnet } from "../glass/glass-model";
 import { t } from "../i18n";
-import { Dialog } from "./Dialog";
+import { HelpButton } from "./HelpButton";
+import { useRightPanel } from "./right-panel";
 import { Bolt } from "./fold/Bolt";
 import SrsPanel, { glassCall } from "./SrsPanel";
 import { HelpTip, StudySteps } from "./StudySteps";
+import "./payload.css";
 import "./study-cockpit.css";
 
 // Where a cockpit number is made: the Study panel, Learning mode (layers + presets), Fold, Glass, or the note board.
@@ -72,6 +74,7 @@ function Lane<T>({ id, icon, title, empty, rows, action, row }: {
 }
 
 // `note` is the note on screen: its unread sections lead the list.
+// The plan docks beside the page: an item moves the page to its place and the plan stays open; Esc or × closes it.
 export default function StudyCockpit({ vault, note: current, close, openSource, go }: {
   vault: string; note?: string | null; close(): void; openSource(target: CockpitTarget): Promise<void>; go?(place: StudyPlace): void;
 }) {
@@ -80,11 +83,14 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
   const [failed, setFailed] = useState(false), [retry, setRetry] = useState(0);
   const [review, setReview] = useState<{ id?: string } | null>(null), [returnTo, setReturnTo] = useState<HTMLButtonElement | null>(null);
   const [jumping, setJumping] = useState(false), [jumpError, setJumpError] = useState("");
-  const sheet = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState<{ key: string; place: string; note: string }>();
+  const side = useRightPanel("study-plan");
+  const body = useRef<HTMLDivElement>(null), closer = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => { body.current?.focus({ preventScroll: true }); }, []);
   useLayoutEffect(() => {
     if (review || !returnTo) return;
     const trigger = returnTo;
-    (trigger.isConnected ? trigger : sheet.current?.closest(".utility-dialog")?.querySelector<HTMLButtonElement>(".dialog-heading button"))?.focus();
+    (trigger.isConnected ? trigger : closer.current)?.focus();
   }, [review, returnTo]);
 
   useEffect(() => {
@@ -173,21 +179,33 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
   // A step or pill with cards due starts the inline review; focus comes back to the button that started it.
   function startHere() { const at = document.activeElement; if (at instanceof HTMLButtonElement) start(at); }
 
-  async function jump(target: CockpitTarget) {
+  async function jump(target: CockpitTarget, key: string, place: string) {
     setJumping(true); setJumpError("");
-    try { await openSource(target); close(); }
+    try { await openSource(target); setShown({ key, place, note: target.note }); }
     catch (failure) { setJumpError((failure as Error).message); }
     finally { setJumping(false); }
   }
+  const here = (key: string) => shown?.key === key ? "location" as const : undefined;
   function start(trigger: HTMLButtonElement, id?: string) {
     setReturnTo(trigger);
     setReview({ id });
   }
 
-  return <Dialog title={t("Study cockpit")} close={close} help="cockpit"><div ref={sheet} className="study-cockpit">
+  return <aside className="payload-panel study-plan" data-side-tile="plan" data-focus-region="side" aria-label={t("Study cockpit")} {...side.attributes}
+    onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); close(); } }}>
+    {side.edge}
+    <header>
+      <h2>{t("Study cockpit")}</h2>
+      <HelpButton topic="cockpit" />
+      <span className="right-panel-actions">{side.toggle}
+        <button ref={closer} type="button" className="icon-button" aria-label={t("Close study plan")} title={t("Close study plan")} onClick={close}><X size={15} aria-hidden="true" /></button></span>
+    </header>
+    <div ref={body} className="study-cockpit side-tile-body" tabIndex={0} data-side-tile-body>
     <div hidden={!!review}>
+      {snapshot && <p className="cockpit-status" role="status">{shown ? t("Showing {{place}} in {{note}}. The plan stays open.", { place: shown.place, note: shown.note })
+        : t("Press an item to go to it in the note. The plan stays open.")}</p>}
       {!snapshot && !failed && <p role="status">{t("Loading notes…")}</p>}
-      {failed && <p className="cockpit-error" role="alert">{t("Could not load the study cockpit.")} <button type="button" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{t("Retry study query")}</button></p>}
+      {failed && <p className="cockpit-error" role="alert">{t("Could not load the study cockpit.")} <button type="button" onClick={() => { body.current?.focus({ preventScroll: true }); setFailed(false); setRetry(retry + 1); }}>{t("Retry study query")}</button></p>}
       {jumpError && <p className="cockpit-error" role="alert">{jumpError}</p>}
       {snapshot && (() => {
         const mapNote = selectMasteryNote(snapshot.sectionsByNote, current);
@@ -253,8 +271,8 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
             </header>
             <ul className="cockpit-mastery-list">
               {masteryMap.sections.map(sec => <li key={sec.key}>
-                <button type="button" data-mastery-section={sec.key} data-mastery-state={sec.state} disabled={jumping}
-                  onClick={() => void jump({ note: mapNote!, section: sec.key })}>
+                <button type="button" data-mastery-section={sec.key} data-mastery-state={sec.state} disabled={jumping} title={t("Go to this section in the note")}
+                  aria-current={here(JSON.stringify([mapNote, sec.key]))} onClick={() => void jump({ note: mapNote!, section: sec.key }, JSON.stringify([mapNote, sec.key]), sec.text || t("Before the first heading"))}>
                   <span className="cockpit-mastery-dot" aria-hidden="true" />
                   <strong>{sec.text || t("Before the first heading")}</strong>
                   <small>{sec.cards ? t("{{cards}} cards · {{days}}d", { cards: sec.cards, days: sec.stability }) : t("Unseen")}</small>
@@ -269,11 +287,13 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
               </div>}
               row={card => <li key={card.id}><button type="button" onClick={event => start(event.currentTarget, card.id)}><strong>{card.front}</strong><small>{card.note}</small></button></li>} />
             <Lane id="weak" icon={<Bolt />} title={t("Weak spots")} empty={t("No weak spots yet.")} rows={snapshot.weak}
-              row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} onClick={() => void jump(spot)}>
+              row={spot => <li key={JSON.stringify([spot.kind, spot.note, spot.id])}><button type="button" disabled={jumping} title={t("Go to where this comes from in the note")}
+                aria-current={here(JSON.stringify([spot.kind, spot.note, spot.id]))} onClick={() => void jump(spot, JSON.stringify([spot.kind, spot.note, spot.id]), spot.front)}>
                 <strong>{spot.front}</strong><small>{spot.note}</small><small className="cockpit-weight">{spot.kind === "card" ? t("Forgot {{count}} times in review", { count: spot.weight }) : t("Missed {{count}} times in the quiz", { count: spot.weight })}</small>
               </button></li>} />
             <Lane id="unread" icon={<BookOpen size={16} aria-hidden="true" />} title={t("Unread sections")} empty={t("No unread sections.")} rows={[...snapshot.unread.filter(row => row.note === current), ...snapshot.unread.filter(row => row.note !== current)]}
-              row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} onClick={() => void jump({ note, section: section.key })}>
+              row={({ note, section }) => <li key={JSON.stringify([note, section.key])}><button type="button" disabled={jumping} title={t("Go to this section in the note")}
+                aria-current={here(JSON.stringify([note, section.key]))} onClick={() => void jump({ note, section: section.key }, JSON.stringify([note, section.key]), section.text || t("Before the first heading"))}>
                 <strong>{section.text || t("Before the first heading")}</strong><small>{note}</small>
               </button></li>} />
           </div>
@@ -281,6 +301,7 @@ export default function StudyCockpit({ vault, note: current, close, openSource, 
       })()}
     </div>
     {review && snapshot && <SrsPanel close={() => setReview(null)} notes={snapshot.notes} start={review.id}
-      openSource={async card => { await openSource({ ...card, exact: true }); close(); }} />}
-  </div></Dialog>;
+      openSource={card => openSource({ ...card, exact: true })} />}
+    </div>
+  </aside>;
 }
