@@ -33,7 +33,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Sidebar (Files / Tree / Outline)** | Bottom bar **View** → **Show/hide sidebar** or `Ctrl+Shift+L` | Switch tabs: Outline (`Ctrl+Shift+1`), Files (`Ctrl+Shift+2`), Tree (`Ctrl+Shift+3`). |
 | **Quick open** | `Ctrl+P` | Jump to any note in the folder. |
 | **Search in note / folder** | `Ctrl+F` (note) / Sidebar **Navigate** → **Search folder contents** or `Ctrl+Shift+F` | Includes replace inside the active note. |
-| **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | `Esc` exits Focus mode. |
+| **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | Focus picker (bottom right, rich view): **Line** / **Sentence** / **Paragraph** stays bright; remembered. `Esc` exits Focus mode. |
 | **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
 | **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote. Browser: phone companion. |
