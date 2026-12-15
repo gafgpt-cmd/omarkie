@@ -121,7 +121,7 @@ try {
         await expect(button(t("Source · line {{line}}", { line }))).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(view).toHaveCount(0);
-        await expect(rich(page).locator(".fold-reveal-flash")).toHaveText(d.outcomes[0]);
+        await expect(rich(page).locator("[data-cid]:focus")).toHaveText(d.outcomes[0]);
         await page.getByRole("button", exact(t("Back to fold · Esc"))).press("Enter");
         await expect(heading(d.consequence)).toBeFocused();
         await expect(quotes).toHaveText([d.outcomes[0]]);
