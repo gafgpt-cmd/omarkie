@@ -153,6 +153,12 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   const placed = (await disk()).nodes.find(item => item.id === clip.id);
   assert.equal(placed.y, clip.y + 6 * 80);
 
+  // The move leaves the card past the bottom of the view; DOM scroll-into-view does not pan the board, so the
+  // pointer could land on the pane. 0 fits the board from the keyboard; click once the card is the hit target.
+  await page.keyboard.press("0");
+  const hits = (id, x, y) => node(id).evaluate((card, [x, y]) => { const box = card.getBoundingClientRect(); return card.contains(document.elementFromPoint(box.left + x, box.top + y)); }, [x, y]);
+  await expect.poll(async () => await hits(clip.id, 12, 8) && await hits("file1", 12, 8), { message: "the moved card and the evidence card are in view" }).toBe(true);
+
   // Connect the evidence card, then group both.
   await node(clip.id).click({ position: { x: 12, y: 8 } });
   await node("file1").click({ position: { x: 12, y: 8 }, modifiers: ["Shift"] });
