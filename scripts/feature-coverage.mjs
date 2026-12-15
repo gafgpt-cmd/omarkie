@@ -101,6 +101,8 @@ export const ipc = {
   setDirty: { internal: "marks the window edited for the OS" },
   closeWindow: { command: "close-window" },
   onCommand: { internal: "delivers native menu commands" },
+  reportError: { internal: "sends a renderer crash stack to the main log" },
+  reloadWindow: { ui: "Error screen > Reload", anchor: 't("重新载入")' },
 };
 
 // Bottom-bar and toolbar buttons that run a menu command too: the same feature, one name.
