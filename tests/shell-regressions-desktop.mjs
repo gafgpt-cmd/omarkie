@@ -566,6 +566,11 @@ test("D4 narrow drawer footer remains clear with Payload", async () => {
 });
 
 test("S2 narrow Files drawer and Payload are mutually exclusive", async () => {
+  // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+  await page.keyboard.press("Control+,"); await expect(page.locator(".utility-dialog")).toBeVisible();
+  const enablePayload = page.getByLabel(t("Enable Payload"), { exact: true });
+  if (await enablePayload.count()) await enablePayload.check();
+  await page.keyboard.press("Escape"); await expect(page.locator(".utility-dialog")).toHaveCount(0);
   await resize(720, 900);
   // S2: at 720 a right panel and the Files drawer never share a half tile.
   if (await page.locator(".app-shell.sidebar-hidden").count()) await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click();
@@ -697,4 +702,36 @@ test("L4 Scratchpad key in Learning saves a doubt", async () => {
   await expect(pad).toHaveCount(0);
   await expect(page.getByRole("article", { name: "Why three plains?" })).toBeVisible();
   pass("L4 Ctrl+Shift+J in Learning opens the scratchpad and saves the doubt as a note");
+});
+
+test("L5 workspace keys switch presets and bring back a saved Custom mix", async () => {
+  await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
+  const rail = page.getByRole("region", { name: t("Layers"), exact: true }), preset = name => rail.locator(`[data-preset="${name}"]`);
+  for (const [key, name] of [["3", "annotate"], ["2", "study"], ["1", "clean"]]) {
+    await expect(preset(name)).toBeEnabled();
+    await page.keyboard.press(`Control+Alt+${key}`);
+    await expect(preset(name)).toHaveAttribute("aria-pressed", "true");
+  }
+  await expect(preset("study")).toBeEnabled();
+  await page.keyboard.press("Control+Alt+2");
+  await expect(preset("study")).toHaveAttribute("aria-pressed", "true");
+  await rail.locator("[data-glass-toggle]").click();
+  await expect(rail.locator("[data-glass-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await expect(rail.locator("[data-preset-custom]")).toBeVisible();
+  await rail.locator("[data-workspace-save]").click();
+  const dialog = page.getByRole("dialog", { name: t("Save workspace"), exact: true });
+  await dialog.locator("[data-workspace-name]").fill("Fold and Glass");
+  await expect(dialog.locator("[data-workspace-slot]")).toHaveValue("4");
+  await dialog.getByRole("button", { name: t("Save"), exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(rail.locator('[data-workspace="4"]')).toHaveText("Fold and Glass");
+  await expect(preset("clean")).toBeEnabled();
+  await page.keyboard.press("Control+Alt+1");
+  await expect(preset("clean")).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+Alt+4");
+  await expect(rail.locator("[data-preset-custom]")).toBeVisible();
+  await expect(rail.locator(".fold-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(rail.locator("[data-glass-toggle]")).toHaveAttribute("aria-pressed", "true");
+  await expect(rail.locator('[data-preset][aria-pressed="true"]')).toHaveCount(0);
+  pass("L5 Ctrl+Alt+1-3 pick Clean reader, Study, Annotate; a Custom mix saved on 4 comes back on Ctrl+Alt+4");
 });

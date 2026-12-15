@@ -673,13 +673,15 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       // Help and Close sit beside a floating bar when the fold has room, else on its top corner.
       const corner = bar.querySelector<HTMLElement>(".fold-corner"), gutter = floating ? 12 : 8, halfBar = barBox.width / 2;
       const room = frame.width - halfBar - gutter - (corner ? corner.offsetWidth + 6 : 0);
-      const side = floating && !!corner && room >= halfBar + gutter;
-      bar.dataset.corner = side ? "side" : "top";
+      let center: number | null = null;
       if (column) {
         const box = column.getBoundingClientRect(), style = getComputedStyle(column);
-        const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
-        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
+        center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
       }
+      // Beside only while the bar keeps its text centre; a wide bar moves the corner on top instead of off-centre.
+      const side = floating && !!corner && room >= Math.max(halfBar + gutter, center ?? 0);
+      bar.dataset.corner = side ? "side" : "top";
+      if (center !== null) root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
       const top = side || !corner ? barBox.top : Math.min(barBox.top, corner.getBoundingClientRect().top);
       const inset = Math.max(0, frame.bottom - top);
       root.style.setProperty("--fold-bar-inset", `${inset}px`);

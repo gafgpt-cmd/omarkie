@@ -382,6 +382,8 @@ test("estudio", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -538,6 +540,8 @@ test("estudio-balance", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -1147,6 +1151,8 @@ test("partial", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox", exact(t("Model route"))).selectOption("payload");
