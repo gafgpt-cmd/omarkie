@@ -60,6 +60,7 @@ async function open() {
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
 const tray = () => page.locator("[data-glass-tray]");
 const ask = () => tray().locator("[data-glass-ask]");
+const saved = () => page.getByText("Added the summary as an AI card.", { exact: true });
 const panel = () => page.getByRole("complementary", { name: "Tutor" });
 const rail = () => page.getByRole("region", { name: "Layers", exact: true });
 const aiCards = async () => (await page.evaluate(() => window.desktop.glass({ note: "renal.md", action: "list" }))).value.magnets
@@ -108,6 +109,8 @@ try {
   });
   assert.ok(selected.quote.includes("thick ascending limb"), `quote: ${selected.quote}`);
   await expect(card(stub.selection).getByText(stub.selection)).toBeVisible({ timeout: 15_000 });
+  // The card paints before its Glass write lands; this notice follows the write.
+  await expect(saved()).toBeVisible({ timeout: 15_000 });
   await expect(card(stub.selection)).toHaveAttribute("data-card-layer", "ai-cards");
   await page.screenshot({ path: process.env.OMARKIE_QA_SHOT ?? path.join(home, "ai-card.png") });
   await beside(stub.selection, lines.mid);
@@ -130,6 +133,7 @@ try {
   });
   assert.ok(whole.full.paragraph.includes("## Diuretics") && whole.full.paragraph.includes(lines.end), "the agent reads the whole note");
   await expect(card(stub.note).getByText(stub.note)).toBeVisible({ timeout: 15_000 });
+  await expect(saved()).toBeVisible({ timeout: 15_000 });
   await beside(stub.note, heading(), "the title");
   assert.equal((await aiCards()).length, 2);
 
