@@ -271,7 +271,7 @@ async function glassOcrRegion(payload) {
   return runOcr(bytes);
 }
 
-let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
 let syncTokens;
 // Fold of the open vault: loads on first use and closes with the vault's Glass storage.
 let foldRuntime = null, readPreferences = () => null;
@@ -297,6 +297,14 @@ async function syncEngine() {
   if (runtime !== glassRuntime) throw new Error("Open a note folder before syncing.");
   glassRuntime.syncEngine ??= new GitSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, store, tokenStore: tokens });
   return glassRuntime.syncEngine;
+}
+// Drive sync through rclone: loads only when the Sync dialog asks for it.
+async function driveEngine() {
+  if (!glassRuntime.root) throw new Error("Open a note folder before syncing.");
+  const runtime = glassRuntime, { DriveSync } = await import("./drive-sync.mjs");
+  if (runtime !== glassRuntime) throw new Error("Open a note folder before syncing.");
+  glassRuntime.driveEngine ??= new DriveSync({ root: glassRuntime.root, appData: app.getPath("userData"), service: glassRuntime.service, store });
+  return glassRuntime.driveEngine;
 }
 function announceGlass(request, result, folder) {
   if (folder !== store?.folder) return;
@@ -388,7 +396,8 @@ async function closeGlassRuntimeNow() {
   const current = glassRuntime, fold = foldRuntime;
   foldRuntime = null;
   await fold?.then(host => host.close()).catch(() => {});
-  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+  current.driveEngine?.cancelConnect();
   await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
   if (testGlassCloseDelay) await new Promise(resolve => setTimeout(resolve, testGlassCloseDelay));
@@ -769,8 +778,25 @@ const handlers = {
     throw new Error("Unknown voice action.");
   },
   sync: async (_, request = {}) => {
-    const engine = await syncEngine();
     const action = request?.action ?? "status";
+    if (typeof action === "string" && action.startsWith("drive-")) {
+      const drive = await driveEngine();
+      if (action === "drive-status") return drive.status();
+      if (action === "drive-configure") return drive.configure({ remote: request.remote, folder: request.folder });
+      if (action === "drive-connect") return drive.connect({ name: request.name });
+      if (action === "drive-cancel") { drive.cancelConnect(); return drive.status(); }
+      if (action === "drive-now") {
+        const result = await drive.syncNow({ first: request.first === true, force: request.force === true });
+        if (result.pulled) {
+          await glassRuntime.service?.reloadStore().catch(() => {});
+          markDeck();
+          void glassRuntime.sync?.scan("sync").catch(() => {});
+        }
+        return result;
+      }
+      throw new Error("Drive action must be drive-status, drive-configure, drive-connect, drive-cancel or drive-now.");
+    }
+    const engine = await syncEngine();
     if (action === "status") return engine.status();
     if (action === "configure") return engine.setRemote(request.remote, request.branch || null);
     if (action === "token") {

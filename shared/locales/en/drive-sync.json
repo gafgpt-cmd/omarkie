@@ -1,0 +1,18 @@
+{
+  "Connect a Google account": "Connect a Google account",
+  "Drive folder": "Drive folder",
+  "Finish the Google login in your browser. Omarkie never sees your password or token.": "Finish the Google login in your browser. Omarkie never sees your password or token.",
+  "First sync": "First sync",
+  "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.": "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.",
+  "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.": "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.",
+  "Google account": "Google account",
+  "Google account connected.": "Google account connected.",
+  "If no browser opened, visit:": "If no browser opened, visit:",
+  "New account name": "New account name",
+  "No Google account is connected yet.": "No Google account is connected yet.",
+  "Reading Drive setup…": "Reading Drive setup…",
+  "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.": "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.",
+  "Sync Drive now": "Sync Drive now",
+  "Sync anyway": "Sync anyway",
+  "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer.": "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer."
+}

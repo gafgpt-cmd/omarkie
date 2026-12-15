@@ -14,7 +14,8 @@ optdepends=('noto-fonts-emoji: color emoji'
             'ttf-jetbrains-mono-nerd: the Omarchy monospace font'
             'pandoc: import and export DOCX, ODT, EPUB and more'
             'libreoffice-fresh: import legacy DOC and RTF'
-            'libnotify: desktop notification when the Electron runtime is missing')
+            'libnotify: desktop notification when the Electron runtime is missing'
+            'rclone: Google Drive sync')
 source=('app.asar' 'app.asar.unpacked.tar' 'omarkie' 'omarkie.desktop' 'omarkie.png' 'LICENSE' 'ThirdPartyLicenses.tar')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 noextract=('app.asar.unpacked.tar' 'ThirdPartyLicenses.tar')

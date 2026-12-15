@@ -1,0 +1,18 @@
+{
+  "Connect a Google account": "Conectează un cont Google",
+  "Drive folder": "Dosar Drive",
+  "Finish the Google login in your browser. Omarkie never sees your password or token.": "Termină autentificarea Google în browser. Omarkie nu vede niciodată parola sau tokenul tău.",
+  "First sync": "Prima sincronizare",
+  "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.": "Prima sincronizare unește acest dosar cu dosarul Drive: fișierele de pe o parte sunt copiate pe cealaltă; dacă ambele au un fișier, câștigă cel mai nou, iar cel mai vechi este păstrat ca copie de rezervă.",
+  "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.": "Sincronizarea cu Google Drive folosește rclone, un instrument gratuit pe care îl instalezi separat. Instalează rclone 1.66 sau mai nou, apoi redeschide Sincronizează.",
+  "Google account": "Cont Google",
+  "Google account connected.": "Cont Google conectat.",
+  "If no browser opened, visit:": "Dacă nu s-a deschis browserul, accesează:",
+  "New account name": "Numele contului nou",
+  "No Google account is connected yet.": "Încă nu este conectat niciun cont Google.",
+  "Reading Drive setup…": "Se citește configurarea Drive…",
+  "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.": "Fișierele înlocuite și șterse sunt păstrate în {{local}} și în dosarul Drive {{drive}}.",
+  "Sync Drive now": "Sincronizează Drive acum",
+  "Sync anyway": "Sincronizează oricum",
+  "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer.": "rclone {{version}} este prea vechi pentru o sincronizare bidirecțională sigură. Instalează rclone 1.66 sau mai nou."
+}
