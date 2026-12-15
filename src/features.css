@@ -70,6 +70,8 @@
 .md-inline[data-mark="image"].md-expand > .md-view{display:inline}.md-inline[data-mark="image"].md-expand > .md-object-source{display:inline-block;padding-right:8px}
 .md-inline[data-mark="image"]{position:relative}.md-inline[data-mark="image"].md-expand > .md-object-source{position:absolute;z-index:10;left:0;bottom:100%;min-width:220px;max-width:420px;white-space:normal;overflow-wrap:anywhere;padding:6px 9px;background:var(--paper);color:var(--ink);border:1px solid var(--border);box-shadow:0 3px 12px #0002;border-radius:4px;font:12px/1.5 Menlo,monospace}
 .focus-mode .rich-document>[data-cid].is-active{mask-image:linear-gradient(to bottom,#0005 0,#0005 var(--focus-line-top,0px),#000 var(--focus-line-top,0px),#000 calc(var(--focus-line-top,0px) + var(--focus-line-height,100%)),#0005 calc(var(--focus-line-top,0px) + var(--focus-line-height,100%)),#0005 100%)}
+.focus-mode:is([data-focus-scope="sentence"],[data-focus-scope="paragraph"]) .rich-document>[data-cid].is-active{mask-image:none}
+::highlight(omarkie-focus-dim){color:color-mix(in srgb,var(--ink) 30%,var(--paper))}
 .markdown-alert-title{font-weight:600;color:var(--alert-colour)}.markdown-alert-title::before{content:"ⓘ";margin-right:.45em}
 .markdown-alert>p:first-child{font-weight:normal}
 .markdown-alert-title::before{content:none}.markdown-alert-title .alert-icon{display:inline-block;width:1em;height:1em;vertical-align:-.12em;margin-right:.45em}

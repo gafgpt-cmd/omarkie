@@ -80,7 +80,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
     await study.getByRole("button", { name: "Close Test me", exact: true }).click();
     await expect(study).toHaveCount(0);
     const toggle = page.getByRole("button", { name: t("Study cockpit"), exact: true });
-    const cockpit = page.getByRole("dialog", { name: t("Study cockpit"), exact: true });
+    const cockpit = page.getByRole("complementary", { name: t("Study cockpit"), exact: true });
     await toggle.focus();
     await page.keyboard.press("Enter");
     const flow = cockpit.locator("[data-cockpit-flow]");

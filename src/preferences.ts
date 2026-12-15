@@ -7,6 +7,8 @@ import { smartStyles, type SmartStyle } from "./editor/smartPunctuation.ts";
 export const standaloneImageScales = [1, 1.5, 2] as const;
 export const uiLevels = ["simple", "student", "research"] as const;
 export type UiLevel = (typeof uiLevels)[number];
+export const focusScopes = ["line", "sentence", "paragraph"] as const;
+type FocusScope = (typeof focusScopes)[number];
 export interface Preferences extends FontPreferences {
   imageUploader: string; imageAutoUpload: boolean;
   remoteImages: boolean; imageFolder: string; imagePrefix: boolean; imageEscape: boolean;
@@ -30,8 +32,10 @@ export interface Preferences extends FontPreferences {
   /** How many controls show: simple (a page and big tools), student, research (everything). Files are the same at every level. */
   level: UiLevel;
   smartPunctuation: SmartStyle;
+  /** What Focus mode keeps bright around the caret. */
+  focusScope: FocusScope;
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, level: "research", smartPunctuation: "off",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, level: "research", smartPunctuation: "off", focusScope: "line",
   standaloneImageScale: 2,
   payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
@@ -61,6 +65,7 @@ export function loadPreferences(): Preferences {
     if (saved.pdfPaper === "letter") next.pdfPaper = "letter";
     next.smartPunctuation = smartStyles.find(style => style === saved.smartPunctuation) ?? "off";
     next.level = uiLevels.find(level => level === saved.level) ?? next.level;
+    next.focusScope = focusScopes.find(scope => scope === saved.focusScope) ?? next.focusScope;
     if (Number.isFinite(saved.pdfMargin)) next.pdfMargin = Math.max(18, Math.min(100, saved.pdfMargin));
     if (Number.isFinite(saved.readingSpeed)) next.readingSpeed = Math.max(50, Math.min(1000, saved.readingSpeed));
     if (Number.isFinite(saved.fontSize)) next.fontSize = Math.max(12, Math.min(28, saved.fontSize));

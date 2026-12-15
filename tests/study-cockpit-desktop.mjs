@@ -27,7 +27,7 @@ for (const language of ["en", "es"]) {
   page.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
   try {
     const toggle = page.getByRole("button", { name: t("Study cockpit"), exact: true });
-    const cockpit = page.getByRole("dialog", { name: t("Study cockpit"), exact: true });
+    const cockpit = page.getByRole("complementary", { name: t("Study cockpit"), exact: true });
     const due = cockpit.getByRole("region", { name: t("Due cards"), exact: true });
     const weak = cockpit.getByRole("region", { name: t("Weak spots"), exact: true });
     const unread = cockpit.getByRole("region", { name: t("Unread sections"), exact: true });
@@ -107,8 +107,11 @@ for (const language of ["en", "es"]) {
     const waypoint = unread.getByRole("button", { name: /Waypoint/ });
     await expect(waypoint).toBeVisible();
     await waypoint.focus(); await page.keyboard.press("Enter");
-    await expect(cockpit).toBeHidden();
+    // The plan is docked: going to an item shows it in the note and keeps the plan open, marking where you are.
     await expect(page.locator(".document-editor:not([hidden])").getByText("A new field note.", { exact: true })).toBeVisible();
+    await expect(cockpit).toBeVisible();
+    await expect(waypoint).toHaveAttribute("aria-current", "location");
+    await expect(cockpit.locator(".cockpit-status")).toHaveText(t("Showing {{place}} in {{note}}. The plan stays open.", { place: "Waypoint", note: added }));
     assert.equal(await readFile(path.join(folder, first), "utf8"), atlas);
     assert.equal(await readFile(path.join(folder, second), "utf8"), compass);
     assert.deepEqual(errors, []);

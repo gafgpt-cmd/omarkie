@@ -46,7 +46,7 @@ export function helpTopics(): readonly HelpTopic[] {
   return [
     { id: "live-render", section: "start", feature: t("即时渲染"), open: `${t("底部栏")} · ${shortcutLabel("Mod-/")}`, who: "you", detail: t("Edit Markdown directly with live formatting, or toggle raw source mode anytime.") },
     { id: "quick-open", section: "start", feature: t("Quick open & search"), open: `${shortcutLabel("Mod-P")} / ${shortcutLabel("Mod-Shift-F")}`, who: "you", detail: t("Jump to any file in your folder or search text across every note.") },
-    { id: "focus", section: "start", feature: t("专注模式"), open: `${t("Bottom-left")} → ${t("专注模式")} · F8 / F9`, who: "you", detail: t("Dim everything outside the active paragraph (Focus) or keep your cursor centered (Typewriter).") },
+    { id: "focus", section: "start", feature: t("专注模式"), open: `${t("Bottom-left")} → ${t("专注模式")} · F8 / F9`, who: "you", detail: t("Dim everything but the line, sentence or paragraph you are on (Focus: pick which at the bottom right), or keep your cursor centered (Typewriter).") },
     { id: "export", section: "start", feature: t("Export & sync"), open: `${t("文件")} / ${t("Sync")}`, who: "you", detail: t("Export PDF, HTML, DOCX, PNG, or Anki decks; sync your vault with git from the bottom-left cloud icon.") },
     { id: "sync", section: "start", feature: t("Sync"), open: t("Bottom-left"), who: "you", detail: t("Keep this folder the same on every device, through a shared folder or git."),
       needs: t("Needs a one-time setup."), goto: { label: t("Sync"), path: ["[data-testid='sync-button']"] } },

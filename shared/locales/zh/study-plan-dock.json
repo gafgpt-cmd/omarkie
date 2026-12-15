@@ -1,0 +1,7 @@
+{
+  "Close study plan": "关闭学习计划",
+  "Showing {{place}} in {{note}}. The plan stays open.": "正在显示 {{note}} 中的 {{place}}。学习计划保持打开。",
+  "Press an item to go to it in the note. The plan stays open.": "点击一项即可跳到笔记中的对应位置，学习计划保持打开。",
+  "Go to this section in the note": "跳到笔记中的这一节",
+  "Go to where this comes from in the note": "跳到笔记中的出处"
+}

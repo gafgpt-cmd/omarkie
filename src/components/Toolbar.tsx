@@ -22,7 +22,8 @@ import { t } from "../i18n";
 import { uiLevels, type UiLevel } from "../preferences";
 import type { GlassToolRequest } from "../glass/tool-request";
 // A bottom-bar panel: `reason` keeps the button visible but inert and says why it cannot open.
-interface Panel { open: boolean; show(): void; reason?: string }
+// A docked panel sits beside the page, so its button toggles it rather than opening a dialog.
+interface Panel { open: boolean; show(): void; reason?: string; docked?: boolean }
 interface Props {
   name: string;
   // Two or more notes open: tabs replace the title.
@@ -83,7 +84,7 @@ export const tip = (label: string, action?: string, reason?: string) => {
 };
 function PanelButton({ panel, label, icon, testId }: { panel: Panel; label: string; icon: ReactNode; testId?: string }) {
   return <button type="button" className="icon-button" data-testid={testId} aria-label={label} title={tip(label, undefined, panel.reason)}
-    aria-disabled={!!panel.reason || undefined} aria-description={panel.reason} aria-haspopup="dialog" aria-expanded={panel.open}
+    aria-disabled={!!panel.reason || undefined} aria-description={panel.reason} aria-haspopup={panel.docked ? undefined : "dialog"} aria-expanded={panel.open}
     onClick={() => { if (!panel.reason) panel.show(); }}>{icon}</button>;
 }
 export function Toolbar(props: Props) {

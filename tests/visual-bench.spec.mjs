@@ -568,7 +568,7 @@ test("study", async ({}, info) => twice(info, async () => {
   try {
     await learning(page, t);
     await page.getByRole("button", exact(t("Study cockpit"))).click();
-    await expect(page.getByRole("dialog", exact(t("Study cockpit")))).toBeVisible();
+    await expect(page.getByRole("complementary", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
     await page.keyboard.press("Escape");
     await layers(page, true);
