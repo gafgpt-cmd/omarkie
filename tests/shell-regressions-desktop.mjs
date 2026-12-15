@@ -617,35 +617,16 @@ test("D27 read-only plugin caption uses English", async () => {
   assert.equal(JSON.parse(await readonly.locator("textarea").inputValue()).SHOW_TEXT, "Read-only");
 });
 
-test("L1 Level switch steps by arrow keys; Simple tools undo an edit and reach Glass", async () => {
-  const level = page.getByTestId("level-switch"), radio = name => level.getByRole("radio", { name: t(name), exact: true });
-  await expect(radio("Research")).toHaveAttribute("aria-checked", "true");
+test("L1 one interface: no level dial, the full menu for everyone, and Undo reverts an edit", async () => {
+  await expect(page.getByTestId("level-switch")).toHaveCount(0);
+  for (const name of ["Simple", "Student", "Research"]) await expect(page.locator("header.toolbar").getByRole("radio", { name: t(name), exact: true })).toHaveCount(0);
+  await expect(page.locator(".menu-bar")).toHaveCount(1);
   await rich().getByText("Plain one", { exact: false }).click(); await page.keyboard.press("End");
   await page.keyboard.insertText(" Level edit");
   await expect.poll(() => readFile(findFile, "utf8")).toContain("Level edit");
-  await radio("Research").focus();
-  await page.keyboard.press("Home");
-  await expect(radio("Research")).toHaveAttribute("aria-checked", "true");
-  await page.keyboard.press("ArrowLeft");
-  await expect(radio("Student")).toHaveAttribute("aria-checked", "true"); await expect(radio("Student")).toBeFocused();
-  await page.keyboard.press("ArrowUp");
-  await expect(page.locator(".app-shell.level-simple")).toHaveCount(1); await expect(radio("Simple")).toBeFocused();
-  const kid = page.getByRole("navigation", { name: t("Tools") }), tool = name => kid.locator(`[data-kid-tool="${name}"]`);
-  await expect(page.locator(".menu-bar")).toHaveCount(0);
-  await tool("undo").click();
+  await page.keyboard.press("Control+Z");
   await expect.poll(() => readFile(findFile)).toEqual(findBytes);
-  await tool("ink").click();
-  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1, { timeout: 20_000 });
-  await expect(page.locator('[data-glass-tool="ink"]')).toHaveAttribute("aria-pressed", "true");
-  await tool("sticky").click();
-  await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
-  await radio("Simple").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(radio("Student")).toHaveAttribute("aria-checked", "true"); await expect(radio("Student")).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(page.locator(".app-shell.level-research")).toHaveCount(1); await expect(radio("Research")).toBeFocused();
-  await expect(kid).toHaveCount(0); await expect(page.locator(".menu-bar")).toHaveCount(1);
-  pass("L1 Level switch: Home ignored, arrows wrap Research→Student→Simple→Student→Research with focus; Simple Undo reverts the edit on disk, Pen and Note turn on Glass tools");
+  pass("L1 one interface: no level dial, menu bar shown, Undo reverts the edit on disk");
 });
 
 test("L2 layer keys say how to show Glass, then step the front layer", async () => {

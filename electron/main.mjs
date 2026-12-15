@@ -230,6 +230,13 @@ function prepareOperation(phase, change) {
 const glassDrains = new Map();
 let glassDrained = false;
 ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.get(id)?.(); });
+// A renderer error the page could not show in place lands in the main-process log, so a blank or broken view leaves a trace.
+ipcMain.on("app:renderer-error", (event, report) => {
+  if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame || typeof report !== "string") return;
+  console.error(`Omarkie renderer error: ${report.slice(0, 8000)}`);
+});
+// will-navigate blocks a renderer location.reload(), so the recovery view asks here.
+ipcMain.on("app:reload-window", event => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) window.webContents.reload(); });
 function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
   return new Promise(resolve => {

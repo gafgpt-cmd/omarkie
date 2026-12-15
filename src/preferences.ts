@@ -5,8 +5,6 @@ import { defaultFoldSlots, foldAutoRouteKey, foldRoute, foldSlotsFrom, type Fold
 import { LEVEL_IDS, type LevelId } from "../shared/fold-format.mjs";
 import { smartStyles, type SmartStyle } from "./editor/smartPunctuation.ts";
 export const standaloneImageScales = [1, 1.5, 2] as const;
-export const uiLevels = ["simple", "student", "research"] as const;
-export type UiLevel = (typeof uiLevels)[number];
 export const focusScopes = ["line", "sentence", "paragraph"] as const;
 type FocusScope = (typeof focusScopes)[number];
 export interface Preferences extends FontPreferences {
@@ -29,19 +27,26 @@ export interface Preferences extends FontPreferences {
   backgroundSize: "cover" | "contain" | "repeat";
   highlight: boolean; subscript: boolean; superscript: boolean; emoji: boolean; inlineMath: boolean;
   looseMediaButtons: boolean;
-  /** How many controls show: simple (a page and big tools), student, research (everything). Files are the same at every level. */
-  level: UiLevel;
   smartPunctuation: SmartStyle;
   /** What Focus mode keeps bright around the caret. */
   focusScope: FocusScope;
 }
-export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, level: "research", smartPunctuation: "off", focusScope: "line",
+export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defaultFonts, imageUploader: "http://127.0.0.1:36677/upload", imageAutoUpload: false, remoteImages: false, imageFolder: ".assets", imagePrefix: false, imageEscape: true, pdfPaper: "a4", pdfMargin: 36, pdfHeader: "", pdfFooter: "", readingSpeed: 200, fontSize: 16, lineHeight: 1.6, editorColumns: 80, sourceLineNumbers: false, codeLineNumbers: false, tabSize: 2, spellcheck: true, spellcheckLanguages: [...new Set([({ en: "en-US", es: "es-ES", ca: "ca", ro: "ro-RO", zh: "zh-CN" } as Record<string,string>)[language] || "en-US", "en-US"])], autoPair: true, highlight: true, subscript: true, superscript: true, emoji: true, inlineMath: true, looseMediaButtons: false, smartPunctuation: "off", focusScope: "line",
   standaloneImageScale: 2,
   payloadBaseUrl: "http://127.0.0.1:11434/v1", payloadModel: "", payloadAllowedOrigins: [], payloadModernLimit: false,
   foldSlots: defaultFoldSlots(), foldDefaultStop: "key", foldAutoRefold: {} };
+const storedPreferences = () => JSON.parse(globalThis.window?.desktop?.loadPreferences?.() ?? localStorage.getItem("omarkie-preferences") ?? "{}");
+// The Simple / Student / Research dial is gone: every control shows for everyone, and the next save drops the stored choice.
+const retiredKeys = ["level"];
+export function carriesRetiredPreferences(): boolean {
+  try {
+    const saved = storedPreferences();
+    return !!saved && typeof saved === "object" && retiredKeys.some(key => Object.hasOwn(saved, key));
+  } catch { return false; }
+}
 export function loadPreferences(): Preferences {
   try {
-    const saved = JSON.parse(globalThis.window?.desktop?.loadPreferences?.() ?? localStorage.getItem("omarkie-preferences") ?? "{}");
+    const saved = storedPreferences();
     const next = { ...defaultPreferences, foldSlots: foldSlotsFrom(saved.foldSlots) };
     next.foldDefaultStop = LEVEL_IDS.find(stop => stop === saved.foldDefaultStop) ?? next.foldDefaultStop;
     if (Number.isFinite(saved.backgroundOpacity)) next.backgroundOpacity = Math.max(0,Math.min(100,saved.backgroundOpacity));
@@ -64,7 +69,6 @@ export function loadPreferences(): Preferences {
     if (typeof saved.grammarOrigin === "string" && saved.grammarOrigin.length <= 500) next.grammarOrigin = saved.grammarOrigin;
     if (saved.pdfPaper === "letter") next.pdfPaper = "letter";
     next.smartPunctuation = smartStyles.find(style => style === saved.smartPunctuation) ?? "off";
-    next.level = uiLevels.find(level => level === saved.level) ?? next.level;
     next.focusScope = focusScopes.find(scope => scope === saved.focusScope) ?? next.focusScope;
     if (Number.isFinite(saved.pdfMargin)) next.pdfMargin = Math.max(18, Math.min(100, saved.pdfMargin));
     if (Number.isFinite(saved.readingSpeed)) next.readingSpeed = Math.max(50, Math.min(1000, saved.readingSpeed));

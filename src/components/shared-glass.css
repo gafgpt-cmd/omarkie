@@ -1,4 +1,4 @@
-.shared-glass-layer { margin-block-start: 24px; font: 13px/1.4 var(--interface-font); }
+.shared-glass-layer { box-sizing: border-box; max-width: 860px; margin: 0 auto 24px; padding-inline: 30px; font: 13px/1.4 var(--interface-font); }
 .shared-glass-layer summary { cursor: pointer; color: var(--ink); }
 .shared-glass-card {
   margin-block-start: 6px;

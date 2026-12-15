@@ -22,10 +22,9 @@ import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
-import { focusScopes, loadPreferences, type UiLevel } from "./preferences";
+import { carriesRetiredPreferences, focusScopes, loadPreferences } from "./preferences";
 import { getSetting, setSetting } from "./settings";
 import { useSentenceFocus } from "./focus-sentence";
-import { requestGlassTool, type GlassToolRequest } from "./glass/tool-request";
 import { stepLayer } from "./glass/layer-step";
 import { applyFonts } from "./fonts";
 const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").then(module => ({ default: module.PreferencesDialog })));
@@ -166,6 +165,7 @@ export default function App() {
   }, [session.documents, session.folder]);
   const [preferences, setPreferences] = useState(() => { const initial = loadPreferences(); setMarkdownOptions(initial); return initial; });
   const initialPreferences = useRef(preferences);
+  const retiredPreferences = useRef(carriesRetiredPreferences());
   const [themes, setThemes] = useState<{ id: string; name: string; css: string }[]>([]);
   const [background,setBackground] = useState<BackgroundAsset | null>(null);
   const backgroundRequest = useRef(0);
@@ -357,6 +357,8 @@ export default function App() {
       .catch((error: Error) => { if (seq === sharedSeq.current) { settleShared(!shared); session.setMessage(error.message); } });
   }
   const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
+  const learningOn = useRef(learningEnabled);
+  learningOn.current = learningEnabled;
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
   const cleanIdRef = useRef(cleanId);
@@ -833,7 +835,7 @@ export default function App() {
   useEffect(() => { setSetting("omarkie-count-unit", countUnit); }, [countUnit]);
   useLayoutEffect(() => {
     if (window.desktop?.savePreferences) {
-      if (preferences !== initialPreferences.current || localStorage.getItem("omarkie-preferences") !== null)
+      if (preferences !== initialPreferences.current || retiredPreferences.current || localStorage.getItem("omarkie-preferences") !== null)
         window.desktop.savePreferences(JSON.stringify(preferences));
     } else localStorage.setItem("omarkie-preferences", JSON.stringify(preferences));
   }, [preferences]);
@@ -961,21 +963,15 @@ export default function App() {
     if (halfTile) setDrawer(false);
     setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, imported: { drafts, found } });
   }
-  // Simple level: a big button shows Glass on the page and picks its tool; Undo steps Glass back.
-  function kidTool(tool: GlassToolRequest) {
-    if (!active || editor()?.composing()) return;
-    if (tool === "undo" && !glassOnRef.current) { commands.current({ action: "undo" }); return; }
-    requestGlassTool(tool);
-    if (!learningEnabled) toggleReading();
-    else if (focus) setFocus(false);
-    if (!glassOnRef.current) toggleGlass();
-  }
   function toggleReading() {
     if (!readingSupported || editor()?.composing()) return;
-    setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { enabled: !learningEnabled } }));
+    // Presses that land before the next render each flip the mode: the ref, not this render's value, says where it stands.
+    const wasOn = learningOn.current;
+    learningOn.current = !wasOn;
+    setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { enabled: !wasOn } }));
     setShowFiles(false);
     setDrawer(false);
-    if (learningEnabled) {
+    if (wasOn) {
       closeFlashcards();
       setTutor(null);
       learningOffFocus.current = document.activeElement;
@@ -1042,8 +1038,6 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     setSetting("omarkie-theme", theme);
   }, [theme]);
-  // Glass panels portal to the body, outside the shell: the level rides on the root too.
-  useEffect(() => { document.documentElement.dataset.level = preferences.level; }, [preferences.level]);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key === pluginPreferenceKey && !window.desktop?.savePluginPreferences) setPluginPreferences(loadPluginPreferences());
@@ -1298,7 +1292,7 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""} level-${preferences.level}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
       data-side-tile={sideTile ?? undefined}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
@@ -1320,9 +1314,6 @@ export default function App() {
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
-        level={preferences.level}
-        setLevel={(level: UiLevel) => setPreferences(previous => ({ ...previous, level }))}
-        kid={{ tool: kidTool, reason: !active ? t("Open a note first.") : !glassSupported || !readingSupported ? t("Drawing needs the desktop app.") : undefined }}
         payload={payloadSupported ? { open: !!activePayload, show: () => activePayload ? setPayload(null) : openPayload("summary"),
           reason: tutorOpen ? t("Close the Tutor first.") : !active ? t("Open a note first.") : undefined } : undefined}
       >
@@ -1603,7 +1594,7 @@ export default function App() {
         : <CompanionDialog close={() => setSyncOpen(false)} notify={session.setMessage} mounted={session.refresh} />)}</Suspense>
       <Suspense fallback={null}>{compare && active && <VersionCompare record={active} mode={compare} copies={conflictCopies} close={() => setCompare(null)}
         resolve={request => session.resolveConflict(active.id, request)} notify={session.setMessage} />}</Suspense>
-      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} level={preferences.level} request={canvasRequest}
+      <Suspense fallback={null}>{canvasRequest && session.folder && host.canvas && <CanvasView key={session.folder} vault={session.folder} request={canvasRequest}
         close={() => {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
