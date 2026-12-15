@@ -31,7 +31,9 @@ export function didStep(owner: string) {
   future.length = 0;
   publish(true);
 }
+let moves = 0;
 function move(from: Step[], to: Step[], owner: string) {
+  moves += 1;
   const at = from.map(step => step.owner).lastIndexOf(owner);
   to.push(at < 0 ? { owner } : from.splice(at, 1)[0]!);
   publish();
@@ -51,14 +53,16 @@ export function forgetSteps(owner?: string) {
 
 // A step its owner no longer holds is dropped and the one under it is tried. An owner that is not on screen keeps its step,
 // and so does one that answers "kept": it could not take the step back this time (a failure, a conflict to confirm).
+// A write still on its way is recorded while the owner works, and the owner takes that newer step back: the walk ends there too.
 async function walk(from: Step[], redo: boolean) {
   for (let step = from.at(-1); step; step = from.at(-1)) {
     const owner = owners.get(step.owner), act = redo ? owner?.redo : owner?.undo;
     if (!owner) return false;
+    const seen = moves;
     let answer: unknown;
     try { answer = await act?.call(owner); } catch { answer = "kept"; }
     const at = from.indexOf(step);
-    if (at < 0 || answer === "kept") return true;
+    if (at < 0 || answer === "kept" || moves !== seen) return true;
     from.splice(at, 1);
     publish(state.cut);
   }
