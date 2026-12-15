@@ -6,7 +6,7 @@ import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { languages } from "../shared/languages.mjs";
 import { learningLabels, localeOrder } from "./fixtures/learning-labels.mjs";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
 
 const origin = "http://127.0.0.1:11434";
 const pendingNotice = {
@@ -41,7 +41,7 @@ for (const [language] of languages) {
   await writeFile(file, content);
   const record = { id: "fixture", path: file, name: "locale.md", content, savedContent: content, diskHash: createHash("sha256").update(content).digest("hex"), lineEnding: "\n" };
   await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, folder: vault, documents: [record], activeId: record.id }));
-  const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language });
+  const env = await withoutSystemVoice(await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: language }));
   delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL; delete env.OMARKIE_CLEAN_SCRIPT;
   delete env.OMARKIE_TTS;
   const application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });

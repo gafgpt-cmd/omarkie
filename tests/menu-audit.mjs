@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
 import { appReady, saved } from "./app-readiness.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 import { createTranslator } from "../shared/i18n.mjs";
@@ -19,7 +19,7 @@ const fixtureRoot = process.env.OMARKIE_QA_DIR ? path.dirname(path.resolve(proce
 await mkdir(fixtureRoot, { recursive: true });
 export const data = await mkdtemp(path.resolve(fixtureRoot, `omarkie-${name}-`));
 const qa = process.env.OMARKIE_QA_DIR || path.join(data, "evidence");
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: data, OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "1", OMARKIE_LANGUAGE: "en", XDG_STATE_HOME: path.join(data, "state"), XDG_CONFIG_HOME: path.join(data, "config"), XDG_DATA_HOME: path.join(data, "share") });
+const env = await withoutSystemVoice(await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: data, OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "1", OMARKIE_LANGUAGE: "en", XDG_STATE_HOME: path.join(data, "state"), XDG_CONFIG_HOME: path.join(data, "config"), XDG_DATA_HOME: path.join(data, "share") }));
 delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
 export const checks = [], errors = [], cleanups = [];
 const invokedActions = new Set();
