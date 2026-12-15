@@ -143,6 +143,9 @@ let window,
   closing = false;
 const pending = [], pendingPdfs = [], pendingLinks = [];
 let rendererReady = false;
+// Glass storage and index modules load once the first window is shown: their import holds the main thread ~0.5 s.
+let firstWindowShown;
+const firstWindowSettled = new Promise(resolve => { firstWindowShown = resolve; });
 let revealWindow = () => {};
 let speech;
 function stopSpeech() { speech?.abort(); speech = undefined; }
@@ -426,6 +429,8 @@ async function syncGlassNow(folder) {
     await bindGlassBridge(folder, root);
     step("bridge");
     if (testGlassDelay) { await new Promise(resolve => setTimeout(resolve, testGlassDelay)); step("test-delay"); }
+    await firstWindowSettled;
+    if (glassRuntime.folder !== folder) return;
     const [{ GlassService }, { GlassSync }] = await Promise.all([import("./glass-service.mjs"), import("./glass-sync.mjs")]);
     step("import");
     if (glassRuntime.folder !== folder) return;
@@ -1606,6 +1611,7 @@ app
           if (created.isDestroyed()) return;
           if (/^#[0-9a-f]{3,8}$/i.test(color)) created.setBackgroundColor(color);
           if (process.env.OMARKIE_TEST_HIDDEN !== "1") { created.show(); startupMark("window-shown"); }
+          firstWindowShown();
         });
       };
       created.once("ready-to-show", () => { startupMark("ready-to-show"); paintReady = true; revealWindow(); });
@@ -1686,6 +1692,7 @@ app
         detachTutor(contents);
         window = null;
         rendererReady = false;
+        firstWindowShown();
         releaseBibliography();
       });
     }
