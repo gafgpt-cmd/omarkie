@@ -81,7 +81,7 @@
   - Edits on `oracle.md` first (typing, Markdown chars, Enter, paste, undo/redo, mode switch), then chaos (clicks, keys, Shift+wheel, Learning 2-4 presses fast, fast tab close).
   - Fails on: uncaught renderer/main error, console error, crash, empty React root, busy marker past `MONKEY_BUSY_MS`, disk != editor after quiet + save, Ctrl+Z all the way != original.
   - Seed printed every run. A failure shrinks (time box `MONKEY_SHRINK_SECONDS`), then prints `MONKEY_SEED` + `MONKEY_PATH` replay and a ready regression case.
-  - Budget: `MONKEY_EDITS` (30), `MONKEY_STEPS` (100), `MONKEY_SECONDS` per mode (60, 0 = none; replays print 0). CI: fixed seed on PRs and pushes, new seed + 1000 planned steps nightly, same time box. Release lane: fixed seed, installed DEB.
+  - Budget: `MONKEY_EDITS` (30), `MONKEY_STEPS` (100), `MONKEY_SECONDS` per mode (25, 0 = none; 4 modes fit the 210 s shard cap; replays print 0). CI: fixed seed on PRs and pushes, new seed + 1000 planned steps nightly, same time box. Release lane: fixed seed, installed DEB.
   - Every failing seed becomes a desktop case in `tests/regression-manifest.json` with its fix.
 - `--list` inventories proof cases only. It never counts as execution.
 

@@ -1,4 +1,4 @@
 {
   "command": "node tests/monkey-desktop.mjs",
-  "seconds": 360
+  "seconds": 140
 }

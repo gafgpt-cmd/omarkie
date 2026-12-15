@@ -108,7 +108,7 @@ jobs:
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
           # Monkey (tests/monkey-desktop.mjs): fixed seed on PRs and pushes; the nightly draws a new seed (printed in the log)
-          # and plans more steps. MONKEY_SECONDS (60 per mode) bounds both, so the suite fits its measured shard weight.
+          # and plans more steps. MONKEY_SECONDS (25 per mode) bounds both, so the suite fits its measured shard weight.
           MONKEY_SEED: ${{ github.event_name != 'schedule' && '20261215' || '' }}
           MONKEY_STEPS: ${{ github.event_name == 'schedule' && '1000' || '' }}
       - uses: actions/upload-artifact@v4

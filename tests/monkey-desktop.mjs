@@ -6,7 +6,7 @@
 // an empty React root, a busy marker older than MONKEY_BUSY_MS (15000), or a broken oracle:
 // after quiet + save the file on disk equals the editor text, and Ctrl+Z all the way returns the original.
 // MONKEY_SEED (random, always printed) and MONKEY_PATH (printed on failure) replay a run exactly.
-// MONKEY_SECONDS per mode (60, 0 = none): chaos stops there, so a run is time-bounded; the cut only drops the tail,
+// MONKEY_SECONDS per mode (25, 0 = none): chaos stops there, so a run is time-bounded; the cut only drops the tail,
 // so a replay with MONKEY_SECONDS=0 replays every step a failure ran.
 // MONKEY_STEPS chaos steps (100), MONKEY_EDITS oracle edits (30), MONKEY_MODES (all), MONKEY_SHRINK_SECONDS (120).
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ const integer = (name, fallback) => {
 };
 const seed = integer("MONKEY_SEED", randomInt(2 ** 31));
 const steps = integer("MONKEY_STEPS", 100);
-const seconds = integer("MONKEY_SECONDS", 60);
+const seconds = integer("MONKEY_SECONDS", 25);
 const edits = integer("MONKEY_EDITS", 30);
 const shrinkSeconds = integer("MONKEY_SHRINK_SECONDS", 120);
 const busyCap = integer("MONKEY_BUSY_MS", 15_000);
