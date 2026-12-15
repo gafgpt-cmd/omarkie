@@ -1,4 +1,4 @@
 {
-  "An error interrupted the view. Saved notes are untouched; try again, or reload the window.": "视图因错误中断。已保存的笔记不受影响；请重试或重新载入窗口。",
+  "An error interrupted the view. Saved notes are untouched; reload the window to continue.": "视图因错误中断。已保存的笔记不受影响；请重新载入窗口以继续。",
   "Omarkie stopped drawing this window": "Omarkie 已停止绘制此窗口"
 }

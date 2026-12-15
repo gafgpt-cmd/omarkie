@@ -1,5 +1,5 @@
 // Rapid Learning mode toggles (2-5 presses by mouse, same-frame and shortcut, with and without Shared Glass) keep the window rendered and the mode matching the press parity;
-// a stored retired level migrates away; a forced render error shows the recovery view, reaches the main log, and Try again or Reload bring the app back.
+// a stored retired level migrates away; a forced render error shows the recovery view, reaches the main log, and Reload brings the app back.
 // OMARKIE_EXECUTABLE = installed launcher or Electron binary (default: repository Electron); OMARKIE_APP = app path for a bare Electron.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -78,7 +78,7 @@ try {
   await bursts("Shared Glass");
   console.log("PASS: rapid Learning mode toggles keep the window rendered and the mode consistent");
 
-  // Any render error that still gets through shows the recovery view, reaches the main-process log, and both ways back restore the app.
+  // Any render error that still gets through shows the recovery view, reaches the main-process log, and Reload restores the app.
   const logged = new Promise(resolve => app.process().stderr.on("data", chunk => { if (String(chunk).includes("Omarkie renderer error")) resolve(true); }));
   async function breakNextRemoval() {
     await page.evaluate(() => {
@@ -94,18 +94,11 @@ try {
   await expect(recovery).toContainText("forced removal failure");
   assert.equal(await Promise.race([logged, new Promise(resolve => setTimeout(() => resolve(false), 5000))]), true, "the stack reaches the main-process log");
   errors.length = 0;
-  await recovery.getByRole("button", { name: "Try again" }).click();
-  await expect(rich.getByRole("heading", { name: "Toggle" })).toBeVisible();
-  assert.equal(await rendered(), true, "Try again brings the app back");
-  await breakNextRemoval();
-  await toggle.click();
-  await expect(recovery).toBeVisible();
-  errors.length = 0;
   await recovery.getByRole("button", { name: "Reload" }).click();
   await expect(rich.getByRole("heading", { name: "Toggle" })).toBeVisible();
   assert.equal(await rendered(), true, "Reload brings the app back");
   await expect(recovery).toHaveCount(0);
-  console.log("PASS: a render error shows the recovery view, is logged, and Try again or Reload restore the app");
+  console.log("PASS: a render error shows the recovery view, is logged, and Reload restores the app");
 } finally {
   await app.close();
 }
