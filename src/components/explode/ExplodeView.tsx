@@ -6,6 +6,7 @@ import { ArrowLeftRight, Columns2, LayoutDashboard, Link2, Map as MapIcon, Spark
 import { renderDiagrams } from "../../editor/diagrams";
 import { renderMarkdown } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
+import { highlightHex } from "../../../shared/highlight-colours.mjs";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
 import { HelpButton } from "../HelpButton";
@@ -120,9 +121,8 @@ const ArtefactCard = memo(function ArtefactCard({ data }: NodeProps<ArtefactNode
   };
   return <aside className="explode-artefact" data-explode-kind={artefact.kind} data-side={artefact.side}
     data-focused={data.focused || undefined} data-peeking={data.peeking || undefined}
-    data-colour={sheet ? artefact.colour : undefined}
     title={t("Hold Space to peek source")}
-    style={!sheet && artefact.colour ? { "--explode-mark": artefact.colour } as React.CSSProperties : undefined}
+    style={artefact.colour ? { "--explode-mark": sheet ? highlightHex(artefact.colour) : artefact.colour } as React.CSSProperties : undefined}
     onPointerDown={event => {
       if (event.button !== 0 || !peek || (event.target instanceof HTMLElement && event.target.closest("button"))) return;
       if (timer.current !== null) window.clearTimeout(timer.current);

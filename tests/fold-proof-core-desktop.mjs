@@ -258,7 +258,7 @@ async function tuPliegue({ page, t, folder, variant, keyboardOnly, check, measur
       await arrowToLine(page, whole);
       await page.keyboard.press("h");
       // Keyboard path: the colour choice takes focus, Enter confirms it.
-      await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true })).toBeFocused();
+      await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(toast).toBeVisible();
       // The mark covers the line the reader chose, word for word.
@@ -305,7 +305,7 @@ async function tuPliegue({ page, t, folder, variant, keyboardOnly, check, measur
     // The drag selected exactly the sentence.
     assert.equal(await page.evaluate(() => getSelection().toString().replace(/\s+/g, " ").trim()), sentence);
     const pick = page.getByRole("group", { name: t("选区操作"), exact: true });
-    await pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("rose") }), exact: true }).click();
+    await pick.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("pink") }), exact: true }).click();
     await expect(toast).toBeVisible();
     await expect.poll(async () => (await marked(line)).map(word => word.text).join(" ")).toBe(sentence);
     const painted = await wordsOf(page), rest = painted.filter(word => word.line === line && !word.mark);

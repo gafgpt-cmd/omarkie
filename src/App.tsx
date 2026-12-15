@@ -98,6 +98,7 @@ const deskAnywhere = new Set(["pane-next", "pane-previous", "side-tile", "side-t
 const KeyboardModifiersDialog = lazy(() => import("./components/KeyboardModifiersDialog"));
 import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
 import { commandEvent } from "./help/help-topics";
+import { bindHighlightSwatches } from "./highlight-swatches";
 
 function subscribeHalfTile(listener: () => void) {
   const tile = window.matchMedia("(max-width: 820px)");
@@ -175,6 +176,7 @@ export default function App() {
   const [preferences, setPreferences] = useState(startupPreferences.preferences);
   const initialPreferences = useRef(preferences);
   const retiredPreferences = useRef(startupPreferences.retired);
+  useLayoutEffect(() => bindHighlightSwatches(preferences.highlightSwatches, list => setPreferences(previous => ({ ...previous, highlightSwatches: list }))), [preferences.highlightSwatches]);
   const [themes, setThemes] = useState<{ id: string; name: string; css: string }[]>([]);
   const [background,setBackground] = useState<BackgroundAsset | null>(null);
   const backgroundRequest = useRef(0);

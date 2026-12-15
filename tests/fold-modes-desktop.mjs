@@ -132,7 +132,7 @@ try {
   await expect(marks).toHaveAttribute("title", t("Keep only marked passages · M"));
   await unit(page, 4).focus();
   await page.keyboard.press("h");
-  await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("amber") }), exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: t("Highlight: {{colour}}", { colour: t("yellow") }), exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: t("Highlight added") })).toBeVisible();
   await expect(marks).toBeEnabled();

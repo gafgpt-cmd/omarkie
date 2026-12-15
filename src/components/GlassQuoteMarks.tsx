@@ -2,6 +2,8 @@ import { Link, Play, X } from "lucide-react";
 import { glassLayerOf } from "../../shared/glass-layers.mjs";
 import { isQuoteMark, isVideoUrl, webUrl, type QuoteMarkKind } from "../../shared/glass-quote-marks.mjs";
 import type { GlassAnchor } from "../glass/anchor-map";
+import { defaultHighlightColour, highlightKey } from "../../shared/highlight-colours.mjs";
+import { highlightFill } from "../highlight-style";
 import { t } from "../i18n";
 
 export type QuoteBox = { x: number; y: number; w: number; h: number };
@@ -18,7 +20,7 @@ export function quoteFromMagnet(magnet: { id: string; kind?: string | null; fiel
   return {
     id: magnet.id, kind, quote: fields.quote,
     ...(fields.anchor && typeof fields.anchor === "object" ? { anchor: fields.anchor as GlassAnchor } : {}),
-    ...(kind === "highlight" ? { color: typeof fields.color === "string" ? fields.color : "amber" } : {}),
+    ...(kind === "highlight" ? { color: typeof fields.color === "string" ? fields.color : defaultHighlightColour } : {}),
     ...(url ? { url } : {}),
     ...(typeof fields.title === "string" && fields.title ? { title: fields.title } : {}),
     ...(kind === "cover" ? { revealed: fields.revealed === true } : {}),
@@ -60,8 +62,8 @@ export default function GlassQuoteMarks({ marks, boxes, onToggle, onDelete }: {
         {remove}
       </div>;
     }
-    return <div key={mark.id} className="glass-quote" data-magnet={mark.id} data-quote-kind="highlight" data-colour={mark.color} data-glass-layer={layer}
-      title={t("Highlight: {{quote}}", { quote: mark.quote })}>
+    return <div key={mark.id} className="glass-quote" data-magnet={mark.id} data-quote-kind="highlight" data-colour={highlightKey(mark.color)} data-glass-layer={layer}
+      style={{ "--quote-ink": highlightFill(mark.color) } as React.CSSProperties} title={t("Highlight: {{quote}}", { quote: mark.quote })}>
       {parts.map((box, part) => <span key={part} className="glass-quote-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />)}
       {remove}
     </div>;

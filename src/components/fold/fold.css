@@ -118,14 +118,6 @@
 /* Glass in the fold: a highlight tints the author's own words; the tint bridges the spaces between them. */
 .fold-document .fold-w[data-mark] { border-radius: 2px; background: var(--fold-mark); box-shadow: 0.25em 0 0 var(--fold-mark); }
 .fold-document .fold-w[data-mark-end] { box-shadow: none; }
-.fold-w[data-mark="amber"], .fold-swatch[data-colour="amber"] { --fold-mark: color-mix(in srgb, var(--warning, #c88730) 40%, transparent); }
-.fold-w[data-mark="blue"], .fold-swatch[data-colour="blue"] { --fold-mark: color-mix(in srgb, var(--accent) 40%, transparent); }
-.fold-w[data-mark="rose"], .fold-swatch[data-colour="rose"] { --fold-mark: color-mix(in srgb, var(--error, #bf566f) 40%, transparent); }
-.fold-w[data-mark="green"], .fold-swatch[data-colour="green"] { --fold-mark: color-mix(in srgb, var(--success, #458249) 40%, transparent); }
-::highlight(fold-mark-amber) { background: color-mix(in srgb, var(--warning, #c88730) 40%, transparent); }
-::highlight(fold-mark-blue) { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-::highlight(fold-mark-rose) { background: color-mix(in srgb, var(--error, #bf566f) 40%, transparent); }
-::highlight(fold-mark-green) { background: color-mix(in srgb, var(--success, #458249) 40%, transparent); }
 
 /* Riders: out-of-fold count and pins in the left margin, deck, ink glyph and your words in the right one. */
 .fold-scroller { container: fold-page / inline-size; }
@@ -327,10 +319,6 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--paper) 70%, transparent), 0 10px 30px -18px #000000a6;
   pointer-events: none;
 }
-::highlight(fold-lens-amber) { background: color-mix(in srgb, var(--warning, #c88730) 40%, transparent); }
-::highlight(fold-lens-blue) { background: color-mix(in srgb, var(--accent) 40%, transparent); }
-::highlight(fold-lens-rose) { background: color-mix(in srgb, var(--error, #bf566f) 40%, transparent); }
-::highlight(fold-lens-green) { background: color-mix(in srgb, var(--success, #458249) 40%, transparent); }
 
 /* Corte: Full layout; left of the divider dropped words are tinted, right of it they leave their gap. */
 .fold-cutting .fold-cut { border-radius: 2px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--muted); }
@@ -747,10 +735,6 @@
 .fold-estudio-duda-own > span { font-weight: 600; }
 .fold-estudio-marks { display: inline-flex; gap: 2px; position: absolute; top: 1px; inset-inline-end: 1px; }
 .fold-estudio-mark { width: 6px; height: 6px; border-radius: 50%; background: var(--fold-mark, var(--accent)); }
-.fold-estudio-mark[data-mark="amber"] { --fold-mark: var(--warning, #c88730); }
-.fold-estudio-mark[data-mark="blue"] { --fold-mark: var(--accent); }
-.fold-estudio-mark[data-mark="rose"] { --fold-mark: var(--error, #bf566f); }
-.fold-estudio-mark[data-mark="green"] { --fold-mark: var(--success, #458249); }
 .fold-estudio-table { overflow-x: auto; }
 .fold-estudio-table table { width: 100%; border-collapse: collapse; font-size: 0.94em; text-align: start; }
 .fold-estudio-table th, .fold-estudio-table td { border-bottom: 1px solid var(--border); vertical-align: top; text-align: start; }

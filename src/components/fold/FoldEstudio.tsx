@@ -5,6 +5,7 @@ import { sheetNumberClaims, type SheetVerificationCell } from "../../../shared/f
 import { isWeak, weakElements, type PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { unitAtLine } from "../../../shared/fold-project.mjs";
 import type { DocumentUnit } from "../../../shared/fold-units.mjs";
+import { highlightHex, highlightKey } from "../../../shared/highlight-colours.mjs";
 import { t } from "../../i18n";
 import { useOneStep } from "../../app-history";
 import type { SrsGrade } from "../../glass/srs-model";
@@ -188,7 +189,8 @@ function Fact({ id, evidence, stars = 0, label, quote, run, children }: {
       {supported && <span className="fold-estudio-supported" aria-hidden="true" title={supported}>✓</span>}
       {forgot && <span className="fold-estudio-weak" role="img" aria-label={t("Weak spot")}><Bolt /></span>}
       {marks.size > 0 && <span className="fold-estudio-marks">{[...marks].map(mark => <span key={mark.id}
-        className="fold-estudio-mark" data-mark={mark.colour} role="img" aria-label={markKind(mark)} />)}</span>}
+        className="fold-estudio-mark" data-mark={mark.colour && highlightKey(mark.colour)}
+        style={mark.colour ? { "--fold-mark": highlightHex(mark.colour) } as React.CSSProperties : undefined} role="img" aria-label={markKind(mark)} />)}</span>}
     </button>
     {open && <EvidenceList evidence={evidence} show={show} shortcut={first} />}
   </div>;

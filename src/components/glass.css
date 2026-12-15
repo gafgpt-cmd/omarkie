@@ -1998,10 +1998,7 @@ iframe.glass-timeline-video { display: block; aspect-ratio: 16 / 9; height: auto
 .glass-draft-groups li > span:first-child { flex: 1; }
 .glass-draft-actions { display: inline-flex; gap: 3px; }
 .glass-quote-marks .glass-quote-box { position: absolute; border-radius: 3px; }
-.glass-quote[data-quote-kind="highlight"] .glass-quote-box { z-index: 0; pointer-events: none; background: var(--quote-ink, rgb(255 200 60 / 0.45)); }
-.glass-quote[data-colour="blue"] { --quote-ink: rgb(110 170 240 / 0.4); }
-.glass-quote[data-colour="rose"] { --quote-ink: rgb(240 130 160 / 0.4); }
-.glass-quote[data-colour="green"] { --quote-ink: rgb(120 200 120 / 0.4); }
+.glass-quote[data-quote-kind="highlight"] .glass-quote-box { z-index: 0; pointer-events: none; background: var(--quote-ink); }
 .glass-quote[data-quote-kind="cover"] .glass-quote-box { z-index: 3; padding: 0; border: 0; background: var(--line, #8a8a8a); cursor: pointer; pointer-events: auto; }
 .glass-quote[data-quote-kind="cover"][data-revealed] .glass-quote-box { background: none; outline: 1.5px dashed var(--line, #8a8a8a); }
 .glass-quote[data-quote-kind="cover"] .glass-quote-box:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

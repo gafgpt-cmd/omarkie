@@ -59,7 +59,6 @@
   transition: box-shadow 180ms ease-out, transform 180ms ease-out;
 }
 .explode-artefact:hover { box-shadow: 0 4px 12px #0002, 0 14px 28px -14px #0004; }
-.explode-artefact[data-colour] { --explode-mark: var(--study-colour); }
 .explode-artefact small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .explode-artefact p { margin: 0; overflow-wrap: anywhere; }
 .explode-artefact[data-explode-kind="highlight"] p { background: color-mix(in srgb, var(--explode-mark) 35%, transparent); border-radius: 3px; padding: 0 3px; }

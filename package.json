@@ -117,6 +117,7 @@
     "perfect-freehand": "1.2.3",
     "points-on-curve": "0.2.0",
     "react": "19.3.0",
+    "react-colorful": "5.8.2",
     "react-dom": "19.3.0",
     "ts-fsrs": "6.0.1",
     "turndown": "7.2.4",

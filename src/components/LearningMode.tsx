@@ -8,6 +8,8 @@ import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { sourceOffset } from "../editor/model";
 import { host } from "../host";
 import { t } from "../i18n";
+import { highlightPresets } from "../../shared/highlight-colours.mjs";
+import { HighlightSwatches } from "./HighlightSwatches";
 import { Dialog } from "./Dialog";
 import ElementHalo from "./ElementHalo";
 import GlassLayer from "./GlassLayer";
@@ -77,7 +79,6 @@ type MarkEntry = Extract<ReadingResults["study"]["entries"][number], { type: "ma
 const flattened = new Map<string, MarkEntry>();
 const levels = ["Not rated", "Lost", "Shaky", "Solid"] as const;
 const keyVerb: Readonly<Record<string, TutorVerb>> = { a: "answer", p: "propose", e: "explain", q: "quiz" };
-const colours: SheetColour[] = ["amber", "blue", "rose", "green"];
 const defaultSheets: Sheet[] = [
   { type: "sheet", id: "notes", name: "Notes", colour: "blue", order: 0, visible: true },
   { type: "sheet", id: "highlights", name: "Highlights", colour: "amber", order: 1, visible: true },
@@ -449,7 +450,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       const key = event.key.toLowerCase();
       if (key === "n" || key === "d" || key === "w") { event.preventDefault(); beginDraft(key === "n" ? "note" : key === "d" ? "doubt" : "ink"); }
       else if (key === "c") { event.preventDefault(); openCard(selection.target); dismiss(); }
-      else if (/^[1-4]$/.test(key)) { event.preventDefault(); mark(colours[Number(key) - 1]); }
+      else if (/^[1-8]$/.test(key)) { event.preventDefault(); mark(highlightPresets[Number(key) - 1].id); }
       else if (Object.hasOwn(keyVerb, key) && tutorParagraph) { event.preventDefault(); askTutor(keyVerb[key]); }
     }
   });
@@ -1381,7 +1382,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         <button type="button" disabled={busy} data-layer-action={activeSheet === "doubts" || undefined} onClick={() => beginDraft("doubt")}><HelpCircle size={15} aria-hidden="true" />{t("Doubt")}<kbd className="layers-key" aria-hidden="true">D</kbd></button>
         <button type="button" disabled={busy} onClick={() => beginDraft("ink")}><PenTool size={15} aria-hidden="true" />{t("This is wrong")}<kbd className="layers-key" aria-hidden="true">W</kbd></button>
         {selection.range && <div className="study-actions layers-highlights" role="group" aria-label={t("高亮")}>
-          {colours.map((colour, index) => <button type="button" key={colour} data-colour={colour} disabled={busy} data-layer-action={activeSheet === "highlights" || undefined} aria-label={t("Highlight: {{colour}}", { colour: t(colour) })} title={`${t("Highlight: {{colour}}", { colour: t(colour) })} (${index + 1})`} onClick={() => mark(colour)}><span className="study-swatch" /><kbd className="layers-key" aria-hidden="true">{index + 1}</kbd></button>)}
+          <HighlightSwatches look="study" disabled={busy} active={activeSheet === "highlights"} pick={mark} />
         </div>}
         {selection.range && <button type="button" disabled={busy} data-one-capture title={t("Highlight + card + review")} onClick={() => void captureOne()}><Highlighter size={15} aria-hidden="true" />{t("Capture")}</button>}
         <button type="button" onClick={() => { openCard(selection.target); dismiss(); }}><SquareStack size={15} aria-hidden="true" />{t("制作卡片")}<kbd className="layers-key" aria-hidden="true">C</kbd></button>

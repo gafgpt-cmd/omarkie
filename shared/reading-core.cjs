@@ -2,7 +2,8 @@
 module.exports = function readingCore(digest, translate = message => message) {
   const kinds = new Set(["note", "card", "answer", "sheet", "scrap", "mark", "ink", "confidence"]);
   const scrapKinds = new Set(["note", "doubt", "answer", "clip", "card", "exam", "evidence", "gloss", "proposal"]);
-  const colours = new Set(["amber", "blue", "rose", "green"]);
+  // Same rule as storedHighlightColour in highlight-colours.mjs: presets, the first four names, or #rrggbb.
+  const colours = new Set(["yellow", "blue", "pink", "green", "orange", "purple", "red", "gray", "amber", "rose"]);
   const legacyNotePrefix = "legacy-note:";
   const maxImageBytes = 20 * 1024 * 1024;
   const imageHash = hash => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash);
@@ -93,8 +94,9 @@ module.exports = function readingCore(digest, translate = message => message) {
     return value;
   }
   function colour(value) {
-    if (!colours.has(value)) throw invalid();
-    return value;
+    if (colours.has(value)) return value;
+    if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw invalid();
+    return value.toLowerCase();
   }
   function blockAt(value) {
     if (!value || !Array.isArray(value.headings) || value.headings.length > 6 || value.headings.some(heading => typeof heading !== "string" || heading.length > 262_144)) throw invalid();

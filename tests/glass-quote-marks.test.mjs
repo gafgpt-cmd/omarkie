@@ -25,7 +25,7 @@ async function open() {
 const live = async service => (await service.request({ action: "list", note: "note.md" })).magnets.filter(magnet => !magnet.deleted);
 
 test("quote fields: each kind keeps only its own fields and refuses the rest", () => {
-  assert.deepEqual(quoteMarkFields("highlight", { kind: "highlight", anchor, quote: " beta\u0007 " }, false), { kind: "highlight", anchor, quote: "beta", color: "amber" });
+  assert.deepEqual(quoteMarkFields("highlight", { kind: "highlight", anchor, quote: " beta\u0007 " }, false), { kind: "highlight", anchor, quote: "beta", color: "yellow" });
   assert.throws(() => quoteMarkFields("highlight", { anchor, quote: "beta", color: "black" }, false), /colour/);
   assert.throws(() => quoteMarkFields("cover", { anchor, quote: "beta", url: "https://x.org" }, false), /no url field/);
   assert.throws(() => quoteMarkFields("link", { kind: "link", anchor, quote: "beta" }, false), /http/);
