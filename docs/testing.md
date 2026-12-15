@@ -53,6 +53,8 @@
 - Later comparisons reuse the captured epoch. Do not substitute the current date.
 - `OMARKIE_VISUAL_PROOF_ONLY=1` measures actual UI without comparing references. It is not a visual-regression pass.
 - Only audio durations may be masked: active counters and a just-saved memo's or lecture's recorded length. Raw evidence stays unmasked.
+- The saved lecture's native seek track repeats that length: its loaded shade ends one pixel early for about half of all lengths (float rounding). Only the track's right end is masked (3 px plus the usual 2 px padding); rewound and fully loaded stay asserted.
+- Every pixel-compared journey runs twice, each from a fresh launch. An approved view that differs between the two launches fails; an unapproved one is annotated `unstable-unapproved-view`.
 - Lecture card mask is one fixed box: the clock at its widest form plus the Help button it pushes. Same box for `00:05` and `00:05.3`.
 - Deterministic capture (`tests/bench-ui.mjs`):
   - software raster, one raster thread, no LCD text, DPR 1, sRGB (switches recorded in `capture.json` runtime);
