@@ -212,7 +212,9 @@ try {
   passed.push("slash prefix filtering and keyboard selection insert an undoable table snippet");
   await page.screenshot({ path: path.join(evidence, "reading.png") });
   await expect.poll(async () => JSON.parse(await readFile(path.join(directory, "session.json"), "utf8")).documents.find(record => record.id === "fixture")?.content).toBe(dirty);
-  await application.evaluate(({ app }) => app.exit(0)); await launch();
+  // Relaunching before the old process is gone races its storage locks and boots with empty localStorage.
+  const exited = new Promise(resolve => application.process().once("exit", resolve));
+  await application.evaluate(({ app }) => app.exit(0)); await exited; await launch();
   assert.equal(await sourceText(), dirty);
   prefs = await preferences(); await expect(prefs.getByRole("spinbutton", { name: "Line height", exact: true })).toHaveValue("1.9"); await expect(prefs.getByRole("spinbutton", { name: "Editor columns", exact: true })).toHaveValue("90"); await expect(prefs.getByRole("checkbox", { name: "Source line numbers", exact: true })).toBeChecked(); await prefs.getByRole("button", { name: "Done", exact: true }).click();
   assert.equal(await readFile(file, "utf8"), original);
