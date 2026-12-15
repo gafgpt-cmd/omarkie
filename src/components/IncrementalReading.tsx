@@ -221,7 +221,7 @@ export default function IncrementalReading({ note, snapshot, saved, currentText,
     });
   }
 
-  return <Dialog title={t("Incremental reading")} close={() => { if (!writing.current) close(); }}>
+  return <Dialog title={t("Incremental reading")} help="incremental" close={() => { if (!writing.current) close(); }}>
     <div className="incremental-reading" data-incremental-reading aria-busy={busy || undefined}>
       {error && <p className="field-error" role="alert">{error}</p>}
       {!progress ? <div role="status">{error ? <button type="button" onClick={() => { setError(""); setReload(value => value + 1); }}>{t("Retry")}</button> : t("正在加载")}</div> : <>

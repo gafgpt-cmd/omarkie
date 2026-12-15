@@ -3,11 +3,16 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "playwright/test";
 import axe from "axe-core";
-import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
+import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, launches, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
 import { appReady } from "./app-readiness.mjs";
 import visualRuntime from "./visual-runtime.json" with { type: "json" };
 
 const exact = name => ({ name, exact: true });
+// Stability check: a pixel-compared journey runs twice, each from a fresh launch, and launchBench fails any view of the
+// second launch that differs from the first. Each test is named after its flow.
+const twice = async (info, journey) => {
+  for (let launch = 0; launch < launches(info.title); launch++) await journey();
+};
 // A new card opens with its title field focused: the reader names it on the card.
 const nameCard = async (page, title) => {
   const name = page.locator("[data-card-title-edit]:focus");
@@ -16,13 +21,20 @@ const nameCard = async (page, title) => {
   await name.press("Enter");
 };
 const escape = async (page, selector) => { await page.keyboard.press("Escape"); await expect(page.locator(selector)).toHaveCount(0); };
+// OM-161: record, attach and Timeline tools sit in the Media menu under their old tool ids.
+const MEDIA = new Set(["voice", "memo", "lecture", "timeline"]);
+const pickTool = async (page, tool) => {
+  if (!MEDIA.has(tool)) return page.locator(`[data-glass-tool="${tool}"]`).click();
+  await page.locator("[data-glass-media]").click();
+  await page.locator(`[data-glass-media-menu] [data-glass-tool="${tool}"]`).click();
+};
 // Under 821 px the rail is a closed drawer and Review sits in the Layers chips, collapsed until a person opens them.
 const layers = async (page, expanded) => {
   const toggle = page.locator(".study-chips-toggle");
   if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
 };
 
-test("shell", async ({}, info) => {
+test("shell", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "shell");
   try {
     await capture("rich");
@@ -104,9 +116,9 @@ test("shell", async ({}, info) => {
     await capture("learning-selection");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("glass", async ({}, info) => {
+test("glass", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "glass");
   try {
     await glass(page, t);
@@ -145,7 +157,7 @@ test("glass", async ({}, info) => {
       ["trace", "trace", '[data-glass-palette="trace"]'], ["measure", "measure", '[data-glass-palette="measure"]'],
       ["voice", "voice", '[data-voice-palette="voice"]'], ["memo", "memo", '[data-voice-palette="memo"]'],
       ["lecture", "lecture", '[data-voice-palette="lecture"]']]) {
-      await page.locator(tool === "grid" ? "[data-glass-grid]" : `[data-glass-tool="${tool}"]`).click();
+      if (tool === "grid") await page.locator("[data-glass-grid]").click(); else await pickTool(page, tool);
       await expect(page.locator(palette)).toBeVisible();
       await capture(view);
       await page.locator('[data-glass-tool="select"]').click();
@@ -203,9 +215,9 @@ test("glass", async ({}, info) => {
     await layer.getByRole("slider").press("ArrowRight");
     await capture("layer-opacity");
   } finally { await close(); }
-});
+}));
 
-test("fold", async ({}, info) => {
+test("fold", async ({}, info) => twice(info, async () => {
   const { page, t, line, capture, close } = await launchBench(info, "fold");
   try {
     await glass(page, t);
@@ -360,9 +372,9 @@ test("fold", async ({}, info) => {
     await capture("edition-diff");
     await page.locator(".fold-edition-card").first().press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("estudio", async ({}, info) => {
+test("estudio", async ({}, info) => twice(info, async () => {
   const { page, env, folder, t, d, capture, close } = await launchBench(info, "estudio");
   let server;
   try {
@@ -370,7 +382,8 @@ test("estudio", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -517,9 +530,9 @@ test("estudio", async ({}, info) => {
     await expect(verification).toHaveAttribute("open", "");
     await capture("verification-expanded");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("estudio-balance", async ({}, info) => {
+test("estudio-balance", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "estudio-balance");
   let server;
   try {
@@ -527,7 +540,8 @@ test("estudio-balance", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -547,15 +561,12 @@ test("estudio-balance", async ({}, info) => {
     await expect(study).toHaveAttribute("data-wide", "true");
     await capture("wide");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("study", async ({}, info) => {
+test("study", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "study");
   try {
     await learning(page, t);
-    // The page counts canal.md's visible sections as read after a real-time dwell; open the cockpit once that landed.
-    await expect.poll(() => page.evaluate(() => Object.keys(localStorage)
-      .some(key => key.startsWith("omarkie-fold-read:") && key.endsWith('canal.md"]') && JSON.parse(localStorage.getItem(key)).length > 0))).toBe(true);
     await page.getByRole("button", exact(t("Study cockpit"))).click();
     await expect(page.getByRole("dialog", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
@@ -596,8 +607,8 @@ test("study", async ({}, info) => {
     await capture("test-me-answer");
     await recall.getByRole("button", exact(t("返回卡片"))).click();
     await cards.getByRole("button", exact(t("关闭{{title}}", { title: t("Study cards") }))).click();
-    await page.getByRole("button", exact(t("Canvas board"))).click();
-    const picker = page.getByRole("dialog", exact(t("Canvas board")));
+    await page.getByRole("button", exact(t("Canvas"))).click();
+    const picker = page.getByRole("dialog", exact(t("Canvas")));
     await expect(picker).toBeVisible();
     await capture("board-picker");
     await picker.getByRole("textbox", exact(t("New board name"))).fill("Gate practice");
@@ -611,9 +622,9 @@ test("study", async ({}, info) => {
     await capture("board-text");
     await board.getByRole("button", exact(t("Close board"))).click();
   } finally { await close(); }
-});
+}));
 
-test("live-cards", async ({}, info) => {
+test("live-cards", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "live-cards");
   const openCard = async kind => {
     await page.locator('[data-glass-tool="card"]').press("Enter");
@@ -678,9 +689,9 @@ test("live-cards", async ({}, info) => {
     await expect(flow.locator("[data-flow-diagram] svg")).toBeVisible();
     await capture("flow-diagram");
   } finally { await close(); }
-});
+}));
 
-test("media", async ({}, info) => {
+test("media", async ({}, info) => twice(info, async () => {
   const { page, t, folder, capture, close } = await launchBench(info, "media");
   const draw = async (locator, from, to) => {
     await locator.scrollIntoViewIfNeeded();
@@ -804,13 +815,13 @@ test("media", async ({}, info) => {
     await expect(clip.locator("[data-sheet-saved]")).toContainText("Gate practice.md");
     await capture("clip-saved");
   } finally { await close(); }
-});
+}));
 
-test("timeline", async ({}, info) => {
+test("timeline", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "timeline");
   try {
     await glass(page, t);
-    await page.locator('[data-glass-tool="timeline"]').click();
+    await pickTool(page, "timeline");
     const timeline = page.locator(".glass-timeline");
     await expect(timeline).toBeVisible();
     await expect(timeline.locator("[data-glass-cue]")).toHaveCount(2);
@@ -826,9 +837,9 @@ test("timeline", async ({}, info) => {
     await expect.poll(() => timeline.locator("audio").evaluate(audio => audio.currentTime)).toBeGreaterThan(0.5);
     await capture("keyboard-seek");
   } finally { await close(); }
-});
+}));
 
-test("documents", async ({}, info) => {
+test("documents", async ({}, info) => twice(info, async () => {
   const { page, t, d, capture, close } = await launchBench(info, "documents");
   try {
     await expect(rich(page).locator(".note-embed-body").first()).toContainText(d.lead);
@@ -870,15 +881,11 @@ test("documents", async ({}, info) => {
     await capture("export-image-light");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("sketch", async ({}, info) => {
+test("sketch", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "sketch");
   try {
-    await page.keyboard.press("Control+,");
-    const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByRole("checkbox", exact(t("Enable boards (Excalidraw)"))).check();
-    await prefs.getByRole("button", exact(t("完成"))).click();
     await glass(page, t);
     await page.locator("[data-glass-board]").click();
     await expect(page.locator('[data-board-open="board"]')).toBeVisible();
@@ -912,9 +919,9 @@ test("sketch", async ({}, info) => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", exact(t("Close board"))).click();
   } finally { await close(); }
-});
+}));
 
-test("recording", async ({}, info) => {
+test("recording", async ({}, info) => twice(info, async () => {
   const { page, t, folder, capture, close } = await launchBench(info, "recording");
   try {
     const seconds = value => value.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
@@ -943,7 +950,7 @@ test("recording", async ({}, info) => {
     await expect(memo.locator("[data-voice-text]")).toHaveText("Synthetic local transcript.");
     await capture("memo-ready");
     for (const [tool, mode] of [["voice", "dictation"], ["memo", "memo"]]) {
-      await page.locator(`[data-glass-tool="${tool}"]`).click();
+      await pickTool(page, tool);
       await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
       await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", mode);
       const clock = page.locator('[data-voice-pill="recording"] [data-voice-clock]');
@@ -963,7 +970,17 @@ test("recording", async ({}, info) => {
     await expect(memo).not.toHaveAttribute("data-voice-playing", "true");
     await capture("memo-played");
     const directory = path.join(folder, "Studies"), before = new Set(await readdir(directory));
-    await page.locator('[data-glass-tool="lecture"]').click();
+    // The saved lecture's native player prints its archive's real length, so Stop lands at one fixed archive length.
+    // 9.2 s reads 0:09 whether the player truncates or rounds, with room for click latency on either side.
+    const archiveSeconds = 9.2;
+    await page.evaluate(() => {
+      const start = MediaRecorder.prototype.start;
+      MediaRecorder.prototype.start = function benchArchiveStart(...args) {
+        globalThis.__benchArchiveStartedAt = performance.now();
+        return Reflect.apply(start, this, args);
+      };
+    });
+    await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     const pill = page.locator('[data-voice-pill="recording"][data-voice-mode="lecture"]'), clock = pill.locator("[data-voice-clock]");
     await expect(clock).toHaveText(/^\d{2}:[0-5]\d$/);
@@ -974,10 +991,23 @@ test("recording", async ({}, info) => {
     await capture("lecture-recording");
     const progressed = seconds(await clock.innerText());
     expect(progressed).toBeGreaterThan(start);
+    // Every clock text the pill paints from here on is kept, so a mark that resets the counter for one frame is seen.
+    await pill.evaluate(node => {
+      const painted = globalThis.__benchClockPainted = [];
+      new MutationObserver(() => {
+        const text = node.querySelector("[data-voice-clock]")?.textContent;
+        if (text) painted.push(text);
+      }).observe(node, { subtree: true, childList: true, characterData: true });
+    });
     await pill.locator("[data-voice-mark]").click();
     await expect(pill.locator("[data-voice-mark]")).toHaveText(`${t("Mark")} (1)`);
     await capture("lecture-marked");
     expect(seconds(await clock.innerText())).toBeGreaterThanOrEqual(progressed);
+    const painted = (await page.evaluate(() => globalThis.__benchClockPainted)).map(seconds);
+    expect(Math.min(progressed, ...painted), "A mark keeps the live counter's elapsed time").toBe(progressed);
+    const archived = await page.evaluate(() => (performance.now() - globalThis.__benchArchiveStartedAt) / 1000);
+    expect(archived, "Lecture views captured before the fixed archive length").toBeLessThan(archiveSeconds - 1);
+    await page.waitForFunction(ms => performance.now() - globalThis.__benchArchiveStartedAt >= ms, archiveSeconds * 1000, { polling: 10 });
     await pill.locator('[data-voice-stop="save"]').click();
     await expect(page.locator("[data-voice-pill]")).toHaveCount(0);
     let saved;
@@ -989,8 +1019,11 @@ test("recording", async ({}, info) => {
     assert.ok((await readFile(path.join(directory, audio[1]))).length > 16);
     await expect(page.locator(".glass-notice")).toHaveText(t("Saved {{note}}", { note: relative }));
     await expect(page.locator(".glass-notice")).not.toContainText(folder);
+    await expect.poll(() => page.locator(".glass-timeline audio[data-glass-player]").evaluate(audio => audio.duration),
+      { message: "Saved lecture archive has the fixed length" }).toBeGreaterThanOrEqual(Math.trunc(archiveSeconds));
+    expect(await page.locator(".glass-timeline audio[data-glass-player]").evaluate(audio => audio.duration)).toBeLessThan(Math.trunc(archiveSeconds) + 0.5);
     await capture("lecture-saved");
-    await page.locator('[data-glass-tool="lecture"]').click();
+    await pickTool(page, "lecture");
     await rich(page).locator("p").filter({ hasText: "Paragraph 1:" }).first().click({ position: { x: 20, y: 5 }, force: true });
     await expect(pill).toBeVisible();
     await pill.locator("[data-voice-cancel]").click();
@@ -998,9 +1031,9 @@ test("recording", async ({}, info) => {
     expect((await readdir(directory)).filter(name => name.endsWith(".md") && !before.has(name))).toEqual(saved);
     await capture("lecture-cancelled");
   } finally { await close(); }
-});
+}));
 
-test("recording-save", async ({}, info) => {
+test("recording-save", async ({}, info) => twice(info, async () => {
   const { app, page, t, folder, note, source, capture, close } = await launchBench(info, "recording-save");
   try {
     await glass(page, t);
@@ -1021,7 +1054,7 @@ test("recording-save", async ({}, info) => {
     ]) {
       const marks = page.locator(selector);
       const before = new Set(await marks.evaluateAll((nodes, attr) => nodes.map(node => node.getAttribute(attr)), attribute));
-      await page.locator(`[data-glass-tool="${tool}"]`).click();
+      await pickTool(page, tool);
       const anchorText = mode === "memo" ? "Paragraph 8:" : "Paragraph 1:";
       await rich(page).locator("p").filter({ hasText: anchorText }).first().click({ position: { x: 20, y: 5 }, force: true });
       const pill = page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"]`);
@@ -1063,9 +1096,9 @@ test("recording-save", async ({}, info) => {
     await writeFile(info.outputPath("recording-save.json"), JSON.stringify({ dictation: saved.dictation, memo: saved.memo,
       audioBytes: saved.audio.length, sourceUnchanged: true, persistedAfterReload: true, screenshots: "unmasked-functional-evidence-no-pixel-comparison" }, null, 2));
   } finally { await close(); }
-});
+}));
 
-test("recall-date", async ({}, info) => {
+test("recall-date", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "recall-date");
   try {
     await learning(page, t);
@@ -1094,9 +1127,9 @@ test("recall-date", async ({}, info) => {
     await capture("date-missed");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("fold-short", async ({}, info) => {
+test("fold-short", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "fold-short");
   try {
     await learning(page, t);
@@ -1107,9 +1140,9 @@ test("fold-short", async ({}, info) => {
     await page.locator(".fold-document").focus();
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("partial", async ({}, info) => {
+test("partial", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "partial");
   let server;
   try {
@@ -1118,7 +1151,8 @@ test("partial", async ({}, info) => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
-    await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox", exact(t("Model route"))).selectOption("payload");
@@ -1141,9 +1175,9 @@ test("partial", async ({}, info) => {
     await capture("complete");
     assert.equal(server.calls.length, server.total, "Each real chunk uses exactly one loopback synthetic reply");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("policy", async ({}, info) => {
+test("policy", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "policy");
   try {
     await page.keyboard.press("Control+,");
@@ -1191,9 +1225,9 @@ test("policy", async ({}, info) => {
     await page.locator(".fold-document").focus();
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("swap", async ({}, info) => {
+test("swap", async ({}, info) => twice(info, async () => {
   const { page, t, folder, note, source, capture, close, publicIdentifiers } = await launchBench(info, "swap");
   try {
     await glass(page, t);
@@ -1259,4 +1293,4 @@ test("swap", async ({}, info) => {
     await capture("never-online");
     await panel.locator("[data-swap-close]").click();
   } finally { await close(); }
-});
+}));

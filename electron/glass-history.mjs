@@ -4,12 +4,12 @@ import path from "node:path";
 import { replayJournalText } from "../shared/glass-core.mjs";
 
 const writes = new Set(["add", "set", "delete", "restore", "asset-display", "clip-save", "voice-memo", "voice-lecture",
-  "layer", "bring", "merge-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "canvas-save"]);
+  "layer", "bring", "merge-accept", "flatten-accept", "merge-undo", "lift-up", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "canvas-save", "study-up", "study-find"]);
 export const HISTORY_DEPTH = 100;
 const HISTORY_BYTES = 64 * 1024 * 1024;
 const entryBytes = entry => entry.events.reduce((sum, event) =>
   sum + (Buffer.isBuffer(event.forward) ? event.forward.length : 0) + (Buffer.isBuffer(event.inverse) ? event.inverse.length : 0), 0);
-export const recordsHistory = input => writes.has(input.action) || input.action === "board" && input.mode !== "load" || input.action === "card" && input.mode === "page";
+export const recordsHistory = input => writes.has(input.action) && !(input.action === "study-find" && input.preview === true) || input.action === "board" && input.mode !== "load" || input.action === "card" && input.mode === "page";
 
 export class GlassHistory {
   constructor(service) {
@@ -188,6 +188,7 @@ export class GlassHistory {
     const entry = source?.at(-1);
     this.lastEntry = null;
     let message;
+    const highlights = { restore: [], drop: [] };
     if (entry) {
       await this.service.initialize();
       const journal = this.service.journalFor(note);
@@ -208,6 +209,10 @@ export class GlassHistory {
       }
       for (const event of events) {
         const records = direction === "undo" ? event.inverse : event.forward;
+        // A flatten also dropped study highlights (another store): report them so the reader restores or drops them again.
+        const merge = !event.asset && [...event.forward, ...event.inverse].find(record => record.op === "merge" && record.kind === "flatten" && record.highlights?.length);
+        const last = merge && records.findLast(record => record.mergeId === merge.mergeId && (record.op === "merge" || record.op === "merge-undo"));
+        if (last) (last.op === "merge-undo" && last.undone !== false ? highlights.restore : highlights.drop).push(...merge.highlights);
         if (event.asset && event.inverse === null) {
           if (direction === "undo") {
             try { await this.service.replaySwapAttachment(event, true); }
@@ -222,6 +227,6 @@ export class GlassHistory {
     }
     return { ...await this.service.list({ note: normalized }), ...this.state(normalized), changed: !!entry,
       markdownChanged: !!entry?.events.some(event => event.source), saved: this.service.pending.length === 0,
-      ...(message ? { message } : {}) };
+      ...(message ? { message } : {}), ...(highlights.restore.length || highlights.drop.length ? { highlights } : {}) };
   }
 }

@@ -205,7 +205,9 @@ try {
   passed.push("Alt+] / Alt+[ change the front layer and show its name; Alt+digit still toggles a layer");
 
   // Scratchpad during a lecture recording: the entry carries the recording time.
-  await tray.locator('[data-glass-tool="lecture"]').click();
+  // Lecture lives in the Media menu.
+  await tray.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="lecture"]').click();
   await clickIn(para(paragraph("Water balance", 1)), 0.3, 0.3);
   await expect(page.locator('[data-voice-pill="recording"]')).toHaveAttribute("data-voice-mode", "lecture");
   await page.waitForTimeout(1_500);
@@ -266,7 +268,8 @@ try {
   passed.push("workspace \"Exam week\" on 4 restores Fold, sheets, layers and Glass; Clean reader, Study, Annotate stay on 1 to 3");
 
   // Side tile: one tile beside the page swaps second note, board, Tutor and timeline by key, and sizes by key.
-  await tray.locator('[data-glass-tool="timeline"]').click();
+  await tray.locator("[data-glass-media]").click();
+  await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
   await expect(page.locator(".glass-timeline")).toHaveCount(1);
   await tray.locator('[data-glass-tool="select"]').click();
   const side = page.locator("aside[data-side-tile]");

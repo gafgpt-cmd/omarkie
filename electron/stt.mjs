@@ -1,7 +1,8 @@
 // G21: run the user's local speech-to-text hook. One process per utterance; the audio path
 // travels in OMARKIE_STT_AUDIO, never interpolated into a shell string. No network here.
 import { spawn } from "node:child_process";
-import { copyFile, mkdir, readdir, readFile, stat, unlink } from "node:fs/promises";
+import { access, copyFile, mkdir, readdir, readFile, stat, unlink } from "node:fs/promises";
+import { constants } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { cleanTranscript, voiceDefaults } from "../shared/voice.mjs";
@@ -27,7 +28,7 @@ export function sttConfigured(environment = process.env) {
   return typeof environment.OMARKIE_STT === "string" && environment.OMARKIE_STT.trim().length > 0;
 }
 
-// A bare value is one executable; `["cmd", "arg"]` adds arguments. `{wav}` is an opt-in placeholder.
+// A bare value is one executable; `["cmd", "arg"]` adds arguments. `{wav}` and `{lang}` are opt-in placeholders.
 export function sttArgv(configured) {
   const value = typeof configured === "string" ? configured.trim() : "";
   if (!value) return null;
@@ -35,6 +36,82 @@ export function sttArgv(configured) {
   try { argv = value.startsWith("[") ? JSON.parse(value) : [value]; }
   catch { return null; }
   return Array.isArray(argv) && argv.length && argv.every(part => typeof part === "string" && part && !part.includes("\0")) ? argv : null;
+}
+
+// OM-160: one resolver for every speech reader. Order: env → app-data `stt` file → the Omarchy
+// dictation backend's file mode → whisper-cli with a local model → none. Each answer says which one won.
+const executable = async (name, environment) => {
+  for (const directory of String(environment.PATH ?? "").split(path.delimiter).filter(path.isAbsolute)) {
+    const file = path.join(directory, name);
+    try { await access(file, constants.X_OK); return file; } catch { /* next */ }
+  }
+  return null;
+};
+
+const quiet = (argv, environment, timeoutMs = 3_000) => new Promise(resolve => {
+  let stdout = "";
+  try {
+    const child = spawn(argv[0], argv.slice(1), { env: environment, stdio: ["ignore", "pipe", "ignore"], timeout: timeoutMs, windowsHide: true });
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", chunk => { if (stdout.length < 65_536) stdout += chunk; });
+    child.once("error", () => resolve(null));
+    child.once("close", code => resolve(code === 0 ? stdout : null));
+  } catch { resolve(null); }
+});
+
+async function superwhisperMode(binary, environment) {
+  try { return JSON.parse(await quiet([binary, "models", "show"], environment) ?? "").processing ?? null; }
+  catch { return null; }
+}
+
+async function whisperModel(environment) {
+  const data = environment.XDG_DATA_HOME || (environment.HOME ? path.join(environment.HOME, ".local", "share") : "");
+  for (const directory of data ? [path.join(data, "whisper.cpp", "models"), path.join(data, "whisper.cpp")] : []) {
+    const names = (await readdir(directory).catch(() => [])).filter(name => /^ggml-.+\.bin$/.test(name)).sort();
+    if (names.length) return path.join(directory, names.find(name => !name.includes(".en.")) ?? names[0]);
+  }
+  return null;
+}
+
+export async function resolveStt({ environment = process.env, appData } = {}) {
+  if (sttConfigured(environment)) {
+    const argv = sttArgv(environment.OMARKIE_STT);
+    return { argv, source: "env", engine: "OMARKIE_STT", valid: !!argv };
+  }
+  const saved = appData ? (await readFile(path.join(appData, "stt"), "utf8").catch(() => "")).trim() : "";
+  if (saved) {
+    const argv = sttArgv(saved);
+    return { argv, source: "file", engine: "stt", valid: !!argv };
+  }
+  const notes = [];
+  const config = environment.XDG_CONFIG_HOME || (environment.HOME ? path.join(environment.HOME, ".config") : "");
+  const backend = config ? (await readFile(path.join(config, "omarchy", "defaults", "dictation"), "utf8").catch(() => "")).trim().split(/\s+/)[0] : "";
+  if (/^[a-z0-9][a-z0-9-]*$/.test(backend)) {
+    const binary = await executable(backend, environment);
+    if (!binary) notes.push({ engine: backend, reason: "missing" });
+    else if (backend === "voxtype") return { argv: [binary, "transcribe", "{wav}"], source: "omarchy", engine: "voxtype", valid: true, notes };
+    else if (backend === "superwhisper") {
+      const mode = await superwhisperMode(binary, environment);
+      if (mode === "offline" || mode === "offline_lite") return { argv: [binary, "transcribe", "{wav}"], source: "omarchy", engine: "superwhisper", valid: true, notes };
+      notes.push({ engine: backend, reason: mode === "cloud" ? "cloud" : "unknown-mode" });
+    } else notes.push({ engine: backend, reason: "no-file-mode" });
+  }
+  const whisper = await executable("whisper-cli", environment);
+  if (whisper) {
+    const model = await whisperModel(environment);
+    if (model) return { argv: [whisper, "-nt", "-np", "-l", "{lang}", "-m", model, "-f", "{wav}"], source: "path", engine: "whisper-cli", valid: true, notes };
+    notes.push({ engine: "whisper-cli", reason: "no-model" });
+  }
+  return { argv: null, source: null, engine: null, valid: false, notes };
+}
+
+// File-mode engines print progress before the words (voxtype: "Loading audio file", "Audio format", "Processing N samples").
+const engineHeader = /^(?:Loading audio file: .*|Audio format: .*|Processing \d+ samples .*)$/;
+export function engineTranscript(stdout) {
+  const lines = String(stdout ?? "").replace(/\r\n?/g, "\n").split("\n");
+  let start = 0;
+  while (start < lines.length && (engineHeader.test(lines[start].trim()) || (start > 0 && !lines[start].trim()))) start += 1;
+  return lines.slice(start).join("\n");
 }
 
 // PTT is one short utterance; memo and lecture chunks may be a full minute each.
@@ -55,7 +132,9 @@ function killTree(child) {
 export function runStt({ argv, audio, language = "auto", mode = "dictation", timeoutMs, environment = process.env, signal }) {
   const [command, ...rest] = argv ?? [];
   if (!command) return Promise.resolve({ ok: false, code: "hook-missing", text: null, message: sttFailures["hook-missing"] });
-  const args = rest.map(part => part.split("{wav}").join(audio));
+  // `{lang}` is the primary language subtag (en-GB -> en), the form whisper-cli's `-l` takes.
+  const lang = (language || "auto").split(/[-_]/)[0].toLowerCase();
+  const args = rest.map(part => part.split("{wav}").join(audio).split("{lang}").join(lang));
   const env = { ...environment, OMARKIE_STT_AUDIO: audio, OMARKIE_STT_LANG: language || "auto",
     OMARKIE_STT_MODE: mode, OMARKIE_STT_TIMESTAMPS: "none", OMARKIE_STT_PROTOCOL: "text" };
   const limit = timeoutMs ?? sttTimeout(mode);
@@ -95,7 +174,7 @@ export function runStt({ argv, audio, language = "auto", mode = "dictation", tim
         finish({ ok: false, code: mapped, text: null, message: sttFailures[mapped], exit: code, stderr: stderr.trim() });
         return;
       }
-      const text = cleanTranscript(stdout);
+      const text = cleanTranscript(engineTranscript(stdout));
       if (!text) { finish({ ok: false, code: "no-speech", text: null, message: sttFailures["no-speech"], stderr: stderr.trim() }); return; }
       finish({ ok: true, code: "ok", text, stderr: stderr.trim() });
     });

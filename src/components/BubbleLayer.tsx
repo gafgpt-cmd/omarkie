@@ -11,7 +11,7 @@ import { anchorFrom } from "../glass/glass-state";
 import type { GlassMagnet } from "../glass/glass-model";
 import { elementNode } from "../glass/element-node";
 import { elementKindName } from "../glass/element-label";
-import { Mic, Square } from "lucide-react";
+import { LayoutDashboard, Mic, Square } from "lucide-react";
 import { transcribeCapture, VoiceRecorder, voiceInfo } from "../voice/voice-client";
 import { t } from "../i18n";
 import { renderPayload } from "./payload-controls";
@@ -87,9 +87,9 @@ function Anchored({ node, bound, placement, gap, along = 0, children }: { node: 
   return <div className="bubble-anchor" ref={box}>{children}</div>;
 }
 
-export default function BubbleLayer({ root, editor, note, live, pin, magnets, reload, onDelete, exam = false, reveal }: {
+export default function BubbleLayer({ root, editor, note, live, pin, magnets, reload, onDelete, onSendBoard, exam = false, reveal }: {
   root: HTMLElement; editor(): EditorHandle | undefined; note: string; live?: LiveTutor; pin(reply: TutorReply): Promise<boolean>;
-  magnets: GlassMagnet[]; reload(): Promise<void> | undefined; onDelete(id: string): void; exam?: boolean; reveal?(id: string): void;
+  magnets: GlassMagnet[]; reload(): Promise<void> | undefined; onDelete(id: string): void; onSendBoard?(comment: { id: string; line: number; text: string }): void; exam?: boolean; reveal?(id: string): void;
 }) {
   const scroller = root.parentElement!;
   const saved = useMemo(() => magnets.flatMap(magnet => bubbleFrom(magnet) ?? []), [magnets]);
@@ -358,6 +358,9 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
             <button type="button" className="bubble-mark" data-bubble-mark aria-pressed={bubble.marked}
               title={bubble.marked ? t("Marked for exam") : t("Mark for exam")}
               onClick={() => void store({ ...bubble, marked: !bubble.marked }).catch(failure => setError(failure.message))}>★</button>
+            {onSendBoard && <button type="button" className="bubble-mark" data-bubble-board aria-label={t("Send to board")}
+              title={t("Put this comment on this note's board as a card that links back here")}
+              onClick={() => onSendBoard({ id: bubble.id, line: bubble.line, text: [bubble.text, ...bubble.thread.map(entry => entry.text)].filter(Boolean).join("\n\n") })}><LayoutDashboard size={13} aria-hidden="true" /></button>}
             <button type="button" className="bubble-close" data-bubble-delete aria-label={t("Move to trash")}
               onClick={() => onDelete(bubble.id)}>×</button>
             <button type="button" className="bubble-close" aria-label={t("Close comment")} onClick={() => void close()}>×</button>
@@ -386,12 +389,13 @@ export default function BubbleLayer({ root, editor, note, live, pin, magnets, re
                 placeholder={t("Ask one thing about this element")} />
             </label>
             <div className="bubble-actions">
-              {voiceReady && <button type="button" className="bubble-mic" data-bubble-mic={mic} aria-pressed={mic === "recording"}
+              <button type="button" className="bubble-mic" data-bubble-mic={mic} aria-pressed={mic === "recording"}
                 aria-label={mic === "recording" ? t("Stop dictation") : t("Dictate the question")}
-                title={mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
-                disabled={mic === "transcribing" || asking} onClick={() => void dictate()}>
+                aria-disabled={!voiceReady || undefined} aria-description={voiceReady ? undefined : t("Set OMARKIE_STT to use voice.")}
+                title={!voiceReady ? `${t("Dictate the question")}: ${t("Set OMARKIE_STT to use voice.")}` : mic === "recording" ? t("Stop and transcribe") : t("Speak the question; the transcript stays local")}
+                disabled={mic === "transcribing" || asking} onClick={() => { if (voiceReady) void dictate(); else setError(t("Set OMARKIE_STT to use voice.")); }}>
                 {mic === "recording" ? <Square size={11} /> : <Mic size={12} />}
-              </button>}
+              </button>
               <button type="button" className="bubble-xray-toggle" aria-expanded={xray} onClick={() => setXray(value => !value)}>{t("X-ray preview")}</button>
               {live
                 ? <button type="submit" className="primary-button" data-bubble-send disabled={asking || blocked.length > 0 || !question.trim() || !sentText.trim()}>

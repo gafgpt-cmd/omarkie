@@ -61,8 +61,8 @@ async function openBoard(page) {
   const display = page.getByRole("button", { name: "Display", exact: true });
   await display.click();
   await page.getByRole("menuitemcheckbox", { name: "Learning mode", exact: true }).click();
-  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
-  await page.getByRole("dialog", { name: "Canvas board", exact: true }).getByRole("button", { name: /^Mapa/ }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  await page.getByRole("dialog", { name: "Canvas", exact: true }).getByRole("button", { name: /^Mapa/ }).click();
   const dialog = page.getByRole("dialog", { name: "Mapa.canvas", exact: true });
   await expect(dialog).toBeVisible();
   return dialog;

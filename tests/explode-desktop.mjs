@@ -238,7 +238,7 @@ try {
   const close = page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") });
   const layers = page.locator(".explode-layers button");
   const layerCount = await layers.count();
-  const lastControl = layerCount > 0 ? layers.last() : close;
+  const lastControl = layerCount > 0 ? layers.last() : page.locator(".explode-bar [data-help]").last();
   await page.keyboard.press("d");
   await expect(view(page)).toHaveAttribute("data-side-mode", "right");
   await expect(dial).toBeFocused();
@@ -250,6 +250,11 @@ try {
   await expect(page.locator("[data-explode-board]")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(close).toBeFocused();
+  const helps = page.locator(".explode-bar [data-help]");
+  for (let i = 0; i < await helps.count(); i++) {
+    await page.keyboard.press("Tab");
+    await expect(helps.nth(i)).toBeFocused();
+  }
   for (let i = 0; i < layerCount; i++) {
     await page.keyboard.press("Tab");
     await expect(layers.nth(i)).toBeFocused();

@@ -19,7 +19,6 @@ export interface FoldEgress { kind: EgressKind; destination: string | null }
 
 export interface FoldRoutePreferences {
   foldSlots?: unknown;
-  payloadEnabled?: boolean;
   payloadBaseUrl?: string;
   payloadModel?: string;
   payloadAllowedOrigins?: string[];

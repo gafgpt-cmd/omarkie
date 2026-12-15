@@ -460,7 +460,7 @@ function LinkPicker({ note, markdown, link, setLink }: { note: string; markdown(
 // Creation stays explicit: one dialog for the kinds; the card lands where the reader clicked or dropped it.
 // The title is typed on the card itself once it is on the page.
 export function NewCardDialog({ blocks, block, note, markdown, close, create }: {
-  blocks: GlassBlock[]; block: GlassBlock; note: string; markdown(): string;
+  blocks(): GlassBlock[]; block: GlassBlock; note: string; markdown(): string;
   close(): void; create(card: GlassCard): void | Promise<boolean>;
 }) {
   const [kind, setKind] = useState<CardKind>("static");
@@ -502,7 +502,7 @@ export function NewCardDialog({ blocks, block, note, markdown, close, create }: 
         answer: kind === "prompt" ? answer.trim() : "", answerAt: "", choices: kind === "menu" ? choices : [],
         formula: kind === "calc" ? formula.trim() : "", inputs, unit: kind === "calc" ? outputUnit.trim() : "",
         citation: kind === "calc" || kind === "flow" ? citation.trim() : "", precision: Number(precision) || 0, flow, proposed: false,
-        anchor: kind === "prompt" ? captureAnchor(anchorBlock, blocks) : anchorOf(anchorBlock),
+        anchor: kind === "prompt" ? captureAnchor(anchorBlock, blocks()) : anchorOf(anchorBlock),
         x: 0, y: 0, w: 300, folded: kind === "prompt", marked: false,
       });
       if (result) {

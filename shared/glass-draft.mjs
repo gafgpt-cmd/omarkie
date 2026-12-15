@@ -3,7 +3,7 @@
 // exports and boards until the user accepts them. No new layer: a draft lives on its kind's layer.
 import { magnetLayerOf } from "./glass-layers.mjs";
 
-const draftFields = ["proposed", "by", "run", "credit"];
+const draftFields = ["proposed", "by", "run", "credit", "gap"];
 const runPattern = /^[A-Za-z0-9_-]{4,64}$/;
 const byPattern = /^[\p{L}\p{N} ._-]{1,40}$/u;
 
@@ -39,6 +39,10 @@ export function splitDraftFields(fields) {
     } else if (name === "run") {
       if (!validRunId(value)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
       draft.run = value;
+    } else if (name === "gap") {
+      const term = clean(value, 120);
+      if (!term) throw new Error("A gap names the missing term in 1-120 characters.");
+      draft.gap = term;
     } else {
       const credit = creditOf(value);
       if (!credit) throw new Error("A source credit needs an http(s) link or a title.");
@@ -65,6 +69,20 @@ export function draftRows(magnets, saved) {
     const credit = creditOf(fields.credit);
     rows.push({ id: magnet.id, kind: String(fields.kind ?? magnet.kind ?? ""), layer: magnetLayerOf(magnet, saved) ?? "notes",
       run: validRunId(fields.run) ? fields.run : null, by: typeof fields.by === "string" ? fields.by : null, ...(credit ? { credit } : {}) });
+  }
+  return rows;
+}
+
+// What is missing: one row per gap mark (draft or kept), fixed once a card for the same term exists.
+export function gapRows(magnets) {
+  const live = magnets.filter(magnet => !magnet.deleted && typeof magnet.fields?.gap === "string");
+  const fixed = new Set(live.filter(magnet => magnet.fields.kind === "card").map(magnet => magnet.fields.gap.toLowerCase()));
+  const rows = [], seen = new Set();
+  for (const magnet of live) {
+    const term = magnet.fields.gap, key = term.toLowerCase();
+    if (magnet.fields.kind === "card" || seen.has(key)) continue;
+    seen.add(key);
+    rows.push({ id: magnet.id, term, anchor: magnet.fields.anchor, run: validRunId(magnet.fields.run) ? magnet.fields.run : null, fixed: fixed.has(key) });
   }
   return rows;
 }

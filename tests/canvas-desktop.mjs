@@ -71,7 +71,7 @@ async function run(language, steps) {
         return popup;
       },
       async pickMapa() {
-        const picker = page.getByRole("dialog", { name: language === "es" ? "Tablero Canvas" : "Canvas board", exact: true });
+        const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
         const name = picker.getByRole("textbox", { name: L("New board name"), exact: true });
         await expect(name).toBeFocused();
         assert.deepEqual(await name.evaluate(input => {
@@ -100,7 +100,7 @@ async function run(language, steps) {
 
 await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPassage, pickMapa, settle, boardPath, notePath }) => {
   // Open the board from the Learning rail: no board used yet, so the picker asks.
-  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await pickMapa();
   await page.evaluate(await readFile(new URL("../node_modules/axe-core/axe.min.js", import.meta.url), "utf8") + "\n;undefined");
   assert.deepEqual(await page.evaluate(async () => (await window.axe.run({ runOnly: ["landmark-no-duplicate-banner"] })).violations.flatMap(issue => issue.nodes.map(node => node.target))), []);
@@ -153,6 +153,12 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   const placed = (await disk()).nodes.find(item => item.id === clip.id);
   assert.equal(placed.y, clip.y + 6 * 80);
 
+  // The move leaves the card past the bottom of the view; DOM scroll-into-view does not pan the board, so the
+  // pointer could land on the pane. 0 fits the board from the keyboard; click once the card is the hit target.
+  await page.keyboard.press("0");
+  const hits = (id, x, y) => node(id).evaluate((card, [x, y]) => { const box = card.getBoundingClientRect(); return card.contains(document.elementFromPoint(box.left + x, box.top + y)); }, [x, y]);
+  await expect.poll(async () => await hits(clip.id, 12, 8) && await hits("file1", 12, 8), { message: "the moved card and the evidence card are in view" }).toBe(true);
+
   // Connect the evidence card, then group both.
   await node(clip.id).click({ position: { x: 12, y: 8 } });
   await node("file1").click({ position: { x: 12, y: 8 }, modifiers: ["Shift"] });
@@ -199,7 +205,7 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
   await expect.poll(() => page.evaluate(() => getSelection()?.anchorNode?.parentElement?.closest("p")?.textContent ?? "")).toContain("La cirugía de hombro");
 
   // Reopen: the board is restored; a note edit updates the live card, never the snapshot.
-  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(node(clip.id)).toContainText(passage);
   const frozen = (await disk()).nodes.find(item => item.id === clip.id);
@@ -215,7 +221,7 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
 
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
   await theme("dark");
-  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   await capture("board-dark");
@@ -244,9 +250,9 @@ await run("en", async ({ page, L, dialog, node, disk, capture, theme, selectPass
 });
 
 await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMapa, display }) => {
-  await expect(page.getByRole("button", { name: "Tablero Canvas", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Canvas", exact: true })).toBeVisible();
   await page.getByRole("button", { name: L("显示"), exact: true }).click();
-  await page.getByRole("menuitem", { name: "Tablero Canvas…", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Canvas…", exact: true }).click();
   await pickMapa();
   await capture("board-light");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
@@ -256,7 +262,7 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
   await capture("selection-light");
   await page.keyboard.press("Escape");
   await theme("dark");
-  await display("Canvas board…");
+  await display("Canvas…");
   await pickMapa();
   await capture("board-dark");
   await page.getByRole("button", { name: L("Close board"), exact: true }).click();
@@ -270,8 +276,8 @@ await run("es", async ({ page, L, dialog, capture, theme, selectPassage, pickMap
 await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }) => {
   // Live pass 2 (2026-12-10): an empty board says how to start, has no empty overview box, and a card
   // added at the edge of the view lands whole inside it, clear of the toolbar, controls and overview.
-  await page.getByRole("button", { name: "Canvas board", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Canvas board", exact: true });
+  await page.getByRole("button", { name: "Canvas", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Canvas", exact: true });
   await picker.getByRole("textbox", { name: L("New board name"), exact: true }).fill("Vacío");
   await picker.getByRole("button", { name: L("New board"), exact: true }).click();
   const empty = page.getByRole("dialog", { name: "Vacío.canvas", exact: true });
@@ -311,7 +317,7 @@ await run("en", async ({ page, L, dialog, node, disk, pickMapa, display, vault }
   await empty.getByRole("button", { name: L("Close board"), exact: true }).click();
   await expect(empty).toBeHidden();
 
-  await display("Canvas board…");
+  await display("Canvas…");
   await pickMapa();
   await dialog.getByRole("button", { name: L("Fit board to view"), exact: true }).click();
   const editor = dialog.getByRole("textbox", { name: L("Card text") });

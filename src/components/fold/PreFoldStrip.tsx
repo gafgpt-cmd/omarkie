@@ -10,6 +10,7 @@ function countLabel(group: StripGroup, count: number) {
     case "ink": return t("{{count}} ink marks", { count });
     case "card": return t("{{count}} cards", { count });
     case "magnet": return t("{{count}} magnets", { count });
+    case "board": return t("{{count}} board cards", { count });
     case "navigation": return t("{{count}} labels and arrows", { count });
     case "redflag": return t("{{count}} red flags", { count });
   }
@@ -22,6 +23,7 @@ function reason(group: StripGroup) {
     case "ink": return t("Suggested: keep · you circled or underlined them");
     case "card": return t("Suggested: keep · you study them as cards");
     case "magnet": return t("Suggested: keep · your notes explain these lines");
+    case "board": return t("Suggested: keep · these lines have cards on the note board");
     case "navigation": return t("Suggested: let fold · they point the way, they are not facts");
     case "redflag": return t("Suggested: keep · contraindications, dose limits, warnings");
   }

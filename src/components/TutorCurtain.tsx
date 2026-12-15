@@ -13,7 +13,9 @@ import { renderTutorAnswer } from "./tutor-citations";
 import type { LiveTutor } from "./tutor-live";
 import { TutorConnection, TutorReceiptStatus } from "./TutorConnection";
 import { tutorLabels, tutorReply, type TutorDraft, type TutorReply, type TutorVerb } from "./tutor-verbs";
+import { newStudyRun, runStudyUp, studyUpReady } from "../glass/study-up";
 import "./payload.css";
+import { HelpButton } from "./HelpButton";
 
 export function ProposalDiff({ before, after }: { before: string; after: string }) {
   return <div className="tutor-diff">
@@ -22,12 +24,12 @@ export function ProposalDiff({ before, after }: { before: string; after: string 
   </div>;
 }
 
-const modes = ["answer", "simplify", "check", "explain", "quiz", "exam", "glossary"] as const;
+const modes = ["answer", "simplify", "check", "explain", "quiz", "exam", "glossary", "study"] as const;
 const textRequired: Partial<Record<TutorVerb, true>> = { answer: true, check: true, propose: true, explain: true, grade: true };
 
-export default function TutorCurtain({ target, draft, preferences, pendingWrites, editable, canPropose, writeError, configure, close,
+export default function TutorCurtain({ target, studyTarget, draft, preferences, pendingWrites, editable, canPropose, writeError, configure, close,
   save, receive, proposals, live, localRoute, setRoute, makeCard, openSource }: {
-  target?: ReadingTarget; draft?: TutorDraft; preferences: Preferences; pendingWrites: boolean; editable: boolean; canPropose: boolean; writeError: string;
+  target?: ReadingTarget; studyTarget?: ReadingTarget; draft?: TutorDraft; preferences: Preferences; pendingWrites: boolean; editable: boolean; canPropose: boolean; writeError: string;
   configure(): void; close(): void; save(reply: TutorReply): Promise<boolean>; receive(reply: TutorReply): Promise<void>; proposals: ReactNode[];
   live?: LiveTutor; localRoute: boolean; setRoute(route: "local" | "payload"): void;
   makeCard(reply?: TutorReply): void; openSource(source: TutorSource): Promise<boolean>;
@@ -44,7 +46,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   const [payloadReply, setReply] = useState<TutorReply>(), [pinned, setPinned] = useState(new Set<string>());
   const [error, setError] = useState("");
   const connection = payloadConnection(preferences);
-  const anchor = context?.anchor ?? target, source = anchor?.block ?? "";
+  // Study it up reads the whole note; every other verb reads the chosen paragraph.
+  const anchor = mode === "study" ? studyTarget : context?.anchor ?? target, source = anchor?.block ?? "";
   const reply = localRoute ? live?.reply : payloadReply;
   const busy = payloadBusy || live?.status === "queued" || live?.status === "seen" || live?.status === "working";
   const canSend = localRoute || !!connection;
@@ -65,8 +68,18 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
     const entered = question.trim();
     const request = verb === "grade" && context?.text ? `${context.text.slice(0, 470)}\n\n${entered.slice(0, 520)}` : entered || (!textRequired[verb] ? t(tutorLabels[verb]) : "");
     if (!request) return;
-    const task = { anchor, verb, parent: context?.parent, text: entered };
+    const task: TutorDraft = { anchor, verb, parent: context?.parent, text: entered };
     setError("");
+    if (verb === "study") {
+      // Local tier first, in the same run the agent's pieces join; with no agent the local drafts are the whole run.
+      if (!studyUpReady()) { setError(t("Turn Glass on to study this note up.")); return; }
+      task.run = newStudyRun();
+      pending.current = true; setBusy(true);
+      try { await runStudyUp({ sentence: entered, run: task.run }); }
+      catch (err) { if (active.current) setError(t((err as Error).message)); return; }
+      finally { pending.current = false; if (active.current) setBusy(false); }
+      if (!(localRoute ? live?.owner : connection)) { if (active.current) setQuestion(""); return; }
+    }
     if (localRoute && live) {
       if (await live.send(task, request) && active.current) setQuestion("");
       return;
@@ -93,12 +106,12 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
   async function pin(reply: TutorReply) {
     if (!pinned.has(reply.id) && await save(reply) && active.current) setPinned(ids => new Set(ids).add(reply.id));
   }
-  const prompt = mode === "answer" ? "Ask one question about this text" : mode === "check" ? "Your correction" : mode === "explain" ? "Your explanation" : mode === "grade" ? "Your answer" : "Instructions (optional)";
+  const prompt = mode === "study" ? "One sentence: what to make (optional)" : mode === "answer" ? "Ask one question about this text" : mode === "check" ? "Your correction" : mode === "explain" ? "Your explanation" : mode === "grade" ? "Your answer" : "Instructions (optional)";
   return <aside className="payload-panel tutor-panel" ref={panel} tabIndex={-1} aria-label={t("Tutor")} {...side.attributes}
     onKeyDown={event => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.stopPropagation(); close(); } }}>
     {side.edge}
     <header><h2><Sparkles size={14} />{t("Tutor")} <small>{t(localRoute ? "Local agent" : "Payload")}</small></h2>
-      <div className="right-panel-actions">{side.toggle}
+      <div className="right-panel-actions"><HelpButton topic="tutor" />{side.toggle}
         <button type="button" className="icon-button" aria-label={t("Close Tutor")} title={t("Close Tutor")} onClick={close}><X size={16} /></button></div></header>
     <div className="payload-body">
       {live && <div className="study-actions tutor-routes" role="group" aria-label={t("Tutor route")}>
@@ -108,12 +121,13 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       {localRoute ? <div id="payload-send-notice" className="payload-notice">
         <p>{t("Only the selected paragraph and question go to the local agent. Nothing is sent to Payload.")}</p>
         {live && <TutorConnection live={live} />}
-      </div> : <PayloadNotice origin={connection?.confirmedOrigin} enabled={preferences.payloadEnabled} paragraph configure={configure} />}
+      </div> : <PayloadNotice origin={connection?.confirmedOrigin} paragraph configure={configure} />}
       {sourcePreview ? <details className="tutor-source"><RenderedHtml as="summary" html={sourcePreview.quote} />
         <RenderedHtml html={sourcePreview.text} /></details> : <p>{t("Select text in a paragraph to ask the Tutor.")}</p>}
       {anchor && !validSource && <p className="form-error">{t("Select non-empty text up to 24 KB.")}</p>}
       <div className="study-actions tutor-verbs" role="group" aria-label={t("Tutor actions")}>
-        {modes.map(verb => <button type="button" key={verb} aria-pressed={verb === mode} disabled={!anchor || busy} onClick={() => choose(verb)}>{t(tutorLabels[verb])}</button>)}
+        {modes.map(verb => <button type="button" key={verb} aria-pressed={verb === mode} disabled={!(verb === "study" ? studyTarget : context?.anchor ?? target) || busy}
+          title={verb === "study" ? t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)") : undefined} onClick={() => choose(verb)}>{t(tutorLabels[verb])}</button>)}
         <button type="button" disabled={!anchor || busy} onClick={() => makeCard(reply)}>{t("制作卡片")}</button>
       </div>
       <form aria-describedby="payload-send-notice" onSubmit={event => { event.preventDefault(); void send(mode); }}>
@@ -133,7 +147,8 @@ export default function TutorCurtain({ target, draft, preferences, pendingWrites
       {localRoute && live?.status && <TutorReceiptStatus status={live.status} />}
       {proposals.length > 0 && <p>{t("Drafted on the Proposals sheet. The note is unchanged.")}</p>}
       {(error || writeError || localRoute && live?.problem) && <p role="alert" className="form-error">{error || writeError || live?.problem}</p>}
-      {reply && <section className="tutor-answer" aria-label={t("Tutor answer")}>
+      {reply?.verb === "study" && <p role="status">{t("The agent's drafts joined the run. Review them in the drafts tray.")}</p>}
+      {reply && reply.verb !== "study" && <section className="tutor-answer" aria-label={t("Tutor answer")}>
         <RenderedHtml as="q" html={renderPayloadInline(reply.anchor.quote)} />
         {reply.text && <p>{reply.text}</p>}
         <RenderedHtml className="payload-result" html={answer?.html ?? ""} onClick={event => {

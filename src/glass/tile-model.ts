@@ -17,6 +17,8 @@ export interface TileMark {
   dh: number;
   rotate: number;
   fuse: boolean;
+  // A floating copy: the words stay readable at home and a second piece floats on the same thread.
+  copy?: boolean;
 }
 
 export interface TileRect { line: number; x: number; y: number; w: number; h: number }
@@ -35,6 +37,7 @@ export interface TileBox {
   dh: number;
   rotate: number;
   fuse: boolean;
+  copy?: boolean;
   id?: string;
 }
 
@@ -46,11 +49,11 @@ export function tileFromMagnet(magnet: GlassMagnet): TileMark | undefined {
   if (!anchor?.landmarks.length) return;
   return { id: magnet.id, anchor, dx: number(fields.dx, -tileDefaults.shift, tileDefaults.shift), dy: number(fields.dy, -tileDefaults.shift, tileDefaults.shift),
     dw: number(fields.dw, -tileDefaults.shift, tileDefaults.shift), dh: number(fields.dh, -tileDefaults.shift, tileDefaults.shift),
-    rotate: number(fields.rotate, -tileDefaults.turn, tileDefaults.turn), fuse: fields.fuse === true };
+    rotate: number(fields.rotate, -tileDefaults.turn, tileDefaults.turn), fuse: fields.fuse === true, ...(fields.copy === true ? { copy: true } : {}) };
 }
 
 export function tileFields(tile: TileMark): Record<string, unknown> {
-  return { kind: "tile", anchor: tile.anchor, dx: tile.dx, dy: tile.dy, dw: tile.dw, dh: tile.dh, rotate: tile.rotate, fuse: tile.fuse };
+  return { kind: "tile", anchor: tile.anchor, dx: tile.dx, dy: tile.dy, dw: tile.dw, dh: tile.dh, rotate: tile.rotate, fuse: tile.fuse, copy: tile.copy === true };
 }
 
 export function newTileId() {
@@ -85,9 +88,36 @@ export function tileBoxes(rects: readonly TileRect[], marks: ReadonlyMap<number,
     const h = Math.max(tileDefaults.min, bottom - top + tileDefaults.padY * 2 + (mark?.dh ?? 0));
     boxes.push({ key: `tile-${first.line}`, line: first.line, lines, x: Math.round(left - tileDefaults.padX + (mark?.dx ?? 0)),
       y: Math.round(top - tileDefaults.padY + (mark?.dy ?? 0)), w: Math.round(w), h: Math.round(h), dx: mark?.dx ?? 0, dy: mark?.dy ?? 0, dw: mark?.dw ?? 0, dh: mark?.dh ?? 0,
-      rotate: mark?.rotate ?? 0, fuse: mark?.fuse === true, ...(mark ? { id: mark.id } : {}) });
+      rotate: mark?.rotate ?? 0, fuse: mark?.fuse === true, ...(mark?.copy ? { copy: true } : {}), ...(mark ? { id: mark.id } : {}) });
   }
   return boxes;
+}
+
+// Floating blocks (manual explosion): a stored tile moved off its home. The tile offset is the float offset,
+// so a tile moved in 0.4.0 opens as a floating block where it was left.
+export const floating = (box: Pick<TileBox, "id" | "dx" | "dy">) => !!box.id && (box.dx !== 0 || box.dy !== 0);
+
+export interface Spot { x: number; y: number; w: number; h: number }
+
+// Release speed in px per ms over the last moves; a pointer that rested `flingRest` ms first has none, so it places.
+export const flingRest = 250;
+export function flingSpeed(samples: readonly { x: number; y: number; t: number }[], now: number) {
+  const recent = samples.filter(sample => now - sample.t < flingRest), first = recent[0], last = recent.at(-1);
+  return first && last && last.t > first.t ? Math.hypot(last.x - first.x, last.y - first.y) / (last.t - first.t) : 0;
+}
+// Where a flung block lands: the side margin it was thrown towards, clear of the text column and of the
+// pieces already parked there; the other margin when that side has no room. Coordinates are the page's.
+export function marginSpot(piece: Spot, home: Spot, column: { left: number; right: number }, page: { width: number }, parked: readonly Spot[], toward: 1 | -1) {
+  const gap = 16, sides = toward > 0 ? [1, -1] : [-1, 1];
+  const room = (side: number) => side > 0 ? page.width - column.right - gap : column.left - gap;
+  const side = sides.find(each => room(each) >= piece.w) ?? sides.reduce((best, each) => room(each) > room(best) ? each : best);
+  // A block wider than the margin is narrowed to fit it (never below a readable 160 px).
+  const w = Math.min(piece.w, Math.max(160, room(side))), dw = w - piece.w;
+  const x = side > 0 ? column.right + gap : Math.max(0, column.left - gap - w);
+  let y = Math.max(0, home.y);
+  const hits = (top: number) => parked.find(spot => x < spot.x + spot.w && x + w > spot.x && top < spot.y + spot.h && top + piece.h > spot.y);
+  for (let hit = hits(y), guard = 0; hit && guard < 200; hit = hits(y), guard++) y = hit.y + hit.h + 8;
+  return { dx: Math.round(x - home.x), dy: Math.round(y - home.y), dw: Math.round(dw) };
 }
 
 // Which sheet a point lands on; the top-most (last painted) tile wins where two overlap.

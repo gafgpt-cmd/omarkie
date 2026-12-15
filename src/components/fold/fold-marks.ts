@@ -8,7 +8,7 @@ import type { InkPart } from "../../glass/ink-model";
 import type { StudyMark } from "../learning-overlays";
 
 export type FoldMarkKind = "highlight" | "ink" | "sticky" | "magnet" | "card";
-export type MagnetType = "clip" | "card" | "image" | "question" | "arrow" | "label" | "comment" | "voice" | "other";
+export type MagnetType = "clip" | "card" | "image" | "question" | "arrow" | "label" | "comment" | "voice" | "board" | "other";
 
 export interface FoldInk { stroke: string; tool: InkTool; color: string; size: number; part: InkPart }
 

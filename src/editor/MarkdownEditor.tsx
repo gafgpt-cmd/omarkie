@@ -26,6 +26,7 @@ import type { DocumentRecord } from "../types";
 import type { Preferences } from "../preferences";
 import type { BlockArguments } from "./blockCommands.ts";
 import { t } from "../i18n";
+import { didStep, redidStep, undidStep } from "../app-history";
 import type { Heading } from "./markdown.ts";
 import { localImageSources, numberedBlocks, rememberImageSizes, speechText } from "./markdown.ts";
 import { ttsTextLimit } from "../../shared/tts.mjs";
@@ -50,8 +51,8 @@ export interface EditorHandle {
   jump(line: number, range?: EditorRange): void;
   wrap(before: string, after?: string): void;
   codeBlock(): void;
-  undo(): void;
-  redo(): void;
+  undo(anywhere?: boolean): void;
+  redo(anywhere?: boolean): void;
   focus(): void;
   richMode(): boolean;
   command(action: string, args?: BlockArguments): void;
@@ -280,9 +281,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       });
       syncing.current = false;
     }
-    function history(redo = false) {
+    // `anywhere`: the app history takes a text step back while the page is being read, and leaves focus where it is.
+    function history(redo = false, anywhere = false) {
       const doc = model.current;
-      if (!doc || editingBlocked(doc.readingHistory(redo))) return;
+      if (!doc || editingBlocked(anywhere || doc.readingHistory(redo))) return;
       if (!activeMode.current && source.current) {
         const s = source.current.state.selection.main;
         doc.selection = { anchor: s.anchor, head: s.head };
@@ -291,7 +293,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         if (redo) rich.current?.redo(); else rich.current?.undo();
       } else if (redo ? doc.redo() : doc.undo()) {
         if (activeMode.current) rich.current?.render(); else syncSource();
-        publish(); focusEditor();
+        publish();
+        if (!anywhere) focusEditor();
       }
     }
     function insertImage(file: File) { imageQueue.current = imageQueue.current.then(() => insertImageNow(file)); return imageQueue.current; }
@@ -673,8 +676,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         },
         clearFormat: () => { if (activeMode.current && !viewOptions.current.readOnly) rich.current?.clearFormat(); },
         findNext: (back = false) => { if (activeMode.current) findNext(back); else if (source.current) (back ? codeMirror!.cmFindPrevious : codeMirror!.cmFindNext)(source.current); },
-        undo: () => history(),
-        redo: () => history(true),
+        undo: anywhere => history(false, anywhere),
+        redo: anywhere => history(true, anywhere),
         focus: focusEditor,
         richMode: () => activeMode.current,
         // The rich parse already collected headings; reuse them while the text is unchanged.
@@ -695,6 +698,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         original.content,
         original.lineEnding || "\n",
       );
+      // The app history keeps the order of steps across panels; only the document on screen is edited.
+      model.current.onHistory = step => {
+        if (!root.current?.closest(".document-editor")?.hasAttribute("hidden")) (step === "did" ? didStep : step === "undid" ? undidStep : redidStep)("text");
+      };
       let cancelled = false, started = false;
       const start = () => {
         if (cancelled || started) return;
@@ -792,7 +799,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         onBlur={citationVault ? event => { if (!event.currentTarget.contains(event.relatedTarget)) picker.close(); } : undefined}
         onPointerDownCapture={citationVault ? event => { if (!(event.target as Element).closest(".emoji-completion")) picker.close(); } : undefined}
       >
-        {active && preferences?.grammarEnabled && host.checkGrammar && (
+        {active && preferences && host.checkGrammar && (
           <Suspense fallback={null}>
             <GrammarCheck key={JSON.stringify([preferences.grammarUrl, preferences.grammarOrigin])}
               url={preferences.grammarUrl} approvedOrigin={preferences.grammarOrigin}

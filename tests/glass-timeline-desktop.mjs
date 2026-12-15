@@ -64,7 +64,8 @@ async function capture(page, name) {
 {
   const { app, page, errors } = await open();
   try {
-    await page.locator('[data-glass-tool="timeline"]').click();
+    await page.locator("[data-glass-media]").click();
+    await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
     const timeline = page.locator(".glass-timeline");
     await expect(timeline).toBeVisible();
     await expect.poll(() => page.locator(".glass-timeline-transcript button").count()).toBe(2);
@@ -105,7 +106,7 @@ async function capture(page, name) {
     });
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
     const pinHere = page.locator("[data-glass-pin-here]");
-    await pinHere.scrollIntoViewIfNeeded();
+    await pinHere.evaluate(el => el.scrollIntoView({ block: "center" }));
     const [target, tray] = await Promise.all([pinHere.boundingBox(), page.locator(".glass-tray").boundingBox()]);
     assert.ok(target && tray && target.y + target.height <= tray.y, "the player controls are reachable above the tray at 200%");
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1));

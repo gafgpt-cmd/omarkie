@@ -1,33 +1,45 @@
-# Canvas board
+# Canvas
 
 `.canvas` files in the open folder, in the [JSON Canvas 1.0](https://jsoncanvas.org/spec/1.0/) format Obsidian uses.
 
-- Open **Display → Canvas board…** or choose **Canvas board** in the Learning rail to reopen the last board in the folder.
+- Open **Display → Canvas…** or choose **Canvas** in the Learning rail to reopen the last board in the folder. Old name: Canvas board.
   Explode **Open free board** opens the note's paired board ([document-workflows](document-workflows.md)).
 - Cards: text (Markdown), note (live, optional `#Heading` subpath), link, group. Edges keep sides, ends, colour, label.
 - Save: after a short pause; closing flushes. Writes are atomic and check the file hash first.
 - Off until opened: the board UI is a lazy chunk; no `.canvas` read at startup.
 
-## Note board = Board layer
+## Note board (layer)
 
 Each note has one paired board. It is a layer, on top of the Layers stack.
 
 | Where | Does |
 |---|---|
-| Layers panel, **Board** row | eye: board cards float beside the text they came from; slider: their opacity; **Spread**: the whole board |
+| Layers panel, **Note board** row | eye: board cards float beside the text they came from; none yet: an empty card says how to send one + **Open board**; count: cards from this note, `0` included; slider: their opacity; **Spread**: the whole board |
 | Ctrl+wheel out on the page (Board eye on) | Spread |
 | **Display → Note board** | the note's board |
 | Explode **Open free board** | lays the pages out on the same board |
 | Selection popup **Send to board** | quote card, linked back |
-| Glass: select a sticky, sticker, AI card or image → **Send to board** | element card, linked back |
+| Selection popup **Send to** ▾ → **Note board** / **A board you pick** / **Heading** / **Excerpt** | same actions as the single entries, one menu; Undo pill |
+| Glass: select a sticky, sticker, AI card, image or voice memo → **Send to board** | element card, linked back |
+| Glass tray **Send ink**, then click a stroke | ink card, linked back |
+| Comment bubble **Board** | comment + thread card |
+| Tiles: selected tile **Board** | block card, Note text layer |
+| Timeline **Send pin to board** | timestamp card; its **Play** chip plays the note from that second |
+| Board toolbar **Fold board** | read-only outline: group = heading, card = bullet (reading order), connection = `A → B` line; rebuilt on every change; Esc or **Close** folds back |
+| Board: text card from the note **Pin to note** | Glass sticky on the card's line; sticky **▦** opens the card on the board; Glass **Undo** takes it off |
+| Board eye on: drag a margin card onto another passage, or focus it + `Alt+↑/↓` | re-anchor: the card now links to that line; pill **Undo** puts it back |
+
+- Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
+- Made on first send or first open (Spread, Open board, Explode). Showing the layer or counting never writes a file.
 - First sent card adds the note itself as a card; sent cards stack to its right.
 - Link: `x-omarkie-link` on the card (note, line, layer, element id). Obsidian ignores it.
 - Card click (page or board **Jump to source**): goes to its place in the note; Glass elements get selected.
 - Delete on the board: board only. Delete in the note: card stays, marked **Gone from note**.
 - Board toolbar: show/hide cards per source layer (Note text, Ink, Notes, Media, Cards, Comments). Page cards also hide with their Glass layer.
-- Old paths kept: **Canvas board…** picker, **Clip to board**, **Heading to board**, rail **Canvas board**.
+- Old paths kept: **Canvas…** picker (was Canvas board…), **Clip to board**, **Heading to board**, rail **Canvas**.
+
 ## Board powers
 
 | Control | Does | Saved as |
@@ -136,6 +148,7 @@ Left by design: Explode fly-to-focus centres the focused card, so neighbours can
 - In **Estudio**, choose **Add to memory palace**, then pick a board or create one.
 - Each note gets one study sheet snapshot per board. Re-adding centers the card without changing its text or position.
 - Move and connect the cards like any others. The `.canvas` has the sheet, AI attribution and source quotes, so it opens in Obsidian without Omarkie.
+- **Spatial recall**: in **Test me**, a due card that sits on its note board asks where it was; the answer flies it there among its blurred neighbours. Switch in Test me, on by default.
 
 ## Offline
 

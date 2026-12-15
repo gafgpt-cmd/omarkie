@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  formatTime, parseTime, pinPercent, timelineFromMagnet, timestampFromMagnet, transcriptLine,
+  formatTime, parseTime, pinPercent, playableSrc, portableSrc, timelineFromMagnet, timestampFromMagnet, transcriptLine,
 } from "../src/glass/timeline-model.ts";
 
 test("clock text parses without locale and formats back", () => {
@@ -29,6 +29,17 @@ test("timestamp magnets survive the journal and reject bad times", () => {
   assert.equal(timelineFromMagnet({ id: "l2", fields: { kind: "timeline", src: "clip.mp4" } })?.media, "video");
   const embedded = `data:audio/wav;base64,${"A".repeat(2_500)}`;
   assert.equal(timelineFromMagnet({ id: "l3", fields: { kind: "timeline", src: embedded } })?.src, embedded);
+});
+
+test("a note's own lecture file outlives the session id", () => {
+  const live = "omarkie-asset://local/old-session/Lecture%20(1).webm";
+  assert.equal(portableSrc(live), "Lecture (1).webm");
+  assert.equal(portableSrc("omarkie-asset://media/abc"), "omarkie-asset://media/abc");
+  const fresh = "omarkie-asset://local/new-session/Lecture%20(1).webm";
+  assert.equal(timelineFromMagnet({ id: "l4", fields: { kind: "timeline", src: "Lecture (1).webm" } }, "new-session")?.src, fresh);
+  assert.equal(timelineFromMagnet({ id: "l5", fields: { kind: "timeline", src: live } }, "new-session")?.src, fresh);
+  assert.equal(timelineFromMagnet({ id: "l6", fields: { kind: "timeline", src: "https://example.com/a.mp3" } }, "new-session")?.src, "https://example.com/a.mp3");
+  assert.equal(playableSrc(portableSrc(fresh), "new-session"), fresh);
 });
 
 test("transcript paragraphs parse without locale", () => {

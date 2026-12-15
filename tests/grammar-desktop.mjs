@@ -44,7 +44,6 @@ try {
   const confirm = page.getByRole("dialog", { name: "Send to LanguageTool?" });
   const fix = page.getByRole("dialog", { name: "Grammar quick fix" });
   const settings = page.getByRole("dialog", { name: "Preferences" });
-  const enable = settings.getByLabel("Enable on-demand grammar checks");
   const endpointField = settings.getByLabel("LanguageTool check URL");
   const openPreferences = async () => {
     await page.getByRole("button", { name: "Omarkie", exact: true }).click();
@@ -53,15 +52,12 @@ try {
   };
   await expect(rich.getByRole("heading", { name: "Sample" })).toBeVisible();
   await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
-  const startup = [];
-  page.on("request", request => startup.push(request.url()));
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Sample" })).toBeVisible();
-  await expect(check).toHaveCount(0);
-  assert.deepEqual(startup.filter(url => /\/GrammarCheck-[^/]+\./.test(url)), []);
-  assert.deepEqual(requests, []);
+  await expect(check).toBeVisible();
+  assert.deepEqual(requests, [], "on by default, yet nothing is sent on open");
 
-  await openPreferences(); await enable.check();
+  await openPreferences();
   await expect(endpointField).toHaveValue("http://127.0.0.1:8081/v2/check");
   await endpointField.fill("https://first.invalid/v2/check");
   await settings.getByLabel("Allow this origin: https://first.invalid").check();
@@ -122,8 +118,6 @@ try {
   await expect.poll(marks).toEqual([]);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(rich.locator("strong")).toHaveText("are");
-  await openPreferences(); await enable.uncheck(); await page.keyboard.press("Escape");
-  await expect(check).toHaveCount(0);
   await rich.locator("p").filter({ hasText: "are" }).click(); await page.keyboard.type("x");
   assert.equal(requests.length, 3);
   assert.equal(await readFile(file, "utf8"), note);

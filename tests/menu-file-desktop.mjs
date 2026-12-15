@@ -548,7 +548,7 @@ await runMenuAudit(async () => {
   }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
-    const picker = page.getByRole('dialog', { name: t('Canvas board'), exact: true });
+    const picker = page.getByRole('dialog', { name: t('Canvas'), exact: true });
     await expect(picker).toBeVisible();
     await page.keyboard.press('Escape'); await expect(picker).toBeHidden();
     pass(`canvas-boards: ${route}`, 'Board picker for the open folder opens; Escape closes it');
@@ -557,7 +557,8 @@ await runMenuAudit(async () => {
     await command('note-board', route);
     const board = page.locator('.canvas-backdrop');
     await expect(board).toBeVisible();
-    await page.keyboard.press('Escape'); await expect(board).toBeHidden();
+    // A native menu can still hold focus as the board mounts; an Escape that lands outside it is pressed again.
+    await expect(async () => { await page.keyboard.press('Escape'); await expect(board).toBeHidden({ timeout: 1000 }); }).toPass({ timeout: 10_000 });
     pass(`note-board: ${route}`, "This note's board opens; Escape closes it");
   }
   const foldView = page.getByRole('region', { name: t('Fold view'), exact: true });

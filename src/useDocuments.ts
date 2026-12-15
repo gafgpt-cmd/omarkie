@@ -29,11 +29,14 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   const inFlight = useRef(new Map<string, Promise<unknown>>());
   const closing = useRef(false);
   const closed = useRef<{ id: string; name: string }[]>([]);
-  const update = (id: string, patch: Partial<DocumentRecord>) =>
+  // The ref moves now, not at the next render: the disk check reads it between a save and that render.
+  const update = (id: string, patch: Partial<DocumentRecord>) => {
+    current.current = { ...current.current, documents: current.current.documents.map(record => record.id === id ? { ...record, ...patch } : record) };
     setDocuments((records) => {
       const next = records.map(record => record.id === id ? { ...record, ...patch } : record);
       current.current = { ...current.current, documents: next }; return next;
     });
+  };
   const notify = (error: unknown) =>
     setMessage(error instanceof Error ? error.message : String(error));
   function reportFolderScan(result: FolderResult) {

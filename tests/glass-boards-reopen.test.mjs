@@ -119,7 +119,7 @@ test("a board made earlier is offered again when its note is reopened", async t 
   const boards = async () => (await store.request({ action: "list" })).magnets.filter(magnet => magnet.fields.kind === "board");
   assert.equal((await boards()).length, 1);
 
-  const view = await openNote(store, [heading, dose, last], { boardEnabled: true });
+  const view = await openNote(store, [heading, dose, last]);
   t.after(() => view.close());
   assert.equal(view.find("[data-glass-board] .glass-tray-count")?.textContent, "1", "the pencil case counts the stored board");
   await view.click("[data-glass-board]");

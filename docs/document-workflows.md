@@ -194,7 +194,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 - No agent listening: Tutor lists supported CLI agents found on PATH (Claude Code, Codex, oh-my-pi, Pi, Gemini CLI, GitHub Copilot). Pick one to start it as the listening agent: one headless, tool-restricted run per question in the vault folder. **Disconnect agent** stops it. It stays attached across notes in the same vault.
 - You can still send first. The question waits until an agent claims it. Only the ask context and, for Tutor, cited vault sections go through the local socket. No HTTP listener.
 - Vault citations (Local agent): before an answer, Omarkie searches the open vault with its own lexical index (no embeddings, nothing stored, no network) and hands the agent the top sections as S1-S5. Each `[S1]` in the answer is a button: it opens that note and selects the exact block. An answer that cites none says **No vault section supports this answer.** Quiz, verdicts, edits and Payload answers carry no citations.
-- Switch to **Payload** to use its existing opt-in, approved origin and privacy notice. No automatic fallback.
+- Switch to **Payload** to use its configured endpoint, approved origin and privacy notice. No automatic fallback.
 - One question at a time. **Stick on paragraph** saves the answer on the Tutor answers sheet. Each `[S1]` becomes its plain place, `(note.md:12 · Heading)`; no citation data is kept.
 - **Still lost** asks for a simpler answer and stacks it on the original when pinned. **Explain back** pins your explanation with Tutor feedback. **Exam points** and **Glossary** have dedicated sheets.
 - **Check correction** opens Tutor with your proposed layer-only correction. A suggested base edit still requires **Accept into Markdown**.
@@ -218,7 +218,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ### Preview media
 
-- Learning mode and Clean block remote media even if editing allows it.
+- Learning mode and Clean block remote media even if editing allows it. One exception: a Glass Timeline card the user makes on a YouTube embed plays it when Show remote images is on ([Glass voice](glass-voice.md)).
 - Vault media and supported inline `data:` and page-created `blob:` media still render. In mixed image or audio/video sources, previews drop remote candidates and keep supported local fallbacks.
 - Dropping an HTTPS image URL asks before sending a direct request to its origin. No note data, credentials, or redirects. Limit: 20 MB per image.
 
@@ -337,7 +337,7 @@ Not supported, with a visible notice: `formulas`, `summaries`, `groupBy`, unknow
 
 ## Payload
 
-- Desktop: Preferences → Payload. Off by default; no background requests.
+- Desktop: **Payload** button, on by default; set it up in Preferences → Payload. No background requests.
 - Set the OpenAI-compatible base URL (default `http://127.0.0.1:11434/v1`) and model. The app appends `/chat/completions`.
 - Optional API key: set it for the session. It stays in memory, scoped to the configured origin, never saved to disk.
 - Non-loopback URLs require HTTPS and an explicit allowance for that scheme, host and port. To revoke, select its URL and uncheck the allowance. Redirects are refused.

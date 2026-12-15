@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
+// A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
+let glassDrain = null;
+ipcRenderer.on("glass:drain", (_, id) => { void Promise.resolve().then(() => glassDrain?.()).catch(() => {}).then(() => ipcRenderer.send("glass:drained", id)); });
 contextBridge.exposeInMainWorld("desktop", {
   viewState: (focus, typewriter, sidebar, checked, disabled, context) => call("viewState", focus, typewriter, sidebar, checked, disabled, context),
   language: () => ipcRenderer.sendSync("app:language"), setLanguage: choice => call("setLanguage", choice),
@@ -14,7 +17,7 @@ contextBridge.exposeInMainWorld("desktop", {
   imageSizes: (id, sources) => call("imageSizes", id, sources),
   background: () => call("background"), chooseBackground: () => call("chooseBackground"), clearBackground: () => call("clearBackground"),
   plugins: () => call("plugins"), installPlugin: folder => call("installPlugin", folder), removePlugin: id => call("removePlugin", id),
-  themes: () => call("themes"), omarchyTheme: () => call("omarchyTheme"), editRole: role => call("editRole", role), setRemoteImages: value => call("setRemoteImages", value), installTheme: () => call("installTheme"), conversionSettings: choose => call("conversionSettings", choose), importDocument: () => call("importDocument"), exportConverted: (id, format, source, html, options) => call("exportConverted", id, format, source, html, options), imageAction: (id, sources, action, options) => call("imageAction", id, sources, action, options),
+  themes: () => call("themes"), omarchyTheme: () => call("omarchyTheme"), editRole: role => call("editRole", role), setRemoteImages: (value, embeds) => call("setRemoteImages", value, embeds), installTheme: () => call("installTheme"), conversionSettings: choose => call("conversionSettings", choose), importDocument: () => call("importDocument"), exportConverted: (id, format, source, html, options) => call("exportConverted", id, format, source, html, options), imageAction: (id, sources, action, options) => call("imageAction", id, sources, action, options),
   spellcheckLanguages: languages => call("spellcheckLanguages", languages),
   readAloud: text => call("readAloud", text),
   voice: request => call("voice", request),
@@ -65,6 +68,7 @@ contextBridge.exposeInMainWorld("desktop", {
     ipcRenderer.on("glass:changed", listener);
     return () => ipcRenderer.removeListener("glass:changed", listener);
   },
+  onGlassDrain: callback => { glassDrain = callback; },
   onGlassStorage: callback => {
     const listener = (_, status) => callback(status);
     ipcRenderer.on("glass:storage", listener);

@@ -44,7 +44,7 @@ try {
   await expect(page.getByRole("heading", { name: "Windows 文件关联" })).toBeVisible();
   assert.equal(await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1);
   await page.screenshot({ path: path.join(qa, "windows-file-open.png") });
-  const openMenu = name => menuCommand(page, name);
+  const openMenu = name => menuCommand(page, name, application);
   await openMenu('偏好设置…');
   for (const theme of builtInThemes) {
     await page.getByRole('button',{name:`使用${theme.name}主题`,exact:true}).click();

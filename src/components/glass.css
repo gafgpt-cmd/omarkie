@@ -408,6 +408,29 @@
 :where(body:has([data-glass-tray])) .rich-document:where(:not(.fold-document)) { padding-bottom: calc(var(--glass-tray-height, 44px) + 32px); }
 body:has([data-glass-tray]) .leave-focus { bottom: calc(14px + var(--glass-tray-height, 38px) + 6px); }
 .glass-tray [aria-expanded="true"] { border-color: var(--accent, #326eaa); }
+@media (max-width: 1180px) { .glass-tray [data-glass-media] { width: auto; min-width: 28px; padding: 0 6px; gap: 3px; } .glass-tray [data-glass-media] .glass-tray-label { display: inline; } }
+.glass-media-menu {
+  position: fixed;
+  z-index: 41;
+  display: grid;
+  width: 260px;
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  background: var(--paper, #fff);
+  color: var(--ink, #333);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 18%);
+  font: 13px/1.3 var(--interface-font, system-ui, sans-serif);
+}
+.glass-media-menu [role="menuitem"] { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.glass-media-menu [role="menuitem"] svg { flex: none; color: var(--muted, #888); }
+.glass-media-menu [role="menuitem"]:hover, .glass-media-menu [role="menuitem"]:focus-visible { outline: none; background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); }
+.glass-media-menu [role="menuitem"][data-active] { font-weight: 600; }
+.glass-media-menu [role="menuitem"][aria-disabled="true"] { color: var(--muted, #888); cursor: help; }
+.glass-media-menu [role="separator"] { margin: 4px 6px; border-top: 1px solid var(--border, #ccc); }
+.glass-media-hint { margin: 4px 8px 6px; color: var(--muted, #888); font-size: 11.5px; }
 .glass-tray-status { min-width: 42px; margin: 0 3px 0 5px; color: var(--muted, #777); font-size: 11px; }
 .glass-tray-status[data-glass-saved="error"] { color: var(--error, #b3261e); }
 .glass-trash, .glass-orphans {
@@ -1540,8 +1563,14 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-xray-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 16px; overflow: auto; }
 .glass-xray-body :is(h2, h4) { margin: 0 0 6px; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted, #777); }
 .glass-xray-body pre { margin: 0; padding: 10px; border: 1px solid var(--border, #ccc); border-radius: 8px; background: color-mix(in srgb, var(--ink, #333) 4%, transparent); white-space: pre-wrap; overflow-wrap: anywhere; }
+.glass-study-find { inset: 18vh auto auto 50%; width: min(420px, calc(100vw - 20px)); transform: translateX(-50%); }
+.glass-study-find ul { margin: 0; padding: 0 16px 10px 34px; font-weight: 600; }
+.glass-study-find footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px; }
+.glass-study-find footer button { padding: 5px 12px; border: 1px solid var(--border, #ccc); border-radius: 8px; background: none; color: inherit; cursor: pointer; }
+.glass-study-find footer button[data-study-find-go] { background: var(--accent, #2563eb); border-color: transparent; color: #fff; }
 @media (max-width: 720px) {
   .glass-xray { inset: 4vh 10px auto; }
+  .glass-study-find { inset: 12vh 10px auto; width: auto; transform: none; }
   .glass-xray-body { grid-template-columns: 1fr; }
   .glass-scrub { bottom: 12px; }
   .glass-scrub output { display: none; }
@@ -1779,6 +1808,7 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-timeline-close { border: none; background: none; color: var(--muted, #777); font: 16px/1 inherit; cursor: pointer; }
 .glass-timeline-close:hover { color: var(--ink, #333); }
 .glass-timeline audio, .glass-timeline-video { width: 100%; max-height: 180px; border-radius: 8px; }
+iframe.glass-timeline-video { display: block; aspect-ratio: 16 / 9; height: auto; border: 0; }
 .glass-timeline-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--error, #b3261e) 12%, transparent); color: var(--error, #b3261e); }
 .glass-timeline-track { position: relative; height: 28px; margin: 2px 6px 0; cursor: crosshair; touch-action: none; }
 .glass-timeline-rail, .glass-timeline-progress { position: absolute; top: 12px; height: 3px; border-radius: 999px; pointer-events: none; }
@@ -1803,6 +1833,49 @@ button[data-question-speech][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5p
 .glass-timeline-actions button { padding: 3px 9px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .glass-timeline-actions button:hover { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
 .glass-timeline-hint { color: var(--muted, #777); font-size: 11px; }
+.glass-timeline-actions { flex-wrap: wrap; }
+.glass-timeline-actions [aria-disabled="true"] { color: var(--muted, #777); cursor: help; }
+/* OM-163: a passage pin is a quiet band over its paragraph; playback lights the one it has reached. */
+.glass-passage-pin { position: absolute; z-index: 2; pointer-events: none; border-inline-start: 2px solid color-mix(in srgb, var(--accent, #326eaa) 45%, transparent); }
+.glass-passage-pin[data-following] { border-inline-start-color: var(--accent, #326eaa); background: color-mix(in srgb, var(--accent, #326eaa) 10%, transparent); }
+.glass-passage-pin button {
+  position: absolute;
+  inset-inline-end: calc(100% + 6px);
+  top: 0;
+  pointer-events: auto;
+  padding: 1px 6px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 999px;
+  background: var(--paper, #fff);
+  color: var(--muted, #777);
+  font: 11px/1.4 var(--interface-font, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.glass-passage-pin button:hover, .glass-passage-pin[data-following] button { border-color: var(--accent, #326eaa); color: var(--accent, #326eaa); }
+.glass-passage-pin button:focus-visible { outline: var(--focus-ring, 2px solid var(--accent, #326eaa)); outline-offset: 2px; }
+.glass-media-choice {
+  position: fixed;
+  z-index: 41;
+  top: 30%;
+  left: 50%;
+  display: grid;
+  gap: 4px;
+  width: 300px;
+  padding: 8px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 8px;
+  background: var(--paper, #fff);
+  color: var(--ink, #333);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 18%);
+  font: 13px/1.3 var(--interface-font, system-ui, sans-serif);
+  transform: translateX(-50%);
+}
+.glass-media-choice p { margin: 2px 4px 4px; font-weight: 600; }
+.glass-media-choice button { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 8px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow: hidden; }
+.glass-media-choice button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glass-media-choice button:hover, .glass-media-choice button:focus-visible { outline: none; background: color-mix(in srgb, var(--accent, #326eaa) 16%, transparent); }
+@media (forced-colors: active) { .glass-passage-pin[data-following] { outline: 2px solid Highlight; } }
 .glass-timeline-transcript { flex: 1; min-height: 60px; margin: 0; padding: 0; overflow: auto; list-style: none; border-top: 1px solid var(--border, #ddd); }
 .glass-timeline-transcript li { margin: 0; }
 .glass-timeline-transcript button {

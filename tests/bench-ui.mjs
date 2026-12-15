@@ -19,6 +19,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
 import { chunkUnits } from "../shared/fold-cache.mjs";
+import { READ_STORE } from "../shared/fold-personal.mjs";
 import commands from "../shared/commands.json" with { type: "json" };
 import approval from "./visual-baselines/approval.json" with { type: "json" };
 import captureRuntime from "./visual-runtime.json" with { type: "json" };
@@ -43,6 +44,9 @@ const copy = {
 };
 const captureMetadata = path.join(references, "capture.json");
 let referenceCapture = null;
+// Each pixel-compared journey launches twice; the first launch's frames stay here for the second launch to match.
+export const launches = flow => updating || proofOnly || Object.hasOwn(approval.functionalViews ?? {}, flow) ? 1 : 2;
+const firstLaunch = new Map();
 try { referenceCapture = JSON.parse(readFileSync(captureMetadata, "utf8")); }
 catch (error) { if (error.code !== "ENOENT") throw error; }
 
@@ -316,14 +320,48 @@ export async function launchBench(testInfo, flow) {
   await expect(page.locator("html")).toHaveAttribute("lang", variant.language);
   await expect(page.locator("html")).toHaveAttribute("data-theme", variant.theme);
   await expect(page.locator("html")).toHaveAttribute("data-appearance", variant.dark ? "dark" : "light");
+  // The app counts the sections on screen as read after a one-second real-time dwell that starts with the note. A slow
+  // launch lets that dwell land before the resize above, on the smaller window the display mapped first, and the sections
+  // under that fold stay unread: the cockpit and the fold's unread marks then differ between runs. Forget what it recorded
+  // and dwell again on the page at its final size.
+  await page.evaluate(async prefix => {
+    await document.fonts.ready;
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
+    document.querySelector(".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])").dispatchEvent(new Event("scroll"));
+  }, READ_STORE);
+  await expect.poll(() => page.evaluate(prefix => Object.keys(localStorage).some(key => key.startsWith(prefix)), READ_STORE),
+    { message: "The page dwell recorded its sections at the final window size" }).toBe(true);
   await page.evaluate(`${axe.source}\n;undefined`);
   await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
   const captured = [];
   const inventory = [];
+  // The native player's seek track draws the recorded length once more. Chromium floors the loaded end, held as a 32-bit
+  // float, over the duration: a fully loaded archive shades the whole track or stops one pixel short, by its length in
+  // milliseconds alone. Only that track end is boxed; its state stays asserted: rewound and loaded to the full length.
+  async function seekTrackEnds(players) {
+    await expect.poll(() => players.evaluateAll(nodes => nodes.map(media => media.currentTime === 0 && media.buffered.length === 1
+      && media.buffered.start(0) === 0 && media.buffered.end(0) === media.duration)),
+    { message: `${flow}: the saved archive is rewound and loaded to its full length` }).toEqual([true]);
+    const attribute = (node, name) => { for (let i = 0; i < (node.attributes?.length ?? 0); i += 2) if (node.attributes[i] === name) return node.attributes[i + 1]; };
+    const within = (node, pseudo, found = []) => {
+      if (attribute(node, "pseudo") === pseudo) found.push(node);
+      for (const child of [...node.shadowRoots ?? [], ...node.children ?? []]) within(child, pseudo, found);
+      return found;
+    };
+    const cdp = await page.context().newCDPSession(page);
+    try {
+      const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
+      const tracks = within(root, "-webkit-media-controls-timeline").flatMap(timeline => within(timeline, "-internal-media-controls-segmented-track"));
+      assert.equal(tracks.length, 1, `${flow}: one native seek track`);
+      const { model: { border: [left, top, , , right, bottom] } } = await cdp.send("DOM.getBoxModel", { nodeId: tracks[0].nodeId });
+      assert.ok(right - left > 3 && bottom > top, `${flow}: the native seek track is laid out`);
+      return [[Math.floor(right) - 3, top, Math.floor(right), bottom]];
+    } finally { await cdp.detach(); }
+  }
   async function capture(view) {
     assert.ok(declaredViews.includes(view), `Unlisted view ${flow}/${view}`);
     assert.ok(!captured.includes(view), `Duplicate view ${flow}/${view}`);
-    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked"],
+    const liveCounter = { recording: ["dictation-recording", "memo-recording", "lecture-recording", "lecture-marked", "lecture-saved"],
       "recording-save": ["dictation-recording", "memo-recording", "memo-saved"] }[flow]?.includes(view) ?? false;
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -331,6 +369,10 @@ export async function launchBench(testInfo, flow) {
       await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
+    // A native player paints its load progress: no shown player may still be fetching when the frame is taken.
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("audio[controls], video[controls]")]
+      .filter(media => media.getClientRects().length && media.networkState === HTMLMediaElement.NETWORK_LOADING).length),
+    { message: `${flow}/${view}: every shown player finished loading` }).toBe(0);
     const geometry = await app.evaluate(({ BrowserWindow }) => {
       const win = BrowserWindow.getAllWindows()[0];
       return { native: win.getContentSize(), zoom: win.webContents.getZoomFactor() };
@@ -389,14 +431,27 @@ export async function launchBench(testInfo, flow) {
       rawPng = png;
       if (liveCounter) {
         const mode = view.split("-")[0];
-        // A saved memo shows its wall-clock recorded length, which varies like the live counter.
-        const counter = view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
+        // A saved memo or lecture shows its wall-clock recorded length, which varies like the live counter.
+        const counter = view === "lecture-saved" ? page.locator(".glass-timeline [data-glass-player-clock]")
+          : view.endsWith("-saved") ? page.locator("[data-voice-memo] [data-voice-clock]")
           : page.locator(`[data-voice-pill="recording"][data-voice-mode="${mode}"] [data-voice-clock]`);
         if (view.endsWith("-saved")) await expect.poll(() => counter.count()).toBeGreaterThan(0);
         else await expect(counter).toHaveCount(1);
         await expect(counter.first()).toBeVisible();
         // Mask the stable frame itself; 2px padding covers glyph ink that overhangs the layout box.
-        const boxes = await counter.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+        // The lecture card's clock is as wide as its text ("00:05" or "00:05.3") and pushes the Help button beside it:
+        // one fixed box holds the button and the clock at the clock's widest form, whatever length was recorded.
+        const boxes = view === "lecture-saved" ? await counter.evaluateAll(nodes => nodes.map(node => {
+          const probe = node.cloneNode(false);
+          probe.textContent = "00:00.0 / 00:00.0";
+          probe.style.cssText = "position:absolute;visibility:hidden";
+          node.parentNode.append(probe);
+          const widest = probe.getBoundingClientRect().width;
+          probe.remove();
+          const r = node.getBoundingClientRect(), help = node.parentNode.querySelector("[data-help]").getBoundingClientRect();
+          return [r.right - widest - (r.left - help.left), Math.min(r.top, help.top), r.right, Math.max(r.bottom, help.bottom)];
+        })) : await counter.evaluateAll(nodes => nodes.map(node => { const r = node.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }));
+        if (view === "lecture-saved") boxes.push(...await seekTrackEnds(page.locator(".glass-timeline audio[data-glass-player]")));
         png = await sharp(rawPng).composite(boxes.map(([left, top, right, bottom]) => {
           const x = Math.max(0, Math.floor(left * renderer.dpr) - 2), y = Math.max(0, Math.floor(top * renderer.dpr) - 2);
           const width = Math.min(variant.width, Math.ceil(right * renderer.dpr) + 2) - x, height = Math.min(variant.height, Math.ceil(bottom * renderer.dpr) + 2) - y;
@@ -439,6 +494,16 @@ export async function launchBench(testInfo, flow) {
       }
     }
     if ((updating && !functional) || compared) expect.soft(png, `${flow}/${view}: exact native window screenshot`).toMatchSnapshot(name);
+    if (launches(flow) > 1) {
+      const first = firstLaunch.get(key);
+      if (!first) firstLaunch.set(key, png);
+      else if (!first.equals(png)) {
+        await writeFile(testInfo.outputPath(`${flow}-${view}-first-launch.png`), first);
+        // Approved views gate; a view nobody approved yet is only reported, like the rest of its audit.
+        if (compared) expect.soft(false, `${key}: the same view from a second fresh launch must match the first, byte for byte`).toBe(true);
+        else testInfo.annotations.push({ type: "unstable-unapproved-view", description: `${key}: differs between two fresh launches` });
+      }
+    }
     captured.push(view);
   }
   async function close() {

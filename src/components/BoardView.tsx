@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Excalidraw } from "@excalidraw/excalidraw";
+import { Excalidraw, exportToSvg, loadFromBlob } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { Loader2, Save, X } from "lucide-react";
 import { host } from "../host";
 import { language, t } from "../i18n";
 import "./board.css";
+import { HelpButton } from "./HelpButton";
 
 type Scene = { type: "excalidraw"; version: 2; source: string; elements: readonly Record<string, unknown>[]; appState: Record<string, unknown>; files: Record<string, unknown> };
-type Reply = { scene?: Scene; corrupt?: boolean; error?: string };
+type Reply = { scene?: Scene; svg?: string; corrupt?: boolean; error?: string };
 
 const appStateKeys = ["viewBackgroundColor", "gridSize", "gridModeEnabled", "zoom", "scrollX", "scrollY", "selectedElementIds"] as const;
 
@@ -22,6 +23,21 @@ function sanitize(elements: readonly Record<string, unknown>[], appState: Record
   return { type: "excalidraw", version: 2, source: "omarkie", elements, appState: state, files: kept };
 }
 const signature = (scene: Scene) => JSON.stringify([scene.elements.map(element => [element.id, element.version, element.versionNonce, element.isDeleted]), appStateKeys.map(key => scene.appState[key]), Object.keys(scene.files)]);
+// The picture saved beside the scene: an SVG any Markdown app shows, with the scene embedded so Excalidraw
+// (here or elsewhere) reopens it editable. Fonts are inlined when they load; a picture without them still saves.
+async function pictureOf(scene: Scene) {
+  const live = scene.elements.filter(element => element.isDeleted !== true) as never[];
+  const appState = { ...scene.appState, exportEmbedScene: true, exportBackground: true, viewBackgroundColor: (scene.appState.viewBackgroundColor as string | undefined) ?? "#ffffff" };
+  const svg = await exportToSvg({ elements: live, appState, files: scene.files as never })
+    .catch(() => exportToSvg({ elements: live, appState, files: scene.files as never, skipInliningFonts: true }));
+  return svg.outerHTML;
+}
+
+// A board that only has its picture: read the scene Excalidraw embedded in it.
+async function sceneOfPicture(svg: string): Promise<Scene> {
+  const data = await loadFromBlob(new Blob([svg], { type: "image/svg+xml" }), null, null);
+  return sanitize(data.elements as unknown as Record<string, unknown>[], data.appState as unknown as Record<string, unknown>, data.files as unknown as Record<string, unknown>);
+}
 const boardLanguages: Record<string, string> = { en: "en", es: "es-ES", ro: "ro-RO", zh: "zh-CN" };
 
 export default function BoardView({ note, magnet, name, close }: { note: string; magnet: string; name: string; close(): void }) {
@@ -53,7 +69,9 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
 
   useEffect(() => {
     let live = true;
-    void host.glass!<Reply>({ action: "board", mode: "load", note, magnet }).then(reply => {
+    void host.glass!<Reply>({ action: "board", mode: "load", note, magnet }).then(async reply => {
+      if (!live) return;
+      if (reply.svg) reply = { ...reply, scene: await sceneOfPicture(reply.svg).catch(() => reply.scene) };
       if (!live) return;
       if (reply.error) { setError(reply.error); setStatus("error"); return; }
       if (reply.corrupt) setWarning(t("This board file could not be read. A blank board is open and the damaged copy is kept beside it."));
@@ -73,7 +91,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
     dirty.current = false;
     setStatus("saving");
     let failed = false;
-    const job = host.glass!({ action: "board", mode: "save", note, magnet, scene: payload }).then(() => {
+    const job = pictureOf(payload).catch(() => undefined).then(svg => host.glass!({ action: "board", mode: "save", note, magnet, scene: payload, ...(svg ? { svg } : {}) })).then(() => {
       if (closed.current) return;
       setStatus(dirty.current ? "ready" : "saved");
       setError("");
@@ -125,7 +143,7 @@ export default function BoardView({ note, magnet, name, close }: { note: string;
   return <div className="board-backdrop" role="dialog" aria-modal="true" aria-label={name}>
     <section className="board-shell">
       <header className="board-heading">
-        <div><strong>{name}</strong><span className="board-hint">{t("Local board · saved in .omarkie/assets")}</span></div>
+        <div><span className="board-title-row"><strong>{name}</strong><HelpButton topic="sketch" /></span><span className="board-hint">{t("Local sketch · saved in .omarkie/assets")}</span></div>
         <div className="board-status" role="status" aria-live="polite">
           {status === "loading" && <Loader2 size={14} className="board-spin" />}
           {status === "saving" && <Loader2 size={14} className="board-spin" />}

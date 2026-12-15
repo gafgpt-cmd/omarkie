@@ -8,6 +8,7 @@ import { renderMarkdown } from "../../editor/markdown";
 import { renderMath } from "../../editor/math";
 import { t } from "../../i18n";
 import { foldDragType } from "../fold/drag";
+import { HelpButton } from "../HelpButton";
 import {
   explodeLayers, explodeSizes, frameFocus, initHistory, inkLinkOpacity, layerOf, layoutExplode, minZoom, nextSideMode, otherLinkEnd, peekTarget, pushHistory, reconcileExplode, stepFocus, stepHistory, tetherLive, zoomFocus,
   type ArtefactInput, type ArtefactKind, type CameraHistory, type ExplodeLayer, type ExplodeLayout, type Focus, type InkLinkInput, type PartInput, type PeekState, type PlacedArtefact, type PlacedPart, type Section, type Side, type SideMode, type Size, type View, type Viewport,
@@ -454,6 +455,7 @@ function Exploded({ parts, artefacts, links = [], documentId, start, onPullExcer
       {onOpenBoard && <button type="button" data-explode-board onClick={() => onOpenBoard(layout, focus.id)} title={t("Lay these pages out on this note's board and open it")}><LayoutDashboard size={14} aria-hidden="true" />{t("Open free board")}</button>}
       <p className="explode-hint">{t("Arrows or Tab step, D docks, wheel zooms between stops, Esc returns to the page")}</p>
       <button type="button" onClick={close} aria-label={t("Back to the page")} title={t("Back to the page")}><X size={15} /></button>
+      <HelpButton topic="explode" /><HelpButton topic="floating" />
     </header>
     <ReactFlow<ExplodeNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
       connectionMode={ConnectionMode.Loose}

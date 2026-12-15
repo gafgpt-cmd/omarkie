@@ -179,6 +179,7 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
     "tests/glass-proof-desktop.mjs": ["ffmpeg"],
     "tests/glass-rules-desktop.mjs": ["ffmpeg"],
     "tests/glass-ui-regressions-desktop.mjs": ["ffmpeg"],
+    "tests/glass-media-attach-desktop.mjs": ["media"],
   };
   for (const [suite, tools] of Object.entries(required)) {
     const index = shardOf(suite);

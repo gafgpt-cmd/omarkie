@@ -38,7 +38,7 @@ test("Fold preferences keep the default stop and consent only for the exact conf
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const note = JSON.stringify(["fixture-vault", "note.md"]);
   const route = JSON.stringify(["ladder", "payload", "https://fixture.example.test/v1/chat/completions", "fixture-model"]);
-  const saved = { foldDefaultStop: "topic", foldAutoRefold: { [note]: route }, payloadEnabled: true,
+  const saved = { foldDefaultStop: "topic", foldAutoRefold: { [note]: route },
     payloadBaseUrl: "https://fixture.example.test/v1/", payloadModel: "fixture-model", payloadAllowedOrigins: ["https://fixture.example.test"],
     foldSlots: { ladder: { route: "payload", allow: "https://fixture.example.test" } } };
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: () => JSON.stringify(saved) } });
@@ -55,4 +55,29 @@ test("Fold preferences keep the default stop and consent only for the exact conf
     if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
     else Reflect.deleteProperty(globalThis, "localStorage");
   }
+});
+
+test("every saved preference round-trips through its own check; invalid values and unreadable stores keep defaults", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window"); let saved = "{}";
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { desktop: { loadPreferences: () => saved } } });
+  try {
+    saved = JSON.stringify({ backgroundOpacity: 140, backgroundBlur: -4, backgroundPosition: "top", backgroundSize: "repeat",
+      imageAutoUpload: true, imageUploader: "http://127.0.0.1:1/upload", imageFolder: "pictures", pdfHeader: "H", pdfFooter: "F",
+      payloadModernLimit: true, grammarUrl: "http://127.0.0.1:8081/v2", grammarOrigin: "http://127.0.0.1:8081", pdfPaper: "letter",
+      smartPunctuation: "es", level: "simple", pdfMargin: 500, readingSpeed: 10, fontSize: 99, tabSize: 4, documentFont: "pt-serif", interfaceFont: "open-sans" });
+    let preferences = loadPreferences();
+    assert.deepEqual([preferences.backgroundOpacity, preferences.backgroundBlur, preferences.backgroundPosition, preferences.backgroundSize], [100, 0, "top", "repeat"]);
+    assert.deepEqual([preferences.imageAutoUpload, preferences.imageUploader, preferences.imageFolder, preferences.pdfHeader, preferences.pdfFooter], [true, "http://127.0.0.1:1/upload", "pictures", "H", "F"]);
+    assert.deepEqual([preferences.payloadModernLimit, preferences.grammarUrl, preferences.grammarOrigin, preferences.pdfPaper], [true, "http://127.0.0.1:8081/v2", "http://127.0.0.1:8081", "letter"]);
+    assert.deepEqual([preferences.smartPunctuation, preferences.level, preferences.pdfMargin, preferences.readingSpeed, preferences.fontSize, preferences.tabSize], ["es", "simple", 100, 50, 28, 4]);
+    assert.deepEqual([preferences.documentFont, preferences.interfaceFont, preferences.headingFont], ["pt-serif", "open-sans", "theme"]);
+    saved = JSON.stringify({ backgroundOpacity: "18", backgroundPosition: "middle", backgroundSize: "fill", imageFolder: "x".repeat(501), pdfPaper: "a3",
+      smartPunctuation: "fr", level: "expert", tabSize: 3, grammarUrl: 7, payloadModernLimit: "yes", documentFont: "missing-font" });
+    preferences = loadPreferences();
+    for (const key of ["backgroundOpacity", "backgroundPosition", "backgroundSize", "imageFolder", "pdfPaper", "smartPunctuation", "level", "tabSize", "payloadModernLimit", "documentFont"])
+      assert.deepEqual(preferences[key], defaultPreferences[key], key);
+    assert.equal(preferences.grammarUrl, undefined);
+    saved = "{not json";
+    assert.deepEqual(loadPreferences(), defaultPreferences);
+  } finally { if (descriptor) Object.defineProperty(globalThis, "window", descriptor); else Reflect.deleteProperty(globalThis, "window"); }
 });

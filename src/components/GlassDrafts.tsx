@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Bot, Check, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Bot, Check, CircleHelp, Plus, X } from "lucide-react";
 import { glassLayerNames, glassLayerOf } from "../../shared/glass-layers.mjs";
-import { draftRuns, type DraftCredit, type DraftRow } from "../../shared/glass-draft.mjs";
+import { draftRuns, type DraftCredit, type DraftRow, type GapRow } from "../../shared/glass-draft.mjs";
 import type { GlassPlacement } from "../glass/anchor-map";
 import type { ArrowRoute } from "../glass/arrow-model";
 import { host } from "../host";
@@ -54,8 +54,12 @@ export function DraftMarks({ rows, places, routes, onAccept, onReject }: {
 }
 
 // The Layers panel row: drafts waiting, then accept or clear per layer, per run, or all at once.
-export function DraftTray({ rows, onAccept, onReject }: { rows: readonly DraftRow[]; onAccept(ids: string[]): void; onReject(ids: string[]): void }) {
-  const [open, setOpen] = useState(false);
+export function DraftTray({ rows, onAccept, onReject, openAt }: { rows: readonly DraftRow[]; onAccept(ids: string[]): void; onReject(ids: string[]): void; openAt?: number }) {
+  const [open, setOpen] = useState(false), [opened, setOpened] = useState(openAt);
+  const tray = useRef<HTMLDivElement>(null);
+  // A finished Study it up run opens the tray so the review starts where the drafts are.
+  if (openAt !== opened) { setOpened(openAt); if (openAt) setOpen(true); }
+  useEffect(() => { if (openAt) tray.current?.scrollIntoView({ block: "nearest" }); }, [openAt, rows.length]);
   if (!rows.length) return null;
   const all = rows.map(row => row.id);
   const layers = new Map<string, string[]>();
@@ -68,7 +72,7 @@ export function DraftTray({ rows, onAccept, onReject }: { rows: readonly DraftRo
     <button type="button" data-draft-reject-group={key} aria-label={t("Reject drafts in {{name}} ({{n}})", { n: ids.length, name })}
       title={t("Reject drafts in {{name}} ({{n}}). One Undo brings them back.", { n: ids.length, name })} onClick={() => onReject(ids)}><X size={12} aria-hidden="true" /></button>
   </span>;
-  return <div className="glass-draft-tray" data-layer-row="drafts" data-glass-drafts={rows.length}>
+  return <div ref={tray} className="glass-draft-tray" data-layer-row="drafts" data-glass-drafts={rows.length}>
     <div className="glass-layer-row glass-layer-overlay">
       <button type="button" className="glass-draft-open" aria-expanded={open} data-draft-tray-toggle
         title={t("Drafts the agent proposed. Accept keeps them; reject removes them.")} onClick={() => setOpen(value => !value)}>
@@ -85,5 +89,26 @@ export function DraftTray({ rows, onAccept, onReject }: { rows: readonly DraftRo
         return <li key={`run:${run.run ?? ""}`} data-draft-run={run.run ?? ""}><span>{name}</span><small>{run.ids.length}</small>{pair(`run:${run.run ?? ""}`, run.ids, name)}</li>;
       })}
     </ul>}
+  </div>;
+}
+
+// What is missing: every term the note uses but never defines, each with a one-click draft definition card.
+export function GapSheet({ rows, onFix }: { rows: readonly GapRow[]; onFix(row: GapRow): void }) {
+  if (!rows.length) return null;
+  return <div className="glass-draft-tray" data-layer-row="gaps" data-glass-gaps={rows.length}>
+    <div className="glass-layer-row glass-layer-overlay">
+      <span className="glass-draft-open" title={t("What is missing: terms this note uses but never defines.")}>
+        <CircleHelp size={14} aria-hidden="true" /><span className="glass-layer-name">{t("What is missing")}</span></span>
+      <small aria-hidden="true">{rows.length}</small>
+    </div>
+    <ul className="glass-draft-groups">
+      {rows.map(row => <li key={row.id} data-gap={row.term}><span>{row.term}</span>
+        <span className="glass-draft-actions">
+          <button type="button" data-gap-fix={row.term} disabled={row.fixed}
+            aria-label={row.fixed ? t("Definition card added for {{term}}", { term: row.term }) : t("Add a definition card for {{term}}", { term: row.term })}
+            title={row.fixed ? t("Definition card added for {{term}}", { term: row.term }) : t("Add a draft card asking what {{term}} is; ask the Tutor or write the answer. Undo removes it.", { term: row.term })}
+            onClick={() => onFix(row)}>{row.fixed ? <Check size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
+        </span></li>)}
+    </ul>
   </div>;
 }

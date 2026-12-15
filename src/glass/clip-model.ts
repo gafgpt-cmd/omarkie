@@ -1,5 +1,5 @@
 import {
-  clipDefaults, cutoutDefaults, extraPageDefaults, extraPagePapers, sheetTitle, validLasso, validRegion, validSheetStrokes,
+  clipDefaults, clipPins, cutoutDefaults, extraPageDefaults, extraPagePapers, sheetTitle, validLasso, validRegion, validSheetStrokes,
   type SheetStroke,
 } from "../../shared/glass-clips.mjs";
 import { validSource, type ImageSource } from "../../shared/glass-images.mjs";
@@ -21,6 +21,9 @@ export interface ClipPage {
   notePath: string | null;
   savedAt: string;
   source?: ImageSource;
+  pin?: (typeof clipPins)[number];
+  start?: number;
+  cover?: boolean;
 }
 
 export interface ExtraPage {
@@ -79,6 +82,9 @@ export function clipFromMagnet(magnet: GlassMagnet): ClipPage | undefined {
     notePath: typeof fields.notePath === "string" && fields.notePath ? fields.notePath : null,
     savedAt: text(fields.savedAt, 40),
     ...(source ? { source } : {}),
+    ...(clipPins.includes(fields.pin as never) ? { pin: fields.pin as ClipPage["pin"] } : {}),
+    ...(Number.isInteger(fields.start) && (fields.start as number) >= 0 ? { start: fields.start as number } : {}),
+    ...(fields.cover === true ? { cover: true } : {}),
   };
 }
 
@@ -135,7 +141,8 @@ export function cutoutFromMagnet(magnet: GlassMagnet): Cutout | undefined {
 export function clipFields(page: ClipPage): Record<string, unknown> {
   return { kind: "clip", text: page.text, title: page.title, anchor: page.anchor, x: page.x, y: page.y,
     w: page.w, h: page.h, folded: page.folded, strokes: page.strokes, notePath: page.notePath,
-    savedAt: page.savedAt, ...(page.source ? { source: page.source } : {}) };
+    savedAt: page.savedAt, ...(page.source ? { source: page.source } : {}),
+    ...(page.pin ? { pin: page.pin, ...(page.start !== undefined ? { start: page.start } : {}), cover: page.cover === true } : {}) };
 }
 
 export function extraPageFields(page: ExtraPage): Record<string, unknown> {

@@ -16,6 +16,7 @@ import { renderDiagrams } from "../../editor/diagrams";
 import { renderMath } from "../../editor/math";
 import { host } from "../../host";
 import { t } from "../../i18n";
+import { useOneStep } from "../../app-history";
 import type { Preferences } from "../../preferences";
 import { speech } from "../../speech";
 import CompareSlider from "../CompareSlider";
@@ -187,7 +188,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     setChoice({ ...choice, seen: true });
   }
   const [peek, setPeekState] = useState<Peek | null>(null), peekRef = useRef<Peek | null>(null);
-  const [lens, setLens] = useState<Lens | null>(null);
+  const [lens, setLens] = useState<Lens | null>(null), refreshLens = useRef(() => {});
   const [cut, setCut] = useState(false), [cutValue, setCutValue] = useState(50), cutRef = useRef(cutValue);
   const [picking, setPicking] = useState<Pick | null>(null), [deck, setDeck] = useState<Deck | null>(null), [tray, setTray] = useState(false), [toast, setToast] = useState(false);
   // Cómo creció: the fold shows the marks standing at one past moment instead of the live ones.
@@ -524,17 +525,25 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       const rect = unit.root.getBoundingClientRect();
       return { unit, x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + 72 };
     };
-    const update = () => setLens((alt && !suppressed) || pen?.on ? target() : null);
+    let retry = 0;
+    const update = () => {
+      const held = (alt && !suppressed) || !!pen?.on, hit = held ? target() : null;
+      setLens(hit);
+      // Held with no line under it yet (a rebuild or the layout in flight): look again each frame until one is there.
+      cancelAnimationFrame(retry);
+      retry = held && !hit ? requestAnimationFrame(update) : 0;
+    };
     const outside = (event: Event) => event.target instanceof Element && !!event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]');
     const down = (event: KeyboardEvent) => {
-      if (event.key !== "Alt" || event.repeat || outside(event)) return;
+      // A repeat still counts when the first press could not: the page was hidden then, or this view was not there yet.
+      if (event.key !== "Alt" || (event.repeat && alt) || outside(event)) return;
       if (scroller.current?.inert || scroller.current?.hidden) return;
-      const hit = target();
-      if (!hit) return;
-      event.preventDefault();
+      // Alt is held even when no line is under it yet (a rebuild or the layout in flight): the lens shows once a line is there.
       alt = true; suppressed = false;
-      setLens(hit);
+      if (target()) event.preventDefault();
+      update();
     };
+    refreshLens.current = () => { if (alt || pen?.on) update(); };
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
     const cancelPen = () => { if (!pen) return; window.clearTimeout(pen.timer); const was = pen.on; pen = null; if (was) update(); };
     const blur = () => { alt = false; cancelPen(); update(); };
@@ -597,6 +606,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       latest.current.togglePeek(unit);
     };
     const scroll = () => { if (alt || pen?.on) update(); };
+    // The page settling (first layout, a strip opening, fonts) moves lines under a still pointer: a held Alt or pen follows them.
+    const settled = new ResizeObserver(() => refreshLens.current());
+    settled.observe(article.current!);
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", blur);
@@ -608,6 +620,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     element.addEventListener("scroll", scroll, { passive: true });
     return () => {
       cancelPen();
+      cancelAnimationFrame(retry);
       stroke = null;
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
@@ -618,8 +631,12 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       element.removeEventListener("pointerdown", press);
       element.removeEventListener("click", click);
       element.removeEventListener("scroll", scroll);
+      settled.disconnect();
+      refreshLens.current = () => {};
     };
   }, []);
+  // A rebuild (new pins) drops the lens with the old units: a held Alt or pen brings it back on the new ones.
+  useEffect(() => { if (ready) refreshLens.current(); }, [ready]);
   // One drag grip for the whole page, beside the hovered or focused line.
   useEffect(() => {
     const element = scroller.current!;
@@ -657,6 +674,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const timer = setTimeout(() => dismissNotice(notice), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
+  // Tick counts make the bar a row taller: it is measured at that commit, not when a frame next reports the resize.
+  const ticked = (edition ? editionTicks : ticks)?.some(tick => tick.total);
   // What the floating bar covers of the fold bottom (0 when it sits in flow): focused lines, the Corte divider, Estudio and edition stop above it.
   useLayoutEffect(() => {
     const root = section.current!, bar = root.querySelector<HTMLElement>(".fold-bar")!;
@@ -664,12 +683,20 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const measure = () => {
       const frame = root.getBoundingClientRect(), barBox = bar.getBoundingClientRect();
       const floating = getComputedStyle(bar).position === "absolute";
+      // Help and Close sit beside a floating bar when the fold has room, else on its top corner.
+      const corner = bar.querySelector<HTMLElement>(".fold-corner"), gutter = floating ? 12 : 8, halfBar = barBox.width / 2;
+      const room = frame.width - halfBar - gutter - (corner ? corner.offsetWidth + 6 : 0);
+      let center: number | null = null;
       if (column) {
-        const box = column.getBoundingClientRect(), style = getComputedStyle(column), halfBar = barBox.width / 2, gutter = floating ? 12 : 8;
-        const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
-        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(frame.width - halfBar - gutter, center))}px`);
+        const box = column.getBoundingClientRect(), style = getComputedStyle(column);
+        center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
       }
-      const inset = Math.max(0, frame.bottom - barBox.top);
+      // Beside only while the bar keeps its text centre; a wide bar moves the corner on top instead of off-centre.
+      const side = floating && !!corner && room >= Math.max(halfBar + gutter, center ?? 0);
+      bar.dataset.corner = side ? "side" : "top";
+      if (center !== null) root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
+      const top = side || !corner ? barBox.top : Math.min(barBox.top, corner.getBoundingClientRect().top);
+      const inset = Math.max(0, frame.bottom - top);
       root.style.setProperty("--fold-bar-inset", `${inset}px`);
       root.style.setProperty("--fold-bar-clear", `${floating && inset ? Math.round(inset) + 8 : 0}px`);
     };
@@ -678,7 +705,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (column) observer.observe(column);
     measure();
     return () => observer.disconnect();
-  }, [topicShown, estudioShown, editing]);
+  }, [topicShown, estudioShown, editing, ticked]);
   // Corte geometry follows the page width.
   useEffect(() => {
     if (!cut) return;
@@ -994,6 +1021,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     setMenu(null);
     if (open?.from.isConnected) open.from.focus({ preventScroll: true });
   }
+  useOneStep("send-fold", notice?.undo && notice, () => { const undo = notice?.undo; if (notice) dismissNotice(notice); return undo?.(); });
   function dismissNotice(notice: FoldNotice) {
     const root = section.current, from = notice.from;
     const focused = root?.querySelector(".fold-sent")?.contains(document.activeElement);
@@ -1234,7 +1262,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         <Presentation size={13} aria-hidden="true" />{t("Slides")}</button>}
       {squeezed.buttons(editing || estudioShown || !!growth, true)}
     </>, rowExtras)}
-    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick}
+    <FoldBar index={estudioShown ? STOPS.length : index} percents={percents} merged={merged} ticks={edition ? editionTicks : ticks} disabled={short && !edition} hint={hint && !edition} pick={pick} close={close}
       study={{ available: estudioAvailable, reason: estudioReason, shown: shown.length - estudioProjection.missing.length, total: shown.length }}
       modes={squeezed.buttons(editing || estudioShown || !!growth)} player={lecture && <FoldAudio audio={player} />}
       listen={canListen && <button type="button" className="fold-stop fold-play fold-listen" data-playing={speaking || undefined}

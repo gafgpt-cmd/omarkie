@@ -24,8 +24,6 @@ export function PayloadSettings({ value, change }: { value: Preferences; change(
   }
   return <fieldset>
     <legend>{t("Payload")}</legend>
-    <label className="checkbox-option"><input type="checkbox" checked={value.payloadEnabled} onChange={e => change({ ...value, payloadEnabled: e.target.checked })} />{t("Enable Payload")}</label>
-    {value.payloadEnabled && <>
       <label className="workspace-field">{t("Payload base URL")}<input type="url" spellCheck={false} maxLength={2048} value={value.payloadBaseUrl} onChange={e => { setKey(""); setStatus(""); change({ ...value, payloadBaseUrl: e.target.value }); }} /></label>
       {!endpoint && <p className="form-error">{t("Use a loopback URL or an HTTPS base URL without credentials, queries, or fragments.")}</p>}
       <label className="workspace-field">{t("Payload model")}<input spellCheck={false} maxLength={256} value={value.payloadModel} onChange={e => change({ ...value, payloadModel: e.target.value })} /></label>
@@ -39,6 +37,5 @@ export function PayloadSettings({ value, change }: { value: Preferences; change(
         <input type="checkbox" checked={value.payloadAllowedOrigins.includes(endpoint.origin)} onChange={e => change({ ...value, payloadAllowedOrigins: e.target.checked ? [endpoint.origin, ...value.payloadAllowedOrigins].slice(0, 50) : value.payloadAllowedOrigins.filter(origin => origin !== endpoint.origin) })} />
         {t("Allow Payload requests to {{origin}}", { origin: endpoint.origin })}
       </label>}
-    </>}
   </fieldset>;
 }

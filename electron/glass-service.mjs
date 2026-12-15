@@ -30,6 +30,7 @@ import { localReadingDay, readingClipId, validReadingProgress } from "../shared/
 import {
   cardId, cardView, dueStudyCards, normalizeGrade, noteRecall, parseStudyText, previewGrade, scheduleOf, srsDefaults, studySummary,
 } from "../shared/srs-core.mjs";
+import { dropStream, streamFile, streamLimit } from "./lecture-stream.mjs";
 import { needsRescue, rescueProposals } from "../shared/leech-rescue.mjs";
 import { assertCalcDefinition, calcLimits, evaluateCalc } from "../shared/calc-model.mjs";
 import {
@@ -37,6 +38,8 @@ import {
   linkFor, mergeableKinds, noteLineEnding, noteMergeSettings, replayMerges, resolveMergeElement,
 } from "../shared/glass-merge.mjs";
 import { markdownElements } from "../shared/element-model.mjs";
+import { commentLines } from "../shared/glass-export.mjs";
+import { applyFlatten, flattenKinds, flattenLabel, highlightHunk, hunkDiff, overlapping, seeLines, timestampLines, voiceLines } from "../shared/glass-flatten.mjs";
 import { journalTimeline, magnetLives, magnetsAt, parseScrubTime, scrubJournal, scrubPreviews } from "../shared/glass-scrub.mjs";
 import { cardGrowth } from "../shared/fold-growth.mjs";
 import {
@@ -48,7 +51,10 @@ import { inTurn, readGlassSettings, writeGlassSettings } from "./glass-state.mjs
 import { searchOnline } from "./image-search.mjs";
 import { cleanHookResult, hookState, runImageHook, transcribe } from "./image-hooks.mjs";
 import { glassLayerOf, layerCounts, layerMembers, layerPatch, layerStack, layerStates, manualLayerId, validLayerId } from "../shared/glass-layers.mjs";
-import { isDraft, splitDraftFields } from "../shared/glass-draft.mjs";
+import { isDraft, splitDraftFields, validRunId } from "../shared/glass-draft.mjs";
+import { agentStudyPieces, localStudyUp, studyBoard, studyQueries } from "../shared/study-up-local.mjs";
+import { searchVideos } from "./study-find.mjs";
+import { keepsFamily, readStudySentence, studyFamily } from "../shared/study-up-sentence.mjs";
 import { isQuoteMark, quoteMarkFields } from "../shared/glass-quote-marks.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import {
@@ -1083,15 +1089,14 @@ export class GlassService {
     const values = validateMagnetFields(fields.kind, fields, false);
     await checkCardDefinition(values);
     if (Object.keys(values).length > 100) throw new Error("A magnet holds at most 100 fields.");
-    const promptRecords = values.card === "prompt" ? [] : null;
+    // One append for the whole magnet: a reader between two field writes would see a mark missing fields.
+    const records = [];
     for (const [field, value] of Object.entries(values)) {
       if (!field || field.length > 200 || /[^\P{Cc}\x7f-\x9f]/u.test(field)) throw new Error("Invalid magnet field.");
       if (value === undefined) throw new Error("Magnet values must be JSON values.");
-      const record = { op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName };
-      if (promptRecords) promptRecords.push(record);
-      else await this.appendRecord(file, record);
+      records.push({ op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName });
     }
-    if (promptRecords) await this.appendRecord(file, promptRecords);
+    if (records.length) await this.appendRecord(file, records);
     const replay = await this.readJournal(file);
     const magnet = replay.magnets.get(magnetId);
     this.notify();
@@ -1657,9 +1662,9 @@ export class GlassService {
     return dir;
   }
 
-  async mergeImageMapping({ kind, fields, magnet, journal, settings }) {
+  async mergeImageMapping({ kind, fields, magnet, journal, settings, taken: claimed }) {
     const directory = this.attachmentDir(settings.root, settings.attachmentFolder);
-    const taken = new Set(await readdir(directory).catch(() => []));
+    const taken = claimed ?? new Set(await readdir(directory).catch(() => []));
     let bytes, base, extension;
     if (kind === "ink") {
       bytes = Buffer.from(inkSvg(fields), "utf8");
@@ -1675,6 +1680,7 @@ export class GlassService {
       extension = path.extname(fields.asset).slice(1).toLowerCase() || "png";
     }
     const assetName = assetFile(base, extension, taken);
+    taken.add(assetName);
     // The file lands at `attachmentFolder/name`; the link is what the note's own folder resolves.
     const storedPath = settings.attachmentFolder ? `${settings.attachmentFolder}/${assetName}` : assetName;
     const assetPath = linkFor(settings, storedPath);
@@ -1842,16 +1848,175 @@ export class GlassService {
     await this.appendRecord(journal, { op: "merge-undo", mergeId: target.id, force: request.force === true,
       hlc: this.clock.next(), device: this.deviceName });
     const replay = await this.readJournal(journal);
-    const magnet = replay.magnets.get(target.magnet);
     let restored = false;
-    if (magnet?.deleted?.active) {
-      await this.appendRecord(journal, { op: "restore", magnetId: target.magnet, hlc: this.clock.next(), device: this.deviceName });
+    for (const id of target.magnets) {
+      if (!replay.magnets.get(id)?.deleted?.active) continue;
+      await this.appendRecord(journal, { op: "restore", magnetId: id, hlc: this.clock.next(), device: this.deviceName });
       restored = true;
     }
     await this.identify(name).catch(() => {});
     this.notify();
     return { ...this.describe(note, journal), undone: true, merge: { ...target, undone: true }, restoredMagnet: restored,
       history: await this.mergeHistoryOf(journal) };
+  }
+
+  // Flatten: every mark with a Markdown rule as one hunk of one diff; the rest stays on Glass.
+  async buildFlatten(request) {
+    if (!this.initialized) await this.loadExisting();
+    this.assertReady();
+    const { note: name, file } = await this.validateNote(request.note);
+    const note = this.notesByPath.get(name);
+    if (!note) throw new Error("Glass note not found.");
+    const journal = this.journalFor(note);
+    const replay = await this.readJournal(journal);
+    const before = await readFile(file);
+    const { bom, text } = decodeNote(before);
+    const eol = noteLineEnding(text);
+    const elements = markdownElements(text);
+    const settings = await this.mergeSettingsFor(file, name);
+    const directory = this.attachmentDir(settings.root, settings.attachmentFolder);
+    const taken = new Set(await readdir(directory).catch(() => []));
+    const views = [...replay.magnets.values()].filter(magnet => !magnet.deleted?.active).map(magnetViewFromMap).filter(view => view.kind);
+    const byId = new Map(views.map(view => [view.id, view]));
+    const locate = fields => {
+      if (fields?.source && typeof fields.source.line === "number") {
+        const exact = elements.find(element => element.kind === fields.source.kind && element.line === fields.source.line)
+          ?? elements.find(element => element.id === fields.source.element);
+        if (exact) return exact;
+      }
+      const anchor = mergeAnchorOf(fields);
+      const element = anchor && resolveMergeElement(elements, anchor)?.element;
+      if (!element) throw new Error("Its paragraph is not in the note any more.");
+      return element;
+    };
+    const hunks = [], stays = [];
+    for (const view of views) {
+      const { fields, kind, id } = view;
+      const label = flattenKinds.includes(kind) ? flattenLabel(kind, fields, mergeKindLabel) : kind;
+      // A draft stays out of the note until it is accepted, as merge and export already require.
+      if (isDraft(view)) { stays.push({ id, kind, label, reason: "Accept the draft first." }); continue; }
+      try {
+        let lines, element, asset;
+        if (kind === "sticky" || kind === "card") ({ lines } = mergeLines(kind, fields, { settings }));
+        else if (kind === "image" || kind === "ink") ({ lines, asset } = await this.mergeImageMapping({ kind, fields, magnet: view, journal, settings, taken }));
+        else if (kind === "comment") {
+          lines = commentLines(fields);
+          if (!lines.length) throw new Error("The comment is empty.");
+        } else if (kind === "voice") {
+          if (typeof fields.audio !== "string" || !fields.audio || /[/\\]/.test(fields.audio)) throw new Error("The voice note has no stored audio.");
+          const source = path.join(this.assetDir(journal), fields.audio);
+          const metadata = await info(source);
+          if (!metadata?.isFile() || metadata.isSymbolicLink()) throw new Error("The voice note audio is missing from the glass.");
+          const extension = path.extname(fields.audio).slice(1).toLowerCase() || "webm";
+          const assetName = assetFile(fields.audio, extension, taken);
+          taken.add(assetName);
+          const storedPath = settings.attachmentFolder ? `${settings.attachmentFolder}/${assetName}` : assetName;
+          lines = voiceLines({ link: linkFor(settings, storedPath), name: assetName, transcript: fields.text, linkStyle: settings.linkStyle });
+          asset = { bytes: await readFile(source), name: assetName, rel: storedPath, abs: path.join(directory, assetName) };
+        } else if (kind === "timestamp") {
+          const timeline = byId.get(String(fields.timeline ?? ""));
+          if (!timeline) throw new Error("Its recording is not on the glass any more.");
+          element = locate(timeline.fields);
+          lines = timestampLines({ t: fields.t, label: fields.label, src: timeline.fields.src });
+        } else if (kind === "arrow") {
+          const end = value => {
+            if (value?.kind !== "element") throw new Error("An arrow to a Glass piece has no Markdown link.");
+            return elements.find(item => item.id === value.element) ?? locate({ anchor: value.anchor });
+          };
+          element = end(fields.from);
+          lines = seeLines({ to: end(fields.to), label: fields.label, linkStyle: settings.linkStyle });
+        } else throw new Error("No Markdown rule for this kind.");
+        element ??= locate(fields);
+        hunks.push({ id, kind, label, type: "insert", at: element.to, line: element.line, lines, asset,
+          ...(kind === "comment" && typeof fields.text === "string" ? { instruction: fields.text.slice(0, 2000) } : {}) });
+      } catch (error) {
+        stays.push({ id, kind, label, reason: error.message });
+      }
+    }
+    const marks = Array.isArray(request.highlights) ? request.highlights.slice(0, 500) : [];
+    for (const mark of marks) {
+      if (!mark || typeof mark.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(mark.id) || typeof mark.quote !== "string" || mark.quote.length > 2000) continue;
+      const id = `hl-${mark.id}`, label = "Highlight → ==text==";
+      // Only the mark's own line: the same words in another paragraph are not this highlight.
+      const element = elements.find(item => item.line === mark.line && text.slice(item.from, item.to).includes(mark.quote.trim()));
+      const hunk = element ? highlightHunk(text, element, mark.quote) : { reason: "Its words are not in the note any more." };
+      if (hunk.reason) stays.push({ id, kind: "highlight", label, reason: hunk.reason, highlight: mark.id });
+      else hunks.push({ ...hunk, id, kind: "highlight", label, line: element.line, lines: [hunk.text], highlight: mark.id });
+    }
+    const clash = overlapping(hunks);
+    for (const hunk of hunks.filter(item => clash.has(item.id)))
+      stays.push({ id: hunk.id, kind: hunk.kind, label: hunk.label, reason: "Another highlight covers the same words.", highlight: hunk.highlight });
+    const kept = hunks.filter(hunk => !clash.has(hunk.id))
+      .sort((left, right) => (left.type === "replace" ? left.from : left.at) - (right.type === "replace" ? right.from : right.at));
+    for (const hunk of kept) hunk.rows = hunkDiff(text, hunk, eol);
+    return { name, file, note, journal, bom, eol, text, beforeBuffer: before, baseHash: hashBytes(before), hunks: kept, stays };
+  }
+
+  publicFlatten(built) {
+    return { note: built.name, baseHash: built.baseHash,
+      hunks: built.hunks.map(({ id, kind, label, line, rows, asset, highlight, instruction }) => ({ id, kind, label, line, diff: rows,
+        attachment: asset?.rel ?? null, ...(highlight ? { highlight } : {}), ...(instruction ? { instruction } : {}) })),
+      stays: built.stays };
+  }
+
+  async flattenPreview(request) {
+    const built = await this.buildFlatten(request);
+    return { ...this.describe(built.note, built.file), flatten: this.publicFlatten(built) };
+  }
+
+  async flattenAccept(request) {
+    if (!request.approved) {
+      const preview = await this.buildFlatten(request);
+      return { ...this.describe(preview.note, preview.file), needsUser: true, preview: this.publicFlatten(preview),
+        message: "Preview only. The user presses Accept in Omarkie; an agent never writes the page." };
+    }
+    await this.initialize();
+    this.assertWritable();
+    const built = await this.buildFlatten(request);
+    const stale = async () => {
+      const again = await this.buildFlatten(request);
+      return { ...this.describe(again.note, again.file), stale: true, preview: this.publicFlatten(again) };
+    };
+    if (typeof request.expectedHash === "string" && request.expectedHash && request.expectedHash !== built.baseHash) return stale();
+    const wanted = new Set(Array.isArray(request.accept) ? request.accept.filter(id => typeof id === "string") : []);
+    const chosen = built.hunks.filter(hunk => wanted.has(hunk.id));
+    if (!chosen.length) throw new Error("Tick at least one change to flatten.");
+    if (hashBytes(await readFile(built.file)) !== built.baseHash) return stale();
+    const buffer = encodeNote({ bom: built.bom, text: applyFlatten(built.text, chosen, built.eol) });
+    const mergeId = `mg-${randomBytes(6).toString("hex")}`;
+    const undoRel = `assets/${path.basename(built.journal, ".jsonl")}/undo-${mergeId}.md`;
+    const undoAbs = path.join(this.storeDir, ...undoRel.split("/"));
+    await mkdir(path.dirname(undoAbs), { recursive: true, mode: 0o700 });
+    await writeBytesAtomic(undoAbs, built.beforeBuffer);
+    const assets = chosen.flatMap(hunk => hunk.asset ? [hunk.asset] : []);
+    for (const asset of assets) {
+      const existing = await readFile(asset.abs).catch(error => { if (error.code === "ENOENT") return null; throw error; });
+      // A different file took that name since the preview: never clobber it, preview again.
+      if (existing && !existing.equals(asset.bytes)) return stale();
+    }
+    const written = [];
+    const magnetIds = chosen.filter(hunk => !hunk.highlight).map(hunk => hunk.id);
+    const highlights = chosen.flatMap(hunk => hunk.highlight ? [hunk.highlight] : []);
+    try {
+      for (const asset of assets) {
+        await mkdir(path.dirname(asset.abs), { recursive: true, mode: 0o700 });
+        await writeBytesAtomic(asset.abs, asset.bytes);
+        written.push(asset.abs);
+      }
+      await this.appendRecord(built.journal, { op: "merge", mergeId, kind: "flatten", magnetIds, highlights, line: null,
+        baseHash: built.baseHash, afterHash: hashBytes(buffer), undo: undoRel,
+        ...(assets.length ? { attachments: assets.map(asset => asset.rel) } : {}), hlc: this.clock.next(), device: this.deviceName });
+      await this.writeNoteBytes(built.file, buffer, built.name);
+    } catch (error) {
+      for (const file of written) await unlink(file).catch(() => {});
+      await this.appendRecord(built.journal, { op: "merge-undo", mergeId, automatic: true, hlc: this.clock.next(), device: this.deviceName }).catch(() => {});
+      throw error;
+    }
+    for (const magnetId of magnetIds) await this.appendRecord(built.journal, { op: "delete", magnetId, hlc: this.clock.next(), device: this.deviceName });
+    await this.identify(built.name).catch(() => {});
+    this.notify();
+    const merge = { id: mergeId, kind: "flatten", magnets: magnetIds, highlights, baseHash: built.baseHash, afterHash: hashBytes(buffer), undone: false, at: null };
+    return { ...this.describe(built.note, built.file), flattened: true, merge, history: await this.mergeHistoryOf(built.journal) };
   }
 
   async liftUp(request) {
@@ -2562,7 +2727,12 @@ export class GlassService {
         let handle;
         try { handle = await open(extra, "wx", 0o600); }
         catch (error) { if (error.code === "EEXIST") continue; throw error; }
-        try { await handle.writeFile(attachment.bytes); await handle.sync(); }
+        try {
+          // A streamed recording is copied a chunk at a time, never read whole.
+          if (attachment.file) for await (const chunk of createReadStream(attachment.file)) await handle.write(chunk);
+          else await handle.writeFile(attachment.bytes);
+          await handle.sync();
+        }
         catch (error) { await handle.close(); await unlink(extra).catch(() => {}); throw error; }
         await handle.close();
       }
@@ -2654,7 +2824,13 @@ export class GlassService {
     if (!segments?.length) throw new Error("A lecture needs at least one transcribed segment.");
     const marks = Array.isArray(request.marks) ? request.marks.slice(0, voiceDefaults.markLimit) : [];
     let attachment = null;
-    if (request.audio != null) {
+    if (request.audio?.stream !== undefined) {
+      const extension = lectureExtensions[request.audio.mime], file = streamFile(this.appData, request.audio.stream);
+      const size = file && await stat(file).then(info => info.size, () => 0);
+      if (!extension || !size) throw new Error("That lecture recording is not available.");
+      if (size > streamLimit(request.audio.mime)) throw new Error("That lecture recording is too large to store.");
+      attachment = { extension, file };
+    } else if (request.audio != null) {
       const extension = lectureExtensions[request.audio?.mime];
       if (!extension || typeof request.audio.base64 !== "string" || !request.audio.base64) throw new Error("Lecture audio must be MP4 (Opus).");
       const bytes = Buffer.from(request.audio.base64, "base64");
@@ -2667,6 +2843,7 @@ export class GlassService {
     const body = title => lectureNote({ title, audio: attachment && `${title}.${attachment.extension}`, segments, marks, at: at.toISOString() });
     if (Buffer.byteLength(body(stem)) > voiceDefaults.transcriptBytes) throw new Error("That lecture transcript is too large for one note.");
     const written = await this.writeCardPage(source, stem, body, attachment);
+    if (attachment?.file) await dropStream(this.appData, request.audio.stream);
     this.notify();
     return { note: written.path, title: written.name, bytes: written.bytes, segments: segments.length, audio: written.attachment };
   }
@@ -2737,13 +2914,24 @@ export class GlassService {
     }
     const scene = validBoardScene(request.scene);
     const text = `${JSON.stringify(scene, null, 2)}\n`;
+    // The picture is checked before anything is written: a refused picture leaves the saved scene untouched.
+    const svg = request.svg === undefined ? undefined : validBoardSvg(request.svg);
     if ((await this.readBoard(absolute)).corrupt) await copyFile(absolute, `${absolute}.corrupt-${Date.now()}`);
     if (Buffer.byteLength(text) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
     await mkdir(path.dirname(absolute), { recursive: true, mode: 0o700 });
     const discardHistory = await this.history.captureFile(absolute, text, note.path);
     try { await writeFileAtomic(absolute, text); }
     catch (error) { discardHistory?.(); throw error; }
-    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
+    // The picture beside the scene: any Markdown app shows it, and Excalidraw reopens it editable (scene embedded).
+    let picture;
+    if (svg !== undefined) {
+      const svgFile = boardSvgPath(absolute);
+      const discardPicture = await this.history.captureFile(svgFile, svg, note.path);
+      try { await writeFileAtomic(svgFile, svg); }
+      catch (error) { discardPicture?.(); throw error; }
+      picture = boardSvgPath(asset);
+    }
+    return { ...this.describe(note, file), magnet: magnetViewFromMap(magnet), asset, ...(picture ? { picture } : {}), bytes: Buffer.byteLength(text), savedAt: new Date().toISOString() };
   }
 
   // A note's Canvas board written for an agent verb. The bytes go through the note's history, so
@@ -2769,6 +2957,82 @@ export class GlassService {
     return { note: note.path, board: relative, hash: hashBytes(Buffer.from(request.text)) };
   }
 
+  // Local tier: the note's own words become drafts, one run, one Undo. No agent and no network.
+  // Study it up: one run of drafts. Local tier from the note's own words; agent tier from an agent's quoted pieces.
+  // The sentence keeps or drops piece families; "like last time" reuses the vault's saved recipe.
+  async studyUp(request) {
+    const tier = request.tier ?? "local";
+    if (tier !== "local" && tier !== "agent") throw new Error("Study it up runs the local or the agent tier.");
+    const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
+    if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    if (request.sentence !== undefined && (typeof request.sentence !== "string" || request.sentence.length > 500)) throw new Error("Say it in one sentence (up to 500 characters).");
+    const labels = {};
+    for (const key of ["gap", "outline", "traps", "placeholder"]) {
+      const value = request.labels?.[key];
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !value.trim() || value.length > 200) throw new Error("Study-up labels are short text.");
+      labels[key] = value;
+    }
+    const by = tier === "local" ? "local" : typeof request.by === "string" && /^[\p{L}\p{N} ._-]{1,40}$/u.test(request.by) ? request.by : "ai";
+    const text = await this.readNoteText(request.note);
+    if (text === null) throw new Error("Open a saved note to study it up.");
+    const saved = () => this.storeDir ? path.join(this.storeDir, "study-up.json") : null;
+    let recipe = readStudySentence(request.sentence ?? "");
+    const fresh = !recipe.again && !!request.sentence?.trim();
+    if (recipe.again) recipe = (saved() && (await readJson(saved()))?.recipe) || { include: null, exclude: [], level: null, again: false };
+    const found = tier === "local" ? { pieces: localStudyUp(text, { note: request.note, labels, ...(recipe.level === "kid" ? { limits: { questions: 4 } } : {}) }), skipped: [] }
+      : agentStudyPieces(text, request.pieces);
+    const pieces = found.pieces.filter(piece => keepsFamily(recipe, studyFamily(piece.type)));
+    const counts = {}, skipped = [...found.skipped];
+    for (const piece of pieces) {
+      try { await this.add({ note: request.note, fields: { ...piece.fields, proposed: true, by, run } }); }
+      catch (error) { if (tier === "local") throw error; skipped.push(piece.type); continue; }
+      counts[piece.type] = (counts[piece.type] ?? 0) + 1;
+    }
+    const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    // The vault remembers the last sentence's recipe, so "like last time" means the same mix.
+    if (fresh && saved()) await writeFileAtomic(saved(), `${JSON.stringify({ version: 1, sentence: request.sentence.trim(), recipe }, null, 2)}\n`);
+    // The prepared board is a Canvas file the app writes after the drafts, in the same history group.
+    const board = tier === "local" && keepsFamily(recipe, "board") ? studyBoard(text, request.note) : null;
+    return { note: request.note, run, tier, added, counts, recipe, ...(board?.cards.length ? { board } : {}), ...(skipped.length ? { skipped: skipped.length } : {}) };
+  }
+
+  // Online tier: preview shows the queries (headings only) and touches no network; a search needs the window's one-shot
+  // consent and a vault that may go online. Each find lands as a draft link with its source chip.
+  async studyFind(request) {
+    const { name, file, text } = await this.swapContext(request);
+    const queries = studyQueries(text, name);
+    if (request.preview === true) return { note: name, queries: queries.map(item => item.query) };
+    const settings = await readGlassSettings(await vaultRoot(path.dirname(file), this.root), { appData: this.appData });
+    const clicked = this.takeSwapConsent(request.consent, { notes: [name], element: "study-find" });
+    const online = onlineAllowed({ requested: clicked, neverOnline: settings.neverOnline });
+    if (!online.allowed) throw Object.assign(new Error(online.reason), { code: online.code });
+    const run = request.run ?? `run-${randomBytes(6).toString("hex")}`;
+    if (!validRunId(run)) throw new Error("A run id is 4-64 letters, digits, _ or -.");
+    const fixture = process.env.OMARKIE_SWAP_SEARCH?.trim();
+    const counts = {}, warnings = [];
+    const land = async (item, url, title, credit, type) => {
+      try { await this.add({ note: name, fields: { kind: "link", quote: item.quote, anchor: item.anchor, url, title, proposed: true, by: "web", run, credit } }); }
+      catch (error) { warnings.push(error.message); return; }
+      counts[type] = (counts[type] ?? 0) + 1;
+    };
+    for (const item of queries) {
+      const { videos, error } = await searchVideos(item.query, { limit: 2 });
+      if (error) warnings.push(error);
+      for (const video of videos) await land(item, video.url, video.title, { url: video.url, title: video.channel ? `${video.title} (${video.channel})` : video.title, ...(video.date ? { date: video.date } : {}) }, "video");
+      const found = fixture ? { candidates: JSON.parse(await readFile(fixture, "utf8")), errors: [] } : await searchOnline(item.query, { limit: 1 });
+      for (const failed of found.errors) warnings.push(`${failed.source}: ${failed.message}`);
+      for (const candidate of found.candidates.slice(0, 2)) {
+        const licence = normalLicence(candidate.licence);
+        if (!candidateAllowed({ ...candidate, licence, online: true }).ok || !/^https?:\/\//i.test(String(candidate.sourceUrl ?? ""))) continue;
+        const named = [licence.code === "cc0" ? "CC0" : `CC ${licence.code.toUpperCase()}`, licence.version].filter(Boolean).join(" ");
+        await land(item, candidate.sourceUrl, candidate.title, { url: candidate.sourceUrl, title: `${candidate.title} (${candidate.sourceLabel ?? candidate.source})`, licence: named }, "picture");
+      }
+    }
+    const added = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    return { note: name, run, queries: queries.map(item => item.query), added, counts, ...(warnings.length ? { warnings: [...new Set(warnings)].slice(0, 5) } : {}) };
+  }
+
   async boardMagnet(replay, id) {
     if (typeof id !== "string" || !id.trim()) throw new Error("--magnet is required for a board.");
     const magnet = replay.magnets.get(id);
@@ -2789,6 +3053,9 @@ export class GlassService {
       text = await readLimited(absolute, boardLimit);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
+      // Only the picture came across (another device, a copied folder): the renderer reads its embedded scene.
+      const svg = await readLimited(boardSvgPath(absolute), boardLimit).catch(missing => { if (missing.code === "ENOENT") return undefined; throw missing; });
+      if (svg !== undefined && boardSvgEditable(svg)) return { scene: blankBoard(), svg, corrupt: false, missing: false };
       return { scene: blankBoard(), corrupt: false, missing: true };
     }
     try {
@@ -2874,6 +3141,8 @@ export class GlassService {
     if (input.action === "flush") return this.initialized ? this.flushPending() : this.status();
     if (input.action === "board") return this.board(input);
     if (input.action === "canvas-save") return this.canvasSave(input);
+    if (input.action === "study-up") return this.studyUp(input);
+    if (input.action === "study-find") return this.studyFind(input);
     if (input.action === "study-sections" || input.action === "study-cards") {
       this.assertReady();
       if (!this.sync) throw new Error("The vault index is not running. Open the folder in Omarkie first.");
@@ -2893,7 +3162,7 @@ export class GlassService {
       return this.sync[input.action](input);
     }
     if (!["add", "set", "delete", "restore", "list", "show", "asset", "asset-display", "card", "clip-save", "voice-memo", "voice-lecture",
-      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "lift-up", "timeline", "scrub", "growth",
+      "layers", "layer", "board", "merge-preview", "merge-accept", "merge-undo", "merge-history", "flatten-preview", "flatten-accept", "lift-up", "timeline", "scrub", "growth",
       "srs-due", "srs-note", "srs-card", "srs-answer", "srs-review", "srs-rescue", "study-state", "study-set",
       "reading-state", "reading-set",
       "swap-options", "swap-apply", "swap-restore", "swap-propose", "swap-dismiss", "swap-state", "swap-settings", "swap-voice"].includes(input.action)) throw new Error("Unknown Glass action.");
@@ -2922,6 +3191,8 @@ export class GlassService {
     if (input.action === "merge-accept") return this.mergeAccept(input);
     if (input.action === "merge-undo") return this.mergeUndo(input);
     if (input.action === "merge-history") return this.mergeHistory(input);
+    if (input.action === "flatten-preview") return this.flattenPreview(input);
+    if (input.action === "flatten-accept") return this.flattenAccept(input);
     if (input.action === "lift-up") return this.liftUp(input);
     if (input.action === "swap-options") return this.swapOptions(input);
     if (input.action === "swap-apply") return this.swapApply(input);
@@ -3028,7 +3299,7 @@ function magnetViewFromMap(magnet) {
   return { id: magnet.id, fields, kind: fields.kind ?? null, deleted: !!magnet.deleted?.active };
 }
 
-const stickyFieldNames = new Set(["kind", "text", "color", "anchor", "x", "y", "w", "h", "folded", "source"]);
+const stickyFieldNames = new Set(["kind", "text", "color", "anchor", "x", "y", "w", "h", "folded", "source", "board"]);
 const finite = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 
 function sourceField(value) {
@@ -3058,6 +3329,12 @@ export function stickyFields(fields) {
       values.folded = value;
     } else if (field === "source") {
       values.source = sourceField(value);
+    } else if (field === "board") {
+      const text = item => typeof item === "string" && item.length > 0 && item.length <= 4096 && !item.includes("\u0000");
+      if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => key !== "file" && key !== "card") || !text(value.file) || !text(value.card)) {
+        throw new Error("A pinned sticky's board link needs its board file and card.");
+      }
+      values.board = { file: value.file, card: value.card };
     } else {
       const limits = field === "w" || field === "h" ? [72, 4000] : [-200_000, 200_000];
       if (!finite(value, limits[0], limits[1])) throw new Error(`Sticky ${field} must be a number between ${limits[0]} and ${limits[1]}.`);
@@ -3267,6 +3544,19 @@ async function checkCardDefinition(fields) {
 }
 
 const boardLimit = 16 * 1024 * 1024;
+
+const boardSvgPath = file => file.replace(/\.excalidraw\.json$/, ".excalidraw.svg");
+const boardSvgEditable = svg => svg.includes("<!-- payload-type:application/vnd.excalidraw+json -->") && svg.includes("<!-- payload-start -->");
+
+// An exported board picture: an SVG with its Excalidraw scene embedded, and nothing that runs.
+function validBoardSvg(input) {
+  if (typeof input !== "string" || !/^\s*<svg[\s>]/.test(input)) throw new Error("A board picture must be an SVG.");
+  if (Buffer.byteLength(input) > boardLimit) throw new Error("A board is limited to 16 MB. Split it into smaller boards.");
+  if (!boardSvgEditable(input)) throw new Error("A board picture needs its Excalidraw scene embedded.");
+  // javascript: counts only inside a tag: a drawn text label may say "JavaScript: event loop".
+  if (/<script|<foreignObject|<[^>]*\son[a-z]+\s*=|<[^>]*javascript:|url\(\s*["']?\s*javascript:/i.test(input)) throw new Error("A board picture cannot carry scripts.");
+  return input.endsWith("\n") ? input : `${input}\n`;
+}
 
 function blankBoard() {
   return { type: "excalidraw", version: 2, source: "omarkie", elements: [], appState: { gridSize: 20, gridModeEnabled: true }, files: {} };

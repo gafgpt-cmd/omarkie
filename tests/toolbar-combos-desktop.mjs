@@ -302,8 +302,8 @@ try {
   if (runs("tools")) {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
-      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
-      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr"]);
+      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
+      "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "help", "gather", "media"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
         if (button.dataset.glassTool) return button.dataset.glassTool;
@@ -351,9 +351,22 @@ try {
       await undoTo(base);
       await notStuck();
     });
+    await check("tool", "media", async () => {
+      // Media opens its menu with Timeline and attach; Escape closes it and gives focus back to the button.
+      const button = tray.locator("[data-glass-media]");
+      await button.click();
+      const menu = page.locator("[data-glass-media-menu]");
+      await expect(menu.locator('[data-glass-tool="timeline"]')).toBeVisible();
+      await expect(menu.locator('[data-glass-tool="attach"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toHaveCount(0);
+      await expect(button).toBeFocused();
+      await notStuck();
+    });
     await check("tool", "timeline", async () => {
       const base = await sig();
-      await tray.locator('[data-glass-tool="timeline"]').click();
+      await tray.locator("[data-glass-media]").click();
+      await page.locator('[data-glass-media-menu] [data-glass-tool="timeline"]').click();
       await expect.poll(async () => (await sig()).timeline).toBe(base.timeline + 1);
       await undoTo(base);
       await notStuck();
@@ -409,6 +422,29 @@ try {
       await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
       await notStuck();
     });
+    await check("tool", "study it up", async () => {
+      const base = await sig();
+      const drafts = page.locator("[data-glass-draft]");
+      const before = await drafts.count();
+      await tray.locator("[data-glass-study-up]").click();
+      await expect(page.getByText(/Study it up added \d+ drafts/)).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => drafts.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+      // One Undo takes the whole run back.
+      await tray.locator("[data-glass-undo]").click();
+      await expect.poll(() => drafts.count(), { timeout: 15_000 }).toBe(before);
+      expect(total(await sig())).toBe(total(base));
+      await notStuck();
+    });
+    await check("tool", "find online (asks first, Escape sends nothing)", async () => {
+      const base = await sig();
+      await tray.locator("[data-glass-study-find]").click();
+      await expect(page.locator("[data-study-find]")).toBeVisible({ timeout: 15_000 });
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-study-find]")).toHaveCount(0);
+      await expect(tray.locator("[data-glass-study-find]")).toBeFocused();
+      expect(total(await sig())).toBe(total(base));
+      await notStuck();
+    });
     await check("tool", "history scrub", async () => {
       await tray.locator("[data-glass-scrub-open]").click();
       await expect(page.locator("[data-glass-scrub], .glass-scrub").first()).toBeVisible();
@@ -429,6 +465,15 @@ try {
       await expect(page.locator("[data-exam-panel]")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(page.locator("[data-exam-panel]")).toHaveCount(0);
+      await notStuck();
+    });
+    await check("tool", "help", async () => {
+      const help = tray.locator("[data-help]").first();
+      await help.click();
+      await expect(page.locator("[data-help-pop]")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("[data-help-pop]")).toHaveCount(0);
+      await expect(help).toBeFocused();
       await notStuck();
     });
     await check("tool", "undo/redo", async () => {
