@@ -1,0 +1,14 @@
+{
+  "pages": ["index.html", "project-diagrams.html"],
+  "fuses": {
+    "RunAsNode": { "state": "enable", "reason": "The installed omarkie-axi CLI and the study finder run app scripts through ELECTRON_RUN_AS_NODE." },
+    "EnableCookieEncryption": { "state": "disable", "reason": "The app keeps no login cookies; turning it on ties the cookie store to the OS keyring on Linux." },
+    "EnableNodeOptionsEnvironmentVariable": { "state": "enable", "reason": "Electron default, kept: every packager (DEB, AppImage, RPM, Arch on the system Electron, macOS, Windows) ships the binary unflipped." },
+    "EnableNodeCliInspectArguments": { "state": "enable", "reason": "Playwright drives the installed app through --inspect in the release lane; a local user who can pass flags can already run code as that user." },
+    "EnableEmbeddedAsarIntegrityValidation": { "state": "disable", "reason": "Works only on signed macOS and Windows builds; signing is off in the build config, a release decision." },
+    "OnlyLoadAppFromAsar": { "state": "disable", "reason": "Electron default, kept: Arch runs the app on the system Electron, where fuses cannot be flipped, so the packagers stay aligned." },
+    "LoadBrowserProcessSpecificV8Snapshot": { "state": "disable", "reason": "Electron default; the app ships no custom V8 snapshot." },
+    "GrantFileProtocolExtraPrivileges": { "state": "enable", "reason": "The app window loads dist/index.html over file://; serving it from a custom protocol first is a separate change." },
+    "WasmTrapHandlers": { "state": "enable", "reason": "Electron default: hardware trap handlers for WebAssembly bounds checks, a hardening, not a risk." }
+  }
+}

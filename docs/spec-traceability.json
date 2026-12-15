@@ -39420,7 +39420,7 @@
         "expect(page.locator(`.glass-ink path[data-ink=\"${biteId}\"]`)).toHaveCount(2)",
         "expect(palette.locator('[data-ink-eraser=\"stroke\"]')).toHaveAttribute(\"aria-pressed\", \"true\")",
         "expect(page.locator(`.glass-ink path[data-ink=\"${biteId}\"]`)).toHaveCount(0)",
-        "assert.equal((await axi(\"glass\", \"show\", \"--note\", doc, \"--magnet\", biteId)).deleted, true)",
+        "expect.poll(async () => (await axi(\"glass\", \"show\", \"--note\", doc, \"--magnet\", biteId)).deleted).toBe(true)",
         "expect(page.locator(`.glass-ink path[data-ink=\"${biteId}\"]`)).toHaveCount(1)",
         "expect(tray.locator(\"[data-glass-undo]\")).toBeEnabled()",
         "expect(tray.locator(\"[data-glass-redo]\")).toBeEnabled()"

@@ -321,7 +321,7 @@ try {
   await expect(palette.locator('[data-ink-eraser="stroke"]')).toHaveAttribute("aria-pressed", "true");
   await stroke(page, [[paragraphRect.x + 145, tableCellA.y + 112], [paragraphRect.x + 145, tableCellA.y + 128]], { pointerId: 35 });
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(0);
-  assert.equal((await axi("glass", "show", "--note", doc, "--magnet", biteId)).deleted, true);
+  await expect.poll(async () => (await axi("glass", "show", "--note", doc, "--magnet", biteId)).deleted).toBe(true);
   await tray.locator("[data-glass-undo]").click();
   await expect(page.locator(`.glass-ink path[data-ink="${biteId}"]`)).toHaveCount(1);
   await tray.locator("[data-glass-redo]").click();
