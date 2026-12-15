@@ -61,6 +61,7 @@ import { formatTime, portableSrc, timelineDefaults, timelineFromMagnet, timestam
 import GlassTimeline from "./GlassTimeline";
 import { attachMedia, mediaCues, transcribeMedia, type AttachedMedia } from "../voice/media-client";
 import { useTimelineDock } from "../glass/side-tile";
+import { appHistory, didStep, kept as stepKept, ownHistory, redidStep, redoLast, undidStep, undoLast, useAppHistory, useOneStep } from "../app-history";
 import GlassTiles, { type TileShape } from "./GlassTiles";
 import FloatingBlocks from "./FloatingBlocks";
 import { glassTilesEvent, newTileId, plainTile, readGlassTiles, tileAt, tileBand, tileBoxes, tileFields, tileFromMagnet, writeGlassTiles, type TileBox, type TileMark, type TileRect } from "../glass/tile-model";
@@ -159,7 +160,8 @@ interface MergePreview {
   diff: MergeRow[]; added: string[]; removed: string[]; attachment: string | null; linkStyle: string; attachmentFolder: string;
   element: { id: string; kind: string; line: number; headings: string[] }; confidence: number; tier: string;
 }
-interface GlassHistoryState { canUndo?: boolean; canRedo?: boolean }
+const noHistory = { canUndo: false, canRedo: false, undoDepth: 0, redoDepth: 0 };
+interface GlassHistoryState { canUndo?: boolean; canRedo?: boolean; undoDepth?: number; redoDepth?: number }
 interface GlassReply extends GlassHistoryState {
   undoState?: GlassHistoryState;
   changed?: boolean;
@@ -448,16 +450,29 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const [inkSize, setInkSize] = useState(inkDefaults("pen").size);
   const [inkColor, setInkColor] = useState(inkDefaults("pen").color);
   const [eraserMode, setEraserMode] = useState<"bite" | "stroke">("bite");
-  const [historyState, setHistoryState] = useState({ canUndo: false, canRedo: false });
+  const [historyState, setHistoryState] = useState(noHistory);
+  // The Glass journal's depths as last heard; unknown until the first answer for this note.
+  const historyNow = useRef<typeof noHistory | null>(null);
+  // Undo and Redo take back the newest step of the whole app; with none recorded they act on the Glass journal.
+  const steps = useAppHistory();
+  const canUndo = steps.canUndo || historyState.canUndo, canRedo = steps.canRedo || historyState.canRedo && !steps.cut;
   const inkApi = useRef<InkApi | null>(null);
   const historyGroup = useRef<string | undefined>(undefined);
   const historyConflict = useRef<"undo" | "redo" | undefined>(undefined);
   const chipGroup = useRef<string | undefined>(undefined);
   const [chip, setChip] = useState<MagicChip | null>(null);
-  const acceptHistory = useCallback((value?: GlassHistoryState) => {
+  // `by` says what moved the journal: a write here, or an Undo/Redo replay. A plain read only syncs the depths.
+  const acceptHistory = useCallback((value?: GlassHistoryState, by?: "write" | "replay") => {
     if (typeof value?.canUndo !== "boolean" || typeof value.canRedo !== "boolean") return;
-    const canUndo = value.canUndo, canRedo = value.canRedo;
-    setHistoryState(current => current.canUndo === canUndo && current.canRedo === canRedo ? current : { canUndo, canRedo });
+    const before = historyNow.current;
+    const next = { canUndo: value.canUndo, canRedo: value.canRedo, undoDepth: value.undoDepth ?? 0, redoDepth: value.redoDepth ?? 0 };
+    historyNow.current = next;
+    if (before && by) {
+      const grew = next.undoDepth - before.undoDepth;
+      if (by === "replay") { if (grew < 0) undidStep("glass"); else if (grew > 0) redidStep("glass"); }
+      else if (grew > 0 || grew === 0 && before.redoDepth > 0 && next.redoDepth === 0) didStep("glass");
+    }
+    setHistoryState(current => current.canUndo === next.canUndo && current.canRedo === next.canRedo && current.undoDepth === next.undoDepth && current.redoDepth === next.redoDepth ? current : next);
   }, []);
   const grouped = useCallback((work: () => void, group: string = crypto.randomUUID()) => {
     const previous = historyGroup.current;
@@ -584,7 +599,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   if (currentScope !== scope) {
     setCurrentScope(scope);
     setKeptFor(new Map());
-    setHistoryState({ canUndo: false, canRedo: false });
+    setHistoryState(noHistory);
     setScrub(null);
     setPlaying(false);
   }
@@ -633,7 +648,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
     const value = await requestGlass({ ...request, vault });
     if (value.undoState && owner.current === scope && request.note === latest.current.note) {
-      acceptHistory(value.undoState);
+      acceptHistory(value.undoState, request.action === "history" ? undefined : request.action === "undo" || request.action === "redo" ? "replay" : "write");
       if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
       if (chipAtStart && chipGroup.current === chipAtStart && request.historyGroup !== chipAtStart) { chipGroup.current = undefined; setChip(null); }
     }
@@ -1010,7 +1025,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     return queueGlassWrite(scope, async () => {
       try {
         const value = await glassCall(mutation, chipAtSend);
-        if (owner.current === scope && latest.current.note === path && (request.action === "undo" || request.action === "redo")) acceptHistory(value);
+        if (owner.current === scope && latest.current.note === path && (request.action === "undo" || request.action === "redo")) acceptHistory(value, "replay");
         if (Array.isArray(value.trash)) setTrash(value.trash);
         pendingWrites.current = Math.max(0, pendingWrites.current - 1);
         if (pendingWrites.current === 0) setSaved("saved");
@@ -1174,13 +1189,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const path = latest.current.note;
     if (document.activeElement instanceof HTMLElement && document.activeElement.matches("input, textarea, [contenteditable='true']")) document.activeElement.blur();
     const value = await send({ action, ...(historyConflict.current === action ? { force: true } : {}) });
-    if (!value || owner.current !== scope || latest.current.note !== path) return;
+    if (!value || owner.current !== scope || latest.current.note !== path) return stepKept;
     if (value.stale) {
       historyConflict.current = action;
       setNotice(t(action === "undo"
         ? "The note changed after this Glass edit. Press Undo again to restore it anyway."
         : "The note changed after this Glass edit. Press Redo again to restore it anyway."));
-      return;
+      return stepKept;
     }
     historyConflict.current = undefined;
     if (value.changed === false) return;
@@ -1191,11 +1206,25 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     await load();
     if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
   }, [send, load, reloadNote, scope, setNotice, setChip, setSwapTarget, setSelected, setSelectedArrow]);
+  useEffect(() => ownHistory("glass", {
+    undo: () => historyNow.current?.canUndo && changeHistory("undo"),
+    redo: () => historyNow.current?.canRedo && changeHistory("redo"),
+  }), [changeHistory]);
+  // The Undo and Redo buttons and keys: the newest step of the whole app first, the Glass journal when none is recorded.
+  const stepHistory = useCallback(async (action: "undo" | "redo") => {
+    const steps = appHistory(), redo = action === "redo";
+    if ((redo ? steps.canRedo : steps.canUndo) && await (redo ? redoLast() : undoLast())) {
+      if (document.activeElement === document.body) trayElement.current?.querySelector<HTMLButtonElement>("button[tabindex='0']")?.focus();
+      return;
+    }
+    if (!redo || !appHistory().cut) await changeHistory(action);
+  }, [changeHistory]);
   const reloadAfterMutation = useCallback(async () => { historyConflict.current = undefined; await load(); }, [load]);
 
   useLayoutEffect(() => {
     owner.current = scope;
     historyConflict.current = undefined;
+    historyNow.current = null;
     void load();
     const subscribe = window.desktop?.onGlassChanged;
     const stop = subscribe?.((event: { note?: string; action?: string; markdownChanged?: boolean } | undefined) => {
@@ -1211,7 +1240,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const detail = (event as CustomEvent).detail;
       if (detail?.note === latest.current.note && detail.vault === vault) {
         historyConflict.current = undefined;
-        if (detail.history) acceptHistory(detail.history);
+        if (detail.history) acceptHistory(detail.history, "write");
         if (detail.reload) void load();
       }
     };
@@ -1425,10 +1454,12 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const closing = card.folded ? [] : latest.current.cards.filter(item => !item.folded);
     setCards(current => [...current.map(item => closing.some(open => open.id === item.id) ? { ...item, folded: true } : item)
       .filter(item => item.id !== card.id), card]);
-    for (const open of closing) void send({ action: "set", magnet: open.id, fields: { folded: true } });
+    // The new card and the cards it folds shut are one step to undo.
+    const historyGroup = closing.length ? crypto.randomUUID() : undefined;
+    for (const open of closing) void send({ action: "set", magnet: open.id, fields: { folded: true }, historyGroup });
     const fields = cardFieldsOf(card);
     if (card.answer) { fields.answer = card.answer; fields.answerAt = card.answerAt; }
-    return send({ action: "add", magnet: card.id, fields });
+    return send({ action: "add", magnet: card.id, fields, historyGroup });
   }, [send]);
 
   // One card unfolds at a time: a popup must not bury its neighbours under a stack of panels.
@@ -1439,8 +1470,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const closing = folded ? [] : latest.current.cards.filter(item => item.id !== id && !item.folded);
     setCards(current => current.map(item => item.id === id ? { ...item, folded }
       : closing.some(open => open.id === item.id) ? { ...item, folded: true } : item));
-    void send({ action: "set", magnet: id, fields: { folded } });
-    for (const open of closing) void send({ action: "set", magnet: open.id, fields: { folded: true } });
+    const historyGroup = closing.length ? crypto.randomUUID() : undefined;
+    void send({ action: "set", magnet: id, fields: { folded }, historyGroup });
+    for (const open of closing) void send({ action: "set", magnet: open.id, fields: { folded: true }, historyGroup });
   }, [send]);
 
   // A bubble pins its answer as an AI card on the glass; the markdown note keeps only the comment.
@@ -2903,6 +2935,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setBoardSent(undefined);
     void unsendFromBoard(note, boardSent).then(() => setNotice("Took the card off the board."), (failure: Error) => setNotice(failure.message));
   }, [boardSent, note]);
+  useOneStep("send-glass", boardSent, undoSend);
   const boardLine = (anchor?: GlassAnchor) => anchor && (matchIndexed(index.current, anchor) ?? anchor.landmarks.find(landmark => landmark.kind === "block")?.line);
   const sendMark = useCallback((id: string) => {
     const sticky = magnets.find(item => item.id === id), sticker = stickers.find(item => item.id === id);
@@ -3308,7 +3341,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       if ((event.metaKey || event.ctrlKey) && !event.altKey && !target?.closest("input, textarea, [contenteditable='true'], .cm-content")
         && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
         event.preventDefault();
-        void changeHistory(event.shiftKey || event.key.toLowerCase() === "y" ? "redo" : "undo");
+        void stepHistory(event.shiftKey || event.key.toLowerCase() === "y" ? "redo" : "undo");
         return;
       }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && (event.key === "k" || event.key === "K")
@@ -3348,7 +3381,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [changeHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
+  }, [stepHistory, chooseInk, createAtCenter, createSheet, editing, editor, openTrash, removeMark, scroller, selected, selectedArrow, stickers]);
 
   // A check row that leaves passes focus to the next row, else back to the pencil case.
   const focusAfter = useCallback((from: Element) => {
@@ -3754,7 +3787,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, []);
   useLayoutEffect(publishBottomLayout, [tool, publishBottomLayout]);
   useLayoutEffect(() => { if (trayElement.current) toolbarStop(trayElement.current); },
-    [voice.configured, looseMedia, boards.length, ocrReady, ink.length, historyState.canUndo, historyState.canRedo]);
+    [voice.configured, looseMedia, boards.length, ocrReady, ink.length, canUndo, canRedo]);
 
   // Dragging the Card button onto the page drops the new card's corner where the pointer is let go.
   const dragCardTool = (event: React.PointerEvent<HTMLButtonElement>) => {
@@ -3903,10 +3936,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     <button type="button" data-exam-toggle aria-pressed={study.exam} aria-label={t("Exam mode")} title={t("Exam mode: hide the key facts on the page and fold every bubble, card and label to a cue")}
       onClick={toggleExam}><GraduationCap size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Exam")}</span></button>
     <span className="glass-tray-rule" aria-hidden="true" />
-    <button type="button" data-glass-undo aria-label={t("Undo Glass change")} title={t("Undo Glass change")} disabled={!historyState.canUndo}
-      onClick={() => void changeHistory("undo")}><Undo2 size={15} /></button>
-    <button type="button" data-glass-redo aria-label={t("Redo Glass change")} title={t("Redo Glass change")} disabled={!historyState.canRedo}
-      onClick={() => void changeHistory("redo")}><Redo2 size={15} /></button>
+    <button type="button" data-glass-undo aria-label={t("Undo Glass change")} title={t("Undo Glass change")} disabled={!canUndo}
+      onClick={() => void stepHistory("undo")}><Undo2 size={15} /></button>
+    <button type="button" data-glass-redo aria-label={t("Redo Glass change")} title={t("Redo Glass change")} disabled={!canRedo}
+      onClick={() => void stepHistory("redo")}><Redo2 size={15} /></button>
     <span className="glass-tray-rule" aria-hidden="true" />
     {ink.length > 0 && <>
       <button type="button" data-glass-merge-ink aria-label={t("Merge ink down")} title={t("Merge the newest ink stroke into the page")}

@@ -5,6 +5,7 @@ import { boardChangedEvent, boardSolo, cardWords, noteBoardCards, playInNote, re
 import type { EditorHandle } from "../editor/MarkdownEditor";
 import { glassScope, useGlassLayerSnapshot } from "../glass/layers";
 import { t } from "../i18n";
+import { useOneStep } from "../app-history";
 import "./board-cards.css";
 
 interface Props {
@@ -123,6 +124,7 @@ export default function BoardCards({ root, editor, note, vault, spread }: Props)
     const timer = setTimeout(() => setMoved(undefined), 8000);
     return () => clearTimeout(timer);
   }, [moved]);
+  useOneStep("board-move", moved, () => moved && reanchor(moved.id, moved.from, true));
 
   if (!shown || !scroller) return null;
   const jump = (card: LinkedCard) => {

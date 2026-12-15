@@ -221,6 +221,19 @@ function prepareOperation(phase, change) {
     catch (error) { clearTimeout(timeout); handshakes.delete(id); reject(error); }
   });
 }
+// Glass writes the page still holds in its queue must reach the service before a quit closes it.
+const glassDrains = new Map();
+let glassDrained = false;
+ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents) glassDrains.get(id)?.(); });
+function drainGlassWrites() {
+  if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
+  return new Promise(resolve => {
+    const id = randomUUID(), finish = () => { clearTimeout(timeout); glassDrains.delete(id); resolve(); };
+    const timeout = setTimeout(finish, 5000);
+    glassDrains.set(id, finish);
+    try { window.webContents.send("glass:drain", id); } catch { finish(); }
+  });
+}
 let operationQueue = Promise.resolve();
 async function fileOperationNow(operation) {
   let prepared = false;
@@ -1356,7 +1369,7 @@ app
       event.preventDefault();
       if (quitAfterGlass) return;
       quitAfterGlass = true;
-      void closeGlassRuntime().catch(() => {}).then(() => Promise.allSettled(glassClosing)).then(() => { quitAfterGlass = false; app.quit(); });
+      void drainGlassWrites().then(() => closeGlassRuntime()).catch(() => {}).then(() => Promise.allSettled(glassClosing)).then(() => { quitAfterGlass = false; app.quit(); });
     });
     protocol.handle("omarkie", async request => {
       try {
@@ -1593,11 +1606,16 @@ app
         if (!closing && dirty) {
           event.preventDefault();
           send("quit");
+        } else if (!glassDrained && glassRuntime.service) {
+          event.preventDefault();
+          const closed = window;
+          void drainGlassWrites().then(() => { glassDrained = true; if (closed === window && !closed.isDestroyed()) closed.close(); });
         }
       });
       window.on("focus", () => { void glassRuntime.sync?.focus().catch(() => {}); });
       window.on("closed", () => {
         timedOutPrepares.clear();
+        glassDrained = false;
         stopSpeech();
         detachTutor(contents);
         window = null;
