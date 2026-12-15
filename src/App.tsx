@@ -932,7 +932,7 @@ export default function App() {
     window.addEventListener("omarkie:study-open", listen);
     return () => window.removeEventListener("omarkie:study-open", listen);
   }, []);
-  // The cockpit's counts open where each is made; a place already open stays open, and so does the plan.
+  // The cockpit's counts open where each is made; a place already open stays open.
   // A count opens another tool, which takes the plan's place; places in the note open beside it (openCockpitSource).
   function cockpitGo(place: StudyPlace) {
     setCockpitVault(null);
