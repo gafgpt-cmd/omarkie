@@ -74,12 +74,11 @@ try {
   await learning(board.page, t);
   await board.page.evaluate(async request => { const reply = await window.desktop.glass(request); if (!reply?.ok) throw new Error(reply?.error ?? "seed failed"); }, sticky("Check potassium"));
   const explode = board.page.locator(".explode-view");
-  // X only listens once Learning mode has its reading context after the reload: press again until it opens.
-  await expect(async () => {
-    await board.page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
-    await board.page.keyboard.press("x");
-    await expect(explode).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 15000 });
+  // X only listens once Learning mode has its reading context after the reload; the explode button is
+  // enabled by that same context, so it says when one press is enough. The Layers chips hold it, shown or not.
+  await expect(board.page.locator(".study-chips [data-explode-open]")).toBeEnabled();
+  await board.page.locator(".document-editor:not([hidden]) .rich-scroller:not([hidden])").click({ position: { x: 5, y: 5 } });
+  await board.page.keyboard.press("x");
   await expect(explode).toHaveAttribute("data-ready", "true");
   // Under host load the explode layout keeps moving after data-ready; click only once the node stops moving.
   const exploded = explode.locator('.react-flow__node[data-id="a:note-1"]');
