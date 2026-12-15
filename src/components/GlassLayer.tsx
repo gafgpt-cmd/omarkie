@@ -1842,7 +1842,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     voiceTick.current = window.setInterval(() => {
       if (lecture.current && lecture.current.recorder.durationMs >= lectureDefaults.seconds * 1000) void saveLecture();
       const elapsed = (lecture.current?.recorder ?? recorder.current)?.durationMs ?? 0;
-      setRun(current => current ? { ...current, elapsed } : current);
+      const current = runRef.current;
+      if (current) setVoiceRun({ ...current, elapsed });
     }, 500);
   };
 

@@ -987,10 +987,20 @@ test("recording", async ({}, info) => twice(info, async () => {
     await capture("lecture-recording");
     const progressed = seconds(await clock.innerText());
     expect(progressed).toBeGreaterThan(start);
+    // Every clock text the pill paints from here on is kept, so a mark that resets the counter for one frame is seen.
+    await pill.evaluate(node => {
+      const painted = globalThis.__benchClockPainted = [];
+      new MutationObserver(() => {
+        const text = node.querySelector("[data-voice-clock]")?.textContent;
+        if (text) painted.push(text);
+      }).observe(node, { subtree: true, childList: true, characterData: true });
+    });
     await pill.locator("[data-voice-mark]").click();
     await expect(pill.locator("[data-voice-mark]")).toHaveText(`${t("Mark")} (1)`);
     await capture("lecture-marked");
     expect(seconds(await clock.innerText())).toBeGreaterThanOrEqual(progressed);
+    const painted = (await page.evaluate(() => globalThis.__benchClockPainted)).map(seconds);
+    expect(Math.min(progressed, ...painted), "A mark keeps the live counter's elapsed time").toBe(progressed);
     const archived = await page.evaluate(() => (performance.now() - globalThis.__benchArchiveStartedAt) / 1000);
     expect(archived, "Lecture views captured before the fixed archive length").toBeLessThan(archiveSeconds - 1);
     await page.waitForFunction(ms => performance.now() - globalThis.__benchArchiveStartedAt >= ms, archiveSeconds * 1000, { polling: 10 });
