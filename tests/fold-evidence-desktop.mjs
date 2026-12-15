@@ -237,6 +237,17 @@ try {
   await expect(lens(page)).toContainText(definition);
   await page.keyboard.up("Alt");
   await expect(lens(page)).toHaveCount(0);
+  // Alt held while the layout settles under a still pointer: the lens follows the line that lands there.
+  const fixed = page.locator(".fold-scroller");
+  await fixed.evaluate(element => { element.style.overflowAnchor = "none"; });
+  await definitionUnit.evaluate(element => { element.style.display = "none"; });
+  await page.keyboard.down("Alt");
+  await expect(lens(page).filter({ hasText: definition })).toHaveCount(0);
+  await definitionUnit.evaluate(element => { element.style.display = ""; });
+  await expect(lens(page)).toContainText(definition);
+  await page.keyboard.up("Alt");
+  await expect(lens(page)).toHaveCount(0);
+  await fixed.evaluate(element => { element.style.overflowAnchor = ""; });
   // Pen: press and hold.
   const pen = await definitionUnit.boundingBox();
   const penAt = { x: pen.x + 60, y: pen.y + 10 };
