@@ -594,6 +594,7 @@ export class FoldEngine {
     // As scrollToLine: units above at placeholder height would resize after the scroll and move the target.
     for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - top;
+    this.layScreen();
     this.container.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FADE_MS, easing: "ease-out" });
     return target.root;
   }
@@ -644,7 +645,18 @@ export class FoldEngine {
     for (const unit of this.units) { showWords(unit); unit.root.classList.add("fold-near"); if (unit === target) break; }
     this.nearClean = false;
     this.scroller.scrollTop += target.root.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top - offset;
+    this.layScreen();
     return target;
+  }
+
+  // The lines a landing shows lay out now, not when the observer reaches them: a placeholder height turning real a frame
+  // or a busy task later moves every line below it, out from under a pointer already resting on one.
+  private layScreen() {
+    this.nearClean = false;
+    for (let more = true; more;) {
+      more = false;
+      for (const unit of this.near()) if (!unit.root.classList.contains("fold-near")) { this.arrive(unit); more = true; }
+    }
   }
 
   // A layout change outside the stops (a peek opening): what moves glides, the change itself fades in.

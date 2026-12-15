@@ -674,6 +674,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     const timer = setTimeout(() => dismissNotice(notice), NOTICE_MS);
     return () => clearTimeout(timer);
   }, [notice]);
+  // Tick counts make the bar a row taller: it is measured at that commit, not when a frame next reports the resize.
+  const ticked = (edition ? editionTicks : ticks)?.some(tick => tick.total);
   // What the floating bar covers of the fold bottom (0 when it sits in flow): focused lines, the Corte divider, Estudio and edition stop above it.
   useLayoutEffect(() => {
     const root = section.current!, bar = root.querySelector<HTMLElement>(".fold-bar")!;
@@ -703,7 +705,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     if (column) observer.observe(column);
     measure();
     return () => observer.disconnect();
-  }, [topicShown, estudioShown, editing]);
+  }, [topicShown, estudioShown, editing, ticked]);
   // Corte geometry follows the page width.
   useEffect(() => {
     if (!cut) return;
