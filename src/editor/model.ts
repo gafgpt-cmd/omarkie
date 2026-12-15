@@ -38,6 +38,11 @@ interface Command extends TextChange {
 export const richTextLimit = 12_000_000;
 export const richBlockLimit = 256_000;
 let sequence = 0;
+// A document opening with a bare --- line becomes front matter as soon as any later line closes it.
+const openFrontMatter = /^\uFEFF?---[ \t]*(?:\n|$)/;
+const frontMatterCloser = /^(?:---|\.\.\.)[ \t]*$/m;
+// An unclosed $$ is rejected rather than extended, so a paragraph line can turn into a far opener's closer.
+const displayMath = /^\s*(?:[>*+-]\s*|\d+[.)]\s*)*\$\$/m;
 const newlines = (text: string) => {
   let count = 0;
   for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) count++;
@@ -60,7 +65,10 @@ function sourceChange(source: string, from: number, to: number, insert: string, 
   const first = sourceOffset(source, from), last = sourceOffset(source, to - from, first);
   const removed = source.slice(first, last), count = newlines(insert), endings = count ? removed.match(/\r\n?|\n/g) : null;
   let index = 0;
-  const inserted = separateBreaks(source, first, last, count ? insert.replace(/\n/g, () => endings?.length === count ? endings[index++] : ending) : insert);
+  const reused = endings?.length === count ? insert.replace(/\n/g, () => endings[index++]) : "";
+  // Reused endings that join into one CRLF break (a lone CR, then an LF) fall back to the document ending.
+  const breaks = !count ? insert : reused && reused.replace(/\r\n?/g, "\n") === insert ? reused : insert.replace(/\n/g, ending);
+  const inserted = separateBreaks(source, first, last, breaks);
   return { from: first, removed, inserted };
 }
 // Blocks keep their ids across parses: exact matches first, then same-kind blocks at the same position.
@@ -276,7 +284,8 @@ export class MarkdownDocument {
     }
     this.text = this.text.slice(0, from) + insert + this.text.slice(to);
     this.selection = selection;
-    if (from === to && !insert && !raw) return false;
+    // No change still moves the caret, and block commands look up the caret's block.
+    if (from === to && !insert && !raw) { this.refreshCaret(); return false; }
     const length = before.text.length;
     if (!this.replaying) for (const listener of [...this.changeListeners]) listener(from, to, insert, length);
     const now = Date.now(),
@@ -341,6 +350,9 @@ export class MarkdownDocument {
     if (!node || node.kind !== "paragraph_open") return false;
     const delta = insert.length - (to - from);
     const source = this.text.slice(node.from, node.to + delta);
+    // A line only JavaScript sees as blank (BOM, no-break space) ends a table; its first character makes it a row.
+    if (displayMath.test(source) || displayMath.test(node.source) || !node.source.split("\n", 1)[0].trim()) return false;
+    if (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(source)) return false;
     // An indented first line may continue the previous list item; the windowed parse decides.
     if (/^[ \t]/.test(source) || /^[ \t]/.test(node.source)) return false;
     const blocks = parseBlocks(source, {});
@@ -379,9 +391,9 @@ export class MarkdownDocument {
     // Document-global state, a front-matter marker that only the document start may own, or a
     // display-math line: an unclosed $$ is rejected rather than extended, so its closer may sit
     // beyond the window.
-    const global = /\[\^|^ {0,3}\[[^\]]*\]:|^\s*(?:[>*+-]\s*|\d+[.)]\s*)*\$\$/m;
-    if (global.test(oldSlice) || global.test(newSlice)) return false;
-    if (oldSlice.startsWith("---") || newSlice.startsWith("---")) return false;
+    const global = /\[\^|^ {0,3}\[[^\]]*\]:/m;
+    if (global.test(oldSlice) || global.test(newSlice) || displayMath.test(oldSlice) || displayMath.test(newSlice)) return false;
+    if (/^\uFEFF?---/.test(oldSlice) || /^\uFEFF?---/.test(newSlice) || (openFrontMatter.test(this.text) && old[0].kind !== "frontmatter" && frontMatterCloser.test(newSlice))) return false;
     const lineBase = s === 0 ? 1 : old[s].line, oldLastLine = lineBase + newlines(oldSlice) - (oldSlice.endsWith("\n") ? 1 : 0);
     const environment: { headings?: DocumentHeading[] } = {};
     const blocks = parseBlocks(newSlice, environment);

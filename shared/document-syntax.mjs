@@ -165,7 +165,9 @@ export function configureDocumentSyntax(md) {
   md.inline.ruler.before("emphasis", "safe_inline_html", (state, silent) => {
     const raw = state.src.slice(state.pos), close = /^<\/(u|sub|sup|mark|kbd|span)>/i.exec(raw), open = /^<(u|sub|sup|mark|kbd)>/i.exec(raw), span = /^<span\s+style\s*=\s*(["'])\s*color\s*:\s*(#[0-9a-f]{3,8}|[a-z]+)\s*;?\s*\1\s*>/i.exec(raw);
     const match = close || open || span;
-    if (!match || (!close && !raw.toLowerCase().includes(`</${span ? "span" : open[1].toLowerCase()}>`))) return false;
+    // A close tag with no open one before it stays text: closing an unopened level breaks the inline parser.
+    const opened = tag => state.tokens.reduce((depth, token) => token.tag !== tag ? depth : depth + (token.type === "safe_html_open") - (token.type === "safe_html_close"), 0) > 0;
+    if (!match || (close ? !opened(close[1].toLowerCase()) : !raw.toLowerCase().includes(`</${span ? "span" : open[1].toLowerCase()}>`))) return false;
     if (!silent) {
       const tag = span ? "span" : match[1].toLowerCase(), token = state.push(close ? "safe_html_close" : "safe_html_open", tag, close ? -1 : 1);
       token.markup = match[0]; if (span) token.attrSet("style", `color:${span[2]}`);

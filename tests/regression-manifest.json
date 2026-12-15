@@ -38,6 +38,10 @@
       "parent": "562f30c78057ed090aac5a5dc094d29e12105d8c",
       "pr": 118,
       "support": ["shared/locales/es/shell.json", "tests/menu-command.mjs"]
+    },
+    "editor-model-run": {
+      "commit": null,
+      "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b"
     }
   },
   "cases": [
@@ -4435,6 +4439,54 @@
       ],
       "name": "recording-save",
       "reason": "New canonical UI journey contract; fixed-side five-run coverage, not an inherited fail-first claim."
+    },
+    {
+      "id": "editor-model-stray-close-tag",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "backspace inside an empty <u></u> leaves a stray close tag that stays text",
+      "build": "locales"
+    },
+    {
+      "id": "editor-model-front-matter-closer",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "a later --- or ... line turns an opening --- into front matter while editing",
+      "build": "locales"
+    },
+    {
+      "id": "editor-model-display-math-undo",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "undo that restores a display-math closer rebuilds the math block",
+      "build": "locales"
+    },
+    {
+      "id": "editor-model-table-blank-line",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "typing on a no-break-space line right under a table turns it into a table row",
+      "build": "locales"
+    },
+    {
+      "id": "editor-model-unchanged-caret",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "an edit that changes nothing still moves the caret block a block command acts on",
+      "build": "locales"
+    },
+    {
+      "id": "editor-model-lone-cr-paste",
+      "fix": "editor-model-run",
+      "runner": "node",
+      "file": "tests/model-undo.test.mjs",
+      "name": "a pasted empty line over a lone CR and an LF never saves one CRLF break",
+      "build": "locales"
     }
   ]
 }
