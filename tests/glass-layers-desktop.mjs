@@ -245,6 +245,12 @@ try {
   await expect(sticky).toBeHidden();
   await mine.getByRole("button", { name: "Lock Exam prep layer", exact: true }).click();
   await expect(mine.getByRole("button", { name: "Delete Exam prep layer", exact: true })).toBeDisabled();
+  // Eye and lock in the same breath, then quit at once: the lock write is still queued and must be stored.
+  const eyeAndLock = () => mine.evaluate(row => { for (const control of [".glass-layer-eye", ".glass-layer-lock"]) row.querySelector(control).click(); });
+  await eyeAndLock();
+  await expect(sticky).toBeVisible();
+  await expect(mine.getByRole("button", { name: "Delete Exam prep layer", exact: true })).toBeEnabled();
+  await eyeAndLock();
   assert.deepEqual(errors, []);
 } finally { await app.close(); }
 
