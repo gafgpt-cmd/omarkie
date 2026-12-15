@@ -1089,15 +1089,14 @@ export class GlassService {
     const values = validateMagnetFields(fields.kind, fields, false);
     await checkCardDefinition(values);
     if (Object.keys(values).length > 100) throw new Error("A magnet holds at most 100 fields.");
-    const promptRecords = values.card === "prompt" ? [] : null;
+    // One append for the whole magnet: a reader between two field writes would see a mark missing fields.
+    const records = [];
     for (const [field, value] of Object.entries(values)) {
       if (!field || field.length > 200 || /[^\P{Cc}\x7f-\x9f]/u.test(field)) throw new Error("Invalid magnet field.");
       if (value === undefined) throw new Error("Magnet values must be JSON values.");
-      const record = { op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName };
-      if (promptRecords) promptRecords.push(record);
-      else await this.appendRecord(file, record);
+      records.push({ op: "set", magnetId, field, value, hlc: this.clock.next(), device: this.deviceName });
     }
-    if (promptRecords) await this.appendRecord(file, promptRecords);
+    if (records.length) await this.appendRecord(file, records);
     const replay = await this.readJournal(file);
     const magnet = replay.magnets.get(magnetId);
     this.notify();
