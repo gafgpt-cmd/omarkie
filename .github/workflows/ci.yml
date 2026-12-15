@@ -107,6 +107,10 @@ jobs:
           flock -w 1800 /tmp/omarkie-electron.lock.gate flock -w 1800 /tmp/omarkie-electron.lock xvfb-run -a sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 npm run verify -- --shard ${{ matrix.shard }}/${{ strategy.job-total }} --json test-results/verify/verify-shard-${{ matrix.shard }}.json'
         env:
           OMARKIE_REQUIRE_CONVERTERS: "1"
+          # Monkey (tests/monkey-desktop.mjs): fixed seed and small budget on PRs and pushes; the nightly draws a new seed
+          # (printed in the log) and runs a larger budget.
+          MONKEY_SEED: ${{ github.event_name != 'schedule' && '20261215' || '' }}
+          MONKEY_STEPS: ${{ github.event_name == 'schedule' && '1000' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -145,6 +149,9 @@ jobs:
           node-version: "26.13.1"
           cache: npm
       - run: npm ci
+      # Electron security checklist on the real code; lint's test:security repeats it, this step names a failure.
+      - name: Electron security checklist
+        run: npm run test:electron-checklist
       # The checkout is shallow, so lint can only report this check as degraded; this step asks GitHub for the commit graph.
       - name: Check the regression manifest's fix commits against GitHub
         run: node scripts/regression-proof.mjs --check-refs --remote

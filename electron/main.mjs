@@ -207,7 +207,7 @@ async function openPdf(file) {
 const handshakes = new Map();
 const timedOutPrepares = new Set();
 ipcMain.on("workspace:prepared", (event, id, value) => {
-  if (event.sender !== window?.webContents) return;
+  if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame) return;
   const finish = handshakes.get(id);
   if (finish) { finish(value); return; }
   if (timedOutPrepares.delete(id) && value) void prepareOperation("release", {}).catch(() => {});
@@ -224,7 +224,7 @@ function prepareOperation(phase, change) {
 // Glass writes the page still holds in its queue must reach the service before a quit closes it.
 const glassDrains = new Map();
 let glassDrained = false;
-ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents) glassDrains.get(id)?.(); });
+ipcMain.on("glass:drained", (event, id) => { if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) glassDrains.get(id)?.(); });
 function drainGlassWrites() {
   if (!window || window.isDestroyed() || !glassRuntime.service) return Promise.resolve();
   return new Promise(resolve => {
@@ -621,6 +621,7 @@ async function screenPdf(image) {
   try {
     view.webContents.session.webRequest.onBeforeRequest((request, callback) => callback({ cancel: !(request.url === page || request.url.startsWith("data:")) }));
     view.webContents.on("will-navigate", event => event.preventDefault());
+    view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     const landscape = width >= height;
     await writeFile(file, `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><style>@page{margin:0}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100vw;max-height:100vh}</style><img src="${image.toDataURL()}">`, "utf8");
     await view.loadFile(file);
@@ -1319,7 +1320,7 @@ app
     ]);
     if (!process.env.OMARKIE_PANDOC) process.env.OMARKIE_PANDOC = pandoc;
     applyLanguage(process.env.OMARKIE_LANGUAGE || savedLanguage.trim());
-    ipcMain.on("app:language", event => { event.returnValue = event.sender === window?.webContents ? { language, choice: languageChoice } : null; });
+    ipcMain.on("app:language", event => { event.returnValue = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame ? { language, choice: languageChoice } : null; });
     const preferenceWrites = new Set();
     await Promise.all([["app:preferences", "preferences.json"], ["app:plugin-preferences", "plugin-preferences.json"]].map(async ([channel, name]) => {
       const file = path.join(store.dataDir, name);
@@ -1624,7 +1625,7 @@ app
       });
     }
     ipcMain.handle("app:close", (event) => {
-      if (event.sender === window?.webContents) {
+      if (event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame) {
         closing = true;
         window.close();
         app.quit();
