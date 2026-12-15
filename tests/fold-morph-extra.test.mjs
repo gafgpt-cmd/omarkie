@@ -334,8 +334,9 @@ test("scrolling to a line puts its unit the given offset below the viewport top"
   assert.equal(target, engine.units[5]);
   assert.equal(target.root.getBoundingClientRect().top, 10);
   assert.equal(scroller.scrollTop, 170);
-  assert.ok(engine.units.slice(0, 6).every(unit => has(unit.root, "fold-near")));
-  assert.equal(has(engine.units[6].root, "fold-near"), false);
+  // Everything above the target and every line the landing shows (to a quarter screen past the bottom) lays out; nothing farther.
+  assert.ok(engine.units.slice(0, 15).every(unit => has(unit.root, "fold-near")));
+  assert.ok(engine.units.slice(15).every(unit => !has(unit.root, "fold-near")));
   assert.equal(engine.scrollToLine(0), undefined);
 });
 
