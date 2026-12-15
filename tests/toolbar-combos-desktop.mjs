@@ -302,7 +302,7 @@ try {
   if (runs("tools")) {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
-      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
+      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask-here", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
       "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "help", "gather", "media"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
