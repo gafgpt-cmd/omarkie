@@ -382,6 +382,8 @@ test("estudio", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -538,6 +540,8 @@ test("estudio-balance", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox").selectOption("payload");
@@ -987,10 +991,20 @@ test("recording", async ({}, info) => twice(info, async () => {
     await capture("lecture-recording");
     const progressed = seconds(await clock.innerText());
     expect(progressed).toBeGreaterThan(start);
+    // Every clock text the pill paints from here on is kept, so a mark that resets the counter for one frame is seen.
+    await pill.evaluate(node => {
+      const painted = globalThis.__benchClockPainted = [];
+      new MutationObserver(() => {
+        const text = node.querySelector("[data-voice-clock]")?.textContent;
+        if (text) painted.push(text);
+      }).observe(node, { subtree: true, childList: true, characterData: true });
+    });
     await pill.locator("[data-voice-mark]").click();
     await expect(pill.locator("[data-voice-mark]")).toHaveText(`${t("Mark")} (1)`);
     await capture("lecture-marked");
     expect(seconds(await clock.innerText())).toBeGreaterThanOrEqual(progressed);
+    const painted = (await page.evaluate(() => globalThis.__benchClockPainted)).map(seconds);
+    expect(Math.min(progressed, ...painted), "A mark keeps the live counter's elapsed time").toBe(progressed);
     const archived = await page.evaluate(() => (performance.now() - globalThis.__benchArchiveStartedAt) / 1000);
     expect(archived, "Lecture views captured before the fixed archive length").toBeLessThan(archiveSeconds - 1);
     await page.waitForFunction(ms => performance.now() - globalThis.__benchArchiveStartedAt >= ms, archiveSeconds * 1000, { polling: 10 });
@@ -1137,6 +1151,8 @@ test("partial", async ({}, info) => twice(info, async () => {
     await learning(page, t);
     await page.keyboard.press("Control+,");
     const prefs = page.getByRole("dialog", exact(t("偏好设置")));
+    // Builds before Payload was on by default gate it behind a preference; the fail-first proof runs one.
+    await expect(prefs).toBeVisible(); if (await prefs.getByLabel(t("Enable Payload"), { exact: true }).count()) await prefs.getByLabel(t("Enable Payload"), { exact: true }).check();
     await prefs.getByLabel(t("Payload model"), { exact: true }).fill("synthetic-local");
     await prefs.getByLabel(t("Payload base URL"), { exact: true }).fill(server.origin);
     await prefs.locator('[data-fold-slot="estudio"]').getByRole("combobox", exact(t("Model route"))).selectOption("payload");

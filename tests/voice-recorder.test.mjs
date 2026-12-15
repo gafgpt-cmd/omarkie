@@ -14,7 +14,7 @@ const hook = registerHooks({
     return { format: "module", source, shortCircuit: true };
   },
 });
-const { VoiceRecorder } = await import(client.href).finally(() => hook.deregister());
+const { VoiceRecorder, blobBase64, transcribeCapture, cancelTranscribe } = await import(client.href).finally(() => hook.deregister());
 
 function microphone(t, getUserMedia, Recorder, Audio = class {}) {
   for (const [name, value] of Object.entries({ navigator: { mediaDevices: { getUserMedia } }, MediaRecorder: Recorder, AudioContext: Audio })) {
@@ -69,4 +69,22 @@ test("recorded chunks that decode to no audio are reported as an empty recording
   await assert.rejects(capture.stop(), { message: "The recording was empty." });
   assert.deepEqual(decoded, [4], "only the chunk with data is decoded");
   assert.equal(track.stop.mock.callCount(), 1);
+});
+
+test("a capture goes to the host as base64 with its defaults; a refusal or a missing host is an error", async t => {
+  assert.equal(await blobBase64(new Blob(["opus"])), Buffer.from("opus").toString("base64"));
+  const calls = [];
+  let reply = { ok: true, value: { ok: true, code: "ok", text: "hello" } };
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { desktop: { voice: async request => { calls.push(request); return reply; } } } });
+  t.after(() => original ? Object.defineProperty(globalThis, "window", original) : Reflect.deleteProperty(globalThis, "window"));
+  assert.deepEqual(await transcribeCapture(new Uint8Array([1, 2, 3]), { id: "take" }), reply.value);
+  assert.deepEqual(calls.at(-1), { action: "transcribe", wav: "AQID", mode: "dictation", language: "auto", id: "take", discardOnFailure: undefined });
+  reply = { ok: false, error: "Engine busy." };
+  await assert.rejects(transcribeCapture(new Uint8Array(), { mode: "memo", language: "es" }), { message: "Engine busy." });
+  assert.deepEqual([calls.at(-1).mode, calls.at(-1).language], ["memo", "es"]);
+  cancelTranscribe("take");
+  assert.deepEqual(calls.at(-1), { action: "cancel", id: "take" });
+  globalThis.window.desktop = {};
+  await assert.rejects(transcribeCapture(new Uint8Array(), {}), { message: "Speech-to-text is unavailable." });
 });

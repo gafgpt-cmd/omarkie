@@ -525,17 +525,23 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       const rect = unit.root.getBoundingClientRect();
       return { unit, x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + 72 };
     };
-    const update = () => setLens((alt && !suppressed) || pen?.on ? target() : null);
+    let retry = 0;
+    const update = () => {
+      const held = (alt && !suppressed) || !!pen?.on, hit = held ? target() : null;
+      setLens(hit);
+      // Held with no line under it yet (a rebuild or the layout in flight): look again each frame until one is there.
+      cancelAnimationFrame(retry);
+      retry = held && !hit ? requestAnimationFrame(update) : 0;
+    };
     const outside = (event: Event) => event.target instanceof Element && !!event.target.closest('input,textarea,select,[contenteditable="true"],[role="dialog"]');
     const down = (event: KeyboardEvent) => {
-      if (event.key !== "Alt" || event.repeat || outside(event)) return;
+      // A repeat still counts when the first press could not: the page was hidden then, or this view was not there yet.
+      if (event.key !== "Alt" || (event.repeat && alt) || outside(event)) return;
       if (scroller.current?.inert || scroller.current?.hidden) return;
-      // Alt is held even when no line is under it yet (a rebuild in flight): the lens shows once the units are back.
+      // Alt is held even when no line is under it yet (a rebuild or the layout in flight): the lens shows once a line is there.
       alt = true; suppressed = false;
-      const hit = target();
-      if (!hit) return;
-      event.preventDefault();
-      setLens(hit);
+      if (target()) event.preventDefault();
+      update();
     };
     refreshLens.current = () => { if (alt || pen?.on) update(); };
     const up = (event: KeyboardEvent) => { if (event.key === "Alt") { alt = false; update(); } };
@@ -600,6 +606,9 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       latest.current.togglePeek(unit);
     };
     const scroll = () => { if (alt || pen?.on) update(); };
+    // The page settling (first layout, a strip opening, fonts) moves lines under a still pointer: a held Alt or pen follows them.
+    const settled = new ResizeObserver(() => refreshLens.current());
+    settled.observe(article.current!);
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up, true);
     window.addEventListener("blur", blur);
@@ -611,6 +620,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     element.addEventListener("scroll", scroll, { passive: true });
     return () => {
       cancelPen();
+      cancelAnimationFrame(retry);
       stroke = null;
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up, true);
@@ -621,6 +631,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       element.removeEventListener("pointerdown", press);
       element.removeEventListener("click", click);
       element.removeEventListener("scroll", scroll);
+      settled.disconnect();
       refreshLens.current = () => {};
     };
   }, []);
@@ -673,13 +684,15 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
       // Help and Close sit beside a floating bar when the fold has room, else on its top corner.
       const corner = bar.querySelector<HTMLElement>(".fold-corner"), gutter = floating ? 12 : 8, halfBar = barBox.width / 2;
       const room = frame.width - halfBar - gutter - (corner ? corner.offsetWidth + 6 : 0);
-      const side = floating && !!corner && room >= halfBar + gutter;
-      bar.dataset.corner = side ? "side" : "top";
+      let center: number | null = null;
       if (column) {
         const box = column.getBoundingClientRect(), style = getComputedStyle(column);
-        const center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
-        root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
+        center = box.left - frame.left + (box.width + (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)) / 2;
       }
+      // Beside only while the bar keeps its text centre; a wide bar moves the corner on top instead of off-centre.
+      const side = floating && !!corner && room >= Math.max(halfBar + gutter, center ?? 0);
+      bar.dataset.corner = side ? "side" : "top";
+      if (center !== null) root.style.setProperty("--fold-text-center", `${Math.max(halfBar + gutter, Math.min(side ? room : frame.width - halfBar - gutter, center))}px`);
       const top = side || !corner ? barBox.top : Math.min(barBox.top, corner.getBoundingClientRect().top);
       const inset = Math.max(0, frame.bottom - top);
       root.style.setProperty("--fold-bar-inset", `${inset}px`);
