@@ -85,6 +85,9 @@ try {
   // Press-and-hold on excerpt card -> flies to source; release -> flies back.
   const box = await excerptCard.boundingBox();
   assert.ok(box, "excerpt card must have a bounding box");
+  // The pointer still rests where the excerpt click left it; a move to that same spot can reuse the hover target the
+  // peek camera put under it (the source part), so enter the card from outside for a fresh hit test.
+  await page.mouse.move(box.x - 20, box.y - 20);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await expect(view).toHaveAttribute("data-peeking", "p:3", { timeout: 2000 });
