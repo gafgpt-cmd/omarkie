@@ -105,6 +105,20 @@ export class DriveSync {
     this.backups = path.join(home, "backups", this.id);
     this.tool = null;
     this.connecting = null;
+    this.syncing = new Set();
+    this.closed = false;
+  }
+
+  #track(child) {
+    this.syncing.add(child);
+    child.on("close", () => this.syncing.delete(child));
+    if (this.closed) child.kill("SIGTERM");
+  }
+
+  close() {
+    this.closed = true;
+    this.cancelConnect();
+    for (const child of this.syncing) child.kill("SIGTERM");
   }
 
   async #tool() {
@@ -236,7 +250,7 @@ export class DriveSync {
       "--color", "NEVER",
       ...first ? ["--resync", "--resync-mode", "newer"] : [],
       ...force ? ["--force"] : [],
-    ], { env: this.env });
+    ], { env: this.env, onSpawn: child => this.#track(child) });
   }
 
   // Journals and vault settings merge by the same rules as git sync; Drive's copy then goes to the backups.
@@ -285,7 +299,7 @@ export class DriveSync {
     const outcome = await this.#withWrites(async () => {
       const before = await this.#snapshot();
       if (first) {
-        const made = await run(this.rclone, ["mkdir", target, "--color", "NEVER"], { env: this.env });
+        const made = await run(this.rclone, ["mkdir", target, "--color", "NEVER"], { env: this.env, onSpawn: child => this.#track(child) });
         if (made.code !== 0) throw classify(made);
       }
       let result = await this.#bisync(config, backupStamp, { first, force });

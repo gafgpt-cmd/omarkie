@@ -94,7 +94,7 @@ export default function DriveSync({ notify }: { notify(message: string): void })
             <button type="button" data-testid="drive-sync-now" disabled={!!busy || !remote || !folder.trim()} onClick={() => void sync({ first })}>
               {busy === "sync" ? <Loader2 size={15} className="sync-spin" /> : <Cloud size={15} />}{busy === "sync" ? t("Syncing…") : first ? t("First sync") : t("Sync Drive now")}
             </button>
-            {guard && <button type="button" disabled={!!busy} onClick={() => void sync({ force: true })}>{t("Sync anyway")}</button>}
+            {(guard || last?.state === "guard") && <button type="button" disabled={!!busy} onClick={() => void sync({ force: true })}>{t("Sync anyway")}</button>}
           </div>
           {last && <p className="sync-last" data-state={last.state}>{last.state === "conflict" ? t("Last sync needs attention: {{message}}", { message: last.message ?? "" }) : last.state === "error" || last.state === "guard" ? t("Last sync failed: {{message}}", { message: last.message ?? "" }) : t("Last sync: {{message}}", { message: last.message ?? "" })}</p>}
           {conflicts.length > 0 && <div className="sync-conflicts" role="alert">

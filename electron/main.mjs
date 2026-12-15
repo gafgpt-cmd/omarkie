@@ -397,7 +397,7 @@ async function closeGlassRuntimeNow() {
   foldRuntime = null;
   await fold?.then(host => host.close()).catch(() => {});
   glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
-  current.driveEngine?.cancelConnect();
+  current.driveEngine?.close();
   await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
   if (testGlassCloseDelay) await new Promise(resolve => setTimeout(resolve, testGlassCloseDelay));

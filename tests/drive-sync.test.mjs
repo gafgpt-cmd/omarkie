@@ -117,7 +117,30 @@ esac
   assert.equal(engine.cancelConnect(), false);
 });
 
-test("an unreachable Drive keeps every local edit and says so", { skip: shellSkip }, async () => {
+test("closing the vault stops a running Drive sync instead of waiting for the transfer", { skip: shellSkip }, async () => {
+  const { root, vault, engine } = await fixture("close", `#!/bin/sh
+case "$1" in
+  version) echo "rclone v1.76.0" ;;
+  listremotes) if [ "$2" = "--long" ]; then echo "gdrive: drive"; else echo "gdrive:"; fi ;;
+  bisync) touch "$(dirname "$0")/started"; exec sleep 30 ;;
+esac
+`);
+  await writeFile(path.join(vault, "note.md"), "kept\n");
+  await engine.configure({ remote: "gdrive", folder: "Notes" });
+  const pending = engine.syncNow({ first: true });
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (await readFile(path.join(root, "bin", "started")).then(() => true, () => false)) break;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  const started = Date.now();
+  engine.close();
+  await assert.rejects(pending, { code: "DRIVE_FAILED" });
+  assert.ok(Date.now() - started < 10_000, "the run ended with the close, not with rclone");
+  assert.equal(await read(path.join(vault, "note.md")), "kept\n");
+  assert.equal((await engine.status()).ready, false);
+});
+
+test("an unreachable Drive keeps every local edit and says so",{ skip: shellSkip }, async () => {
   const { vault, engine } = await fixture("offline", `#!/bin/sh
 case "$1" in
   version) echo "rclone v1.76.0" ;;
