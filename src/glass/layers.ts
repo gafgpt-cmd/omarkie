@@ -43,6 +43,14 @@ export function queueGlassWrite<T>(note: string, write: () => Promise<T>) {
   return run;
 }
 
+// A quit waits here: every write still queued for any note has reached the store.
+async function glassWritesIdle() {
+  const tails = () => [...noteQueues.values()].map(queue => queue.tail);
+  let seen: Promise<unknown>[] = [];
+  for (let now = tails(); now.some((tail, index) => tail !== seen[index]); now = tails()) await Promise.all(seen = now);
+}
+if (typeof window === "object") window.desktop?.onGlassDrain?.(glassWritesIdle);
+
 export async function queueGlassRead(note: string, current: () => boolean, read: (fresh: () => boolean) => Promise<void>) {
   if (!current()) return;
   const queue = noteQueue(note);

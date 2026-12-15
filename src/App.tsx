@@ -69,6 +69,7 @@ import { useSettled } from "./useSettled";
 import { countCharacters } from "./characters";
 import type { PluginRuntime } from "./plugins/runtime";
 import { t } from "./i18n";
+import { appHistory, forgetSteps, ownHistory, redoLast, undoLast } from "./app-history";
 import { afterDocumentPaint } from "./plugins/startup";
 import { bundledPlugins, learningPluginId, loadPluginPreferences, pluginPreferenceKey } from "./plugins/catalog";
 import type { PluginDefinition, PluginState } from "./plugins/types";
@@ -285,6 +286,11 @@ export default function App() {
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
   const editor = useCallback(() => editors.current.get(session.activeId), [session.activeId]);
+  // One history per open document: the page text answers for its own steps, and another document starts clean.
+  useEffect(() => {
+    const release = ownHistory("text", { undo: () => editor()?.undo(true), redo: () => editor()?.redo(true) });
+    return () => { release(); forgetSteps(); };
+  }, [editor]);
   const printDocument = useRef<HTMLElement>(null);
   const commands = useRef<(command: Command) => void>(() => {});
   const active = session.active;
@@ -1227,6 +1233,14 @@ export default function App() {
         (document.querySelector('.glass-layer[data-glass="on"]') && !document.querySelector(".fold-view") &&
           !event.target.closest('input, textarea, [contenteditable="true"], .cm-content')))) return;
       if (window.desktop?.windowAction && ["new", "newWindow", "newTab", "open", "save", "saveAs", "close-window"].includes(action || "")) return;
+      // Outside a text field Ctrl+Z takes back the newest step of the whole app; with none recorded it is the page's own undo.
+      if ((action === "undo" || action === "redo") && !document.querySelector('.fold-view, [role="dialog"], dialog[open]') &&
+        !(event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"], .cm-content'))) {
+        event.preventDefault();
+        event.stopPropagation();
+        void (action === "undo" ? undoLast() : redoLast()).then(done => { if (!done && !(action === "redo" && appHistory().cut)) commands.current({ action }); });
+        return;
+      }
       if (action) {
         event.preventDefault();
         event.stopPropagation();

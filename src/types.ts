@@ -261,6 +261,7 @@ export interface Host {
   sharedGlass?(note: string): Promise<{ note: string; magnets: { id: string; fields: Record<string, unknown>; kind?: string | null }[]; readOnly: boolean }>;
   sharedGlassState?(request: { action: "read" | "write"; shared?: boolean }): Promise<{ shared: boolean }>;
   sync?<Reply = unknown>(request?: Record<string, unknown>): Promise<Reply>;
+  onGlassDrain?(callback: () => Promise<void>): void;
   onGlassStorage?(callback: (status: { bring?: { count: number; notes?: { path: string; title?: string }[] } | null; index?: { studyRevision?: number } | null } | null) => void): () => void;
   onCommand(callback: (command: Command) => void): () => void;
   payloadRequest?(request: PayloadRequest): Promise<string>;

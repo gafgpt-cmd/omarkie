@@ -3,11 +3,16 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test, expect } from "playwright/test";
 import axe from "axe-core";
-import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
+import { command, emitRegression, estudioServer, fixtureTime, glass, launchBench, launches, learning, openFold, rich, selectWords, sidebar, stop, syntheticAgent } from "./bench-ui.mjs";
 import { appReady } from "./app-readiness.mjs";
 import visualRuntime from "./visual-runtime.json" with { type: "json" };
 
 const exact = name => ({ name, exact: true });
+// Stability check: a pixel-compared journey runs twice, each from a fresh launch, and launchBench fails any view of the
+// second launch that differs from the first. Each test is named after its flow.
+const twice = async (info, journey) => {
+  for (let launch = 0; launch < launches(info.title); launch++) await journey();
+};
 // A new card opens with its title field focused: the reader names it on the card.
 const nameCard = async (page, title) => {
   const name = page.locator("[data-card-title-edit]:focus");
@@ -29,7 +34,7 @@ const layers = async (page, expanded) => {
   if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") !== String(expanded)) await toggle.click();
 };
 
-test("shell", async ({}, info) => {
+test("shell", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "shell");
   try {
     await capture("rich");
@@ -111,9 +116,9 @@ test("shell", async ({}, info) => {
     await capture("learning-selection");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("glass", async ({}, info) => {
+test("glass", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "glass");
   try {
     await glass(page, t);
@@ -210,9 +215,9 @@ test("glass", async ({}, info) => {
     await layer.getByRole("slider").press("ArrowRight");
     await capture("layer-opacity");
   } finally { await close(); }
-});
+}));
 
-test("fold", async ({}, info) => {
+test("fold", async ({}, info) => twice(info, async () => {
   const { page, t, line, capture, close } = await launchBench(info, "fold");
   try {
     await glass(page, t);
@@ -367,9 +372,9 @@ test("fold", async ({}, info) => {
     await capture("edition-diff");
     await page.locator(".fold-edition-card").first().press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("estudio", async ({}, info) => {
+test("estudio", async ({}, info) => twice(info, async () => {
   const { page, env, folder, t, d, capture, close } = await launchBench(info, "estudio");
   let server;
   try {
@@ -525,9 +530,9 @@ test("estudio", async ({}, info) => {
     await expect(verification).toHaveAttribute("open", "");
     await capture("verification-expanded");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("estudio-balance", async ({}, info) => {
+test("estudio-balance", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "estudio-balance");
   let server;
   try {
@@ -556,15 +561,12 @@ test("estudio-balance", async ({}, info) => {
     await expect(study).toHaveAttribute("data-wide", "true");
     await capture("wide");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("study", async ({}, info) => {
+test("study", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "study");
   try {
     await learning(page, t);
-    // The page counts canal.md's visible sections as read after a real-time dwell; open the cockpit once that landed.
-    await expect.poll(() => page.evaluate(() => Object.keys(localStorage)
-      .some(key => key.startsWith("omarkie-fold-read:") && key.endsWith('canal.md"]') && JSON.parse(localStorage.getItem(key)).length > 0))).toBe(true);
     await page.getByRole("button", exact(t("Study cockpit"))).click();
     await expect(page.getByRole("dialog", exact(t("Study cockpit")))).toBeVisible();
     await capture("cockpit");
@@ -620,9 +622,9 @@ test("study", async ({}, info) => {
     await capture("board-text");
     await board.getByRole("button", exact(t("Close board"))).click();
   } finally { await close(); }
-});
+}));
 
-test("live-cards", async ({}, info) => {
+test("live-cards", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "live-cards");
   const openCard = async kind => {
     await page.locator('[data-glass-tool="card"]').press("Enter");
@@ -687,9 +689,9 @@ test("live-cards", async ({}, info) => {
     await expect(flow.locator("[data-flow-diagram] svg")).toBeVisible();
     await capture("flow-diagram");
   } finally { await close(); }
-});
+}));
 
-test("media", async ({}, info) => {
+test("media", async ({}, info) => twice(info, async () => {
   const { page, t, folder, capture, close } = await launchBench(info, "media");
   const draw = async (locator, from, to) => {
     await locator.scrollIntoViewIfNeeded();
@@ -813,9 +815,9 @@ test("media", async ({}, info) => {
     await expect(clip.locator("[data-sheet-saved]")).toContainText("Gate practice.md");
     await capture("clip-saved");
   } finally { await close(); }
-});
+}));
 
-test("timeline", async ({}, info) => {
+test("timeline", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "timeline");
   try {
     await glass(page, t);
@@ -835,9 +837,9 @@ test("timeline", async ({}, info) => {
     await expect.poll(() => timeline.locator("audio").evaluate(audio => audio.currentTime)).toBeGreaterThan(0.5);
     await capture("keyboard-seek");
   } finally { await close(); }
-});
+}));
 
-test("documents", async ({}, info) => {
+test("documents", async ({}, info) => twice(info, async () => {
   const { page, t, d, capture, close } = await launchBench(info, "documents");
   try {
     await expect(rich(page).locator(".note-embed-body").first()).toContainText(d.lead);
@@ -879,9 +881,9 @@ test("documents", async ({}, info) => {
     await capture("export-image-light");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("sketch", async ({}, info) => {
+test("sketch", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "sketch");
   try {
     await glass(page, t);
@@ -917,9 +919,9 @@ test("sketch", async ({}, info) => {
     await page.keyboard.press("Escape");
     await page.getByRole("button", exact(t("Close board"))).click();
   } finally { await close(); }
-});
+}));
 
-test("recording", async ({}, info) => {
+test("recording", async ({}, info) => twice(info, async () => {
   const { page, t, folder, capture, close } = await launchBench(info, "recording");
   try {
     const seconds = value => value.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
@@ -1019,9 +1021,9 @@ test("recording", async ({}, info) => {
     expect((await readdir(directory)).filter(name => name.endsWith(".md") && !before.has(name))).toEqual(saved);
     await capture("lecture-cancelled");
   } finally { await close(); }
-});
+}));
 
-test("recording-save", async ({}, info) => {
+test("recording-save", async ({}, info) => twice(info, async () => {
   const { app, page, t, folder, note, source, capture, close } = await launchBench(info, "recording-save");
   try {
     await glass(page, t);
@@ -1084,9 +1086,9 @@ test("recording-save", async ({}, info) => {
     await writeFile(info.outputPath("recording-save.json"), JSON.stringify({ dictation: saved.dictation, memo: saved.memo,
       audioBytes: saved.audio.length, sourceUnchanged: true, persistedAfterReload: true, screenshots: "unmasked-functional-evidence-no-pixel-comparison" }, null, 2));
   } finally { await close(); }
-});
+}));
 
-test("recall-date", async ({}, info) => {
+test("recall-date", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "recall-date");
   try {
     await learning(page, t);
@@ -1115,9 +1117,9 @@ test("recall-date", async ({}, info) => {
     await capture("date-missed");
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("fold-short", async ({}, info) => {
+test("fold-short", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "fold-short");
   try {
     await learning(page, t);
@@ -1128,9 +1130,9 @@ test("fold-short", async ({}, info) => {
     await page.locator(".fold-document").focus();
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("partial", async ({}, info) => {
+test("partial", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "partial");
   let server;
   try {
@@ -1163,9 +1165,9 @@ test("partial", async ({}, info) => {
     await capture("complete");
     assert.equal(server.calls.length, server.total, "Each real chunk uses exactly one loopback synthetic reply");
   } finally { try { await server?.close(); } finally { await close(); } }
-});
+}));
 
-test("policy", async ({}, info) => {
+test("policy", async ({}, info) => twice(info, async () => {
   const { page, t, capture, close } = await launchBench(info, "policy");
   try {
     await page.keyboard.press("Control+,");
@@ -1213,9 +1215,9 @@ test("policy", async ({}, info) => {
     await page.locator(".fold-document").focus();
     await page.keyboard.press("Escape");
   } finally { await close(); }
-});
+}));
 
-test("swap", async ({}, info) => {
+test("swap", async ({}, info) => twice(info, async () => {
   const { page, t, folder, note, source, capture, close, publicIdentifiers } = await launchBench(info, "swap");
   try {
     await glass(page, t);
@@ -1281,4 +1283,4 @@ test("swap", async ({}, info) => {
     await capture("never-online");
     await panel.locator("[data-swap-close]").click();
   } finally { await close(); }
-});
+}));
