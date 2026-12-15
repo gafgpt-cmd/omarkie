@@ -64,7 +64,8 @@ function lastError(stderr) {
   return line.slice(0, 300);
 }
 
-function classify({ code, stderr }) {
+function classify({ code, signal, stderr }) {
+  if (signal) return driveError("DRIVE_STOPPED", "Drive sync stopped before it finished because the folder closed. Nothing is lost; the next sync picks up where it stopped.");
   if (/Safety abort: too many deletes/i.test(stderr)) {
     return driveError("DRIVE_GUARD", `Drive sync stopped before deleting more than ${maxDelete}% of the files on one side. Nothing was deleted. Check both folders; if the deletes are wanted, choose Sync anyway.`);
   }

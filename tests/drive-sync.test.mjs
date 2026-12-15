@@ -134,10 +134,13 @@ esac
   }
   const started = Date.now();
   engine.close();
-  await assert.rejects(pending, { code: "DRIVE_FAILED" });
+  await assert.rejects(pending, { code: "DRIVE_STOPPED" });
   assert.ok(Date.now() - started < 10_000, "the run ended with the close, not with rclone");
   assert.equal(await read(path.join(vault, "note.md")), "kept\n");
-  assert.equal((await engine.status()).ready, false);
+  const status = await engine.status();
+  assert.equal(status.ready, false);
+  assert.equal(status.last.state, "error");
+  assert.doesNotMatch(status.last.message, /exit null/);
 });
 
 test("an unreachable Drive keeps every local edit and says so",{ skip: shellSkip }, async () => {
