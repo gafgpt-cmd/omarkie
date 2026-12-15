@@ -1,0 +1,17 @@
+{
+  "Added the summary as an AI card.": "Resumen añadido como tarjeta de IA.",
+  "Ask AI": "Preguntar a la IA",
+  "Ask AI: summarize the selection, or the whole note": "Preguntar a la IA: resume la selección o la nota entera",
+  "Asking {{agent}} for a summary…": "Pidiendo un resumen a {{agent}}…",
+  "Connect an AI agent first: Ask opens the Tutor setup.": "Conecta primero un agente de IA: Preguntar abre la configuración del Tutor.",
+  "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "No hay nada seleccionado. El texto de la nota va a {{agent}}, el agente de IA que conectaste.",
+  "Save the note inside the open folder to use AI.": "Guarda la nota dentro de la carpeta abierta para usar la IA.",
+  "Summarize": "Resumir",
+  "Summarize note": "Resumir nota",
+  "Summarize the whole note?": "¿Resumir la nota entera?",
+  "Summary of the selection": "Resumen de la selección",
+  "Summary of the whole note": "Resumen de la nota entera",
+  "The AI did not answer. Check the agent in the Tutor panel.": "La IA no respondió. Revisa el agente en el panel del Tutor.",
+  "The summary lands as an AI card at the top of the note. One Undo removes it.": "El resumen llega como tarjeta de IA arriba de la nota. Un Deshacer lo quita.",
+  "This note has no text to summarize yet.": "Esta nota aún no tiene texto que resumir."
+}

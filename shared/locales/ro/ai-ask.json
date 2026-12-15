@@ -1,0 +1,17 @@
+{
+  "Added the summary as an AI card.": "Rezumatul a fost adăugat ca fișă AI.",
+  "Ask AI": "Întreabă AI",
+  "Ask AI: summarize the selection, or the whole note": "Întreabă AI: rezumă selecția sau toată nota",
+  "Asking {{agent}} for a summary…": "Cerem un rezumat de la {{agent}}…",
+  "Connect an AI agent first: Ask opens the Tutor setup.": "Conectează mai întâi un agent AI: Întreabă deschide configurarea Tutorelui.",
+  "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "Nu e nimic selectat. Textul notei merge la {{agent}}, agentul AI conectat.",
+  "Save the note inside the open folder to use AI.": "Salvează nota în dosarul deschis ca să folosești AI.",
+  "Summarize": "Rezumă",
+  "Summarize note": "Rezumă nota",
+  "Summarize the whole note?": "Rezumi toată nota?",
+  "Summary of the selection": "Rezumatul selecției",
+  "Summary of the whole note": "Rezumatul întregii note",
+  "The AI did not answer. Check the agent in the Tutor panel.": "AI nu a răspuns. Verifică agentul în panoul Tutorelui.",
+  "The summary lands as an AI card at the top of the note. One Undo removes it.": "Rezumatul apare ca fișă AI în partea de sus a notei. O singură Anulare îl elimină.",
+  "This note has no text to summarize yet.": "Nota nu are încă text de rezumat."
+}

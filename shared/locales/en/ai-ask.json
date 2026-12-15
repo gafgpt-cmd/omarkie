@@ -1,0 +1,17 @@
+{
+  "Added the summary as an AI card.": "Added the summary as an AI card.",
+  "Ask AI": "Ask AI",
+  "Ask AI: summarize the selection, or the whole note": "Ask AI: summarize the selection, or the whole note",
+  "Asking {{agent}} for a summary…": "Asking {{agent}} for a summary…",
+  "Connect an AI agent first: Ask opens the Tutor setup.": "Connect an AI agent first: Ask opens the Tutor setup.",
+  "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.": "Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.",
+  "Save the note inside the open folder to use AI.": "Save the note inside the open folder to use AI.",
+  "Summarize": "Summarize",
+  "Summarize note": "Summarize note",
+  "Summarize the whole note?": "Summarize the whole note?",
+  "Summary of the selection": "Summary of the selection",
+  "Summary of the whole note": "Summary of the whole note",
+  "The AI did not answer. Check the agent in the Tutor panel.": "The AI did not answer. Check the agent in the Tutor panel.",
+  "The summary lands as an AI card at the top of the note. One Undo removes it.": "The summary lands as an AI card at the top of the note. One Undo removes it.",
+  "This note has no text to summarize yet.": "This note has no text to summarize yet."
+}

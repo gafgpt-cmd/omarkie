@@ -15,14 +15,13 @@ import GlassLayers from "./GlassLayers";
 import SharedGlassLayer from "./SharedGlassLayer";
 import { FloatImages, StudyImage, imageTransfer, readImageBytes, scrapDrag } from "./learning-images.tsx";
 import { LearningOverlays, type StudyMark, type StudyOverlay } from "./learning-overlays.tsx";
-import { readingBlocks, readingSelection, type StudySelection } from "./reading-selection";
+import { noteHead, readingBlocks, readingSelection, type StudySelection } from "./reading-selection";
 import type { Preferences } from "../preferences";
 import { safeProposal, speechText } from "../editor/markdown";
 import TutorCurtain, { ProposalDiff } from "./TutorCurtain";
 import { resolveTutorCitations } from "./tutor-citations";
 import { useLiveTutor, type LiveTutor } from "./tutor-live";
 import { runStudyUp } from "../glass/study-up";
-import { payloadInputBytes } from "../../shared/payload-endpoint.mjs";
 import LearningSearch from "./LearningSearch";
 import StudyQueue from "./StudyQueue";
 import type { StudySearchMatch, TutorSource } from "../types";
@@ -114,13 +113,6 @@ function defaultTutorTarget(context: ReadingContext | undefined) {
   const paragraph = node?.kind === "paragraph_open" ? node : context.nodes.find(candidate => candidate.kind === "paragraph_open");
   const block = paragraph && readingBlocks(context).find(candidate => candidate.line === paragraph.line);
   return block && { ...block, quote: block.block.trim().slice(0, 240) };
-}
-
-// The longest start of the note that fits one Tutor ask.
-function noteHead(content: string) {
-  let head = content.slice(0, payloadInputBytes);
-  while (new TextEncoder().encode(head).length > payloadInputBytes) head = head.slice(0, Math.floor(head.length * 0.9));
-  return head;
 }
 
 export default function LearningMode({ id, content, editor, note, vault, saved, ready, rendered, preview, togglePreview, sheetsRoot, canWrite, cleanVisible, toggleClean, fold, glass, toggleGlass, glassSaved, shared, reloadNote, tutor, askPayload, openFiles, openCard, openSearchHit, openStudySource, openCitation, cards, closeCards, boardRequest, looseMedia, remoteMedia, openBoard, tutorRequest, recallTutor }: {
@@ -1348,7 +1340,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     {root && shared && <SharedGlassLayer key={`shared:${id}:${note}`} root={root} editor={editor} note={note} />}
     {root && context && (glass
       ? <><GlassLayer key={id} documentId={id} editor={editor} root={root} nodes={context.nodes} groups={groups} note={note} vault={vault} saved={glassSaved}
-          live={live} reloadNote={reloadNote} boardRequest={boardRequest} looseMedia={looseMedia} remoteMedia={remoteMedia} />
+          live={live} setupAi={tutor?.show} reloadNote={reloadNote} boardRequest={boardRequest} looseMedia={looseMedia} remoteMedia={remoteMedia} />
         <ElementHalo key={`halo:${id}`} root={root} editor={editor} /></>
       : groups.length > 0 && <LearningOverlays root={root} nodes={context.nodes} groups={groups} />)}
     {root && floats.length > 0 && <FloatImages root={root} images={floats} />}
