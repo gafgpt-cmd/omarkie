@@ -134,7 +134,8 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
       (!record.path || record.conflict || inFlight.current.has(id))
     )
       return;
-    if (inFlight.current.has(id)) await inFlight.current.get(id);
+    // Several presses can wait on one write; only the first to wake may start the next, the rest wait for that one.
+    while (inFlight.current.has(id)) await inFlight.current.get(id);
     record = current.current.documents.find(item => item.id === id);
     if (!record) return;
     const snapshot = record;
