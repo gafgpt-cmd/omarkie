@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
@@ -3240,7 +3240,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     surface.dataset.glassLens = "on";
   }, [lens, lensOn, scroller, tool]);
 
-  // Alt+? anywhere on the page asks about the spot under the pointer.
+  // Alt+? anywhere on the page asks about that spot; the pencil-case button asks at the pointer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.altKey || event.defaultPrevented) return;
@@ -3957,6 +3957,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         else if (tool !== "ink") chooseInk("pen");
         setNotice(t(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."));
       }}><Wand2 size={15} /></button>
+    <button type="button" data-glass-ask-here aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
+      onClick={() => askHere(pointer.current)}><MessageCircle size={15} /></button>
     <button type="button" data-glass-ask data-glass-ask-setup={!aiReady || undefined} aria-busy={summarizing || undefined} aria-label={t("Ask AI")}
       aria-description={aiReady ? undefined : aiSetup} title={aiReady ? t("Ask AI: summarize the selection, or the whole note") : `${t("Ask AI")}: ${aiSetup}`}
       onMouseDown={event => event.preventDefault()} onClick={askAi}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>

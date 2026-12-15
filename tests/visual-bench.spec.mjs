@@ -186,9 +186,7 @@ test("glass", async ({}, info) => twice(info, async () => {
     await capture("clip-open");
     await clip.locator("[data-clip-fold]").click();
     await capture("clip-folded");
-    // Alt+? opens the ask bubble at the pointer.
-    await page.locator("[data-glass-ask]").hover();
-    await page.keyboard.press("Alt+Shift+Slash");
+    await page.locator("[data-glass-ask-here]").click();
     await expect(page.locator("[data-bubble-panel]")).toBeVisible();
     await capture("ask-bubble");
     await page.keyboard.press("Escape");
