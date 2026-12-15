@@ -210,18 +210,23 @@ async function editing(kind, folderOf) {
   pass("presets", "Clean reader hides Fold and Glass, Study folds the note, Annotate brings the Glass tray and ink back");
 
   // Alt-held lenses: the menu bar or the compositor can swallow Alt's keyup, so a circle must not outlive the held key.
-  const lostAltKeyup = async (target, ring) => {
-    const at = await target.boundingBox();
+  const lostAltKeyup = async (at, ring) => {
     await page.mouse.move(at.x + 20, at.y + at.height / 2);
     await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt", code: "AltLeft", altKey: true, bubbles: true })));
     await expect(page.locator(ring)).toHaveCount(1);
     await page.mouse.move(at.x + 60, at.y + at.height / 2);
     await expect(page.locator(ring)).toHaveCount(0);
   };
-  await lostAltKeyup(paragraph(1), ".glass-lens");
+  await lostAltKeyup(await paragraph(1).boundingBox(), ".glass-lens");
+  // The Fold line is aimed at where it is the moment it first exists: it must not move out from under the pointer after that.
+  const firstSeen = page.evaluate(() => new Promise(resolve => new MutationObserver((_, observer) => {
+    const line = [...document.querySelectorAll(".fold-document .fold-unit")].find(unit => unit.textContent.includes("keeps"));
+    if (!line) return;
+    observer.disconnect();
+    resolve(line.getBoundingClientRect().toJSON());
+  }).observe(document.body, { childList: true, subtree: true })));
   await page.locator(".rail-fold-row .fold-toggle:visible").first().click();
-  const unit = page.locator(".fold-document .fold-unit:visible").filter({ hasText: "keeps" }).first();
-  await lostAltKeyup(unit, ".fold-lens-ring");
+  await lostAltKeyup(await firstSeen, ".fold-lens-ring");
   pass("lenses", "no Glass or Fold circle follows the pointer once Alt is no longer held");
 
   // Fold is a layer: while it is on, the rail says where editing and the Glass toolbar went, and one click brings them back.
