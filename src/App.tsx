@@ -1540,7 +1540,7 @@ export default function App() {
         {active && <button data-testid="text-encoding" aria-label={t("更改文本编码")} title={t("文本编码与字节顺序标记")} onClick={() => setDialog("encoding")}>{encodingNames[active.encoding || "utf-8"]}{active.bom ? " BOM" : ""}</button>}
       </footer>
       {focus && <div className="focus-controls">
-        <div role="radiogroup" className="focus-scope" aria-label={t("Focus on")} title={t("What stays bright in Focus mode")}
+        {activeEditorReady === "rich" && <div role="radiogroup" className="focus-scope" aria-label={t("Focus on")} title={t("What stays bright in Focus mode")}
           onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setFocus(false); editor()?.focus(); } }}>
           <span aria-hidden="true">{t("Focus on")}</span>
           {focusScopes.map(scope => <label key={scope} onClick={event => { if (event.detail > 0) requestAnimationFrame(() => editor()?.focus()); }}>
@@ -1548,7 +1548,7 @@ export default function App() {
               onChange={() => setPreferences(previous => ({ ...previous, focusScope: scope }))} />
             {t(scope === "line" ? "Line" : scope === "sentence" ? "Sentence" : "Paragraph")}
           </label>)}
-        </div>
+        </div>}
         <button className="leave-focus" onClick={() => setFocus(false)}>
           {t("退出专注 · Esc")}
         </button>

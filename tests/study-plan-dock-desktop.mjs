@@ -116,6 +116,19 @@ async function checkScopes(page, t, label) {
   try {
     await checkScopes(page, t, "plain");
     await expect.poll(async () => JSON.parse(await readFile(preferences, "utf8").catch(() => "{}")).focusScope).toBe("sentence");
+
+    // Source mode dims by line only, so Focus there offers no Line / Sentence / Paragraph pick.
+    await page.locator('.source-toggle[aria-pressed="false"]').click();
+    await page.locator(".document-editor:not([hidden]) .source-surface .cm-line").filter({ hasText: "Another paragraph." }).click();
+    await page.keyboard.press("F8");
+    await expect(page.locator(".app-shell")).toHaveClass(/focus-mode/);
+    await expect(page.locator(".leave-focus")).toBeVisible();
+    await expect(page.getByRole("radiogroup", { name: t("Focus on"), exact: true })).toHaveCount(0);
+    await page.keyboard.press("F8");
+    await expect(page.locator(".app-shell")).not.toHaveClass(/focus-mode/);
+    await page.locator('.source-toggle[aria-pressed="true"]').click();
+    await expect(rich(page).getByText("Another paragraph.")).toBeVisible();
+
     await learning(page, t);
     await checkScopes(page, t, "learning");
     assert.deepEqual(errors, []);
