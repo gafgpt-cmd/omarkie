@@ -188,6 +188,20 @@ test("ENOSPC keeps ops in memory, reports status, and saves after space returns"
   } finally { await reopened.close(); }
 });
 
+test("a reader during an add sees the whole magnet or none of it", async () => {
+  const environment = await vault();
+  const service = await open(environment);
+  const seen = [];
+  service.faults.beforeAppend = async () => {
+    const shown = await service.request({ action: "show", note: "map.md", magnet: "m-whole" });
+    if (shown.magnet) seen.push(Object.keys(shown.magnet.fields).sort().join(","));
+  };
+  try {
+    await service.request({ action: "add", note: "map.md", magnet: "m-whole", kind: "note", text: "peek", x: 12, y: 3.5 });
+    assert.deepEqual(seen, ["kind,text,x,y"]);
+  } finally { await service.close(); }
+});
+
 test("a short write is failure: the line is never torn, the op stays queued, retry saves it", async () => {
   const environment = await vault();
   const service = await open(environment);
