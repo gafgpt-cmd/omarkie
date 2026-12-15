@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { carriesRetiredPreferences, defaultPreferences, loadPreferences } from "../src/preferences.ts";
+import { defaultPreferences, loadPreferences, readPreferences } from "../src/preferences.ts";
 import { language } from "../src/i18n.ts";
 
 test("reading preferences round-trip and reject invalid types and unsafe ranges", () => {
@@ -88,15 +88,16 @@ test("a stored Simple / Student / Research choice is dropped: no level loads, ev
   try {
     for (const level of ["simple", "student", "research"]) {
       saved = JSON.stringify({ level, fontSize: 20 });
-      const preferences = loadPreferences();
+      const { preferences, retired } = readPreferences();
       assert.equal(Object.hasOwn(preferences, "level"), false, level);
       assert.equal(preferences.fontSize, 20, level);
-      assert.equal(carriesRetiredPreferences(), true, level);
+      assert.equal(retired, true, level);
+      assert.deepEqual(loadPreferences(), preferences, level);
       assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(preferences)), "level"), false, `${level}: the saved form drops it`);
     }
     saved = JSON.stringify({ fontSize: 20 });
-    assert.equal(carriesRetiredPreferences(), false);
+    assert.equal(readPreferences().retired, false);
     saved = "{not json";
-    assert.equal(carriesRetiredPreferences(), false);
+    assert.deepEqual(readPreferences(), { preferences: defaultPreferences, retired: false });
   } finally { if (descriptor) Object.defineProperty(globalThis, "window", descriptor); else Reflect.deleteProperty(globalThis, "window"); }
 });

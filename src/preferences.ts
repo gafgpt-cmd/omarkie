@@ -38,15 +38,11 @@ export const defaultPreferences: Preferences = { ...backgroundDefaults, ...defau
 const storedPreferences = () => JSON.parse(globalThis.window?.desktop?.loadPreferences?.() ?? localStorage.getItem("omarkie-preferences") ?? "{}");
 // The Simple / Student / Research dial is gone: every control shows for everyone, and the next save drops the stored choice.
 const retiredKeys = ["level"];
-export function carriesRetiredPreferences(): boolean {
+export function loadPreferences(): Preferences { return readPreferences().preferences; }
+export function readPreferences(): { preferences: Preferences; retired: boolean } {
   try {
     const saved = storedPreferences();
-    return !!saved && typeof saved === "object" && retiredKeys.some(key => Object.hasOwn(saved, key));
-  } catch { return false; }
-}
-export function loadPreferences(): Preferences {
-  try {
-    const saved = storedPreferences();
+    const retired = !!saved && typeof saved === "object" && retiredKeys.some(key => Object.hasOwn(saved, key));
     const next = { ...defaultPreferences, foldSlots: foldSlotsFrom(saved.foldSlots) };
     next.foldDefaultStop = LEVEL_IDS.find(stop => stop === saved.foldDefaultStop) ?? next.foldDefaultStop;
     if (Number.isFinite(saved.backgroundOpacity)) next.backgroundOpacity = Math.max(0,Math.min(100,saved.backgroundOpacity));
@@ -77,6 +73,6 @@ export function loadPreferences(): Preferences {
     if (Number.isFinite(saved.editorColumns)) next.editorColumns = Math.max(40, Math.min(160, Math.round(saved.editorColumns)));
     if ([2, 4].includes(saved.tabSize)) next.tabSize = saved.tabSize;
     for (const key of ["documentFont", "headingFont", "codeFont", "interfaceFont"] as const) if (fontIds.includes(saved[key])) next[key] = saved[key];
-    return next;
-  } catch { return { ...defaultPreferences }; }
+    return { preferences: next, retired };
+  } catch { return { preferences: { ...defaultPreferences }, retired: false }; }
 }

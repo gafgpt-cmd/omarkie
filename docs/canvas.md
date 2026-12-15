@@ -59,7 +59,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Ledger | lists contradictions + text cards with no source (no clip, link, `[@cite]`, `[[link]]` or URL) | nothing |
 
 - Picture cards are plain JSON Canvas file nodes: Obsidian shows them.
-- Level dial (toolbar **Level**): Simple = page + Pen, Sticker, Note, Undo; Student = no ledger / typed strings; Research = everything. Notes and boards never change.
+- Every board control shows for everyone: no levels, no hidden tools.
 
 ## Round-trip rules
 

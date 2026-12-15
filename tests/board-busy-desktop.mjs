@@ -1,5 +1,7 @@
-// A busy overlay never outlives its operation: Shift+wheel in Learning mode leaves the note usable, and the board-opening
-// wait that covers the window closes on Esc, on a click outside, or by itself with a message when the host never answers.
+// A busy overlay never outlives its operation. In Learning mode the one wheel path to a dim, centred wait is the note board:
+// with the Board layer shown, a zoom-out stroke over the note (Ctrl+wheel down, also how a touchpad pinch arrives) spreads to
+// the full board, and the window stays covered until the host answers. A host that never answers used to leave that wait up
+// with no way out. Shift+wheel alone must not open it; once open, the wait closes on Esc, on a click outside, or by itself.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
@@ -31,7 +33,7 @@ try {
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".study-rail")).toBeVisible();
-  const busy = page.locator("[data-board-opening]"), cover = page.locator(".board-picker-backdrop");
+  const busy = page.locator('.board-picker-backdrop[role="status"]'), cover = page.locator(".board-picker-backdrop");
   async function usable(label) {
     await expect(cover, `${label}: nothing covers the window`).toHaveCount(0);
     // Learning mode keeps the note read-only, so input is proven on the controls: a menu opens and the mode toggles both ways.
@@ -53,18 +55,34 @@ try {
   await page.keyboard.up("Shift");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await usable("Shift+wheel in Learning mode");
-
-  // A board host that never answers: the wait shows, then Esc, a click outside, or the deadline each clear it.
-  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler("document:canvas"); ipcMain.handle("document:canvas", () => new Promise(() => {})); });
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
+  await page.locator("[data-board-layer-row] .glass-layer-eye").click();
+  await expect(page.locator("[data-board-layer]")).toHaveCount(1);
+  const line = rich.getByText("Line 2 of a long note", { exact: false });
+  await line.scrollIntoViewIfNeeded();
+  const over = await line.boundingBox();
+  await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2);
+  await page.keyboard.down("Shift");
+  for (let tick = 0; tick < 6; tick++) await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Shift");
+  await expect(cover, "Shift+wheel with the Board layer shown opens no wait").toHaveCount(0);
+
+  // A board host that never answers: the wait shows, from the wheel or the Board row, then Esc, a click outside, or the deadline each clear it.
+  await app.evaluate(({ ipcMain }) => { ipcMain.removeHandler("document:canvas"); ipcMain.handle("document:canvas", () => new Promise(() => {})); });
   const spread = page.locator("[data-board-layer-row] [data-board-spread]");
   const openBoard = async () => {
     await spread.click();
     await expect(busy).toBeVisible();
   };
-  await openBoard();
+  await line.scrollIntoViewIfNeeded();
+  const zoom = await line.boundingBox();
+  await page.mouse.move(zoom.x + zoom.width / 2, zoom.y + zoom.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Control");
+  await expect(busy, "a zoom-out stroke over the note opens the board wait").toBeVisible();
   await page.keyboard.press("Escape");
-  await usable("Esc on the board wait");
+  await usable("Esc on the wheel-opened board wait");
   await openBoard();
   await busy.click({ position: { x: 10, y: 10 } });
   await usable("click outside the board wait");
@@ -74,7 +92,7 @@ try {
   await page.keyboard.press("Escape");
   await usable("after the board deadline");
   assert.deepEqual(errors, [], "no renderer error");
-  console.log("PASS: Shift+wheel leaves Learning mode usable; the board wait clears on Esc, click outside, or its deadline with a message");
+  console.log("PASS: Shift+wheel opens no wait; the wheel-opened or row-opened board wait clears on Esc, click outside, or its deadline with a message");
 } finally {
   await app.close();
 }

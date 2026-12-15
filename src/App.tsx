@@ -22,7 +22,7 @@ import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
-import { carriesRetiredPreferences, focusScopes, loadPreferences } from "./preferences";
+import { focusScopes, loadPreferences, readPreferences } from "./preferences";
 import { getSetting, setSetting } from "./settings";
 import { useSentenceFocus } from "./focus-sentence";
 import { stepLayer } from "./glass/layer-step";
@@ -163,9 +163,10 @@ export default function App() {
   useEffect(() => {
     updateEmbedDrafts(session.documents.flatMap(record => { const relative = vaultRelative(session.folder, record.path); return relative ? [{ relative, content: record.content }] : []; }));
   }, [session.documents, session.folder]);
-  const [preferences, setPreferences] = useState(() => { const initial = loadPreferences(); setMarkdownOptions(initial); return initial; });
+  const [startupPreferences] = useState(() => { const initial = readPreferences(); setMarkdownOptions(initial.preferences); return initial; });
+  const [preferences, setPreferences] = useState(startupPreferences.preferences);
   const initialPreferences = useRef(preferences);
-  const retiredPreferences = useRef(carriesRetiredPreferences());
+  const retiredPreferences = useRef(startupPreferences.retired);
   const [themes, setThemes] = useState<{ id: string; name: string; css: string }[]>([]);
   const [background,setBackground] = useState<BackgroundAsset | null>(null);
   const backgroundRequest = useRef(0);
