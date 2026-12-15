@@ -48,6 +48,17 @@ export function truncateBytes(text, limit) {
   return text.slice(0, end);
 }
 
+// A file name made from a line of text: no leading list, heading or quote marker, no dash runs.
+// "- --First, check--- notes …" names "First, check - notes…", never a dash-first name a shell reads as a flag.
+export function noteStem(value) {
+  return sanitizeTitle(String(value ?? "")
+    .replace(/^\s*(?:#{1,6}|>+|[-*+]|\d+[.)])(?=\s)/u, "")
+    .replace(/^[\s\-–—*_#>]+/u, "")
+    .replace(/\s*-{2,}\s*/gu, " - ")
+    .replace(/\s+…/gu, "…")
+    .replace(/[\s\-–—]+$/u, ""));
+}
+
 // Strictest of Windows and exFAT, on every drive; the id, not this name, decides identity.
 export function sanitizeTitle(value) {
   let name = String(value ?? "").normalize("NFC").replace(forbidden, "-").replace(/\s+/g, " ").trim();

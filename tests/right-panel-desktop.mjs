@@ -98,8 +98,74 @@ try {
   await expect.poll(async () => Math.round((await box(tutor)).width)).toBe(40);
   await tutor.getByRole("button", { name: "Close Tutor", exact: true }).click();
   await expect(tutor).toHaveCount(0);
+
+  // The left column resizes from a grip seen at rest: drag, clamp, keys, double-click reset, kept across a reload.
+  await size(1440, 900);
+  const sidebar = page.locator(".app-shell > .sidebar"), grip = page.getByRole("separator", { name: "Resize panel", exact: true });
+  await expect(grip).toHaveCount(1);
+  const rest = await grip.evaluate(node => { const mark = getComputedStyle(node, "::after"); return { width: mark.width, height: mark.height, color: mark.backgroundColor }; });
+  assert.ok(rest.width === "3px" && rest.height === "32px" && rest.color !== "rgba(0, 0, 0, 0)", `the grip shows at rest: ${JSON.stringify(rest)}`);
+  const sideWidth = async () => Math.round((await box(sidebar)).width);
+  const initial = await sideWidth();
+  const dragBy = async dx => {
+    const handle = await grip.boundingBox();
+    const x = handle.x + handle.width / 2;
+    await page.mouse.move(x, handle.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, handle.y + 200, { steps: 6 });
+    await page.mouse.up();
+  };
+  await dragBy(100);
+  await expect.poll(sideWidth).toBe(initial + 100);
+  assert.ok((await pageBox()).left >= initial + 100 - 1, "the page moves aside for a wider column");
+  await dragBy(1000);
+  await expect.poll(sideWidth).toBe(560);
+  await expect(grip).toHaveAttribute("aria-valuenow", "560");
+  await dragBy(-1000);
+  await expect.poll(sideWidth).toBe(180);
+  await grip.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(sideWidth).toBe(196);
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(sideWidth).toBe(260);
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(sideWidth).toBe(244);
+  await expect(grip).toHaveAttribute("aria-valuenow", "244");
+  await page.reload();
+  await expect(rich.getByRole("heading", { name: "Protocol" })).toBeVisible();
+  await expect.poll(sideWidth).toBe(244);
+  await grip.dblclick();
+  await expect.poll(sideWidth).toBe(initial);
+
+  // A narrow window keeps the page readable: the column gives way, then a right panel folds to its strip.
+  await grip.focus();
+  await page.keyboard.press("End");
+  await expect.poll(sideWidth).toBe(560);
+  await size(900, 600);
+  assert.ok((await pageBox()).width >= 360, `a wide column never squeezes the page: ${JSON.stringify(await pageBox())}`);
+  await size(1440, 900);
+  await rail.getByRole("button", { name: "Study cards", exact: true }).click();
+  await expect(column.getByText(/Cards in this note:/)).toBeVisible();
+  // Stacked under the page in a narrow window, the cards tray takes no width and stays open.
+  await size(700, 600);
+  await expect(column.getByText(/Cards in this note:/)).toBeVisible();
+  await expect(column.getByRole("button", { name: "Collapse panel", exact: true })).toBeEnabled();
+  assert.ok((await pageBox()).width >= 360, `the page keeps a readable width: ${JSON.stringify(await pageBox())}`);
+  await column.getByRole("button", { name: "Close panel", exact: true }).click();
+  // Beside the page, a panel with no room left folds to its strip and cannot expand until the window grows.
+  await tutorButton.click();
+  await expect(tutor.getByRole("button", { name: "Close Tutor", exact: true })).toBeVisible();
+  await tutor.getByRole("button", { name: "Expand panel", exact: true }).click();
+  await expect.poll(async () => Math.round((await box(tutor)).width)).toBeGreaterThanOrEqual(240);
+  await size(560, 600);
+  await expect.poll(async () => Math.round((await box(tutor)).width)).toBe(40);
+  await expect(tutor.getByRole("button", { name: "Expand panel", exact: true })).toBeDisabled();
+  assert.ok((await pageBox()).width >= 360, `the page keeps a readable width: ${JSON.stringify(await pageBox())}`);
+  await size(1440, 900);
+  await expect(tutor.getByRole("button", { name: "Collapse panel", exact: true })).toBeEnabled();
+  assert.ok((await box(tutor)).width >= 240, "the Tutor opens again once the window grows");
   assert.deepEqual(errors, []);
-  console.log("PASS: right panels reflow, resize, fold, close, and keep their header on screen");
+  console.log("PASS: side panels reflow, resize, fold, close, keep their header on screen, and leave the page readable");
 } finally {
   await closeElectron(app);
 }

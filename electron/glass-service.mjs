@@ -8,7 +8,7 @@ import path from "node:path";
 import { imageSize } from "image-size";
 import {
   anchorVersion, assertNoStoreSecrets, clockSkewLimit, conflictLine, createClock, glassFileName, glassVersion, journalOpId, magnetView, newMagnetId, parseClock, parseJournalText,
-  replayJournalText, replayNotesText, sanitizeTitle, stickyColors, validAnchor, visibleMagnets,
+  noteStem, replayJournalText, replayNotesText, sanitizeTitle, stickyColors, validAnchor, visibleMagnets,
 } from "../shared/glass-core.mjs";
 import {
   assetFile, convertible, displayFile, extensionFor, imageDefaults, imageFields, imageTypeOf, mimeFor,
@@ -2777,7 +2777,7 @@ export class GlassService {
     }
     const text = typeof fields.text === "string" ? fields.text : "";
     if (!text.trim()) throw new Error("Write something in the clip before saving it as a note.");
-    const stem = sanitizeTitle(sheetTitle(fields)) || "Clipped page";
+    const stem = noteStem(sheetTitle(fields)) || "Clipped page";
     const written = await this.writeCardPage(name, stem, text.endsWith("\n") ? text : `${text}\n`);
     const savedAt = new Date().toISOString();
     for (const [field, value] of Object.entries({ notePath: written.path, savedAt }))

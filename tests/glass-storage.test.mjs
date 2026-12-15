@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 import { GlassService } from "../electron/glass-service.mjs";
-import { createClock, glassFileName, replayJournalText, sanitizeTitle } from "../shared/glass-core.mjs";
+import { createClock, glassFileName, noteStem, replayJournalText, sanitizeTitle } from "../shared/glass-core.mjs";
+import { cardPageStem } from "../shared/glass-cards.mjs";
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 
 const scratch = [];
@@ -297,6 +298,17 @@ test("union merge keeps every line and resolves fields by hybrid clock", async (
     assert.ok((await readFile(journal, "utf8")).includes('"op":"future-op"'));
     assert.equal(list.magnets[0].fields.text, "beta");
   } finally { await keeping.close(); }
+});
+
+test("a name made from a line drops its list marker and dash runs", () => {
+  assert.equal(noteStem("- --First, check--- notes or items …"), "First, check - notes or items…");
+  assert.equal(noteStem("# Heading"), "Heading");
+  assert.equal(noteStem("1. Step one"), "Step one");
+  assert.equal(noteStem("  * item -- two"), "item - two");
+  assert.equal(noteStem("---"), "note");
+  assert.equal(noteStem("Plain - single dash"), "Plain - single dash");
+  assert.equal(cardPageStem({ card: "ai", question: "- --First, check--- notes or items that run past the line limit and keep going so the title ends cut" }).startsWith("First, check - notes"), true);
+  assert.ok(!cardPageStem({ card: "ai", question: "- --First, check--- notes or items that run past the line limit and keep going so the title ends cut" }).startsWith("-"));
 });
 
 test("names are NFC, Windows-safe and at most 120 bytes", async () => {

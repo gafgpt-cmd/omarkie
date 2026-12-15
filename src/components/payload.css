@@ -1,4 +1,4 @@
-.app-shell.payload-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) auto; }
+.app-shell.payload-open { grid-template-columns: var(--sidebar-room) minmax(0, 1fr) auto; }
 .app-shell.sidebar-hidden.payload-open { grid-template-columns: 0 minmax(0, 1fr) auto; }
 .payload-panel {
   grid-area: 2 / 3;

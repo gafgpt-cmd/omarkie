@@ -9,7 +9,34 @@
   cursor: col-resize;
   touch-action: none;
 }
-.right-panel-edge:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+/* The left column's grip rides its edge, under the toolbar. */
+.sidebar-edge {
+  position: absolute;
+  z-index: 6;
+  inset-block: 28px 0;
+  inset-inline-start: calc(var(--sidebar-room) - 4px);
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+/* A short bar shows the grip at rest; the whole edge lights on hover or focus. */
+:is(.right-panel-edge, .sidebar-edge)::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 2px;
+  width: 3px;
+  height: 32px;
+  margin-block-start: -16px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted, var(--ink)) 45%, transparent);
+}
+:is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+:is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible)::after { background: var(--accent); }
+.level-simple > .sidebar-edge { display: none; }
+@media (max-width: 760px) { .app-shell:not(.learning-mode) > .sidebar-edge { display: none; } }
+@media print { .sidebar-edge { display: none; } }
 .right-panel-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-inline-start: auto; }
 [data-right-panel][data-collapsed] { width: 40px !important; min-width: 40px; overflow: hidden; }
 [data-right-panel][data-collapsed] > :not(header) { display: none !important; }

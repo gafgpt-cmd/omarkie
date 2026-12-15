@@ -49,14 +49,16 @@ let agentAt;
 const axi = async (...args) => decode((await promisify(execFile)(electron, [path.resolve("electron/omarkie-axi.mjs"), ...args],
   { cwd: agentAt.vault, env: { ...agentAt.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30_000 })).stdout);
 
-async function freshHome() {
+async function freshHome(extra = []) {
   const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-button-sweep-"));
   roots.push(home);
   const vault = path.join(home, "vault"), file = path.join(vault, doc);
   await mkdir(vault);
   await writeFile(file, source, "utf8");
-  await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault, documents: [{ id: "fixture", path: file, name: doc,
-    content: source, savedContent: source, diskHash: "0".repeat(64), lineEnding: "\n" }] }), "utf8");
+  for (const name of extra) await writeFile(path.join(vault, name), `# ${name}\n`, "utf8");
+  const entry = (name, text) => ({ id: name === doc ? "fixture" : name, path: path.join(vault, name), name, content: text, savedContent: text, diskHash: "0".repeat(64), lineEnding: "\n" });
+  await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: "fixture", folder: vault,
+    documents: [entry(doc, source), ...extra.map(name => entry(name, `# ${name}\n`))] }), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
   agentAt = { vault, env };
@@ -95,10 +97,10 @@ async function stubMain(app) {
   });
 }
 
-let app, page, problems = [];
+let app, page, problems = [], extraNotes = [], scope = null;
 async function start() {
   if (app) await closeElectron(app).catch(() => {});
-  const env = await freshHome();
+  const env = await freshHome(extraNotes);
   app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
   page = await app.firstWindow();
   page.setDefaultTimeout(6_000);
@@ -112,16 +114,17 @@ async function start() {
   await expect(rich().getByRole("heading", { name: "Sweep", exact: true })).toBeVisible();
 }
 const rich = () => page.locator(".document-editor:not([hidden]) .rich-document");
+const openNotes = () => page.locator(".sidebar .file-row:has(.file-close) .file-select").evaluateAll(list => list.map(node => node.textContent.trim()));
 const tray = () => page.locator("[data-glass-tray]");
 
 // Controls the sweep can click: buttons and every menu, tab or switch role, visible and laid out.
 const CONTROLS = "button, [role=button], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=tab], [role=switch]";
 // With a target key it marks that control for a plain locator instead and returns whether it was found.
-function listControls([selector, target]) {
+function listControls([selector, target, within]) {
   const seen = new Map(), out = [];
   if (target) for (const old of document.querySelectorAll("[data-sweep-target]")) old.removeAttribute("data-sweep-target");
   for (const node of document.querySelectorAll(selector)) {
-    if (node.closest("[inert], .om-tip")) continue;
+    if (node.closest("[inert], .om-tip") || within && !node.closest(within)) continue;
     const rect = node.getBoundingClientRect(), style = getComputedStyle(node);
     if (rect.width < 2 || rect.height < 2 || style.pointerEvents === "none" || !node.checkVisibility({ checkVisibilityCSS: true })) continue;
     // A control under a dialog or overlay cannot be clicked, so it is not part of what is open now.
@@ -157,7 +160,7 @@ const still = () => page.evaluate(() => new Promise(resolve => {
   observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   timer = setTimeout(check, 250);
 }));
-const controls = async () => { await still(); return page.evaluate(listControls, [CONTROLS]); };
+const controls = async () => { await still(); return page.evaluate(listControls, [CONTROLS, null, scope]); };
 const keysOf = list => new Set(list.map(item => item.key));
 
 // Marks the control with this key so a plain locator can click it; returns false when it is gone.
@@ -165,7 +168,7 @@ const keysOf = list => new Set(list.map(item => item.key));
 const mark = async key => {
   await still();
   for (const until = Date.now() + 4_000; ;) {
-    if (await page.evaluate(listControls, [CONTROLS, key])) return true;
+    if (await page.evaluate(listControls, [CONTROLS, key, scope])) return true;
     if (Date.now() > until) return false;
     await page.waitForTimeout(250);
   }
@@ -315,7 +318,8 @@ async function tryControl(area, item) {
   const target = page.locator("[data-sweep-target]");
   await target.hover({ timeout: 2_000 }).catch(() => {});
   await page.waitForTimeout(150);
-  const isDestructive = destructive.test(item.name);
+  const closing = await target.evaluate(node => node.classList.contains("file-close")).catch(() => false);
+  const isDestructive = !closing && destructive.test(item.name);
   const before = isDestructive ? await content() : null;
   let watched = await watch();
   try { await target.click({ timeout: 3_000 }); }
@@ -329,6 +333,13 @@ async function tryControl(area, item) {
   }
   await page.waitForTimeout(500);
   const effects = await seen(watched);
+  // A row's x in the open-notes list must close that note, not just redraw the row.
+  if (closing) {
+    const name = item.name.replace(/^Close /, ""), after = await openNotes();
+    if (after.includes(name) || await page.locator(`[data-note-tab][title="${name}"]`).count())
+      return record(area.name, item, "no effect", `${name} is still open: ${after.join(", ")}`);
+    return record(area.name, item, "works", `${name} closed; ${effects.join("; ")}`);
+  }
   const why = listed(noop, area.name, item.name);
   if (!effects.length) record(area.name, item, why ? "no-op" : "no effect", why ?? "");
   else if (why) record(area.name, item, "works", `listed as no-op but it acts: ${effects.join("; ")}; drop the noop entry`);
@@ -460,6 +471,17 @@ for (const label of ["Omarkie", "File", "Edit", "Paragraph", "Table", "Format", 
     await expect(page.getByRole("menu").first()).toBeVisible();
   } });
 }
+// The open-notes list in both sidebar views, Learning off and on: its own rows only, and each row's x must close its note.
+for (const view of ["Files", "File tree"]) for (const on of [false, true]) {
+  areas.push({ name: `open notes ${view === "Files" ? "files" : "tree"}${on ? " learning" : ""}`, notes: ["second.md", "third.md"], scope: ".sidebar .file-row", open: async () => {
+    await learning(on);
+    await page.getByRole("button", { name: "Show open notes", exact: true }).click();
+    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeFocused();
+    await page.locator(".sidebar-switcher").click();
+    await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: view, exact: true }).click();
+    await expect(page.locator(".sidebar .file-row:has(.file-close)")).toHaveCount(3);
+  } });
+}
 
 // One argument picks a part so each CI step stays short; none runs them all.
 // Each part is one CI step of about three minutes (roughly 45 controls).
@@ -474,6 +496,7 @@ const parts = {
   "learning-3": ["study cards", "study"],
   "glass-1": ["glass"],
   "glass-2": ["sticky note", "media", "glass trash", "note board", "board card"],
+  "open-notes": areas.filter(area => area.notes).map(area => area.name),
 };
 const part = process.argv[2];
 if (part !== undefined && !parts[part]) throw new Error(`unknown part ${part}; one of ${Object.keys(parts).join(", ")}`);
@@ -489,12 +512,15 @@ try {
     if (part !== undefined && !parts[part].includes(area.name)) continue;
     const parent = area.parent ? areas.find(other => other.name === area.parent) : null;
     let base = new Set();
+    extraNotes = area.notes ?? [];
+    scope = area.scope ?? null;
     // Each area starts from a fresh copy: a toggle an earlier area left behind cannot hide its controls.
     try {
       await start();
       if (parent) { await parent.open(); base = keysOf(await controls()); }
       await dismiss();
-      await area.open();
+      const absent = await area.open();
+      if (typeof absent === "string") { record(area.name, { name: "(area)", key: area.name }, "skipped", absent); continue; }
     } catch (error) {
       record(area.name, { name: "(area)", key: area.name }, "blocked", `cannot open the area: ${String(error.message).split("\n")[0].slice(0, 160)}`);
       continue;

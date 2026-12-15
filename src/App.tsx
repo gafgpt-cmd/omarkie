@@ -32,6 +32,7 @@ import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
+import { useSidebarGrip } from "./components/right-panel";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
@@ -607,6 +608,7 @@ export default function App() {
   const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
+  const sidebarGrip = useSidebarGrip();
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
   const sidebarRequired = readingVisible && !halfTile;
   const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
@@ -1294,13 +1296,17 @@ export default function App() {
   return (
     <div
       ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
-      data-side-tile={sideTile ?? undefined}
+      data-side-tile={sideTile ?? undefined} style={sidebarGrip.style}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
       <Toolbar
         checked={checked}
         name={active?.name || ""}
-        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId} /> : undefined}
+        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId}
+          close={(ids, keep) => void session.closeMany(ids, keep)} showList={() => {
+            commands.current({ action: "files" });
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(".sidebar .file-row.selected .file-select")?.focus());
+          }} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
@@ -1348,6 +1354,7 @@ export default function App() {
         jump={(line) => editor()?.jump(line)}
       />
       </Toolbar>
+      {sidebarVisible && sidebarGrip.grip}
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (
