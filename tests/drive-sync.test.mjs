@@ -16,6 +16,7 @@ function installedRclone() {
   } catch { return false; }
 }
 const rcloneReady = process.platform !== "win32" && installedRclone();
+if (!rcloneReady && process.env.OMARKIE_REQUIRE_RCLONE === "1") throw new Error("OMARKIE_REQUIRE_RCLONE=1 but no rclone 1.66 or newer on PATH");
 const realSkip = rcloneReady ? false : "needs rclone 1.66 or newer on PATH";
 const shellSkip = process.platform === "win32" ? "fake rclone is a shell script" : false;
 

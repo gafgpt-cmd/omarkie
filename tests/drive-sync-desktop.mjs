@@ -21,6 +21,7 @@ const realRclone = process.platform === "linux" ? (process.env.PATH ?? "").split
   return !!version && (Number(version[1]) > 1 || Number(version[2]) >= 66);
 }) : undefined;
 if (process.platform !== "linux") { console.log("SKIP: the stand-in rclone is a shell script"); process.exit(0); }
+if (!realRclone && process.env.OMARKIE_REQUIRE_RCLONE === "1") throw new Error("OMARKIE_REQUIRE_RCLONE=1 but no rclone 1.66 or newer on PATH");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-drive-sync-"));
 const vault = path.join(home, "vault"), appData = path.join(home, "appdata"), drive = path.join(home, "drive"), bin = path.join(home, "bin");

@@ -180,6 +180,8 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
     "tests/glass-rules-desktop.mjs": ["ffmpeg"],
     "tests/glass-ui-regressions-desktop.mjs": ["ffmpeg"],
     "tests/glass-media-attach-desktop.mjs": ["media"],
+    "tests/drive-sync.test.mjs": ["rclone"],
+    "tests/drive-sync-desktop.mjs": ["rclone"],
   };
   for (const [suite, tools] of Object.entries(required)) {
     const index = shardOf(suite);
