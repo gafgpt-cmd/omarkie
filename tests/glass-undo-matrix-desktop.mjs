@@ -353,6 +353,17 @@ page.on("pageerror", error => errors.push(error.message));try {
       await arrive(index, made[index - 1], redo === "button" ? "Redo button redoes exactly it" : `${redo} redoes exactly it`);
     }
   }
+  // A mark and Undo in the same breath, before the mark is stored: Undo takes back that mark and nothing older.
+  const [stored] = await depth(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", bubbles: true, cancelable: true }));
+    document.querySelector("[data-glass-undo]").click();
+  });
+  await expect.poll(async () => (await depth(page))[1], { timeout: 8_000 }).toBeGreaterThan(0).catch(() => {});
+  await page.waitForTimeout(400);
+  const after = await depth(page);
+  row("sticky note, Undo at once", "one stored step back", isDeepStrictEqual(after, [stored, 1]), `depth ${JSON.stringify(after)}, wanted [${stored},1]`);
+  await arrive(made.length, "sticky note, Undo at once", "Undo undoes exactly it");
   assert.deepEqual(errors, []);
 } finally {
   await app.close();
