@@ -416,10 +416,14 @@ try {
       await undoTo(base);
       await notStuck();
     });
-    await check("tool", "ask", async () => {
-      await page.mouse.move(...Object.values(await box(para("b"))).slice(0, 2).map(value => value + 20));
-      await tray.locator("[data-glass-ask]").click();
-      await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
+    await check("tool", "ask (no agent: setup hint + Tutor setup)", async () => {
+      const ask = tray.locator("[data-glass-ask]"), tutor = page.getByRole("complementary", { name: t("Tutor"), exact: true });
+      await expect(ask).toHaveAttribute("data-glass-ask-setup", "true");
+      await ask.click();
+      await expect(page.getByText(t("Connect an AI agent first: Ask opens the Tutor setup."))).toBeVisible();
+      await expect(tutor).toBeVisible();
+      await tutor.getByRole("button", { name: t("Close Tutor"), exact: true }).click();
+      await expect(tutor).toBeHidden();
       await notStuck();
     });
     await check("tool", "study it up", async () => {
