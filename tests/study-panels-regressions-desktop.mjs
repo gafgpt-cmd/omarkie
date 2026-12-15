@@ -75,12 +75,12 @@ async function openLeech() {
 
 test("GS24 cockpit errors use the error colour", async () => {
     // GS-24: a cockpit error shows in the error colour, not in the cockpit's ink colour.
-    const cockpit = page.getByRole("dialog", { name: t("Study cockpit"), exact: true });
+    const cockpit = page.getByRole("complementary", { name: t("Study cockpit"), exact: true });
     await app.evaluate(() => { globalThis.omarkieTestGlassHold = request => request?.action === "study-sections" ? Promise.reject(new Error("Test: index query unavailable")) : undefined; });
     await page.getByRole("button", { name: t("Study cockpit"), exact: true }).click();
     const alert = cockpit.getByRole("alert");
     await expect(alert).toContainText(t("Could not load the study cockpit."));
-    const colours = await alert.evaluate(element => [getComputedStyle(element).color, getComputedStyle(element.closest("[role=dialog]")).color]);
+    const colours = await alert.evaluate(element => [getComputedStyle(element).color, getComputedStyle(element.closest("aside")).color]);
     check(colours[0] !== colours[1], `GS-24: the cockpit error renders in the ink colour ${colours[0]}`);
     await app.evaluate(() => { delete globalThis.omarkieTestGlassHold; });
     await page.keyboard.press("Escape");
@@ -150,7 +150,7 @@ test("GT03 SRS interval hints use the theme interface font at readable size", as
 });
 
 test("GT11 cockpit review is a primary action sized to its label", async () => {
-  const cockpit = page.getByRole("dialog", { name: t("Study cockpit"), exact: true });
+  const cockpit = page.getByRole("complementary", { name: t("Study cockpit"), exact: true });
   await page.getByRole("button", { name: t("Study cockpit"), exact: true }).click();
   const review = cockpit.getByRole("button", { name: t("Review due cards"), exact: true });
   await expect(review).toBeVisible();

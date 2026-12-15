@@ -91,7 +91,8 @@ async function editing(kind, folderOf) {
     if (!await button.count()) continue;
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("dialog")).toBeVisible();
+    // The study plan docks beside the page; Sync is a dialog.
+    await expect(name === "Study plan" ? page.getByRole("complementary", { name, exact: true }) : page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(button).toHaveAttribute("aria-expanded", "false");
   }

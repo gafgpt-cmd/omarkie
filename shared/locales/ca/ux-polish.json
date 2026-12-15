@@ -19,7 +19,6 @@
   "Confirm clear {{layer}} layer": "Confirma el buidatge de la capa {{layer}}",
   "Confirm delete all ({{total}})": "Confirma suprimir-les totes ({{total}})",
   "Delete all": "Suprimeix-les totes",
-  "Dim everything outside the active paragraph (Focus) or keep your cursor centered (Typewriter).": "Atenua tot fora del paràgraf actiu (Enfocament) o manté el cursor centrat (Màquina d'escriure).",
   "Draw or highlight on the glass layer. With Smart ink on, circles become bubbles, underlines highlight, and arrows connect.": "Dibuixa o ressalta al vidre. Amb tinta intel·ligent, els cercles creen bombolles, els subratllats ressalten i les fletxes connecten.",
   "Edit": "Edita",
   "Edit Markdown directly with live formatting, or toggle raw source mode anytime.": "Edita Markdown amb vista immediata o alterna el mode codi font quan vulguis.",

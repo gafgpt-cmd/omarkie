@@ -53,7 +53,7 @@ export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "oma
   const scope = ':root[data-theme^="omarchy"]';
   const css = `:root[data-theme][data-appearance]{${vars};--chrome-font:${mono};--document-font:${mono}}`
     + `.rich-document,.print-document{font-family:var(--document-font)}`
-    + `${scope} :is(.toolbar,.sidebar,.statusbar,.quick-actions,.more-menu,.sidebar-switcher-menu,.rich-search,.cm-search,.table-tools,.table-size-picker,.toast,.leave-focus,.empty-document,.dialog-backdrop>*){font-family:var(--chrome-font)}`
+    + `${scope} :is(.toolbar,.sidebar,.statusbar,.quick-actions,.more-menu,.sidebar-switcher-menu,.rich-search,.cm-search,.table-tools,.table-size-picker,.toast,.focus-controls,.empty-document,.dialog-backdrop>*){font-family:var(--chrome-font)}`
     + `${scope} :is(.rich-document,.cm-content) :is(h1,h2,h3,h4,h5,h6){font-family:${mono};font-weight:700;letter-spacing:-.01em}`
     + `${scope} :is(.rich-document,.print-document) :is(code,pre,.md-fence,.md-fence *,.md-fence-opening),${scope} .source-mode .cm-scroller{font-family:${mono}!important}`
     + `${scope} .rich-document h1{color:${readable(c.red, c, dark)}}${scope} .rich-document h2{color:${readable(c.green, c, dark)}}${scope} .rich-document h3{color:${readable(c.yellow, c, dark)}}${scope} .rich-document h4{color:${readable(c.blue, c, dark)}}${scope} .rich-document :is(h5,h6){color:${readable(c.magenta, c, dark)}}`
@@ -64,7 +64,7 @@ export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "oma
     + `${scope} .hljs-keyword,${scope} .hljs-selector-tag,${scope} .hljs-built_in{color:${readable(c.magenta, c, dark)}}${scope} .hljs-string{color:${readable(c.green, c, dark)}}${scope} .hljs-title{color:${readable(c.blue, c, dark)}}${scope} .hljs-number,${scope} .hljs-literal{color:${readable(c.orange, c, dark)}}${scope} .hljs-comment{color:var(--muted);font-style:italic}`
     + `${scope} *{border-radius:${size(palette.look?.rounding, 0)}px!important}${scope} :is(.glass-lens,.fold-lens-ring){border-radius:50%!important}${scope} .dirty-dot{border-radius:50%!important;background:${c.accent}}`
     + `${scope} .file-row.selected{box-shadow:inset 2px 0 ${c.accent}}${scope} .document-title{color:var(--muted)}`
-    + `${scope} :is(.toast,.more-menu,.sidebar-switcher-menu,.table-tools,.table-size-picker,.about-dialog,.leave-focus){border:2px solid ${c.accent};box-shadow:none}${scope} .toast{background:${c.background};color:${c.foreground}}`
+    + `${scope} :is(.toast,.more-menu,.sidebar-switcher-menu,.table-tools,.table-size-picker,.about-dialog,.leave-focus,.focus-scope){border:2px solid ${c.accent};box-shadow:none}${scope} .toast{background:${c.background};color:${c.foreground}}`
     + `${scope} ::-webkit-scrollbar{width:8px;height:8px}${scope} ::-webkit-scrollbar-thumb{background:${mix(c.foreground, 18)}}${scope} ::-webkit-scrollbar-track{background:transparent}`
     + (palette.look ? lookCss(scope, palette.look, c.accent) : "");
   return { id, name, description, dark, paper: c.background, ink: c.foreground, accent: c.accent, css };

@@ -1,6 +1,10 @@
-.utility-dialog:has(> .study-cockpit) { width: min(1040px, calc(100vw - 32px)); box-sizing: border-box; }
+.study-plan > header { justify-content: flex-start; }
+/* The body is the plan's only scroller, so its header stays on screen. */
+.study-plan > .study-cockpit { flex: 1 1 auto; min-height: 0; padding: 16px 16px 36px; overflow: auto; overflow-wrap: anywhere; }
 .study-cockpit { min-height: 12rem; }
-.cockpit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.cockpit-status { margin: 0 0 12px; color: var(--muted); }
+.cockpit-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.study-cockpit button[aria-current="location"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .cockpit-lane { min-width: 0; border-block-start: 2px solid var(--border); }
 .cockpit-lane[data-lane="weak"] { border-block-start-color: var(--warning, #9a6700); }
 .cockpit-lane > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 0 10px; }

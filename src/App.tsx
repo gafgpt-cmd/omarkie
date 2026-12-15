@@ -22,7 +22,8 @@ import { renderMath } from "./editor/math";
 import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbedDrafts, updateEmbedFiles } from "./editor/embeds";
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
-import { loadPreferences, type UiLevel } from "./preferences";
+import { focusScopes, loadPreferences, type UiLevel } from "./preferences";
+import { useSentenceFocus } from "./focus-sentence";
 import { requestGlassTool, type GlassToolRequest } from "./glass/tool-request";
 import { applyFonts } from "./fonts";
 const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").then(module => ({ default: module.PreferencesDialog })));
@@ -286,6 +287,7 @@ export default function App() {
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
   const [flashcardPanel, setFlashcardPanel] = useState<(FlashcardPanel & { id: string; path: string; folder: string }) | null>(null);
   const editor = useCallback(() => editors.current.get(session.activeId), [session.activeId]);
+  useSentenceFocus(focus && preferences.focusScope === "sentence");
   // One history per open document: the page text answers for its own steps, and another document starts clean.
   useEffect(() => {
     const release = ownHistory("text", { undo: () => editor()?.undo(true), redo: () => editor()?.redo(true) });
@@ -397,7 +399,7 @@ export default function App() {
     markRead(memory, viewKeys(headings, editorTopLine(), editorTopLine(scroller.clientHeight)));
   });
   useEffect(() => {
-    if (!readMemory || foldVisible || cockpitOpen) return;
+    if (!readMemory || foldVisible) return;
     let timer = 0;
     const settle = (event?: Event) => {
       if (event && !(event.target instanceof Element && event.target.matches(foldScroller))) return;
@@ -407,7 +409,7 @@ export default function App() {
     settle();
     document.addEventListener("scroll", settle, true);
     return () => { window.clearTimeout(timer); document.removeEventListener("scroll", settle, true); };
-  }, [readMemory, foldVisible, cockpitOpen]);
+  }, [readMemory, foldVisible]);
   const activeIdRef = useRef(active?.id);
   activeIdRef.current = active?.id;
   const [previousActive, setPreviousActive] = useState(activeId);
@@ -632,6 +634,21 @@ export default function App() {
   if (sideTile && (sideTile === "board" && !(host.canvas && session.folder) || activePayload || tutorOpen)) {
     if (sideTile === "board") setCanvasRequest(null);
     setSideTile(null);
+  }
+  // The Study plan docks in the same side slot and stays open while its items move the page; whatever else opens there takes the slot.
+  if (cockpitOpen && (activePayload || tutorOpen || sideTile)) setCockpitVault(null);
+  function openCockpit() {
+    if (!session.folder) return;
+    if (sideTile === "board") setCanvasRequest(null);
+    setSideTile(null); setPayload(null); setTutor(null);
+    setCockpitVault(session.folder);
+  }
+  function closeCockpit() {
+    setCockpitVault(null);
+    requestAnimationFrame(() => {
+      const opener = document.querySelector<HTMLElement>("[data-testid='cockpit-button']");
+      if (opener?.getClientRects().length) opener.focus({ preventScroll: true }); else editor()?.focus();
+    });
   }
   // The side tile's board is this note's board, or the last one used.
   function openSideBoard() { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(undefined, true); }
@@ -915,7 +932,8 @@ export default function App() {
     window.addEventListener("omarkie:study-open", listen);
     return () => window.removeEventListener("omarkie:study-open", listen);
   }, []);
-  // The cockpit's counts open where each is made; a place already open stays open.
+  // The cockpit's counts open where each is made; a place already open stays open, and so does the plan.
+  // A count opens another tool, which takes the plan's place; places in the note open beside it (openCockpitSource).
   function cockpitGo(place: StudyPlace) {
     setCockpitVault(null);
     if (place === "study-make") openStudy();
@@ -1275,8 +1293,9 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""} level-${preferences.level}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""} level-${preferences.level}`}
       data-side-tile={sideTile ?? undefined}
+      data-focus-scope={focus ? preferences.focusScope : undefined}
     >
       <Toolbar
         checked={checked}
@@ -1292,7 +1311,7 @@ export default function App() {
         learning={readingSupported ? learningEnabled : undefined}
         theme={theme}
         toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
-        cockpit={window.desktop?.glass ? { open: cockpitOpen, show: () => { if (session.folder) setCockpitVault(session.folder); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        cockpit={window.desktop?.glass ? { open: cockpitOpen, docked: true, show: () => { if (cockpitOpen) closeCockpit(); else openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
@@ -1507,7 +1526,9 @@ export default function App() {
           </>
         )}
       </main>
-      {sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
+      {cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
+        close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
+        : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
         boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}
       <footer className="statusbar">
         <button id="footer-word-count-label" onClick={() => setDialog("statistics")}
@@ -1518,11 +1539,20 @@ export default function App() {
         </button>
         {active && <button data-testid="text-encoding" aria-label={t("更改文本编码")} title={t("文本编码与字节顺序标记")} onClick={() => setDialog("encoding")}>{encodingNames[active.encoding || "utf-8"]}{active.bom ? " BOM" : ""}</button>}
       </footer>
-      {focus && (
+      {focus && <div className="focus-controls">
+        <div role="radiogroup" className="focus-scope" aria-label={t("Focus on")} title={t("What stays bright in Focus mode")}
+          onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); setFocus(false); editor()?.focus(); } }}>
+          <span aria-hidden="true">{t("Focus on")}</span>
+          {focusScopes.map(scope => <label key={scope} onClick={event => { if (event.detail > 0) requestAnimationFrame(() => editor()?.focus()); }}>
+            <input type="radio" name="focus-scope" value={scope} checked={preferences.focusScope === scope}
+              onChange={() => setPreferences(previous => ({ ...previous, focusScope: scope }))} />
+            {t(scope === "line" ? "Line" : scope === "sentence" ? "Sentence" : "Paragraph")}
+          </label>)}
+        </div>
         <button className="leave-focus" onClick={() => setFocus(false)}>
           {t("退出专注 · Esc")}
         </button>
-      )}
+      </div>}
       {session.message && (
         <div className="toast" role="status">
           <span>{t(session.message)}</span>
@@ -1578,8 +1608,6 @@ export default function App() {
           });
         }} openNote={(file, line, focus) => void openCanvasNote(file, line, focus)}
         askTutor={tutorKey ? text => { setCanvasRequest(null); setTutorRequest({ text, at: Date.now() }); } : undefined} />}</Suspense>
-      <Suspense fallback={null}>{cockpitOpen && cockpitVault && <StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
-        close={() => setCockpitVault(null)} openSource={openCockpitSource} go={cockpitGo} />}</Suspense>
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>

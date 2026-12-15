@@ -35744,7 +35744,8 @@
         "expect(cockpit.locator(\"[data-srs-front]\")).toHaveText(\"What marks routes?\")",
         "assert.ok(!list.due.some(row => row.id === card.id))",
         "expect(entry).toBeFocused()",
-        "expect(cockpit).toBeHidden()",
+        "expect(cockpit).toBeVisible()",
+        "expect(waypoint).toHaveAttribute(\"aria-current\", \"location\")",
         "assert.equal(await readFile(path.join(folder, first), \"utf8\"), atlas)",
         "assert.equal(await readFile(path.join(folder, second), \"utf8\"), compass)",
         "assert.deepEqual(requests, [])"

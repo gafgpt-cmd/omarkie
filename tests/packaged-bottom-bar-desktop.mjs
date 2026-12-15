@@ -29,12 +29,12 @@ const footer = () => page.locator(".sidebar-footer");
 const dialog = () => page.locator('.utility-dialog[role="dialog"]');
 
 // Esc closes the panel and gives focus back to the button that opened it.
-async function opensAndEscapes(button, step) {
+async function opensAndEscapes(button, step, panel = dialog()) {
   await button.click();
-  await expect(dialog()).toBeVisible();
+  await expect(panel).toBeVisible();
   await shot(step);
   await page.keyboard.press("Escape");
-  await expect(dialog()).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
   await expect(button).toBeFocused();
   pass(step, "opens a panel; Esc closes it and focus returns");
 }
@@ -117,7 +117,7 @@ async function run(lang) {
     // Study: Study plan opens on the open folder; AI summary waits for Preferences.
     const study = quick().locator(".quick-group").nth(1).getByRole("button").first();
     await expect(study).not.toHaveAttribute("aria-disabled", "true");
-    await opensAndEscapes(study, "09-study-plan");
+    await opensAndEscapes(study, "09-study-plan", page.locator("aside.study-plan"));
     const summary = quick().locator(".quick-group").nth(1).getByRole("button").nth(1);
     if (await summary.count()) {
       assert.equal(await summary.getAttribute("aria-disabled"), "true", "AI summary is off until Preferences turns it on");
