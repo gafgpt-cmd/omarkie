@@ -46,6 +46,11 @@
     "comment-scan": {
       "commit": null,
       "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b"
+    },
+    "save-press-queue": {
+      "commit": null,
+      "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b",
+      "support": ["tests/race-harness.mjs"]
     }
   },
   "cases": [
@@ -3438,6 +3443,14 @@
       "runner": "node",
       "file": "tests/markdown-pathological.test.mjs",
       "name": "model parses pathological input in bounded time: unclosed comments",
+      "build": "locales"
+    },
+    {
+      "id": "save-press-queue-1",
+      "fix": "save-press-queue",
+      "runner": "node",
+      "file": "tests/document-race-schedule.test.mjs",
+      "name": "Ctrl+S pressed again and again while a write is out never reports a conflict nobody made",
       "build": "locales"
     }
   ],

@@ -66,7 +66,8 @@
 
 ## Core evidence
 
-- `npm run test:properties`: deterministic fast-check properties.
+- `npm run test:properties`: fast-check properties: core, Glass layer model (`fc.commands`), save/autosave/watcher/AI/IPC race orderings (`fc.scheduler`, `tests/race-harness.mjs`).
+  - Seed: fixed on PRs and pushes, rotated by UTC day on the nightly schedule. Printed every run; replay with `OMARKIE_PROPERTY_SEED=<seed>`.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.
 - Renderer chunks build unminified and split onto each source's own text (`scripts/coverage-map.mjs`): exact function offsets, unrun stretches placed per source, tree-shaken code unrun. c8 gets no chunk source map.
