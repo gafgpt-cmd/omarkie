@@ -10,8 +10,8 @@ type Surface = { root: HTMLElement; range(from: number, to: number): Range | nul
 type Check = { revision: number; text: string };
 type Results = Check & { matches: GrammarMatch[] };
 
-export default function GrammarCheck({ url, approvedOrigin = "", content, mode, readOnly, revision, currentRevision, snapshot, surface, apply }: {
-  url?: string; approvedOrigin?: string; content: string; mode: "rich" | "source" | null; readOnly: boolean;
+export default function GrammarCheck({ url, approvedOrigin = "", mode, readOnly, request, revision, currentRevision, snapshot, surface, apply }: {
+  url?: string; approvedOrigin?: string; mode: "rich" | "source" | null; readOnly: boolean; request: number;
   snapshot(): string | null; surface(): Surface | null;
   revision: number; currentRevision(): number;
   apply(text: string, match: GrammarMatch, replacement: string): boolean;
@@ -19,7 +19,7 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
   const [confirm, setConfirm] = useState<Check | null>(null), [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(""), [results, setResults] = useState<Results | null>(null);
   const [selected, setSelected] = useState<{ match: GrammarMatch; rect?: DOMRect } | null>(null);
-  const popup = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null);
+  const popup = useRef<HTMLDivElement>(null), button = useRef<HTMLSelectElement>(null);
   const current = useRef({ snapshot, surface, currentRevision });
   useLayoutEffect(() => { current.current = { snapshot, surface, currentRevision }; }, [snapshot, surface, currentRevision]);
   const active = results?.revision === revision ? results : null;
@@ -87,9 +87,16 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
     if (!endpoint) { setStatus(t("Enter a valid LanguageTool check URL in Preferences.")); return; }
     if (!endpoint.local && approvedOrigin !== endpoint.origin) { setStatus(t("Allow this LanguageTool origin in Preferences first.")); return; }
     const text = snapshot();
-    if (!text?.trim()) return;
+    if (!text?.trim()) { setStatus(t("The note is empty.")); return; }
     if (text.length > grammarTextLimit) { setStatus(t("LanguageTool checks notes up to 20,000 characters.")); return; }
     setSelected(null); setConfirm({ text, revision: currentRevision() });
+  }
+
+  // Edit > Check grammar… asks; a remount (new endpoint) must not replay the last ask.
+  const [asked, setAsked] = useState(request);
+  if (asked !== request) {
+    setAsked(request);
+    if (!busy && mode) prepare();
   }
 
   async function send() {
@@ -106,13 +113,15 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
   }
 
   const rect = match ? selected?.rect : undefined;
+  const text = busy ? t("Checking grammar…") : status || (active && !active.matches.length ? t("No grammar findings.") : "");
+  if (!text && !active?.matches.length && !confirm && !match) return null;
   return <div className="grammar-bar">
-    <button ref={button} onClick={prepare} disabled={busy || !mode || !content}>{t("Check grammar…")}</button>
-    {active?.matches.length ? <label>{t("Grammar findings")} <select value={match ? active.matches.indexOf(match) : ""} onChange={event => setSelected(event.target.value === "" ? null : { match: active.matches[Number(event.target.value)] })}>
+    {active?.matches.length ? <label>{t("Grammar findings")} <select ref={button} value={match ? active.matches.indexOf(match) : ""} onChange={event => setSelected(event.target.value === "" ? null : { match: active.matches[Number(event.target.value)] })}>
       <option value="">{t("Choose a finding")}</option>
       {active.matches.map((item, index) => <option key={index} value={index}>{`${index + 1}. ${item.message}`}</option>)}
     </select></label> : null}
-    <span role="status">{busy ? t("Checking grammar…") : status || (active && !active.matches.length ? t("No grammar findings.") : "")}</span>
+    <span role="status">{text}</span>
+    {!busy && <button onClick={() => { setStatus(""); setResults(null); setSelected(null); }}>{t("关闭")}</button>}
     {confirm && endpoint && <Dialog title={t("Send to LanguageTool?")} close={() => setConfirm(null)}>
       <p className="workspace-path">{endpoint.url}</p>
       <p>{t("This sends the current Markdown note to this server. Do not send patient data or other sensitive text unless this server is approved for it.")}</p>

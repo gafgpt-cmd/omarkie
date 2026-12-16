@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webFrame } = require("electron");
 const call = (name, ...args) => ipcRenderer.invoke(`document:${name}`, ...args);
 // A quit asks for the Glass writes the page still holds; with nothing held the answer is immediate.
 let glassDrain = null;
@@ -19,6 +19,10 @@ contextBridge.exposeInMainWorld("desktop", {
   plugins: () => call("plugins"), installPlugin: folder => call("installPlugin", folder), removePlugin: id => call("removePlugin", id),
   themes: () => call("themes"), omarchyTheme: () => call("omarchyTheme"), editRole: role => call("editRole", role), setRemoteImages: (value, embeds) => call("setRemoteImages", value, embeds), installTheme: () => call("installTheme"), conversionSettings: choose => call("conversionSettings", choose), importDocument: () => call("importDocument"), exportConverted: (id, format, source, html, options) => call("exportConverted", id, format, source, html, options), imageAction: (id, sources, action, options) => call("imageAction", id, sources, action, options),
   spellcheckLanguages: languages => call("spellcheckLanguages", languages),
+  // The editor draws its own text, so Chromium never marks it: the page asks the frame's checker word by word.
+  spelling: request => typeof request?.learn === "string" ? call("spelling", request.learn)
+    : Promise.resolve({ ok: true, value: Array.isArray(request?.words) ? request.words.map(word => typeof word === "string" && webFrame.isWordMisspelled(word))
+      : typeof request?.suggest === "string" ? webFrame.getWordSuggestions(request.suggest) : null }),
   readAloud: text => call("readAloud", text),
   voice: request => call("voice", request),
   checkGrammar: (url, approvedOrigin, text) => call("checkGrammar", url, approvedOrigin, text),

@@ -119,9 +119,9 @@ Own mods live in fork-only files. Each upstream-file edit is minimal where possi
 | `electron/image-actions.mjs` | i18n, Obsidian/vault image path resolution and hooks | Fork i18n and image workflows |
 | `electron/interchange.mjs` | i18n, converter resolution, citation/project export, ODT/PDF hooks | Fork document conversion and export |
 | `electron/launch-files.mjs` | Handle PDF/showcase/launch arguments | Fork startup and PDF open workflow |
-| `electron/main.mjs` | Network request blocker, local spellcheck URL, Omarchy watcher, i18n, Showcase, Glass/Vault/Reader IPC, lazy-loaded feature modules + one-read photo bodies (perf budgets) | Core fork desktop host wiring |
+| `electron/main.mjs` | Network request blocker, local spellcheck URL + add-to-dictionary IPC, Omarchy watcher, i18n, Showcase, Glass/Vault/Reader IPC, lazy-loaded feature modules + one-read photo bodies (perf budgets) | Core fork desktop host wiring |
 | `electron/plugins.mjs` | i18n and fork plugin host hooks | Multi-locale i18n and reading plugins |
-| `electron/preload.cjs` | Expose narrow IPC channels for fork features (Omarchy, Glass, Vault, Showcase, Reader, Git sync) | Restricted preload bridge |
+| `electron/preload.cjs` | Expose narrow IPC channels for fork features (Omarchy, Glass, Vault, Showcase, Reader, Git sync, editor spelling) | Restricted preload bridge |
 | `electron/resources.mjs` | `omarkie-asset://` protocol, vault/Obsidian media lookup, symlink/size safety | Fork branding and local asset resolution |
 | `electron/store.mjs` | i18n, recovery/session protection, vault/OKF/reading persistence, lazy legacy codec (perf budgets) | Fork file safety and document workflows |
 | `electron/workspace.mjs` | i18n, collision-safe exclusive moves, streaming bounded vault search, undo | Fork i18n and vault safety |

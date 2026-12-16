@@ -39,6 +39,7 @@ export interface ReadingContext {
   text: string;
 }
 const GrammarCheck = lazy(() => import("./GrammarCheck"));
+const SpellCheck = lazy(() => import("./SpellCheck"));
 
 import { useCitationPicker } from "./CitationPicker";
 import { citationDraft } from "./citationSyntax";
@@ -73,6 +74,7 @@ export interface EditorHandle {
   topOfLine(line: number): number | null;
   trackChanges(listener: (map: (offset: number) => number) => void): () => void;
   replaceRange(from: number, to: number, text: string, expected: string, allowReading?: boolean): boolean;
+  checkGrammar(): void;
 }
 interface Props {
   document: DocumentRecord;
@@ -183,7 +185,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     const richViewOptions = useRef<{ preferences?: Preferences; remoteImages?: boolean; typewriter: boolean; readOnly: boolean } | null>(null);
     function richOptions() {
       const { preferences, typewriter, readOnly } = viewOptions.current;
-      return { spellcheck: preferences?.spellcheck ?? false, tabSize: preferences?.tabSize || 2, typewriter, autoPair: preferences?.autoPair ?? false, emoji: preferences?.emoji ?? true, codeLineNumbers: preferences?.codeLineNumbers ?? false, readOnly, smartPunctuation: preferences?.smartPunctuation ?? "off" };
+      return { spellcheck: !host.spelling && (preferences?.spellcheck ?? false), tabSize: preferences?.tabSize || 2, typewriter, autoPair: preferences?.autoPair ?? false, emoji: preferences?.emoji ?? true, codeLineNumbers: preferences?.codeLineNumbers ?? false, readOnly, smartPunctuation: preferences?.smartPunctuation ?? "off" };
     }
     function applyViewOptions() {
       if (isComposing()) { pendingOptions.current = true; return; }
@@ -195,7 +197,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         model.current?.refreshCaret(); rich.current.render(false);
         richViewOptions.current = viewOptions.current;
       }
-      if (source.current) source.current.contentDOM.spellcheck = preferences?.spellcheck ?? false;
+      if (source.current) source.current.contentDOM.spellcheck = !host.spelling && (preferences?.spellcheck ?? false);
       source.current?.dispatch({ effects: sourceBehavior.current!.reconfigure(sourceOptions()) });
       if (typewriter && source.current && !activeMode.current) source.current.dispatch({ effects: codeMirror!.EditorView.scrollIntoView(source.current.state.selection.main.head, { y: "center" }) });
     }
@@ -226,6 +228,31 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       if (activeMode.current && rich.current) rich.current.restore(rich.current.bookmark());
       else source.current?.focus();
     }
+    const textSnapshot = () => isComposing() ? null : model.current?.text ?? null;
+    // Markdown offsets to the DOM text on screen, rich or source, for the grammar and spelling underlines.
+    function textSurface() {
+      if (activeMode.current) {
+        const view = rich.current;
+        return view && { root: view.root, range: (from: number, to: number) => view.grammarRange(from, to) };
+      }
+      const view = source.current;
+      return view && { root: view.contentDOM, range: (from: number, to: number) => {
+        if (!view.visibleRanges.some(range => from >= range.from && to <= range.to)) return null;
+        const start = view.domAtPos(from), end = view.domAtPos(to);
+        const range = document.createRange();
+        range.setStart(start.node, start.offset); range.setEnd(end.node, end.offset);
+        return range;
+      } };
+    }
+    function replaceText(text: string, { from, to }: EditorRange, replacement: string, origin: string) {
+      const doc = model.current;
+      if (!doc || editingBlocked() || doc.text !== text) return false;
+      doc.closeGroup(); rich.current?.releaseFence();
+      doc.replace(from, to, replacement, origin);
+      if (activeMode.current) rich.current?.render(); else syncSource();
+      publish(); focusEditor();
+      return true;
+    }
     // Beyond the rich-mode limits (12 MB, or one block over 256 KB) the source view takes over, with one notice per document.
     function richAllowed(doc: MarkdownDocument) {
       if (!doc.oversized()) { oversizedNotice.current = false; return true; }
@@ -234,6 +261,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     }
     const editRevision = useRef(0);
     const [grammarRevision, setGrammarRevision] = useState(0);
+    const [grammarRequest, setGrammarRequest] = useState(0);
     function advanceEditRevision() {
       setGrammarRevision(++editRevision.current);
     }
@@ -506,7 +534,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         }),
       });
       source.current.scrollDOM.tabIndex = 0;
-      source.current.contentDOM.spellcheck = viewOptions.current.preferences?.spellcheck ?? false;
+      source.current.contentDOM.spellcheck = !host.spelling && (viewOptions.current.preferences?.spellcheck ?? false);
     }
     function setMode(value: boolean, focusOwner?: Element | null) {
       const doc = model.current;
@@ -578,6 +606,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             else listener(offset => offset >= to ? offset + insert.length - (to - from) : offset <= from ? offset : from + insert.length);
           });
         },
+        checkGrammar: () => setGrammarRequest(value => value + 1),
         replaceRange: (from, to, text, expected, allowReading) => {
           const doc = model.current;
           if (!doc || editingBlocked(allowReading)) return false;
@@ -799,36 +828,20 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         onBlur={citationVault ? event => { if (!event.currentTarget.contains(event.relatedTarget)) picker.close(); } : undefined}
         onPointerDownCapture={citationVault ? event => { if (!(event.target as Element).closest(".emoji-completion")) picker.close(); } : undefined}
       >
+        {active && readyMode && preferences?.spellcheck && host.spelling && (
+          <Suspense fallback={null}>
+            <SpellCheck key={readyMode} languages={(preferences.spellcheckLanguages ?? []).join()} readOnly={readOnly}
+              snapshot={textSnapshot} surface={textSurface} apply={(text, range, replacement) => replaceText(text, range, replacement, "spelling-fix")} />
+          </Suspense>
+        )}
         {active && preferences && host.checkGrammar && (
           <Suspense fallback={null}>
             <GrammarCheck key={JSON.stringify([preferences.grammarUrl, preferences.grammarOrigin])}
               url={preferences.grammarUrl} approvedOrigin={preferences.grammarOrigin}
-              content={record.content} mode={readyMode} readOnly={readOnly}
+              mode={readyMode} readOnly={readOnly} request={grammarRequest}
               revision={grammarRevision} currentRevision={() => editRevision.current}
-              snapshot={() => isComposing() ? null : model.current?.text ?? null}
-              surface={() => {
-                if (activeMode.current) {
-                  const view = rich.current;
-                  return view && { root: view.root, range: (from, to) => view.grammarRange(from, to) };
-                }
-                const view = source.current;
-                return view && { root: view.contentDOM, range: (from, to) => {
-                  if (!view.visibleRanges.some(range => from >= range.from && to <= range.to)) return null;
-                  const start = view.domAtPos(from), end = view.domAtPos(to);
-                  const range = document.createRange();
-                  range.setStart(start.node, start.offset); range.setEnd(end.node, end.offset);
-                  return range;
-                } };
-              }}
-              apply={(text, { from, to }, replacement) => {
-                const doc = model.current;
-                if (!doc || editingBlocked() || doc.text !== text) return false;
-                doc.closeGroup(); rich.current?.releaseFence();
-                doc.replace(from, to, replacement, "grammar-fix");
-                if (activeMode.current) rich.current?.render(); else syncSource();
-                publish(); focusEditor();
-                return true;
-              }} />
+              snapshot={textSnapshot} surface={textSurface}
+              apply={(text, range, replacement) => replaceText(text, range, replacement, "grammar-fix")} />
           </Suspense>
         )}
         {picker.content}
