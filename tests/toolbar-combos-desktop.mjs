@@ -592,6 +592,22 @@ try {
     }
   }
 
+  // Solo on another layer hides Cards too: Add card refuses with the solo reason, never saves a card nobody sees.
+  if (runs("pairs-2")) await check("pair", "other layer solo + card", async () => {
+    const cards = () => rail.locator('li.glass-layer-row[data-glass-layer-row="cards"] small').textContent().then(text => Number(text) || 0);
+    const marks = await cards();
+    const inkEye = rail.locator('li.glass-layer-row[data-glass-layer-row="ink"] .glass-layer-eye');
+    await inkEye.click({ modifiers: ["Alt"] });
+    try {
+      await expect(inkEye).toHaveAttribute("data-solo", "true");
+      await tray.locator('[data-glass-tool="card"]').focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByText(t("Another layer is shown alone. Alt-click its eye to show AI cards."))).toBeVisible();
+      await expect(page.getByRole("dialog", { name: t("New card") })).toHaveCount(0);
+      expect(await cards(), "no invisible card on the Cards layer").toBe(marks);
+    } finally { await inkEye.click({ modifiers: ["Alt"] }); }
+  });
+
   // 4. Study flows end to end: a card, a quiz, Mimic exam, Quick review, Test me, Exam, Fold.
   if (runs("study")) {
     const cards = page.getByRole("complementary", { name: t("学习卡片"), exact: true });

@@ -72,7 +72,7 @@ import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, s
 import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -424,8 +424,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => { layersRef.current = layers; }, [layers]);
   const lockedLayer = (kind: string) => { const id = glassLayerOf(kind); return !!id && layersRef.current[id].locked; };
   // A card on a hidden Cards layer would save without showing; the layer refuses it like a locked one.
-  const hiddenCards = () => !layersRef.current.cards.visible;
-  const cardsHidden = "AI cards layer is hidden. Show it to add a card.";
+  const hiddenCards = () => {
+    const { layers: shown, solo } = readGlassLayers();
+    return !layersRef.current.cards.visible ? "AI cards layer is hidden. Show it to add a card."
+      : shown === layersRef.current && solo && solo !== "cards" ? "Another layer is shown alone. Alt-click its eye to show AI cards." : undefined;
+  };
   const layer = useRef<HTMLDivElement>(null);
   const [layerElement, setLayerElement] = useState<HTMLDivElement | null>(null);
   const attachLayer = useCallback((element: HTMLDivElement | null) => { layer.current = element; setLayerElement(element); }, []);
@@ -1453,7 +1456,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
 
   const createCard = useCallback((card: GlassCard) => {
     if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return Promise.resolve(undefined); }
-    if (hiddenCards()) { setNotice(cardsHidden); return Promise.resolve(undefined); }
+    const hidden = hiddenCards(); if (hidden) { setNotice(hidden); return Promise.resolve(undefined); }
     if (card.card === "prompt") return send({ action: "add", magnet: card.id, fields: cardFieldsOf(card) }).then(value => {
       if (value?.magnet) setCards(current => [...current.filter(item => item.id !== card.id), card]);
       return value;
@@ -2910,7 +2913,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (summarizing) { setNotice(t("Asking {{agent}} for a summary…", { agent: live?.owner ?? "" })); return; }
     if (!live?.owner) { setNotice(aiSetup); setupAi?.(); return; }
     if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
-    if (hiddenCards()) { setNotice(cardsHidden); return; }
+    const hidden = hiddenCards(); if (hidden) { setNotice(hidden); return; }
     const current = editor(), picked = current && readingSelection(current, root);
     if (picked) {
       const quote = noteHead(picked.target.quote);
@@ -3637,7 +3640,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // a click arms the page so the next click (or a drag from the button) says where it goes.
   const startCard = useCallback((keyboard: boolean) => {
     if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
-    if (hiddenCards()) { setNotice(cardsHidden); return; }
+    const hidden = hiddenCards(); if (hidden) { setNotice(hidden); return; }
     const selection = window.getSelection();
     const range = selection && !selection.isCollapsed && selection.rangeCount && root.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined;
     const picked = range?.getBoundingClientRect();
@@ -4180,7 +4183,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     close={() => setCardSpot(undefined)} create={card => {
       // A locked layer refuses in the dialog with its own reason, not the generic save failure.
       if (card.card === "prompt") return lockedLayer("card") ? Promise.reject(new Error("AI cards layer is locked."))
-        : hiddenCards() ? Promise.reject(new Error(cardsHidden)) : createCard(card).then(value => !!value?.magnet);
+        : hiddenCards() ? Promise.reject(new Error(hiddenCards())) : createCard(card).then(value => !!value?.magnet);
       // The new card opens where it was put, its title ready to type over.
       setFreshCard(card.id);
       void createCard({ ...card, free: true, x: cardSpot.x, y: cardSpot.y, w: cardSpot.w, folded: false });
