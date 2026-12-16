@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 
 // Merges every per-platform SHA256SUMS-*.txt into the one SHA256SUMS.txt a release ships, verifies
 // each listed file, refuses unlisted packages, and checks the asset names the dotfiles installer
-// (scripts/omarkie-install.sh) fetches: Omarkie-<version>-linux-x64.deb and omarkie-<version>-<rel>-x86_64.pkg.tar.zst.
+// (scripts/omarkie-install.sh) fetches: Omarkie-<version>+r<N>.g<hash>-linux-x64.deb and
+// omarkie-<version>.r<N>.g<hash>-<rel>-x86_64.pkg.tar.zst, tagged or not (scripts/arch-electron.mjs).
 const PACKAGE = /\.(?:deb|rpm|AppImage|pkg\.tar\.zst|exe|zip|dmg)$/;
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -29,8 +30,8 @@ export async function bundleRelease(directory, { version, tag } = {}) {
   }
   const unlisted = files.filter(name => PACKAGE.test(name) && !sums.has(name));
   if (unlisted.length) throw new Error(`Packages missing from the checksums: ${unlisted.join(", ")}`);
-  // A tagged release must carry the plain version; a build past the tag carries r<N>.g<hash>.
-  const past = separator => tag === undefined ? `(?:\\${separator}r\\d+\\.g[0-9a-f]+)?` : "";
+  // Every build, tagged or not, carries r<N>.g<hash>; a plain version is still accepted.
+  const past = separator => `(?:\\${separator}r\\d+\\.g[0-9a-f]+)?`;
   const deb = new RegExp(`^Omarkie-${escape(version)}${past("+")}-linux-x64\\.deb$`);
   const arch = new RegExp(`^omarkie-${escape(version)}${past(".")}-\\d+-x86_64\\.pkg\\.tar\\.zst$`);
   if (![...sums.keys()].some(name => deb.test(name))) throw new Error(`Missing the Debian package the installer fetches for ${version}`);

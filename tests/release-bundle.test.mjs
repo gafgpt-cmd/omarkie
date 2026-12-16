@@ -27,7 +27,7 @@ const build = {
   "SHA256SUMS-arch.txt": ["omarkie-0.3.0.r4.gabc1234-1-x86_64.pkg.tar.zst"],
   "SHA256SUMS-windows-x64.txt": windows,
 };
-const release = {
+const plain = {
   "SHA256SUMS-linux-x64.txt": ["Omarkie-0.3.0-linux-x64.deb", "Omarkie-0.3.0-linux-x64.AppImage", "omarkie-0.3.0-1.x86_64.rpm"],
   "SHA256SUMS-arch.txt": ["omarkie-0.3.0-1-x86_64.pkg.tar.zst"],
   "SHA256SUMS-windows-x64.txt": windows,
@@ -47,24 +47,22 @@ test("a main build merges every platform checksum into one verified SHA256SUMS.t
   }
 });
 
-test("the release manifest carries exactly the asset names the dotfiles installer fetches", async t => {
-  const directory = await assets(t, release);
+test("a tagged release manifest carries the commit-count asset names", async t => {
+  const directory = await assets(t, build);
   await bundleRelease(directory, { version: "0.3.0", tag: "v0.3.0" });
   const manifest = await readFile(path.join(directory, "SHA256SUMS.txt"), "utf8");
-  // Same patterns as scripts/omarkie-install.sh in the dotfiles stack.
-  assert.match(manifest, /^[0-9a-f]{64} [ *]Omarkie-0\.3\.0-linux-x64\.deb$/m);
-  assert.match(manifest, /^[0-9a-f]{64} [ *]omarkie-0\.3\.0-[0-9]+-(any|x86_64)\.pkg\.tar\.zst$/m);
+  // A tagged release carries the commit count too, so pacman -U upgrades over every earlier build.
+  assert.match(manifest, /^[0-9a-f]{64} [ *]Omarkie-0\.3\.0\+r[0-9]+\.g[0-9a-f]+-linux-x64\.deb$/m);
+  assert.match(manifest, /^[0-9a-f]{64} [ *]omarkie-0\.3\.0\.r[0-9]+\.g[0-9a-f]+-[0-9]+-(any|x86_64)\.pkg\.tar\.zst$/m);
 });
 
-test("a tagged release refuses packages built past the tag", async t => {
-  const directory = await assets(t, build);
-  await assert.rejects(bundleRelease(directory, { version: "0.3.0", tag: "v0.3.0" }), /Debian package/);
-  const arch = await assets(t, { ...release, "SHA256SUMS-arch.txt": build["SHA256SUMS-arch.txt"] });
-  await assert.rejects(bundleRelease(arch, { version: "0.3.0", tag: "v0.3.0" }), /Arch package/);
+test("plain-version packages still bundle, tagged or not", async t => {
+  await bundleRelease(await assets(t, plain), { version: "0.3.0", tag: "v0.3.0" });
+  await bundleRelease(await assets(t, plain), { version: "0.3.0" });
 });
 
 test("a tag that does not match package.json is refused", async t => {
-  const directory = await assets(t, release);
+  const directory = await assets(t, build);
   await assert.rejects(bundleRelease(directory, { version: "0.3.0", tag: "v0.3.1" }), /does not match/);
 });
 
