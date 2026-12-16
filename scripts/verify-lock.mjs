@@ -36,7 +36,7 @@ function openLock(file) {
   }
 }
 
-// A caller that already holds the lock exclusive with flock(1) (an older gate config, a manual wrapper) runs verify
+// A caller that already holds the lock exclusive with flock(1) (the no-mistakes `test` command, a manual wrapper) runs verify
 // inside it: taking it again would wait on itself. /proc/locks names the holder's PID; any ancestor of this process counts.
 export function heldByAncestor(file, pid = process.pid) {
   let inode, locks;
