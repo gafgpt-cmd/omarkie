@@ -93,8 +93,9 @@ export function applyBlockCommand(model: MarkdownDocument, action: string, args:
     return insertBlock(model, text, 2);
   }
   if (action === "math-block") {
-    const raw = model.selection.anchor === model.selection.head && node.kind === "paragraph_open" ? node.source : model.text.slice(Math.min(model.selection.anchor, model.selection.head), Math.max(model.selection.anchor, model.selection.head));
-    return insertBlock(model, `$$\n${raw}\n$$`, 3, true);
+    const caret = model.selection.anchor === model.selection.head;
+    const raw = caret && node.kind === "paragraph_open" ? node.source : model.text.slice(Math.min(model.selection.anchor, model.selection.head), Math.max(model.selection.anchor, model.selection.head));
+    return insertBlock(model, `$$\n${raw}\n$$`, 3, !(caret && node.kind === "heading_open"));
   }
   if (action === "toc") return insertBlock(model, "[toc]", 5);
   if (action === "hr") return insertBlock(model, "---", 3);
