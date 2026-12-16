@@ -62,7 +62,7 @@ try {
   assert.deepEqual(requests, [], "on by default, yet nothing is sent on open");
 
   await openPreferences();
-  await expect(endpointField).toHaveValue("http://127.0.0.1:8081/v2/check");
+  await expect(endpointField).toHaveValue("http://localhost:8081/v2/check");
   await endpointField.fill("https://first.invalid/v2/check");
   await settings.getByLabel("Allow this origin: https://first.invalid").check();
   await endpointField.fill("https://first.invalid:8443/v2/check");
@@ -70,6 +70,16 @@ try {
   await page.keyboard.press("Escape");
   await check.click();
   await expect(page.getByText("Allow this LanguageTool origin in Preferences first.")).toBeVisible();
+  assert.deepEqual(requests, []);
+
+  const closed = createServer().listen(0, "127.0.0.1");
+  await once(closed, "listening");
+  const closedEndpoint = `http://127.0.0.1:${closed.address().port}/v2/check`;
+  closed.close(); await once(closed, "close");
+  await openPreferences(); await endpointField.fill(closedEndpoint); await page.keyboard.press("Escape");
+  await check.click(); await confirm.getByRole("button", { name: "Send note" }).click();
+  await expect(page.getByText("LanguageTool is not running on this computer.", { exact: false })).toContainText("org.languagetool.server.HTTPServer --port 8081");
+  await page.locator(".grammar-bar").getByRole("button", { name: "Close", exact: true }).click();
   assert.deepEqual(requests, []);
 
   await openPreferences(); await endpointField.fill(endpoint); await page.keyboard.press("Escape");
@@ -80,7 +90,7 @@ try {
   assert.deepEqual(requests, []);
   await check.click(); await confirm.getByRole("button", { name: "Send note" }).click();
   await expect(page.getByLabel("Grammar findings")).toBeVisible();
-  assert.deepEqual(requests, [["POST", "/v2/check", note.replaceAll("\r\n", "\n"), "auto"]]);
+  assert.deepEqual(requests, [["POST", "/v2/check", note.replaceAll("\r\n", "\n"), "en-US"]]);
   const marks = () => page.evaluate(() => Array.from(CSS.highlights.get("omarkie-grammar") ?? [], range => range.toString()));
   await expect.poll(marks).toEqual(["are"]);
   assert.equal(await readFile(file, "utf8"), note);

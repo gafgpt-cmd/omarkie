@@ -1,5 +1,11 @@
-export const grammarDefault = "http://127.0.0.1:8081/v2/check";
+export const grammarDefault = "http://localhost:8081/v2/check";
 export const grammarTextLimit = 20_000;
+// LanguageTool codes for the app languages; anything else lets the server detect it.
+const grammarLanguages = { en: "en-US", es: "es", ca: "ca-ES", ro: "ro-RO", zh: "zh-CN" };
+
+export function grammarLanguage(language) {
+  return Object.hasOwn(grammarLanguages, language) ? grammarLanguages[language] : "auto";
+}
 
 export function grammarEndpoint(value) {
   if (typeof value !== "string" || value.length > 500) return null;

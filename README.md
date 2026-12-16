@@ -175,7 +175,9 @@ Open a Markdown file or a folder, or start from the Showcase examples (**Help �
 ### Grammar with LanguageTool
 
 - Start the [self-hosted LanguageTool HTTP server](https://dev.languagetool.org/http-server) (LGPL-2.1). Omarkie does not bundle or start it.
-- Run it from **Edit → Check grammar…**. Set the server in **Preferences → LanguageTool grammar**. Default: `http://127.0.0.1:8081/v2/check`.
+- Run it from **Edit → Check grammar…**. Default: local server `http://localhost:8081/v2/check`, no setup; note text stays on this machine. Change it in **Preferences → LanguageTool grammar**.
+- Local server not running: Check grammar says so and shows the start command (`java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081`).
+- Language follows the app language (es, ca, en, ro, zh).
 - For a non-loopback server, enter its HTTPS `/v2/check` URL and approve its exact origin. Redirects are blocked.
 - Choose **Edit → Check grammar… → Send note**. Only this action sends the current Markdown (up to 20,000 characters) to the displayed endpoint. Check the server's data policy before sending sensitive text.
 - Click an underline or pick a grammar finding. Choose a replacement to edit, or close to leave the note unchanged. Undo reverses the edit. Editing clears old findings.

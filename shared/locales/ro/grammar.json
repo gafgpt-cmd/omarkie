@@ -1,0 +1,3 @@
+{
+  "LanguageTool is not running on this computer. Start it with: java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081": "LanguageTool nu rulează pe acest computer. Pornește-l cu: java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081"
+}

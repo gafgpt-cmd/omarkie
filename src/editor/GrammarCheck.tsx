@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Dialog } from "../components/Dialog";
 import { host } from "../host";
-import { t } from "../i18n";
+import { language, t } from "../i18n";
 import { grammarDefault, grammarEndpoint, grammarMatches, grammarTextLimit } from "../../shared/grammar.mjs";
 import type { GrammarMatch } from "../../shared/grammar.mjs";
 import "./grammar.css";
@@ -106,9 +106,13 @@ export default function GrammarCheck({ url, approvedOrigin = "", mode, readOnly,
     if (currentRevision() !== revision || snapshot() !== text) { setStatus(t("The note changed. Check grammar again.")); return; }
     setBusy(true); setResults(null);
     try {
-      const matches = grammarMatches(await host.checkGrammar(endpoint.url, approvedOrigin, text), text);
+      const matches = grammarMatches(await host.checkGrammar(endpoint.url, approvedOrigin, text, language), text);
       if (current.current.currentRevision() === revision && current.current.snapshot() === text) setResults({ revision, text, matches });
-    } catch { if (current.current.currentRevision() === revision) setStatus(t("LanguageTool could not check this note. Check the endpoint and try again.")); }
+    } catch (error) {
+      if (current.current.currentRevision() === revision) setStatus((error as { code?: string })?.code === "GRAMMAR_UNREACHABLE"
+        ? t("LanguageTool is not running on this computer. Start it with: java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081")
+        : t("LanguageTool could not check this note. Check the endpoint and try again."));
+    }
     finally { setBusy(false); }
   }
 

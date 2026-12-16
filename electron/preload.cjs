@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld("desktop", {
       : typeof request?.suggest === "string" ? webFrame.getWordSuggestions(request.suggest) : null }),
   readAloud: text => call("readAloud", text),
   voice: request => call("voice", request),
-  checkGrammar: (url, approvedOrigin, text) => call("checkGrammar", url, approvedOrigin, text),
+  checkGrammar: (url, approvedOrigin, text, language) => call("checkGrammar", url, approvedOrigin, text, language),
   ready: () => call("ready"),
   cancelClose: () => call("cancelClose"),
   fileOperation: operation => call("fileOperation", operation),

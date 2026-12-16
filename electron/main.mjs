@@ -736,7 +736,7 @@ const handlers = {
     if (typeof word !== "string" || !word.trim() || word.length > 100) throw new Error(t("单词无效。"));
     return session.defaultSession.addWordToSpellCheckerDictionary(word.trim());
   },
-  checkGrammar: async (_, url, approvedOrigin, text) => (await import("./grammar.mjs")).checkGrammar(url, approvedOrigin, text),
+  checkGrammar: async (_, url, approvedOrigin, text, language) => (await import("./grammar.mjs")).checkGrammar(url, approvedOrigin, text, language),
   // OM-165: embeds follow the preference even where the page blocks remote media (Learning mode); only sub-frames get it.
   setRemoteImages: async (_, value, embeds) => { remoteImages = value === true; remoteEmbeds = remoteImages || embeds === true; return true; },
   setLanguage: async (_, choice) => {
