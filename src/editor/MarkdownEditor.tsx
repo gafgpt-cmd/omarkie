@@ -739,6 +739,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     );
     const applyMode = useEffectEvent(setMode);
     const applyOptions = useEffectEvent(applyViewOptions);
+    const applyGuard = useEffectEvent(setGuard);
     useEffect(() => {
       const original = initial.current;
       model.current = new MarkdownDocument(
@@ -773,11 +774,11 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       };
       // Large blocks are probed off the main thread before either view parses them.
       const large = guardBlocks(model.current);
-      if (!large) { setGuard(true); open(); }
+      if (!large) { applyGuard(true); open(); }
       else if (!large.length) open();
       else void probeMarkdown(large).then(verdict => {
         if (cancelled) return;
-        if (!verdict.rich || !verdict.source) setGuard(true);
+        if (!verdict.rich || !verdict.source) applyGuard(true);
         open();
       });
       return () => {
@@ -806,15 +807,15 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       model.current.replaceExternal(record.content, record.lineEnding);
       advanceEditRevision();
       const doc = model.current, large = guard.current ? [] : guardBlocks(doc), probe = ++guardProbe.current;
-      if (!large || large.length) { setGuard(true); setMode(false); }
+      if (!large || large.length) { applyGuard(true); applyMode(false); }
       if (activeMode.current) { if (!guard.current) rich.current?.render(false); }
       else syncSource();
       historyState();
       if (large?.length) void probeMarkdown(large).then(verdict => {
         if (model.current === doc && probe === guardProbe.current && guard.current && verdict.rich && verdict.source) {
-          setGuard(false);
+          applyGuard(false);
           if (activeMode.current) rich.current?.render(false);
-          else setMode(requested.current);
+          else applyMode(requested.current);
         }
       });
     }, [record.content, record.lineEnding]);
