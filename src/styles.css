@@ -127,6 +127,18 @@ svg {
   line-height: 18px;
   font-weight: 600;
   color: var(--muted);
+  container-type: inline-size;
+}
+.document-title-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Whatever squeezes the title (Fold pill, long menu words): too narrow for a word, it goes instead of showing one letter. */
+@container (width < 48px) {
+  .document-title-text {
+    display: none;
+  }
 }
 .title-edited {
   color: var(--muted);

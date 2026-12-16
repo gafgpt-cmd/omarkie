@@ -1247,7 +1247,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       aria-pressed={visibleSheet(sheet.id)} data-solo={solo === sheet.id || undefined} disabled={busy} title={t("Show or hide this sheet. Alt-click: show only this sheet.")} onClick={event => {
         if (event.altKey) { setSolo(value => value === sheet.id ? undefined : sheet.id); return; }
         setSolo(undefined); void write({ ...sheet, visible: !sheet.visible }, sheet);
-      }}><span className="study-swatch" />{t(sheet.name)}<small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
+      }}><span className="study-swatch" /><span className="study-sheet-name">{t(sheet.name)}</span><small aria-hidden="true">{count || ""}</small></button><button type="button" className="study-sheet-pencil" aria-label={`${t("当前图层")}: ${t(sheet.name)}`} aria-pressed={(activeSheet ?? "notes") === sheet.id} disabled={busy} title={t("Pencil: new study notes go on this sheet.")} onClick={() => void activateSheet(sheet)}><PencilLine size={14} /></button></li>;
   });
   const peekButton = <button type="button" aria-pressed={peek} title={t("Hold to hide study notes and see the bare page.")} onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); setPeek(true); }}
     onPointerUp={() => setPeek(false)} onLostPointerCapture={() => setPeek(false)}

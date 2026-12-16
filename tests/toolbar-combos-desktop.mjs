@@ -69,9 +69,7 @@ const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, 
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 
 // id -> why it is expected to fail today (owner + repro). Keep empty when every case passes.
-const known = new Map([
-  ["layer hidden + card", "cards owner: hide the AI cards layer, Card tool, Review prompt, Add card: the card saves (layer count +1) but nothing shows; every other tool on a hidden layer refuses or shows its mark"],
-]);
+const known = new Map([]);
 
 const app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
 const page = await app.firstWindow();
@@ -214,8 +212,8 @@ const tools = {
     await tray.locator('[data-glass-tool="card"]').focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: t("New card") });
-    // A locked Cards layer refuses at the button, before any typing.
-    const locked = page.getByText(t("AI cards layer is locked."));
+    // A locked or hidden Cards layer refuses at the button, before any typing.
+    const locked = page.getByText(t("AI cards layer is locked.")).or(page.getByText(t("AI cards layer is hidden. Show it to add a card.")));
     await expect(dialog.or(locked).first()).toBeVisible();
     if (!await dialog.count()) return "card";
     await dialog.locator('[data-card-new-kind="prompt"]').click();

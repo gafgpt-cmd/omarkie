@@ -47,6 +47,7 @@
   "Ink layer is locked.": "墨迹图层已锁定。",
   "Media layer is locked.": "媒体图层已锁定。",
   "AI cards layer is locked.": "AI 卡片图层已锁定。",
+  "AI cards layer is hidden. Show it to add a card.": "AI 卡片图层已隐藏。显示后才能添加卡片。",
   "That layer is locked.": "该图层已锁定。",
   "Sticky note → callout": "便笺 → 提示框",
   "Picture → Markdown image": "图片 → Markdown 图片",

@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { GlassSync } from "../electron/glass-sync.mjs";
-import { citationBlocks, citationMatch, citationRange } from "../shared/tutor-citations.mjs";
+import { citationBlocks, citationMatch, citationPreview, citationRange } from "../shared/tutor-citations.mjs";
 
 const pharmacology = "# Pharmacology\n\nIntro paragraph.\n\n## Ketamine\n\nKetamine blocks NMDA receptors and keeps airway reflexes.\n\n- Dose 0.5 mg/kg\n- Onset fast\n";
 
@@ -58,4 +58,14 @@ test("the vault index ranks the matching block first, across notes", async t => 
   assert.equal((await sync.cite("airway induction"))[0].doc, "Airway.md");
   assert.deepEqual(await sync.cite("zebrafish telomeres"), []);
   assert.deepEqual(await sync.cite("what is the"), []);
+});
+
+test("a long source preview ends on a whole word with an ellipsis", () => {
+  const text = "Ketamine blocks NMDA receptors, keeps airway reflexes and breathing, raises heart rate and blood pressure, and gives dissociative analgesia within a minute of an intravenous dose.";
+  const preview = citationPreview(text);
+  assert.ok(text.length > 160);
+  assert.equal(preview, "Ketamine blocks NMDA receptors, keeps airway reflexes and breathing, raises heart rate and blood pressure, and gives dissociative analgesia within a minute of…");
+  assert.ok(preview.length <= 161);
+  assert.equal(citationPreview("Short block.\nTwo lines."), "Short block. Two lines.");
+  assert.equal(citationPreview("x".repeat(200)), `${"x".repeat(160)}…`);
 });
