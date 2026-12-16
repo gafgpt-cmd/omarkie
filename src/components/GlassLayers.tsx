@@ -5,7 +5,7 @@ import {
   type GlassLayerId, type GlassLayerPatch, type GlassStackEntry,
 } from "../../shared/glass-layers.mjs";
 import {
-  glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, setActiveGlassLayer, soloGlassLayer, useGlassLayerSnapshot,
+  glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, setActiveGlassLayer, soloGlassLayer, useGlassLayerSnapshot,
 } from "../glass/layers";
 import { useLayerRows } from "../glass/layer-rows";
 import { onLayerStep } from "../glass/layer-step";
@@ -225,10 +225,15 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       if (!scope || !glassOn) { if (!event.defaultPrevented) { event.preventDefault(); onNotice(t("Glass is off. Press G to show glass, then its layers.")); } return; }
       const ids = stack.filter(entry => layers[entry.id]).map(entry => entry.id);
       if (!ids.length) return;
-      const ring: (string | undefined)[] = [undefined, ...ids];
-      const at = Math.max(0, ring.indexOf(solo));
-      const next = ring[(at + (step === "layer-next" ? 1 : -1) + ring.length) % ring.length];
-      if (!event.defaultPrevented) { event.preventDefault(); soloGlassLayer(scope, next); }
+      const live = readGlassLayers();
+      let next = live.note === scope ? live.solo : undefined;
+      if (!event.defaultPrevented) {
+        event.preventDefault();
+        const ring: (string | undefined)[] = [undefined, ...ids];
+        const at = Math.max(0, ring.indexOf(next));
+        next = ring[(at + (step === "layer-next" ? 1 : -1) + ring.length) % ring.length];
+        soloGlassLayer(scope, next);
+      }
       const entry = stack.find(item => item.id === next);
       setFront(entry ? nameOf(entry) : t("All layers"));
     };
