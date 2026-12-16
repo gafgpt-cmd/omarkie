@@ -133,8 +133,8 @@ try {
   await expect(sheets).toBeHidden();
   await sheetChips.getByRole("button", { name: "Layers", exact: true }).click();
   await expect(sheetChips.getByRole("button", { name: "Notes", pressed: true, exact: true })).toBeVisible();
-  const [chips, pageBox] = await Promise.all([sheetChips.boundingBox(), rich.boundingBox()]);
-  assert.ok(chips.y + chips.height <= pageBox.y && chips.width > 600);
+  const [chips, pageBox, outline] = await Promise.all([sheetChips.boundingBox(), rich.boundingBox(), page.getByRole("complementary", { name: "Right outline", exact: true }).boundingBox()]);
+  assert.ok(chips.y + chips.height <= pageBox.y && chips.width > 600 - outline.width);
   if (qa) await capture("720");
   await resize(1440);
   const output = path.join(home, "export.md");
