@@ -122,7 +122,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   openStudySource(card: SrsCard): Promise<void>; openCitation(source: TutorSource): Promise<boolean>;
   preview: boolean; togglePreview(): void;
   askPayload?(source: string): void;
-  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
+  cleanVisible: boolean; toggleClean(): void; fold: { open: boolean; stop: FoldStop | null; nextStop: FoldStop; toggle(): void; setStop?(stop: Stop): void; marks: FoldMarks; out: RefObject<FoldOut | null>; ladder: LadderState; percents?: number[] | null }; glass: boolean; toggleGlass?(): void; glassSaved: boolean; shared?: boolean; reloadNote?(): void | Promise<unknown>;
   boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
   openBoard?(clips?: CanvasNode[], options?: { file?: string; note?: string; focusId?: string }): void; tutorRequest?: { text: string; at: number };
   recallTutor: RefObject<LiveTutor["send"] | null>;
@@ -1084,9 +1084,9 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const foldHints: Record<Stop, string> = {
     full: "Every line, as written.",
     brief: "Every line, in fewer words.",
-    key: "The key points, about 80% of the note.",
-    takeaway: "The main takeaways, about 45%.",
-    topic: "One line per topic, about 10%.",
+    key: "The key points of the note.",
+    takeaway: "The main takeaways.",
+    topic: "One line per topic.",
   };
   const levelStop = shownStop && shownStop !== "estudio" ? shownStop : undefined;
   const foldLevel = fold.setStop && levelStop && <label className="rail-fold-level" title={t("The level Fold opens at and shows now.")}>
@@ -1109,7 +1109,8 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   const foldRow = <div className="rail-layer-row rail-fold-row" data-layer-row="fold">
     {foldButton}<HelpButton topic="fold" />{foldLevel}
     {foldStatus}
-    {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}</small>}
+    {levelStop && <small className="rail-fold-hint">{t(foldHints[levelStop])}
+      {fold.percents && <> <span data-fold-hint-percent>{t("{{percent}}% of the words.", { percent: fold.percents[STOPS.indexOf(levelStop)] })}</span></>}</small>}
     {fold.open && <div className="rail-fold-extras" data-fold-extras role="group" aria-label={t("Fold tools")} />}
   </div>;
   const glassButton = toggleGlass && <button type="button" className="glass-toggle" data-glass-toggle aria-pressed={glass} onClick={toggleGlass}

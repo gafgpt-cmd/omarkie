@@ -25065,7 +25065,7 @@
           "file": "tests/fold-view-regressions.test.mjs",
           "case": "unavailable key6 explains why and a magnet deck closes when focus leaves its trigger or contents",
           "evidence": "ASSERT-fd086c7e18a7d57a",
-          "scope": "Actual key6 presents unavailable reason; Recall/Handout/Growth labels are short, Recall tooltip includes Enter, and deck closes on trigger/content focus-out but not between entries."
+          "scope": "Actual key6 presents unavailable reason; Recall/Handout/Growth labels are short, Recall tooltip names its Q key, and deck closes on trigger/content focus-out but not between entries."
         },
         {
           "file": "tests/fold-view-regressions.test.mjs",
@@ -38545,7 +38545,7 @@
         "assert.equal(view.querySelector(\".fold-recall-toggle\").textContent, t(\"Recall\"))",
         "assert.equal([...view.querySelectorAll(\"button\")].find(button => button.getAttribute(\"aria-label\") === t(\"Patient handout\")).textContent, t(\"Handout\"))",
         "assert.equal(view.querySelector(\".fold-growth-toggle span\").textContent, t(\"Growth\"))",
-        "assert.ok(view.querySelector(\".fold-recall-toggle\").title.endsWith(\" · Enter\"))",
+        "assert.equal(view.querySelector(\".fold-recall-toggle\").title, t(\"Memory fold · Q\"))",
         "assert.equal(view.textContent.includes(reason), false)",
         "assert.ok(view.textContent.includes(reason))",
         "assert.ok(trigger && slider)",
