@@ -84,8 +84,9 @@ export function configureDocumentSyntax(md) {
     state.line = end + 1; return true;
   });
   md.inline.ruler.before("emphasis", "comment", (state, silent) => {
-    if (!state.src.startsWith("<!--", state.pos)) return false;
-    const end = state.src.indexOf("-->", state.pos + 4); if (end < 0) return false;
+    // No "-->" from unclosed onward: later openers skip the search, so many unclosed openers stay linear.
+    if (!state.src.startsWith("<!--", state.pos) || state.pos + 4 >= (state.unclosedComment ?? Infinity)) return false;
+    const end = state.src.indexOf("-->", state.pos + 4); if (end < 0) { state.unclosedComment = state.pos + 4; return false; }
     if (!silent) { const token = state.push("comment", "span", 0); token.markup = state.src.slice(state.pos, end + 3); token.content = state.src.slice(state.pos + 4, end); }
     state.pos = end + 3; return true;
   });
