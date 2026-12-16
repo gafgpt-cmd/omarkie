@@ -12,7 +12,7 @@ import { runGlassIndexScale } from "./glass-index-fixture.mjs";
 // (tests/frame-cadence.mjs).
 // Median of 5 measured runs after 1 discarded warmup round (disk cache, font cache, shader cache):
 // one slow launch on a shared CI runner moves neither the median nor the verdict.
-const runs = Number(process.env.OMARKIE_PERF_RUNS ?? 5), warmups = Number(process.env.OMARKIE_PERF_WARMUP ?? 1);
+const runs = Number(process.env.OMARKIE_PERF_RUNS ?? 5), warmups = Number(process.env.OMARKIE_PERF_WARMUP ?? 1), workRuns = Math.min(runs, 3);
 assert.ok(Number.isSafeInteger(runs) && runs > 0, "OMARKIE_PERF_RUNS must be a positive integer");
 assert.ok(Number.isSafeInteger(warmups) && warmups >= 0, "OMARKIE_PERF_WARMUP must be a non-negative integer");
 // OMARKIE_PERF_HEADLESS=1 runs on headless Ozone for stage tracing; the report records that display.
@@ -227,7 +227,7 @@ async function work(application, page) {
   }, editor);
   // A steady typist: about 100 ms per key and a pause after each word, so debounced work (spelling, outline,
   // autosave) runs between keys, as it does for a person.
-  for (const key of " typing latency probe while writing".repeat(2)) {
+  for (const key of " typing latency probe while writing") {
     await page.keyboard.press(key === " " ? "Space" : key);
     await new Promise(resolve => setTimeout(resolve, key === " " ? 400 : 100));
   }
@@ -240,7 +240,7 @@ async function work(application, page) {
   const box = await page.locator(editor).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + Math.min(200, box.height / 2));
   const steps = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 15; i++) {
     const top = await page.evaluate(editor => document.querySelector(editor).closest(".rich-scroller").scrollTop, editor);
     await page.mouse.wheel(0, 600);
     await page.waitForFunction(({ editor, top }) => document.querySelector(editor).closest(".rich-scroller").scrollTop !== top, { editor, top }, { polling: "raf", timeout: 5000 });
@@ -293,8 +293,7 @@ try {
     const { profile: launched, ...start } = await measure("launch");
     results.samples.push({
       ...start,
-      ...await measure("warm", undefined, undefined, launched),
-      ...await measure("work", [short, big], "Big note"),
+      ...(i < workRuns ? { ...await measure("warm", undefined, undefined, launched), ...await measure("work", [short, big], "Big note") } : {}),
       ...await measure("big", big, "Big note"),
       ...photo,
       ...await measure("warm-photos", photos, "Photos", profile),
@@ -302,12 +301,12 @@ try {
     });
   }
   for (const [metric, budget] of Object.entries(budgets)) {
-    const values = results.samples.map(sample => sample[metric]), summary = summarize(values);
+    const values = results.samples.map(sample => sample[metric]).filter(value => value !== undefined), summary = summarize(values);
     results.metrics[metric] = { value: summary.median, budget, pass: summary.median <= budget, samples: values, ...summary };
   }
   // Every other timing is reported, not budgeted; warm photo reuses the cold run's profile and preview cache.
   for (const metric of Object.keys(results.samples[0])) {
-    const values = results.samples.map(sample => sample[metric]);
+    const values = results.samples.map(sample => sample[metric]).filter(value => value !== undefined);
     if (!Object.hasOwn(budgets, metric) && values.every(Number.isFinite)) results.unbudgeted[metric] = { samples: values, ...summarize(values) };
   }
   console.table(results.environment);

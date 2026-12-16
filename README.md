@@ -220,13 +220,14 @@ Working in a note (`tests/perf-desktop.mjs`, 1.5 MB note, median of 5, local Xvf
 
 | Metric | Dev before | Dev after | Packaged before | Packaged after | Budget |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Switch between open notes | 106 | 60 | 107 | 55 | 150 |
-| Open a note from outside | 237 | 190 | 252 | 201 | 500 |
+| Switch between open notes | 106 | 60 | 107 | 55 | 90 |
+| Open a note from outside | 237 | 190 | 252 | 201 | - |
 | Main-thread blocking while typing | 374 | 0 | 435 | 0 | 150 |
 
 - Spell check scans the note in a worker; the main thread only asks about new words.
 - Character count reuses the last counts on switch back.
 - The fold checker no longer loads at startup.
+- Open from outside: gain too small for a budget that fails the old code without flaking; reported only.
 - Reported, not budgeted: cold and warm start to first paint and to an editable note, key-to-paint latency, scroll step, side list open.
 
 ## Current limitations
