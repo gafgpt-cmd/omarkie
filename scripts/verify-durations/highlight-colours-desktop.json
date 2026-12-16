@@ -1,3 +1,4 @@
 {
-  "command": "node tests/highlight-colours-desktop.mjs"
+  "command": "node tests/highlight-colours-desktop.mjs",
+  "seconds": 37
 }
