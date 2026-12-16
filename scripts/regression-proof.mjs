@@ -135,7 +135,7 @@ export async function inventory(file = manifestPath, ids, includeControls = fals
       assert.ok(typeof entry.failure.stackIncludes === "string" && entry.failure.stackIncludes, `${entry.id}: missing consumer stack location`);
     }
     for (const [key, value] of Object.entries(entry.env ?? {})) {
-      assert.ok(["REGRESSION_ONLY", "GLASS_UI_ONLY", "OMARKIE_VISUAL_PROOF_ONLY", "TZ"].includes(key) && typeof value === "string" && value, `${entry.id}: unsupported environment selector`);
+      assert.ok((["REGRESSION_ONLY", "GLASS_UI_ONLY", "OMARKIE_VISUAL_PROOF_ONLY", "TZ"].includes(key) || entry.file === "tests/monkey-desktop.mjs" && ["MONKEY_SEED", "MONKEY_PATH", "MONKEY_MODES", "MONKEY_STEPS", "MONKEY_EDITS", "MONKEY_SECONDS", "MONKEY_SHRINK_SECONDS"].includes(key)) && typeof value === "string" && value, `${entry.id}: unsupported environment selector`);
       if (key === "OMARKIE_VISUAL_PROOF_ONLY") assert.equal(value, "1", `${entry.id}: explicitly enable only measurement proof mode`);
       else if (key === "TZ") assert.equal(value, "UTC", `${entry.id}: canonical measurements use UTC`);
       else new RegExp(value);

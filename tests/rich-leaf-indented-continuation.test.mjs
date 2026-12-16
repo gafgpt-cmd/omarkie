@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+const dom = new JSDOM("<!doctype html><body></body>", { url: "https://editor.test/" });
+for (const key of ["window", "document", "DOMParser", "HTMLElement", "Node"]) globalThis[key] = dom.window[key];
+const { MarkdownDocument } = await import("../src/editor/model.ts");
+const { renderNode } = await import("../src/editor/richRender.ts");
+
+// A Tab typed at the end of a paragraph makes an indented continuation line; its caret slots must map to its own bytes.
+test("an indented continuation line maps every caret slot inside the document", () => {
+  for (const source of ["Last paragraph.\n\tx1>", "Last paragraph.\n  more text", "First\n\tsecond\n\tthird"]) {
+    const model = new MarkdownDocument(source), leaves = new Map();
+    for (const node of model.nodes) renderNode(node, "continuation", leaves, model.environment);
+    for (const leaf of leaves.values()) {
+      assert.ok(leaf.positions.every(position => position >= 0 && position <= source.length), `${JSON.stringify(source)}: ${leaf.positions}`);
+      assert.equal(leaf.positions.at(-1), source.length, `${JSON.stringify(source)}: the end slot is the document end`);
+      [...leaf.raw].forEach((char, index) => { if (char !== "\n") assert.equal(source[leaf.positions[index]], char, `${JSON.stringify(source)}: slot ${index}`); });
+    }
+  }
+});
