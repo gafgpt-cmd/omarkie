@@ -48,6 +48,7 @@
   "Media layer is locked.": "La capa multimèdia està bloquejada.",
   "AI cards layer is locked.": "La capa de targetes d’IA està bloquejada.",
   "AI cards layer is hidden. Show it to add a card.": "La capa de targetes d’IA està oculta. Mostra-la per afegir una targeta.",
+  "That layer is hidden. Show it to add a card.": "Aquesta capa està oculta. Mostra-la per afegir una targeta.",
   "Another layer is shown alone. Alt-click its eye to show AI cards.": "Una altra capa es mostra sola. Fes Alt+clic al seu ull per mostrar les targetes d’IA.",
   "That layer is locked.": "Aquesta capa està bloquejada.",
   "Sticky note → callout": "Nota adhesiva → requadre destacat",

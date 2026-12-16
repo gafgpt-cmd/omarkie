@@ -48,6 +48,7 @@
   "Media layer is locked.": "媒体图层已锁定。",
   "AI cards layer is locked.": "AI 卡片图层已锁定。",
   "AI cards layer is hidden. Show it to add a card.": "AI 卡片图层已隐藏。显示后才能添加卡片。",
+  "That layer is hidden. Show it to add a card.": "该图层已隐藏。显示后才能添加卡片。",
   "Another layer is shown alone. Alt-click its eye to show AI cards.": "另一个图层正在单独显示。按住 Alt 点击它的眼睛图标以显示 AI 卡片。",
   "That layer is locked.": "该图层已锁定。",
   "Sticky note → callout": "便笺 → 提示框",
