@@ -35160,7 +35160,7 @@
         "expect(lens(page)).toContainText(definition)",
         "assert.deepEqual(await layout(page), still, \"the lens shifts no layout\")",
         "expect(lens(page)).toHaveCount(0)",
-        "assert.equal(await page.evaluate(() => CSS.highlights.has(\"fold-lens-amber\")), false)",
+        "assert.equal(await page.evaluate(() => CSS.highlights.has(\"fold-lens-yellow\")), false)",
         "expect(lens(page)).toContainText(\"Assess perfusion and congestion\")",
         "expect(lens(page)).toContainText(definition, { timeout: 2000 })",
         "assert.deepEqual(await layout(page), still, \"the pen lens shifts no layout\")"
