@@ -5,7 +5,8 @@
 // `--summary DIR` reads every shard's JSON under DIR (any depth: one artifact dir per shard and run attempt),
 // keeps each shard's newest attempt (a rerun of failed jobs keeps the passing shards of older attempts)
 // and fails unless all M shards ran and passed.
-// `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs).
+// `--changed REF` runs the local targeted set against the merge base with REF (scripts/verify-touched.mjs);
+// `--targeted-only` never widens it to the full plan for unmapped files (the CI shards run that).
 // `--durations DIR` reads shard JSONs from downloaded CI runs under DIR and sets every measured suite manifest's
 // seconds to the slowest run of the command there, so perf budgets follow what CI measures now.
 // Without `--shard`, a local run fans out: build steps first, then `--parallel N` shards at once (default from free
@@ -24,7 +25,7 @@ import { verifyLock } from "./verify-lock.mjs";
 import { measuredDurations, parseShard, shardPlan, stepDurations, verifyPlan, verifySteps } from "./verify-steps.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, parallel: { type: "string" }, durations: { type: "string" } } });
+const { values: options } = parseArgs({ options: { shard: { type: "string" }, json: { type: "string" }, summary: { type: "string" }, needs: { type: "boolean" }, changed: { type: "string" }, "targeted-only": { type: "boolean" }, parallel: { type: "string" }, durations: { type: "string" } } });
 
 // One shard holds one Electron app plus its Playwright driver and node test process.
 const MEMORY_PER_SHARD = 1.5 * 2 ** 30;
@@ -277,10 +278,11 @@ async function verify() {
   let list = all, label = "";
   const shard = options.shard === undefined ? undefined : parseShard(options.shard);
   if (shard && options.changed !== undefined) throw new Error("--changed and --shard do not combine");
+  if (options["targeted-only"] && options.changed === undefined) throw new Error("--targeted-only needs --changed");
   if (shard && options.parallel !== undefined) throw new Error("--parallel and --shard do not combine");
   if (options.changed !== undefined) {
     const { changedPlan } = await import("./verify-touched.mjs");
-    const plan = changedPlan(root, scripts, all, options.changed);
+    const plan = changedPlan(root, scripts, all, options.changed, { targetedOnly: options["targeted-only"] });
     list = plan.steps;
     console.log(plan.note);
   }

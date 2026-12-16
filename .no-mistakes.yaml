@@ -1,12 +1,14 @@
-# Local test: targeted set (verify:steps + suites the diff reaches; full plan when unmapped).
-# Broad regression: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
+# Local test: targeted set only (verify:steps + suites the diff reaches; unmapped paths run no desktop suite here).
+# Full plan and broad regression: CI `npm run verify` shards; the no-mistakes CI step fixes their failures.
 commands:
   # Electron fetches its binary on first use; fetch it here (as CI does) or parallel verify shards race (spawn ETXTBSY).
   prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
+  # The host lock serializes Electron runs. No wait limit: a lock wait is a queue, never a test result.
   test: >-
-    xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main'
-  # Exclusive on verify's shared host lock: the security scan never shares the CPU with a verify run.
-  lint: flock -w 1800 /tmp/omarkie-electron.lock npm run lint
+    flock -o /tmp/omarkie-electron.lock.gate flock -o /tmp/omarkie-electron.lock xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
+  # Lint takes the lock only to stay off a verify run's CPU. A long wait (exit 75) runs it unlocked: its result does not depend on the lock.
+  lint: >-
+    sh -c 'flock -w 600 -E 75 -o /tmp/omarkie-electron.lock npm run lint; rc=$?; [ "$rc" -eq 75 ] || exit "$rc"; echo "electron lock busy 10m: lint runs unlocked" >&2; exec npm run lint'
 review:
   path_instructions:
     - path: "*"
