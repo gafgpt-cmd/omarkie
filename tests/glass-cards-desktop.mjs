@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { stableHost } from "./frame-cadence.mjs";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g9-"));
 const vault = path.join(home, "vault"), doc = "review.md";
@@ -264,7 +264,7 @@ async function foldState(page, kind, open) {
     await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
     await page.screenshot({ path: path.join(evidence, "g9-cards-light-1440.png") });
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // B. Restart: cards, cached answers and fold state come back from the journal.
@@ -281,7 +281,7 @@ async function foldState(page, kind, open) {
     await foldState(page, "menu", true);
     await expect(page.locator('.glass-card[data-card-kind="menu"] [data-card-choice]')).toHaveCount(2);
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // C. Screenshots: light and dark, 1440 and 720, menu revealed.
@@ -311,7 +311,7 @@ async function foldState(page, kind, open) {
       await page.screenshot({ path: path.join(evidence, `g9-static-${theme}-${width}.png`) });
       await foldState(page, "static", false);
     }
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // D. Budgets: 200 pills warm cost, and an unfold that keeps animation frames.
@@ -383,7 +383,7 @@ async function foldState(page, kind, open) {
     await expect.poll(() => page.evaluate(() => Number(document.querySelector(".glass-layer")?.dataset.glassTotal ?? 0))).toBeGreaterThanOrEqual(200);
     const mountedCards = await page.locator(".glass-card").count();
     assert.ok(mountedCards > 0 && mountedCards < 200, `two hundred cards mount a window (${mountedCards})`);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 
   // E. Frames: a shown window gives real renderer frames; the budget above stays hidden for stable timing.
   const framesApp = await boot(data, folder, benchDoc, bench, { OMARKIE_TEST_HIDDEN: "0" });
@@ -418,5 +418,5 @@ async function foldState(page, kind, open) {
     assert.ok(frames.length >= 8, `only ${frames.length} frames during unfold`);
     console.log(`card unfold work: ${work.toFixed(1)} ms`);
     assert.ok(work <= 100, `unfold work ${work.toFixed(1)} ms (ceiling 100 ms)`);
-  } finally { await framesApp.app.close(); }
+  } finally { await closeElectron(framesApp.app); }
 }

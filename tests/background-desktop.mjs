@@ -1,7 +1,7 @@
 import {_electron as electron,expect} from "playwright/test";
 import {mkdtemp,writeFile,readFile,mkdir,rename} from "node:fs/promises";
 import sharp from "sharp";
-import {fullSize,headlessArguments,isolatedEnvironment,menuCommand} from "./desktop-window.mjs";
+import {closeElectron, fullSize,headlessArguments,isolatedEnvironment,menuCommand} from "./desktop-window.mjs";
 import path from "node:path";
 import os from "node:os";
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ try {
   await page.getByRole('combobox',{name:'背景位置',exact:true}).selectOption('top');
   await page.getByRole('button',{name:'关闭偏好设置',exact:true}).click();
   await page.locator('.source-toggle[aria-pressed="false"]').click();await expect(page.locator('.document-editor:not([hidden]) .source-surface>.cm-editor')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await page.locator('.source-toggle[aria-pressed="true"]').click();await application.close();await rename(path.join(directory,'actual.webp'),path.join(directory,'original.webp'));
+  await page.locator('.source-toggle[aria-pressed="true"]').click();await closeElectron(application);await rename(path.join(directory,'actual.webp'),path.join(directory,'original.webp'));
   application=await electron.launch({args:[process.cwd(),...headlessArguments],env,timeout:30000});page=await application.firstWindow();
   await fullSize(application,page);
   await expect(page.locator('.editor-background')).toHaveCSS('opacity','0.4');await expect(page.locator('.editor-background')).toHaveCSS('background-position','50% 0%');
@@ -61,4 +61,4 @@ try {
   console.log('PASS: Background reset restores actual style defaults');
   await page.getByRole('button',{name:'清除背景',exact:true}).click();await expect(page.locator('.editor-background')).toHaveCount(0);
   const qa=process.env.OMARKIE_QA_DIR;if(qa){await mkdir(qa,{recursive:true});await page.screenshot({path:path.join(qa,'electron-background.png')});}
-} finally {await application?.close();}
+} finally {if (application) await closeElectron(application);}

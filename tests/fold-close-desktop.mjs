@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, launch, openFold, rich } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // The Fold bar has a visible way out: a Close fold button that names Esc and shows a tooltip. Real pointer.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -26,4 +27,4 @@ try {
   await expect(fold(page, t)).toHaveCount(0);
   if (errors.length) throw new Error(errors.join("\n"));
   console.log("fold close: button + Esc ok");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

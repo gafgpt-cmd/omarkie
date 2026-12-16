@@ -8,7 +8,7 @@ import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 const commands = groups.flatMap(group => group.items);
@@ -330,5 +330,5 @@ try {
   assert.deepEqual(errors, []);
   console.log(`PASS desktop manners:\n- ${passed.join("\n- ")}`);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }

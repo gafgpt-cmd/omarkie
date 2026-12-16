@@ -7,6 +7,7 @@ import axe from "axe-core";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, resize, rich, shooter, slider, theme } from "./fold-desktop.mjs";
 import { checkFoldSurfaces, focusRing, onScreen, zoom } from "./fold-hardening-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const examples = {
   en: { title: "Canal lock", lead: "Close the upstream gate before opening the downstream gate.", typical: "A vessel waits in the lock chamber.",
@@ -448,7 +449,7 @@ try {
       await wide.press("[");
       await expect(level).toHaveAttribute("aria-valuenow", "5");
       assert.deepEqual(pageErrors, []);
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   assert.deepEqual(errors, []);
 } finally { server.close(); await once(server, "close"); }

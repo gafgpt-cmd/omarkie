@@ -9,7 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { _electron as launch, expect as baseExpect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -712,7 +712,7 @@ try {
     });
   }
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }
 
 const failed = results.filter(result => !result.ok), xfail = results.filter(result => result.known);

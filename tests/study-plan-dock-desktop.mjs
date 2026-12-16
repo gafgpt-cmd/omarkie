@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments } from "./desktop-window.mjs";
 import { launch, learning, resize, rich } from "./fold-desktop.mjs";
 
 // Study plan: an item moves the page to its place and the plan stays docked, plain and in Learning mode.
@@ -54,7 +54,7 @@ const focusDim = "omarkie-focus-dim";
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
     }
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 async function caretAt(page, text, offset) {
@@ -132,7 +132,7 @@ async function checkScopes(page, t, label) {
     await learning(page, t);
     await checkScopes(page, t, "learning");
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 
   // The pick is remembered: after a restart Focus mode opens on Sentence.
   reopened = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -155,6 +155,6 @@ async function checkScopes(page, t, label) {
     await sourceToggle.click();
     await expect(rich(again)).toBeVisible();
     await expect(scopes.getByRole("radio", { name: t("Sentence"), exact: true })).toBeChecked();
-  } finally { await reopened.close(); }
+  } finally { await closeElectron(reopened); }
 }
 console.log("PASS: Study plan docks and stays open on item press (plain + Learning); Focus Line/Sentence/Paragraph dims the right range and persists.");

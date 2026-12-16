@@ -12,7 +12,7 @@ import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-caden
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-sticky-"));
@@ -502,7 +502,7 @@ try {
   const placeBefore = await noteOf(page, firstId).boundingBox();
   const countBefore = (await axi("glass", "list", "--note", doc)).magnets.length;
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
   ({ app, page, errors } = await launchApp());
   await resize(app, page, 1440);
   await ready(page);
@@ -663,7 +663,7 @@ try {
   await expect(page.locator("html")).toHaveCSS("--glass-layer-notes-visibility", "hidden");
   assert.deepEqual(errors, []);
   console.log("PASS: sticky controls, paragraph reflow, restart, CLI parity and a 203-magnet layout");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 const remaining = await readFile(file, "utf8");
 assert.match(remaining, /Glass guard text\./);
 await rm(home, { recursive: true, force: true });

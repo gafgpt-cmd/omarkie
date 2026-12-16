@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-quick-wins-"));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: "zh" }); delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const application = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -47,4 +47,4 @@ try {
   await page.getByRole("menuitem", { name: "关于 Omarkie", exact: true }).click();
   const build = await page.locator('meta[name="omarkie-build"]').getAttribute("content");
   await expect(page.locator(".about-details")).toContainText(`(${build})`);
-} finally { await application.close(); }
+} finally { await closeElectron(application); }

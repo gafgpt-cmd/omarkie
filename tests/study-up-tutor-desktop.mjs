@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L4: one sentence in the Tutor box, an agent connected. Local drafts and the agent's pieces share one run id,
 // the drafts tray opens, one Undo takes the run back, and "only cards, no videos" leaves only cards.
@@ -123,6 +123,6 @@ try {
   assert.equal(hash(await readFile(file, "utf8")), hash(source));
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("study up tutor desktop: ok");

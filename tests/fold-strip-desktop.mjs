@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, resize, shooter, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-108: pre-fold strip (what the fold keeps, adjustable), suggested red flags, post-fold hints, cards from highlights.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -183,7 +184,7 @@ try {
 
   await states(app, page, t, "en");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: first fold opens the strip, labels in Spanish, at both widths and themes.
 ({ app, page, errors, t } = await launch("es", { "ward.md": ward }));
@@ -199,6 +200,6 @@ try {
   await expect(strip(page, t)).toContainText(t("{{count}} highlights have no card", { count: 1 }));
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 assert.deepEqual(external, [], "the strip stays offline");
 console.log(`PASS: pre-fold strip: opens once then remembered, keyboard adjust + Escape, red flags ⚑ refold, Keep hint, ★ with kept class, Make cards drafts unsaved, no long task, offline, EN/ES light/dark baselines (${evidence}).`);

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-tts-"));
 const note = path.join(scratch, "read.md"), hook = path.join(scratch, "speech hook.cjs"), log = path.join(scratch, "spoken.json");
@@ -34,7 +34,7 @@ async function withApp(name, configured, run, voices = silent) {
     const paragraphs = page.locator(".document-editor:not([hidden]) .rich-document p");
     await expect(paragraphs).toHaveCount(3);
     await run(page, paragraphs);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 async function command(page, name) {

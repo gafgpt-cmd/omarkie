@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, rich } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Q10: frontmatter reads as property chips; the YAML opens only while the caret is in it, and the file is never rewritten.
 const note = "---\ntags: [block, nerve]\nstatus: draft\n---\n# Plexus\n\nBody text of the note.\n";
@@ -25,7 +26,7 @@ for (const language of ["en", "es"]) {
     assert.equal(await readFile(path.join(folder, "plexus.md"), "utf8"), note);
     assert.deepEqual(errors, []);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 console.log("PASS: frontmatter property chips, YAML on caret, file untouched (EN/ES)");

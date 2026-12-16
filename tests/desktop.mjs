@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, mkdir, realpath, rename } from "node:fs/p
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, photoDecoded, readinessReport, saved } from "./app-readiness.mjs";
 const root = process.cwd(),
   qa = process.env.OMARKIE_QA_DIR || path.join(os.tmpdir(), "omarkie-qa");
@@ -238,7 +238,7 @@ try {
   await waitForFile(path.join(dataDir, "session.json"), (text) =>
     text.includes("未保存的修改"),
   );
-  await application.close();
+  await closeElectron(application);
   page = await launch();
   await mode(page, false);
   await expect(
@@ -262,5 +262,5 @@ try {
   await writeFile(path.join(qa, "failure.json"), JSON.stringify(diagnostics, null, 2));
   throw error;
 } finally {
-  await application?.close();
+  if (application) await closeElectron(application);
 }

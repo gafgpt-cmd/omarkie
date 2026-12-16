@@ -6,7 +6,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
 
@@ -120,6 +120,6 @@ try {
   assert.deepEqual(errors, [], `renderer errors: ${errors.join(" | ")}`);
   console.log("PASS: a failed git sync shows the failure; the Drive panel runs rclone and keeps work local while offline");
 } finally {
-  await app.close();
+  await closeElectron(app);
   if (serverOpen) await server.close();
 }

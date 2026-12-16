@@ -8,7 +8,7 @@ import { _electron as electron, expect } from "playwright/test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { learning } from "./fold-desktop.mjs";
 
 // Study panels (SRS sheet, leech rescue, exam, flashcards, canvas board): keys, focus, fit, copy. Synthetic notes only.
@@ -65,7 +65,7 @@ beforeEach(async context => {
 });
 afterEach(async () => {
   try { assert.equal(await readFile(file, "utf8"), content); assert.deepEqual(errors, []); }
-  finally { await app?.close(); if (home) await rm(home, { recursive: true, force: true }); app = undefined; home = undefined; }
+  finally { if (app) await closeElectron(app); if (home) await rm(home, { recursive: true, force: true }); app = undefined; home = undefined; }
 });
 async function openLeech() {
   await open.click(); await expect(front).toBeVisible();

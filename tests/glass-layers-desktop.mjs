@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as launch, expect } from "playwright/test";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 
 // G12: five shared glass layers in the left rail. Nothing here makes a layer per element.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-layers-")));
@@ -197,7 +197,7 @@ try {
   await chips.getByRole("button", { name: "Hide Notes & stickers layer", exact: true }).click();
   await expect(page.locator(".glass-note").first()).toBeHidden();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Restart: layer state is in the note journal, not in memory.
 let relaunch = await launchApp();
@@ -252,7 +252,7 @@ try {
   await expect(mine.getByRole("button", { name: "Delete Exam prep layer", exact: true })).toBeEnabled();
   await eyeAndLock();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Restart: the manual layer keeps its name, place, eye, lock and member; deleting it sends the sticky home.
 relaunch = await launchApp();
@@ -306,5 +306,5 @@ try {
   assert.ok(budget.ms < 250, `layer toggle took ${budget.ms.toFixed(1)} ms`);
   await rail.locator('[data-glass-layer-row="notes"]').getByRole("button", { name: "Show Notes & stickers layer", exact: true }).click();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: five auto layers, eye, lock, opacity, Sheets migration, restart persistence, a manual layer (create, rename, move, reorder, hide, lock, restart, delete), and a 500-magnet toggle under 250 ms.");

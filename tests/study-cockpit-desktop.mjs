@@ -7,6 +7,7 @@ import { MISS_STORE, READ_STORE, missKey } from "../shared/fold-personal.mjs";
 import { studyMemory } from "../shared/study-sections.mjs";
 import { launch, settle, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const first = "atlas.md", second = "compass.md", added = "field.md";
 const filler = Array.from({ length: 60 }, (_, n) => `Route note ${n + 1} keeps the map readable.`).join("\n\n");
@@ -115,7 +116,7 @@ for (const language of ["en", "es"]) {
     assert.equal(await readFile(path.join(folder, first), "utf8"), atlas);
     assert.equal(await readFile(path.join(folder, second), "utf8"), compass);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 assert.deepEqual(requests, []);
 console.log(`PASS: Study cockpit: live vault notes and grades, keyboard review and source, no HTTP, untouched Markdown, EN/ES light/dark (${shots}).`);

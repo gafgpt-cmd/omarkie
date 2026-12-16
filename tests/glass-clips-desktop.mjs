@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
@@ -289,7 +289,7 @@ try {
   assert.deepEqual(errors, []);
 
   // Restart: clips, cutouts and extra pages come back from the journal.
-  await app.app.close();
+  await closeElectron(app.app);
   app = await launchApp();
   page = app.page; errors = app.errors;
   await learning(page, true);
@@ -324,5 +324,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: clip create/fold/unfold/edit/save one note; rectangle + lasso cutout with jump; extra page ink; agent parity; layers; restart persistence; 4 screenshots");
 } finally {
-  await app.app.close().catch(() => {});
+  await closeElectron(app.app).catch(() => {});
 }

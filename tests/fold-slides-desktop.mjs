@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, shooter, slider, theme } from "./fold-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const examples = {
   en: ["Canal lock", "Inspection", "Close the upstream gate before inspecting the lock.", "The keeper logs the water level at the start of watch. The chart by the door shows the normal range through the year. After a storm, the visible tide mark often sits above that range. Fallen branches can lodge against a gate during the night. Check the walkway for loose timber and clear it before any boat enters. Record the time and direction of each crossing in the shift log."],
@@ -77,6 +78,6 @@ for (const [language, [title, heading, lead, prose]] of Object.entries(examples)
       await capture?.(page, `om140-${language}-${shade}-key-collision`, { reset: false, baseline: false });
     }
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log("PASS: Key slides in EN/ES offline by keyboard, cancel, save, source unchanged and collision refused.");

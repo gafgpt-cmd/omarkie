@@ -6,7 +6,7 @@ import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { fold, launch, learning, openFold, slider } from "./fold-desktop.mjs";
 
 // Quick review: one press lists every question with its answer; normal recall keeps its no-peek backdrop and nothing is graded.
@@ -82,7 +82,7 @@ async function memoryFold(language) {
     await expect(memory).toBeFocused();
     assert.equal(await readFile(path.join(folder, "Lock.md"), "utf8"), source);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 async function cardReview(language) {
@@ -147,7 +147,7 @@ async function cardReview(language) {
     await expect(open).toHaveAttribute("data-srs-count", "3");
     assert.equal(await readFile(file, "utf8"), content);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
   const check = await new GlassService({ root: vault, appData: home, device: "quick-review" }).open();
   try { assert.equal((await check.request({ action: "srs-due" })).count, 3, "quick review must not schedule a card"); }
   finally { await check.close(); }

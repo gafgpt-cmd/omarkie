@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // G12/G18 input and layout: the wheel keeps scrolling while a pen is in hand, an open dialog owns
 // the keyboard, and the bottom panels never sit on top of the pencil case when it wraps.
@@ -105,5 +105,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("glass input: wheel, dialog keyboard and 660 px panels ok");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

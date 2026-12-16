@@ -11,7 +11,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -233,5 +233,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: Glass toolbar overlap/layout guards, sticker polish & controls, and accidental-creation prevention");
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }

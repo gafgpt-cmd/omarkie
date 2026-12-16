@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 import { closeFold, openFold, resize, rich } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, realCompositor, stableHost, watchWork } from "./frame-cadence.mjs";
 import * as glass from "./glass-proof.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // The Glass side of the cross-cutting rules (docs/fold-eval.md "Cross-cutting rules", quality bar in
 // glass-fold-magic.md): never writes the note, never loses, reversible, pinned, feels physical, offline first.
@@ -147,7 +148,7 @@ async function within(run, name, work, ms = 30_000) {
 }
 // Closing waits on the renderer too; a failure already on record keeps its own message.
 async function closeSession(run, name, failure) {
-  try { await within(run, `${name}: close the app`, () => run.app.close(), 30_000); }
+  try { await within(run, `${name}: close the app`, () => closeElectron(run.app), 30_000); }
   catch (error) { if (!failure) throw error; failure.message += `; then ${error.message}`; }
 }
 

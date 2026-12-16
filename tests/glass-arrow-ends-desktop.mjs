@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Arrow ends land where the pointer pressed and released: a word, a corner, an edge, a free spot.
 // Every cell is a real mouse drag on the built app; the matrix prints pass/fail per cell.
@@ -422,7 +422,7 @@ try {
   const shapedPaths = {};
   for (const id of shapedIds) shapedPaths[id] = (await ends(page, id))?.d;
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
 
   ({ app, page, errors } = await launchApp());
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -438,7 +438,7 @@ try {
   await scene("arrow-ends-reloaded");
   assert.deepEqual(errors, []);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
   const lines = ["| case | style | result | detail |", "| --- | --- | --- | --- |",
     ...matrix.map(item => `| ${item.row} | ${item.column} | ${item.ok ? "pass" : "FAIL"} | ${item.detail.replaceAll("|", "/")} |`)];
   await writeFile(path.join(evidence, "arrow-ends-matrix.md"), lines.join("\n") + "\n", "utf8");

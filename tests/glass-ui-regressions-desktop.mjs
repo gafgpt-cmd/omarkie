@@ -14,7 +14,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
@@ -105,7 +105,7 @@ async function open(extra = {}) {
   catch (error) {
     console.log("Glass setup:", JSON.stringify(await page.evaluate(async () => ({ state: await window.desktop.glassState({ action: "read" }),
       rich: document.querySelector(".rich-document")?.outerHTML.slice(0, 160), body: document.body.innerText.slice(-1200) }))), errors);
-    await app.close();
+    await closeElectron(app);
     throw error;
   }
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
@@ -1200,7 +1200,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
     });
 
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // ---- Phase 2: a new edition of the note opens the check tray ------------------------------------------------
@@ -1220,7 +1220,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       }, doc);
       await seed(page, "ed-alpha", { kind: "sticky", text: "Alpha note", color: "blue", x: 8, y: 12, w: 180, h: 120, anchor: block(alpha, 3) });
       await seed(page, "ed-gamma", { kind: "sticky", text: "Gamma note", color: "blue", x: 8, y: 12, w: 180, h: 120, anchor: block(gamma, 7) });
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   await edition(second);
   const spanishPlacement = "G06 Spanish placement and orphan trays preserve original context";
@@ -1251,7 +1251,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
         assert.equal(await readFile(file, "utf8"), second);
         assert.deepEqual(errors, []);
       });
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   const holdCases = [
     "G10 the orphan tray stays off the layers rail",
@@ -1342,7 +1342,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(source))
       });
       assert.equal(await readFile(file, "utf8"), second, "the note is never rewritten");
       assert.deepEqual(errors.filter(message => !/refused by test/.test(message)), []);
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
 }
 
@@ -1537,7 +1537,7 @@ if (!only || [spanishCase, spanishTools, landmarkCase, spanishChrome, spanishAxe
       }
     });
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 assert.ok(selected > 0, `GLASS_UI_ONLY matched no regression cases: ${process.env.GLASS_UI_ONLY ?? "(all)"}`);
 

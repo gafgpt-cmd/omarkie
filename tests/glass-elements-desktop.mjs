@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
@@ -288,7 +288,7 @@ try {
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");
   assert.deepEqual(errors, []);
   console.log("PASS: hover labels every kind, click selects with a working pill, Tab walks, Esc clears, editing still works, glass off is inert");
-} finally { await first.close(); }
+} finally { await closeElectron(first); }
 
 // Budget: hover keeps 60 fps on a 1,000-paragraph note, and the model parses once per edit.
 const bulkHome = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-elements-bulk-"));
@@ -385,4 +385,4 @@ try {
   if (qa) await page.screenshot({ path: path.join(qa, "g4-bulk-light-1440.png") });
   assert.deepEqual(errors, []);
   console.log(`PASS: 1,000-paragraph hover p95 ${hover.p95.toFixed(2)} ms over ${hover.distinct} elements; last paragraph resolves to ${lastListed.id}`);
-} finally { await second.close(); }
+} finally { await closeElectron(second); }

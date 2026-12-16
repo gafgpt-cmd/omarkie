@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-reanchor-"));
 const vault = path.join(home, "vault"), doc = "edition.md", file = path.join(vault, doc);
@@ -73,7 +73,7 @@ let errors;
         if (!value?.ok) throw new Error(value?.error ?? "seed failed");
       }
     }, paragraphs);
-  } finally { await opened.app.close(); }
+  } finally { await closeElectron(opened.app); }
 }
 
 await writeFile(file, second, "utf8");
@@ -120,5 +120,5 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(second))
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(errors, []);
     console.log("PASS: new edition opens the check-placement tray; place and keep lose nothing");
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 
 function wav(seconds = 0.18, rate = 8_000) {
@@ -115,7 +115,7 @@ async function capture(page, name) {
     await capture(page, "rtl-1440");
     await page.evaluate(() => document.documentElement.dir = "ltr");
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 {
@@ -126,5 +126,5 @@ async function capture(page, name) {
     await expect(page.locator("[data-glass-timestamp]")).toHaveCount(1, { timeout: 20_000 });
     assert.deepEqual(errors, []);
     console.log("PASS: timeline glass pins, transcript links and seeks both ways");
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }

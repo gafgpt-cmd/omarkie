@@ -18,7 +18,7 @@ import path from "node:path";
 import fc from "fast-check";
 import { _electron as electron } from "playwright/test";
 import { detectInstalledAgents } from "../electron/tutor-agents.mjs";
-import { headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, packagedScreenshotArguments } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -408,7 +408,7 @@ async function trial(mode, value) {
   } finally {
     closing = true;
     // Unsaved edits make quitting ask first, and the dialog stub answers cancel: a close that hangs is killed.
-    await within(app.close(), 15_000, "closing").catch(() => app.process().kill("SIGKILL"));
+    await within(closeElectron(app), 15_000, "closing").catch(() => app.process().kill("SIGKILL"));
   }
   if (problems.length) {
     failures.set(key(value), { problems: [...new Set(problems)], log });

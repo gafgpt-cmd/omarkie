@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Right panels reflow the page, resize from their edge, fold to a strip, close, and keep their header on screen.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-right-panel-"));
@@ -101,5 +101,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: right panels reflow, resize, fold, close, and keep their header on screen");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

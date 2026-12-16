@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-card-place-"));
 const vault = path.join(home, "vault"), doc = "placing.md";
@@ -358,7 +358,7 @@ const paragraph = (rich, text) => rich.locator("[data-cid]", { hasText: text }).
     assert.deepEqual(errors, [], "no page errors");
   } finally {
     await shot(page, "06-before-reload").catch(() => {});
-    await app.close();
+    await closeElectron(app);
   }
 
   const reopened = await boot();
@@ -378,7 +378,7 @@ const paragraph = (rich, text) => rich.locator("[data-cid]", { hasText: text }).
     });
     assert.deepEqual(reopened.errors, [], "no page errors after reload");
   } finally {
-    await reopened.app.close();
+    await closeElectron(reopened.app);
     await writeFile(path.join(shots, "matrix.json"), JSON.stringify(matrix, null, 2), "utf8");
   }
 }

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { expect } from "playwright/test";
-import { isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, isolatedEnvironment } from "./desktop-window.mjs";
 import { fold, launch, learning, openFold, resize, settle, shooter, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
@@ -253,7 +253,7 @@ async function run(language) {
     assert.deepEqual(external, [], "offline: no request leaves the machine");
     assert.deepEqual(errors, []);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

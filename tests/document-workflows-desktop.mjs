@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -177,4 +177,4 @@ try {
   await page.screenshot({ path: path.join(qa, "failure.png") });
   await writeFile(path.join(qa, "failure.txt"), String(error) + "\n" + await page.locator("body").innerText());
   throw error;
-} finally { await application.close(); }
+} finally { await closeElectron(application); }

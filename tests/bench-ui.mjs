@@ -24,7 +24,7 @@ import commands from "../shared/commands.json" with { type: "json" };
 import approval from "./visual-baselines/approval.json" with { type: "json" };
 import captureRuntime from "./visual-runtime.json" with { type: "json" };
 import { appReady } from "./app-readiness.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { learning, openFold, rich, theme } from "./fold-desktop.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 import { evidence, outsideCheckout, proofOnly, references, repository, updating } from "./bench.config.mjs";
@@ -188,7 +188,7 @@ export async function launchBench(testInfo, flow) {
         mock.restoreAll(); mock.timers.reset();
         process.getBuiltinModule("node:module").syncBuiltinESMExports();
       });
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   const functional = Object.hasOwn(approval.functionalViews ?? {}, flow);
   const declaredViews = functional ? approval.functionalViews[flow] : views[flow];

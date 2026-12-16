@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const t = createTranslator("en");
 
@@ -142,4 +142,4 @@ try {
   assert.deepEqual(errors, []);
   await expect(page.locator(".toast", { hasText: /permission|not available|turned off/ })).toHaveCount(0);
   console.log("PASS: Dataview tables and links, Spaced Repetition import/review, capability-scoped ports, unload on disable, notes untouched, chunks after paint");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

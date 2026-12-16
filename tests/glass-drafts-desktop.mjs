@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L1: AI marks arrive as dashed drafts. Accept or reject one, per layer or all; a run is one undo step.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-drafts-")));
@@ -112,6 +112,6 @@ try {
   await expect.poll(async () => (await stored()).filter(magnet => magnet.id.startsWith("r-")).length).toBe(0);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("glass drafts desktop: ok");

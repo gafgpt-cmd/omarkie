@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning, rich, theme } from "./fold-desktop.mjs";
-import { openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, openGlassFromSaved } from "./desktop-window.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
 
 const shots = process.env.OMARKIE_GLASS_PROMPT_SHOTS ?? await mkdtemp(path.join(tmpdir(), "omarkie-prompt-shots-"));
@@ -101,7 +101,7 @@ for (const [language, title, paragraph, next, question, answer] of [
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, [], "authoring and review need no network");
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 console.log(`Inline review desktop: 4 keyboard paths and 16 screenshots · ${shots}`);

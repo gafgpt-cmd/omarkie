@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Smart ink with a real mouse on the built app: every tool x Wand on/off x gesture.
 // Smart ink reads all freehand ink (Pen and the pen highlighter); the text highlight is not ink, so the Wand says so.
@@ -190,7 +190,7 @@ try {
   }
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 const failed = rows.filter(row => !row.ok);
 if (process.env.OMARKIE_QA_DIR) await writeFile(path.join(process.env.OMARKIE_QA_DIR, "smart-ink-matrix.json"), `${JSON.stringify(rows, null, 2)}\n`);

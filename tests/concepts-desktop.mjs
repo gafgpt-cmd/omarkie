@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const shots = process.env.OMARKIE_QA_DIR;
@@ -97,5 +97,5 @@ for (const language of ["en", "es"]) {
     assert.deepEqual(remote, []);
     assert.deepEqual(errors, []);
     console.log(`concept cards ${language}: hover, keyboard, backlinks, source, themes, offline/read-only passed`);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }

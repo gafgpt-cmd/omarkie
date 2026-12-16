@@ -4,6 +4,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { rich, theme } from "./fold-desktop.mjs";
 import * as glass from "./glass-proof.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Proof for the Glass moments (glass-fold-magic.md "Magic quality bar": "screen recording of the moment
 // (light + dark, ES + EN) + keyboard-only path + reduced-motion variant"). Six moments, four variants, one
@@ -369,7 +370,7 @@ for (const variant of variants) {
         await app.app.context().tracing.stop({ path: file });
         value("trace-size", Math.round((await stat(file)).size / 1024), "KiB");
       });
-      await app?.app.close();
+      if (app) await closeElectron(app.app);
     }
     if (recording) await g.check("proof", `${subject} recording`, async () => {
       const { size, webm } = await video(await recorded?.path(), path.join(out, `${subject}.webm`));

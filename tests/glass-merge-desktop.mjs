@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-merge-"));
@@ -295,7 +295,7 @@ try {
     await app.evaluate(() => globalThis.releaseGlassReload());
   }
   await app.evaluate(({ app }) => app.exit(0));
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
   app = await launchApp();
   const recoveredPage = await app.firstWindow();
   await expect(richOf(recoveredPage).getByRole("heading", { name: new RegExp(draftMarker) })).toBeVisible();
@@ -303,4 +303,4 @@ try {
   assert.equal(await text(), mergedOnDisk);
   assert.deepEqual(errors, []);
   console.log("PASS: merge preview/cancel/accept for sticky, picture, ink and cards; stale choice, undo, lift paragraph and picture");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

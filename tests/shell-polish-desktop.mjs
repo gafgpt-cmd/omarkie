@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
 import { appReady } from "./app-readiness.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-shell-polish-desktop-"));
 process.once("exit", () => rmSync(scratch, { recursive: true, force: true }));
@@ -57,7 +57,7 @@ async function withShell(language, run) {
     await run({ page, app, viewport, t, button, menu });
     assert.deepEqual(errors, [], "renderer errors");
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic handout: accents, math, a remote image that must stay unloaded, and a local
 // 1200 px image of 2 px red/blue columns shown at 600 CSS px: only its original pixels keep pure columns at 2x.
@@ -152,7 +152,7 @@ async function run(language) {
   } catch (error) {
     await page.screenshot({ path: path.join(qa, `image-${language}-failure.png`) }).catch(() => {});
     throw error;
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
 }
 
 await run("en");

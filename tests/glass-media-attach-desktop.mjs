@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-media-attach-"));
 const vault = path.join(home, "vault"), files = path.join(home, "files"), doc = "reading.md", file = path.join(vault, doc);
@@ -209,4 +209,4 @@ try {
   assert.equal(await readFile(file, "utf8"), note, "the note text is not changed by attaching or pinning");
   assert.deepEqual(errors, []);
   console.log("PASS: attach, transcribe, captions beside files, passage pins and the media chooser");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

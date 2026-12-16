@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, rich, settle, theme } from "./fold-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-118: a fold line leaves the page (D menu or drag) for a study sheet, the loose tray, the page as a card, or another app.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -179,7 +180,7 @@ try {
   await expect(rich(page).locator("blockquote", { hasText: `· L${ASSESSMENT}` })).toBeVisible();
   await expect(rich(page).getByText("plain words")).toHaveCount(0);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Both languages, both themes: the menu and the sent notice beside the open tray.
 for (const language of ["en", "es"]) {
@@ -199,6 +200,6 @@ for (const language of ["en", "es"]) {
       await shot(page, `${language}-${scheme}-tray`);
     }
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log(`PASS: D menu and grip drag send a fold line to a sheet, the tray or the page (scrap, or Glass card showing the line once over its evidence), four drag types, omarkie:// link opens at its stop, linked-excerpt paste, no task over 250 ms. Shots in ${evidence}`);

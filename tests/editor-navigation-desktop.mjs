@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises"
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const server = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 try {
@@ -57,6 +57,6 @@ try {
       for (const record of documents) assert.equal(await readFile(record.path, "utf8"), record.content);
       assert.deepEqual(errors, []);
       console.log(`PASS: ${action} navigation survives delayed source readiness and preserves ordinary jumps`);
-    } finally { release(); await application.close(); }
+    } finally { release(); await closeElectron(application); }
   }
 } finally { await server.close(); }

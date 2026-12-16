@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 // Slow Glass replies must not erase tracing sheets added meanwhile:
 // 1. an image add echo landing after sheets were added; 2. a focus reload queued between two sheet saves.
@@ -115,6 +115,6 @@ try {
   assert.deepEqual(errors, []);
   console.log("glass lost update desktop: ok (held add echo and focus reload keep 3 sheets)");
 } finally {
-  await app.close();
+  await closeElectron(app);
   await rm(home, { recursive: true, force: true });
 }

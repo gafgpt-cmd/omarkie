@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g22-"));
@@ -356,5 +356,5 @@ try {
   assert.equal(unchanged, true, "the note ends byte-identical after every undo");
   console.log("G22 desktop: cover/replace/undo, voice, online-offline, rewrite, redraw, proposals, 720 rail — ok");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

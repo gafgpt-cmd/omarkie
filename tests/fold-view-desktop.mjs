@@ -7,6 +7,7 @@ import { expect } from "playwright/test";
 import { closeFold, fold, foldReady, launch as launchWith, learning, openFold, resize, rich, settle, shooter, slider, stop, theme, watchMotion } from "./fold-desktop.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { extractUnits } from "../shared/fold-units.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-105: Fold view, level bar, keys, motion and scrub on local stops. Words keep their identity.
 const corpus = fileURLToPath(new URL("./fixtures/fold/", import.meta.url));
@@ -243,7 +244,7 @@ try {
   console.log(`fold commit, fixture 12: max ${Math.max(...chapterCommits).toFixed(1)} ms over ${chapterCommits.length}`);
   assert.ok(Math.max(...chapterCommits) <= COMMIT_BUDGET, `a stop change took ${Math.max(...chapterCommits).toFixed(1)} ms`);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: labels and the same page at both widths and themes.
 ({ app, page, errors, t } = await launch("es"));
@@ -257,5 +258,5 @@ try {
   await stop(page, "6", "key", 3);
   await expect(fold(page, t).getByRole("status").filter({ hasText: t("Estudio needs a model") })).toBeVisible();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: fold view opens at Key, keys and slider move stops, words keep identity, motion and reduced motion, too-short state, scrub, commit under 250 ms, EN/ES baselines.");

@@ -10,7 +10,7 @@ import { stripVTControlCharacters } from "node:util";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
 import { appReady, readinessReport } from "./app-readiness.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { resize, rich } from "./fold-desktop.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-glass-proof-"));
@@ -184,7 +184,7 @@ export async function launchApp({ language, home, folder, sink, video, reducedMo
     return { app, page, t, env, errors, requests, home, folder, language, sockets: () => app.evaluate(() => globalThis.__batterySockets ?? null) };
   } catch (error) {
     if (page) error.message += `\n${JSON.stringify(await readinessReport(app, page))}`;
-    await app.close().catch(() => {});
+    await closeElectron(app).catch(() => {});
     throw error;
   }
 }

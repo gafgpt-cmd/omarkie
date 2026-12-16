@@ -4,7 +4,7 @@ import { appendFileSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, readinessReport, saved as savedFile } from "./app-readiness.mjs";
 
 const data = await mkdtemp(path.join(os.tmpdir(), "omarkie-parity-"));
@@ -152,4 +152,4 @@ try {
 } catch(error) {
   console.error(JSON.stringify(await readinessReport(application, page)));
   await page?.screenshot({path:path.join(qa,'parity-failure.png')}).catch(()=>{}); throw error;
-} finally {await application?.close();}
+} finally {if (application) await closeElectron(application);}

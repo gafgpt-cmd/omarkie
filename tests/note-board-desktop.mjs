@@ -6,6 +6,7 @@ import { expect } from "playwright/test";
 import { selectionCard, sendCard } from "../shared/board-links.mjs";
 import { emptyCanvas, serializeCanvas } from "../shared/json-canvas.mjs";
 import { checkShot, launch, learning, rich } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-157 / OM-159: the Note board eye always shows something, the row count is a number (0 included),
 // showing the layer never writes a .canvas, Open board makes it; the three boards have one name each.
@@ -132,6 +133,6 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("PASS: OM-157/OM-159 Note board eye shows an empty state, count 0, no file until Open board; names Note board / Canvas / Sketch.");

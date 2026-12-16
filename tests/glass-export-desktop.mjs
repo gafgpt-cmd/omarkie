@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { cardFields } from "../shared/glass-cards.mjs";
 import { stickerFields } from "../src/glass/sticker-model.ts";
@@ -264,7 +264,7 @@ try {
   assert.deepEqual(errors, [], "no page errors");
   console.log(JSON.stringify({ passed: ["shared-layer", "cheatsheet-order", "page", "flat", "handout", "pdf", "bundle-round-trip", "baselines"], errors }, null, 2));
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 
 await import("./axi-glass-import-desktop.mjs");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { expect } from "playwright/test";
-import { openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, openGlassFromSaved } from "./desktop-window.mjs";
 import { launch, learning, rich } from "./fold-desktop.mjs";
 
 // OM-203: one Study flow, Make → Quiz → Grade → Review, on every face: the Study panel, Exam on the page, the cockpit.
@@ -115,7 +115,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
     await expect(page.locator(".fold-view")).toBeAttached();
     assert.deepEqual(errors, []);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -141,7 +141,7 @@ const steps = scope => scope.locator("[data-study-steps]").first();
     await expect(cards.locator("[data-study-empty]")).toBeVisible();
     assert.deepEqual(errors, []);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

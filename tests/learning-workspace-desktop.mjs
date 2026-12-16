@@ -6,7 +6,7 @@ import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { readingStore } from "../electron/reading-store.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-learning-workspace-")));
@@ -219,4 +219,4 @@ try {
   assert.equal(await readFile(file, "utf8"), source); assert.equal(await readFile(other, "utf8"), secondary);
   assert.deepEqual(error, []);
   console.log("PASS: Sheets at 1440 and 720, Omarchy repaint, keyboard Tutor verbs, stored confidence, flashcards, and rebuilt vault search.");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

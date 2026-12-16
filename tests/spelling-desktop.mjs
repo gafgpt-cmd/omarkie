@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { spellcheckDictionaries } from "../scripts/spellcheck-dictionaries.mjs";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 // A person opens a plain note with typos, sees them underlined, right-clicks one, picks the fix, then turns spelling off.
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -59,5 +59,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: typos underlined in rich view; right-click suggests and replaces with undo; F7 and Edit menu toggle; no toolbar button");
 } finally {
-  await application?.close();
+  if (application) await closeElectron(application);
 }

@@ -1,6 +1,6 @@
 // npm run build && node tests/photo-previews-desktop.mjs
 import { _electron as electron, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -185,4 +185,4 @@ try {
   const { info } = await sharp(Buffer.from(readyBytes, "base64")).raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height], [96, 48], "ready JPEG decodes");
   console.log("PASS: cold queue, warm WebP, EXIF, reading width and scale limits, explicit and inline sizes, source and export");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

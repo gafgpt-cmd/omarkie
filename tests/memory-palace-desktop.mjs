@@ -9,6 +9,7 @@ import { parseCanvas } from "../shared/json-canvas.mjs";
 import { studySource } from "../src/components/study-canvas.ts";
 import { fold, launch, learning, openFold, slider, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const examples = {
   en: [["Canal lock", "Close the upstream gate before opening the downstream gate."], ["Harbor beacon", "Check the tide before relighting the beacon."]],
@@ -178,7 +179,7 @@ try {
       for (const [file, markdown] of Object.entries(sources)) assert.equal(await readFile(path.join(folder, file), "utf8"), markdown);
       assert.deepEqual(network, []);
       assert.deepEqual(errors, []);
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   assert.deepEqual(replyErrors, []);
 } finally { server.close(); await once(server, "close"); }

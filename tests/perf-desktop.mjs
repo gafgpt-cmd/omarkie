@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, stat, realpath, readdir } from "node:fs/prom
 import os from "node:os";
 import path from "node:path";
 import budgets from "./perf-budgets.json" with { type: "json" };
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { runGlassIndexScale } from "./glass-index-fixture.mjs";
 
 // Display cadence is only asserted on a real compositor: OMARKIE_REAL_COMPOSITOR=1 ./scripts perf run.
@@ -65,7 +65,7 @@ async function prepare() {
       } finally { window.destroy(); }
     });
     bytes = Buffer.from(encoded, "base64");
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
   assert.ok(bytes.length >= 3_000_000 && bytes.length <= 20 * 1024 * 1024, `Unexpected JPEG size: ${bytes.length}`);
   for (let i = 0; i < 18; i++) await writeFile(path.join(fixtures, `photo-${i}.jpg`), bytes);
   const cached = { width: 6000, height: 4000, bytes: bytes.length };
@@ -152,7 +152,7 @@ async function measure(kind, file, title, directory) {
       return { bigNote: elapsed, bigNoteScroll: performance.now() - scrolling };
     }
     return { launch: elapsed, launchMainReady: trace.launch["main-process-ready"], launchRendererReady: trace.launch["renderer-ready"], launchStages: trace.launch };
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
 }
 
 async function environment() {
@@ -163,7 +163,7 @@ async function environment() {
     const view = await page.evaluate(() => ({ devicePixelRatio, screen: `${screen.width}x${screen.height}`, viewport: `${innerWidth}x${innerHeight}` }));
     const cpus = os.cpus();
     return { ...runtime, ...view, display: process.platform === "linux" ? headless ? "headless" : "x11" : process.platform, platform: `${process.platform} ${os.release()} ${process.arch}`, cpu: cpus[0]?.model?.trim() || "unknown", cores: cpus.length, memoryGiB: Number((os.totalmem() / 2 ** 30).toFixed(1)), loadAverage: os.loadavg().map(value => Number(value.toFixed(2))) };
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
 }
 
 function summarize(values) {

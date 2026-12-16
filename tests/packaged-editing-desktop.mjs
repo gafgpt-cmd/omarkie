@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 // Packaged runs skip the Electron download, so the repository binary loads only when it is the target.
 const executablePath = process.env.OMARKIE_EXECUTABLE || (await import("electron")).default;
@@ -142,7 +142,7 @@ async function editing(kind, folderOf) {
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith("omarkie:live-preview:")).map(key => [key.endsWith("note.md"), localStorage.getItem(key)])), [[true, "0"]]);
   await livePreview().click();
   await expect(livePreview()).toHaveAttribute("aria-pressed", "true");
-  await application.close();
+  await closeElectron(application);
 
   // Glass survives a restart, even when the rebuildable index is torn; Learning mode comes back as it was left.
   const cache = path.join(env.XDG_CACHE_HOME, "omarkie");
@@ -254,7 +254,7 @@ async function editing(kind, folderOf) {
   await expect(page.locator(".layers-right .layers-cards h2")).toHaveText("Study cards");
   await shot("right-panel");
   pass("right panel", "Study cards open in the right panel");
-  await application.close();
+  await closeElectron(application);
 
   if (kind !== "folder") {
     // Chromium keeps its own dot-folders in Home (.pki); the note's neighbours and an .omarkie store are what matter.
@@ -272,5 +272,5 @@ try {
   await editing("home", home => path.join(home, "home"));
   await editing("downloads", home => path.join(home, "home", "Downloads"));
 } finally {
-  await application?.close().catch(() => {});
+  if (application) await closeElectron(application).catch(() => {});
 }

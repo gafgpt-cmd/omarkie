@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const note = [
   "# Ward Guide",
@@ -80,6 +81,6 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("PASS: OM-154 free-board escape hatch opens same .canvas file both ways and flies to focused card.");

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-settings-persist-")), file = path.join(directory, "note.md");
 const original = "# Note\n\nKept as saved.\n";
@@ -38,4 +38,4 @@ try {
   await page.waitForTimeout(3000);
   assert.equal(await readFile(file, "utf8"), original);
   console.log(JSON.stringify({ passed: ["auto-save off survives an abrupt kill; a later edit is not written to disk"] }));
-} finally { if (application) await application.close().catch(() => {}); }
+} finally { if (application) await closeElectron(application).catch(() => {}); }

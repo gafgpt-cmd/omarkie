@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Undo like a paint program: real keys and a real mouse on the built app.
 // Every Glass action is one step; Ctrl+Z walks back one step at a time, Ctrl+Shift+Z and Ctrl+Y walk forward,
@@ -366,7 +366,7 @@ page.on("pageerror", error => errors.push(error.message));try {
   await arrive(made.length, "sticky note, Undo at once", "Undo undoes exactly it");
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
   const failed = matrix.filter(item => item.result === "FAIL");
   console.table(matrix);
   if (process.env.OMARKIE_QA_DIR) await writeFile(path.join(process.env.OMARKIE_QA_DIR, "undo-matrix.json"), JSON.stringify(matrix, null, 2));

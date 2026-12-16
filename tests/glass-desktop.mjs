@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
@@ -203,4 +203,4 @@ try {
   assert.equal(await readFile(file, "utf8"), editedSource, "Glass does not write to Markdown");
   assert.deepEqual(errors, []);
   console.log("PASS: Glass surface follows its paragraph through edits and resize; menu, G and omarkie-axi toggle one per-vault state");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

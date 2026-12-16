@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-grammar-"));
@@ -128,6 +128,6 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: no startup/edit requests; explicit POST; rich/source marks; quick fix and undo");
 } finally {
-  await application?.close();
+  if (application) await closeElectron(application);
   server.close();
 }

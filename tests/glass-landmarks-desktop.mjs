@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-landmarks-")));
@@ -157,7 +157,7 @@ try {
   assert.deepEqual(placed.states.map(state => state.confidence), Array(5).fill("placed"));
   await capture(first.page, "light-1440-placed");
   assert.equal((await axi("glass", "list", "--note", doc)).magnets.length, 5);
-} finally { await first.app.close(); }
+} finally { await closeElectron(first.app); }
 
 await writeFile(file, edited, "utf8");
 await writeFile(path.join(home, "session.json"), JSON.stringify(session(edited)), "utf8");
@@ -243,4 +243,4 @@ try {
   }).toEqual([magnets[2], replacement, replacement]);
   assert.deepEqual(second.errors, []);
   console.log("PASS: five debug magnets survive insert, move, rewrite, section reorder and delete; deleted one re-anchors from the tray");
-} finally { await second.app.close(); }
+} finally { await closeElectron(second.app); }

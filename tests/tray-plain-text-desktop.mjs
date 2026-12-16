@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { launch, learning, openFold, rich } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // UiFoldStudy D2: a fold line sent to the loose tray shows and announces plain text, not its Markdown markers.
 const source = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -40,4 +41,4 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: tray scrap shows its fold line, quote and accessible name without Markdown markers");
   console.log("tray-plain-text-desktop: ok");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

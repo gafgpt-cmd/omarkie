@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { launch, learning, settle } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Floating blocks (OM-205): drag a paragraph aside with its words, minority-report style. Real pointer and keys.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -194,4 +195,4 @@ try {
   assert.equal(await hash(file), before, "the note file never changes");
   assert.deepEqual(errors, []);
   console.log(`floating blocks: ${places.length} kept; evidence ${evidence}`);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

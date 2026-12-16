@@ -9,7 +9,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as playwright } from "playwright/test";
 import electron from "electron";
 import { appReady } from "./app-readiness.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { GlassFinder } from "../electron/glass-finder.mjs";
 
@@ -101,7 +101,7 @@ await seed.close();
     assert.equal(after.lost.length, 0);
     assert.equal(after.files >= 3, true);
     assert.equal((await axi("find", "pin desktop")).results[0].path, "Renamed/Pinned.md");
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // 2. A 50,000-note vault stays responsive, and glass from another folder is offered.
@@ -173,7 +173,7 @@ await source.close();
     await banner.waitFor({ state: "hidden" });
     assert.deepEqual(await readFile(originalJournal), originalBytes);
     assert.equal(await readFile(path.join(big, target), "utf8"), lastNote);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 console.log(`glass moves desktop: ok (${screens})`);

@@ -5,6 +5,7 @@ import axe from "axe-core";
 import { expect } from "playwright/test";
 import { launch, rich, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const INDEX = "Index.md", LOCK = "Course/Locks/Interlocks.md", OUTSIDE = "Course Extra/Outside.md";
 const INTRO = "# Course overview\n\nA lock connects different water levels.\n";
@@ -143,6 +144,6 @@ for (const language of ["en", "es"]) {
     assert.deepEqual(await page.evaluate(note => window.desktop.glass({ action: "srs-note", note }), LOCK), fsrsBefore);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log("PASS: course folder, keyboard source jumps, both review stores, read-only offline sheet and EN/ES light/dark states.");

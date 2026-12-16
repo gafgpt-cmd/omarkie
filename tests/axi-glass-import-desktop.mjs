@@ -13,7 +13,7 @@ import { _electron as launch, expect } from "playwright/test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { exportGlassNote } from "../electron/glass-export.mjs";
 import { endpointExists } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-axi-glass-import-")));
 process.once("exit", () => rmSync(home, { recursive: true, force: true }));
@@ -60,4 +60,4 @@ try {
   assert.deepEqual((await axi(live, "glass", "list", "--note", record.name)).magnets.map(mark => mark.id), ["m-existing"]);
   assert.equal(await readFile(record.path, "utf8"), record.content);
   console.log("axi-glass-import-desktop: closed and live CLI imports passed");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

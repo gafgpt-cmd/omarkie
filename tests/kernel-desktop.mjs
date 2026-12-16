@@ -1,5 +1,5 @@
 import { _electron as electron, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
@@ -153,5 +153,5 @@ try {
   );
   console.log(JSON.stringify({ passed, errors, directory }, null, 2));
 } finally {
-  await application.close();
+  await closeElectron(application);
 }

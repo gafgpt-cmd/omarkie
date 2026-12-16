@@ -13,7 +13,7 @@ import sharp from "sharp";
 import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../shared/i18n.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-marks-"));
@@ -494,7 +494,7 @@ try {
   const starPlace = await star.boundingBox();
   const firstBefore = await blockBox(page, first);
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
   ({ app, page, errors } = await launchApp());
   await resize(app, page, 1440);
   await ready(page);
@@ -510,5 +510,5 @@ try {
   await expect(page.locator(`.glass-sticker[data-magnet="${starId}"]`).locator("svg, img")).toHaveCount(1);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }

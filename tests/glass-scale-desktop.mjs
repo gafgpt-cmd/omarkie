@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g19-"));
 const vault = path.join(home, "vault"), doc = "textbook.md", file = path.join(vault, doc);
@@ -122,7 +122,7 @@ let baseline;
     baseline = { ...baseline, scrollP95Ms: p95(baselineScroll, value => value.total), magnetP95Ms: p95(baselineScroll, value => value.magnet) };
     await seed(page, 200);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 let cold;
@@ -221,7 +221,7 @@ let cold;
     await expect(page.locator(".glass-layer")).toHaveCount(0);
     await seed(page, 1_800, 200);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 {
@@ -234,7 +234,7 @@ let cold;
     assert.ok(stored >= 2000, `the dense note keeps at least 2,000 magnets (${stored})`);
     assert.ok(dense.mounted <= 301, `2,000 magnets mount ${dense.mounted} nodes, not all of them`);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 console.log("PASS: 1,000-page note, 200 and 2,000 magnets, keyboard stops, RTL");

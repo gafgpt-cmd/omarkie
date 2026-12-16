@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "playwright/test";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
 import { appReady, saved } from "./app-readiness.mjs";
 import groups from "../shared/commands.json" with { type: "json" };
 import { createTranslator } from "../shared/i18n.mjs";
@@ -218,6 +218,6 @@ export async function runMenuAudit(body) {
     const cell = value => String(value).replaceAll("|", "\\|").replaceAll("\n", "<br>");
     await writeFile(path.join(qa, `${name}-results.md`), "| Item | Expected | Observed | PASS/FAIL |\n| --- | --- | --- | --- |\n" + checks.map(check => `| ${cell(check.item)} | ${cell(check.expected)} | ${cell(check.observed)} | ${check.result} |`).join("\n") + "\n", "utf8");
     console.log("Evidence: " + path.join(qa, `${name}-results.json`));
-    if (application) { await application.evaluate(({ app }) => app.exit(0)).catch(() => {}); await application.close().catch(() => {}); }
+    if (application) { await application.evaluate(({ app }) => app.exit(0)).catch(() => {}); await closeElectron(application).catch(() => {}); }
   }
 }

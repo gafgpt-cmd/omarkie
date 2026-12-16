@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
 import { appReady } from "./app-readiness.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // A renderer that dies leaves a blank window. The app says why, loads the note again by itself,
 // stops retrying a renderer that keeps dying, and still quits clean.
@@ -56,6 +56,6 @@ try {
   assert.deepEqual(status, { code: 0, signal: null }, "quit with a dead renderer must exit clean");
   console.log("renderer recover desktop: ok (three renderer deaths reloaded the note, the fourth is left alone, quit is clean)");
 } finally {
-  if (!closed) await app.close().catch(() => {});
+  if (!closed) await closeElectron(app).catch(() => {});
   await rm(home, { recursive: true, force: true });
 }

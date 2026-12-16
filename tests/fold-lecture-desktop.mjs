@@ -9,7 +9,7 @@ import { _electron as electron, expect } from "playwright/test";
 import { checkShot, foldReady } from "./fold-desktop.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { lectureNote, transcriptStamp } from "../shared/voice.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { burstOnsets, speechWav } from "./lecture-audio.mjs";
 
@@ -341,7 +341,7 @@ try {
   assert.deepEqual(errors, []);
   const outside = requests.filter(url => /^(?:https?|wss?):/i.test(url));
   assert.deepEqual(outside, [], "no request leaves the machine");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: labels, the player and the same views at both widths and themes.
 ({ app, page, errors, requests, t } = await launch("es", false));
@@ -356,5 +356,5 @@ try {
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^(?:https?|wss?):/i.test(url)), []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: lecture saved as one note with its m4a; stamps and card landings within 500 ms of the spoken onsets; player and cards by keyboard; Glass timeline cues; no request off the machine; EN/ES light/dark 1440/720.");

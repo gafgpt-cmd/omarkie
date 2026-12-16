@@ -9,7 +9,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as playwright, expect } from "playwright/test";
 import electron from "electron";
 import { endpoint } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-glass-live-")));
@@ -97,8 +97,8 @@ try {
     assert.equal(rejected.ok, false);
     assert.match(rejected.error, /read-only/i);
     assert.deepEqual((await axi("glass", "list", "--note", doc)).magnets.map(item => item.id), ["m-debug"]);
-  } finally { await competing.app.close(); }
-} finally { await first.app.close(); }
+  } finally { await closeElectron(competing.app); }
+} finally { await closeElectron(first.app); }
 
 const reopened = await launch(home);
 try {
@@ -110,7 +110,7 @@ try {
   assert.equal((await axi("glass", "--off")).glass, "off");
   assert.equal((await axi("glass", "show", "--note", doc, "--magnet", "m-debug")).magnet.fields.text, "debug magnet");
   assert.equal(await readFile(file, "utf8"), source);
-} finally { await reopened.app.close(); }
+} finally { await closeElectron(reopened.app); }
 
 assert.deepEqual(await checksums(), before);
 await rm(temp, { recursive: true, force: true });

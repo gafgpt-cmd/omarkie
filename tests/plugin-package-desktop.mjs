@@ -5,13 +5,14 @@ import {fullSize,headlessArguments,isolatedEnvironment,menuCommand,packagedScree
 import {appReady,readinessReport,saved} from './app-readiness.mjs';
 import path from 'node:path';
 import os from 'node:os';
+import { closeElectron } from "./desktop-window.mjs";
 const data=await mkdtemp(path.join(os.tmpdir(),'omarkie-package-ui-')), profile=path.join(data,'profile'), folder=path.join(data,'插件文件夹');
 const qa=process.env.OMARKIE_QA_DIR || path.join(data,'evidence');await mkdir(qa,{recursive:true});await mkdir(profile);
 await cp(new URL('./fixtures/plugin-package',import.meta.url),folder,{recursive:true});
 const env=await isolatedEnvironment({...process.env,OMARKIE_DATA_DIR:profile,OMARKIE_LANGUAGE:'zh'});delete env.ELECTRON_RUN_AS_NODE;delete env.OMARKIE_DEV_URL;
 let app,page;const errors=[],checks=[];
 const launch=async()=>{app=await electron.launch({...(process.env.OMARKIE_EXECUTABLE?{executablePath:process.env.OMARKIE_EXECUTABLE,args:packagedScreenshotArguments}:{args:[process.cwd(),...headlessArguments]}),env,timeout:30000});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await fullSize(app,page);await expect(page.getByRole('button',{name:'travel-journal.md',exact:true})).toBeVisible({timeout:30_000});await appReady(app,page);};
-const stop=async()=>{if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});app=null;}};
+const stop=async()=>{if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await closeElectron(app).catch(()=>{});app=null;}};
 const openPlugins=()=>menuCommand(page,'插件管理…',app);
 const card=()=>page.locator('.plugin-card').filter({has:page.getByRole('heading',{name:'Package fixture',exact:true})});
 try {
