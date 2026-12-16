@@ -5,8 +5,8 @@
 // is mentioned by a file of that closure (fixtures), or shares the suite's area (`glass-sticky-desktop` -> `glass`);
 // an app module no step reaches climbs its importers to the nearest ones that map.
 // A locale fragment maps through the keys it changes: app files using a key climb as above, suites naming a key or value run.
-// package.json and the lockfile map through the packages they change: the app files and suites importing one, the steps
-// running its bin (a lockfile entry counts for every direct dependency pulling it in). `scripts` outside the `build` chain
+// package.json and the lockfile map through the packages they change: the app files and suites importing one
+// (a lockfile entry counts for every direct dependency pulling it in). `scripts` outside the `build` chain
 // only feed the core chain: suite commands live in scripts/verify-durations. A `build` chain script, any other package.json
 // field, a package the root build entry points (vite*.config, index.html) import, or a dynamically looked-up locale key
 // is unmapped; what did map still runs.
@@ -91,11 +91,11 @@ function scriptChain(scripts, name, seen = new Set()) {
   return seen;
 }
 
-// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, steps, unmapped? }`
-// (app files to map, strings a suite's closure must contain, steps to add, why part of it cannot be mapped);
+// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, unmapped? }`
+// (app files to map, strings a suite's closure must contain, why part of it cannot be mapped);
 // undefined for other paths. `read`/`readBase(file)`: text at HEAD / the merge base or undefined;
-// `sources()`: [file, text] of app files; `steps`: the full verify plan.
-function derivations({ read, readBase, sources, build = () => [], steps }) {
+// `sources()`: [file, text] of app files.
+function derivations({ read, readBase, sources, build = () => [] }) {
   const parse = file => [JSON.parse(read(file) ?? "{}"), JSON.parse(readBase(file) ?? "{}")];
   const reasons = list => list.length ? { unmapped: list.join("; ") } : {};
   const locale = file => {
@@ -109,18 +109,13 @@ function derivations({ read, readBase, sources, build = () => [], steps }) {
       for (const user of users) files.add(user);
       needles.push(...forms, ...[head[key], base[key]].filter(value => typeof value === "string" && value).flatMap(quoted));
     }
-    return { files: [...files], needles, steps: [], ...reasons(unmapped) };
+    return { files: [...files], needles, ...reasons(unmapped) };
   };
   const packages = names => {
     const forms = names.flatMap(specifiers);
     const bundlers = build().filter(([, text]) => forms.some(form => text.includes(form))).map(([file]) => `${file} builds with it`);
     const files = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
-    const bins = new Set(names.flatMap(name => {
-      const bin = JSON.parse(read(`node_modules/${name}/package.json`) ?? "{}").bin;
-      return typeof bin === "string" ? [name.split("/").at(-1)] : Object.keys(bin ?? {});
-    }));
-    const invoking = steps.filter(step => step.split(/\s+/).some(word => bins.has(word)));
-    return { files, needles: forms, steps: invoking, ...reasons(bundlers) };
+    return { files, needles: forms, ...reasons(bundlers) };
   };
   const manifest = () => {
     const [head, base] = parse("package.json");
@@ -158,11 +153,11 @@ function derivations({ read, readBase, sources, build = () => [], steps }) {
   return file => {
     try {
       if (LOCALE_FRAGMENT.test(file)) return locale(file);
-      if (file.startsWith("shared/locales/")) return { files: [], needles: [], steps: [] };
+      if (file.startsWith("shared/locales/")) return { files: [], needles: [] };
       if (file === "package.json") return manifest();
       if (file === "package-lock.json") return lockfile();
     } catch (error) {
-      return { files: [], needles: [], steps: [], unmapped: String(error.message).split("\n")[0] };
+      return { files: [], needles: [], unmapped: String(error.message).split("\n")[0] };
     }
     return undefined;
   };
@@ -208,7 +203,6 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [], 
     const derived = derive(file);
     if (!derived) { map(file); continue; }
     if (derived.unmapped) unmapped.push(`${file} (${derived.unmapped})`);
-    for (const step of derived.steps) selected.add(step);
     for (const { step, texts } of suites) if (texts.some(text => derived.needles.some(needle => text.includes(needle)))) selected.add(step);
     for (const user of derived.files) map(user, file);
   }
@@ -245,7 +239,7 @@ export function changedPlan(root, scripts, steps, ref, { targetedOnly = false } 
   const readBase = file => { try { return execFileSync("git", ["show", `${touched.base}:${file}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 2 ** 20 }); } catch { return undefined; } };
   let texts;
   const build = () => readdirSync(root).filter(file => BUILD_ENTRY.test(file)).map(file => [file, read(file)]);
-  const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), build, steps });
+  const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), build });
   const graph = sourceImporters(root);
   const plan = touchedPlan({ steps, core, files: touched.files, read, closure: files => importClosure(files, root), importers: file => graph.get(file) ?? [], derive, fallback: !targetedOnly });
   const head = `verify --changed ${ref} (base ${touched.base.slice(0, 12)}): ${touched.files.length} touched files`;
@@ -292,7 +286,6 @@ function selfTest() {
     ...sources,
     "tests/electron-shell.mjs": 'import { _electron } from "playwright/test";',
     "tests/menu-file-desktop.mjs": 'await menu.click("Calcular");',
-    "node_modules/eslint/package.json": json({ bin: { eslint: "bin/eslint.js" } }),
     "shared/locales/es/glass-calc.json": json({ Calculate: "Calcular", "{{count}} cells_one": "{{count}} celda", Removed: undefined }),
     "shared/locales/es/dynamic.json": json({ "Mode_estudio": "Estudio" }),
   };
@@ -304,7 +297,7 @@ function selfTest() {
   const app = [["src/glass/Calc.tsx", 't("Calculate"); t("{{count}} cells", { count })'], ["src/menu/Menu.tsx", 'import "@fontsource/inter";']];
   const derived = (files, changed, fallback = true) => {
     const read = file => ({ ...heads, ...changed })[file];
-    const derive = derivations({ read, readBase: file => bases[file], sources: () => app, build: () => [["vite.config.ts", 'import react from "@vitejs/plugin-react";']], steps });
+    const derive = derivations({ read, readBase: file => bases[file], sources: () => app, build: () => [["vite.config.ts", 'import react from "@vitejs/plugin-react";']] });
     return touchedPlan({ steps, core, files, read, closure, derive, fallback });
   };
   assert.deepEqual(derived(["package.json"], { "package.json": manifest({ scripts: { "verify:steps": "tsc -b", build: "npm run locales && vite build", locales: "node scripts/locales.mjs", lint: "eslint ." } }) },

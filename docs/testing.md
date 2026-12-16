@@ -29,7 +29,7 @@
   - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).
   - an app module no step reaches climbs its importers to the nearest that map.
   - locale fragment (`shared/locales/<lang>/*.json`): app files using a changed key (plural suffix dropped) map as above; suites naming a changed key or value run.
-  - `package.json` / lockfile: app files and suites importing a changed package, steps running its bin; a lockfile entry counts for each direct dependency pulling it in. `scripts` outside the `build` chain feed only the core chain.
+  - `package.json` / lockfile: app files and suites importing a changed package; a lockfile entry counts for each direct dependency pulling it in. `scripts` outside the `build` chain feed only the core chain.
   - full plan: a still unreached runtime file (`src/App.tsx`, `electron/main.mjs`), a locale key no file names, a `build` chain script, any other `package.json` field, a package the root build entries (`vite*.config.ts`, `index.html`) import.
   - `--targeted-only` (the local no-mistakes `test` command): never widens to the full plan; unmapped paths run no desktop suite locally; the mapped parts of the same file still run.
   - full plan and broad regression stay on CI (`npm run verify` shards); the no-mistakes CI step fixes failures there.
