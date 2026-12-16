@@ -190,7 +190,7 @@ export default function App() {
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
   const [view, viewActor] = useMachineActor(() => readingViewMachine);
-  const cleanId = view.matches("clean") ? view.context.doc : null, foldId = view.matches("fold") ? view.context.doc : null;
+  const { clean: cleanId, fold: foldId } = view.context;
   const openFold = (doc: string) => viewActor.send({ type: "OPEN_FOLD", doc }), closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
@@ -391,7 +391,7 @@ export default function App() {
   }
   function toggleClean() {
     if (cleanVisible) closeClean();
-    else openClean();
+    else { closeFold(); openClean(); }
   }
   const foldVisible = !!active && readingVisible && foldId === active.id && !cleanVisible;
   const foldScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";

@@ -1,9 +1,10 @@
 import { assign, setup } from "xstate";
 
-// What the reading surface shows over the page: the page itself, the fold, or the clean layer, for one note.
-// Fold and clean never share the screen: opening one closes the other. The fold belongs to the note it opened on
-// and closes when another note becomes active; the clean layer stays with its note and shows again on return.
-interface ViewContext { doc: string | null }
+// What the reading surface keeps over the page: a fold and a clean layer, each for one note, as independent layers.
+// Opening the fold on a note drops that note's clean layer; opening a clean layer closes the fold. The fold belongs to
+// the note it opened on and closes when another note becomes active; a clean layer stays with its note and shows again
+// on return, even after a fold opened on another note in between.
+interface ViewContext { fold: string | null; clean: string | null }
 export type ViewEvent =
   | { type: "OPEN_FOLD"; doc: string }
   | { type: "OPEN_CLEAN"; doc: string }
@@ -14,39 +15,54 @@ export type ViewEvent =
 export const readingViewMachine = setup({
   types: {} as { context: ViewContext; events: ViewEvent },
   actions: {
-    open: assign({ doc: ({ event }) => "doc" in event ? event.doc : null }),
-    close: assign({ doc: null }),
+    openFold: assign({ fold: ({ event }) => event.type === "OPEN_FOLD" ? event.doc : null }),
+    openClean: assign({ clean: ({ event }) => event.type === "OPEN_CLEAN" ? event.doc : null }),
+    closeFold: assign({ fold: null }),
+    closeClean: assign({ clean: null }),
   },
 }).createMachine({
   id: "readingView",
-  context: { doc: null },
-  initial: "page",
+  context: { fold: null, clean: null },
+  type: "parallel",
   states: {
-    page: {
-      on: {
-        OPEN_FOLD: { target: "fold", actions: "open" },
-        OPEN_CLEAN: { target: "clean", actions: "open" },
-        CLOSE_FOLD: {},
-        CLOSE_CLEAN: {},
-        ACTIVE: {},
-      },
-    },
     fold: {
-      on: {
-        OPEN_FOLD: { actions: "open" },
-        OPEN_CLEAN: { target: "clean", actions: "open" },
-        CLOSE_FOLD: { target: "page", actions: "close" },
-        CLOSE_CLEAN: {},
-        ACTIVE: { guard: ({ context, event }) => event.doc !== context.doc, target: "page", actions: "close" },
+      initial: "closed",
+      states: {
+        closed: {
+          on: {
+            OPEN_FOLD: { target: "open", actions: "openFold" },
+            OPEN_CLEAN: {},
+            CLOSE_FOLD: {},
+            ACTIVE: {},
+          },
+        },
+        open: {
+          on: {
+            OPEN_FOLD: { actions: "openFold" },
+            OPEN_CLEAN: { target: "closed", actions: "closeFold" },
+            CLOSE_FOLD: { target: "closed", actions: "closeFold" },
+            ACTIVE: { guard: ({ context, event }) => event.doc !== context.fold, target: "closed", actions: "closeFold" },
+          },
+        },
       },
     },
     clean: {
-      on: {
-        OPEN_FOLD: { target: "fold", actions: "open" },
-        OPEN_CLEAN: { actions: "open" },
-        CLOSE_FOLD: {},
-        CLOSE_CLEAN: { target: "page", actions: "close" },
-        ACTIVE: {},
+      initial: "closed",
+      states: {
+        closed: {
+          on: {
+            OPEN_CLEAN: { target: "open", actions: "openClean" },
+            OPEN_FOLD: {},
+            CLOSE_CLEAN: {},
+          },
+        },
+        open: {
+          on: {
+            OPEN_CLEAN: { actions: "openClean" },
+            OPEN_FOLD: { guard: ({ context, event }) => event.doc === context.clean, target: "closed", actions: "closeClean" },
+            CLOSE_CLEAN: { target: "closed", actions: "closeClean" },
+          },
+        },
       },
     },
   },

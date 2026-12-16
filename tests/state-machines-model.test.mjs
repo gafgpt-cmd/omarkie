@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { createActor, fromPromise } from "xstate";
+import { createActor, fromPromise, matchesState } from "xstate";
 import { createTestModel, getAdjacencyMap, getShortestPaths, getSimplePaths } from "xstate/graph";
 import { propertyOptions, scheduledCall, scheduleSteps } from "./race-harness.mjs";
 
@@ -18,7 +18,7 @@ const { readingViewMachine } = await import("../src/machines/reading-view.ts");
 
 const never = () => new Promise(() => {});
 const afterEvent = (machine, state) => machine.root.states[state].after[0].eventType;
-const stateKey = snapshot => JSON.stringify(snapshot.value);
+const leafStates = node => Object.values(node.states).flatMap(child => Object.keys(child.states).length ? leafStates(child) : [child]);
 // Wait until no reply is scheduled and every settled promise has reached its actor.
 const settle = async s => { do { await s.waitIdle(); await new Promise(resolve => setImmediate(resolve)); } while (s.count() > 0); };
 
@@ -42,7 +42,7 @@ function graphCoverage(t, { machine, live, input, events, serializeState }) {
     actor.stop();
     return snapshot;
   };
-  const seen = new Set();
+  const seen = new Set(), leaves = leafStates(machine.root);
   let edges = 0;
   for (const [key, path] of pathTo) {
     assert.equal(serialize(replay(path.steps)), key, path.description);
@@ -51,14 +51,13 @@ function graphCoverage(t, { machine, live, input, events, serializeState }) {
       const edge = transitions.find(item => JSON.stringify(item.event) === JSON.stringify(event));
       if (edge) edges += 1;
       assert.equal(serialize(replay([...path.steps, { event }])), edge ? serialize(edge.state) : key, `${key} --${event.type}-->`);
-      seen.add(`${stateKey(path.state)} ${event.type}`);
+      for (const node of leaves) if (matchesState(node.path.join("."), path.state.value)) seen.add(`${node.id} ${event.type}`);
     }
   }
-  const states = new Set(paths.map(path => stateKey(path.state)));
-  for (const node of Object.values(machine.root.states)) {
+  for (const node of leaves) {
     if (node.always?.length) continue;
-    assert.ok(states.has(JSON.stringify(node.key)), `state ${node.key} reachable`);
-    for (const type of node.ownEvents) assert.ok(seen.has(`${JSON.stringify(node.key)} ${type}`), `${node.key} handles ${type}`);
+    assert.ok(paths.some(path => matchesState(node.path.join("."), path.state.value)), `state ${node.id} reachable`);
+    for (const type of node.ownEvents) assert.ok(seen.has(`${node.id} ${type}`), `${node.id} handles ${type}`);
   }
   t.diagnostic(`${machine.id}: ${pathTo.size} states, ${edges} edges`);
 }
@@ -120,23 +119,38 @@ test("reading view: every reachable state and transition replays", t => {
   graphCoverage(t, { machine: readingViewMachine, live: readingViewMachine, events: viewEvents });
 });
 
-test("reading view: fold and clean never share the screen; the fold leaves with its note, clean stays", t => {
+test("reading view: fold and clean are independent layers; the fold leaves with its note, clean stays", t => {
   fc.assert(fc.property(fc.array(fc.constantFrom(...viewEvents), { maxLength: 40 }), events => {
     const actor = createActor(readingViewMachine).start();
     let fold = null, clean = null;
     for (const event of events) {
       actor.send(event);
-      if (event.type === "OPEN_FOLD") { fold = event.doc; clean = null; }
+      if (event.type === "OPEN_FOLD") { fold = event.doc; if (clean === event.doc) clean = null; }
       if (event.type === "OPEN_CLEAN") { clean = event.doc; fold = null; }
       if (event.type === "CLOSE_FOLD") fold = null;
       if (event.type === "CLOSE_CLEAN") clean = null;
       if (event.type === "ACTIVE" && fold !== event.doc) fold = null;
       const snapshot = actor.getSnapshot();
-      assert.equal(snapshot.matches("fold") ? snapshot.context.doc : null, fold);
-      assert.equal(snapshot.matches("clean") ? snapshot.context.doc : null, clean);
+      assert.deepEqual(snapshot.context, { fold, clean });
+      assert.equal(snapshot.matches({ fold: "open" }), fold !== null);
+      assert.equal(snapshot.matches({ clean: "open" }), clean !== null);
     }
     actor.stop();
   }), propertyOptions(t));
+});
+
+test("reading view: clean on B survives a fold on A and shows again back on B", () => {
+  const actor = createActor(readingViewMachine).start();
+  for (const event of [
+    { type: "ACTIVE", doc: "b" }, { type: "OPEN_CLEAN", doc: "b" },
+    { type: "ACTIVE", doc: "a" }, { type: "OPEN_FOLD", doc: "a" },
+  ]) actor.send(event);
+  assert.deepEqual(actor.getSnapshot().context, { fold: "a", clean: "b" });
+  actor.send({ type: "ACTIVE", doc: "b" });
+  assert.deepEqual(actor.getSnapshot().context, { fold: null, clean: "b" });
+  actor.send({ type: "OPEN_FOLD", doc: "b" });
+  assert.deepEqual(actor.getSnapshot().context, { fold: "b", clean: null });
+  actor.stop();
 });
 
 // Learning mode as the app drives it: doors send events, and a render step later runs a waiting edit once the mode is off.

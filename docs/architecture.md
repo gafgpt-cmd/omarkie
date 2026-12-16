@@ -92,7 +92,7 @@ Mode and screen switches are XState machines in `src/machines/`; React reads the
 | Machine | Drives | Mid-switch events |
 | --- | --- | --- |
 | `learning-mode.ts` | Learning mode on/off from every door; an edit pressed while on turns it off, then runs | duplicates ignored |
-| `reading-view.ts` | fold or clean layer over the page, never both | close on the wrong layer ignored |
+| `reading-view.ts` | fold and clean layers, independent per note; fold drops its own note's clean | close on a closed layer ignored |
 | `remote-toggle.ts` | Glass and shared Glass switches the host stores | presses queue; host news ignored while writing |
 | `busy-task.ts` | bring Glass, open a board | starts ignored while busy |
 
