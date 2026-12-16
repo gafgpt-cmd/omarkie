@@ -4171,7 +4171,9 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   </div>}{cardSpot && note && <NewCardDialog blocks={() => blocks.current} block={cardSpot.block} note={note}
     markdown={() => editor()?.markdown() ?? ""}
     close={() => setCardSpot(undefined)} create={card => {
-      if (card.card === "prompt") return createCard(card).then(value => !!value?.magnet);
+      // A locked layer refuses in the dialog with its own reason, not the generic save failure.
+      if (card.card === "prompt") return lockedLayer("card") ? Promise.reject(new Error("AI cards layer is locked."))
+        : createCard(card).then(value => !!value?.magnet);
       // The new card opens where it was put, its title ready to type over.
       setFreshCard(card.id);
       void createCard({ ...card, free: true, x: cardSpot.x, y: cardSpot.y, w: cardSpot.w, folded: false });
