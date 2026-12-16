@@ -28,7 +28,7 @@ permissions:
 # Desktop acceptance tests assert the original Chinese UI labels.
 env:
   OMARKIE_LANGUAGE: zh
-  # Every job builds the triggering commit, not a later branch tip; tags stay refs so git describe sees them.
+  # Every job builds the triggering commit, not a later branch tip; tags stay refs.
   CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
 
 jobs:
@@ -44,6 +44,7 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
+          fetch-depth: 0
       # makepkg refuses to run as root.
       - name: Build the Arch package on the shared Electron runtime
         run: |
@@ -80,6 +81,7 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
@@ -156,6 +158,7 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
@@ -233,6 +236,7 @@ jobs:
         with:
           ref: ${{ env.CHECKOUT_REF }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
