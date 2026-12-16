@@ -5,6 +5,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import groups from "../shared/commands.json" with { type: "json" };
+import { closeElectron } from "./desktop-window.mjs";
 import { application, auditEdits, command, data, dialogs, fixture, formatEdits, launch, menu, page, pass, preferenceState, preferences, rich, runMenuAudit, sourceText, t } from "./menu-audit.mjs";
 async function auditFontRestart() {
   await preferences().getByLabel("Text font", { exact: true }).selectOption("literata");
@@ -12,7 +13,7 @@ async function auditFontRestart() {
   await preferences().getByLabel("Code font", { exact: true }).selectOption("jetbrains-mono");
   await preferences().getByLabel("Interface font", { exact: true }).selectOption("lato");
   await preferences().getByLabel("Body font size", { exact: true }).fill("19");
-  await application.close(); await launch();
+  await closeElectron(application); await launch();
   await expect(rich()).toHaveCSS("font-size", "19px");
   await expect(rich()).toHaveCSS("font-family", /Literata/);
   await expect(rich().locator("h1")).toHaveCSS("font-family", /Inter/);
