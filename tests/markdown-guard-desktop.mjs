@@ -111,9 +111,19 @@ try {
     await expect(page.locator(`${editor} .rich-document`)).toContainText("cleanreload", { timeout: 15_000 });
     await expect(page.locator(`${editor} .rich-scroller`)).toBeVisible();
     assert.equal(await page.evaluate(() => window.guardBannerSeen), false, "a large harmless reload never shows the freeze notice");
+    // Keys pressed while the incoming text is being judged never land on the text it replaces.
+    await page.locator(`${editor} .rich-document`).click({ position: { x: 5, y: 5 } });
+    const locked = page.evaluate(scope => new Promise(resolve => {
+      const check = () => document.querySelector(`${scope} .rich-document`)?.getAttribute("aria-readonly") === "true" && resolve(true);
+      new MutationObserver(check).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-readonly"] });
+      setTimeout(() => resolve(false), 15_000);
+    }), editor);
     await writeFile(file, inputs["emph openers then closers"]);
+    assert.equal(await locked, true, "the editor locks while a reload is judged");
+    await page.keyboard.type("QQQ");
     await expect(banner).toContainText("could freeze the editor, so it opens as plain text", { timeout: 15_000 });
     await expect(page.locator(`${editor} .cm-content`)).toBeVisible();
+    assert.equal(await page.locator(`${editor} .cm-content`).evaluate(content => content.textContent.includes("QQQ") || content.textContent.includes("cleanreload")), false, "keys pressed during the reload were dropped and the disk text replaced the old one");
     assert.equal(await page.locator(`${editor} .cm-content [class^="ͼ"]`).count(), 0, "reloaded guarded source view has no highlighting");
     const typed = await typingLatency();
     console.log(JSON.stringify({ name: "reloaded from disk", typed }));

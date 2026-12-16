@@ -100,10 +100,12 @@ interface Props {
 }
 export const MarkdownEditor = forwardRef<EditorHandle, Props>(
   function MarkdownEditor(
-    { document: record, rendered, active = true, readOnly: locked = false, reading = false, citationVault, preferences, remoteImages = preferences?.remoteImages, typewriter = false, onChange, onError, onCursor, onSelection, onCompositionEnd, onReference, onReady, onSourceFallback },
+    { document: record, rendered, active = true, readOnly: lockedProp = false, reading = false, citationVault, preferences, remoteImages = preferences?.remoteImages, typewriter = false, onChange, onError, onCursor, onSelection, onCompositionEnd, onReference, onReady, onSourceFallback },
     ref,
   ) {
-    const readOnly = locked || reading;
+    // Locked while a disk reload waits for the guard probe: an edit must never land on the text it replaces.
+    const [reloading, setReloading] = useState(false);
+    const locked = lockedProp || reloading, readOnly = locked || reading;
     const root = useRef<HTMLDivElement>(null),
       sourceParent = useRef<HTMLDivElement>(null);
     const model = useRef<MarkdownDocument | null>(null),
@@ -806,11 +808,12 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       const doc = model.current, content = record.content, lineEnding = record.lineEnding;
       let stale = false;
       const replace = (hostile: boolean) => {
-        if (stale || isComposing()) return;
+        if (stale) return;
+        setReloading(false);
         doc.replaceExternal(content, lineEnding);
         advanceEditRevision();
-        if (hostile) { applyGuard(true); applyMode(false); }
-        if (activeMode.current) { if (!guard.current) rich.current?.render(false); }
+        if (hostile) { applyGuard(true); applyMode(false); rich.current?.destroy(); rich.current = null; }
+        if (activeMode.current) rich.current?.render(false);
         else syncSource();
         historyState();
       };
@@ -818,8 +821,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       const large = guard.current || content.length <= guardBlockSize ? [] : guardBlocks(new MarkdownDocument(content, lineEnding || "\n"));
       if (!large) replace(true);
       else if (!large.length) replace(false);
-      else void probeMarkdown(large).then(verdict => replace(!verdict.rich || !verdict.source));
-      return () => { stale = true; };
+      else { setReloading(true); void probeMarkdown(large).then(verdict => replace(!verdict.rich || !verdict.source)); }
+      return () => { stale = true; setReloading(false); };
     }, [record.content, record.lineEnding]);
     useEffect(() => {
       historyState();
