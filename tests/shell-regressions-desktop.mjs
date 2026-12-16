@@ -641,7 +641,7 @@ test("L1 Level switch steps by arrow keys; Simple tools undo an edit and reach G
   await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
   await radio("Simple").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(radio("Student")).toHaveAttribute("aria-checked", "true");
+  await expect(radio("Student")).toHaveAttribute("aria-checked", "true"); await expect(radio("Student")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.locator(".app-shell.level-research")).toHaveCount(1); await expect(radio("Research")).toBeFocused();
   await expect(kid).toHaveCount(0); await expect(page.locator(".menu-bar")).toHaveCount(1);
