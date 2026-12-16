@@ -190,3 +190,41 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
   }
   assert.ok(shards.some(needs => needs.libreoffice === "false" && needs.chromium === "false" && needs.pandoc === "false"), "a shard with no converter suite installs none");
 });
+
+test("a step that prints PASS and then never exits fails with its process tree named instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
+  const started = Date.now();
+  const { run, result } = verifyStep(t, `
+    console.log("PASS: all good");
+    setInterval(() => {}, 1000);
+  `, undefined, { OMARKIE_VERIFY_EXIT_GRACE_SECONDS: "1" });
+  assert.equal(run.status, 1);
+  assert.ok(Date.now() - started < 30_000, "verify returns soon after the grace");
+  assert.equal(result.failed[0].signal, "hung after PASS");
+  assert.match(result.failed[0].notes[0], /^PASS, then still running 1 s later: \d+ .*step\.mjs/);
+});
+
+test("a step whose orphaned child still holds its output after PASS fails instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
+  const pidFile = path.join(tmpdir(), `verify-orphan-${process.pid}-${Date.now()}`);
+  t.after(() => {
+    if (!existsSync(pidFile)) return;
+    try { process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL"); } catch { /* already gone */ }
+    rmSync(pidFile, { force: true });
+  });
+  // Like a Chromium helper that outlives Electron: detached from the step, holding the step's stdout and stderr.
+  const { run, result } = verifyStep(t, `
+    const { spawn } = process.getBuiltinModule("node:child_process");
+    const { writeFileSync } = process.getBuiltinModule("node:fs");
+    const orphan = spawn("sleep", ["120"], { detached: true, stdio: ["ignore", "inherit", "inherit"] });
+    writeFileSync(${JSON.stringify(pidFile)}, String(orphan.pid));
+    orphan.unref();
+    console.log("PASS: all good");
+  `, undefined, { OMARKIE_VERIFY_EXIT_GRACE_SECONDS: "1" });
+  assert.equal(run.status, 1);
+  assert.equal(result.failed[0].signal, "hung after PASS");
+});
+
+test("a step that prints PASS and exits passes untouched", t => {
+  const { run, result } = verifyStep(t, `console.log("PASS: all good");`, undefined, { OMARKIE_VERIFY_EXIT_GRACE_SECONDS: "1" });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(result.failed, []);
+});

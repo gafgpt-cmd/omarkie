@@ -1,7 +1,42 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+
+// Playwright's app.close() resolves on the Electron process's "close" event: every stdio pipe at EOF, not the exit.
+// Chromium's zygote, GPU, utility and renderer helpers inherit those pipes and the process group Playwright spawns
+// Electron in. A helper still running after the main process exits holds the pipes open and close() never returns:
+// the suite prints PASS, then hangs until the CI job timeout. Once the main process is gone its helpers serve nothing:
+// name them, end the group, and let close() finish.
+export async function closeElectron(application, grace = 10_000) {
+  const main = application.process();
+  let closed = false, timer;
+  const closing = application.close().finally(() => { closed = true; });
+  if (main.exitCode === null && main.signalCode === null) await Promise.race([closing, once(main, "exit")]);
+  if (!closed) await Promise.race([closing, new Promise(resolve => { timer = setTimeout(resolve, grace); })]);
+  clearTimeout(timer);
+  if (!closed && process.platform !== "win32") {
+    console.warn(`closeElectron: Electron exited, its helpers still held its output ${grace} ms later; ending them: ${processGroup(main.pid).join(", ")}`);
+    try { process.kill(-main.pid, "SIGKILL"); } catch { /* the group emptied meanwhile */ }
+  }
+  await closing;
+}
+
+function processGroup(group) {
+  const members = [];
+  let pids = [];
+  try { pids = readdirSync("/proc").filter(name => /^\d+$/.test(name)); } catch { /* no /proc */ }
+  for (const pid of pids) {
+    try {
+      if (Number(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").at(-1).split(" ")[2]) !== group) continue;
+      const type = /--type=([\w-]+)/.exec(readFileSync(`/proc/${pid}/cmdline`, "utf8"))?.[1];
+      members.push(`${pid} ${type ?? readFileSync(`/proc/${pid}/comm`, "utf8").trim()}`);
+    } catch { /* exited while listed */ }
+  }
+  return members;
+}
 
 export const headlessArguments = process.platform === "linux" ? [
   `--ozone-platform=${process.env.OMARKIE_TEST_DISPLAY ? "x11" : "headless"}`,

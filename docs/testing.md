@@ -24,6 +24,7 @@
     - build steps hold it shared; the solo lane and serial runs hold it alone. Waiting prints one line; no lock in 30 min fails as step `lock`.
     - `--shard N/M` and `CI=true` skip it: CI takes the same files with `flock(1)`. A run already inside a `flock` on it (the no-mistakes `test` command) runs under that lock instead of waiting on itself.
   - shards contend for CPU, so steps in parallel shards skip the per-step PERF wall budget; the solo lane, `--parallel 1`, `--shard N/M` and CI enforce it. In-test timing asserts always run.
+- Hang watchdog (every run, CI too): a step that printed `PASS` and stays silent and alive 300 s fails as `hung after PASS`, lists its process tree, ends it. Override `OMARKIE_VERIFY_EXIT_GRACE_SECONDS=N`.
 - Run `npm run verify -- --changed origin/main` for the targeted set:
   - always: `verify:steps` (locales, `tsc -b`, vite build, unit tests).
   - plus: steps the diff against the merge base reaches: named in the command, in the suite's import closure, a fixture it names, or its area (`glass-*-desktop` for `GlassLayer.tsx`).

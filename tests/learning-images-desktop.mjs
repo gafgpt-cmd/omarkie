@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const tmp = await mkdtemp(path.join(os.tmpdir(), "omarkie-images-"));
 const vault = path.join(tmp, "vault"), file = path.join(vault, "Field notes.md");
@@ -148,7 +148,7 @@ try {
   await expect(image(local)).toBeVisible();
   if (qa) await page.screenshot({ path: path.join(qa, "learning-images-720.png") });
 
-  await app.close();
+  await closeElectron(app);
   const plugins = JSON.parse(await readFile(path.join(tmp, "plugin-preferences.json"), "utf8"));
   assert.equal(plugins.learning_mode.enabled, true);
   app = await launch(); page = await app.firstWindow(); observe();
@@ -178,4 +178,4 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(requests, []);
   console.log("PASS: dropped and pasted blobs, wrap, pointer move and resize, restore, and explicit Markdown acceptance");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
