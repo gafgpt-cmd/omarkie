@@ -4,7 +4,12 @@
 // A step is reached when a touched file is named in its command, sits in its suite's local import closure,
 // is mentioned by a file of that closure (fixtures), or shares the suite's area (`glass-sticky-desktop` -> `glass`);
 // an app module no step reaches climbs its importers to the nearest ones that map.
-// A touched runtime file still unreached (App.tsx, electron/main.mjs) or a dependency change cannot be mapped: the whole plan runs.
+// A locale fragment maps through the keys it changes: app files using a key climb as above, suites naming a key or value run.
+// package.json and the lockfile map through the packages they change: the app files and suites importing one, the steps
+// running its bin (a lockfile entry counts for every direct dependency pulling it in). `scripts` only feed the core chain:
+// suite commands live in scripts/verify-durations. Any other package.json field still runs the whole plan.
+// A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
+// or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,8 +19,10 @@ import { verifySteps } from "./verify-steps.mjs";
 
 // Tooling, docs and unit tests: the core steps (and lint) own them; they never force the full plan.
 const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, /^\.[^/]+$/];
-// Script chains and dependencies reach every step.
-const UNMAPPABLE = /^package(?:-lock)?\.json$/;
+const LOCALE_FRAGMENT = /^shared\/locales\/([^/]+)\/[^/]+\.json$/;
+// i18next plural keys (`{{count}} cards_one`) are looked up by their base key.
+const PLURAL = /_(?:zero|one|two|few|many|other)$/;
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides"];
 
 const IMPORT = /\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]|\bimport\s*\(?\s*['"](\.[^'"]+\.m?js)['"]/g;
 
@@ -64,10 +71,86 @@ function sourceImporters(root) {
   return importers;
 }
 
+const quoted = text => [JSON.stringify(text), `'${text}'`, `\`${text}\``];
+const specifiers = name => [`"${name}"`, `'${name}'`, `"${name}/`, `'${name}/`];
+const changedKeys = (head, base) => [...new Set([...Object.keys(head), ...Object.keys(base)])]
+  .filter(key => JSON.stringify(head[key]) !== JSON.stringify(base[key]));
+
+// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, steps }`
+// (app files to map, strings a suite's closure must contain, steps to add) or `{ unmapped: reason }`; undefined for other paths.
+// `read`/`readBase(file)`: text at HEAD / the merge base or undefined; `sources()`: [file, text] of app files;
+// `steps`: the full verify plan.
+function derivations({ read, readBase, sources, steps }) {
+  const parse = file => [JSON.parse(read(file) ?? "{}"), JSON.parse(readBase(file) ?? "{}")];
+  const locale = file => {
+    const [head, base] = parse(file);
+    const files = new Set(), needles = [`locales/${LOCALE_FRAGMENT.exec(file)[1]}/${path.basename(file)}`];
+    for (const key of changedKeys(head, base)) {
+      const forms = quoted(key.replace(PLURAL, ""));
+      const users = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
+      // A live key no file names is looked up dynamically: nothing says which suite shows it.
+      if (!users.length && Object.hasOwn(head, key)) return { unmapped: `no literal use of "${key}"` };
+      for (const user of users) files.add(user);
+      needles.push(...forms, ...[head[key], base[key]].filter(value => typeof value === "string" && value).flatMap(quoted));
+    }
+    return { files: [...files], needles, steps: [] };
+  };
+  const packages = names => {
+    const forms = names.flatMap(specifiers);
+    const files = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
+    const bins = new Set(names.flatMap(name => {
+      const bin = JSON.parse(read(`node_modules/${name}/package.json`) ?? "{}").bin;
+      return typeof bin === "string" ? [name.split("/").at(-1)] : Object.keys(bin ?? {});
+    }));
+    const invoking = steps.filter(step => step.split(/\s+/).some(word => bins.has(word)));
+    return { files, needles: forms, steps: invoking };
+  };
+  const manifest = () => {
+    const [head, base] = parse("package.json");
+    const other = changedKeys(head, base).filter(field => field !== "scripts" && !DEPENDENCY_FIELDS.includes(field));
+    if (other.length) return { unmapped: `${other.join(", ")} changed` };
+    const names = DEPENDENCY_FIELDS.flatMap(field => changedKeys(head[field] ?? {}, base[field] ?? {}));
+    return packages([...new Set(names)]);
+  };
+  const lockfile = () => {
+    const [head, base] = parse("package-lock.json").map(lock => lock.packages ?? {});
+    const name = key => key.slice(key.lastIndexOf("node_modules/") + "node_modules/".length);
+    const changed = new Set(changedKeys(head, base).filter(Boolean).map(name));
+    const needs = new Map();
+    for (const [key, entry] of Object.entries(head)) {
+      if (key) needs.set(name(key), new Set([...needs.get(name(key)) ?? [], ...Object.keys({ ...entry.dependencies, ...entry.optionalDependencies, ...entry.peerDependencies })]));
+    }
+    const root = head[""] ?? {};
+    // A changed entry counts for every direct dependency whose tree pulls it in.
+    const direct = Object.keys({ ...root.dependencies, ...root.devDependencies, ...root.optionalDependencies }).filter(dependency => {
+      const seen = new Set([dependency]);
+      for (const queue = [dependency]; queue.length;) {
+        const current = queue.pop();
+        if (changed.has(current)) return true;
+        for (const next of needs.get(current) ?? []) if (!seen.has(next)) { seen.add(next); queue.push(next); }
+      }
+      return false;
+    });
+    return packages(direct);
+  };
+  return file => {
+    try {
+      if (LOCALE_FRAGMENT.test(file)) return locale(file);
+      if (file.startsWith("shared/locales/")) return { files: [], needles: [], steps: [] };
+      if (file === "package.json") return manifest();
+      if (file === "package-lock.json") return lockfile();
+    } catch (error) {
+      return { unmapped: String(error.message).split("\n")[0] };
+    }
+    return undefined;
+  };
+}
+
 // `steps`: the full verify plan; `core`: steps that always run; `files`: touched repo-relative paths;
 // `read(file)`: file text or undefined; `closure(files)`: repo-relative import closure;
-// `importers(file)`: repo-relative app files importing `file`.
-function touchedPlan({ steps, core, files, read, closure, importers = () => [] }) {
+// `importers(file)`: repo-relative app files importing `file`; `derive(file)`: see `derivations`;
+// `fallback`: an unmapped file runs the whole plan (false: only the reached steps).
+function touchedPlan({ steps, core, files, read, closure, importers = () => [], derive = () => undefined, fallback = true }) {
   const selected = new Set(core), unmapped = [];
   const suites = steps.filter(step => !core.includes(step)).map(step => {
     const owned = stepFiles(step);
@@ -83,8 +166,7 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [] }
       || (file.startsWith("tests/") && texts.some(text => text.includes(base)))
       || (!coreOwned(file) && [...areas].some(name => fileTokens.has(name))));
   };
-  for (const file of files) {
-    if (UNMAPPABLE.test(file)) { unmapped.push(file); continue; }
+  const map = (file, via) => {
     // Breadth-first up the importers; a mapped importer ends its branch.
     const hits = [], seen = new Set([file]);
     for (let level = [file]; level.length && !coreOwned(file);) {
@@ -98,9 +180,17 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [] }
     }
     if (coreOwned(file)) hits.push(...direct(file));
     for (const { step } of hits) selected.add(step);
-    if (!hits.length && !coreOwned(file)) unmapped.push(file);
+    if (!hits.length && !coreOwned(file)) unmapped.push(via ? `${file} (via ${via})` : file);
+  };
+  for (const file of files) {
+    const derived = derive(file);
+    if (!derived) { map(file); continue; }
+    if (derived.unmapped) { unmapped.push(`${file} (${derived.unmapped})`); continue; }
+    for (const step of derived.steps) selected.add(step);
+    for (const { step, texts } of suites) if (texts.some(text => derived.needles.some(needle => text.includes(needle)))) selected.add(step);
+    for (const user of derived.files) map(user, file);
   }
-  return { steps: unmapped.length ? steps : steps.filter(step => selected.has(step)), unmapped };
+  return { steps: unmapped.length && fallback ? steps : steps.filter(step => selected.has(step)), unmapped };
 }
 
 export function touchedFiles(root, ref) {
@@ -110,21 +200,38 @@ export function touchedFiles(root, ref) {
   return { base, files: [...new Set(listed.split("\0").filter(Boolean))].sort() };
 }
 
-// Plan for `verify.mjs --changed <ref>`; an unknown ref or a git failure runs the full plan.
-export function changedPlan(root, scripts, steps, ref) {
+// App files (any text a package or locale key can appear in), locale fragments excluded.
+function sourceTexts(root) {
+  return SOURCE_DIRS.filter(dir => existsSync(path.join(root, dir))).flatMap(dir => readdirSync(path.join(root, dir), { recursive: true }).map(String)
+    .map(entry => path.posix.join(dir, entry.split(path.sep).join("/")))
+    .filter(file => /\.(?:[cm]?js|tsx?|css|html)$/.test(file) && !file.startsWith("shared/locales/") && statSync(path.join(root, file)).isFile())
+    .map(file => [file, readFileSync(path.join(root, file), "utf8")]));
+}
+
+// Plan for `verify.mjs --changed <ref>`; an unknown ref or a git failure runs the full plan,
+// or with `targetedOnly` the core steps alone.
+export function changedPlan(root, scripts, steps, ref, { targetedOnly = false } = {}) {
+  const core = verifySteps(scripts);
   let touched;
   try { touched = touchedFiles(root, ref); } catch (error) {
-    return { steps, note: `verify --changed ${ref}: no merge base (${String(error.message).split("\n")[0]}); running the full plan` };
+    const reason = `no merge base (${String(error.message).split("\n")[0]})`;
+    return targetedOnly
+      ? { steps: steps.filter(step => core.includes(step)), note: `verify --changed ${ref}: ${reason}; core steps only (CI shards run the full plan)` }
+      : { steps, note: `verify --changed ${ref}: ${reason}; running the full plan` };
   }
   const read = file => { const absolute = path.join(root, file); return existsSync(absolute) ? readFileSync(absolute, "utf8") : undefined; };
+  const readBase = file => { try { return execFileSync("git", ["show", `${touched.base}:${file}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 2 ** 20 }); } catch { return undefined; } };
+  let texts;
+  const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), steps });
   const graph = sourceImporters(root);
-  const plan = touchedPlan({ steps, core: verifySteps(scripts), files: touched.files, read, closure: files => importClosure(files, root), importers: file => graph.get(file) ?? [] });
+  const plan = touchedPlan({ steps, core, files: touched.files, read, closure: files => importClosure(files, root), importers: file => graph.get(file) ?? [], derive, fallback: !targetedOnly });
   const head = `verify --changed ${ref} (base ${touched.base.slice(0, 12)}): ${touched.files.length} touched files`;
+  const listed = `unmapped ${plan.unmapped.slice(0, 5).join(", ")}${plan.unmapped.length > 5 ? ", ..." : ""}`;
   return {
     steps: plan.steps,
-    note: plan.unmapped.length
-      ? `${head}; unmapped ${plan.unmapped.slice(0, 5).join(", ")}${plan.unmapped.length > 5 ? ", ..." : ""}: running the full plan`
-      : `${head}; ${plan.steps.length} of ${steps.length} steps`,
+    note: !plan.unmapped.length ? `${head}; ${plan.steps.length} of ${steps.length} steps`
+      : targetedOnly ? `${head}; ${listed}: ${plan.steps.length} of ${steps.length} reached steps only (CI shards run the full plan)`
+        : `${head}; ${listed}: running the full plan`,
   };
 }
 
@@ -149,8 +256,46 @@ function selfTest() {
   assert.deepEqual(plan(["scripts/verify-durations/menu-file-desktop.json"]).steps, [...core, "node tests/menu-file-desktop.mjs"], "a suite manifest maps to its command");
   assert.deepEqual(plan(["tests/menu-file-desktop.mjs"]).steps, [...core, "node tests/menu-file-desktop.mjs"], "an edited suite runs itself");
   assert.deepEqual(plan(["src/App.tsx", "src/glass/ink.ts"]), { steps, unmapped: ["src/App.tsx"] }, "an unmapped runtime file runs the full plan");
-  assert.deepEqual(plan(["package.json"]).steps, steps, "dependency or chain changes run the full plan");
+  assert.deepEqual(touchedPlan({ steps, core, files: ["src/App.tsx", "src/glass/ink.ts"], read: file => sources[file], closure, fallback: false }),
+    { steps: [...core, "node tests/glass-sticky-desktop.mjs"], unmapped: ["src/App.tsx"] }, "targeted-only keeps the reached steps when a file is unmapped");
   assert.deepEqual(stepFiles(steps[6]), ["tests/fold-perf.mjs"], "setup-language is not a suite file");
+
+  // Locale fragments and dependency manifests, at HEAD and at the merge base.
+  const json = value => JSON.stringify(value);
+  const lock = (playwright, ws) => json({ packages: { "": { devDependencies: { playwright: "1", eslint: "9" } },
+    "node_modules/playwright": { version: playwright, dependencies: { ws: "8" } }, "node_modules/ws": { version: ws }, "node_modules/eslint": { version: "9.0.0" } } });
+  const manifest = (fields = {}) => json({ name: "app", version: "1.0.0", scripts: { "verify:steps": "tsc -b" }, devDependencies: { playwright: "1", eslint: "9" }, ...fields });
+  const heads = {
+    ...sources,
+    "tests/electron-shell.mjs": 'import { _electron } from "playwright/test";',
+    "tests/menu-file-desktop.mjs": 'await menu.click("Calcular");',
+    "node_modules/eslint/package.json": json({ bin: { eslint: "bin/eslint.js" } }),
+    "shared/locales/es/glass-calc.json": json({ Calculate: "Calcular", "{{count}} cells_one": "{{count}} celda", Removed: undefined }),
+    "shared/locales/es/dynamic.json": json({ "Mode_estudio": "Estudio" }),
+  };
+  const bases = {
+    "shared/locales/es/glass-calc.json": json({ Calculate: "Calcula", "{{count}} cells_one": "{{count}} celdas", Removed: "Quitado" }),
+    "shared/locales/es/dynamic.json": json({ "Mode_estudio": "Estudios" }),
+    "package.json": manifest(), "package-lock.json": lock("1.0.0", "8.0.0"),
+  };
+  const app = [["src/glass/Calc.tsx", 't("Calculate"); t("{{count}} cells", { count })'], ["src/menu/Menu.tsx", 'import "@fontsource/inter";']];
+  const derived = (files, changed) => {
+    const read = file => ({ ...heads, ...changed })[file];
+    const derive = derivations({ read, readBase: file => bases[file], sources: () => app, steps });
+    return touchedPlan({ steps, core, files, read, closure, derive });
+  };
+  assert.deepEqual(derived(["shared/locales/es/glass-calc.json"]).steps, [...core, "node tests/glass-sticky-desktop.mjs", "node tests/menu-file-desktop.mjs"],
+    "a locale change reaches the app files using its keys and the suites naming its values");
+  assert.deepEqual(derived(["shared/locales/es/dynamic.json"]), { steps, unmapped: ['shared/locales/es/dynamic.json (no literal use of "Mode_estudio")'] }, "a key no file names runs the full plan");
+  assert.deepEqual(derived(["shared/locales/.gitignore"]).steps, core, "locale tooling runs only the core");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ scripts: { "verify:steps": "tsc -b && vite build" } }) }).steps, core, "a script change runs only the core");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ devDependencies: { playwright: "2", eslint: "9" } }) }).steps, [...core, "node tests/glass-sticky-desktop.mjs"],
+    "a dependency change reaches the suites importing it");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ devDependencies: { playwright: "1", eslint: "10" } }) }).steps, core, "a tooling dependency runs only the core");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ version: "1.1.0" }) }).unmapped, ["package.json (version changed)"], "other package.json fields run the full plan");
+  assert.deepEqual(derived(["package-lock.json"], { "package-lock.json": lock("1.0.0", "8.1.0") }).steps, [...core, "node tests/glass-sticky-desktop.mjs"],
+    "a transitive lockfile change reaches the suites of the direct dependency pulling it in");
+  assert.deepEqual(derived(["package-lock.json"], { "package-lock.json": lock("1.0.0", "8.0.0").replace("9.0.0", "9.1.0") }).steps, core, "a tooling lockfile change runs only the core");
   console.log("verify-touched self-test passed");
 }
 
