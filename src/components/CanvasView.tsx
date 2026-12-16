@@ -1,5 +1,5 @@
 import { RenderedHtml } from "./RenderedHtml";
-import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { createContext, lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
 import {
   Background, BaseEdge, ConnectionMode, Controls, Handle, MarkerType, MiniMap, NodeResizer, Panel, Position, ReactFlow, ReactFlowProvider,
   useReactFlow,
@@ -207,6 +207,8 @@ function Editor({ id, value, field, multiline }: { id: string; value: string; fi
   return multiline ? <textarea {...props} /> : <input {...props} />;
 }
 
+const inert = (event: ReactMouseEvent) => { if ((event.target as HTMLElement).closest("a")) event.preventDefault(); };
+
 function Markdown({ text, study }: { text: string; study?: boolean }) {
   const html = useMemo(() => cardHtml(text), [text]);
   // Only a body that scrolls keeps the wheel; over any other card the wheel zooms the board.
@@ -225,7 +227,7 @@ function Markdown({ text, study }: { text: string; study?: boolean }) {
     onKeyDown={event => {
       const body = event.currentTarget;
       if (/^(Arrow|Page|Home$|End$)/.test(event.key) && (study || body.scrollHeight > body.clientHeight || body.scrollWidth > body.clientWidth)) event.stopPropagation();
-    }} html={html} />;
+    }} onClick={inert} html={html} />;
 }
 
 const TextCard = memo(function TextCard({ id, data, selected }: NodeProps<Card>) {

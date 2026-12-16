@@ -13,7 +13,8 @@ export function RenderedHtml({ as: Tag = "div", html, ref, onClick, ...props }: 
     if (ref) ref.current = element;
   }, [html, ref]);
   const click = (event: MouseEvent<HTMLElement>) => {
-    if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (link && !link.getAttribute("href")!.startsWith("#")) event.preventDefault();
     onClick?.(event);
   };
   return <Tag {...props} onClick={click} ref={mount} />;

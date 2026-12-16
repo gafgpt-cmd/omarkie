@@ -67,6 +67,7 @@ export function CleanLayer({ record, current, editor, canBake, close }: {
       {preview && (changes ? <Changes {...preview} /> : <RenderedHtml as="article" ref={article} className="rich-document" onClick={event => {
         const link = event.target instanceof Element && event.target.closest("a[href]");
         if (!link) return;
+        event.preventDefault();
         const href = link.getAttribute("href")!;
         if (href.startsWith("#")) {
           const anchor = [...event.currentTarget.querySelectorAll("[id]")].find(item => href === `#${item.id}` || href === `#${encodeURIComponent(item.id)}`);
