@@ -37,12 +37,13 @@ test("app undo and redo never take back more than one owner step per press, and 
       }));
     }
     try {
-      scheduleSteps(s, steps, ({ owner, op }) => {
+      const stepped = scheduleSteps(s, steps, ({ owner, op }) => {
         const own = owners.get(owner);
         if (op === "edit") void s.schedule(Promise.resolve(), `${owner} write lands`).then(() => { own.done.push(++stamp); own.undone.length = 0; didStep(owner); });
         else answers.push((op === "undo" ? undoLast() : redoLast()).then(took => ({ op, took })));
       });
       await settle(s);
+      await stepped();
       const results = await Promise.all(answers);
       const count = op => results.filter(result => result.op === op && result.took).length;
       assert.equal(taken, count("undo"), "every app Undo that answered yes took back exactly one owner step");
@@ -92,8 +93,9 @@ test("a layer reload reply never paints a value older than the newest toggle", a
       await queueGlassWrite(scope, () => glass({ action: "layer", layer: "ink", opacity }));
       await load();
     };
-    scheduleSteps(s, steps, value => void ("toggle" in value ? toggle(value.toggle) : load()));
+    const stepped = scheduleSteps(s, steps, value => void ("toggle" in value ? toggle(value.toggle) : load()));
     await settle(s);
+    await stepped();
     for (const { shown, newest } of painted) assert.equal(shown, newest, "a painted reload shows the newest toggle");
     assert.equal(store.opacity, issued, "the store ends on the newest toggle");
     if (readGlassLayers().note === scope) assert.equal(readGlassLayers().layers.ink.opacity, issued, "the screen ends on the newest toggle");

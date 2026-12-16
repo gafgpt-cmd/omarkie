@@ -49,6 +49,16 @@ function brief(value) {
 
 // User steps that keep their own order while the scheduler interleaves them with every reply.
 // Each step starts its work and returns at once, so a save can still be on its way when the next key lands.
+// Returns a check to await once the scheduler is idle: it throws the error that stopped a step, so no step is skipped silently.
 export function scheduleSteps(s, steps, run) {
-  return s.scheduleSequence(steps.map((step, at) => ({ label: `${at}: ${JSON.stringify(step)}`, builder: async () => { run(step); } })));
+  let failure;
+  const { task } = s.scheduleSequence(steps.map((step, at) => ({
+    label: `${at}: ${JSON.stringify(step)}`,
+    builder: async () => { try { run(step); } catch (error) { failure = error; throw error; } },
+  })));
+  return async () => {
+    const { done, faulty } = await task;
+    if (faulty) throw failure;
+    if (!done) throw new Error("user steps did not all run");
+  };
 }

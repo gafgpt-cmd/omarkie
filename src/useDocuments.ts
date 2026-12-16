@@ -401,7 +401,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     if (closing.current) return;
     closing.current = true;
     try {
-    await inFlight.current.get(id);
+    while (inFlight.current.has(id)) await inFlight.current.get(id);
     const record = current.current.documents.find((item) => item.id === id);
     if (!record) return;
     if (record.content !== record.savedContent) {
@@ -464,7 +464,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
   async function resolveConflict(id: string, request: ConflictRequest) {
     if (!host.resolveConflict) return null;
     if (!prepareEditor.current()) throw new Error(t("请先完成输入法组合输入。"));
-    await inFlight.current.get(id);
+    while (inFlight.current.has(id)) await inFlight.current.get(id);
     const pending = host.resolveConflict(id, request);
     inFlight.current.set(id, pending);
     let result;
@@ -482,7 +482,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     closing.current = true;
     try {
       const id = current.current.activeId;
-      await inFlight.current.get(id);
+      while (inFlight.current.has(id)) await inFlight.current.get(id);
       const record = current.current.documents.find(item => item.id === id);
       if (!record) return false;
       if (mode === "reopen" && record.content !== record.savedContent && !await host.confirmDiscard(record.name)) return false;

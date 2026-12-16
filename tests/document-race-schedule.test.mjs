@@ -95,7 +95,7 @@ test("save, autosave and the disk check never lose typing, never overwrite an ou
     await act(async () => root.render(createElement(function Window() { session = useDocuments(() => true); return null; })));
     try {
       assert.equal(session.ready, true);
-      scheduleSteps(s, steps, step => {
+      const stepped = scheduleSteps(s, steps, step => {
         if ("type" in step) { typed += step.type; session.update(note.id, { content: typed }); }
         else if (step.save) void session.save();
         else if (step.autosave) t.mock.timers.tick(1200);
@@ -103,6 +103,7 @@ test("save, autosave and the disk check never lose typing, never overwrite an ou
         else { outside += 1; disk = { content: `outside ${outside}`, hash: hash(`outside ${outside}`) }; }
       });
       await settle(s);
+      await stepped();
       // One last Ctrl+S, then whatever the window still shows must be on disk unless it is holding a conflict.
       await act(async () => { void session.save(); });
       await settle(s);
@@ -201,7 +202,7 @@ test("a Tutor reply reaches only the ask and the note it answers, and every ask 
     await act(async () => root.render(createElement(Panel, { id: shown })));
     await settle(s);
     try {
-      scheduleSteps(s, steps, step => {
+      const stepped = scheduleSteps(s, steps, step => {
         if ("ask" in step) {
           const note = shown;
           sends.push(tutor.send({ anchor: target, verb: "answer" }, step.ask).then(reply => ({ note, now: shown, question: step.ask, reply })));
@@ -216,6 +217,7 @@ test("a Tutor reply reaches only the ask and the note it answers, and every ask 
         }
       });
       await settle(s);
+      await stepped();
       const pending = Symbol("pending");
       const answers = await Promise.all(sends.map(send => Promise.race([send, new Promise(resolve => setImmediate(() => resolve(pending)))])));
       assert.ok(!answers.includes(pending), "every Tutor ask settles");
