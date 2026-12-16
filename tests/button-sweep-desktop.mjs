@@ -519,8 +519,7 @@ try {
       await start();
       if (parent) { await parent.open(); base = keysOf(await controls()); }
       await dismiss();
-      const absent = await area.open();
-      if (typeof absent === "string") { record(area.name, { name: "(area)", key: area.name }, "skipped", absent); continue; }
+      await area.open();
     } catch (error) {
       record(area.name, { name: "(area)", key: area.name }, "blocked", `cannot open the area: ${String(error.message).split("\n")[0].slice(0, 160)}`);
       continue;

@@ -300,11 +300,11 @@ test("union merge keeps every line and resolves fields by hybrid clock", async (
   } finally { await keeping.close(); }
 });
 
-test("a name made from a line drops its list marker and dash runs", () => {
-  assert.equal(noteStem("- --First, check--- notes or items …"), "First, check - notes or items…");
-  assert.equal(noteStem("# Heading"), "Heading");
-  assert.equal(noteStem("1. Step one"), "Step one");
-  assert.equal(noteStem("  * item -- two"), "item - two");
+test("a name made from a line drops its leading and repeated dash runs only", () => {
+  assert.equal(noteStem("- --First, check--- notes or items …"), "First, check - notes or items …");
+  assert.equal(noteStem("2024. Annual report"), "2024. Annual report");
+  assert.equal(noteStem("5. Dose"), "5. Dose");
+  assert.equal(noteStem("  - item -- two"), "item - two");
   assert.equal(noteStem("---"), "note");
   assert.equal(noteStem("Plain - single dash"), "Plain - single dash");
   assert.equal(cardPageStem({ card: "ai", question: "- --First, check--- notes or items that run past the line limit and keep going so the title ends cut" }).startsWith("First, check - notes"), true);

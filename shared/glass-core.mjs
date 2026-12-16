@@ -52,10 +52,8 @@ export function truncateBytes(text, limit) {
 // "- --First, check--- notes …" names "First, check - notes…", never a dash-first name a shell reads as a flag.
 export function noteStem(value) {
   return sanitizeTitle(String(value ?? "")
-    .replace(/^\s*(?:#{1,6}|>+|[-*+]|\d+[.)])(?=\s)/u, "")
-    .replace(/^[\s\-–—*_#>]+/u, "")
+    .replace(/^[\s\-–—]+/u, "")
     .replace(/\s*-{2,}\s*/gu, " - ")
-    .replace(/\s+…/gu, "…")
     .replace(/[\s\-–—]+$/u, ""));
 }
 
