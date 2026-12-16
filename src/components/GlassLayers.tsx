@@ -8,6 +8,7 @@ import {
   glassScope, patchGlassLayer, publishGlassLayers, queueGlassRead, queueGlassWrite, setActiveGlassLayer, soloGlassLayer, useGlassLayerSnapshot,
 } from "../glass/layers";
 import { useLayerRows } from "../glass/layer-rows";
+import { onLayerStep } from "../glass/layer-step";
 import { commandForKey } from "../commands";
 import { takeLayerRestore } from "./workspaces";
 import { t } from "../i18n";
@@ -231,8 +232,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       const entry = stack.find(item => item.id === next);
       setFront(entry ? nameOf(entry) : t("All layers"));
     };
-    window.addEventListener("omarkie:layer-step", onStep);
-    return () => window.removeEventListener("omarkie:layer-step", onStep);
+    return onLayerStep(onStep);
   });
   useEffect(() => {
     if (!front) return;
