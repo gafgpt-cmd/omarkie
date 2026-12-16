@@ -827,8 +827,8 @@ export default function App() {
     [settledContent, filesVisible, tab, activeId],
   );
   const characters = useMemo(
-    () => countCharacters(settledContent),
-    [settledContent],
+    () => countCharacters(settledContent, active?.id),
+    [settledContent, active?.id],
   );
   const wholeStatistics = useMemo(() => countUnit === "words" || dialog === "statistics" ? documentStatistics(settledContent, undefined, preferences.readingSpeed) : null, [settledContent, preferences, countUnit, dialog]);
   const statistics = useMemo(() => dialog === "statistics" && selection ? documentStatistics(selection, selection, preferences.readingSpeed) : wholeStatistics, [dialog, selection, preferences.readingSpeed, wholeStatistics]);

@@ -1,10 +1,10 @@
 // Non-whitespace code points, as Array.from(text.replace(/\s/g, "")).length, without building the copy.
 const space = /\s/;
-// Switching back to a document counts its unchanged text again: the last few counts are kept.
-const counted = new Map<string, number>();
-export function countCharacters(text: string) {
-  const known = counted.get(text);
-  if (known !== undefined) return known;
+// Switching back to a document counts its unchanged text again: the latest count of the last few documents is kept.
+const counted = new Map<string, { text: string; count: number }>();
+export function countCharacters(text: string, document?: string) {
+  const known = document === undefined ? undefined : counted.get(document);
+  if (known?.text === text) return known.count;
   let count = 0;
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
@@ -15,7 +15,10 @@ export function countCharacters(text: string) {
     if (code > 32 && code < 127) count++;
     else if (!space.test(text[i])) count++;
   }
-  if (counted.size >= 4) counted.delete(counted.keys().next().value!);
-  counted.set(text, count);
+  if (document !== undefined) {
+    counted.delete(document);
+    if (counted.size >= 4) counted.delete(counted.keys().next().value!);
+    counted.set(document, { text, count });
+  }
   return count;
 }
