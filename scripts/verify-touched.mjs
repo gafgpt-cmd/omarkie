@@ -6,9 +6,10 @@
 // an app module no step reaches climbs its importers to the nearest ones that map.
 // A locale fragment maps through the keys it changes: app files using a key climb as above, suites naming a key or value run.
 // package.json and the lockfile map through the packages they change: the app files and suites importing one, the steps
-// running its bin (a lockfile entry counts for every direct dependency pulling it in). `scripts` only feed the core chain:
-// suite commands live in scripts/verify-durations. Any other package.json field, or a package the root build entry points
-// (vite*.config, index.html) import, still runs the whole plan.
+// running its bin (a lockfile entry counts for every direct dependency pulling it in). `scripts` outside the `build` chain
+// only feed the core chain: suite commands live in scripts/verify-durations. A `build` chain script, any other package.json
+// field, a package the root build entry points (vite*.config, index.html) import, or a dynamically looked-up locale key
+// is unmapped; what did map still runs.
 // A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
 // or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
 import assert from "node:assert/strict";
@@ -79,43 +80,59 @@ const specifiers = name => [`"${name}"`, `'${name}'`, `"${name}/`, `'${name}/`];
 const changedKeys = (head, base) => [...new Set([...Object.keys(head), ...Object.keys(base)])]
   .filter(key => JSON.stringify(head[key]) !== JSON.stringify(base[key]));
 
-// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, steps }`
-// (app files to map, strings a suite's closure must contain, steps to add) or `{ unmapped: reason }`; undefined for other paths.
-// `read`/`readBase(file)`: text at HEAD / the merge base or undefined; `sources()`: [file, text] of app files;
-// `steps`: the full verify plan.
+// Names of the npm scripts the `name` chain runs, `name` included.
+function scriptChain(scripts, name, seen = new Set()) {
+  if (seen.has(name) || typeof scripts[name] !== "string") return seen;
+  seen.add(name);
+  for (const part of scripts[name].split("&&")) {
+    const nested = part.trim().match(/^npm (?:run )?([\w:.-]+)$/);
+    if (nested) scriptChain(scripts, nested[1], seen);
+  }
+  return seen;
+}
+
+// What a locale fragment or dependency manifest change reaches, from its content: `{ files, needles, steps, unmapped? }`
+// (app files to map, strings a suite's closure must contain, steps to add, why part of it cannot be mapped);
+// undefined for other paths. `read`/`readBase(file)`: text at HEAD / the merge base or undefined;
+// `sources()`: [file, text] of app files; `steps`: the full verify plan.
 function derivations({ read, readBase, sources, build = () => [], steps }) {
   const parse = file => [JSON.parse(read(file) ?? "{}"), JSON.parse(readBase(file) ?? "{}")];
+  const reasons = list => list.length ? { unmapped: list.join("; ") } : {};
   const locale = file => {
     const [head, base] = parse(file);
-    const files = new Set(), needles = [`locales/${LOCALE_FRAGMENT.exec(file)[1]}/${path.basename(file)}`];
+    const files = new Set(), needles = [`locales/${LOCALE_FRAGMENT.exec(file)[1]}/${path.basename(file)}`], unmapped = [];
     for (const key of changedKeys(head, base)) {
       const forms = quoted(key.replace(PLURAL, ""));
       const users = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
       // A live key no file names is looked up dynamically: nothing says which suite shows it.
-      if (!users.length && Object.hasOwn(head, key)) return { unmapped: `no literal use of "${key}"` };
+      if (!users.length && Object.hasOwn(head, key)) unmapped.push(`no literal use of "${key}"`);
       for (const user of users) files.add(user);
       needles.push(...forms, ...[head[key], base[key]].filter(value => typeof value === "string" && value).flatMap(quoted));
     }
-    return { files: [...files], needles, steps: [] };
+    return { files: [...files], needles, steps: [], ...reasons(unmapped) };
   };
   const packages = names => {
     const forms = names.flatMap(specifiers);
-    const bundler = build().find(([, text]) => forms.some(form => text.includes(form)));
-    if (bundler) return { unmapped: `${bundler[0]} builds with it` };
+    const bundlers = build().filter(([, text]) => forms.some(form => text.includes(form))).map(([file]) => `${file} builds with it`);
     const files = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
     const bins = new Set(names.flatMap(name => {
       const bin = JSON.parse(read(`node_modules/${name}/package.json`) ?? "{}").bin;
       return typeof bin === "string" ? [name.split("/").at(-1)] : Object.keys(bin ?? {});
     }));
     const invoking = steps.filter(step => step.split(/\s+/).some(word => bins.has(word)));
-    return { files, needles: forms, steps: invoking };
+    return { files, needles: forms, steps: invoking, ...reasons(bundlers) };
   };
   const manifest = () => {
     const [head, base] = parse("package.json");
     const other = changedKeys(head, base).filter(field => field !== "scripts" && !DEPENDENCY_FIELDS.includes(field));
-    if (other.length) return { unmapped: `${other.join(", ")} changed` };
+    // The `build` chain produces the bundle every desktop suite loads.
+    const chain = new Set([...scriptChain(head.scripts ?? {}, "build"), ...scriptChain(base.scripts ?? {}, "build")]);
+    const building = changedKeys(head.scripts ?? {}, base.scripts ?? {}).filter(name => chain.has(name)).map(name => `scripts.${name}`);
     const names = DEPENDENCY_FIELDS.flatMap(field => changedKeys(head[field] ?? {}, base[field] ?? {}));
-    return packages([...new Set(names)]);
+    const reached = packages([...new Set(names)]);
+    const unmapped = [...other, ...building].map(field => `${field} changed`);
+    if (reached.unmapped) unmapped.push(reached.unmapped);
+    return { ...reached, ...reasons(unmapped) };
   };
   const lockfile = () => {
     const [head, base] = parse("package-lock.json").map(lock => lock.packages ?? {});
@@ -145,7 +162,7 @@ function derivations({ read, readBase, sources, build = () => [], steps }) {
       if (file === "package.json") return manifest();
       if (file === "package-lock.json") return lockfile();
     } catch (error) {
-      return { unmapped: String(error.message).split("\n")[0] };
+      return { files: [], needles: [], steps: [], unmapped: String(error.message).split("\n")[0] };
     }
     return undefined;
   };
@@ -190,7 +207,7 @@ function touchedPlan({ steps, core, files, read, closure, importers = () => [], 
   for (const file of files) {
     const derived = derive(file);
     if (!derived) { map(file); continue; }
-    if (derived.unmapped) { unmapped.push(`${file} (${derived.unmapped})`); continue; }
+    if (derived.unmapped) unmapped.push(`${file} (${derived.unmapped})`);
     for (const step of derived.steps) selected.add(step);
     for (const { step, texts } of suites) if (texts.some(text => derived.needles.some(needle => text.includes(needle)))) selected.add(step);
     for (const user of derived.files) map(user, file);
@@ -285,11 +302,19 @@ function selfTest() {
     "package.json": manifest(), "package-lock.json": lock("1.0.0", "8.0.0"),
   };
   const app = [["src/glass/Calc.tsx", 't("Calculate"); t("{{count}} cells", { count })'], ["src/menu/Menu.tsx", 'import "@fontsource/inter";']];
-  const derived = (files, changed) => {
+  const derived = (files, changed, fallback = true) => {
     const read = file => ({ ...heads, ...changed })[file];
     const derive = derivations({ read, readBase: file => bases[file], sources: () => app, build: () => [["vite.config.ts", 'import react from "@vitejs/plugin-react";']], steps });
-    return touchedPlan({ steps, core, files, read, closure, derive });
+    return touchedPlan({ steps, core, files, read, closure, derive, fallback });
   };
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ scripts: { "verify:steps": "tsc -b", build: "npm run locales && vite build", locales: "node scripts/locales.mjs", lint: "eslint ." } }) },
+    false), { steps: core, unmapped: ["package.json (scripts.build changed; scripts.locales changed)"] }, "a script the build chain runs is unmapped");
+  assert.deepEqual(derived(["shared/locales/es/glass-calc.json"], { "shared/locales/es/glass-calc.json": json({ Calculate: "Calcular", "{{count}} cells_one": "{{count}} celdas", Mode_estudio: "Estudio" }) }, false),
+    { steps: [...core, "node tests/glass-sticky-desktop.mjs", "node tests/menu-file-desktop.mjs"], unmapped: ['shared/locales/es/glass-calc.json (no literal use of "Mode_estudio")'] },
+    "targeted-only keeps the suites of the mapped keys when another key is dynamic");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ version: "1.1.0", devDependencies: { playwright: "2", eslint: "9", "@vitejs/plugin-react": "5" } }) }, false),
+    { steps: [...core, "node tests/glass-sticky-desktop.mjs"], unmapped: ["package.json (version changed; vite.config.ts builds with it)"] },
+    "targeted-only keeps the suites of the mapped dependencies when another change is unmapped");
   assert.deepEqual(derived(["shared/locales/es/glass-calc.json"]).steps, [...core, "node tests/glass-sticky-desktop.mjs", "node tests/menu-file-desktop.mjs"],
     "a locale change reaches the app files using its keys and the suites naming its values");
   assert.deepEqual(derived(["shared/locales/es/dynamic.json"]), { steps, unmapped: ['shared/locales/es/dynamic.json (no literal use of "Mode_estudio")'] }, "a key no file names runs the full plan");
