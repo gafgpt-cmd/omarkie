@@ -26,6 +26,7 @@ export const ipc = {
   spellcheckLanguages: { command: "preferences" },
   readAloud: { command: "tts-paragraph" },
   voice: { ui: "Glass toolbar > Voice memo", anchor: 't("Voice memo")' },
+  spelling: { command: "spellcheck" },
   checkGrammar: { command: "preferences" },
   ready: { internal: "tells the main process the window can show" },
   cancelClose: { command: "close-window" },

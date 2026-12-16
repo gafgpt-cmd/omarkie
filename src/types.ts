@@ -189,6 +189,7 @@ export interface Host {
   installTheme(): Promise<string | null>;
   omarchyTheme(): Promise<import("./themes").OmarchyPalette | null>;
   spellcheckLanguages(languages?: string[]): Promise<string[]>;
+  spelling?(request: { words: string[] } | { suggest: string } | { learn: string }): Promise<unknown>;
   checkGrammar?(url: string, approvedOrigin: string, text: string): Promise<unknown>;
   setRemoteImages(allow: boolean, embeds?: boolean): Promise<unknown>;
   background(): Promise<import("./background").BackgroundAsset | null>;

@@ -263,7 +263,7 @@ export const host: Host = window.desktop
   ? new Proxy({ native: true } as Host, {
       get(target, name: keyof Host) {
         if (name === "native") return true;
-        if ((name === "checkGrammar" || name === "glass" || name === "onGlassStorage") && !window.desktop![name]) return undefined;
+        if ((name === "checkGrammar" || name === "spelling" || name === "glass" || name === "onGlassStorage") && !window.desktop![name]) return undefined;
         if ((name === "exportGlass" || name === "importGlass" || name === "sharedGlass" || name === "sharedGlassState") && !window.desktop![name]) return undefined;
         if ((name === "checkGrammar" || name === "glass" || name === "onGlassStorage" || name === "sync") && !window.desktop![name]) return undefined;
         if (name === "courseRecall" && !window.desktop?.courseRecall) return undefined;

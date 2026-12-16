@@ -842,8 +842,9 @@ export default function App() {
     document.documentElement.style.setProperty("--standalone-image-scale", String(preferences.standaloneImageScale));
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
-  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn }),
-    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn]);
+  const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn,
+    spellcheck: preferences.spellcheck }),
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn, preferences.spellcheck]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
@@ -1109,6 +1110,8 @@ export default function App() {
     else if (action === "close-window") void session.closeWindow();
     else if (["text-larger", "text-smaller", "text-reset"].includes(action)) setPreferences(previous => ({ ...previous, fontSize: action === "text-reset" ? 16 : Math.max(12, Math.min(28, previous.fontSize + (action === "text-larger" ? 1 : -1))) }));
     else if (action === "source") setRenderedView(!renderedView);
+    else if (action === "spellcheck") setPreferences(previous => ({ ...previous, spellcheck: !previous.spellcheck }));
+    else if (action === "grammar-check") editor()?.checkGrammar();
     else if (action === "reading-layers") toggleReading();
     else if (action === "fold") toggleFold();
     else if (action === "glass") toggleGlass();

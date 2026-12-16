@@ -129,7 +129,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 let languageChoice = "auto", language = "zh", buildMenu = () => {}, remoteImages = false, remoteEmbeds = false;
 let viewChecked = {};
-const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass"];
+const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass", "spellcheck"];
 let menuDefinitions = [], viewDisabled = true, viewContext = "";
 const commandEnabled = item => !item.context || !viewDisabled && (!["rich", "table"].includes(item.context) || !viewChecked.source) && (item.context !== "table" || viewContext === "table_open");
 function applyLanguage(choice) {
@@ -716,6 +716,10 @@ const handlers = {
     const available = session.defaultSession.availableSpellCheckerLanguages;
     if (Array.isArray(languages) && process.platform !== "darwin") session.defaultSession.setSpellCheckerLanguages([...new Set(languages.filter(code => typeof code === "string" && available.includes(code)))]);
     return available;
+  },
+  spelling: (_, word) => {
+    if (typeof word !== "string" || !word.trim() || word.length > 100) throw new Error(t("单词无效。"));
+    return session.defaultSession.addWordToSpellCheckerDictionary(word.trim());
   },
   checkGrammar: async (_, url, approvedOrigin, text) => (await import("./grammar.mjs")).checkGrammar(url, approvedOrigin, text),
   // OM-165: embeds follow the preference even where the page blocks remote media (Learning mode); only sub-frames get it.
