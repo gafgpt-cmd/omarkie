@@ -186,7 +186,7 @@ test("clear asks twice, deletes the layer's marks and reloads", async t => {
   click(clear());
   await turns(20);
   assert.deepEqual(bridge.requests.filter(request => request.action === "delete").map(request => request.magnet), ["m1", "m2"]);
-  assert.deepEqual(panel.history.at(-1), { note, vault, history: { delete: "m2" }, reload: true });
+  assert.deepEqual(panel.history.at(-1), { note, vault, history: { delete: "m2" }, reload: true, name: "Clear layer" });
   assert.equal(panel.row("ink").dataset.pulse, undefined);
 });
 

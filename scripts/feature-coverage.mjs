@@ -106,7 +106,7 @@ export const ipc = {
 };
 
 // Bottom-bar and toolbar buttons that run a menu command too: the same feature, one name.
-export const buttons = { "global-search": "Sidebar > Navigate", recent: "Sidebar > Navigate", folder: "Sidebar > Navigate", sidebar: "Bottom bar > View", source: "Bottom bar > View", focus: "Bottom bar > View", theme: "Bottom bar > View", "reading-layers": "Toolbar > Learning mode" };
+export const buttons = { "global-search": "Sidebar > Navigate", recent: "Sidebar > Navigate", folder: "Sidebar > Navigate", sidebar: "Bottom bar > View", source: "Bottom bar > View", focus: "Bottom bar > View", theme: "Bottom bar > View", "history-panel": "Bottom bar > View", "reading-layers": "Toolbar > Learning mode" };
 
 const json = async file => JSON.parse(await readFile(path.join(root, file), "utf8"));
 async function english() {

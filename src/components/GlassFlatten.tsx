@@ -21,7 +21,7 @@ async function glass(request: Record<string, unknown>) {
 }
 // A flatten is a Glass step: the open Glass layer hears the journal moved and reports it to the app history.
 const tellHistory = (note: string, vault: string | null, history: unknown) =>
-  window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history } }));
+  window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history, name: "Flatten" } }));
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 // Flatten: one reviewed diff of every Glass mark that has a Markdown rule. Nothing is written before Accept.

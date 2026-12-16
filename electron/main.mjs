@@ -129,7 +129,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 let languageChoice = "auto", language = "zh", buildMenu = () => {}, remoteImages = false, remoteEmbeds = false;
 let viewChecked = {};
-const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass", "spellcheck"];
+const checkedActions = ["autosave", "source", "focus", "typewriter", "sidebar", "outline", "files", "file-tree", "reading-layers", "fold", "glass", "shared-glass", "spellcheck", "history-panel"];
 let menuDefinitions = [], viewDisabled = true, viewContext = "";
 const commandEnabled = item => !item.context || !viewDisabled && (!["rich", "table"].includes(item.context) || !viewChecked.source) && (item.context !== "table" || viewContext === "table_open");
 function applyLanguage(choice) {

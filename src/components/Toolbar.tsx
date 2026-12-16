@@ -10,6 +10,7 @@ import {
   ScrollText,
   Moon,
   Sun,
+  History,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { commandKey, commandsByAction, shortcutLabel } from "../commands";
@@ -39,6 +40,7 @@ interface Props {
   payload?: Panel;
   cockpit?: Panel;
   sync?: Panel & { companion?: boolean };
+  history: Panel;
   children: ReactNode;
 }
 // The tooltip names the button's job and its shortcut; a reason replaces the shortcut while it cannot run.
@@ -91,6 +93,7 @@ export function Toolbar(props: Props) {
             onClick={() => { if (!props.disabled) props.command("focus"); }}><ScanLine size={16} /></button>
           <button type="button" className="icon-button theme-toggle" aria-label={t("切换明暗主题")} title={tip(t("切换明暗主题"), "theme")}
             onClick={props.toggleTheme}>{props.theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}</button>
+          <PanelButton panel={props.history} label={t("History")} testId="history-button" icon={<History size={16} />} />
         </div>
         {(props.cockpit || props.payload) && <div role="group" className="quick-group" aria-label={t("Study")}>
           {props.cockpit && <PanelButton panel={props.cockpit} label={t("Study cockpit")} testId="cockpit-button" icon={<NotebookTabs size={16} />} />}

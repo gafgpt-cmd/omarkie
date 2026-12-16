@@ -61,6 +61,7 @@ import Scratchpad, { type ScratchKind } from "./Scratchpad";
 import { queueLayerRestore, readWorkspaces, saveWorkspace, workspaceSlots, type Workspace } from "./workspaces";
 import { glassScope, readGlassLayers } from "../glass/layers";
 import { didStep, forgetSteps, kept, ownHistory, redidStep, undidStep, useOneStep } from "../app-history";
+import { studyStepName } from "../history-names";
 import "./reading-layers.css";
 
 const IncrementalReading = lazy(() => import("./IncrementalReading"));
@@ -216,7 +217,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
   }
   // Writes run one at a time, in call order: a write asked for while another is in flight waits its turn.
   // `replay` "quiet": a write the app makes for a preset, a workspace or a flatten's highlights, not a step the user took.
-  function change(run: () => Promise<StudyHistory | undefined>, focus = false, replay?: StudyHistory["direction"] | "quiet") {
+  function change(run: () => Promise<StudyHistory | undefined>, focus = false, replay?: StudyHistory["direction"] | "quiet", name?: string) {
     pending.current.count += 1; setBusy(true);
     const turn = pending.current.queue.then(async () => {
       setError("");
@@ -226,7 +227,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         setHistory(nextHistory);
         if (replay === "quiet") forgetSteps("study");
         else if (replay) (replay === "undo" ? undidStep : redidStep)("study");
-        else if (nextHistory) didStep("study");
+        else if (nextHistory) didStep("study", name);
         setPicking(undefined);
         dismiss(focus);
         return true;
@@ -240,7 +241,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     return change(async () => {
       await store(id, { action: "put", item });
       return previous && { direction: "undo", item: previous, inverse: item };
-    }, focus, quiet ? "quiet" : undefined);
+    }, focus, quiet ? "quiet" : undefined, studyStepName(item, previous));
   }
   function anchorFor(block: HTMLElement, context: ReturnType<EditorHandle["readingContext"]>) {
     const node = context?.nodes.find(node => node.id === block.dataset.cid);
@@ -338,7 +339,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
         if (entry.type === "scrap") previous = { direction: "undo", item: { ...entry, deleted: true }, inverse: entry };
       }
       return previous;
-    });
+    }, false, undefined, "Add image");
   }
   function fetchImage() {
     if (!remote) return;
@@ -348,7 +349,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
       const name = url.pathname.split("/").at(-1)?.slice(0, 200) || t("图片");
       const entry = await store(id, { action: "putImage", address: url.href, name, id: crypto.randomUUID(), anchor, side, width: 240 });
       return entry.type === "scrap" ? { direction: "undo", item: { ...entry, deleted: true }, inverse: entry } : undefined;
-    });
+    }, false, undefined, "Add image");
   }
   function move(scrap: Scrap, anchor: ReadingTarget | null, side?: "left" | "right") {
     const image = scrap.image && side ? { ...scrap.image, side } : scrap.image;
@@ -883,10 +884,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
 
   function acceptProposal(scrap: Scrap) {
     void change(async () => {
-      const target = editor();
-      if (!target || !writable.current || !scrap.anchor || !scrap.before || !safeProposal(scrap.body)) throw new Error(t("当前不可编辑"));
+      if (!editor() || !writable.current || !scrap.anchor || !scrap.before || !safeProposal(scrap.body)) throw new Error(t("当前不可编辑"));
       const stale = () => new Error(t("The paragraph changed. Ask for a new proposal."));
-      if (await host.check(id) || !writable.current || target !== editor()) throw stale();
+      // Any render rebuilds the editor handle, so read it after the disk check; a closed note has cleared `writable`.
+      const target = !await host.check(id) && writable.current ? editor() : undefined;
+      if (!target) throw stale();
       const current = target.readingContext(), source = target.markdown();
       if (!current) throw stale();
       const headings = JSON.stringify(scrap.anchor.headings);
