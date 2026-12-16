@@ -424,7 +424,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   useLayoutEffect(() => { layersRef.current = layers; }, [layers]);
   const lockedLayer = (kind: string) => { const id = glassLayerOf(kind); return !!id && layersRef.current[id].locked; };
   // A card on a hidden layer would save without showing; the layer it lands on refuses it like a locked one.
-  const cardRefusal = () => {
+  const cardRefusal = useCallback(() => {
     const id = activeGlassLayer(scope) ?? glassLayerOf("card");
     const target = id ? layersRef.current[id] : undefined;
     if (!id || !target) return undefined;
@@ -434,7 +434,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const { layers: shown, solo } = readGlassLayers();
     return shown === layersRef.current && solo && solo !== id
       ? manual ? "That layer is hidden. Show it to add a card." : "Another layer is shown alone. Alt-click its eye to show AI cards." : undefined;
-  };
+  }, [scope]);
   const layer = useRef<HTMLDivElement>(null);
   const [layerElement, setLayerElement] = useState<HTMLDivElement | null>(null);
   const attachLayer = useCallback((element: HTMLDivElement | null) => { layer.current = element; setLayerElement(element); }, []);
@@ -1475,7 +1475,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const fields = cardFieldsOf(card);
     if (card.answer) { fields.answer = card.answer; fields.answerAt = card.answerAt; }
     return send({ action: "add", magnet: card.id, fields, historyGroup });
-  }, [send]);
+  }, [cardRefusal, send]);
 
   // One card unfolds at a time: a popup must not bury its neighbours under a stack of panels.
   const toggleCard = useCallback((id: string) => {
@@ -3671,7 +3671,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setOpenTrash(false);
     setTool(current => current === "card" ? "select" : "card");
     setNotice(latest.current.tool === "card" ? "" : "Click on the page where the card goes. Esc cancels.");
-  }, [cardPoint, cardSpotAt, editor, root, rtlNow]);
+  }, [cardPoint, cardRefusal, cardSpotAt, editor, root, rtlNow]);
 
   // One resolver decides the engine; with none the voice items stay drawn, disabled, with the setup hint.
   useEffect(() => {
