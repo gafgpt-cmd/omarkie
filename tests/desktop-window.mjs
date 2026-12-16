@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { readdirSync, readFileSync } from "node:fs";
-import { mkdir, readdir, symlink } from "node:fs/promises";
+import { mkdir, readdir, symlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import { bundledPlugins } from "../src/plugins/catalog.ts";
 
 // Playwright's app.close() resolves on the Electron process's "close" event: every stdio pipe at EOF, not the exit.
 // Chromium's zygote, GPU, utility and renderer helpers inherit those pipes and the process group Playwright spawns
@@ -45,7 +46,14 @@ export const headlessArguments = process.platform === "linux" ? [
 
 // Playwright injects CDPScreenshotNewSurface through its electron loader only when launching the repository app; packaged-payload launches via executablePath miss it, so pass it explicitly there. As a plain command-line argument on repository launches it broke menu-desktop under headless ozone (the second menu-bar group never expanded), so repository launches rely on Playwright's injection instead. The packaged-payload screenshot hang reproduced locally without it; with it ime-desktop passes unchanged against the packaged payload and captures the evidence screenshot. The tagged-run ime-desktop timeout was stuck at 'waiting for fonts to load', so the mechanism connecting this flag to that stall is unproven.
 export const packagedScreenshotArguments = process.platform === "linux" ? [...headlessArguments, "--enable-features=CDPScreenshotNewSurface"] : headlessArguments;
-export async function isolatedEnvironment(environment) {
+// A fresh profile turns every bundled plugin on. Suites start from a stored all-off profile so each proves its own feature;
+// suites about the fresh-profile default pass { pluginDefaults: true }. A profile the suite already wrote stays.
+const pluginsOff = JSON.stringify(Object.fromEntries(bundledPlugins.filter(plugin => !plugin.renderer).map(plugin => [plugin.id, { enabled: false }])));
+export async function isolatedEnvironment(environment, { pluginDefaults = false } = {}) {
+  if (!pluginDefaults && environment.OMARKIE_DATA_DIR) {
+    await mkdir(environment.OMARKIE_DATA_DIR, { recursive: true });
+    await writeFile(path.join(environment.OMARKIE_DATA_DIR, "plugin-preferences.json"), pluginsOff, { flag: "wx" }).catch(error => { if (error.code !== "EEXIST") throw error; });
+  }
   if (process.platform !== "linux") return environment;
   const directory = environment.OMARKIE_DATA_DIR;
   const runtime = path.join(directory, "runtime");
