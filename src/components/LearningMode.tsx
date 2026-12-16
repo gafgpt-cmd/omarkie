@@ -884,10 +884,11 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
 
   function acceptProposal(scrap: Scrap) {
     void change(async () => {
-      const target = editor();
-      if (!target || !writable.current || !scrap.anchor || !scrap.before || !safeProposal(scrap.body)) throw new Error(t("当前不可编辑"));
+      if (!editor() || !writable.current || !scrap.anchor || !scrap.before || !safeProposal(scrap.body)) throw new Error(t("当前不可编辑"));
       const stale = () => new Error(t("The paragraph changed. Ask for a new proposal."));
-      if (await host.check(id) || !writable.current || target !== editor()) throw stale();
+      // Any render rebuilds the editor handle, so read it after the disk check; a closed note has cleared `writable`.
+      const target = !await host.check(id) && writable.current ? editor() : undefined;
+      if (!target) throw stale();
       const current = target.readingContext(), source = target.markdown();
       if (!current) throw stale();
       const headings = JSON.stringify(scrap.anchor.headings);
