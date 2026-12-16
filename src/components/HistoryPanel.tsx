@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { goToStep, useHistoryList, type HistoryStep } from "../app-history";
-import { ownerNames } from "../history-names";
+import { ownerNames, textStepName } from "../history-names";
 import { t } from "../i18n";
 import { useRightPanel } from "./right-panel";
 import "./history-panel.css";
@@ -28,7 +28,7 @@ function stepLabels(): Record<string, string> {
   };
 }
 export const stepLabel = (step: HistoryStep, labels = stepLabels()) => {
-  const name = step.name ?? ownerNames[step.owner];
+  const name = step.text ? textStepName(step.text.kind, step.text.inserted) : step.name ?? ownerNames[step.owner];
   return (name && labels[name]) || t("Change");
 };
 

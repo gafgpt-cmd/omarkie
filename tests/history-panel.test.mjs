@@ -64,6 +64,8 @@ test("a new step after going back cuts the greyed steps", async () => {
     assert.equal(at, 5);
     assert.equal(steps.at(-1).name, "Paste");
     assert.deepEqual(owner.applied, [1, 2, 3, 4, 99]);
+    owner.step(100, { kind: "typing", inserted: true });
+    assert.deepEqual(historyList().steps.at(-1), { owner: "text", text: { kind: "typing", inserted: true } }, "a page edit keeps its change kind for the panel to name");
   } finally { owner.release(); }
 });
 

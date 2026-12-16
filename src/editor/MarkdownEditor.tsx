@@ -27,7 +27,6 @@ import type { Preferences } from "../preferences";
 import type { BlockArguments } from "./blockCommands.ts";
 import { t } from "../i18n";
 import { didStep, redidStep, undidStep } from "../app-history";
-import { textStepName } from "../history-names";
 import type { Heading } from "./markdown.ts";
 import { localImageSources, numberedBlocks, rememberImageSizes, speechText } from "./markdown.ts";
 import { ttsTextLimit } from "../../shared/tts.mjs";
@@ -751,7 +750,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       // The app history keeps the order of steps across panels; only the document on screen is edited.
       model.current.onHistory = (step, kind = "", inserted = false) => {
         if (root.current?.closest(".document-editor")?.hasAttribute("hidden")) return;
-        if (step === "did") didStep("text", textStepName(kind, inserted));
+        if (step === "did") didStep("text", { kind, inserted });
         else (step === "undid" ? undidStep : redidStep)("text");
       };
       let cancelled = false, started = false;

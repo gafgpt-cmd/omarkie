@@ -6,7 +6,9 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 export interface HistoryOwner { undo(): unknown; redo?(): unknown }
 export const kept = "kept";
 // `name`: what the History panel calls the step ("Type text", "Highlight"); its owner's name when none was given.
-export interface HistoryStep { readonly owner: string; readonly name?: string }
+// `text`: a page edit's change kind, named by the History panel only when it opens.
+export interface TextChange { readonly kind: string; readonly inserted: boolean }
+export interface HistoryStep { readonly owner: string; readonly name?: string; readonly text?: TextChange }
 type Step = HistoryStep;
 
 const limit = 300;
@@ -38,8 +40,8 @@ export function ownHistory(owner: string, handlers: HistoryOwner) {
   return () => { if (owners.get(owner) === handlers) owners.delete(owner); };
 }
 // The owner made a new step.
-export function didStep(owner: string, name?: string) {
-  past.push(name ? { owner, name } : { owner });
+export function didStep(owner: string, name?: string | TextChange) {
+  past.push(typeof name === "string" ? { owner, name } : name ? { owner, text: name } : { owner });
   if (past.length > limit) past.shift();
   future.length = 0;
   publish(true);

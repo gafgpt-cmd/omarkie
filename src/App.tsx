@@ -31,7 +31,7 @@ const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").th
 import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
-import { HistoryPanel } from "./components/HistoryPanel";
+const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
@@ -1535,7 +1535,7 @@ export default function App() {
           </>
         )}
       </main>
-      {historyOpen ? <HistoryPanel close={toggleHistory} />
+      {historyOpen ? <Suspense fallback={null}><HistoryPanel close={toggleHistory} /></Suspense>
         : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
