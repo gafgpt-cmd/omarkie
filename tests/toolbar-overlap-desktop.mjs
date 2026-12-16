@@ -51,7 +51,7 @@ try {
     const names = [...document.querySelectorAll(".toolbar button")].map(node => ({ text: node.textContent.trim(), label: node.getAttribute("aria-label") ?? "", title: node.getAttribute("title") ?? "", shown: node.getBoundingClientRect().width > 0 }));
     return { menus, right, title, overlaps, width: innerWidth, names,
       labels: [...document.querySelectorAll(".toolbar-label")].map(node => getComputedStyle(node).display),
-      titleShown: getComputedStyle(document.querySelector(".document-title")).display !== "none" };
+      titleShown: [".document-title", ".document-title-text"].every(selector => { const node = document.querySelector(selector); return !node || getComputedStyle(node).display !== "none"; }) };
   });
 
   // Shrinking from a wider window: the old width already passes a lower bound, so wait for both bounds.
@@ -100,6 +100,21 @@ try {
     setTimeout(() => { observer.disconnect(); resolve(count); }, 1000);
   }));
   assert.ok(mutations < 40, `the shell settles when idle; ${mutations} DOM mutations in a quiet second`);
+
+  // Fold on: its pill shares the row, so the title shows a word or goes; never one letter beside the pill.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
+  await settle(1440);
+  await page.getByRole("button", { name: "Learning mode", exact: true }).click();
+  await page.locator(".fold-toggle:visible").first().click();
+  await expect(page.locator(".toolbar-fold")).toBeVisible();
+  for (const width of [901, 960, 1024, 1100, 1180, 1440]) {
+    await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 900), width);
+    await settle(width);
+    const state = await measure();
+    assert.deepEqual(state.overlaps, [], `${width}px Fold on: title-bar controls overlap (${state.overlaps.join(", ")})`);
+    assert.ok(!state.titleShown || state.title.width >= 50, `${width}px Fold on: the title shows a word or hides (${state.title.width.toFixed(0)} px)`);
+    if (evidence) await page.screenshot({ path: path.join(evidence, `toolbar-fold-${width}.png`) });
+  }
   assert.deepEqual(errors, []);
-  console.log(`PASS: menus, title and buttons never overlap at 760, 720 and the ${minimum} px minimum, light and dark; idle shell settles (${mutations} mutations/s)`);
+  console.log(`PASS: menus, title and buttons never overlap at 760, 720 and the ${minimum} px minimum, light and dark; idle shell settles (${mutations} mutations/s); Fold on never squeezes the title to a letter`);
 } finally { await closeElectron(app); }

@@ -27,7 +27,8 @@ const liveNote = "Read the contour interval before estimating a slope.";
 const liveEdit = "A saddle is the low point between two peaks.";
 const answer = "The same elevation change occurs across a **shorter horizontal distance**.";
 // Another vault note the Tutor should cite: found by the local lexical index, opened and selected on click.
-const terrain = "terrain.md", slope = "Steepness shows where contour lines bunch together: their spacing sets the gradient.";
+// Longer than the 160-character source preview, so the list shows its whole-word cut.
+const terrain = "terrain.md", slope = "Steepness shows where contour lines bunch together: their spacing sets the gradient, and the closer the lines sit on the map, the faster the ground climbs between two of them.";
 const fakeBin = path.join(temp, "fake-bin");
 for (const folder of [home, vault, other, fakeBin]) await mkdir(folder);
 const fakeClaude = path.join(fakeBin, "claude");
@@ -234,6 +235,10 @@ try {
   await expect(reply).not.toContainText("[S1]");
   await expect(reply.getByText("No vault section supports this answer.")).toHaveCount(0);
   await expect(reply.getByRole("list", { name: "Vault sources" })).toContainText(`S1 · ${terrain}:5 · Terrain › Slope`);
+  // A long block previews whole words and says it goes on, never a word cut in half.
+  const preview = (await reply.getByRole("list", { name: "Vault sources" }).locator("li button > span").first().textContent()) ?? "";
+  assert.ok(preview.endsWith("…"), `the cut preview ends with an ellipsis (${preview})`);
+  assert.ok(slope.startsWith(preview.slice(0, -1)) && /^[\s.,;:]/.test(slope.slice(preview.length - 1)), `the preview stops on a whole word (${preview})`);
   await snapshot("reply-and-proposals");
   await button(reply, "Stick on paragraph").click();
   await expect(button(reply, "Pinned to paragraph")).toBeDisabled();

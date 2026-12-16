@@ -162,6 +162,15 @@ try {
   await expect(note).not.toHaveAttribute("data-editing", "true");
   assert.equal(await page.evaluate(() => { const element = document.querySelector(".glass-note"); element.focus(); return document.activeElement === element; }), false);
 
+  // An empty shelf looks empty without a hover: its edge and name differ from a shelf that holds marks.
+  const shelves = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .glass-layer-row")].map(row => {
+    const name = row.querySelector(".glass-layer-name"), style = getComputedStyle(row), words = getComputedStyle(name);
+    return { id: row.dataset.glassLayerRow, empty: row.hasAttribute("data-empty"), edge: style.borderTopStyle, fill: style.backgroundColor, ink: words.color, slant: words.fontStyle };
+  }));
+  const used = shelves.find(shelf => !shelf.empty), empty = shelves.find(shelf => shelf.empty);
+  assert.ok(used && empty, `the rail shows a used and an empty shelf (${JSON.stringify(shelves)})`);
+  for (const shelf of shelves.filter(item => item.empty))
+    assert.ok(shelf.edge !== used.edge && shelf.fill !== used.fill && shelf.ink !== used.ink && shelf.slant !== used.slant, `${shelf.id}: an empty shelf looks empty (${JSON.stringify({ shelf, used })})`);
   await capture(page, "layers-light-1440");
   await theme(page, "omarchy-dark");
   await capture(page, "layers-dark-1440");
@@ -181,6 +190,14 @@ try {
   await expect(sheet).toHaveAttribute("aria-pressed", "false");
   await sheet.click();
   await expect(sheet).toHaveAttribute("aria-pressed", "true");
+  // A sheet name too long for its chip ends in "…"; the chip itself never cuts it bare.
+  const sheetChips = await page.evaluate(() => [...document.querySelectorAll(".layers-rail .study-sheet-list .study-sheet")].map(button => {
+    const name = button.querySelector(".study-sheet-name");
+    return { text: button.textContent, bare: button.scrollWidth > button.clientWidth + 1,
+      cut: !!name && name.scrollWidth > name.clientWidth + 1, ellipsis: !!name && getComputedStyle(name).textOverflow === "ellipsis" };
+  }));
+  assert.ok(sheetChips.some(chip => chip.cut || chip.bare), `a long sheet name is cut in this rail (${JSON.stringify(sheetChips)})`);
+  for (const chip of sheetChips) assert.ok(!chip.bare && (!chip.cut || chip.ellipsis), `${chip.text}: a cut sheet name ends in "…" (${JSON.stringify(chip)})`);
 
   await theme(page, "omarchy-light");
   await resize(app, page, 720);

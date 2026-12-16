@@ -1,6 +1,7 @@
 .study-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0 0 10px; padding: 0; counter-reset: none; }
 .study-steps li { display: flex; align-items: center; }
-.study-steps li + li::before { content: "→"; color: var(--muted); margin-inline-end: 4px; font-size: 12px; }
+/* The arrow trails its step, so a wrapped strip ends a line with "→" and never starts one with it. */
+.study-steps li:not(:last-child)::after { content: "→"; color: var(--muted); margin-inline-start: 4px; font-size: 12px; }
 .study-steps button {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px;
   background: var(--paper, transparent); color: var(--ink, inherit); font: inherit; font-size: 12px; cursor: pointer;

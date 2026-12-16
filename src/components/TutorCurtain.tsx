@@ -2,6 +2,7 @@ import { RenderedHtml } from "./RenderedHtml";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Sparkles, X } from "lucide-react";
 import { payloadQuestionLength } from "../../shared/payload-endpoint.mjs";
+import { citationPreview } from "../../shared/tutor-citations.mjs";
 import type { ReadingTarget } from "../../shared/reading-store.ts";
 import { host } from "../host";
 import { t } from "../i18n";
@@ -158,7 +159,7 @@ export default function TutorCurtain({ target, studyTarget, draft, preferences, 
         {reply.sources && (answer?.cited.length ? <ol className="tutor-sources" aria-label={t("Vault sources")}>
           {answer.cited.map(source => <li key={source.id}><button type="button" onClick={() => void follow(source)}>
             <strong>{source.id} · {source.doc}:{source.line}{source.headings.length ? ` · ${source.headings.join(" › ")}` : ""}</strong>
-            <span>{source.text.slice(0, 160)}</span>
+            <span>{citationPreview(source.text)}</span>
           </button></li>)}
         </ol> : <p className="tutor-uncited">{t("No vault section supports this answer.")}</p>)}
         <div className="study-actions">

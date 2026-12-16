@@ -72,7 +72,7 @@ import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, s
 import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
 import { glassStepName } from "../history-names";
-import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
+import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, readGlassLayers, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
 import { wordAt, wordRect } from "../glass/arrow-words";
@@ -423,6 +423,18 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const layersRef = useRef(layers);
   useLayoutEffect(() => { layersRef.current = layers; }, [layers]);
   const lockedLayer = (kind: string) => { const id = glassLayerOf(kind); return !!id && layersRef.current[id].locked; };
+  // A card on a hidden layer would save without showing; the layer it lands on refuses it like a locked one.
+  const cardRefusal = useCallback(() => {
+    const id = activeGlassLayer(scope) ?? glassLayerOf("card");
+    const target = id ? layersRef.current[id] : undefined;
+    if (!id || !target) return undefined;
+    const manual = id !== "cards";
+    if (target.locked) return manual ? "That layer is locked." : "AI cards layer is locked.";
+    if (!target.visible) return manual ? "That layer is hidden. Show it to add a card." : "AI cards layer is hidden. Show it to add a card.";
+    const { layers: shown, solo } = readGlassLayers();
+    return shown === layersRef.current && solo && solo !== id
+      ? manual ? "That layer is hidden. Show it to add a card." : "Another layer is shown alone. Alt-click its eye to show AI cards." : undefined;
+  }, [scope]);
   const layer = useRef<HTMLDivElement>(null);
   const [layerElement, setLayerElement] = useState<HTMLDivElement | null>(null);
   const attachLayer = useCallback((element: HTMLDivElement | null) => { layer.current = element; setLayerElement(element); }, []);
@@ -1449,7 +1461,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   }, [send]);
 
   const createCard = useCallback((card: GlassCard) => {
-    if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return Promise.resolve(undefined); }
+    const refused = cardRefusal(); if (refused) { setNotice(refused); return Promise.resolve(undefined); }
     if (card.card === "prompt") return send({ action: "add", magnet: card.id, fields: cardFieldsOf(card) }).then(value => {
       if (value?.magnet) setCards(current => [...current.filter(item => item.id !== card.id), card]);
       return value;
@@ -1463,7 +1475,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const fields = cardFieldsOf(card);
     if (card.answer) { fields.answer = card.answer; fields.answerAt = card.answerAt; }
     return send({ action: "add", magnet: card.id, fields, historyGroup });
-  }, [send]);
+  }, [cardRefusal, send]);
 
   // One card unfolds at a time: a popup must not bury its neighbours under a stack of panels.
   const toggleCard = useCallback((id: string) => {
@@ -2905,7 +2917,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     // A second press while the agent works says so instead of doing nothing.
     if (summarizing) { setNotice(t("Asking {{agent}} for a summary…", { agent: live?.owner ?? "" })); return; }
     if (!live?.owner) { setNotice(aiSetup); setupAi?.(); return; }
-    if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
+    const refused = cardRefusal(); if (refused) { setNotice(refused); return; }
     const current = editor(), picked = current && readingSelection(current, root);
     if (picked) {
       const quote = noteHead(picked.target.quote);
@@ -3631,7 +3643,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // Card: selected text puts it beside the selection; the keyboard puts it beside the paragraph being read;
   // a click arms the page so the next click (or a drag from the button) says where it goes.
   const startCard = useCallback((keyboard: boolean) => {
-    if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
+    const refused = cardRefusal(); if (refused) { setNotice(refused); return; }
     const selection = window.getSelection();
     const range = selection && !selection.isCollapsed && selection.rangeCount && root.contains(selection.anchorNode) ? selection.getRangeAt(0) : undefined;
     const picked = range?.getBoundingClientRect();
@@ -3659,7 +3671,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setOpenTrash(false);
     setTool(current => current === "card" ? "select" : "card");
     setNotice(latest.current.tool === "card" ? "" : "Click on the page where the card goes. Esc cancels.");
-  }, [cardPoint, cardSpotAt, editor, root, rtlNow]);
+  }, [cardPoint, cardRefusal, cardSpotAt, editor, root, rtlNow]);
 
   // One resolver decides the engine; with none the voice items stay drawn, disabled, with the setup hint.
   useEffect(() => {
@@ -4173,8 +4185,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     markdown={() => editor()?.markdown() ?? ""}
     close={() => setCardSpot(undefined)} create={card => {
       // A locked layer refuses in the dialog with its own reason, not the generic save failure.
-      if (card.card === "prompt") return lockedLayer("card") ? Promise.reject(new Error("AI cards layer is locked."))
-        : createCard(card).then(value => !!value?.magnet);
+      if (card.card === "prompt") { const refused = cardRefusal(); return refused ? Promise.reject(new Error(refused)) : createCard(card).then(value => !!value?.magnet); }
       // The new card opens where it was put, its title ready to type over.
       setFreshCard(card.id);
       void createCard({ ...card, free: true, x: cardSpot.x, y: cardSpot.y, w: cardSpot.w, folded: false });
