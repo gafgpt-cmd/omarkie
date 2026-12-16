@@ -24,6 +24,8 @@ for (const [name, content] of Object.entries(files)) await writeFile(path.join(v
 const dashboard = path.join(vault, "dashboard.md"), source = files["dashboard.md"];
 const record = { id: "fixture", path: dashboard, name: "dashboard.md", content: source, savedContent: source, diskHash: createHash("sha256").update(source).digest("hex"), lineEnding: "\n" };
 await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }));
+// Bundled plugins default on; this profile turned both ports off, so they load only when the Plugin Manager enables them.
+await writeFile(path.join(home, "plugin-preferences.json"), JSON.stringify({ dataview: { enabled: false }, spaced_repetition: { enabled: false } }));
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const ports = /\/(?:dataview|spaced_repetition)-[^/]+\.js$/;
