@@ -55,7 +55,7 @@ async function focusOn(page, id) {
   await landed(page);
 }
 
-const { app, page, errors, t } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) for context.\n` });
+const { app, page, errors, t } = await launch("en", { "ward.md": `${ward}\n\nSee [reference](#explode-focus-target) and [[ward]] for context.\n` });
 try {
   await page.evaluate(() => window.desktop.glassState({ action: "write", visible: true }));
   await page.reload();
@@ -231,6 +231,17 @@ try {
   const linked = await view(page).getAttribute("data-focus");
   await page.keyboard.press("Shift+Tab");
   await expect(view(page)).not.toHaveAttribute("data-focus", linked);
+  await expect(view(page)).toBeFocused();
+  // A wiki link in a part starts no window navigation: the main process cancels it and the page would wait on it forever.
+  await app.evaluate(({ BrowserWindow }) => {
+    globalThis.explodeNavigations = [];
+    BrowserWindow.getAllWindows()[0].webContents.on("did-start-navigation", details => { if (details.isMainFrame && !details.isSameDocument) globalThis.explodeNavigations.push(details.url); });
+  });
+  const wiki = page.locator('.explode-part-body a[href^="omarkie-wiki:"]').first();
+  await wiki.click();
+  await expect(wiki).toBeFocused({ timeout: 5000 });
+  assert.deepEqual(await app.evaluate(() => globalThis.explodeNavigations), [], "a wiki link click navigates the window");
+  await page.keyboard.press("Shift+Tab");
   await expect(view(page)).toBeFocused();
 
   // D turns the dial and lands in the bar; the bar + layer controls keep their own Tab ring; Esc returns to the canvas.
