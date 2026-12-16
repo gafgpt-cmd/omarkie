@@ -950,6 +950,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           </div>
         )}
         {editingImage && <ImageDialog image={editingImage} documentId={record.id} options={{ ...preferences }} close={() => { setEditingImage(null); rich.current?.restore(); }} submit={value => {
+          if (editingBlocked()) return;
           const doc = model.current!; if (doc.text.slice(editingImage.from, editingImage.to) !== editingImage.source) { callbacks.current.onError(t("图片源码已变化，请重新选择图片。")); return; }
           doc.closeGroup(); doc.replace(editingImage.from, editingImage.to, value, "image-edit"); rich.current?.render(false); publish();
         }} />}
