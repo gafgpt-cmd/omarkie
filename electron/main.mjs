@@ -143,6 +143,9 @@ let window,
   closing = false;
 const pending = [], pendingPdfs = [], pendingLinks = [];
 let rendererReady = false;
+// Glass storage and index modules load once the first window is shown: their import holds the main thread ~0.5 s.
+let firstWindowShown;
+const firstWindowSettled = new Promise(resolve => { firstWindowShown = resolve; });
 let revealWindow = () => {};
 let speech;
 function stopSpeech() { speech?.abort(); speech = undefined; }
@@ -271,7 +274,7 @@ async function glassOcrRegion(payload) {
   return runOcr(bytes);
 }
 
-let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
 let syncTokens;
 // Fold of the open vault: loads on first use and closes with the vault's Glass storage.
 let foldRuntime = null, readPreferences = () => null;
@@ -396,7 +399,7 @@ async function closeGlassRuntimeNow() {
   const current = glassRuntime, fold = foldRuntime;
   foldRuntime = null;
   await fold?.then(host => host.close()).catch(() => {});
-  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
   current.driveEngine?.close();
   await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
@@ -426,6 +429,8 @@ async function syncGlassNow(folder) {
     await bindGlassBridge(folder, root);
     step("bridge");
     if (testGlassDelay) { await new Promise(resolve => setTimeout(resolve, testGlassDelay)); step("test-delay"); }
+    await firstWindowSettled;
+    if (glassRuntime.folder !== folder) return;
     const [{ GlassService }, { GlassSync }] = await Promise.all([import("./glass-service.mjs"), import("./glass-sync.mjs")]);
     step("import");
     if (glassRuntime.folder !== folder) return;
@@ -443,6 +448,7 @@ async function syncGlassNow(folder) {
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
+      prioritizeGlass(glassRuntime.priority);
       debugLog("glass ready");
       readiness.update({ glass: "ready" });
     } catch (error) {
@@ -626,8 +632,10 @@ async function vaultBibliography(folder) {
   return bibliography ??= new VaultBibliography(store.dataDir, folder, () => send("bibliography-changed"));
 }
 function prioritizeGlass(file) {
+  if (!file) return;
+  glassRuntime.priority = file;
   const sync = glassRuntime.sync;
-  if (!file || !sync) return;
+  if (!sync) return;
   void sync.prioritize(file).catch(() => {});
 }
 // A screen capture laid on one landscape page, scaled to fit: the printed board is the board on screen.
@@ -1404,6 +1412,7 @@ app
     const holdQuitForGlass = event => {
       if (!quitAfterGlass && !glassWork.size && !glassRuntime.service && !glassRuntime.close && !glassRuntime.folder && !foldRuntime) return;
       event.preventDefault();
+      firstWindowShown();
       quitAfterGlass ??= (async () => {
         // The writes the page still holds are Glass requests: they go in before the latch refuses them.
         await drainGlassWrites();
@@ -1606,6 +1615,7 @@ app
           if (created.isDestroyed()) return;
           if (/^#[0-9a-f]{3,8}$/i.test(color)) created.setBackgroundColor(color);
           if (process.env.OMARKIE_TEST_HIDDEN !== "1") { created.show(); startupMark("window-shown"); }
+          firstWindowShown();
         });
       };
       created.once("ready-to-show", () => { startupMark("ready-to-show"); paintReady = true; revealWindow(); });
@@ -1646,7 +1656,7 @@ app
       // a renderer that keeps dying is left alone after three tries in a minute.
       let reloads = [];
       contents.on("render-process-gone", (_event, details) => {
-        stopSpeech(); detachTutor(contents);
+        stopSpeech(); detachTutor(contents); firstWindowShown();
         console.error(`Omarkie renderer gone: ${details.reason} (exit ${details.exitCode})`);
         debugLog("renderer gone", details.reason, details.exitCode);
         rendererReady = false;
@@ -1661,6 +1671,7 @@ app
       });
       created.on("unresponsive", () => { console.error("Omarkie window unresponsive"); debugLog("window unresponsive"); });
       created.on("responsive", () => { console.error("Omarkie window responsive again"); debugLog("window responsive"); });
+      contents.on("did-fail-load", () => firstWindowShown());
       contents.on("did-start-navigation", details => { if (details.isMainFrame && !details.isSameDocument) detachTutor(contents); });
       window.webContents.on("will-navigate", (event) => event.preventDefault());
       if (process.platform === "linux") window.setMenuBarVisibility(false);
@@ -1686,6 +1697,7 @@ app
         detachTutor(contents);
         window = null;
         rendererReady = false;
+        firstWindowShown();
         releaseBibliography();
       });
     }

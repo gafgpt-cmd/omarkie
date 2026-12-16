@@ -151,7 +151,7 @@ async function measure(kind, file, title, directory) {
       }, { editor, finalParagraph }, { polling: "raf", timeout: 3000 });
       return { bigNote: elapsed, bigNoteScroll: performance.now() - scrolling };
     }
-    return { launch: elapsed, launchStages: trace.launch };
+    return { launch: elapsed, launchMainReady: trace.launch["main-process-ready"], launchRendererReady: trace.launch["renderer-ready"], launchStages: trace.launch };
   } finally { await application.close(); }
 }
 

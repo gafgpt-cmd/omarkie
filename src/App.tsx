@@ -25,6 +25,7 @@ import { commandForKey, commandKey, commandsByAction } from "./commands";
 import { focusScopes, loadPreferences, type UiLevel } from "./preferences";
 import { useSentenceFocus } from "./focus-sentence";
 import { requestGlassTool, type GlassToolRequest } from "./glass/tool-request";
+import { stepLayer } from "./glass/layer-step";
 import { applyFonts } from "./fonts";
 const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").then(module => ({ default: module.PreferencesDialog })));
 import { InsertDialog } from "./components/InsertDialog";
@@ -1118,7 +1119,7 @@ export default function App() {
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
       window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), learningEnabled ? 0 : 400);
     }
-    else if (action === "layer-next" || action === "layer-previous") window.dispatchEvent(new CustomEvent("omarkie:layer-step", { detail: action, cancelable: true }));
+    else if (action === "layer-next" || action === "layer-previous") stepLayer(action, readingVisible);
     else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
     else if (action === "side-tile") swapSideTile();
     else if (action === "side-tile-wider" || action === "side-tile-narrower") sizeSideTile(action === "side-tile-wider" ? 1 : -1);

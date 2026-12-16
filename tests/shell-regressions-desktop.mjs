@@ -641,7 +641,7 @@ test("L1 Level switch steps by arrow keys; Simple tools undo an edit and reach G
   await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
   await radio("Simple").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(radio("Student")).toHaveAttribute("aria-checked", "true");
+  await expect(radio("Student")).toHaveAttribute("aria-checked", "true"); await expect(radio("Student")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(page.locator(".app-shell.level-research")).toHaveCount(1); await expect(radio("Research")).toBeFocused();
   await expect(kid).toHaveCount(0); await expect(page.locator(".menu-bar")).toHaveCount(1);
@@ -650,11 +650,10 @@ test("L1 Level switch steps by arrow keys; Simple tools undo an edit and reach G
 
 test("L2 layer keys say how to show Glass, then step the front layer", async () => {
   await page.keyboard.press("Control+Shift+Y"); await expect(page.locator(".app-shell.learning-mode")).toHaveCount(1);
-  const rail = page.getByRole("region", { name: t("Layers"), exact: true }), tray = page.locator("[data-glass-tray]");
-  // The rail mounts after the Learning class; its layer keys listen only once it is there.
-  await expect(rail.getByRole("region", { name: t("Glass layers") })).toBeVisible();
+  // One press right as Learning mode turns on, before its lazy layer list mounts: the key must wait, not drop.
   await page.keyboard.press("Alt+BracketRight");
   await expect(page.getByRole("complementary", { name: t("文档侧栏") }).getByRole("alert")).toHaveText(t("Glass is off. Press G to show glass, then its layers."));
+  const rail = page.getByRole("region", { name: t("Layers"), exact: true }), tray = page.locator("[data-glass-tray]");
   await rail.locator("[data-glass-toggle]").click();
   await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1);
   await tray.locator('[data-glass-tool="sticker"]').click();

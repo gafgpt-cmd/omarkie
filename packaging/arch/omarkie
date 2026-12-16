@@ -3,18 +3,22 @@ set -euo pipefail
 
 minimum_electron=43
 app=/usr/lib/omarkie/app.asar
+# Installed packages and the unversioned runtime's version come from these paths; no process is spawned to learn them.
+pacman_db=/var/lib/pacman/local
+electron_lib=/usr/lib/electron
 axi=false
 if [[ ${0##*/} == omarkie-axi ]]; then axi=true; fi
 
 electron=
 newest=$((minimum_electron - 1))
-installed=$(pacman -Qq 2>/dev/null) || installed=
-while IFS= read -r package; do
+for entry in "$pacman_db"/electron*; do
+  package=${entry##*/}
+  package=${package%-*-*}
   if [[ $package =~ ^(electron([1-9][0-9]*))(-bin)?$ ]]; then
     candidate=${BASH_REMATCH[1]}
     major=${BASH_REMATCH[2]}
   elif [[ $package == electron ]] &&
-      version=$(ELECTRON_RUN_AS_NODE=1 electron -p 'process.versions.electron' 2>/dev/null) &&
+      [[ -r $electron_lib/version ]] && { IFS= read -r version || [[ -n $version ]]; } < "$electron_lib/version" &&
       [[ $version =~ ^([1-9][0-9]*)\.[0-9]+\.[0-9]+$ ]]; then
     candidate=electron
     major=${BASH_REMATCH[1]}
@@ -25,7 +29,7 @@ while IFS= read -r package; do
     newest=$major
     electron=$candidate
   fi
-done <<< "$installed"
+done
 
 if [[ -z $electron ]]; then
   message="Omarkie cannot start: no usable Electron runtime found. Check the Arch electron package installation (Electron $minimum_electron or newer)."

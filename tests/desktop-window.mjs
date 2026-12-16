@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { mkdir, readdir, symlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -29,6 +30,23 @@ export async function isolatedEnvironment(environment) {
     isolated.DISPLAY = display;
     if (environment.XAUTHORITY) isolated.XAUTHORITY = environment.XAUTHORITY;
   }
+  return isolated;
+}
+
+// Read aloud falls back to an installed system voice, so a launch expecting "not configured" sees PATH with those voices shadowed out.
+export async function withoutSystemVoice(environment) {
+  const voices = new Set(["spd-say", "espeak-ng", "espeak"]), folders = [];
+  for (const [index, folder] of (environment.PATH ?? "").split(path.delimiter).filter(Boolean).entries()) {
+    const names = await readdir(folder).catch(() => []);
+    if (!names.some(name => voices.has(name))) { folders.push(folder); continue; }
+    const shadow = path.join(environment.OMARKIE_DATA_DIR, "path", String(index));
+    await mkdir(shadow, { recursive: true });
+    await Promise.all(names.filter(name => !voices.has(name)).map(name => symlink(path.join(folder, name), path.join(shadow, name)).catch(error => { if (error.code !== "EEXIST") throw error; })));
+    folders.push(shadow);
+  }
+  const isolated = { ...environment, PATH: folders.join(path.delimiter) };
+  const { offlineVoice } = await import("../electron/tts.mjs");
+  assert.equal(await offlineVoice(isolated.PATH), "", "a system voice is still on PATH");
   return isolated;
 }
 
