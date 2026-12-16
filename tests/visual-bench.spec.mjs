@@ -186,7 +186,7 @@ test("glass", async ({}, info) => twice(info, async () => {
     await capture("clip-open");
     await clip.locator("[data-clip-fold]").click();
     await capture("clip-folded");
-    await page.locator("[data-glass-ask]").click();
+    await page.locator("[data-glass-ask-here]").click();
     await expect(page.locator("[data-bubble-panel]")).toBeVisible();
     await capture("ask-bubble");
     await page.keyboard.press("Escape");

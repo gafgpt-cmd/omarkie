@@ -177,7 +177,8 @@ How to open:
 | **Tracing sheet / Ruler** | Pencil / Ruler icon | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |
 | **Compare images** | Columns icon | Before/after slider between any 2 images already pinned to Glass. |
 | **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
-| **Ask** | `Alt+?` or **Ask** | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Ask here** | `Alt+?` or speech-bubble icon | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Ask (AI summary)** | **Ask** | Connected agent summarizes the selection into an AI card beside it. Nothing selected: confirm, then a whole-note summary pins at the top. Over ~24 KB only the start goes; the card title says so. One Undo removes it. No agent: opens Tutor setup. |
 | **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
 | **Card** | **Card** button | Create a margin **Glass card** (see §7). |
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |

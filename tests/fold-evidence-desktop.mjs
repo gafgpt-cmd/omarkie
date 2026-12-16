@@ -241,6 +241,8 @@ try {
   const lensScroller = page.locator(".fold-scroller");
   await lensScroller.evaluate(element => { element.style.overflowAnchor = "none"; });
   await definitionUnit.evaluate(element => { element.style.display = "none"; });
+  // A frame must lay out the hidden line, or the observer never sees a size change to follow when it comes back.
+  await settle(page);
   await page.keyboard.down("Alt");
   await expect(lens(page).filter({ hasText: definition })).toHaveCount(0);
   await definitionUnit.evaluate(element => { element.style.display = ""; });

@@ -1,11 +1,11 @@
 import type { ReadingTarget } from "../../shared/reading-store.ts";
 import type { TutorSource } from "../types";
-export type TutorVerb = "answer" | "propose" | "simplify" | "check" | "explain" | "quiz" | "grade" | "exam" | "glossary" | "study";
+export type TutorVerb = "answer" | "propose" | "simplify" | "check" | "explain" | "quiz" | "grade" | "exam" | "glossary" | "study" | "summarize";
 export type TutorDraft = { anchor: ReadingTarget; verb: TutorVerb; text?: string; parent?: string; context?: { before?: string; after?: string }; run?: string };
 export type TutorReply = TutorDraft & { question: string; body: string; id: string; replacement?: string; confidence?: 1 | 2 | 3; sources?: TutorSource[]; pieces?: unknown[] };
 export const tutorLabels = {
   answer: "Answer", propose: "Propose edit", simplify: "Simplify", check: "Check correction", explain: "Explain back",
-  quiz: "Quiz me", grade: "Check my answer", exam: "Exam points", glossary: "Glossary", study: "Study it up",
+  quiz: "Quiz me", grade: "Check my answer", exam: "Exam points", glossary: "Glossary", study: "Study it up", summarize: "Summarize",
 } as const;
 export function tutorReply(draft: TutorDraft, question: string, body: string): TutorReply {
   const result = { ...draft, question, body, id: crypto.randomUUID() };

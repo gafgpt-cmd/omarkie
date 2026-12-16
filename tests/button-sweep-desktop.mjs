@@ -4,10 +4,14 @@
 // Each click starts from the area's own state; a click that leaves the app elsewhere relaunches a fresh copy.
 // BUTTON_SWEEP_REPORT=<file> writes the grid as Markdown; BUTTON_SWEEP_ONLY=<regex> limits the areas.
 // Known product bugs owned elsewhere sit in `known`: they must still fail; an unexpected pass fails the run.
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
+import { decode } from "@toon-format/toon";
+import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect as baseExpect } from "playwright/test";
 import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
@@ -40,6 +44,10 @@ const skip = new Map([
 ]);
 // `area|name|check` -> why it is expected to fail today (owner). Each must still fail; drop the entry once it passes.
 const known = new Map();
+// The open vault and its env: the stub local agent (omarkie-axi poll/reply, no network) runs there.
+let agentAt;
+const axi = async (...args) => decode((await promisify(execFile)(electron, [path.resolve("electron/omarkie-axi.mjs"), ...args],
+  { cwd: agentAt.vault, env: { ...agentAt.env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 30_000 })).stdout);
 
 async function freshHome() {
   const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-button-sweep-"));
@@ -51,6 +59,7 @@ async function freshHome() {
     content: source, savedContent: source, diskHash: "0".repeat(64), lineEnding: "\n" }] }), "utf8");
   const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en", OMARKIE_TEST_HIDDEN: process.env.OMARKIE_TEST_HIDDEN ?? "0" });
   delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
+  agentAt = { vault, env };
   return env;
 }
 
@@ -285,6 +294,21 @@ async function undoButton() {
   return "Edit Undo";
 }
 
+// The AI button past its setup hint: a stub agent answers a selection ask, and an AI card with its text must appear.
+async function askAiEffect(area, item) {
+  const text = "Sweep stub summary.", check = { ...item, name: `${item.name} with a stub agent` };
+  const waiting = axi("poll", "--owner", "Sweep agent", "--wait").catch(error => ({ error }));
+  const ask = tray().locator("[data-glass-ask]");
+  await expect(ask).not.toHaveAttribute("data-glass-ask-setup", "true", { timeout: 15_000 });
+  await rich().getByText(lines.b).selectText();
+  await ask.click();
+  const polled = await waiting;
+  if (polled.error) return record(area.name, check, "no effect", `no ask reached the agent: ${String(polled.error.message).split("\n")[0].slice(0, 100)}`);
+  await axi("reply", polled.ask.id, "--text", text);
+  const shown = await page.locator(".glass-card", { hasText: text }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+  record(area.name, check, shown && polled.ask.verb === "summarize" ? "works" : "no effect", shown ? `AI card "${text}"` : `verb ${polled.ask.verb}; no AI card`);
+}
+
 // Clicks one control from its area's state and sorts what happened.
 async function tryControl(area, item) {
   if (!await mark(item.key)) return record(area.name, item, "gone", "not on screen after reopening the area");
@@ -310,6 +334,7 @@ async function tryControl(area, item) {
   else if (why) record(area.name, item, "works", `listed as no-op but it acts: ${effects.join("; ")}; drop the noop entry`);
   if (!isDestructive || !effects.length) {
     if (effects.length && !why) record(area.name, item, "works", effects.join("; "));
+    if (effects.length && area.name === "glass" && item.name === "Ask AI") await askAiEffect(area, item);
     return;
   }
   const asked = await confirm();
@@ -515,6 +540,9 @@ try {
   await app?.close().catch(() => {});
 }
 
+// The AI button effect check runs whenever the glass area does; a renamed or missing button fails it.
+if (results.some(item => item.area === "glass") && !results.some(item => item.name === "Ask AI with a stub agent"))
+  record("glass", { name: "Ask AI with a stub agent", key: "ask-ai" }, "gone", "no Ask AI button in the tray");
 const expected = id => known.get(id);
 // A control the sweep could not reach or click was not tested, so it fails the run like a dead one.
 const bad = results.filter(item => ["no effect", "not undoable by button", "not undoable by Ctrl+Z", "blocked", "gone", "page error"].includes(item.result));

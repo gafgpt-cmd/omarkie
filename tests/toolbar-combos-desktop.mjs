@@ -302,7 +302,7 @@ try {
   if (runs("tools")) {
     // 1. Inventory from the live DOM: every control in the tray has a case below.
     const covered = new Set(["select", "timeline", "sticky", "image", "label", "ink", "highlighter", "eraser", "sticker", "arrow", "clip", "extra-page",
-      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
+      "cutout", "trace", "measure", "compare", "grid", "tiles", "magic", "ask-here", "ask", "study-up", "study-find", "scrub-open", "card", "labels-hide", "exam-toggle", "undo", "redo", "trash",
       "merge-ink", "tile", "board", "voice", "memo", "lecture", "ocr", "help", "gather", "media"]);
     await check("inv", "tray inventory", async () => {
       const found = await tray.locator("button").evaluateAll(buttons => buttons.map(button => {
@@ -416,10 +416,20 @@ try {
       await undoTo(base);
       await notStuck();
     });
-    await check("tool", "ask", async () => {
+    await check("tool", "ask here", async () => {
       await page.mouse.move(...Object.values(await box(para("b"))).slice(0, 2).map(value => value + 20));
-      await tray.locator("[data-glass-ask]").click();
+      await tray.locator("[data-glass-ask-here]").click();
       await expect(page.locator("[data-glass-prompt], .glass-prompt, [role=dialog]").first()).toBeVisible();
+      await notStuck();
+    });
+    await check("tool", "ask (no agent: setup hint + Tutor setup)", async () => {
+      const ask = tray.locator("[data-glass-ask]"), tutor = page.getByRole("complementary", { name: t("Tutor"), exact: true });
+      await expect(ask).toHaveAttribute("data-glass-ask-setup", "true");
+      await ask.click();
+      await expect(page.getByText(t("Connect an AI agent first: Ask opens the Tutor setup."))).toBeVisible();
+      await expect(tutor).toBeVisible();
+      await tutor.getByRole("button", { name: t("Close Tutor"), exact: true }).click();
+      await expect(tutor).toBeHidden();
       await notStuck();
     });
     await check("tool", "study it up", async () => {

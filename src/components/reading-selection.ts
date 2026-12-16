@@ -1,5 +1,13 @@
 import type { ReadingBlock, ReadingTarget } from "../../shared/reading-store.ts";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
+import { payloadInputBytes } from "../../shared/payload-endpoint.mjs";
+
+// The longest start of the note that fits one Tutor ask.
+export function noteHead(content: string) {
+  let head = content.slice(0, payloadInputBytes);
+  while (new TextEncoder().encode(head).length > payloadInputBytes) head = head.slice(0, Math.floor(head.length * 0.9));
+  return head;
+}
 
 function paths(context: ReadingContext) {
   const stack: typeof context.headings[number][] = [];

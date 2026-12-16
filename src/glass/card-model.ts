@@ -123,6 +123,14 @@ export function cardAnchor(target: { block: string; headings?: readonly string[]
   return { version: 2, landmarks: [{ kind: "block", block: target.block, headings: [...(target.headings ?? [])], ...(Number.isInteger(target.line) ? { line: target.line } : {}) }] };
 }
 
+export function aiCard(title: string, question: string, answer: string, target: Parameters<typeof cardAnchor>[0]): GlassCard {
+  return {
+    id: newCardId(), card: "ai", title, link: "", question, answer, answerAt: new Date().toISOString(),
+    choices: [], formula: "", inputs: [], unit: "", citation: "", precision: 2, proposed: false,
+    anchor: cardAnchor(target), x: 0, y: 0, w: 300, folded: false, marked: false,
+  };
+}
+
 export function cardBlock(card: GlassCard) {
   const landmark = card.anchor.landmarks.find(item => item.kind === "block");
   return landmark && landmark.kind === "block" ? landmark : undefined;
