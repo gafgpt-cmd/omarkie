@@ -122,9 +122,11 @@ export async function renderEmbeds(container: HTMLElement, documentId?: string) 
   await Promise.all(frames.map(async frame => {
     const deps = drawn.get(frame);
     if (deps && frame.dataset.embedStamp === stamp(deps) && (!ownText.has(frame) || ownText.get(frame) === note.content)) return;
+    // Paths or notes that changed during the fill are newer than what it drew: no stamp, so the next pass redraws.
+    const before = stamp([everyNote]);
     const found = await fill(frame, note, [`${note.relative}#`], { bytes: 0 }, documentId);
     drawn.set(frame, found);
-    frame.dataset.embedStamp = stamp(found);
+    frame.dataset.embedStamp = before === stamp([everyNote]) ? stamp(found) : "";
     if (found.includes(note.relative)) ownText.set(frame, note.content); else ownText.delete(frame);
   }));
 }

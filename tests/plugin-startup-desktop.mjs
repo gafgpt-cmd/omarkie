@@ -1,4 +1,4 @@
-import { _electron as electron } from 'playwright/test';
+import { _electron as electron, expect } from 'playwright/test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -7,11 +7,17 @@ import path from 'node:path';
 import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { bundledPlugins } from "../src/plugins/catalog.ts";
 
+const allOff = Object.fromEntries(bundledPlugins.filter(plugin => !plugin.renderer).map(plugin => [plugin.id, { enabled: false }]));
+// Each bundled plugin ships as its own chunk, named after its module file.
+const chunks = bundledPlugins.filter(plugin => plugin.load).map(plugin => /([\w]+)\.(?:ts|js)\b/.exec(String(plugin.load))[1]);
+assert.equal(chunks.length, Object.keys(allOff).length);
+const implementations = new RegExp(`/(?:${chunks.join("|")})-[^/]+\\.js$`);
+
 const directory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-plugin-startup-'));
 const file = path.join(directory, 'startup.md');
 await writeFile(file, '# Startup\n\nDocument remains available.\n\n![Startup image](startup.png)\n', 'utf8');
 await writeFile(path.join(directory, 'startup.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=', 'base64'));
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: 'zh' });
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: 'zh' }, { pluginDefaults: true });
 delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
 async function waitForSession(directory, file) {
   const target = await realpath(file), deadline = Date.now() + 30000;
@@ -55,7 +61,6 @@ try {
   await page.waitForFunction(() => document.querySelector('.document-editor:not([hidden]) .rich-document h1')?.textContent.includes('Startup'));
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await verifyPaint(page, 'rich', true);
-  const implementations = new RegExp(`(?:${bundledPlugins.map(plugin => plugin.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})-[^/]+\\.js`);
   const pluginResources = async () => requested.filter(name => implementations.test(name));
   // A note opened on its own serves its folder's Glass to local agents over that vault's own bridge sockets; nothing else listens.
   const glassBridge = `${createHash('sha256').update(await realpath(directory)).digest('hex').slice(0, 32)}${path.sep}`;
@@ -65,8 +70,11 @@ try {
   }, glassBridge);
   assert.equal(await nodeListeners(), 0, 'no Learning mode listener when disabled');
   assert.ok(!requested.some(url => /LearningMode-/.test(url)));
-  assert.deepEqual(await pluginResources(), []);
-  await page.evaluate(() => localStorage.setItem('omarkie-plugins-v1', JSON.stringify({ read_only: { enabled: true } })));
+  // A fresh profile turns every bundled plugin on; each loads after the note paints, and page-changing modes wait armed.
+  await expect.poll(async () => new Set((await pluginResources()).map(url => implementations.exec(url)[0])).size, { timeout: 30000 }).toBe(chunks.length);
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('plugin-dark')), false, 'dark mode stays armed, not active');
+  assert.equal(await page.locator('.document-editor:not([hidden]) .rich-document').getAttribute('contenteditable'), 'true', 'read-only stays armed, not active');
+  await page.evaluate(allOff => localStorage.setItem('omarkie-plugins-v1', JSON.stringify({ ...allOff, read_only: { enabled: true } })), allOff);
   await waitForSession(directory, file);
   await page.addInitScript(() => {
     window.documentPaintedBeforePlugin = false;
@@ -85,7 +93,7 @@ try {
   await verifyPaint(page, 'rich', true);
   const loaded = await pluginResources();
   assert.equal(loaded.length, 1); assert.match(loaded[0], /read_only/);
-  await page.evaluate(() => window.desktop.savePluginPreferences(JSON.stringify({ learning_mode: { enabled: true } })));
+  await page.evaluate(allOff => window.desktop.savePluginPreferences(JSON.stringify({ ...allOff, learning_mode: { enabled: true } })), allOff);
   requested = [];
   await page.addInitScript(() => {
     const mark = performance.mark.bind(performance);
@@ -107,13 +115,27 @@ try {
   assert.deepEqual(await pluginResources(), []);
   assert.ok(!requested.some(url => /\/runtime-[^/]+\.js$/.test(url)), 'Learning mode does not boot the compatibility runtime');
   assert.equal(await nodeListeners(), 0, 'offline Learning mode opens no listener when enabled');
-  console.log('PASS: disabled bundled modules stay unloaded; enabled plugin follows document paint');
+  console.log('PASS: fresh profile loads every bundled plugin after paint; disabled bundled modules stay unloaded; enabled plugin follows document paint');
 } finally { await closeElectron(application); }
+
+// Explicit offs are stored choices: a full restart keeps every bundled plugin off.
+const restarted = await electron.launch({ args: [process.cwd(), ...headlessArguments, file], env });
+try {
+  const page = await restarted.firstWindow(), requested = [];
+  page.on('request', request => requested.push(request.url()));
+  await page.waitForFunction(() => document.querySelector('.document-editor:not([hidden]) .rich-document h1')?.textContent.includes('Startup'));
+  await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
+  await page.waitForTimeout(1000);
+  const stored = await page.evaluate(() => JSON.parse(window.desktop.loadPluginPreferences()));
+  for (const id of Object.keys(allOff)) assert.equal(stored[id]?.enabled, false, `${id} stays off after restart`);
+  assert.deepEqual(requested.filter(url => implementations.test(url)), []);
+  console.log('PASS: explicit plugin offs survive a restart');
+} finally { await closeElectron(restarted); }
 
 const fallbackDirectory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-source-startup-'));
 const fallbackFile = path.join(fallbackDirectory, 'fallback.md');
 await writeFile(fallbackFile, '# Fallback\n\n' + 'source-only '.repeat(30000), 'utf8');
-const fallbackEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: fallbackDirectory, OMARKIE_LANGUAGE: 'zh' });
+const fallbackEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: fallbackDirectory, OMARKIE_LANGUAGE: 'zh' }, { pluginDefaults: true });
 delete fallbackEnv.ELECTRON_RUN_AS_NODE; delete fallbackEnv.OMARKIE_DEV_URL;
 const fallbackApplication = await electron.launch({ args: [process.cwd(), ...headlessArguments, fallbackFile], env: fallbackEnv });
 const fallbackErrors = []; let fallbackPage;

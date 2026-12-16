@@ -139,6 +139,7 @@
     {"label":"Fold view","action":"fold","key":"Mod-Shift-H","context":"document"},
     {"label":"Glass overlay","action":"glass","key":"G"},
     {"label":"Scratchpad","action":"scratchpad","key":"Mod-Shift-J"},
+    {"label":"History","action":"history-panel"},
     {"label":"Next layer","action":"layer-next","key":"Alt-]"},
     {"label":"Previous layer","action":"layer-previous","key":"Alt-["},
     {"label":"Focus next pane","action":"pane-next","key":"Mod-Alt-ArrowRight"},

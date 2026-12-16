@@ -558,6 +558,15 @@ await runMenuAudit(async () => {
     await expect(page.locator('.study-rail')).toBeHidden();
     pass(`reading-layers: ${route}`, 'Learning opens and the toolbar toggle closes it');
   }
+  const historyPanel = page.getByRole('complementary', { name: t('History'), exact: true });
+  for (const route of ['menu', 'native', 'toolbar']) {
+    await command('history-panel', route);
+    await expect(historyPanel).toBeVisible();
+    await expect(historyPanel.getByRole('list', { name: t('Undo history'), exact: true }).getByRole('button', { name: t('Start'), exact: true })).toBeVisible();
+    await historyPanel.getByRole('button', { name: t('Close history'), exact: true }).click();
+    await expect(historyPanel).toBeHidden();
+    pass(`history-panel: ${route}`, 'History panel opens with the Start step; its close button hides it');
+  }
   for (const route of ['menu', 'native']) {
     await command('canvas-boards', route);
     const picker = page.getByRole('dialog', { name: t('Canvas'), exact: true });

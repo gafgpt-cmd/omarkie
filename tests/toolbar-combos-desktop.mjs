@@ -226,6 +226,7 @@ const tools = {
     const refused = dialog.locator("[data-card-new-error]");
     await expect(dialog.or(refused)).toHaveCount(0).catch(async () => {
       await expect(refused).toBeVisible({ timeout: 1_000 });
+      await expect(refused, "a locked Cards layer names only its own reason").toHaveText(t("AI cards layer is locked."));
       await dialog.getByRole("button", { name: t("Cancel"), exact: true }).click();
     });
     await expect(dialog).toHaveCount(0);

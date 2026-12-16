@@ -86,6 +86,23 @@ test("one contiguous ink gesture is one undo; another mutation breaks the group"
   assert.equal((await request("history")).undoDepth, 3, "the reused token does not cross another mutation");
 });
 
+test("a fold joins its group's step under newer steps and is never a step of its own", async t => {
+  const { request } = await vault(t);
+  await request("add", { magnet: "card", fields: sticky, historyGroup: "card" });
+  await request("add", { magnet: "pin", fields: { ...sticky, text: "Pin" } });
+  await request("set", { magnet: "card", fields: { color: "rose" }, historyGroup: "card", historyFold: true });
+  assert.equal((await request("history")).undoDepth, 2, "the fold adds no step");
+  assert.deepEqual((await request("undo")).magnets.map(magnet => [magnet.id, magnet.fields.color]), [["card", "rose"]], "undo takes the newer step, not the fold");
+  assert.deepEqual((await request("undo")).magnets, [], "the card's step takes its folded write with it");
+  assert.equal((await request("redo")).magnets[0].fields.color, "rose");
+  await request("set", { magnet: "card", fields: { color: "blue" }, historyGroup: "card", historyFold: true });
+  assert.deepEqual(await request("history"), { canUndo: true, canRedo: true, undoDepth: 1, redoDepth: 1 }, "a fold keeps the redo step");
+  await request("set", { magnet: "card", fields: { text: "Gone" }, historyGroup: "no-step", historyFold: true });
+  assert.equal((await request("history")).undoDepth, 1, "a fold with no step of its group records nothing");
+  assert.equal((await marks(request))[0].fields.text, "Gone", "and still writes");
+  await assert.rejects(request("set", { magnet: "card", fields: { text: "x" }, historyFold: true }), /historyFold needs a historyGroup/);
+});
+
 test("undoing a creation leaves no trash entry; undoing a delete still restores from the trash", async t => {
   const { request } = await vault(t);
   await request("add", { magnet: "sticky", fields: sticky });

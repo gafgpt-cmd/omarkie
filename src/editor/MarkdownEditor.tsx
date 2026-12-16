@@ -748,8 +748,10 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         original.lineEnding || "\n",
       );
       // The app history keeps the order of steps across panels; only the document on screen is edited.
-      model.current.onHistory = step => {
-        if (!root.current?.closest(".document-editor")?.hasAttribute("hidden")) (step === "did" ? didStep : step === "undid" ? undidStep : redidStep)("text");
+      model.current.onHistory = (step, kind = "", inserted = false) => {
+        if (root.current?.closest(".document-editor")?.hasAttribute("hidden")) return;
+        if (step === "did") didStep("text", { kind, inserted });
+        else (step === "undid" ? undidStep : redidStep)("text");
       };
       let cancelled = false, started = false;
       const start = () => {

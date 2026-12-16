@@ -35,7 +35,9 @@ export class GlassHistory {
   async record(input, work) {
     if (input.historyGroup !== undefined && (typeof input.historyGroup !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(input.historyGroup)))
       throw new Error("Use a short Glass history group token of letters, digits, _ or -.");
-    const active = this.active = { group: input.historyGroup ?? null, notes: new Map() };
+    if (input.historyFold !== undefined && (input.historyFold !== true || input.historyGroup === undefined))
+      throw new Error("historyFold needs a historyGroup.");
+    const active = this.active = { group: input.historyGroup ?? null, fold: input.historyFold === true, notes: new Map() };
     try {
       const result = await work();
       const undoState = this.finish(active, input.note);
@@ -51,6 +53,9 @@ export class GlassHistory {
     for (const [noteId, transaction] of active.notes) {
       if (!transaction.events.length) continue;
       const stack = this.stack(noteId);
+      // A fold is a derived write (a player's reported duration): it joins its group's step wherever that step sits
+      // and is never a step of its own, so it cannot land on top of what the hand did meanwhile.
+      if (active.fold) { stack.undo.findLast(entry => entry.group === active.group)?.events.push(...transaction.events); continue; }
       const previous = stack.undo.at(-1);
       if (active.group && previous === this.lastEntry && previous.group === active.group) previous.events.push(...transaction.events);
       else stack.undo.push({ group: active.group, events: transaction.events });

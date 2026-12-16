@@ -71,7 +71,7 @@
 
 ## Core evidence
 
-- `npm run test:properties`: fast-check properties: core, Glass layer model (`fc.commands`), save/autosave/watcher/AI/IPC race orderings (`fc.scheduler`, `tests/race-harness.mjs`).
+- `npm run test:properties`: fast-check properties: core, Glass layer model (`fc.commands`), save/autosave/watcher/AI/IPC race orderings (`fc.scheduler`, `tests/race-harness.mjs`); mode and busy machines (`xstate/graph` paths, `fc.commands`, `fc.scheduler`).
   - Seed: fixed on PRs and pushes, rotated by UTC day on the nightly schedule. Printed every run; replay with `OMARKIE_PROPERTY_SEED=<seed>`.
 - `npm run test:coverage`: c8 unit and real-desktop coverage, with per-module branch ratchets.
 - Coverage baseline updates require a successful measured run. Never invent starting percentages.

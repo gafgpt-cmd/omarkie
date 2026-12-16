@@ -12,7 +12,7 @@ import { runGlassIndexScale } from "./glass-index-fixture.mjs";
 // (tests/frame-cadence.mjs).
 // Median of 5 measured runs after 1 discarded warmup round (disk cache, font cache, shader cache):
 // one slow launch on a shared CI runner moves neither the median nor the verdict.
-const runs = Number(process.env.OMARKIE_PERF_RUNS ?? 5), warmups = Number(process.env.OMARKIE_PERF_WARMUP ?? 1);
+const runs = Number(process.env.OMARKIE_PERF_RUNS ?? 5), warmups = Number(process.env.OMARKIE_PERF_WARMUP ?? 1), workRuns = Math.min(runs, 3);
 assert.ok(Number.isSafeInteger(runs) && runs > 0, "OMARKIE_PERF_RUNS must be a positive integer");
 assert.ok(Number.isSafeInteger(warmups) && warmups >= 0, "OMARKIE_PERF_WARMUP must be a non-negative integer");
 // OMARKIE_PERF_HEADLESS=1 runs on headless Ozone for stage tracing; the report records that display.
@@ -21,7 +21,7 @@ assert.ok(process.platform !== "linux" || process.env.OMARKIE_TEST_DISPLAY || he
 const scratch = path.resolve("test-results");
 await mkdir(scratch, { recursive: true });
 const fixtures = await realpath(await mkdtemp(path.join(scratch, "perf-fixtures-"))), qa = process.env.OMARKIE_QA_DIR || path.join(scratch, "perf");
-const big = path.join(fixtures, "big.md"), photos = path.join(fixtures, "photos.md");
+const big = path.join(fixtures, "big.md"), photos = path.join(fixtures, "photos.md"), short = path.join(fixtures, "short.md"), other = path.join(fixtures, "other.md");
 const editor = ".document-editor:not([hidden]) .rich-document";
 const finalParagraph = "End of the performance fixture.";
 await mkdir(fixtures, { recursive: true }); await mkdir(qa, { recursive: true });
@@ -32,7 +32,7 @@ async function launch(file, directory) {
   delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
   const args = process.env.OMARKIE_EXECUTABLE ? (process.env.OMARKIE_APP ? [process.env.OMARKIE_APP] : []) : [process.cwd()];
   args.push(...headlessArguments);
-  if (file) args.push(file);
+  if (file) args.push(...[file].flat());
   const started = performance.now(), epoch = Date.now();
   const application = await electron.launch({ ...(process.env.OMARKIE_EXECUTABLE ? { executablePath: process.env.OMARKIE_EXECUTABLE } : {}), args, env, timeout: 60000 });
   return { application, started, epoch, directory };
@@ -41,7 +41,10 @@ async function launch(file, directory) {
 async function prepare() {
   const words = "writing calmly makes space for useful details while simple moments become lasting notes through careful thought and steady daily practice".split(" ");
   const paragraph = Array.from({ length: 90 }, (_, i) => words[i % words.length]).join(" ");
-  await writeFile(big, "# Big note\n\n" + Array.from({ length: 400 }, (_, i) => `## Section ${i}\n\n${Array(6).fill(paragraph).join("\n\n")}\n\n`).join("") + finalParagraph + "\n", "utf8");
+  const sections = Array.from({ length: 400 }, (_, i) => `## Section ${i}\n\n${Array(6).fill(paragraph).join("\n\n")}\n\n`).join("") + finalParagraph + "\n";
+  await writeFile(big, "# Big note\n\n" + sections, "utf8");
+  await writeFile(other, "# Other big note\n\n" + sections, "utf8");
+  await writeFile(short, "# Short note\n\n" + Array(6).fill(paragraph).join("\n\n") + "\n", "utf8");
   const { application } = await launch();
   let bytes;
   try {
@@ -151,8 +154,110 @@ async function measure(kind, file, title, directory) {
       }, { editor, finalParagraph }, { polling: "raf", timeout: 3000 });
       return { bigNote: elapsed, bigNoteScroll: performance.now() - scrolling };
     }
-    return { launch: elapsed, launchMainReady: trace.launch["main-process-ready"], launchRendererReady: trace.launch["renderer-ready"], launchStages: trace.launch };
+    if (kind === "work") return await work(application, page);
+    const painted = await paintAndEditable(page, epoch);
+    if (kind === "warm") return { warmLaunch: elapsed, warmFirstPaint: painted.firstPaint, warmEditable: painted.editable };
+    return { launch: elapsed, launchFirstPaint: painted.firstPaint, launchEditable: painted.editable, launchMainReady: trace.launch["main-process-ready"], launchRendererReady: trace.launch["renderer-ready"], launchStages: trace.launch, profile };
   } finally { await closeElectron(application); }
+}
+
+// First contentful paint and the first frame with the active document editable, in ms after launch was requested.
+async function paintAndEditable(page, epoch) {
+  const marks = await page.evaluate(async editor => {
+    await new Promise(resolve => {
+      const check = () => {
+        const root = document.querySelector(editor);
+        if (root?.isContentEditable && performance.getEntriesByName("omarkie:editor-ready").length) resolve();
+        else requestAnimationFrame(check);
+      };
+      check();
+    });
+    const editable = await new Promise(resolve => requestAnimationFrame(() => resolve(performance.now())));
+    const paint = performance.getEntriesByName("first-contentful-paint")[0] ?? performance.getEntriesByName("first-paint")[0];
+    return { origin: performance.timeOrigin, editable, paint: paint?.startTime ?? editable };
+  }, editor);
+  const at = value => Number((marks.origin + value - epoch).toFixed(1));
+  return { firstPaint: at(marks.paint), editable: at(marks.editable) };
+}
+
+
+// In-page input timing: each latency runs from the input event's own timestamp (click, keydown, wheel) to the
+// frame after the result painted (rAF, then a task, so that frame's paint is included). Playwright's own
+// round trips stay out of the numbers.
+const probe = `window.__perf ??= (() => {
+  const perf = { input: 0, keys: [], blocked: 0, paint: () => new Promise(resolve => requestAnimationFrame(() => { const channel = new MessageChannel(); channel.port1.onmessage = () => resolve(performance.now()); channel.port2.postMessage(0); })) };
+  for (const type of ["click", "wheel"]) addEventListener(type, event => { perf.input = event.timeStamp; }, { capture: true, passive: true });
+  addEventListener("keydown", event => { perf.input = event.timeStamp; if (perf.typing && event.key.length === 1) perf.paint().then(now => perf.keys.push(now - event.timeStamp)); }, true);
+  // Main-thread time past 50 ms per task while typing (total blocking time): work that would hold back a key.
+  new PerformanceObserver(list => { if (perf.typing) for (const task of list.getEntries()) perf.blocked += task.duration - 50; }).observe({ type: "longtask" });
+  return perf;
+})()`;
+const sinceInput = page => page.evaluate(() => window.__perf.paint().then(now => now - window.__perf.input));
+
+function middle(values) { return summarize(values).median; }
+
+// Working in an open window: switch and open documents, type and scroll in the long note, open the side document list.
+async function work(application, page) {
+  await page.evaluate(probe);
+  const title = async name => (await page.waitForFunction(({ editor, name }) => document.querySelector(`${editor} h1`)?.textContent?.includes(name), { editor, name }, { polling: "raf", timeout: 15000 })).dispose();
+  const row = name => page.locator(".sidebar .file-select").filter({ hasText: name }).first();
+  await page.keyboard.press("Control+Shift+2");
+  await row("short.md").waitFor({ timeout: 15000 });
+  const switches = [];
+  for (let i = 0; i < 6; i++) {
+    const [target, heading] = i % 2 ? ["big.md", "Big note"] : ["short.md", "Short note"];
+    await row(target).click();
+    await title(heading);
+    switches.push(await sinceInput(page));
+  }
+  // Open a long document into the running window, as a file manager or a second launch does.
+  await page.evaluate(() => { window.__perf.input = performance.now(); });
+  await application.evaluate(({ app }, file) => { app.emit("second-instance", {}, app.isPackaged ? [process.execPath, file] : [process.execPath, ".", file], process.cwd()); }, other);
+  await title("Other big note");
+  const documentOpen = await sinceInput(page);
+  await row("big.md").click();
+  await title("Big note");
+  // Typing in the middle of the long note, per key; p95 shows the keys that waited behind other work.
+  await page.evaluate(editor => {
+    const paragraphs = document.querySelectorAll(`${editor} p`), target = paragraphs[Math.floor(paragraphs.length / 2)];
+    target.scrollIntoView({ block: "center" });
+    const range = document.createRange(); range.selectNodeContents(target); range.collapse(false);
+    const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    window.__perf.typing = true;
+  }, editor);
+  // A steady typist: about 100 ms per key and a pause after each word, so debounced work (spelling, outline,
+  // autosave) runs between keys, as it does for a person.
+  for (const key of " typing latency probe while writing") {
+    await page.keyboard.press(key === " " ? "Space" : key);
+    await new Promise(resolve => setTimeout(resolve, key === " " ? 400 : 100));
+  }
+  // The last word's debounced work runs too.
+  await new Promise(resolve => setTimeout(resolve, 1000));
+  const { keys, blocked: typingBlocked } = await page.evaluate(() => { window.__perf.typing = false; return { keys: window.__perf.keys, blocked: window.__perf.blocked }; });
+  assert.ok(keys.length >= 30, `Only ${keys.length} keystrokes timed`);
+  // Wheel scrolling the long note from the top, per step: wheel event to the painted frame at the new position.
+  await page.evaluate(editor => document.querySelector(editor).closest(".rich-scroller").scrollTo(0, 0), editor);
+  const box = await page.locator(editor).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(200, box.height / 2));
+  const steps = [];
+  for (let i = 0; i < 15; i++) {
+    const top = await page.evaluate(editor => document.querySelector(editor).closest(".rich-scroller").scrollTop, editor);
+    await page.mouse.wheel(0, 600);
+    await page.waitForFunction(({ editor, top }) => document.querySelector(editor).closest(".rich-scroller").scrollTop !== top, { editor, top }, { polling: "raf", timeout: 5000 });
+    steps.push(await sinceInput(page));
+  }
+  // Side document list: hidden, then shown by its toolbar button, to the painted frame with the rows.
+  const toggle = page.locator(".quick-actions").getByRole("button", { name: "Show/hide sidebar", exact: true });
+  const listShown = async shown => (await page.waitForFunction(shown => [...document.querySelectorAll(".sidebar .file-select")].some(row => row.checkVisibility({ visibilityProperty: true })) === shown, shown, { polling: "raf", timeout: 5000 })).dispose();
+  const lists = [];
+  for (let i = 0; i < 3; i++) {
+    await toggle.click();
+    await listShown(false);
+    await toggle.click();
+    await listShown(true);
+    lists.push(await sinceInput(page));
+  }
+  return { documentSwitch: middle(switches), documentOpen, typingLatency: middle(keys), typingLatencyP95: summarize(keys).p95, typingBlocked, bigNoteScrollStep: middle(steps), sideListOpen: middle(lists) };
 }
 
 async function environment() {
@@ -185,8 +290,10 @@ try {
     console.log(`Performance run ${i + 1}/${runs}`);
     const cold = await measure("photos", photos, "Photos");
     const { profile, ...photo } = cold;
+    const { profile: launched, ...start } = await measure("launch");
     results.samples.push({
-      ...await measure("launch"),
+      ...start,
+      ...(i < workRuns ? { ...await measure("warm", undefined, undefined, launched), ...await measure("work", [short, big], "Big note") } : {}),
       ...await measure("big", big, "Big note"),
       ...photo,
       ...await measure("warm-photos", photos, "Photos", profile),
@@ -194,11 +301,14 @@ try {
     });
   }
   for (const [metric, budget] of Object.entries(budgets)) {
-    const values = results.samples.map(sample => sample[metric]), summary = summarize(values);
+    const values = results.samples.map(sample => sample[metric]).filter(value => value !== undefined), summary = summarize(values);
     results.metrics[metric] = { value: summary.median, budget, pass: summary.median <= budget, samples: values, ...summary };
   }
-  // Warm photo reuses the cold run's profile and preview cache; reported, not budgeted.
-  results.unbudgeted.firstPhotoWarm = { samples: results.samples.map(sample => sample.firstPhotoWarm), ...summarize(results.samples.map(sample => sample.firstPhotoWarm)) };
+  // Every other timing is reported, not budgeted; warm photo reuses the cold run's profile and preview cache.
+  for (const metric of Object.keys(results.samples[0])) {
+    const values = results.samples.map(sample => sample[metric]).filter(value => value !== undefined);
+    if (!Object.hasOwn(budgets, metric) && values.every(Number.isFinite)) results.unbudgeted[metric] = { samples: values, ...summarize(values) };
+  }
   console.table(results.environment);
   console.table(Object.entries({ ...results.metrics, ...results.unbudgeted }).map(([metric, { median, p95, min, max, budget, pass }]) => ({ metric, "median (ms)": Number(median.toFixed(1)), "p95 (ms)": Number(p95.toFixed(1)), "min–max (ms)": `${min.toFixed(0)}–${max.toFixed(0)}`, "budget (ms)": budget ?? "-", result: budget === undefined ? "report" : pass ? "PASS" : "FAIL" })));
   console.table(results.samples.map(({ naturalSize, loadedAfter3s, warmSource, photoStages }, run) => ({ run: run + 1, naturalSize: `${naturalSize.width}x${naturalSize.height}`, loadedAfter3s, warmSource, ...photoStages })));

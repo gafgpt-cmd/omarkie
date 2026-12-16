@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { host } from "../host";
 import { t } from "../i18n";
-import { spellingWords } from "../../shared/spelling.mjs";
+import { spellingScan } from "../../shared/spelling.mjs";
 import "./grammar.css";
 
 type Surface = { root: HTMLElement; range(from: number, to: number): Range | null };
@@ -10,6 +10,28 @@ type Menu = { text: string; word: Word; x: number; y: number; suggestions: strin
 
 // Shared across editors: a word's verdict only changes with the dictionary language or "Add to dictionary".
 const verdicts = new Map<string, boolean>();
+
+type Scan = { words: string[]; spans: Int32Array };
+let scanner: Promise<Worker | null> | null = null, scans = 0;
+const waiting = new Map<number, { text: string; resolve(scan: Scan): void }>();
+// Inline (a blob worker): the desktop page loads from file://, where a module worker URL cannot start.
+async function scan(text: string): Promise<Scan> {
+  scanner ??= import("./spelling.worker?worker&inline").then(({ default: Scanner }) => {
+    const worker = new Scanner();
+    worker.onmessage = ({ data }: MessageEvent<Scan & { id: number }>) => { waiting.get(data.id)?.resolve(data); waiting.delete(data.id); };
+    // A worker that dies hands its pending scans, and every later one, to the main thread.
+    worker.onerror = () => {
+      worker.terminate(); scanner = Promise.resolve(null);
+      for (const { text, resolve } of waiting.values()) resolve(spellingScan(text));
+      waiting.clear();
+    };
+    return worker;
+  }).catch(() => null);
+  const worker = await scanner;
+  if (!worker) return spellingScan(text);
+  const id = ++scans;
+  return new Promise(resolve => { waiting.set(id, { text, resolve }); worker.postMessage({ id, text }); });
+}
 
 export default function SpellCheck({ languages, readOnly, snapshot, surface, apply }: {
   languages: string; readOnly: boolean;
@@ -38,14 +60,17 @@ export default function SpellCheck({ languages, readOnly, snapshot, surface, app
       const next = current.current.snapshot();
       if (next === null) return;
       if (next === text) { paint(); return; }
-      const found = spellingWords(next), unknown = [...new Set(found.map(item => item.word).filter(word => !verdicts.has(word)))];
+      const { words: seen, spans } = await scan(next);
+      if (disposed || current.current.snapshot() !== next) return;
+      const unknown = seen.filter(word => !verdicts.has(word));
       if (unknown.length) {
         const answers = await host.spelling!({ words: unknown }).catch(() => null);
         if (disposed || !Array.isArray(answers)) return;
         unknown.forEach((word, index) => verdicts.set(word, answers[index] === true));
       }
       if (disposed || current.current.snapshot() !== next) return;
-      text = next; words = found.filter(item => verdicts.get(item.word));
+      text = next; words = [];
+      for (let at = 0; at < spans.length; at += 3) if (verdicts.get(seen[spans[at + 2]])) words.push({ from: spans[at], to: spans[at + 1], word: seen[spans[at + 2]] });
       paint();
     };
     const schedule = () => { clearTimeout(timer); timer = window.setTimeout(() => void check(), 250); };

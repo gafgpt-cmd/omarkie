@@ -34,9 +34,23 @@ export const bundledPlugins: PluginDefinition[] = [
   { id: "spaced_repetition", name: "Spaced Repetition", origin: "obsidian" as const, capabilities: ["note:read", "cards:draft"] as const, description: t("Import Question::Answer, multiline ? and ==cloze== cards from this note into Study cards, then review them with Test me."), load: () => import("./ports/spaced_repetition.ts").then(module => module.default), config: { HOTKEY: "mod+alt+shift+c", SINGLE_LINE: "::", SINGLE_LINE_REVERSED: ":::", MULTILINE: "?", MULTILINE_REVERSED: "??", END_MARKER: "", HIGHLIGHT_CLOZE: true, BOLD_CLOZE: false, CURLY_CLOZE: false } },
 ].map(plugin => ({ ...plugin, builtin: true }));
 export const pluginPreferenceKey = "omarkie-plugins-v1";
+// Modes that change the page start armed: the plugin runs, the mode waits for its hotkey or command.
+const armedModes: Record<string, string> = { read_only: "READ_ONLY_DEFAULT", no_image: "NO_IMAGE_DEFAULT", blur: "BLUR_DEFAULT", static_markers: "STATIC_DEFAULT", dark: "DARK_DEFAULT" };
+// Every bundled plugin is on unless the user turned it off; Learning mode is a view the user opens, not a default.
+function withBundledDefaults(stored: PluginPreferences): PluginPreferences {
+  const next = { ...stored };
+  for (const plugin of bundledPlugins) {
+    if (plugin.renderer || next[plugin.id]) continue;
+    const mode = armedModes[plugin.id];
+    next[plugin.id] = mode ? { enabled: true, config: { [mode]: false } } : { enabled: true };
+  }
+  return next;
+}
 export function loadPluginPreferences(): PluginPreferences {
+  let stored: PluginPreferences = {};
   try {
     const parsed = JSON.parse(window.desktop?.loadPluginPreferences?.() ?? localStorage.getItem(pluginPreferenceKey) ?? "{}");
-    return parsed && !Array.isArray(parsed) && typeof parsed === "object" ? parsed : {};
-  } catch { return {}; }
+    if (parsed && !Array.isArray(parsed) && typeof parsed === "object") stored = parsed;
+  } catch { /* unreadable preferences fall back to the defaults */ }
+  return withBundledDefaults(stored);
 }

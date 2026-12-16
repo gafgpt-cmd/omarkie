@@ -85,6 +85,20 @@ Unicode is detected from the BOM; other encodings are chosen explicitly. Before 
 
 Plugins are CommonJS modules compiled without `eval`. The host provides lifecycle and document events, owned timers, tracked DOM helpers, hotkeys and undoable edits, and unloads everything a plugin owns when it is disabled or fails. Details and limits are in [plugins.md](plugins.md).
 
+## Modes and busy waits
+
+Mode and screen switches are XState machines in `src/machines/`; React reads them through `useMachineActor`.
+
+| Machine | Drives | Mid-switch events |
+| --- | --- | --- |
+| `learning-mode.ts` | Learning mode on/off from every door; an edit pressed while on turns it off, then runs | duplicates ignored |
+| `reading-view.ts` | fold and clean layers, independent per note; fold drops its own note's clean | close on a closed layer ignored |
+| `remote-toggle.ts` | Glass and shared Glass switches the host stores | presses queue; host news ignored while writing |
+| `busy-task.ts` | bring Glass, open a board | starts ignored while busy |
+
+- Every busy state has a timeout and an error exit with a message.
+- Tests: `tests/state-machines-model.test.mjs` (graph walk of every state and transition, `fc.commands`, `fc.scheduler`).
+
 ## Tests
 
 - `npm test`: editor kernel, file layer, themes, fonts and translations.
@@ -107,7 +121,7 @@ Plugins are CommonJS modules compiled without `eval`. The host provides lifecycl
 - Budgets: [`tests/perf-budgets.json`](../tests/perf-budgets.json). Exceeded budgets fail; no report-only bypass. `npm run verify` runs the `test:perf` suites, so the CI checks job enforces them; CI uploads the report as artifact `perf-results`.
 - Glass: the 50,000-note unit test checks searchable results and heartbeat progress. Only `test:perf` enforces the 400 ms main-thread gap budget.
 - On a 60 Hz display, drawing ink and dragging arrows must miss no refreshes: no gap above 25 ms, and p95 at most 17.5 ms. The hover check measures handler CPU time, not display intervals.
-- `OMARKIE_PERF_RUNS` sets measured rounds (default 5); budgets judge the median.
+- `OMARKIE_PERF_RUNS` sets measured rounds (default 5; warm and work phases run in at most the first 3); budgets judge the median.
 - `OMARKIE_PERF_WARMUP` sets discarded warmup rounds first (default 1): first-run disk, font and shader caches stay out of the median.
 - `OMARKIE_EXECUTABLE`, with optional `OMARKIE_APP`, targets an installed executable/asar for the UI timings. Glass indexing measures the checked-out code.
 

@@ -35,6 +35,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Search in note / folder** | `Ctrl+F` (note) / Sidebar **Navigate** → **Search folder contents** or `Ctrl+Shift+F` | Includes replace inside the active note. |
 | **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | Focus picker (bottom right, rich view): **Line** / **Sentence** / **Paragraph** stays bright; remembered. `Esc` exits Focus mode. |
 | **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
+| **History** | Bottom bar **View** → **History** or **Display → History** | Named list of every undo step, oldest first; current step marked, undone steps greyed. Click a step to jump there (same Undo/Redo as the keys). A new edit cuts the greyed steps. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
 | **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: phone companion. |
 | **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
@@ -49,7 +50,7 @@ Hover a button: tooltip = name + shortcut. A dimmed button cannot run yet; its t
 | Bar | Group | Buttons |
 | --- | --- | --- |
 | Sidebar footer | **Navigate** | Search folder contents (`Ctrl+Shift+F`) · Recent files and folders · Open folder |
-| Bottom-left | **View** | Show/hide sidebar (`Ctrl+Shift+L`) · Source code mode (`Ctrl+/`) · Focus mode (`F8`) · Toggle light/dark theme |
+| Bottom-left | **View** | Show/hide sidebar (`Ctrl+Shift+L`) · Source code mode (`Ctrl+/`) · Focus mode (`F8`) · Toggle light/dark theme · History |
 | Bottom-left | **Study** | Study plan · AI summary |
 | Bottom-left | **Sync** | Sync (desktop) / Phone companion (browser) |
 | Fold bar | **Compare and export** | Corte (`C`) · Growth (`T`) · Edition (`E`) · Markdown · Marp · Recall · Handout |

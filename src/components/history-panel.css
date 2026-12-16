@@ -1,0 +1,17 @@
+.history-panel .payload-body { padding: 6px 0 24px; }
+.history-steps { margin: 0; padding: 0; list-style: none; }
+.history-steps button {
+  display: block;
+  width: 100%;
+  padding: 5px 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+  font: inherit;
+}
+.history-steps button:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.history-steps button[aria-current="step"] { background: color-mix(in srgb, var(--accent) 20%, transparent); font-weight: 600; }
+.history-steps button[data-undone] { color: var(--muted); font-style: italic; }
+.history-empty { padding: 8px 16px; }

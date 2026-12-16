@@ -1,4 +1,5 @@
-import type { MarkdownDocument } from "./model.ts";
+import type { DocumentNode, MarkdownDocument } from "./model.ts";
+import { parseBlocks } from "./markdown.ts";
 
 export interface BlockArguments { rows?: number; columns?: number; value?: string; label?: string; reference?: string }
 function selectedLines(model: MarkdownDocument) {
@@ -10,9 +11,15 @@ function selectedLines(model: MarkdownDocument) {
   const next = model.text.indexOf("\n", hi);
   return { from, to: next < 0 ? model.text.length : next };
 }
+// Blank lines that end the document after an unclosed fence or html block still belong to it: text typed there joins the block.
+function openAtEnd(model: MarkdownDocument, node: DocumentNode, to: number) {
+  if (!["fence", "html_block"].includes(node.kind) || node.to >= to || to < model.text.length || model.text.slice(node.to, to).trim()) return false;
+  const blocks = parseBlocks(model.text.slice(node.from, to) + "x");
+  return blocks.length === 1 && blocks[0].kind === node.kind;
+}
 function transformLines(model: MarkdownDocument, transform: (line: string, index: number) => string) {
   const { from, to } = selectedLines(model), old = model.text.slice(from, to);
-  if (model.nodes.some(node => ["fence", "math_block", "frontmatter", "html_block", "table_open", "footnote_definition"].includes(node.kind) && node.from < to && node.to > from)) return false;
+  if (model.nodes.some(node => ["fence", "math_block", "frontmatter", "html_block", "table_open", "footnote_definition"].includes(node.kind) && node.from < to && node.to > from || openAtEnd(model, node, to))) return false;
   const lines = old.split("\n"), next = lines.map(transform);
   const map = (position: number) => {
     let oldOffset = from, newOffset = from;
@@ -32,7 +39,7 @@ function transformLines(model: MarkdownDocument, transform: (line: string, index
   });
 }
 function parts(line: string) {
-  const match = /^([ \t]*(?:>[ \t]*)*)(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?(?:#{1,6}[ \t]+)?(.*)$/.exec(line)!;
+  const match = /^([ \t]*(?:>[ \t]*)*)(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?(?:#{1,6}[ \t]+)?(.*)$/s.exec(line)!;
   return { prefix: match[1], body: match[2] };
 }
 export function insertBlock(model: MarkdownDocument, text: string, inside = 0, replaceParagraph = false) {
@@ -57,7 +64,7 @@ export function applyBlockCommand(model: MarkdownDocument, action: string, args:
   if (level || action === "heading-up" || action === "heading-down") {
     if (node.kind === "table_open") return false;
     return transformLines(model, (line) => {
-      const match = /^([ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?)(?:((?:#{1,6}))[ \t]+)?(.*)$/.exec(line)!;
+      const match = /^([ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?)(?:((?:#{1,6}))[ \t]+)?(.*)$/s.exec(line)!;
       let count = level ? Number(level[1]) : (match[2]?.length || 0) + (action === "heading-up" ? -1 : 1);
       count = Math.max(0, Math.min(6, count));
       return match[1] + (count ? "#".repeat(count) + " " : "") + match[3];
@@ -79,7 +86,7 @@ export function applyBlockCommand(model: MarkdownDocument, action: string, args:
   }
   if (action === "indent" || action === "outdent") {
     return transformLines(model, line => {
-      const match = /^((?:[ \t]*>[ \t]?)*)([ \t]*)(.*)$/.exec(line)!;
+      const match = /^((?:[ \t]*>[ \t]?)*)([ \t]*)(.*)$/s.exec(line)!;
       return match[1] + (action === "indent" ? " ".repeat(tabSize) + match[2] : match[2].replace(new RegExp(`^(?: {1,${tabSize}}|\\t)`), "")) + match[3];
     });
   }

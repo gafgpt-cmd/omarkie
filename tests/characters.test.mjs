@@ -27,6 +27,15 @@ test("countCharacters matches non-whitespace Unicode code points across ASCII, C
   }
 });
 
+test("countCharacters keyed by document recounts edited text and keeps other documents' counts", () => {
+  assert.equal(countCharacters("a b", "A"), 2);
+  assert.equal(countCharacters("x", "B"), 1);
+  for (const edit of ["xy", "xyz", "x y z w", "xyzwv"]) assert.equal(countCharacters(edit, "B"), oracle(edit));
+  assert.equal(countCharacters("a b", "A"), 2);
+  assert.equal(countCharacters("a b c", "A"), 3);
+  assert.equal(countCharacters("a b c"), 3);
+});
+
 test("countCharacters handles unpaired surrogates and surrogate boundary code units without under- or over-counting", () => {
   assert.equal(countCharacters("\uDC00"), 1);
   assert.equal(countCharacters("\uDFFF"), 1);

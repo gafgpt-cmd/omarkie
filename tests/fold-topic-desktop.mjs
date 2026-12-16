@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { checkShot, foldReady } from "./fold-desktop.mjs";
 import { OPENING, foldTopic, topicCards } from "../shared/fold-topic.mjs";
+import { READ_STORE } from "../shared/fold-personal.mjs";
 import { redFlags } from "../shared/fold-strip.mjs";
 import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -285,6 +286,16 @@ try {
   await stop(page, "5", "topic");
   await expect(views(page, t).getByRole("radio")).toHaveText(["Tarjetas", "Mapa"]);
   await expect(page.locator(".fold-topic-hint")).toHaveText("Abre cualquier línea en Clave con un clic o Intro");
+  // The baselines show every section unread (◌). Opening at Key above may have dwelt READ_DWELL on a slow host and
+  // marked the sections on screen read; forget that and reopen, which lands on Topic where nothing counts as read.
+  await page.locator(".fold-card").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(fold(page, t)).toBeHidden();
+  await page.evaluate(prefix => Object.keys(localStorage).filter(key => key.startsWith(prefix)).forEach(key => localStorage.removeItem(key)), READ_STORE);
+  await openFold(page, t);
+  await expect(page.locator(".fold-view")).toHaveAttribute("data-stop", "topic");
+  await expect(page.locator(".fold-card")).toHaveCount(topicCards(ward).length);
+  await expect(page.locator(".fold-card:not([data-unread])")).toHaveCount(0);
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
 } finally { await closeElectron(app); }
