@@ -1,6 +1,3 @@
-// Inline (a blob worker): the desktop page loads from file://, where a module worker URL cannot start.
-import GuardWorker from "./markdownGuard.worker?worker&inline";
-
 // Blocks below this size parse and paint in well under a frame budget; only larger ones are probed.
 export const guardBlockSize = 8_000;
 // Parsing one block over this makes every keystroke in it lag; the probe never holds the note past guardWait.
@@ -16,10 +13,11 @@ const guardRun = 4_000;
 export interface MarkdownVerdict { rich: boolean; source: boolean }
 type Reply = { kind: "rich"; ms: number; depth: number; elements: number; run: number } | { kind: "source"; ms: number };
 
-export function probeMarkdown(blocks: string[]): Promise<MarkdownVerdict> {
+// Inline (a blob worker): the desktop page loads from file://, where a module worker URL cannot start.
+export async function probeMarkdown(blocks: string[]): Promise<MarkdownVerdict> {
   const verdict: MarkdownVerdict = { rich: false, source: false }, { promise, resolve } = Promise.withResolvers<MarkdownVerdict>();
   let worker: Worker;
-  try { worker = new GuardWorker(); } catch { return Promise.resolve(verdict); }
+  try { worker = new (await import("./markdownGuard.worker?worker&inline")).default(); } catch { return verdict; }
   const finish = () => { clearTimeout(deadline); worker.terminate(); resolve(verdict); };
   const deadline = setTimeout(finish, guardWait);
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
