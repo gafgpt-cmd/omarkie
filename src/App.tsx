@@ -197,6 +197,7 @@ export default function App() {
   const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);
+  const [foldPercents, setFoldPercents] = useState<number[] | null>(null);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
   const foldReveal = useRef<(FoldStart & { id: string; y: number; range?: EditorRange }) | null>(null),
     [foldReturn, setFoldReturn] = useState<(FoldStart & { id: string; y: number }) | null>(null);
@@ -1502,7 +1503,7 @@ export default function App() {
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
               key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
-              reportTooShort={setFoldTooShort}
+              reportTooShort={setFoldTooShort} reportPercents={setFoldPercents}
               ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
@@ -1519,7 +1520,7 @@ export default function App() {
             {readingVisible && <Suspense fallback={null}><LearningMode
               key={`${active.id}:${active.path}:${session.folder}`} id={active.id} content={settledContent} editor={editor}
               note={vaultRelative(session.folder, active.path)} vault={session.folder}
-              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
+              saved={learningSaved} cleanVisible={cleanVisible} toggleClean={toggleClean} fold={{ open: foldVisible, stop: foldVisible && foldTooShort ? null : foldStop, nextStop: nextFoldDefault ?? foldStop, toggle: toggleFold, setStop: stop => { setNextFoldDefault(null); setFoldStop(stop); }, marks: foldMarks, out: foldOut, ladder: ladderModel, percents: foldVisible ? foldPercents : null }} glass={glassOn && glassSupported} toggleGlass={glassSupported ? toggleGlass : undefined} shared={sharedOn && sharedSupported}
               recallTutor={recallTutor}
               boardRequest={boardRequest} looseMedia={preferences.looseMediaButtons === true} remoteMedia={preferences.remoteImages === true}
               openBoard={host.canvas && session.folder ? (clips, options) => openCanvas(clips, !options?.file && !options?.note, options) : undefined} tutorRequest={tutorRequest}
