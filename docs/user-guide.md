@@ -36,7 +36,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | Focus picker (bottom right, rich view): **Line** / **Sentence** / **Paragraph** stays bright; remembered. `Esc` exits Focus mode. |
 | **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
-| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote. Browser: phone companion. |
+| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: phone companion. |
 | **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
 ---
@@ -177,7 +177,8 @@ How to open:
 | **Tracing sheet / Ruler** | Pencil / Ruler icon | Draw multi-layer overlays (e.g. Muscles/Nerves/Vessels) over an image; set a real-world scale and measure distances/angles. |
 | **Compare images** | Columns icon | Before/after slider between any 2 images already pinned to Glass. |
 | **Grid / Glass tiles** | Grid / Gem icon | Snap marks to a grid, or show translucent Glass tiles over every block that move with Fold. |
-| **Ask** | `Alt+?` or **Ask** | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Ask here** | `Alt+?` or speech-bubble icon | Drop a comment bubble at the pointer and ask a connected local agent. |
+| **Ask (AI summary)** | **Ask** | Connected agent summarizes the selection into an AI card beside it. Nothing selected: confirm, then a whole-note summary pins at the top. Over ~24 KB only the start goes; the card title says so. One Undo removes it. No agent: opens Tutor setup. |
 | **Time scrub** | History icon | Replay how your Glass annotations grew over time. |
 | **Card** | **Card** button | Create a margin **Glass card** (see §7). |
 | **Exam** | **Exam** button | Self-quiz all Glass cards, bubbles, and labels (`Space` reveal, `1–4` preview grade). |

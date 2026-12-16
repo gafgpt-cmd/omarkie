@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { createPortal } from "react-dom";
 import interact from "interactjs";
-import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, AudioLines, BookOpenCheck, Captions, ChevronDown, Columns2, Eraser, Eye, EyeOff, FileAudio, FileText, FileVideo, Gem, Globe, GraduationCap, Grid3x3, Highlighter, History, Image as ImageIcon, LayoutDashboard, LayoutGrid, ListVideo, Magnet, MessageCircle, MessageSquarePlus, Mic, MonitorUp, MousePointer2, Move, Paperclip, PenLine, Pencil, Redo2, Ruler, ScanEye, ScanText, Scissors, SquareStack, Star, StickyNote as StickyIcon, Tag, Trash2, Undo2, Video, Wand2 } from "lucide-react";
 import { magnetLabel as describeMagnet } from "../../shared/glass-labels.mjs";
 import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { youtubeId } from "../../shared/youtube.mjs";
@@ -24,6 +24,8 @@ import StickerView from "./StickerView";
 import StickerArt from "./StickerArt";
 import type { LiveTutor } from "./tutor-live";
 import type { TutorReply } from "./tutor-verbs";
+import { noteHead, readingSelection } from "./reading-selection";
+import type { ReadingTarget } from "../../shared/reading-store.ts";
 import GlassInk, { type InkApi, type InkPick } from "./GlassInk";
 import { inkColors, inkDefaults, inkWidths, type InkTool } from "../../shared/ink-core.mjs";
 import type { InkSample, InkStroke } from "../glass/ink-model";
@@ -35,7 +37,7 @@ import {
 import { displayNeeded, imageDefaults, imageTypeOf } from "../../shared/glass-images.mjs";
 import { imageFromMagnet, type GlassImage } from "../glass/image-model";
 import { imageCopy } from "../glass/glass-assets";
-import { cardAnchor, cardFieldsOf, cardFromMagnet, cardGap, cardMaxWidth, cardMinWidth, newCardId, pillPlacement, type GlassCard } from "../glass/card-model";
+import { aiCard, cardFieldsOf, cardFromMagnet, cardGap, cardMaxWidth, cardMinWidth, pillPlacement, type GlassCard } from "../glass/card-model";
 import { cardDefaults } from "../../shared/glass-cards.mjs";
 import GlassCardView, { NewCardDialog } from "./GlassCard";
 import GlassPrompt from "./GlassPrompt";
@@ -407,9 +409,9 @@ function MergeDiff({ rows, stamp }: { rows: MergeRow[]; stamp: string }) {
 
 const focusTray = () => document.querySelector<HTMLElement>('.glass-tray button[aria-pressed="true"]')?.focus();
 
-export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, reloadNote, boardRequest, looseMedia, remoteMedia = false }: {
+export default function GlassLayer({ documentId, editor, root, nodes, groups, note, vault, saved: documentSaved, live, setupAi, reloadNote, boardRequest, looseMedia, remoteMedia = false }: {
   documentId?: string; editor(): EditorHandle | undefined; root: HTMLElement; nodes: ReadingContext["nodes"]; groups: StudyOverlay[]; note?: string; vault: string | null; saved: boolean;
-  live?: LiveTutor; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
+  live?: LiveTutor; setupAi?(): void; reloadNote?(): void | Promise<unknown>; boardRequest?: { note: string; magnet: string; at: number }; looseMedia?: boolean; remoteMedia?: boolean;
 }) {
   const scroller = root.parentElement!;
   // Stored x runs from the inline start; RTL notes mirror it at paint time, never in the journal.
@@ -1478,12 +1480,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // A bubble pins its answer as an AI card on the glass; the markdown note keeps only the comment.
   const pinCard = useCallback(async (reply: TutorReply) => {
     const question = reply.question.trim() || reply.anchor.quote || reply.anchor.block.slice(0, 240);
-    const card: GlassCard = {
-      id: newCardId(), card: "ai", title: question.split(/\r?\n/)[0]?.slice(0, 200) ?? "",
-      link: "", question, answer: reply.body, answerAt: new Date().toISOString(),
-      choices: [], formula: "", inputs: [], unit: "", citation: "", precision: 2, proposed: false,
-      anchor: cardAnchor(reply.anchor), x: 0, y: 0, w: 300, folded: false, marked: false,
-    };
+    const card = aiCard(question.split(/\r?\n/)[0]?.slice(0, 200) ?? "", question, reply.body, reply.anchor);
     return !!(await createCard(card))?.magnet;
   }, [createCard]);
 
@@ -2883,6 +2880,54 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     window.dispatchEvent(new CustomEvent("omarkie:comment-request", { detail: { id, line: block.line } }));
   }, []);
 
+  // Ask AI: the connected local agent summarizes the selection, or the whole note after a yes, into an AI card.
+  const aiReady = !!live?.owner;
+  const aiSetup = t(live ? "Connect an AI agent first: Ask opens the Tutor setup." : "Save the note inside the open folder to use AI.");
+  const [summaryAsk, setSummaryAsk] = useState<string>();
+  const [summaryCut, setSummaryCut] = useState(false);
+  const [summarizing, setSummarizing] = useState(false);
+  const summaryBox = useRef<HTMLDivElement>(null);
+  useDialogFocus(summaryBox, !!summaryAsk, () => setSummaryAsk(undefined), { modal: true, fallback: () => document.querySelector<HTMLElement>("[data-glass-ask]") });
+  const summarize = async (target: ReadingTarget, beside: { block: string; headings: readonly string[]; line: number }, title: string, question: string) => {
+    const note = latest.current.note;
+    if (!live || !note) return;
+    setSummarizing(true);
+    setNotice(t("Asking {{agent}} for a summary…", { agent: live.owner ?? "" }));
+    const reply = await live.send({ anchor: target, verb: "summarize" }, t("Summarize"), "bubble", true).catch(() => undefined);
+    if (!alive.current) return;
+    setSummarizing(false);
+    if (latest.current.note !== note) return;
+    if (!reply?.body.trim()) { setNotice(t("The AI did not answer. Check the agent in the Tutor panel.")); return; }
+    if ((await createCard(aiCard(title, question, reply.body, beside)))?.magnet) setNotice(t("Added the summary as an AI card."));
+  };
+  const askAi = () => {
+    // A second press while the agent works says so instead of doing nothing.
+    if (summarizing) { setNotice(t("Asking {{agent}} for a summary…", { agent: live?.owner ?? "" })); return; }
+    if (!live?.owner) { setNotice(aiSetup); setupAi?.(); return; }
+    if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
+    const current = editor(), picked = current && readingSelection(current, root);
+    if (picked) {
+      const quote = noteHead(picked.target.quote);
+      const title = quote.length < picked.target.quote.length ? t("Summary of the start of the selection") : t("Summary of the selection");
+      void summarize({ ...picked.target, quote }, picked.target, title, `${t("Summarize")}: ${quote.slice(0, 240)}`);
+      return;
+    }
+    const text = editor()?.readingContext()?.text ?? "";
+    if (!text.trim() || !note) { setNotice(t("This note has no text to summarize yet.")); return; }
+    setSummaryCut(noteHead(text).length < text.length);
+    setSummaryAsk(note);
+  };
+  const summarizeNote = () => {
+    const ask = summaryAsk, text = editor()?.readingContext()?.text ?? "", top = blocks.current[0];
+    setSummaryAsk(undefined);
+    if (!ask || ask !== latest.current.note || !top || !text.trim()) return;
+    const name = ask.replace(/\.md$/i, "").split("/").at(-1) ?? ask;
+    const head = noteHead(text);
+    const title = head.length < text.length ? t("Summary of the start of the note") : t("Summary of the whole note");
+    // The whole-note summary pins to the first block: it reads at the top of the page.
+    void summarize({ block: head, headings: [], line: 1, quote: name }, top, title, `${t("Summarize")}: ${name}`);
+  };
+
   const pageElements = useCallback(() => {
     const text = editor()?.readingContext()?.text;
     if (text === undefined) return elements.current.list;
@@ -3909,8 +3954,11 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
         else if (tool !== "ink") chooseInk("pen");
         setNotice(t(next ? "Smart ink on: circles, underlines and arrows become glass." : "Smart ink off: every stroke stays ink."));
       }}><Wand2 size={15} /></button>
-    <button type="button" data-glass-ask aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
-      onClick={() => askHere(pointer.current)}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
+    <button type="button" data-glass-ask-here aria-label={t("Ask here")} title={t("Ask here (Alt+?)")}
+      onClick={() => askHere(pointer.current)}><MessageCircle size={15} /></button>
+    <button type="button" data-glass-ask data-glass-ask-setup={!aiReady || undefined} aria-busy={summarizing || undefined} aria-label={t("Ask AI")}
+      aria-description={aiReady ? undefined : aiSetup} title={aiReady ? t("Ask AI: summarize the selection, or the whole note") : `${t("Ask AI")}: ${aiSetup}`}
+      onMouseDown={event => event.preventDefault()} onClick={askAi}><MessageSquarePlus size={15} /><span className="glass-tray-label" aria-hidden="true">{t("Ask")}</span></button>
     {note && host.canvas && ink.length > 0 && <button type="button" data-glass-send-ink aria-pressed={inkSend} aria-label={t("Send ink to board")} title={t("Click an ink stroke to put it on this note's board")}
       onClick={() => { setInkSend(current => !current); setOcrMode(false); setTool("select"); setChip(null); setNotice(t(inkSend ? "Ink sending off." : "Click an ink stroke to send it to the board.")); }}><LayoutDashboard size={15} /></button>}
     <button type="button" data-glass-study-up aria-label={t("Study it up")} title={t("Study it up: questions, highlights, takeaways and gaps from this note, as drafts (works offline)")}
@@ -4474,6 +4522,16 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       <button type="button" data-glass-scrub-play aria-pressed={playing} disabled={scrub.index >= scrub.points.length - 1}
         onClick={() => setPlaying(value => !value)}>{t(playing ? "Pause" : "Play")}</button>
       <button type="button" data-glass-scrub-now onClick={returnToNow}>{t("Return to now")}</button>
+    </div>, document.body)}
+    {summaryAsk && createPortal(<div className="glass-xray glass-study-find" ref={summaryBox} role="dialog" aria-modal="true" aria-label={t("Summarize the whole note?")} data-glass-summary-ask>
+      <header role="none">
+        <div><strong>{t("Summarize the whole note?")}</strong><span>{t("Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.", { agent: live?.owner ?? "" })}</span>
+          {summaryCut && <span data-glass-summary-cut>{t("The note is too long for one ask: only its start goes to the AI.")}</span>}</div>
+      </header>
+      <footer>
+        <button type="button" data-glass-summary-go title={t("The summary lands as an AI card at the top of the note. One Undo removes it.")} onClick={summarizeNote}>{t("Summarize note")}</button>
+        <button type="button" data-glass-summary-cancel onClick={() => setSummaryAsk(undefined)}>{t("Cancel")}</button>
+      </footer>
     </div>, document.body)}
     {findAsk && createPortal(<div className="glass-xray glass-study-find" ref={findBox} role="dialog" aria-modal="true" aria-label={t("Find videos and pictures online")} data-study-find>
       <header role="none">

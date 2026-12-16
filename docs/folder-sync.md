@@ -64,6 +64,28 @@ Rules:
 2. Pick the version, restore it (or copy it beside the note under a new name).
 3. In Omarkie the restored file arrives as a disk change. With a draft open you get **Compare versions**; nothing is lost either way.
 
+## Google Drive (rclone)
+
+Google ships no Drive client for Linux. Desktop **Sync** → **Google Drive** syncs the vault with a Drive folder through [rclone](https://rclone.org) `bisync`.
+
+- Needs rclone 1.66+ on `PATH`, installed separately (Arch: optional dependency `rclone`). Not bundled; without it the panel says so and nothing runs.
+- **Connect a Google account** runs rclone's own Google login in the browser. The token stays in rclone's config; Omarkie never reads it and never sees the password.
+- Pick the account and a Drive folder (default `Omarkie/<vault name>`). **First sync** joins both sides: one-sided files are copied, a file on both sides keeps the newer, the older is backed up.
+- After that: **Sync Drive now**. Runs only on request.
+
+Safety:
+
+| Case | What happens |
+| --- | --- |
+| Note changed on both sides | Local version kept; Drive's beside it as `Name.omarkie-conflict-<date>-<time>-drive.md` |
+| `.omarkie` journals, `settings.json` changed on both sides | Merged by the [git sync](git-sync.md) rules; Drive's copy goes to backups |
+| File replaced or deleted | Previous version backed up: app data `drive-sync/backups/<id>/<stamp>/` and Drive folder `<folder>-omarkie-backups/<stamp>/` |
+| More than 25% of files deleted, or every file changed, on one side | Stops, changes nothing. **Sync anyway** after checking |
+| Offline, login refused, lost sync state | Clear message; work stays local. Lost state: run **First sync** again |
+| Vault closed mid-sync | rclone stopped; next sync resumes |
+
+Backups are never pruned; delete old ones by hand. Google Docs files are skipped; `.git/` and the machine-local locks are excluded. Settings and last result live in app data, not the vault.
+
 ## Phone companion
 
 The browser build doubles as an offline phone companion (installable PWA). It keeps one vault in the browser's storage on that device.
@@ -80,4 +102,5 @@ Install: serve the built `dist/` over HTTPS (or `localhost`), open it on the pho
 
 - `tests/folder-sync-conflicts.test.mjs`: two isolated synthetic vaults exchange Syncthing-style changes (rename a note, update a `.base`, move a `.canvas`, copy a photo, delete). Every loser is a conflict copy or a versioned file; hashes converge; nothing is decided by mtime.
 - `tests/folder-sync-desktop.mjs`: the desktop app with a dirty draft, a replaced file, a Syncthing conflict copy, a delete and a move; English and Spanish; no network request.
+- `tests/drive-sync.test.mjs`, `tests/drive-sync-desktop.mjs`: real rclone bisync against a local backend: first-sync backup, conflict copy plus journal merge, mass-delete guard, desktop round trip. Skipped without rclone 1.66+ unless `OMARKIE_REQUIRE_RCLONE=1`; CI sets it and installs a pinned, checksum-verified rclone (`scripts/install-rclone.sh`).
 - `tests/companion-browser.mjs`: companion import, offline reopen through the service worker, search, suspend-safe draft, export as conflict copies, clean removal; no outbound request.

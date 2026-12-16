@@ -1,0 +1,18 @@
+{
+  "Connect a Google account": "Connecta un compte de Google",
+  "Drive folder": "Carpeta de Drive",
+  "Finish the Google login in your browser. Omarkie never sees your password or token.": "Acaba l’inici de sessió de Google al navegador. Omarkie no veu mai la contrasenya ni el token.",
+  "First sync": "Primera sincronització",
+  "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.": "La primera sincronització uneix aquesta carpeta amb la carpeta de Drive: els fitxers d’un costat es copien a l’altre; si tots dos tenen un fitxer, guanya el més recent i el més antic es desa com a còpia de seguretat.",
+  "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.": "La sincronització amb Google Drive fa servir rclone, una eina gratuïta que s’instal·la a part. Instal·la rclone 1.66 o posterior i torna a obrir Sincronitza.",
+  "Google account": "Compte de Google",
+  "Google account connected.": "Compte de Google connectat.",
+  "If no browser opened, visit:": "Si no s’ha obert el navegador, visita:",
+  "New account name": "Nom del compte nou",
+  "No Google account is connected yet.": "Encara no hi ha cap compte de Google connectat.",
+  "Reading Drive setup…": "S’està llegint la configuració de Drive…",
+  "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.": "Els fitxers substituïts i suprimits es desen a {{local}} i a la carpeta de Drive {{drive}}.",
+  "Sync Drive now": "Sincronitza Drive ara",
+  "Sync anyway": "Sincronitza igualment",
+  "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer.": "rclone {{version}} és massa antic per a una sincronització bidireccional segura. Instal·la rclone 1.66 o posterior."
+}

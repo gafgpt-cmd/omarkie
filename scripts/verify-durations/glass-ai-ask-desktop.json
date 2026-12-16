@@ -1,0 +1,4 @@
+{
+  "command": "node tests/glass-ai-ask-desktop.mjs",
+  "seconds": 40
+}

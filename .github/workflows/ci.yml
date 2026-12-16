@@ -100,6 +100,12 @@ jobs:
         run: bash scripts/install-pandoc.sh
         env:
           GH_TOKEN: ${{ github.token }}
+      # Drive sync suites run real rclone bisync against a local backend; required makes a missing rclone fail them, not skip.
+      - name: Install the pinned rclone release, verified against its sha256
+        if: steps.needs.outputs.rclone == 'true'
+        run: |
+          bash scripts/install-rclone.sh
+          echo "OMARKIE_REQUIRE_RCLONE=1" >> "$GITHUB_ENV"
       - name: Verify this shard
         run: |
           # shellcheck disable=SC2016 # $DISPLAY expands in xvfb-run's shell, not this one.
