@@ -25,7 +25,11 @@ const record = name => {
   return { id: name, path: path.join(vault, name), name, content, savedContent: content, diskHash: "0".repeat(64), lineEnding: "\n" };
 };
 const sessionFile = path.join(home, "session.json");
-const session = names => writeFile(sessionFile, JSON.stringify({ version: 1, activeId: names[0], folder: vault, documents: names.map(record) }), "utf8");
+// A name opens that file of the vault; a record object opens as given (a subfolder note, a draft with no file).
+const session = names => {
+  const documents = names.map(item => typeof item === "string" ? record(item) : item);
+  return writeFile(sessionFile, JSON.stringify({ version: 1, activeId: documents[0].id, folder: vault, documents }), "utf8");
+};
 await session(files);
 const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
@@ -214,6 +218,33 @@ try {
       passed.push(`level ${id}${learning ? " + Learning" : ""}: the list button opens the open notes; a row's x and a tab's x close`);
       if ((await tabNames()).length < 3) await restart(files), await level(id);
     }
+  }
+
+  // The File tree view keeps the open notes on top: each one, a subfolder note and a draft included, closes from its row.
+  await mkdir(path.join(vault, "sub"));
+  await writeFile(path.join(vault, "sub", "nested.md"), "# Nested\n", "utf8");
+  const nested = { ...record("nested.md"), id: "nested", path: path.join(vault, "sub", "nested.md"), content: "# Nested\n", savedContent: "# Nested\n" };
+  const draft = { id: "draft", path: null, name: "Untitled.md", content: "# Draft\n", savedContent: "# Draft\n", diskHash: null, lineEnding: "\n" };
+  const treeNotes = ["alpha.md", "beta.md", nested, draft];
+  for (const id of uiLevels) for (const learning of [false, true]) {
+    await restart(treeNotes);
+    await level(id);
+    if (!await page.locator(".note-tabs").count()) break;
+    const toggle = page.getByTestId("learning-mode-toggle");
+    if ((await toggle.getAttribute("aria-pressed") === "true") !== learning) await toggle.click();
+    await expect(page.locator(".app-shell.learning-mode")).toHaveCount(learning ? 1 : 0);
+    await page.getByRole("button", { name: "Show open notes", exact: true }).click();
+    await page.locator(".sidebar-switcher").click();
+    await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: "File tree", exact: true }).click();
+    await expect(page.locator(".sidebar .tree-entry").first()).toBeVisible();
+    await expect.poll(openRows).toEqual(["alpha.md", "beta.md", "nested.md", "Untitled.md"]);
+    for (const name of ["beta.md", "nested.md", "Untitled.md", "alpha.md"]) {
+      await page.getByRole("button", { name: `Close ${name}`, exact: true }).click();
+      await expect.poll(openRows).not.toContain(name);
+      await expect(tab(name)).toHaveCount(0);
+    }
+    await expect(tabs()).toHaveCount(0);
+    passed.push(`level ${id}${learning ? " + Learning" : ""}: in the File tree view every open note closes from its row`);
   }
 
   assert.deepEqual(errors, []);

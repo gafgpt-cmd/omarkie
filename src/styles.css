@@ -357,6 +357,7 @@ svg {
 }
 .file-close {
   opacity: 0;
+  flex: none;
   width: 23px;
   height: 26px;
   margin-right: 6px;
@@ -366,6 +367,7 @@ svg {
   color: var(--muted);
 }
 .file-row:hover .file-close,
+.file-row.selected .file-close,
 .file-close:focus-visible {
   opacity: 1;
 }
