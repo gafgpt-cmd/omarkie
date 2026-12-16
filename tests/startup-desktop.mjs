@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-startup-"));
 const content = "# Startup\n\nReadable restored text.\n\n```js\nconst answer = 42;\n```\n", file = path.join(directory, "startup.md");
 await writeFile(file, content, "utf8");
@@ -34,7 +34,7 @@ try {
   await page.locator(".md-fence").click();
   await expect(page.locator(".fence-editing .cm-content")).toContainText("const answer = 42;");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // An explicit file argument must become the first painted document without the restored session flashing first.
 const explicitDirectory = await mkdtemp(path.join(os.tmpdir(), "omarkie-startup-explicit-"));
@@ -59,4 +59,4 @@ try {
   assert.ok(!seen.some(item => /big-session/.test(item.title + item.name) || item.heading.includes("巨大会话文档")), "the restored session document became active before the explicit file");
   assert.equal(await page.locator(".document-editor:not([hidden]) .rich-document").getByText("巨大会话文档").count(), 0);
   assert.deepEqual(errors, []);
-} finally { await explicitApp.close(); }
+} finally { await closeElectron(explicitApp); }

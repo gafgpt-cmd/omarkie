@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises"
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "embeds-desktop-"))), vault = path.join(root, "vault"), profile = path.join(root, "profile");
 for (const folder of [vault, path.join(vault, "b"), profile]) await mkdir(folder, { recursive: true });
@@ -71,4 +71,4 @@ try {
   assert.ok(!html.includes(">hidden<")); assert.ok(!html.includes("data-embed-stamp"));
   assert.deepEqual(errors, []);
   console.log("PASS: section embeds update from drafts in two notes, open their source by click and Ctrl/Cmd+Enter, and freeze into HTML export");
-} finally { await application.close(); }
+} finally { await closeElectron(application); }

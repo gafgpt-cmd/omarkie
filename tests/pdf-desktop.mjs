@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // A PDF opens as the Markdown copy an external converter makes; without a converter it can open in the PDF viewer.
 const root = await mkdtemp(path.join(os.tmpdir(), "omarkie-pdf-ui-")), pdf = path.join(root, "Clinical Atlas.pdf"), converter = path.join(root, "convert.cjs");
@@ -33,7 +33,7 @@ try {
   await expect(rich.getByRole("heading", { name: "Clinical Atlas" })).toBeVisible();
   await expect.poll(() => rich.locator("img").evaluateAll(images => images.length === 1 && images[0].naturalWidth === 40)).toBe(true);
   passed.push("A PDF passed at launch opens as its converted Markdown copy with its pictures");
-  await application.close(); application = null;
+  await closeElectron(application); application = null;
 
   ({ application, page } = await launch("fallback", {}, []));
   await page.locator(".rich-document:visible").first().waitFor();
@@ -49,4 +49,4 @@ try {
   passed.push("Without a converter the PDF is offered to the PDF viewer and opens there");
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ passed }, null, 2));
-} finally { await application?.close(); }
+} finally { if (application) await closeElectron(application); }

@@ -11,7 +11,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { lockDirectory, unlockDirectory } from "./readonly-dir.mjs";
 
 // Real-app regressions for Glass fixes that node tests could not reach: element halo on tables,
@@ -410,7 +410,7 @@ try {
   });
   assert.deepEqual(errors, []);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }
 
 // Launch 2: a vault on a read-only folder keeps its glass store, and so its switch, in app data.
@@ -483,7 +483,7 @@ try {
     });
     assert.deepEqual(errors, []);
   } finally {
-    await app.close().catch(() => {});
+    await closeElectron(app).catch(() => {});
   }
 } finally {
   await unlockDirectory(lockedVault).catch(() => {});

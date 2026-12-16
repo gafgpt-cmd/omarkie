@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, realpath } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { bundledPlugins } from "../src/plugins/catalog.ts";
 
 const directory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-plugin-startup-'));
@@ -108,7 +108,7 @@ try {
   assert.ok(!requested.some(url => /\/runtime-[^/]+\.js$/.test(url)), 'Learning mode does not boot the compatibility runtime');
   assert.equal(await nodeListeners(), 0, 'offline Learning mode opens no listener when enabled');
   console.log('PASS: disabled bundled modules stay unloaded; enabled plugin follows document paint');
-} finally { await application.close(); }
+} finally { await closeElectron(application); }
 
 const fallbackDirectory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-source-startup-'));
 const fallbackFile = path.join(fallbackDirectory, 'fallback.md');
@@ -137,4 +137,4 @@ try {
   await fallbackPage?.screenshot({ path: path.join(evidence, 'source-startup-failure.png'), timeout: 5000 }).catch(() => {});
   await writeFile(path.join(evidence, 'source-startup-failure.json'), JSON.stringify({ directory: fallbackDirectory, errors: fallbackErrors, error: error.stack }, null, 2), 'utf8');
   throw error;
-} finally { await fallbackApplication.close(); }
+} finally { await closeElectron(fallbackApplication); }

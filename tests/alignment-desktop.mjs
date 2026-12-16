@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, mkdir, realpath, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-alignment-")));
 const file = path.join(directory, "对齐验收.md"), content = '# 对齐验收\n\nA12 a34\n\n**bold *middle* tail**\n\n| A | B |\n| --- | --- |\n| C | D |\n\n![图](.assets/pixel.png)\n\n> [!NOTE]\n> 提示内容\n\n<div><strong>HTML 预览</strong></div>\n';
 await mkdir(path.join(directory, ".assets")); await mkdir(path.join(directory, "空目录"));
@@ -54,4 +54,4 @@ try {
   passed.push("file tree includes empty folders and supports arrow-key focus navigation");
   assert.deepEqual(errors, []); passed.push("no renderer errors");
   await writeFile(path.join(qa, "alignment-results.json"), JSON.stringify({ passed, errors, directory }, null, 2)); console.log(JSON.stringify({ passed, errors, directory }, null, 2));
-} catch (error) { await page.screenshot({ path: path.join(qa, "alignment-failure.png") }); console.error({ passed, errors, document: await page.locator(".document-title").textContent() }); throw error; } finally { await application.close(); }
+} catch (error) { await page.screenshot({ path: path.join(qa, "alignment-failure.png") }); console.error({ passed, errors, document: await page.locator(".document-title").textContent() }); throw error; } finally { await closeElectron(application); }

@@ -10,7 +10,7 @@ import { installPlugin } from "../electron/plugins.mjs";
 import { builtInThemes } from "../src/themes.ts";
 import backgroundFormats from "./background-formats.json" with {type:"json"};
 import { appReady, readinessReport } from "./app-readiness.mjs";
-import { menuCommand } from "./desktop-window.mjs";
+import { closeElectron, menuCommand } from "./desktop-window.mjs";
 
 const executablePath = process.env.OMARKIE_EXECUTABLE;
 assert.ok(["win32", "linux"].includes(process.platform));
@@ -76,7 +76,7 @@ try {
   await page.locator('.source-toggle[aria-pressed="false"]').click();
   await expect(page.locator('.document-editor:not([hidden]) .source-surface>.cm-editor')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await page.locator('.source-toggle[aria-pressed="true"]').click();
-  await application.close();
+  await closeElectron(application);
   const fs = await import('node:fs/promises'); await fs.rm(backgroundFile);
   application = await electron.launch({executablePath,args:[second],env,timeout:30000}); page = await application.firstWindow(); currentPage = page;
   await appReady(application, page);
@@ -130,4 +130,4 @@ try {
   console.error(JSON.stringify({ error: String(error), ...(await readinessReport(application, currentPage)) }));
   await currentPage?.screenshot({path:path.join(qa,'windows-shell-failure.png')}).catch(() => {});
   throw error;
-} finally { await application?.close(); }
+} finally { if (application) await closeElectron(application); }

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 // Synthetic dosing only; no real protocol, drug or dose table is involved.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g16-"));
@@ -179,7 +179,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     assert.equal(evaluated.evaluation.unit, "mg");
     assert.equal(await readFile(path.join(vault, doc), "utf8"), source, "the note is never written");
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // B. Flow: create, walk, go back, show all steps, render strict Mermaid, and agent proposals.
@@ -260,7 +260,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await expect(flowProposal.locator("[data-flow-question]")).toHaveText("Is the patient stable?");
     assert.equal(await readFile(path.join(vault, doc), "utf8"), source, "the note is never written");
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // C. Restart: cards, accepted proposals and citations come back from the journal; walk state resets.
@@ -282,7 +282,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
     await expect(walked.locator("[data-flow-question]")).toHaveText("Is the patient stable?");
     await expect(walked.locator("[data-card-citation]")).toContainText("Synthetic guideline (2026)");
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // D. Screenshots: light and dark, 1440 and 720; both live cards open, diagram rendered.
@@ -321,5 +321,5 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
       await page.screenshot({ path: path.join(evidence, `g16-flow-${theme}-${width}.png`) });
       await flowView.locator("[data-flow-diagram-toggle]").click();
     }
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }

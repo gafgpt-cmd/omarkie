@@ -5,6 +5,7 @@ import { expect } from "playwright/test";
 import { closeFold, launch, learning, openFold, stop } from "./fold-desktop.mjs";
 import { cardLink } from "../shared/board-links.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Phase E, the triangle: note, Glass and board reach each other. Real pointer and keyboard, one control at a time.
 function wav(seconds = 0.4, rate = 8_000) {
@@ -406,5 +407,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: triangle: every Glass kind sends to the board with Undo; a timestamp card plays in the note");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

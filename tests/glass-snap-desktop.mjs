@@ -12,7 +12,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { setTimeout as delay } from "node:timers/promises";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -402,7 +402,7 @@ try {
   const starFields = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-star"));
   const aFields = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-a"));
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
   ({ app, page, errors } = await launchApp());
   await resize(app, page, 1440);
   await ready(page);
@@ -413,7 +413,7 @@ try {
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-star")).x, starFields.x);
   assert.equal(fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", "m-note-a")).x, aFields.x);
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
 
   // 13. Budget: 200 magnets, guides under 2 ms per move, drag still at 60 fps.
   const seed = await new GlassService({ root: vault, appData: home, device: "desktop-test" }).open();
@@ -472,7 +472,7 @@ try {
   assertFrameCadence(gaps, "Dragging with 200 magnets");
   assert.deepEqual(errors, []);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }
 
 console.log(`glass snap desktop: ok (${evidence})`);

@@ -9,7 +9,7 @@ import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { endpoint } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // A window that never paints (minimized, hidden) must still answer omarkie-axi.
 if (process.platform === "win32") process.exit(0);
@@ -37,6 +37,6 @@ try {
   assert.equal(map.files >= 2, true, JSON.stringify(map));
   console.log(`glass unpainted desktop: ok (vault map answered in ${Date.now() - started} ms without a painted window)`);
 } finally {
-  await app.close();
+  await closeElectron(app);
   await rm(home, { recursive: true, force: true });
 }

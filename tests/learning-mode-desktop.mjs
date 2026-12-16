@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-sheets-"));
 const vault = path.join(home, "vault"), file = path.join(vault, "practice.md");
@@ -156,4 +156,4 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(requests.filter(url => /^(https?|wss?):/i.test(url)), []);
   console.log("PASS: Learning mode, notes, visual highlights, fold, move, stack, peel, undo, peek, half tile, restart, unchanged Markdown");
-} finally { await app.close(); tracker.close(); }
+} finally { await closeElectron(app); tracker.close(); }

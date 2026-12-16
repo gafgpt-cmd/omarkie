@@ -5,7 +5,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const t = createTranslator("en");
 
@@ -160,7 +160,7 @@ try {
   await expect(rich).toBeVisible();
   console.log("PASS: Payload opt-in and lazy load, origin allowance, explicit selection send, stateless questions and shared undo");
 } finally {
-  await application?.close();
+  if (application) await closeElectron(application);
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }

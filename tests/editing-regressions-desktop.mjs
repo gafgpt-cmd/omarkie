@@ -8,7 +8,7 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import { digest } from "../electron/store.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { menuCommand } from "./menu-command.mjs";
 import { appReady, ceiling, readinessReport, saved } from "./app-readiness.mjs";
 
@@ -68,7 +68,7 @@ async function session(directory, body) {
 
   await body({ surface, rich, source, prose, banner, cdp, mode, open });
   if (failures.length) console.error(JSON.stringify(await readinessReport(app, page)));
-  } finally { if (app) { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await app.close().catch(() => {}); app = undefined; } }
+  } finally { if (app) { await app.evaluate(({ app }) => app.exit(0)).catch(() => {}); await closeElectron(app).catch(() => {}); app = undefined; } }
 }
 
 await session(editing, async ({ rich, source, prose, cdp, mode, open }) => {

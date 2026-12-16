@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { menuCommand } from "./menu-command.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -96,7 +96,7 @@ beforeEach(async context => {
   findFile = path.join(folder, "find.md"); findBytes = await readFile(findFile);
 });
 afterEach(async () => {
-  try { assert.deepEqual(errors, [], "no renderer errors"); } finally { await application?.close(); application = null; }
+  try { assert.deepEqual(errors, [], "no renderer errors"); } finally { if (application) await closeElectron(application); application = null; }
 });
 
 test("D1 rich find Enter cycles matches without editing or moving focus", async () => {

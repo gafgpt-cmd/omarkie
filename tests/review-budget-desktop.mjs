@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-review-budget-"));
@@ -89,6 +89,6 @@ for (const language of ["en", "es"]) {
     assert.equal(await readFile(file, "utf8"), content);
     assert.equal(await readFile(path.join(vault, "beta.md"), "utf8"), content);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log(`review budget desktop ok · ${shots}`);

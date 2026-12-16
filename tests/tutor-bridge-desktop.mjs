@@ -10,7 +10,7 @@ import { decode } from "@toon-format/toon";
 import { _electron as playwright, expect } from "playwright/test";
 import electron from "electron";
 import { endpoint } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const temp = await realpath(await mkdtemp(path.join(tmpdir(), "omarkie-live-test-")));
@@ -326,6 +326,6 @@ try {
   assert.deepEqual(errors, []);
   console.log("Tutor AXI: cold attach, idle renew, offline queue, authenticated takeover, consecutive replies, exact citations, note and vault isolation; no Markdown changes or HTTP requests.");
 } finally {
-  await app.close();
+  await closeElectron(app);
   if (qa) await writeFile(path.join(qa, "learning-axi-transcript.txt"), transcript.join("\n"));
 }

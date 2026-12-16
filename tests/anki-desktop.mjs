@@ -8,7 +8,7 @@ import { _electron as electron, expect } from "playwright/test";
 import { readAnkiPackage } from "../electron/anki-package.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { learning, resize, theme } from "./fold-desktop.mjs";
 
 // Packages written by Anki itself: the current format first, then the same cards in the older one.
@@ -103,6 +103,6 @@ for (const language of ["en", "es"]) {
     await expect(front.filter({ hasText: "Morphine: main receptor?" })).toHaveCount(0);
     assert.equal((await journal()).reviews.length, answers + 1);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); await rm(home, { recursive: true, force: true }); }
+  } finally { await closeElectron(app); await rm(home, { recursive: true, force: true }); }
 }
 console.log("PASS: Anki import (current and older format), repeat import, picture in review, export, answer; EN/ES light/dark.");

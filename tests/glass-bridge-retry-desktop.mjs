@@ -7,7 +7,7 @@ import path from "node:path";
 import koffi from "koffi";
 import { _electron as launch, expect } from "playwright/test";
 import { endpoint } from "../electron/tutor-transport.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // A Glass bridge that cannot bind retries; the retry must leave open storage serving writes.
 if (process.platform === "win32") process.exit(0);
@@ -66,6 +66,6 @@ try {
   console.log(`glass bridge retry desktop: ok (${written} writes across ${refused} refused binds)`);
 } finally {
   await release();
-  await app.close();
+  await closeElectron(app);
   await rm(home, { recursive: true, force: true });
 }

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-exam-"));
@@ -119,7 +119,7 @@ async function openGlass(page) {
     await expect(chips).toHaveCount(4);
     await page.keyboard.press("Escape");
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 // A note past the editor's 400-block window: the blanks come from the note, not from what is mounted, so scrolling
 // never changes the set, the count or the current question.
@@ -155,6 +155,6 @@ async function openGlass(page) {
     await expect(count).toHaveText("5 / 60");
     await expect(page.locator('button.glass-exam-blank[data-current="true"]'), "the chip comes back as its block mounts").toHaveCount(1);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log(`glass exam blanks desktop ok · ${shots}`);

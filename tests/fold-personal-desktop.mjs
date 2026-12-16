@@ -8,6 +8,7 @@ import { studyMemory } from "../shared/study-sections.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
 import { fold, launch, learning, openFold, settle, shooter, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-121 Tu pliegue: ⚡ weak spots beside ★, the strip line, Estudio Weak spots + Dudas, ◌ unread Topic cards.
 // Synthetic note and signals; no model, never online.
@@ -199,7 +200,7 @@ for (const language of ["en", "es"]) {
     await capture(page, `om121-strip-${language}-dark`, { reset: false, baseline: false });
     await theme(page, t, "omarchy-light");
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 
   // Signals never reach the note, fold.json, the chunk files or the vault: only the FSRS journal and this machine's storage.
   assert.equal(await readFile(path.join(home, "vault", FILE), "utf8"), NOTE, "the note's Markdown is never written");

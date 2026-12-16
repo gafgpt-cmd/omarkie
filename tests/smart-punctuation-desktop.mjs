@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic handout in EN/ES/CA with the literals that must survive: numbers, ranges, code, math, URLs, escapes.
 const content = [
@@ -110,7 +110,7 @@ async function run(language, style, full) {
   } catch (error) {
     await page.screenshot({ path: path.join(qa, `smart-${language}-failure.png`) }).catch(() => {});
     throw error;
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
 }
 
 await run("en", "en", true);

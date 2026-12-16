@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, laidOut, launch, learning, openFold, resize, rich, settle, shooter, theme, watchMotion } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-106: evidence peek, editor reveal and the way back, Rayos X lens, Corte divider.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -314,7 +315,7 @@ try {
 
   await states(app, page, t, "en");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: labels and the same three states at both widths and themes.
 ({ app, page, errors, t } = await launch("es", { "ward.md": ward }));
@@ -334,5 +335,5 @@ try {
   await expect(page.getByRole("button", { name: "Corte", exact: true })).toHaveAttribute("title", "Comparar con Completo · C");
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: roving Fold line focus and native Tab order; source role and evidence peek; editor reveal, Rayos X, Corte, and EN/ES baselines.");

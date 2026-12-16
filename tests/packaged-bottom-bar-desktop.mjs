@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const executablePath = process.env.OMARKIE_EXECUTABLE || (await import("electron")).default;
 const app = process.env.OMARKIE_APP || (process.env.OMARKIE_EXECUTABLE ? undefined : ".");
@@ -194,7 +194,7 @@ async function run(lang) {
     assert.ok(await markdown.getAttribute("aria-description"), "export says why it waits");
     pass("fold export outside folder", `disabled: ${await markdown.getAttribute("title")}`);
   } finally {
-    await application.close();
+    await closeElectron(application);
   }
 }
 

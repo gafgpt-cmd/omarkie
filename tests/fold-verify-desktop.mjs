@@ -10,6 +10,7 @@ import { expect } from "playwright/test";
 import { ESTUDIO_BLOCKS } from "../shared/fold-format.mjs";
 import { fold, launch, learning, openFold, shooter, slider, theme } from "./fold-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const cli = fileURLToPath(new URL("../electron/omarkie-axi.mjs", import.meta.url));
 const evidence = process.env.OMARKIE_VERIFY_SHEET_SHOTS;
@@ -149,5 +150,5 @@ for (const [language, d] of Object.entries(examples)) {
     assert.equal((await axi()).count, 0);
     assert.equal(await readFile(path.join(folder, "canal.md"), "utf8"), original);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }

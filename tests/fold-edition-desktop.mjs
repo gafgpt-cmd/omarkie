@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, foldReady, launch, learning, openFold, rich, settle, shooter, stop, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-123 Nueva edición: two editions of a protocol folded to what changed, keyboard only, local stops, no model.
 const fixture = name => readFile(fileURLToPath(new URL(`./fixtures/fold-edition/${name}.md`, import.meta.url)), "utf8");
@@ -133,13 +134,13 @@ try {
   await expect(fold(page, t)).toHaveCount(0);
   await expect(rich(page)).toBeVisible();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 ({ app, page, errors, t } = await launch("es", { "ica-2025.md": await fixture("ica-2025"), "ica-2023.md": await fixture("ica-2023") }));
 try {
   await walk(page, t, "es");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Budget: a 300-section pair (~50 kB each) folds in the worker; the page never blocks over 250 ms (CI ceiling) while it lands and the stops move.
 const section = (i, dose) => `## Section ${i}\n\nPatient group ${i} receives drug ${i} at ${dose} mg twice daily. Review renal function every ${i % 7 + 1} days. Do not combine drug ${i} with drug ${i + 1}.\n\n- Item ${i} one.\n- Item ${i} two with a target of ${i * 3} mmHg.\n`;
@@ -177,5 +178,5 @@ try {
   console.log("long tasks:", JSON.stringify(work.detail));
   assertWorkBudget({ work: work.events, longTasks: work.longTasks, gesture: "edition on a 50 kB pair", minimum: 0, p95: 40, longest: stableHost() ? 250 : 500 });
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: Nueva edición picks the earlier edition by keyboard, shows only changed units with numbers old → new, new never-dos and dropped lines, local stops, card keys, editor reveal, EN/ES light/dark evidence, worker keeps the page under budget.");

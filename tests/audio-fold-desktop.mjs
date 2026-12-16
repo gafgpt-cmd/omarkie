@@ -5,6 +5,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, settle, slider, stop, theme } from "./fold-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const folder = await mkdtemp(path.join(os.tmpdir(), "omarkie-audio-fold-"));
 const hook = path.join(folder, "speech.cjs"), shots = process.env.OMARKIE_AUDIO_FOLD_SHOTS;
@@ -184,6 +185,6 @@ for (const [language, mode] of variants) {
     assert.equal(await readFile(path.join(vault, note), "utf8"), source);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log(`PASS: offline Key and card speech, keyboard, process cleanup and errors (${variants.length} locale/theme variants)`);

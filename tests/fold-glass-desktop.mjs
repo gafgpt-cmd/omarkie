@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, resize, rich, settle, shooter, stop, theme } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-107: Glass in the fold. Marks projected onto the fold's lines, pinned highlights, out of fold, decks, ink glyphs, tray.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -264,7 +265,7 @@ try {
   await trayPop.getByRole("button", { name: t("Open on the page"), exact: true }).click();
   await expect(view).toHaveCount(0);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: the same marks, labels in Spanish, at both widths and themes.
 ({ app, page, errors, t } = await launch("es", { "ward.md": ward }));
@@ -281,6 +282,6 @@ try {
   await expect(page.locator(".fold-track")).toHaveAttribute("aria-valuetext", /0\/6 marcas$/);
   await states(app, page, t, "es");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 assert.deepEqual(external, [], "Glass in the fold stays offline");
 console.log("PASS: Glass in the fold: deck of clip titles, tus palabras, ink glyph re-expands to the same path, keyboard Takeaway mark at Key/Full with undo, pinned negation at every stop, out-of-fold chips under Topic, ticks, glide and reduced-motion crossfade, re-anchor tray, no Markdown written, offline, EN/ES baselines.");

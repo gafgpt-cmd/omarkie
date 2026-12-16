@@ -12,7 +12,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 // G7: the pencil. Pen, highlighter and eraser over a real page, split per element box,
@@ -415,7 +415,7 @@ try {
   // Restart: every stroke is still there, each part still on its box.
   const strokesBefore = await page.evaluate(() => new Set([...document.querySelectorAll(".glass-ink path")].map(node => node.dataset.ink)).size);
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
   ({ app, page, errors } = await launchApp());
   await resize(app, page, 1440);
   await ready(page);
@@ -556,5 +556,5 @@ try {
   const checksum = createHash("sha256").update(await readFile(file, "utf8")).digest("hex");
   assert.ok(checksum);
   console.log(`PASS: ${strokesBefore} strokes, cell and item splitting, pressure, palm rejection, bite and whole eraser, undo/redo, reflow, restart, agent CLI, 2,000-stroke budget`);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 await rm(home, { recursive: true, force: true });

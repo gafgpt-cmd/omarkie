@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, settle, stop, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Glass tiles: clear panes over every block, shaped in place, riding Fold's levels.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -219,5 +220,5 @@ try {
   await stop(page, "3", "key");
   await shot(page.locator(".fold-view"), "tiles-fold-key-dark");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log(`glass tiles: ok (shots in ${evidence})`);

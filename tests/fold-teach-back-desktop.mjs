@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { fold, learning, openFold, resize, slider, theme } from "./fold-desktop.mjs";
 import { focusRing } from "./fold-hardening-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
@@ -153,7 +153,7 @@ process.stdout.write(${JSON.stringify(example.spoken)});`);
     assert.equal(await readFile(file, "utf8"), source);
     assert.deepEqual(errors, []);
     console.log(`${language} Teach-back ${withVoice ? "microphone" : "keyboard without STT"}: pass`);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 for (const [language, example] of Object.entries(examples)) await verify(language, example, true);

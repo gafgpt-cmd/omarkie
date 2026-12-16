@@ -6,7 +6,7 @@ import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { languages } from "../shared/languages.mjs";
 import { learningLabels, localeOrder } from "./fixtures/learning-labels.mjs";
-import { headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand, withoutSystemVoice } from "./desktop-window.mjs";
 
 const origin = "http://127.0.0.1:11434";
 const pendingNotice = {
@@ -138,5 +138,5 @@ for (const [language] of languages) {
     await expect(rich.getByRole("heading", { name: label("Reading summary"), exact: true })).toBeVisible();
     assert.equal(await readFile(file, "utf8"), content);
     console.log(`PASS: ${language} learning and reader controls match expected public labels`);
-  } finally { await application.close(); }
+  } finally { await closeElectron(application); }
 }

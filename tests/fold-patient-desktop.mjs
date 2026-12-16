@@ -6,6 +6,7 @@ import axe from "axe-core";
 import { expect } from "playwright/test";
 import { readWork, watchWork } from "./frame-cadence.mjs";
 import { fold, launch, learning, openFold, resize, theme } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const output = process.env.OMARKIE_QA_DIR ?? await mkdtemp(path.join(os.tmpdir(), "omarkie-patient-fold-"));
 await mkdir(output, { recursive: true });
@@ -96,6 +97,6 @@ for (const [language, fixture] of Object.entries(cases)) {
     }
     assert.equal(await readFile(path.join(folder, "visit.md"), "utf8"), fixture.text);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log("PASS: EN/ES keyboard draft, review gate, printable HTML export, note unchanged, light/dark screenshots.");

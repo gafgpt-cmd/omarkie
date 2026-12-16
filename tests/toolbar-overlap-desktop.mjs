@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // The title bar holds the menus, the document title and the right-hand buttons on one row.
 // Nothing may overlap: narrow windows drop the button words and squeeze the title, never stack.
@@ -102,4 +102,4 @@ try {
   assert.ok(mutations < 40, `the shell settles when idle; ${mutations} DOM mutations in a quiet second`);
   assert.deepEqual(errors, []);
   console.log(`PASS: menus, title and buttons never overlap at 760, 720 and the ${minimum} px minimum, light and dark; idle shell settles (${mutations} mutations/s)`);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

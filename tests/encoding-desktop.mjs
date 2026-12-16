@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { digest, encodeText, decodeText } from '../electron/store.mjs';
 import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from './desktop-window.mjs';
+import { closeElectron } from "./desktop-window.mjs";
 const directory = await realpath(await mkdtemp(path.join(os.tmpdir(), 'omarkie-encoding-ui-'))), file = path.join(directory, '编码验收.md');
 const initial = '# 编码验收\r\n\r\n原始中文。\r\n\r\n输入区：\r\n';
 await writeFile(file, encodeText(initial, 'gbk'));
@@ -34,4 +35,4 @@ try {
   const code = page.locator('.document-editor:not([hidden]) .cm-content'); await expect(code).toContainText('![first.png]'); await expect(code).toContainText('![second.png]'); await page.locator('.source-toggle').click(); await expect.poll(() => rich.locator('img').evaluateAll(images => images.filter(image => image.naturalWidth > 0).length)).toBe(2); pass('source-mode multi-image paste inserts and loads both images in an untitled document');
   assert.deepEqual(errors, []); pass('no renderer errors'); await page.screenshot({ path: path.join(qa, 'encoding-and-draft-images.png') });
   await writeFile(path.join(qa, 'encoding-ui-results.json'), JSON.stringify({ passed, errors, directory, composition: 'synthetic regression, not physical IME acceptance' }, null, 2));
-} catch (error) { await page.screenshot({ path: path.join(qa, 'encoding-ui-failure.png') }); console.error({ passed, errors }); throw error; } finally { await app.close(); }
+} catch (error) { await page.screenshot({ path: path.join(qa, 'encoding-ui-failure.png') }); console.error({ passed, errors }); throw error; } finally { await closeElectron(app); }

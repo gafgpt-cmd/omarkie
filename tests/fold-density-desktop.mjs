@@ -10,6 +10,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { recorded, stageRecordedChunk } from "./fold-density-fixture.mjs";
 import { fold, launch, learning, openFold, settle, slider } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const SUITE = "fold-density";
 const WIDTH = 1440, HEIGHT = 900;
@@ -298,7 +299,7 @@ try {
       }
       assert.deepEqual(errors, [], `${language}: no page error`);
     } finally {
-      await app.close();
+      await closeElectron(app);
     }
   }
   assert.deepEqual(failures, [], "the stub answered every call");

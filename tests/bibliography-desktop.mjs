@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "omarkie-citations-ui-"));
@@ -115,4 +115,4 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
   console.log("PASS: vault import, Zotero replacement, rich and source completion, undo, explicit PDF, no network");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

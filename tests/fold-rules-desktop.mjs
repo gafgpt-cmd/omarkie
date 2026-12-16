@@ -13,7 +13,7 @@ import { stripVTControlCharacters } from "node:util";
 import { _electron as electron, expect } from "playwright/test";
 import { estudioElements } from "../shared/fold-estudio.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
-import { headlessArguments } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments } from "./desktop-window.mjs";
 import { closeFold, fold, launch, learning, openFold, resize, rich, settle, slider, stop } from "./fold-desktop.mjs";
 import { assertFrameCadence, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
@@ -436,7 +436,7 @@ async function neverLies(language, fx) {
     gate(mixed.length === 0, `${name} ${fx.id}/estudio: ★ and ⚡ are not two distinct marks on ${mixed.length} fact(s) (${JSON.stringify(mixed[0] && [mixed[0].starName, mixed[0].weakName, mixed[0].starColour, mixed[0].weakColour])})`);
     assert.deepEqual(errors, [], `${fx.id}: no page error`);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -643,7 +643,7 @@ async function neverLoses(language, fx, places) {
     }
     assert.deepEqual(errors, [], `${fx.id}: no page error`);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -798,7 +798,7 @@ async function offlineFirst(language, fx) {
     assert.ok((await app.evaluate(() => globalThis.rulesSockets)).some(address => address.startsWith("192.0.2.1:")), "the socket watch sees a connect");
     assert.deepEqual(errors, [], `${fx.id}: no page error`);
   } finally {
-    await app.close();
+    await closeElectron(app);
     trap.close();
   }
 }
@@ -1042,7 +1042,7 @@ async function reversible(language, fx, other) {
       gate(extra.length === 0, `${name} ${fx.id}/${when}: new notes in the vault: ${extra.join(", ")}`);
     };
     await check("after-run");
-    await app.close();
+    await closeElectron(app);
     open = null;
     await check("after-close");
     open = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
@@ -1057,11 +1057,11 @@ async function reversible(language, fx, other) {
     report(name, `${fx.id}/after-reopen`, { "highlights-left": tinted });
     // Rule: an undone action stays undone across a restart.
     gate(tinted === 0, `${name} ${fx.id}/after-reopen: ${tinted} highlighted word(s) came back after the restart`);
-    await open.close();
+    await closeElectron(open);
     open = null;
     await check("after-reopen");
   } finally {
-    if (open) await open.close();
+    if (open) await closeElectron(open);
   }
 }
 
@@ -1192,7 +1192,7 @@ async function feelsPhysical(language, fx) {
     assertFrameCadence(gaps, `${SUITE}: ${name} ${fx.id} stop-switch glides`);
     assert.deepEqual(errors, [], `${fx.id}: no page error`);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

@@ -4,6 +4,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning, resize, rich, settle } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const top = "Intravenous furosemide relieves pulmonary congestion within thirty minutes of the first dose.";
 const listed = "Check potassium before the second dose";
@@ -278,6 +279,6 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("PASS: OM-202 pinned pieces: excerpt in place, sticker over its words, tether, snap home, Alt copy, cover, Explode lens, board link.");

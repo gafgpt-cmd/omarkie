@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g14-"));
@@ -208,7 +208,7 @@ async function waitDue(folder, env, count) {
     const examOff = await axiIn(vault, env, "exam", "off", "--note", doc);
     assert.equal(examOff.exam, false);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 {
@@ -221,6 +221,6 @@ async function waitDue(folder, env, count) {
     await expect(page.locator("[data-label]")).toHaveAttribute("data-hidden", "true");
     const due = await axiIn(vault, env, "srs", "due", "--vault", ".");
     assert.equal(due.count, 0, "restart persists labels and leaves the graded card scheduled");
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log(`glass study desktop ok · ${shots}`);

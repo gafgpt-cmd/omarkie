@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { launch, learning, rich, settle } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Exploded note: the page pulled apart beside its Glass artefacts. Every move snaps to one element at the
 // zoom its kind reads best at; the canvas is bounded and never pans or zooms freely.
@@ -297,5 +298,5 @@ try {
   await page.locator(".explode-bar").getByRole("button", { name: t("Back to the page") }).click();
   await expect(view(page)).toHaveCount(0);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log(`explode: ok (shots in ${evidence})`);

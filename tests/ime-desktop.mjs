@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import path from "node:path";
 import os from "node:os";
 import { installPlugin } from "../electron/plugins.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand, packagedScreenshotArguments } from "./desktop-window.mjs";
 import { appReady, readinessReport, saved as savedFile } from "./app-readiness.mjs";
 
 const data=await realpath(await mkdtemp(path.join(os.tmpdir(),"omarkie-ime-")));
@@ -108,4 +108,4 @@ try {
   await writeFile(path.join(qa,'ime-results.json'),JSON.stringify({platform:process.platform,checks,errors,mechanism:'Chromium Input.imeSetComposition and Input.insertText; not physical IME candidate acceptance'},null,2));
   for(const check of checks) console.log('PASS: '+check);
 } catch(error) { console.error(await page?.evaluate(()=>({events:window.imeEvents?.slice(-18),text:document.querySelector('.document-editor:not([hidden]) .source-surface')?.textContent,selection:getSelection()?.toString(),alerts:[...document.querySelectorAll('[role="alert"]')].map(x=>x.textContent)})).catch(()=>null)); console.error(JSON.stringify(await readinessReport(app,page))); await page?.screenshot({path:path.join(qa,'ime-failure.png')}).catch(()=>{});throw error; }
-finally {if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await app.close().catch(()=>{});}}
+finally {if(app){await app.evaluate(({app})=>app.exit(0)).catch(()=>{});await closeElectron(app).catch(()=>{});}}

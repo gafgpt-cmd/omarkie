@@ -14,7 +14,7 @@ import { decode } from "@toon-format/toon";
 import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect as baseExpect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const expect = baseExpect.configure({ timeout: 6_000 });
@@ -97,7 +97,7 @@ async function stubMain(app) {
 
 let app, page, problems = [];
 async function start() {
-  if (app) await app.close().catch(() => {});
+  if (app) await closeElectron(app).catch(() => {});
   const env = await freshHome();
   app = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
   page = await app.firstWindow();
@@ -537,7 +537,7 @@ try {
     }
   }
 } finally {
-  await app?.close().catch(() => {});
+  if (app) await closeElectron(app).catch(() => {});
 }
 
 // The AI button effect check runs whenever the glass area does; a renamed or missing button fails it.

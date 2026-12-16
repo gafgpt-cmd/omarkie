@@ -11,6 +11,7 @@ import electron from "electron";
 import { expect } from "playwright/test";
 import { fold, laidOut, launch, learning, openFold, shooter, theme } from "./fold-desktop.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // OM-125 "Pregunta al pliegue": `?` or a pen circle asks why a folded line is there and what was dropped.
 const ward = await readFile(fileURLToPath(new URL("./fixtures/fold/01-adhf-ward-guide/input.md", import.meta.url)), "utf8");
@@ -162,7 +163,7 @@ try {
   await capture(page, "ask-en-dark", { reset: false, baseline: false });
   await page.keyboard.press("Escape");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish, on an allowed agent route: the offer names the model and destination; the AI answer is labelled
 // and keeps only the note's own quotes.
@@ -215,5 +216,5 @@ try {
   await expect(ask.getByRole("button", { name: t("Ask {{model}}", { model: "gpt-5.5" }), exact: true })).toBeVisible();
   await expect.poll(async () => (await axi("fold")).count).toBe(0);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log(`PASS: ? and pen circle open the local answer in one task (250 ms budget on stable runners) with exact quotes and meaning chips; local route offers no model; agent answer labelled AI with only note quotes; cancel; EN/ES light/dark shots in ${evidence}`);

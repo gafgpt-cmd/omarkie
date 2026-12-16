@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { JSDOM } from "jsdom";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { pandocPath } from "../electron/interchange.mjs";
 const t = createTranslator("en");
@@ -230,6 +230,6 @@ try {
   if (page) await page.screenshot({ path: path.join(evidence, "failure.png") }).catch(() => {});
   await writeFile(path.join(evidence, "failure.json"), JSON.stringify({ passed, errors, external, resources, renderer: page && await page.evaluate(() => ({ plugins: localStorage.getItem('omarkie-plugins-v1'), marks: performance.getEntriesByType('mark').map(mark => mark.name), text: document.body.innerText })).catch(() => null), error: error.stack, directory }, null, 2), "utf8");
   throw error;
-} finally { if (application) await application.close().catch(() => {}); }
+} finally { if (application) await closeElectron(application).catch(() => {}); }
 
 await import("./learning-mode-desktop.mjs");

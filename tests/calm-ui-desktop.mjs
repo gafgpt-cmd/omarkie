@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // OM-147 B4 calm UI: Q12 hover-only Fold underline, Q13 3-word reading rail, Q14 labeled Glass dock (no stray 0), Q15 selection menu icons + shortcuts.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-calm-ui-"));
@@ -79,5 +79,5 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS: B4 calm UI (Q12 hover-only Fold underline, Q13 3-word rail, Q14 labeled Glass dock, Q15 menu icons & shortcuts)");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

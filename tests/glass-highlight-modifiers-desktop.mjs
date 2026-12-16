@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Highlighting with a real mouse: the text Highlight follows text rows; the pen highlighter is freehand,
 // Shift draws it straight (45° steps); the shared modifier map shows in the tooltip and in Help.
@@ -174,7 +174,7 @@ try {
   await expect(sheet).toHaveCount(0);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 const failed = rows.filter(row => !row.ok);
 if (process.env.OMARKIE_QA_DIR) await writeFile(path.join(process.env.OMARKIE_QA_DIR, "highlight-matrix.json"), `${JSON.stringify(rows, null, 2)}\n`);

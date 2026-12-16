@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(path.join(os.tmpdir(), "omarkie-clean-ui-"));
@@ -76,4 +76,4 @@ try {
   await expect(preview.getByRole("alert")).toHaveText("The source changed. Reopen the preview.");
   assert.equal(await disk(), edited);
   console.log("PASS: lazy clean layer, non-destructive preview, diff, bake, save, undo, and stale source rejection");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const t = createTranslator("en");
 
@@ -203,7 +203,7 @@ try {
   console.log("PASS: Tutor reuses Payload consent and stateless requests, pins anchored answers, rejects unsafe/stale edits, and accepts a one-undo exact Markdown patch");
 } finally {
   holdAnswer.resolve();
-  if (app) await app.close();
+  if (app) await closeElectron(app);
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
 }

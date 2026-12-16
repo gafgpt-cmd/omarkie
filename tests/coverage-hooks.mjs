@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from "node:fs/
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { closeElectron } from "./desktop-window.mjs";
 
 async function saveCoverage(entries, directory) {
   const result = [], cache = {}, unmapped = [];
@@ -104,7 +105,7 @@ async function install() {
       await app.firstWindow();
       return app;
     } catch (error) {
-      await app.close().catch(() => {});
+      await closeElectron(app).catch(() => {});
       throw error;
     }
   };

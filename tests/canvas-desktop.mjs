@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { parseCanvas } from "../shared/json-canvas.mjs";
 import { clipKey } from "../shared/papercut.mjs";
 
@@ -94,7 +94,7 @@ async function run(language, steps) {
     assert.deepEqual(network, [], `canvas stays offline, saw ${network.join(", ")}`);
     assert.deepEqual(errors, [], `renderer errors: ${errors.join(" | ")}`);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

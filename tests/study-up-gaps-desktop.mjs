@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises"
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L5: a run on a note with an undefined term lists it under What is missing; one click adds a draft definition card;
 // the note board gets key cards with arrows, in the same Undo step as the drafts.
@@ -99,6 +99,6 @@ try {
   assert.equal(hash(await readFile(file, "utf8")), hash(source));
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("study up gaps desktop: ok");

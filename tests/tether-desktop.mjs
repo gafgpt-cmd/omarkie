@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect } from "playwright/test";
 import { launch, learning, rich, settle } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const note = [
   "# Ward Guide",
@@ -101,6 +102,6 @@ try {
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("PASS: OM-150 excerpt tether, source faint tint, Space/press-and-hold peek, FSRS untouched.");

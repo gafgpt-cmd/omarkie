@@ -8,6 +8,7 @@ import { foldVersions } from "../shared/fold-prompt.mjs";
 import { fold, launch, learning, openFold, slider, theme } from "./fold-desktop.mjs";
 import { auditFold } from "./fold-hardening-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const note = "Canal.md";
 const english = ["Gate directions", "Action", "Upstream", "Downstream", "Turn clockwise.", "Turn counterclockwise.",
@@ -141,6 +142,6 @@ for (const language of ["en", "es", "ca", "ro", "zh"]) {
     assert.equal(await readFile(path.join(folder, note), "utf8"), source);
     assert.deepEqual(outbound, []);
     assert.deepEqual(errors, []);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 console.log("PASS: offline Estudio case and cell exams, keyboard, evidence and review safety in five locales.");

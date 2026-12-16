@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L2: an agent's highlight, cover and link sit on the exact words they quote; the reader reveals, follows and removes them.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-quotes-")));
@@ -145,6 +145,6 @@ try {
   assert.equal(await readFile(file, "utf8"), source);
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("glass quote marks desktop: ok");

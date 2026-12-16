@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic course comparison: alignment, inline code with an escaped pipe and an escaped prose pipe.
 const content = "# Local anaesthetics\n\n| Drug | Onset | Note |\n| :--- | :---: | ---: |\n| Lidocaine | Fast | `pH \\| pKa` |\n| Bupivacaine | Slow | 0.25 % |\n| Ropivacaine | Medium | a\\|b |\n\nAfter the table.\n";
@@ -128,7 +128,7 @@ async function run(language, full) {
     }
     pass(`${language}: light and dark screenshots of grip focus, size picker and drag preview`);
     assert.deepEqual(errors, []);
-  } catch (error) { await page.screenshot({ path: path.join(qa, `tables-${language}-failure.png`) }); throw error; } finally { await application.close(); }
+  } catch (error) { await page.screenshot({ path: path.join(qa, `tables-${language}-failure.png`) }); throw error; } finally { await closeElectron(application); }
 }
 
 await run("en", true);

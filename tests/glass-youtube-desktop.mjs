@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-youtube-"));
@@ -159,4 +159,4 @@ try {
   assert.equal((await requests()).length, before);
   assert.deepEqual(errors, []);
   console.log("glass YouTube desktop: embed Timeline, captions transcript, cue seek, undo, remote off has no requests");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

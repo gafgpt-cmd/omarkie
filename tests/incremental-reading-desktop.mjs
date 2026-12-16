@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
 
 const shots = process.env.OMARKIE_INCREMENTAL_SHOTS;
@@ -141,7 +141,7 @@ async function journey(locale, theme, full) {
     assert.equal(await readFile(file, "utf8"), source);
     assert.deepEqual(errors, []);
     console.log(`PASS incremental reading ${locale}/${theme}: passage → Glass extract → cloze → Review (${((performance.now() - started) / 1000).toFixed(1)} s)`);
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 await journey("en", "light", true);

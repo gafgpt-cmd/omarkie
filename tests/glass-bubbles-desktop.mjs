@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-bubble-")));
 const vault = path.join(home, "vault"), doc = "review.md", file = path.join(vault, doc);
@@ -302,7 +302,7 @@ try {
   await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
 
   // Restart: the bubble and its thread come back from the glass journal.
-  await app.close();
+  await closeElectron(app);
   const second = await launch.launch({ args: [process.cwd(), ...headlessArguments], env });
   try {
     page = await second.firstWindow();
@@ -327,10 +327,10 @@ try {
     await expect(page.locator('.bubble-thread li[data-bubble-role="agent"]')).toContainText("joules per kilogram");
     await expect(page.locator(".bubble-thread li")).toHaveCount(2);
     assert.deepEqual(started, []);
-  } finally { await second.close(); }
+  } finally { await closeElectron(second); }
   assert.deepEqual(errors, []);
   assert.deepEqual(network, []);
   console.log("PASS: bubble anchors to its element, X-ray shows the payload, identifiers block Send until removed, replies thread, cards pin, CLI opens and answers bubbles, restart keeps the thread");
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }

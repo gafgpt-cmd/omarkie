@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, realpath } from "node:fs/promises"
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const failures = [];
 for (const scope of ["outside", "omitted", "indexed"]) {
@@ -61,6 +61,6 @@ for (const scope of ["outside", "omitted", "indexed"]) {
     assert.equal(await readFile(file, "utf8"), content); assert.deepEqual(errors, []);
     console.log(`PASS: ${scope} note navigation retains sibling access and containment`);
   } catch (error) { failures.push(error); console.error(`${scope}: ${error.message}`); }
-  finally { await application.close(); }
+  finally { await closeElectron(application); }
 }
 if (failures.length) throw new AggregateError(failures, "reference navigation regressions");

@@ -4,7 +4,7 @@ import { appendFile, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/p
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { deckMagnet } from "../shared/deck-magnet.mjs";
 import { cardId, cockpitCards, parseStudyText, studySummary } from "../shared/srs-core.mjs";
 
@@ -184,4 +184,4 @@ try {
   assert.equal(await readFile(file, "utf8"), source);
   assert.deepEqual(errors, []);
   console.log("PASS: lazy flashcards, Study and Glass drafts, one FSRS queue, durable grades, unchanged Markdown");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

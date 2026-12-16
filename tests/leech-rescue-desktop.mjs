@@ -8,7 +8,7 @@ import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { parseStudyText } from "../shared/srs-core.mjs";
 import { extractUnits, sha256 } from "../shared/fold-units.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { learning, openFold, theme, resize, slider } from "./fold-desktop.mjs";
 
 const shots = process.env.OMARKIE_QA_DIR;
@@ -97,6 +97,6 @@ for (const language of ["en", "es"]) {
   } catch (failure) {
     console.error("Fold strip on failure:", JSON.stringify(await page.locator(".fold-strip").allTextContents()));
     throw failure;
-  } finally { await app.close(); await rm(home, { recursive: true, force: true }); }
+  } finally { await closeElectron(app); await rm(home, { recursive: true, force: true }); }
 }
 console.log("PASS: offline leech rescue, confirmation and cancellation, review and Estudio, EN/ES light/dark.");

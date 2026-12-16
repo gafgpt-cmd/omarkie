@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { resize } from "./fold-desktop.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-fold-proof-"));
@@ -202,7 +202,7 @@ export async function recordMoment(moment, variant, { notes, activeId, env = {},
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(variant.theme);
     await drive({ app, page, home, folder, variant, t: createTranslator(variant.language), keyboardOnly: keyboardOnly(page) });
   } catch (error) { failure = error; }
-  finally { await app.close().catch(error => { failure ??= error; }); }
+  finally { await closeElectron(app).catch(error => { failure ??= error; }); }
   // The recording is finalised when the app closes; it is kept under the moment's name even when the drive failed.
   const video = path.join(dir, `${moment}-${variant.id}.webm`);
   let bytes = 0;

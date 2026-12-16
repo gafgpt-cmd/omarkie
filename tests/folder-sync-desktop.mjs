@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
 import { conflictCopy } from "../shared/sync-conflicts.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Folder sync on the desktop: a sync app (Syncthing-style temp file + rename, old timestamps) changes,
 // copies, deletes and moves an open note. Every outcome is decided by the person, never by a clock;
@@ -142,7 +142,7 @@ async function scenario(language) {
     if (qa) await page?.screenshot({ path: path.join(qa, `folder-sync-failure-${language}.png`) }).catch(() => {});
     throw error;
   } finally {
-    await app.close();
+    await closeElectron(app);
     await rm(home, { recursive: true, force: true });
   }
 }

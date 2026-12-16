@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { expect } from "playwright/test";
 import { zoom } from "./fold-hardening-desktop.mjs";
 import { closeFold, launch, learning, openFold, resize, rich, settle, stop, theme } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const NAME = "fold-view-regressions-desktop", started = performance.now();
 const fixture = name => readFile(fileURLToPath(new URL(`./fixtures/fold/${name}/input.md`, import.meta.url)), "utf8");
@@ -589,7 +590,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   } catch (error) {
     sectionFailure("ward", error);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -657,7 +658,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   } catch (error) {
     sectionFailure("long", error);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -688,7 +689,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   } catch (error) {
     sectionFailure("chapter", error);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -719,7 +720,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   } catch (error) {
     sectionFailure("es", error);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 
@@ -756,7 +757,7 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
   } catch (error) {
     sectionFailure("short/settings", error);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 

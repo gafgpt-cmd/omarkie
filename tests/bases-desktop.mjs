@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "bases-desktop-"))), vault = path.join(root, "vault"), profile = path.join(root, "profile");
@@ -157,7 +157,7 @@ try {
   assert.equal(await readFile(path.join(vault, "reading.base"), "utf8"), reading, "the base file is never written");
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
-} finally { await application.close(); }
+} finally { await closeElectron(application); }
 
 ({ application, page, errors, outbound } = await launch("es"));
 try {
@@ -172,5 +172,5 @@ try {
   }
   assert.deepEqual(errors, []);
   assert.deepEqual(outbound, []);
-} finally { await application.close(); }
+} finally { await closeElectron(application); }
 console.log("PASS: a .base opens from the sidebar as a read-only table, switches views and rows by keyboard, follows drafts and external edits/renames without writing the base");

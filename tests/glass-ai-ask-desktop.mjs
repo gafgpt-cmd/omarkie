@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { decode } from "@toon-format/toon";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Glass tray "Ask AI": no agent = a setup hint and the Tutor panel, never silence.
 // A stub local agent (omarkie-axi poll/reply, no network) answers; the summary lands as an AI card
@@ -155,7 +155,7 @@ try {
   assert.equal(hash(await readFile(file, "utf8")), hash(source), "the note text never changed");
   assert.deepEqual(errors, []);
 } finally {
-  await app?.close();
+  if (app) await closeElectron(app);
 }
 
 // Reopen: both cards come back from the note's Glass file.
@@ -168,6 +168,6 @@ try {
   assert.equal((await aiCards()).length, 2);
   assert.deepEqual(errors, []);
 } finally {
-  await app?.close();
+  if (app) await closeElectron(app);
 }
 console.log("glass ai ask desktop: ok");

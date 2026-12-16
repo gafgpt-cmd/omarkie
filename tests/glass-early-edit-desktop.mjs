@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // An edit made right after first paint, while Glass startup is still held back, saves and survives Glass coming up.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-early-edit-")));
@@ -39,6 +39,6 @@ try {
   await expect.poll(() => readFile(file, "utf8"), { timeout: 10_000 }).toBe(source.replace("Early edit", "Early edit now too"));
   console.log("glass early edit desktop: ok (edit saved before Glass startup and kept after it)");
 } finally {
-  await app.close();
+  await closeElectron(app);
   await rm(home, { recursive: true, force: true });
 }

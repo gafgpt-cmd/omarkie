@@ -11,7 +11,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 
@@ -308,7 +308,7 @@ try {
     assert.deepEqual(await noteList(), before);
   }
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Without any engine every microphone still shows, dimmed, and says how to set voice up: tray, Media menu and bubble agree.
 const bare = await open(noHook);
@@ -365,7 +365,7 @@ try {
   await expect(barePage.locator(".glass-bubble [role=alert]")).toHaveText(setup);
   await expect(bareMic).toHaveAttribute("data-bubble-mic", "idle");
   assert.deepEqual(bareErrors, []);
-} finally { await bare.app.close(); }
+} finally { await closeElectron(bare.app); }
 
 // OM-160: no env var, Omarchy's dictation default is voxtype -> voice is live through its file mode.
 const config = path.join(baseEnv.XDG_CONFIG_HOME, "omarchy", "defaults"), tools = path.join(home, "bin");
@@ -393,7 +393,7 @@ try {
   await expect(preferences.locator("[data-voice-setup]")).toContainText("Superwhisper is in cloud mode, so it is not used");
   await preferences.getByRole("button", { name: "Done", exact: true }).click();
   assert.deepEqual(cloud.errors, []);
-} finally { await cloud.app.close(); }
+} finally { await closeElectron(cloud.app); }
 await writeFile(path.join(config, "dictation"), "voxtype\n", "utf8");
 const detected = await open(omarchy);
 try {
@@ -435,7 +435,7 @@ try {
   await livePage.keyboard.press("Alt+KeyV");
   await expect(livePage.locator(".glass-note").filter({ hasText: "Heard through voxtype." })).toHaveCount(2);
   assert.deepEqual(liveErrors, []);
-} finally { await detected.app.close(); }
+} finally { await closeElectron(detected.app); }
 
 assert.ok((await stat(stub)).isFile());
 console.log("PASS: push-to-talk sticky, memo create/play/search, voice ask with X-ray, lecture note with sections and its m4a, disabled with setup hint without an engine, Omarchy voxtype detected, light/dark 1440/720");

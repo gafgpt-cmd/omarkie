@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { expect } from "playwright/test";
 import { closeFold, fold, launch, learning, openFold, rich, settle, stop, watchMotion } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Fold modes: a range collapse folds what lies between two picked passages (R, Shift+click, two-finger pinch) under a
 // seam that tells its Takeaway or Key lines and opens on Enter, click or pinch apart; Marks keeps only marked passages,
@@ -311,7 +312,7 @@ try {
   await closeFold(page);
   await expect(fold(page, t)).toHaveCount(0);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: the modes and the seam speak Spanish.
 ({ app, page, errors, t } = await launch("es", { "plexus.md": note }));
@@ -328,5 +329,5 @@ try {
   await expect(page.getByRole("searchbox", { name: "Conservar pasajes con", exact: true })).toBeFocused();
   await expect(page.getByRole("status").filter({ hasText: "Escribe para conservar solo los pasajes con coincidencias" })).toBeVisible();
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: Fold modes: range collapse by R, Shift+click and pinch, seam with Takeaway/Key text opening on Enter, click and pinch apart, reduced motion, Marks and Hits keep only their passages, a hit's neighbours on + and pinch apart, editor search seeds Hits, EN/ES.");

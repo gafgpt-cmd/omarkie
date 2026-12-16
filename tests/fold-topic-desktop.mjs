@@ -10,7 +10,7 @@ import { OPENING, foldTopic, topicCards } from "../shared/fold-topic.mjs";
 import { redFlags } from "../shared/fold-strip.mjs";
 import { extractUnits, foldDocumentLadder } from "../shared/fold-units.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 
 // OM-113: Topic stop as cards or a map, both from one topic model; opening one lands at Key where it was clicked.
@@ -275,7 +275,7 @@ try {
   const leaf = chapter[Math.floor(chapter.length / 3)].section.items[0];
   await landsAt(page, page.locator(`.fold-map-node[data-anchor="${leaf.unitId}"]`), leaf.unitId);
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 
 // Spanish: labels and the same views at both widths and themes.
 ({ app, page, errors, t } = await launch("es"));
@@ -287,5 +287,5 @@ try {
   await expect(page.locator(".fold-topic-hint")).toHaveText("Abre cualquier línea en Clave con un clic o Intro");
   await shots(app, page, t, "es");
   assert.deepEqual(errors, []);
-} finally { await app.close(); }
+} finally { await closeElectron(app); }
 console.log("PASS: Topic cards and map from one model, arrow and tree keys, view toggle remembered, card and node open Key anchored, Ctrl+wheel and Esc, EN/ES baselines.");

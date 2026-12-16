@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Glass refuses notes in hidden folders; Make cards must still draft the Markdown highlights.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-flashcards-refused-"));
@@ -39,4 +39,4 @@ try {
   assert.deepEqual(await answers.evaluateAll(boxes => boxes.map(box => box.value)), ["helium", "neon", "argon"]);
   assert.deepEqual(errors, []);
   console.log("PASS: Make cards keeps Markdown drafts when Glass refuses the note");
-} finally { await app.close(); }
+} finally { await closeElectron(app); }

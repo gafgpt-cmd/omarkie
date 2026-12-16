@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, mkdir, symlink, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-features-"));
 const file = path.join(directory, "功能验收.md"), original = "# 功能验收\n\n普通文字。\n\n[toc]\n\n## 另一个标题\n\n脚注[^fn1]。\n\n[^fn1]: 注释内容\n\n==高亮== H~2~O X^2^ :smile: <u>下划线</u>\n";
 await writeFile(file, original);
@@ -184,4 +184,4 @@ try {
   assert.deepEqual(errors, []); passed.push("no renderer errors");
   await writeFile(path.join(qa, "features-results.json"), JSON.stringify({ passed, errors, directory }, null, 2));
   console.log(JSON.stringify({ passed, errors, directory }, null, 2));
-} finally { await application.close(); }
+} finally { await closeElectron(application); }

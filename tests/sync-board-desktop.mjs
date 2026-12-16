@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { GitSync } from "../electron/git-sync.mjs";
 import { gitHttpServer } from "./git-http.mjs";
 import { assertNativeBoardWidgets } from "./native-board-widgets.mjs";
@@ -210,6 +210,6 @@ try {
   assert.deepEqual(errors, [], `renderer errors: ${errors.join(" | ")}`);
   console.log("PASS: sync merged two journals through a bare remote and board stayed offline");
 } finally {
-  await app.close();
+  await closeElectron(app);
   await server.close();
 }

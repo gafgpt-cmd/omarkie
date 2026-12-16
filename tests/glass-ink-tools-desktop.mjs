@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 
@@ -292,6 +292,6 @@ try {
   assert.equal(await readFile(file, "utf8"), source, "Glass tools never modify the source note");
   console.log("glass-ink-tools-desktop: ok");
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
   await rm(home, { recursive: true, force: true }).catch(() => {});
 }

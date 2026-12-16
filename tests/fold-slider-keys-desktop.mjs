@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { expect } from "playwright/test";
 import { launch, learning, openFold, slider } from "./fold-desktop.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 // Q18: arrow keys move the fold level from the slider and from the page, and the slider keeps focus while it moves.
 // Q3: on a note of short paragraphs Brief keeps every word of Full, so it is hidden and every way of moving steps over it.
@@ -12,7 +13,7 @@ async function withFold(note, check) {
     await check(page, page.locator(".fold-view"), slider(page, t));
     assert.deepEqual(errors, []);
   } finally {
-    await app.close();
+    await closeElectron(app);
   }
 }
 async function clickFirst(page, level) {

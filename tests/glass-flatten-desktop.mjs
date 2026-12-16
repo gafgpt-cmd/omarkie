@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-flatten-")));
@@ -220,5 +220,5 @@ try {
   assert.deepEqual(requests, [], "flatten never reaches the network");
   console.log("PASS: flatten previews one diff, writes only the ticked hunks, undoes byte for byte, re-previews a stale note, and routes comments to the agent as tracked edits");
 } finally {
-  await app.close();
+  await closeElectron(app);
 }

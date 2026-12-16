@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, writeFile } from "node:fs/promises"
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // L3: no network, no agent. "Study it up" turns the note's own words into drafts; one Undo takes the run back.
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-study-up-")));
@@ -77,6 +77,6 @@ try {
   assert.equal(hash(await readFile(file, "utf8")), hash(source));
   assert.deepEqual(errors, []);
 } finally {
-  await app.close();
+  await closeElectron(app);
 }
 console.log("study up desktop: ok");

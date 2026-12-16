@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, OCR hook.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-smart-"));
@@ -243,7 +243,7 @@ try {
     }
   }
   assert.deepEqual(errors, []);
-  await app.close();
+  await closeElectron(app);
 
   // Restart: glass survives, and the agent parity commands answer from the journal.
   ({ app, page, errors } = await launchApp());
@@ -278,7 +278,7 @@ try {
   await page.locator("[data-glass-scrub-now]").click();
   await expect(page.locator("[data-glass-scrub]")).toHaveCount(0);
   await expect(page.locator("[data-arrow]")).toHaveCount(1);
-  await app.close();
+  await closeElectron(app);
 
   // Without OMARKIE_OCR the button still shows and says how to set the hook up; nothing is bundled.
   ({ app, page, errors } = await launchApp({ OMARKIE_OCR: "" }));
@@ -294,6 +294,6 @@ try {
   await expect(ocr).toHaveAttribute("aria-pressed", "false");
   assert.deepEqual(errors, []);
 } finally {
-  await app.close().catch(() => {});
+  await closeElectron(app).catch(() => {});
 }
 console.log("glass-smart-desktop: ok");

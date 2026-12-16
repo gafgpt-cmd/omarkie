@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import manifest from "../package.json" with { type: "json" };
 import { pandocPath } from "../electron/interchange.mjs";
 import { nodeBridgeModules, nativeBridgeModule } from "../scripts/prepare-electron.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { closeElectron, fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const exec = promisify(execFile), source = process.cwd(), pandoc = await pandocPath();
 assert.ok(pandoc, "Real Pandoc is required for packaged citation acceptance");
 await mkdir(path.join(source, "test-results"), { recursive: true });
@@ -61,6 +61,6 @@ try {
   await expect(dialog).toContainText(manifest.version);
   results.about = { declaredVersion: manifest.version, observed: await dialog.innerText() };
   console.log("PASS: actual About dialog shows the declared release version");
-} finally { await application.close(); }
+} finally { await closeElectron(application); }
 const qa = process.env.OMARKIE_QA_DIR || directory; await mkdir(qa, { recursive: true });
 await writeFile(path.join(qa, "packaged-citations-results.json"), JSON.stringify(results, null, 2) + "\n", "utf8");

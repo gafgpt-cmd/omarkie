@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect } from "playwright/test";
 import { fold, launch, learning, openFold, rich, shooter, slider, theme } from "./fold-desktop.mjs";
 import { readWork, watchWork } from "./frame-cadence.mjs";
+import { closeElectron } from "./desktop-window.mjs";
 
 const examples = {
   en: {
@@ -161,7 +162,7 @@ try {
       assert.equal(calls.length, before + 1, "offline play and source navigation never regenerated Estudio");
       assert.equal(await readFile(path.join(folder, file), "utf8"), source);
       assert.deepEqual(pageErrors, []);
-    } finally { await app.close(); }
+    } finally { await closeElectron(app); }
   }
   assert.deepEqual(errors, []);
 } finally { server.close(); await once(server, "close"); }

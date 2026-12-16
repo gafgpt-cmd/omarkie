@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { closeElectron, headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g6-"));
@@ -339,7 +339,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     await expect.poll(async () => (await axiIn(vault, env, "glass", "list", "--note", doc)).magnets
       .find(magnet => magnet.fields.asset === "big harbour.jpg")?.fields.display, { timeout: 40_000 }).toBeTruthy();
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // B. Restart: the photo, its tilt, tape and wrap come back from the journal.
@@ -355,7 +355,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     const tilt = await frame.evaluate(node => getComputedStyle(node).getPropertyValue("--glass-image-rot"));
     assert.match(tilt.trim(), /-?\d/);
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // C. Legacy Learning-mode image scraps migrate in place, blob and note untouched.
@@ -391,7 +391,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     await expect(page.locator(".glass-image [data-glass-image-source]")).toBeVisible({ timeout: 20_000 });
     await shoot(page, app, 1440, "light", "migrated");
     assert.equal(errors.length, 0, errors.join("\n"));
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 // D. Fifty pictures on one note still open the glass quickly.
@@ -426,7 +426,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
     assert.ok(elapsed < 10_000, `glass opened in ${elapsed} ms with fifty pictures`);
     assert.equal(errors.length, 0, errors.join("\n"));
     await shoot(page, app, 1440, "light", "fifty");
-  } finally { await app.close(); }
+  } finally { await closeElectron(app); }
 }
 
 console.log(`glass images desktop: ok (screens in ${shots})`);

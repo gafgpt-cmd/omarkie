@@ -10,6 +10,7 @@ import {pathToFileURL} from 'node:url';
 import {pandocPath,libreOfficePath} from '../electron/interchange.mjs';
 import {fullSize,headlessArguments,isolatedEnvironment,packagedScreenshotArguments} from './desktop-window.mjs';
 import {appReady,readinessReport,saved} from './app-readiness.mjs';
+import { closeElectron } from "./desktop-window.mjs";
 const exec = promisify(execFile), pandoc = await pandocPath(), office = await libreOfficePath();
 assert.ok(pandoc && office,'Install Pandoc and LibreOffice for actual conversion acceptance');
 await mkdir("test-results", {recursive:true});
@@ -72,7 +73,7 @@ try {
   await expect.poll(()=>root.locator('img').evaluateAll(images=>images.every(image=>image.naturalWidth>0))).toBe(true);
   checks.push('Installed host copies local/HTTP images, rewrites paths, moves originals to Trash and renders new destinations');
   await page.screenshot({path:path.join(qa,'compatibility.png')});
-  await application.close(); application=null;
+  await closeElectron(application); application=null;
   application = await electron.launch({...(process.env.OMARKIE_EXECUTABLE ? {executablePath:process.env.OMARKIE_EXECUTABLE,args:[savedDoc,...packagedScreenshotArguments]} : {args:[process.cwd(),savedDoc,...headlessArguments]}),env,timeout:30000});
   page = await application.firstWindow(); page.on('pageerror',error=>errors.push(error.message)); await fullSize(application,page);
   await appReady(application,page);
@@ -85,4 +86,4 @@ try {
   assert.deepEqual(errors,[]); await writeFile(path.join(qa,'compatibility-results.json'),JSON.stringify({platform:process.platform,checks,errors,pandoc,office},null,2));
   console.log(checks.map(check=>'PASS: '+check).join('\n'));
 } catch(error) { console.error(JSON.stringify(await readinessReport(application,page))); await page?.screenshot({path:path.join(qa,'compatibility-failure.png')}).catch(()=>{}); throw error; }
-finally { if (application) { await application.evaluate(({app})=>app.exit(0)).catch(()=>{}); await application.close().catch(()=>{}); } server.close(); }
+finally { if (application) { await application.evaluate(({app})=>app.exit(0)).catch(()=>{}); await closeElectron(application).catch(()=>{}); } server.close(); }
