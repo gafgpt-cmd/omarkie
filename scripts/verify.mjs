@@ -170,17 +170,17 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
     let hang, hung = false, ended = false;
     const finish = result => { if (ended) return; ended = true; clearTimeout(hang); resolve(result); };
     const armHang = line => {
-      if (!hang && !/^PASS\b/.test(line.trim())) return;
+      if (hung || (!hang && !/^PASS\b/.test(line.trim()))) return;
       clearTimeout(hang);
       hang = setTimeout(() => {
         hung = true;
         const tree = child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
         notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.length ? tree.map(({ pid, args }) => `${pid} ${args}`).join("; ").slice(0, 600) : "the step exited, an orphan holds its output"}`);
         for (const { pid } of tree) try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ }
-        setTimeout(() => {
+        hang = setTimeout(() => {
           for (const { pid } of tree) try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
-          setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); finish({ code: 1, signal: "hung after PASS", notes }); }, 1000);
-        }, 5000);
+          hang = setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); finish({ code: 1, signal: "hung after PASS", notes }); }, 1000);
+        }, tree.length ? 5000 : 0);
       }, exitGrace * 1000);
     };
     relay(child.stdout, process.stdout);
