@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import fc from "fast-check";
-import { createActor, fromPromise, matchesState } from "xstate";
+import { createActor, fromPromise, matchesState, SimulatedClock } from "xstate";
 import { createTestModel, getAdjacencyMap, getShortestPaths, getSimplePaths } from "xstate/graph";
 import { propertyOptions, scheduledCall, scheduleSteps } from "./race-harness.mjs";
 
@@ -287,14 +287,14 @@ test("remote toggle: refused writes and news during a write never leave the swit
 });
 
 test("remote toggle: a write that never answers times out back to the confirmed value with a message", async () => {
-  const problems = [];
+  const problems = [], clock = new SimulatedClock();
   const actor = createActor(remoteToggleMachine.provide({
     actors: { write: fromPromise(never) }, delays: { writeTimeout: 5 },
     actions: { report: (_, problem) => problems.push(problem) },
-  }), { input: { value: false } }).start();
+  }), { input: { value: false }, clock }).start();
   actor.send({ type: "TOGGLE" });
   assert.equal(actor.getSnapshot().context.value, true);
-  await new Promise(resolve => setTimeout(resolve, 30));
+  clock.increment(5);
   assert.equal(actor.getSnapshot().value, "idle");
   assert.equal(actor.getSnapshot().context.value, false);
   assert.deepEqual(problems, [{ reason: "timeout" }]);
@@ -338,14 +338,14 @@ test("busy task: starts while busy are ignored, cancels drop late replies, every
 });
 
 test("busy task: a task that never answers times out once with a message", async () => {
-  const ends = [];
+  const ends = [], clock = new SimulatedClock();
   const actor = createActor(busyTaskMachine.provide({
     actors: { task: fromPromise(never) },
     actions: { finished: () => ends.push("done"), failed: (_, problem) => ends.push(problem.reason) },
-  }), { input: { timeout: 5 } }).start();
+  }), { input: { timeout: 5 }, clock }).start();
   actor.send({ type: "START" });
   actor.send({ type: "START" });
-  await new Promise(resolve => setTimeout(resolve, 30));
+  clock.increment(5);
   assert.equal(actor.getSnapshot().value, "idle");
   assert.deepEqual(ends, ["timeout"]);
   actor.stop();
