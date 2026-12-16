@@ -235,9 +235,12 @@ try {
     const box = await paper.boundingBox();
     return box ? [Math.round(box.x - start.x), Math.round(box.y - start.y)] : null;
   }).toEqual([80, 40]);
-  const moved = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId));
-  assert.equal(moved.x, journal.magnets[0].fields.x + 80);
-  assert.equal(moved.y, journal.magnets[0].fields.y + 40);
+  // The paper lands on screen before the journal write finishes, so the journal is polled too.
+  let moved;
+  await expect.poll(async () => {
+    moved = fieldsOf(await axi("glass", "show", "--note", doc, "--magnet", firstId));
+    return [moved.x, moved.y];
+  }).toEqual([journal.magnets[0].fields.x + 80, journal.magnets[0].fields.y + 40]);
 
   // Stretch: the right grip resizes the paper and the journal keeps the size. The journal stores whole
   // pixels while the painted box can be subpixel, so the journal is compared with its own earlier width.
