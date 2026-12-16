@@ -224,7 +224,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
 ## 8. Fold View & Explode View
 
 ### Fold View (`Ctrl+Shift+H` or **Fold · Key**)
-- Switches between **Full (100%)**, **Key (80%)**, **Takeaway (45%)**, and **Topic (10%)**.
+- Switches between **Full**, **Key**, **Takeaway**, and **Topic**; each stop shows the share of this note it keeps.
 - Keeps cards and red-flag callouts visible (click **Adjust** at the top to toggle).
 - Fold bar, top row:
   - **Estudio**: structured table/comparison study mode and practice cases.
@@ -235,7 +235,7 @@ Open from bottom bar **Study** → **Study plan** (needs an open folder):
   - **Growth** (`T`): replay how the note grew.
   - **Edition** (`E`): compare with an earlier edition.
   - **Markdown** / **Marp**: export the current level as Markdown or Marp slides (Marp: Key or Estudio only).
-  - **Recall**: memory fold. **Handout** (`P`): patient handout.
+  - **Recall** (`Q`): memory fold. **Handout** (`P`): patient handout.
 
 ### Explode View (`X` or **Explode the note**)
 - Separates every heading, paragraph, callout, and table into spatial cards with Glass marks docked alongside by live tethers.
