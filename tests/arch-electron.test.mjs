@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { archPkgver, describeBuild } from "../scripts/arch-electron.mjs";
 
 test("builds past the release tag get a pkgver pacman sorts as newer", t => {
-  assert.equal(archPkgver("0.1.0", "v0.1.0-0-gdcb6c9e\n"), "0.1.0");
   assert.equal(archPkgver("0.1.0", "v0.1.0-3-gdcb6c9e\n"), "0.1.0.r3.gdcb6c9e");
-  assert.equal(archPkgver("0.1.2", "v0.1.1-2-gabc1234"), "0.1.2.r2.gabc1234");
-  assert.equal(archPkgver("0.1.2", "abc1234"), "0.1.2.r0.gabc1234");
-  for (const describe of ["", "garbage"]) assert.equal(archPkgver("0.1.0", describe), "0.1.0");
+  for (const describe of ["", "garbage", "abc1234"]) assert.equal(archPkgver("0.1.0", describe), "0.1.0");
   const vercmp = (a, b) => Number(execFileSync("vercmp", [a, b], { encoding: "utf8" }));
   try { vercmp("1", "1"); } catch { return t.skip("vercmp (pacman) not installed"); }
   assert.equal(vercmp("0.1.0.r3.gdcb6c9e", "0.1.0"), 1);
@@ -39,4 +39,19 @@ test("without a version tag, the commit count makes every newer build sort newer
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-228-g9d622b4"), archPkgver("0.4.0", "v0.4.0-227-gfe5084b")), 1);
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-1000-gaaaaaaa"), archPkgver("0.4.0", "v0.4.0-999-gfffffff")), 1);
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-228-g9d622b4"), "0.4.0.r0.gfe5084b"), 1);
+});
+
+test("a release tag does not reset the commit count", t => {
+  const repo = mkdtempSync(join(tmpdir(), "omarkie-pkgver-"));
+  const git = args => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try { git(["init", "-q"]); } catch { return t.skip("git not installed"); }
+  const cwd = process.cwd();
+  process.chdir(repo);
+  try {
+    for (const n of [1, 2, 3]) git(["commit", "-q", "--allow-empty", "-m", `c${n}`]);
+    git(["tag", "v1.0.0", "HEAD~1"]);
+    assert.equal(archPkgver("1.0.0", describeBuild("1.0.0")), `1.0.0.r3.g${git(["rev-parse", "--short", "HEAD"])}`);
+    git(["tag", "-f", "v1.0.0", "HEAD"]);
+    assert.equal(archPkgver("1.0.0", describeBuild("1.0.0")), `1.0.0.r3.g${git(["rev-parse", "--short", "HEAD"])}`);
+  } finally { process.chdir(cwd); }
 });

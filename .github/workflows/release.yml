@@ -28,7 +28,7 @@ permissions:
 # Desktop acceptance tests assert the original Chinese UI labels.
 env:
   OMARKIE_LANGUAGE: zh
-  # Every job builds the triggering commit, not a later branch tip; tags stay refs so git describe sees them.
+  # Every job builds the triggering commit, not a later branch tip; tags stay refs.
   CHECKOUT_REF: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref) || github.sha }}
 
 jobs:

@@ -103,10 +103,9 @@ To update, install the new package over the old one with the same command as abo
 | Which build is installed | `pacman -Q omarkie` | `dpkg -s omarkie` | `rpm -q omarkie` | `rpm -q omarkie` |
 | Uninstall | `sudo pacman -R omarkie` | `sudo apt remove omarkie` | `sudo dnf remove omarkie` | `sudo zypper remove omarkie` |
 
-- Matching release tag: plain version, such as `0.4.0`.
-- Later Arch builds: `0.4.0.r<commits>.g<commit>`.
-- Later DEB/RPM/AppImage builds: `0.4.0+r<commits>.g<commit>`.
-- Without a matching tag, `<commits>` is the total commit count, so every newer build still sorts newer.
+- Arch builds: `0.4.0.r<commits>.g<commit>`.
+- DEB/RPM/AppImage builds: `0.4.0+r<commits>.g<commit>`.
+- `<commits>` is the total commit count, tagged or not, so every newer build sorts newer.
 - Packaged **About** shows the build identity. All Linux artifact filenames retain the revision.
 
 Uninstalling never touches your documents. Settings, recovery drafts, installed themes and plugins, and the background image stay in `~/.config/Omarkie`. Move that folder to the Trash to remove them as well, or to reset Omarkie to its defaults; unsaved drafts in it are lost. For the AppImage, delete the file.
