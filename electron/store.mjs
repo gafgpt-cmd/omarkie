@@ -10,6 +10,7 @@ import {
   unlink,
   open,
 } from "node:fs/promises";
+import { closeSync, fsyncSync, mkdirSync, openSync, realpathSync, renameSync, statSync, unlinkSync, writeSync } from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -57,6 +58,21 @@ export async function atomicWrite(file, data, beforeCommit) {
     await rename(temporary, file);
   } finally {
     await unlink(temporary).catch(() => {});
+  }
+}
+// The same commit, finished before it returns: a process killed right after still finds the file.
+export function atomicWriteSync(file, data) {
+  try { file = realpathSync(file); } catch (error) { if (error.code !== "ENOENT") throw error; }
+  mkdirSync(path.dirname(file), { recursive: true });
+  const temporary = path.join(path.dirname(file), `.${path.basename(file)}.${randomUUID()}.tmp`);
+  try {
+    let mode = 0o600;
+    try { mode = statSync(file).mode & 0o777; } catch (error) { if (error.code !== "ENOENT") throw error; }
+    const handle = openSync(temporary, "wx", mode);
+    try { writeSync(handle, data); fsyncSync(handle); } finally { closeSync(handle); }
+    renameSync(temporary, file);
+  } finally {
+    try { unlinkSync(temporary); } catch { /* renamed */ }
   }
 }
 export const encodings = ["utf-8", "utf-16le", "utf-16be", "gb18030", "gbk", "big5", "shift_jis", "windows-1252"];

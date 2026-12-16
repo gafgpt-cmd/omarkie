@@ -21,7 +21,7 @@ import { byteRange } from "./byte-range.mjs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Workspace } from "./workspace.mjs";
 import { randomUUID } from "node:crypto";
-import { atomicWrite, DocumentStore } from "./store.mjs";
+import { atomicWrite, atomicWriteSync, DocumentStore } from "./store.mjs";
 import { moveExclusive } from "./move-exclusive.mjs";
 import { mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -1367,14 +1367,14 @@ app
     if (!process.env.OMARKIE_PANDOC) process.env.OMARKIE_PANDOC = pandoc;
     applyLanguage(process.env.OMARKIE_LANGUAGE || savedLanguage.trim());
     ipcMain.on("app:language", event => { event.returnValue = event.sender === window?.webContents && event.senderFrame === event.sender.mainFrame ? { language, choice: languageChoice } : null; });
-    const preferenceWrites = new Set();
-    await Promise.all([["app:preferences", "preferences.json"], ["app:plugin-preferences", "plugin-preferences.json"]].map(async ([channel, name]) => {
+    // Settings reach disk before the renderer's call returns: an abrupt exit or crash cannot drop the last change.
+    await Promise.all([["app:preferences", "preferences.json"], ["app:plugin-preferences", "plugin-preferences.json"], ["app:settings", "settings.json"]].map(async ([channel, name]) => {
       const file = path.join(store.dataDir, name);
       let saved = await readFile(file, "utf8").catch(error => {
         if (error.code !== "ENOENT") console.error(error);
         return null;
       });
-      let pending = saved, writing;
+      let pending = saved;
       if (channel === "app:preferences") readPreferences = () => pending;
       ipcMain.on(channel, (event, update) => {
         if (event.sender !== window?.webContents || event.senderFrame !== event.sender.mainFrame) {
@@ -1389,25 +1389,10 @@ app
           if (!value || typeof value !== "object" || Array.isArray(value)) return;
         } catch { return; }
         pending = update;
-        if (pending === saved || writing) return;
-        writing = (async () => {
-          while (pending !== saved) {
-            const snapshot = pending;
-            await atomicWrite(file, snapshot);
-            saved = snapshot;
-          }
-        })().catch(showError).finally(() => { preferenceWrites.delete(writing); writing = undefined; });
-        preferenceWrites.add(writing);
+        if (pending === saved) return;
+        try { atomicWriteSync(file, pending); saved = pending; } catch (error) { showError(error); }
       });
     }));
-    let quitAfterPreferences = false;
-    app.on("before-quit", event => {
-      if (!preferenceWrites.size) return;
-      event.preventDefault();
-      if (quitAfterPreferences) return;
-      quitAfterPreferences = true;
-      void Promise.all(preferenceWrites).then(() => { quitAfterPreferences = false; app.quit(); });
-    });
     // Glass records append asynchronously; a quit right after a click must not drop the last ones.
     // Every quit attempt waits while Glass is open, starting or closing. The second quit of a normal exit
     // (window-all-closed, right after app:close) arrives while the first one's close runs and the runtime

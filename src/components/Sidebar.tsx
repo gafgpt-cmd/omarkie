@@ -15,6 +15,7 @@ import { host } from "../host";
 import { shortcutLabel } from "../commands";
 import { tip } from "./Toolbar";
 import { t } from "../i18n";
+import { getSetting, setSetting } from "../settings";
 interface Props {
   documents: DocumentRecord[];
   activeId: string;
@@ -40,13 +41,13 @@ interface Props {
 export function Sidebar(props: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; file: FileEntry | null } | null>(null);
   const folderMenu = useRef<HTMLButtonElement>(null), menuRoot = useRef<HTMLDivElement>(null), opener = useRef<HTMLElement | null>(null);
-  const [sort, setSort] = useState<FileSort>(() => (localStorage.getItem("omarkie-file-sort") || "natural") as FileSort);
-  const [descending, setDescending] = useState(() => localStorage.getItem("omarkie-file-desc") === "true");
-  const [foldersFirst, setFoldersFirst] = useState(() => localStorage.getItem("omarkie-folders-first") !== "false");
+  const [sort, setSort] = useState<FileSort>(() => (getSetting("omarkie-file-sort") || "natural") as FileSort);
+  const [descending, setDescending] = useState(() => getSetting("omarkie-file-desc") === "true");
+  const [foldersFirst, setFoldersFirst] = useState(() => getSetting("omarkie-folders-first") !== "false");
   const mountSheets = props.sheets?.mount;
   const attachSheets = useCallback((element: HTMLDivElement | null) => { mountSheets?.(element); }, [mountSheets]);
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
-  useEffect(() => { localStorage.setItem("omarkie-file-sort", sort); localStorage.setItem("omarkie-file-desc", String(descending)); localStorage.setItem("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
+  useEffect(() => { setSetting("omarkie-file-sort", sort); setSetting("omarkie-file-desc", String(descending)); setSetting("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {
     if (!menu) return;
     menuRoot.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
