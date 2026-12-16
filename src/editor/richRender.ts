@@ -155,7 +155,12 @@ export function renderNode(
         const container = /^\s*(?:>\s*)*/.exec(actual)![0].length;
         search = lineStart + (lineIndex && node.source.startsWith(line, lineStart + container) ? container : prefix?.[0].length || 0);
       }
-      const found = node.source.indexOf(line, search);
+      // A continuation line keeps its indent in the token text, so it starts before the prefix skip.
+      let found = node.source.indexOf(line, search);
+      if (found < 0 && lineIndex) {
+        const back = node.source.lastIndexOf(line, search);
+        if (back >= lineStart) found = back;
+      }
       let at = found >= 0 ? found : search;
       if (!line.trim() && map && kind !== "fence")
         at =

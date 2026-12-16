@@ -51,6 +51,10 @@
       "commit": null,
       "parent": "fe5084b1e879af83ea63382453a7ff12aa4aaf9b",
       "support": ["tests/race-harness.mjs"]
+    },
+    "continuation-indent": {
+      "commit": null,
+      "parent": "d93fc4573cf5c03de80f37cde48f7aa05262f2d1"
     }
   },
   "cases": [
@@ -3451,6 +3455,33 @@
       "runner": "node",
       "file": "tests/document-race-schedule.test.mjs",
       "name": "Ctrl+S pressed again and again while a write is out never reports a conflict nobody made",
+      "build": "locales"
+    },
+    {
+      "id": "monkey-focus-continuation-selection",
+      "fix": "continuation-indent",
+      "runner": "desktop",
+      "file": "tests/monkey-desktop.mjs",
+      "name": "monkey focus",
+      "build": "renderer",
+      "env": {
+        "MONKEY_SEED": "1503951642",
+        "MONKEY_MODES": "focus",
+        "MONKEY_STEPS": "1000",
+        "MONKEY_EDITS": "30",
+        "MONKEY_SECONDS": "25",
+        "MONKEY_SHRINK_SECONDS": "0"
+      },
+      "pass": "PASS: monkey focus",
+      "fail": "FAIL: monkey focus",
+      "assertion": "renderer uncaught: RangeError: Selection points outside of document"
+    },
+    {
+      "id": "rich-leaf-indented-continuation",
+      "fix": "continuation-indent",
+      "runner": "node",
+      "file": "tests/rich-leaf-indented-continuation.test.mjs",
+      "name": "an indented continuation line maps every caret slot inside the document",
       "build": "locales"
     }
   ],
