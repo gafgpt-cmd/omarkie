@@ -2910,6 +2910,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (summarizing) { setNotice(t("Asking {{agent}} for a summary…", { agent: live?.owner ?? "" })); return; }
     if (!live?.owner) { setNotice(aiSetup); setupAi?.(); return; }
     if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
+    if (hiddenCards()) { setNotice(cardsHidden); return; }
     const current = editor(), picked = current && readingSelection(current, root);
     if (picked) {
       const quote = noteHead(picked.target.quote);
