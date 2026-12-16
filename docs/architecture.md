@@ -85,6 +85,20 @@ Unicode is detected from the BOM; other encodings are chosen explicitly. Before 
 
 Plugins are CommonJS modules compiled without `eval`. The host provides lifecycle and document events, owned timers, tracked DOM helpers, hotkeys and undoable edits, and unloads everything a plugin owns when it is disabled or fails. Details and limits are in [plugins.md](plugins.md).
 
+## Modes and busy waits
+
+Mode and screen switches are XState machines in `src/machines/`; React reads them through `useMachineActor`.
+
+| Machine | Drives | Mid-switch events |
+| --- | --- | --- |
+| `learning-mode.ts` | Learning mode on/off from every door; an edit pressed while on turns it off, then runs | duplicates ignored |
+| `reading-view.ts` | fold and clean layers, independent per note; fold drops its own note's clean | close on a closed layer ignored |
+| `remote-toggle.ts` | Glass and shared Glass switches the host stores | presses queue; host news ignored while writing |
+| `busy-task.ts` | bring Glass, open a board | starts ignored while busy |
+
+- Every busy state has a timeout and an error exit with a message.
+- Tests: `tests/state-machines-model.test.mjs` (graph walk of every state and transition, `fc.commands`, `fc.scheduler`).
+
 ## Tests
 
 - `npm test`: editor kernel, file layer, themes, fonts and translations.

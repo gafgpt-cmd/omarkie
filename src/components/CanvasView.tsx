@@ -23,6 +23,9 @@ import {
 } from "../../shared/board-powers.mjs";
 import { glassLayerNames } from "../../shared/glass-layers.mjs";
 import { host } from "../host";
+import { fromPromise } from "xstate";
+import { busyTaskMachine } from "../machines/busy-task";
+import { useMachineActor } from "../machines/use-actor";
 import { t } from "../i18n";
 import { renderMarkdown } from "../editor/markdown";
 import type { CanvasBoard, CanvasNote } from "../types";
@@ -1378,25 +1381,36 @@ export default function CanvasView({ vault, request, close, openNote, askTutor }
     document.documentElement.classList.add("board-open");
     return () => { document.documentElement.classList.remove("board-open"); };
   }, []);
+  // One open at a time: a new file cancels the old wait, and a host that never answers gets a message and the picker back.
+  const [, boardActor] = useMachineActor(() => busyTaskMachine.provide({
+    actors: {
+      task: fromPromise<unknown, unknown>(async ({ input }) => {
+        const { file } = input as { file: string };
+        const note = file.startsWith("\0note:") ? file.slice(6) : undefined;
+        return { key: file, value: await host.canvas!(note ? { action: "pair", note } : { action: "read", file }) as CanvasBoard };
+      }),
+    },
+    actions: {
+      finished: (_, output) => {
+        const { key, value } = output as { key: string; value: CanvasBoard };
+        setOpened({ key, board: value, parsed: parseCanvas(value.text) });
+      },
+      failed: ({ context }, problem) => {
+        const { file, vault } = context.request as { file: string; vault: string };
+        if (problem.reason === "timeout") setError(t("Opening the board took too long. Try again."));
+        else {
+          if (!file.startsWith("\0note:")) localStorage.removeItem(lastBoardKey(vault));
+          setError(t(problem.message || "Not saved"));
+        }
+        setFile(undefined);
+      },
+    },
+  }), { input: { timeout: boardOpenDeadline } });
   useEffect(() => {
     if (!file || opened?.key === file) return;
-    let live = true;
-    const note = file.startsWith("\0note:") ? file.slice(6) : undefined;
-    void host.canvas!(note ? { action: "pair", note } : { action: "read", file }).then((value: CanvasBoard) => {
-      if (live) setOpened({ key: file, board: value, parsed: parseCanvas(value.text) });
-    }).catch(failure => {
-      if (!live) return;
-      if (!note) localStorage.removeItem(lastBoardKey(vault));
-      setError(errorText(failure)); setFile(undefined);
-    });
-    // The wait covers the whole window, so it may not outlive the request: a host that never answers gets a message and the picker back.
-    const deadline = setTimeout(() => {
-      if (!live) return;
-      live = false;
-      setError(t("Opening the board took too long. Try again.")); setFile(undefined);
-    }, boardOpenDeadline);
-    return () => { live = false; clearTimeout(deadline); };
-  }, [file, opened?.key, vault]);
+    boardActor.send({ type: "START", request: { file, vault } });
+    return () => { boardActor.send({ type: "CANCEL" }); };
+  }, [file, opened?.key, vault, boardActor]);
   const waiting = !!file && opened?.key !== file;
   useEffect(() => {
     if (!waiting) return;
