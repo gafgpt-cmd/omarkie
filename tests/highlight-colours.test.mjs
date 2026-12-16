@@ -33,15 +33,20 @@ async function pages() {
   const block = selector => styles.slice(styles.indexOf(`${selector} {`)).split("}")[0];
   const token = (css, name) => new RegExp(`--${name}:\\s*(#[0-9a-f]{3,6}|[\\d.]+%)`, "i").exec(css)?.[1];
   const light = block(":root"), dark = block(':root[data-appearance="dark"]');
-  const strength = { light: Number.parseFloat(token(light, "highlight-strength")) / 100, dark: Number.parseFloat(token(dark, "highlight-strength")) / 100 };
+  const percent = value => Number.parseFloat(value) / 100;
+  const strength = { light: percent(token(light, "highlight-strength")), dark: percent(token(dark, "highlight-strength")) };
+  // Yellow is scaled down in dark appearance only (--highlight-yellow-scale, 1 when unset).
+  const yellowScale = { light: 1, dark: Number.parseFloat(/--highlight-yellow-scale:\s*([\d.]+)/.exec(dark)[1]) };
   const full = hex => hex.length === 4 ? `#${[...hex.slice(1)].map(digit => digit + digit).join("")}` : hex;
-  const list = [
-    { name: "root light", dark: false, paper: full(token(light, "paper")), ink: full(token(light, "ink")) },
-    { name: "root dark", dark: true, paper: full(token(dark, "paper")), ink: full(token(dark, "ink")) },
-  ];
+  const page = (name, isDark, paper, ink, own) => ({ name, dark: isDark, paper: full(paper), ink: full(ink), strength: own ? percent(own) : strength[isDark ? "dark" : "light"], yellowScale: yellowScale[isDark ? "dark" : "light"] });
+  const list = [page("root light", false, token(light, "paper"), token(light, "ink")), page("root dark", true, token(dark, "paper"), token(dark, "ink"))];
   const { builtInThemes } = await import("../src/themes.ts");
-  for (const theme of builtInThemes) list.push({ name: theme.id, dark: theme.dark, paper: full(theme.paper), ink: full(theme.ink) });
-  return { strength, list };
+  // A theme with its own --highlight-strength paints with that, as its CSS sets the variable.
+  for (const theme of builtInThemes) {
+    if (theme.highlightStrength) assert.ok(theme.css.includes(`--highlight-strength:${theme.highlightStrength}`), theme.id);
+    list.push(page(theme.id, theme.dark, theme.paper, theme.ink, theme.highlightStrength));
+  }
+  return list;
 }
 
 test("eight presets, yellow and green among them, keys 1-4 keep their old slots", () => {
@@ -58,10 +63,10 @@ test("eight presets, yellow and green among them, keys 1-4 keep their old slots"
 });
 
 test("every preset keeps text readable and stays visible on every light and dark page", async () => {
-  const { strength, list } = await pages();
+  const list = await pages();
   assert.ok(list.filter(page => page.dark).length >= 3 && list.filter(page => !page.dark).length >= 3, `pages: ${list.map(page => page.name)}`);
   for (const page of list) for (const preset of highlightPresets) {
-    const fill = over(preset.hex, page.dark ? strength.dark : strength.light, page.paper);
+    const fill = over(preset.hex, page.strength * (preset.id === "yellow" ? page.yellowScale : 1), page.paper);
     const label = `${preset.id} on ${page.name}`;
     assert.ok(contrast(rgb(page.ink), fill) >= 4.5, `${label}: text contrast ${contrast(rgb(page.ink), fill).toFixed(2)}`);
     // Shows on the page: lighter or darker, or clearly another colour (yellow on cream differs in blue, not in light).

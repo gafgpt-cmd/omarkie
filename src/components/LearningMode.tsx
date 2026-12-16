@@ -8,7 +8,7 @@ import type { EditorHandle, ReadingContext } from "../editor/MarkdownEditor";
 import { sourceOffset } from "../editor/model";
 import { host } from "../host";
 import { t } from "../i18n";
-import { highlightPresets } from "../../shared/highlight-colours.mjs";
+import { defaultHighlightColour, highlightPresets } from "../../shared/highlight-colours.mjs";
 import { HighlightSwatches } from "./HighlightSwatches";
 import { Dialog } from "./Dialog";
 import ElementHalo from "./ElementHalo";
@@ -927,7 +927,7 @@ export default function LearningMode({ id, content, editor, note, vault, saved, 
     if (!selection?.range || selection.range.start >= selection.range.end) return;
     const target = selection.target;
     const draft = sourceDraft(target, t("[…]"), fallbackQuestion(target));
-    const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: target, colour: "amber" as const, ...selection.range, front: draft.front } as const;
+    const item = { type: "mark", id: crypto.randomUUID(), sheet: activeSheet ?? "highlights", anchor: target, colour: defaultHighlightColour, ...selection.range, front: draft.front } as const;
     if (await write(item, { ...item, deleted: true }, true)) window.dispatchEvent(new CustomEvent("omarkie:study-changed"));
   }
   function beginDraft(kind: typeof draftKind) { setDraftKind(kind); setDraft(""); }

@@ -36,7 +36,8 @@
   --code: #303437;
   --quote: #565c62;
   --selection: #4b6783;
-  --highlight-strength: 25%;
+  --highlight-strength: 20%;
+  --highlight-yellow-scale: 0.75;
 }
 * {
   box-sizing: border-box;

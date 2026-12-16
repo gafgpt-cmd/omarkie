@@ -4,7 +4,7 @@ export { toggledTheme, type OmarchyPalette } from "./omarchyTheme.ts";
 import { omarchyFontsTheme, toyporaThemes } from "./toyporaTheme.ts";
 import { toyzetlrThemes } from "./toyzetlrTheme.ts";
 import { t } from "./i18n.ts";
-export interface Theme { id: string; name: string; description: string; dark: boolean; paper: string; ink: string; accent: string; css: string }
+export interface Theme { id: string; name: string; description: string; dark: boolean; paper: string; ink: string; accent: string; css: string; highlightStrength?: string }
 const make = (id: string, name: string, description: string, dark: boolean, colors: string[], serif = false): Theme => {
   const [paper, sidebar, ink, muted, border, accent, code, selected] = colors;
   const textTokens = themeTextTokens({ background: paper, dark_background: sidebar, foreground: ink, muted, accent, code_background: code, selected_background: selected }, dark);

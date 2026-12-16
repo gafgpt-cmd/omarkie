@@ -1,8 +1,10 @@
 import { highlightHex, highlightKey } from "../shared/highlight-colours.mjs";
 
-// One fill for every highlight surface. --highlight-strength is lighter in dark themes so the ink stays readable.
+// One fill for every highlight surface. --highlight-strength is lighter in dark themes so the ink stays readable;
+// yellow is the brightest preset, so dark themes scale it down further with --highlight-yellow-scale.
 export function highlightFill(colour: unknown) {
-  return `color-mix(in srgb, ${highlightHex(colour)} var(--highlight-strength, 50%), transparent)`;
+  const strength = highlightKey(colour) === "yellow" ? "calc(var(--highlight-strength, 50%) * var(--highlight-yellow-scale, 1))" : "var(--highlight-strength, 50%)";
+  return `color-mix(in srgb, ${highlightHex(colour)} ${strength}, transparent)`;
 }
 
 const ruled = new Set<string>();
