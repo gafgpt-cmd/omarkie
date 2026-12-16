@@ -79,6 +79,12 @@ const PluginsDialog = lazy(() => import("./components/PluginsDialog").then(modul
 import { backgroundRevisionKey, backgroundStyle } from "./background";
 import { imeKey } from "./editor/composition";
 import type { BackgroundAsset } from "./background";
+import { fromPromise } from "xstate";
+import { useMachineActor } from "./machines/use-actor";
+import { remoteToggleMachine } from "./machines/remote-toggle";
+import { busyTaskMachine } from "./machines/busy-task";
+import { learningModeMachine } from "./machines/learning-mode";
+import { readingViewMachine } from "./machines/reading-view";
 const LearningMode = lazy(() => import("./components/LearningMode"));
 const SyncDialog = lazy(() => import("./components/SyncDialog"));
 const VersionCompare = lazy(() => import("./components/VersionCompare"));
@@ -86,6 +92,7 @@ const CompanionDialog = lazy(() => import("./components/CompanionDialog"));
 const CanvasView = lazy(() => import("./components/CanvasView"));
 const StudyCockpit = lazy(() => import("./components/StudyCockpit"));
 const UserGuideDialog = lazy(() => import("./components/UserGuideDialog"));
+const BRING_TIMEOUT = 60_000;
 const deskAnywhere = new Set(["pane-next", "pane-previous", "side-tile", "side-tile-wider", "side-tile-narrower", "scratchpad"]);
 const KeyboardModifiersDialog = lazy(() => import("./components/KeyboardModifiersDialog"));
 import type { CockpitTarget, StudyPlace } from "./components/StudyCockpit";
@@ -182,8 +189,10 @@ export default function App() {
   const [fileOperation, setFileOperation] = useState<FileOperation | null>(null);
   const [course, setCourse] = useState<{ vault: string; folder: string } | null>(null);
   const [tools, setTools] = useState<{ tab: ToolTab; id: string; request?: string } | null>(null);
-  const [cleanId, setCleanId] = useState<string | null>(null);
-  const [foldId, setFoldId] = useState<string | null>(null), [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
+  const [view, viewActor] = useMachineActor(() => readingViewMachine);
+  const cleanId = view.matches("clean") ? view.context.doc : null, foldId = view.matches("fold") ? view.context.doc : null;
+  const openFold = (doc: string) => viewActor.send({ type: "OPEN_FOLD", doc }), closeFold = () => viewActor.send({ type: "CLOSE_FOLD" });
+  const [foldStop, setFoldStop] = useState<FoldStop>(preferences.foldDefaultStop), foldStart = useRef<FoldStart>({ line: 1 });
   const [nextFoldDefault, setNextFoldDefault] = useState<FoldStop | null>(null);
   const [foldTooShort, setFoldTooShort] = useState(false);
   // Editor reveal from the fold: pending until the fold unmounts, then armed as the way back (Esc or the pill).
@@ -219,7 +228,6 @@ export default function App() {
   const halfTile = useSyncExternalStore(subscribeHalfTile, getHalfTile);
   const [drawer, setDrawer] = useState(false);
   const [glassOffer, setGlassOffer] = useState<{ count: number; notes?: { path: string; title?: string }[] } | null>(null);
-  const [glassBusy, setGlassBusy] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [cockpitVault, setCockpitVault] = useState<string | null>(null);
   const cockpitOpen = !!cockpitVault && cockpitVault === session.folder;
@@ -254,18 +262,24 @@ export default function App() {
     }).catch(() => {});
     return () => { current = false; stop?.(); };
   }, [offerFolder]);
-  async function bringGlass() {
-    if (!host.glass) return;
-    setGlassBusy(true);
-    try {
-      const result = await host.glass({ action: "bring" }) as { brought?: unknown[] };
-      setGlassOffer(null);
-      if (Array.isArray(result?.brought)) session.setMessage(t("Glass brought for {{count}} notes.", { count: result.brought.length }));
-    } catch (error) {
-      session.setMessage((error as Error).message);
-    } finally {
-      setGlassBusy(false);
-    }
+  // Machine callbacks run after the render that made them; they read the newest message sink.
+  const say = useRef(session.setMessage);
+  say.current = session.setMessage;
+  // One bring at a time; a host that never answers frees the button after BRING_TIMEOUT with a message (busy-task.ts).
+  const [bringTask, bringActor] = useMachineActor(() => busyTaskMachine.provide({
+    actors: { task: fromPromise<unknown, unknown>(() => host.glass!({ action: "bring" })) },
+    actions: {
+      finished: (_, result) => {
+        setGlassOffer(null);
+        const brought = (result as { brought?: unknown[] } | undefined)?.brought;
+        if (Array.isArray(brought)) say.current(t("Glass brought for {{count}} notes.", { count: brought.length }));
+      },
+      failed: (_, problem) => say.current(problem.reason === "timeout" ? t("Bringing glass took too long. Try again.") : problem.message),
+    },
+  }), { input: { timeout: BRING_TIMEOUT } });
+  const glassBusy = bringTask.matches("running");
+  function bringGlass() {
+    if (host.glass) bringActor.send({ type: "START" });
   }
   useEffect(() => {
     const tile = window.matchMedia("(max-width: 820px)");
@@ -306,60 +320,58 @@ export default function App() {
   const activeBase = activeCopy && session.files.find(file => file.path === active!.path!.slice(0, -active!.name.length) + activeCopy.base);
   const readingSupported = !!window.desktop?.readingStore;
   const glassSupported = !!window.desktop?.glassState;
-  const [glassOn, setGlassOn] = useState(false);
-  // The last press owns the state: a slow write from an earlier toggle must not flip it back.
-  const glassOnRef = useRef(false), glassSeq = useRef(0), glassPending = useRef(0);
-  const settleGlass = (visible: boolean) => { glassOnRef.current = visible; setGlassOn(visible); };
+  // The last press owns the state: one write at a time, presses during it queue, a silent host times out (remote-toggle.ts).
+  const [glassToggle, glassActor] = useMachineActor(() => remoteToggleMachine.provide({
+    actors: { write: fromPromise(async ({ input }: { input: { value: boolean } }) => {
+      const response = await window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "write", visible: input.value });
+      if (!response?.ok) throw new Error(response?.error ?? t("当前不可编辑"));
+      return response.value?.visible === true;
+    }) },
+    actions: { report: (_, problem) => say.current(problem.reason === "timeout" ? t("Glass did not answer. Try again.") : problem.message) },
+  }));
+  const glassOn = glassToggle.context.value;
   useEffect(() => {
     if (!glassSupported) return;
     let current = true;
     // A toggle pressed while the read was in flight owns the state; the older read must not undo it.
-    const seq = glassSeq.current;
+    const generation = glassActor.getSnapshot().context.generation;
     void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "read" }).then(response => {
-      if (current && seq === glassSeq.current && response?.ok) settleGlass(response.value?.visible === true);
+      if (current && response?.ok) glassActor.send({ type: "LOADED", value: response.value?.visible === true, generation });
     }).catch(() => {});
-    // A broadcast from a write this window did not start wins; our own late echoes do not.
-    const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => { if (!glassPending.current) settleGlass(event?.visible === true); });
+    // A broadcast from a write this window did not start wins; our own late echoes arrive while writing and are ignored.
+    const stop = window.desktop!.onGlass?.((event: { visible?: boolean }) => glassActor.send({ type: "BROADCAST", value: event?.visible === true }));
     return () => { current = false; stop?.(); };
-  }, [glassSupported, session.folder]);
+  }, [glassSupported, session.folder, glassActor]);
   function toggleGlass() {
     if (!glassSupported) return;
-    const visible = !glassOnRef.current, seq = ++glassSeq.current;
-    glassPending.current += 1;
-    settleGlass(visible);
-    if (visible) performance.mark("omarkie:glass-toggle");
-    void window.desktop!.glassState<DesktopReply<{ visible?: boolean }>>({ action: "write", visible }).then(response => {
-      glassPending.current = Math.max(0, glassPending.current - 1);
-      if (seq !== glassSeq.current) return;
-      if (response?.ok) settleGlass(response.value?.visible === true);
-      else { settleGlass(!visible); session.setMessage(response?.error ?? t("当前不可编辑")); }
-    }).catch((error: Error) => {
-      glassPending.current = Math.max(0, glassPending.current - 1);
-      if (seq === glassSeq.current) { settleGlass(!visible); session.setMessage(error.message); }
-    });
+    if (!glassActor.getSnapshot().context.value) performance.mark("omarkie:glass-toggle");
+    glassActor.send({ type: "TOGGLE" });
   }
   const sharedSupported = !!window.desktop?.sharedGlassState;
-  const [sharedOn, setSharedOn] = useState(false);
-  const sharedOnRef = useRef(false), sharedSeq = useRef(0);
-  const settleShared = (shared: boolean) => { sharedOnRef.current = shared; setSharedOn(shared); };
+  const [sharedToggle, sharedActor] = useMachineActor(() => remoteToggleMachine.provide({
+    actors: { write: fromPromise(async ({ input }: { input: { value: boolean } }) => (await host.sharedGlassState!({ action: "write", shared: input.value })).shared === true) },
+    actions: { report: (_, problem) => say.current(problem.reason === "timeout" ? t("Shared glass did not answer. Try again.") : problem.message) },
+  }));
+  const sharedOn = sharedToggle.context.value;
   useEffect(() => {
-    sharedSeq.current += 1;
+    // Another folder: the write on its way and any older read belong to the folder before.
+    sharedActor.send({ type: "RESET" });
     if (!sharedSupported) return;
     let current = true;
-    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) settleShared(value.shared === true); }).catch(() => {});
+    const generation = sharedActor.getSnapshot().context.generation;
+    void host.sharedGlassState!({ action: "read" }).then(value => { if (current) sharedActor.send({ type: "LOADED", value: value.shared === true, generation }); }).catch(() => {});
     return () => { current = false; };
-  }, [sharedSupported, session.folder]);
+  }, [sharedSupported, session.folder, sharedActor]);
   function toggleSharedGlass() {
-    if (!sharedSupported) return;
-    const shared = !sharedOnRef.current, seq = ++sharedSeq.current;
-    settleShared(shared);
-    void host.sharedGlassState!({ action: "write", shared })
-      .then(value => { if (seq === sharedSeq.current) settleShared(value.shared === true); })
-      .catch((error: Error) => { if (seq === sharedSeq.current) { settleShared(!shared); session.setMessage(error.message); } });
+    if (sharedSupported) sharedActor.send({ type: "TOGGLE" });
   }
-  const learningEnabled = readingSupported && !!pluginPreferences[learningPluginId]?.enabled;
-  const learningOn = useRef(learningEnabled);
-  learningOn.current = learningEnabled;
+  // Every door into or out of Learning mode sends here; plugin preferences mirror it (learning-mode.ts).
+  const [learning, learningActor] = useMachineActor(() => learningModeMachine.provide({
+    actions: { persist: (_, enabled) => setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { ...previous[learningPluginId], enabled } })) },
+  }), { input: { enabled: !!pluginPreferences[learningPluginId]?.enabled } });
+  const learningEnabled = readingSupported && learning.matches("on");
+  // Presses that land before the next render each see where the mode stands: the actor, not this render's value.
+  const learningNow = () => readingSupported && learningActor.getSnapshot().matches("on");
   const readingVisible = learningEnabled && !!active && !focus && painted;
   const cleanVisible = !!active && cleanId === active.id;
   const cleanIdRef = useRef(cleanId);
@@ -367,7 +379,7 @@ export default function App() {
   const foldIdRef = useRef(foldId);
   foldIdRef.current = foldId;
   function closeClean() {
-    setCleanId(null);
+    viewActor.send({ type: "CLOSE_CLEAN" });
     const id = cleanId;
     if (id) requestAnimationFrame(() => {
       if (activeIdRef.current !== id || cleanIdRef.current === id || foldIdRef.current === id) return;
@@ -375,11 +387,11 @@ export default function App() {
     });
   }
   function openClean() {
-    if (active && !editor()?.composing()) setCleanId(active.id);
+    if (active && !editor()?.composing()) viewActor.send({ type: "OPEN_CLEAN", doc: active.id });
   }
   function toggleClean() {
     if (cleanVisible) closeClean();
-    else { setFoldId(null); openClean(); }
+    else openClean();
   }
   const foldVisible = !!active && readingVisible && foldId === active.id && !cleanVisible;
   const foldScroller = ".writing-area > .document-editor:not([hidden]) .rich-scroller:not([hidden])";
@@ -420,20 +432,20 @@ export default function App() {
   const [previousActive, setPreviousActive] = useState(activeId);
   if (previousActive !== activeId) {
     setPreviousActive(activeId);
-    setFoldId(null);
     setFoldReturn(null);
   }
-  if (foldId && !readingVisible && !(learningEnabled && !focus)) setFoldId(null);
+  useLayoutEffect(() => { viewActor.send({ type: "ACTIVE", doc: activeId }); }, [activeId, viewActor]);
+  const foldOff = !!foldId && (!learningEnabled || focus);
+  useLayoutEffect(() => { if (foldOff) viewActor.send({ type: "CLOSE_FOLD" }); }, [foldOff, viewActor]);
   if (foldReturn && !readingVisible) setFoldReturn(null);
   const openLinkedFold = useEffectEvent((link: NonNullable<typeof linkFold>) => {
     setLinkFold(null);
     setFoldStop(link.stop);
     foldStart.current = { line: link.line, focus: true };
     setFoldReturn(null);
-    if (cleanVisible) setCleanId(null);
-    if (!learningEnabled) toggleReading();
+    if (!learningNow()) toggleReading();
     else if (focus) setFocus(false);
-    setFoldId(link.id);
+    openFold(link.id);
   });
   useEffect(() => {
     if (!linkFold || activeId !== linkFold.id) return;
@@ -444,13 +456,12 @@ export default function App() {
   function toggleFold() {
     if (!active || editor()?.composing()) return;
     setFoldReturn(null);
-    if (foldVisible) { setFoldId(null); return; }
+    if (foldVisible) { closeFold(); return; }
     if (nextFoldDefault) { setFoldStop(nextFoldDefault); setNextFoldDefault(null); }
     foldStart.current = { line: editorTopLine() };
-    if (cleanVisible) setCleanId(null);
-    if (!learningEnabled) toggleReading();
+    if (!learningNow()) toggleReading();
     else if (focus) setFocus(false);
-    setFoldId(active.id);
+    openFold(active.id);
   }
   // Back on the page at the fold's top line. Learning mode keeps the page read-only, so focus returns to the fold toggle.
   // After an editor reveal the source line lands at the y the fold line had, and its block flashes.
@@ -498,8 +509,7 @@ export default function App() {
     if (!foldReturn || active?.id !== foldReturn.id || editor()?.composing()) return;
     foldStart.current = { line: foldReturn.line, y: foldReturn.y, focus: true, estudioCase: foldReturn.estudioCase, audio: foldReturn.audio };
     setFoldReturn(null);
-    if (cleanVisible) setCleanId(null);
-    setFoldId(foldReturn.id);
+    openFold(foldReturn.id);
   }
   const escapeToFold = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || foldVisible) return;
@@ -525,7 +535,7 @@ export default function App() {
     const range = { from: target.from, to: target.to };
     if (foldVisible && current) foldReveal.current = { id: record.id, line: target.line, y: 0, range };
     else jumpTo(record.id, target.line, range);
-    if (foldVisible) setFoldId(null);
+    if (foldVisible) closeFold();
     if (cleanVisible) closeClean();
     return true;
   }
@@ -553,8 +563,7 @@ export default function App() {
     if (current) session.setActiveId(current.id);
     const target = source?.startsWith("estudio:") ? estudioSource(record.content, source) : undefined;
     setCourse(null);
-    setCleanId(null);
-    setFoldId(null);
+    closeFold(); viewActor.send({ type: "CLOSE_CLEAN" });
     setFoldReturn(null);
     requestAnimationFrame(() => jumpTo(record.id, target?.line ?? line, target && { from: target.from, to: target.to }));
     return true;
@@ -590,7 +599,7 @@ export default function App() {
       }
     }
     session.setActiveId(record.id);
-    setFoldId(null); setCleanId(null); setFoldReturn(null); setFocus(false);
+    closeFold(); viewActor.send({ type: "CLOSE_CLEAN" }); setFoldReturn(null); setFocus(false);
     const { id } = record;
     requestAnimationFrame(() => { if (!stale()) jumpTo(id, line, range); });
   }
@@ -667,7 +676,7 @@ export default function App() {
     const item = session.files.find(entry => entry.isDirectory !== "true" && entry.relative.replaceAll("\\", "/") === file);
     const record = item && await session.openToken(item.token);
     if (!record) { session.setMessage(t("The file no longer exists.")); return; }
-    setFoldId(null);
+    closeFold();
     jumpTo(record.id, line);
     if (focus) window.setTimeout(() => window.dispatchEvent(new CustomEvent("omarkie:glass-focus", { detail: { note: file, id: focus } })), 300);
   }
@@ -881,13 +890,12 @@ export default function App() {
     if (document.activeElement === previousFocus || document.activeElement === document.body) editor()?.focus();
   }, [learningEnabled, editor]);
   // An edit command that turned Learning mode off runs once the editor is writable again.
-  const learningEdit = useRef<Command | null>(null);
+  const learningEdit = learning.context.pendingEdit;
   useEffect(() => {
-    const pending = learningEdit.current;
-    if (!pending || learningEnabled) return;
-    learningEdit.current = null;
-    commands.current(pending);
-  }, [learningEnabled]);
+    if (!learningEdit || learningEnabled) return;
+    learningActor.send({ type: "EDIT_RAN" });
+    commands.current(learningEdit);
+  }, [learningEdit, learningEnabled, learningActor]);
   async function refreshBackground() {
     const request = ++backgroundRequest.current, asset = await host.background();
     if (request === backgroundRequest.current) setBackground(asset);
@@ -920,8 +928,8 @@ export default function App() {
     if (!readingSupported) { session.setMessage(t("Study cards need the desktop app.")); return; }
     if (!active?.path || !session.folder) { session.setMessage(t("Save this note in the open folder to study it.")); return; }
     if (editor()?.composing()) return;
-    if (!learningEnabled) {
-      setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { ...previous[learningPluginId], enabled: true } }));
+    if (!learningNow()) {
+      learningActor.send({ type: "ENABLE" });
       setShowFiles(false);
       setFocus(false);
     }
@@ -945,9 +953,9 @@ export default function App() {
     if (place === "study-make") openStudy();
     else if (place === "study-quiz") openStudy("auto");
     else if (place === "study-review") openStudy("review");
-    else if (place === "learning") { if (!learningEnabled) toggleReading(); }
+    else if (place === "learning") { if (!learningNow()) toggleReading(); }
     else if (place === "fold") { if (!foldVisible) toggleFold(); }
-    else if (place === "glass") { if (!glassOnRef.current) toggleGlass(); }
+    else if (place === "glass") { if (!glassActor.getSnapshot().context.value) toggleGlass(); }
     else if (place === "board") { if (readNote) openCanvas(undefined, false, { note: readNote }); else openCanvas(); }
   }
   // Spaced Repetition port drafts open in Study cards for review; Learning mode hosts that panel, so it turns on.
@@ -955,8 +963,8 @@ export default function App() {
     if (!readingSupported) throw new Error(t("Study cards need the desktop app."));
     if (!active?.path || !session.folder) throw new Error(t("Save this note in the open folder to import its cards."));
     if (editor()?.composing()) return;
-    if (!learningEnabled) {
-      setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { ...previous[learningPluginId], enabled: true } }));
+    if (!learningNow()) {
+      learningActor.send({ type: "ENABLE" });
       setShowFiles(false);
       setFocus(false);
     }
@@ -964,12 +972,11 @@ export default function App() {
     if (halfTile) setDrawer(false);
     setFlashcardPanel({ id: active.id, path: active.path, folder: session.folder, imported: { drafts, found } });
   }
-  function toggleReading() {
+  // `edit`: the command that turned the mode off; it runs once the editor is writable.
+  function toggleReading(edit?: Command) {
     if (!readingSupported || editor()?.composing()) return;
-    // Presses that land before the next render each flip the mode: the ref, not this render's value, says where it stands.
-    const wasOn = learningOn.current;
-    learningOn.current = !wasOn;
-    setPluginPreferences(previous => ({ ...previous, [learningPluginId]: { enabled: !wasOn } }));
+    const wasOn = learningNow();
+    learningActor.send(edit && wasOn ? { type: "EDIT", command: edit } : { type: "TOGGLE" });
     setShowFiles(false);
     setDrawer(false);
     if (wasOn) {
@@ -1041,13 +1048,17 @@ export default function App() {
   }, [theme]);
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key === pluginPreferenceKey && !window.desktop?.savePluginPreferences) setPluginPreferences(loadPluginPreferences());
+      if (event.key === pluginPreferenceKey && !window.desktop?.savePluginPreferences) {
+        const loaded = loadPluginPreferences();
+        setPluginPreferences(loaded);
+        learningActor.send({ type: "SYNC", enabled: !!loaded[learningPluginId]?.enabled });
+      }
       if (event.key === "omarkie-theme") setTheme(event.newValue || "light");
       if (event.key === "omarkie-preferences" && !window.desktop?.savePreferences) setPreferences(loadPreferences());
       if (event.key === backgroundRevisionKey) void refreshBackground().catch(error => notify(error.message));
     };
     window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync);
-  }, [notify]);
+  }, [notify, learningActor]);
   const activeName = active?.name;
   useEffect(() => {
     document.title = activeName === undefined ? "Omarkie" : `${activeName} — Omarkie`;
@@ -1063,9 +1074,8 @@ export default function App() {
     const context = commandsByAction.get(action)?.context;
     if (readOnly && ((context && context !== "document") || ["delete-word", "undo", "redo", "paste-plain", "image", "table", "link", "reference-link", "footnote", "copy-all-images", "move-all-images", "upload-all-images"].includes(action))) { session.setMessage(t("只读模式已开启，请先在插件管理中关闭或切换只读效果。")); return; }
     // Learning mode reads the note: an edit command turns it off and then runs, instead of doing nothing.
-    if (learningEnabled && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
-      learningEdit.current = { action };
-      toggleReading();
+    if (learningNow() && active && !editor()?.composing() && (((context === "rich" || context === "table") && (!selectionActions.has(action) || action === "delete-word")) || ["cut", "paste", "paste-plain", "image", "table", "link", "reference-link", "footnote"].includes(action))) {
+      toggleReading({ action });
       session.setMessage(t("Learning mode is off so you can edit. Turn it back on to study."));
       return;
     }
@@ -1114,9 +1124,10 @@ export default function App() {
     else if (action === "glass") toggleGlass();
     else if ((action === "scratchpad" || action.startsWith("workspace-")) && active) {
       // Both live in Learning mode: turn it on first, then hand the key over once the rail has mounted.
-      if (!learningEnabled) toggleReading();
+      const wasOn = learningNow();
+      if (!wasOn) toggleReading();
       const name = action === "scratchpad" ? "omarkie:scratchpad" : "omarkie:workspace";
-      window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), learningEnabled ? 0 : 400);
+      window.setTimeout(() => window.dispatchEvent(new CustomEvent(name, { detail: action })), wasOn ? 0 : 400);
     }
     else if (action === "layer-next" || action === "layer-previous") stepLayer(action, readingVisible);
     else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
@@ -1321,7 +1332,7 @@ export default function App() {
       {glassOffer && (
         <div className="glass-banner" role="status">
           <span>{t("{{count}} notes here already have glass on this computer.", { count: glassOffer.count })}</span>
-          <button disabled={glassBusy} onClick={() => void bringGlass()}>{t("Bring glass")}</button>
+          <button disabled={glassBusy} onClick={bringGlass}>{t("Bring glass")}</button>
           <button className="glass-banner-dismiss" aria-label={t("Dismiss")} onClick={() => { glassDismissed.current = true; setGlassOffer(null); }}><X size={15} /></button>
         </div>
       )}
@@ -1462,7 +1473,7 @@ export default function App() {
               const file = session.files.find(item => item.isDirectory !== "true" && item.relative.replaceAll("\\", "/") === source.path);
               const record = file && await session.openToken(file.token);
               if (!record) throw new Error(t("Linked note is not in this folder."));
-              if (foldVisible) setFoldId(null);
+              if (foldVisible) closeFold();
               if (cleanVisible) closeClean();
               jumpTo(record.id, source.line);
             }} />}
@@ -1471,12 +1482,12 @@ export default function App() {
               canBake={!readOnly && !active.conflict && !session.fileOperationBusy} close={closeClean}
             /></Suspense>}
             {foldVisible && <Suspense fallback={null}><FoldView
-              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={() => setFoldId(null)}
+              key={`${active.id}:${readMemory}`} id={active.id} title={active.name.replace(/\.(?:md|markdown|mdown|mkd)$/i, "")} name={active.name} memory={readMemory!} content={active.content} stop={foldStop} setStop={setFoldStop} close={closeFold}
               reportTooShort={setFoldTooShort}
               ladderModel={ladderModel}
               askNote={learningSaved ? vaultRelative(session.folder, active.path) : undefined} saved={active.content === active.savedContent}
               start={foldStart.current} leave={(line, focused) => leaveFold(active.id, line, focused)}
-              reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; setFoldId(null); }} marks={foldMarks}
+              reveal={(line, y, estudioCase, audio) => { foldReveal.current = { id: active.id, line, y, estudioCase, audio }; closeFold(); }} marks={foldMarks}
               note={vaultRelative(session.folder, active.path) ?? ""} vault={session.folder} out={() => foldOut.current}
               savedContent={active.savedContent} canWrite={!readOnly && !active.conflict && !session.fileOperationBusy} preferences={preferences}
               recallJudge={tutorKey ? (...args) => recallTutor.current?.(...args) ?? Promise.resolve(undefined) : undefined}
@@ -1608,7 +1619,7 @@ export default function App() {
       <Suspense fallback={null}>{dialog === "preferences" && <PreferencesDialog value={preferences} change={changePreferences} theme={theme} changeTheme={chooseTheme} themes={themes} installTheme={installTheme} background={background} chooseBackground={chooseBackground} clearBackground={clearBackground} plugins={() => setDialog("plugins")} close={closeDialog}
         foldNote={session.folder && readNote && active?.diskHash && !active.missing ? { key: studyMemory(session.folder, readNote), name: readNote } : undefined} />}
       </Suspense>
-      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } }))} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
+      <Suspense fallback={null}>{dialog === "plugins" && <PluginsDialog definitions={pluginDefinitions} preferences={pluginPreferences} states={pluginStates} toggle={(id, enabled) => { if (id === learningPluginId) learningActor.send({ type: enabled ? "ENABLE" : "DISABLE" }); else setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], enabled } })); }} configure={(id, config) => setPluginPreferences(previous => ({ ...previous, [id]: { ...previous[id], config } }))} invoke={async (id,action) => { await pluginRuntime.current?.invoke(id,action); }} actions={id => pluginRuntime.current?.actions(id) || []} install={installPlugin} remove={removePlugin} close={closeDialog} />}</Suspense>
       {dialog === "quick-open" && <QuickOpen documents={session.documents} files={session.files} recent={session.recent} openRecent={path => session.recentAction("open", path)} select={session.setActiveId} open={openListed} run={action => commands.current({ action })} close={closeDialog} />}
       <Suspense fallback={null}>{baseOpen && <BaseView key={baseOpen} relative={baseOpen} close={() => setBaseOpen(null)} open={relative => openVaultNote(relative)} />}</Suspense>
       {dialog && ["table", "link", "reference-link", "footnote"].includes(dialog) && <InsertDialog kind={dialog as InsertKind} selected={selectedText} close={closeDialog} submit={value => {
