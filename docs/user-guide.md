@@ -36,7 +36,7 @@ Core rule: study tools never alter your original Markdown unless you explicitly 
 | **Focus / Typewriter** | Bottom bar **View** → **Focus mode** or `F8` (Focus) / `F9` (Typewriter) | Focus picker (bottom right, rich view): **Line** / **Sentence** / **Paragraph** stays bright; remembered. `Esc` exits Focus mode. |
 | **Light / dark theme** | Bottom bar **View** → **Toggle light/dark theme** | Same as **Display → Toggle light/dark theme**. |
 | **Export** | **File → Export…** | PDF, HTML, DOCX, PNG image, or Anki `.apkg` deck. |
-| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote. Browser: phone companion. |
+| **Sync / Phone companion** | Bottom bar **Sync** | Desktop: syncs the vault folder with your git remote or a Google Drive folder ([folder sync](folder-sync.md#google-drive-rclone)). Browser: phone companion. |
 | **Clean converted text** | Learning rail → **Clean converted text…** | Preview and clean messy OCR/PDF conversions before baking into the note. |
 
 ---
