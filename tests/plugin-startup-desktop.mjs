@@ -17,7 +17,7 @@ const directory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-plugin-startup-'
 const file = path.join(directory, 'startup.md');
 await writeFile(file, '# Startup\n\nDocument remains available.\n\n![Startup image](startup.png)\n', 'utf8');
 await writeFile(path.join(directory, 'startup.png'), Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNNsAAAAASUVORK5CYII=', 'base64'));
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: 'zh' });
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: directory, OMARKIE_LANGUAGE: 'zh' }, { pluginDefaults: true });
 delete env.ELECTRON_RUN_AS_NODE; delete env.OMARKIE_DEV_URL;
 async function waitForSession(directory, file) {
   const target = await realpath(file), deadline = Date.now() + 30000;
@@ -135,7 +135,7 @@ try {
 const fallbackDirectory = await mkdtemp(path.join(os.tmpdir(), 'omarkie-source-startup-'));
 const fallbackFile = path.join(fallbackDirectory, 'fallback.md');
 await writeFile(fallbackFile, '# Fallback\n\n' + 'source-only '.repeat(30000), 'utf8');
-const fallbackEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: fallbackDirectory, OMARKIE_LANGUAGE: 'zh' });
+const fallbackEnv = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: fallbackDirectory, OMARKIE_LANGUAGE: 'zh' }, { pluginDefaults: true });
 delete fallbackEnv.ELECTRON_RUN_AS_NODE; delete fallbackEnv.OMARKIE_DEV_URL;
 const fallbackApplication = await electron.launch({ args: [process.cwd(), ...headlessArguments, fallbackFile], env: fallbackEnv });
 const fallbackErrors = []; let fallbackPage;

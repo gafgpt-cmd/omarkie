@@ -22,7 +22,7 @@ await mkdir(vault);
 await writeFile(file, documentText, "utf8");
 const record = { id: "fixture", path: file, name: "practice.md", content: documentText, savedContent: documentText, diskHash: createHash("sha256").update(documentText).digest("hex"), lineEnding: "\r\n" };
 await writeFile(path.join(home, "session.json"), JSON.stringify({ version: 1, activeId: record.id, folder: vault, documents: [record] }), "utf8");
-const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" });
+const env = await isolatedEnvironment({ ...process.env, OMARKIE_DATA_DIR: home, OMARKIE_LANGUAGE: "en" }, { pluginDefaults: true });
 delete env.OMARKIE_DEV_URL; delete env.ELECTRON_RUN_AS_NODE;
 const qa = process.env.OMARKIE_QA_DIR;
 const app = await electron.launch({ args: [process.cwd(), ...headlessArguments], env });
