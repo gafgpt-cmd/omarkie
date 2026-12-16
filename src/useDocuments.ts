@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { host } from "./host";
+import { getSetting, setSetting } from "./settings";
 import { newNote } from "../shared/new-note.mjs";
 import { t } from "./i18n";
 import type { ConflictRequest, DocumentRecord, FileEntry, FolderResult, PathChange, RecentEntry, FileOperation } from "./types";
@@ -20,7 +21,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     [message, setMessage] = useState(""),
     [saving, setSaving] = useState(false);
   const [autosave, setAutosave] = useState(
-    () => localStorage.getItem("omarkie-autosave") !== "false",
+    () => getSetting("omarkie-autosave") !== "false",
   );
   const [fileOperationBusy, setFileOperationBusy] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
@@ -117,7 +118,7 @@ export function useDocuments(canPrepare: () => boolean = () => true) {
     return () => { document.removeEventListener("visibilitychange", flush); window.removeEventListener("pagehide", flush); };
   }, [ready]);
   useEffect(() => {
-    localStorage.setItem("omarkie-autosave", String(autosave));
+    setSetting("omarkie-autosave", String(autosave));
   }, [autosave]);
   async function save(
     saveAs = false,
