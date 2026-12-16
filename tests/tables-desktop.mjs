@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic course comparison: alignment, inline code with an escaped pipe and an escaped prose pipe.
 const content = "# Local anaesthetics\n\n| Drug | Onset | Note |\n| :--- | :---: | ---: |\n| Lidocaine | Fast | `pH \\| pKa` |\n| Bupivacaine | Slow | 0.25 % |\n| Ropivacaine | Medium | a\\|b |\n\nAfter the table.\n";
@@ -33,7 +33,7 @@ async function run(language, full) {
   const cells = () => table.locator("tr").evaluateAll(rows => rows.map(row => [...row.cells].map(cell => cell.innerText.trim())));
   const center = async locator => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
   async function theme(name) {
-    await setSettings(page, { "omarkie-theme": name }); await page.reload();
+    await page.evaluate(name => localStorage.setItem("omarkie-theme", name), name); await page.reload();
     await expect(table).toBeVisible({ timeout: 30_000 }); await fullSize(application, page);
   }
   try {

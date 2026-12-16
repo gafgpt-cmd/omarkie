@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { fullSize, headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // The title bar holds the menus, the document title and the right-hand buttons on one row.
 // Nothing may overlap: narrow windows drop the button words and squeeze the title, never stack.
@@ -79,7 +79,7 @@ try {
     if (evidence) {
       await mkdir(evidence, { recursive: true });
       for (const theme of ["light", "dark"]) {
-        await setSettings(page, { "omarkie-theme": theme === "dark" ? "omarchy-dark" : "omarchy-light" });
+        await page.evaluate(name => localStorage.setItem("omarkie-theme", name === "dark" ? "omarchy-dark" : "omarchy-light"), theme);
         await page.reload();
         await expect(page.locator(".document-editor:not([hidden]) .rich-document")).toBeVisible({ timeout: 20_000 });
         await app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(size, 900), width);

@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic handout in EN/ES/CA with the literals that must survive: numbers, ranges, code, math, URLs, escapes.
 const content = [
@@ -45,7 +45,7 @@ async function run(language, style, full) {
   const learning = page.getByRole("button", { name: t("Learning mode"), exact: true });
   const shown = () => smart.evaluateAll(elements => elements.map(element => element.dataset.smart).join(""));
   async function theme(name) {
-    await setSettings(page, { "omarkie-theme": name }); await page.reload();
+    await page.evaluate(name => localStorage.setItem("omarkie-theme", name), name); await page.reload();
     await expect(rich).toBeVisible({ timeout: 30_000 }); await fullSize(application, page);
   }
   try {

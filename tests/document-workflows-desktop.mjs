@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const exec = promisify(execFile), root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = await mkdtemp(path.join(os.tmpdir(), "document-workflow-ui-")), vault = path.join(scratch, "vault"), profile = path.join(scratch, "profile"), output = path.join(scratch, "output");
 for (const folder of [vault, profile, output, path.join(vault, "images"), path.join(vault, "one"), path.join(vault, "two")]) await mkdir(folder, { recursive: true });
@@ -42,7 +42,7 @@ async function text() { const toggle = page.locator(".source-toggle"); if (await
 async function richMode() { const toggle = page.locator(".source-toggle"); if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click(); }
 try {
   await expect(rich.getByRole("heading", { name: "Start", exact: true })).toBeVisible();
-  await setSettings(page, { "omarkie-autosave": "false" }); await page.reload();
+  await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false")); await page.reload();
   await expect(rich.locator('a[href^="omarkie-wiki:"]')).toHaveCount(2);
   await rich.getByRole("link", { name: "Same", exact: true }).click({ modifiers: ["ControlOrMeta"] });
   await expect(dialog).toBeVisible(); await expect(dialog.getByText("Link status: Several targets share this name")).toBeVisible();

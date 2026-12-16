@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // G17 smart ink: geometric gestures, the undo chip, Alt ask, peek lens, time scrub, OCR hook.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-smart-"));
@@ -233,7 +233,7 @@ try {
   for (const width of [1440, 720]) {
     await resize(app, page, width);
     for (const theme of ["light", "omarchy-dark"]) {
-      await setSettings(page, { "omarkie-theme": theme });
+      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
       await page.reload();
       await ready(page);
       await expect(glassOf(page)).toBeVisible();

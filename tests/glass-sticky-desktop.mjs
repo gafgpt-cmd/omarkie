@@ -12,7 +12,7 @@ import { assertWorkBudget, readWork, stableHost, watchWork } from "./frame-caden
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-sticky-"));
@@ -282,7 +282,7 @@ try {
   await resize(app, page, 720);
   await capture(page, "sticky-light-720");
   await resize(app, page, 1440);
-  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
   await page.reload();
   await ready(page);
   await learning(page, true);
@@ -299,7 +299,7 @@ try {
   if (fullEvidence) {
     for (const theme of ["dark", "light"]) {
       if (theme === "light") {
-        await setSettings(page, { "omarkie-theme": "light" });
+        await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
         await page.reload();
         await ready(page);
         await learning(page, true);
@@ -615,7 +615,7 @@ try {
   if (fullEvidence) {
     for (const theme of ["light", "dark"]) {
       if (theme === "dark") {
-        await setSettings(page, { "omarkie-theme": "omarchy-dark" });
+        await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
         await page.reload();
         await ready(page);
         await learning(page, true);

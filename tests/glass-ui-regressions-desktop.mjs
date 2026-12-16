@@ -14,7 +14,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { decode } from "@toon-format/toon";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 import { encodeVoiceWav } from "../shared/voice.mjs";
 import { arrow, placeSticker } from "./glass-proof.mjs";
@@ -126,7 +126,7 @@ const active = page => page.evaluate(() => { const e = document.activeElement; r
 const focusInside = (page, selector) => page.evaluate(selector => !!document.activeElement?.closest(selector), selector);
 const shoot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) }); };
 async function setTheme(page, theme) {
-  await setSettings(page, { "omarkie-theme": theme });
+  await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
   await reload(page);
 }
 async function seed(page, magnet, fields) {

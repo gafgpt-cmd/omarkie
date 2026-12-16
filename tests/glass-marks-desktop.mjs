@@ -13,7 +13,7 @@ import sharp from "sharp";
 import { setTimeout as delay } from "node:timers/promises";
 import { createTranslator } from "../shared/i18n.mjs";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-marks-"));
@@ -454,7 +454,7 @@ try {
   await resize(app, page, 720);
   await capture(page, "marks-light-720");
   await resize(app, page, 1440);
-  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
   await page.reload();
   await ready(page);
   await learning(page, true);

@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
@@ -179,7 +179,7 @@ try {
   await page.reload();
   await expect(glass).toHaveAttribute("data-glass", "on");
   await pinnedTo(first);
-  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
   await page.reload();
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);

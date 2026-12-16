@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 import { menuCommand } from "./menu-command.mjs";
 import { appReady } from "./app-readiness.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
@@ -68,7 +68,7 @@ const rich = () => page.locator(".document-editor:not([hidden]) .rich-document")
 const focused = selector => page.evaluate(selector => !!document.activeElement?.matches(selector), selector);
 const openNote = async name => { await page.keyboard.press("Control+Shift+2"); await page.locator(".sidebar .file-select").filter({ hasText: name }).first().click(); await expect(page.locator(".document-title")).toContainText(name.replace(/\.md$/, "")); };
 async function theme(id) {
-  await setSettings(page, { "omarkie-theme": id, "omarkie-theme-chosen": "true" });
+  await page.evaluate(id => { localStorage.setItem("omarkie-theme", id); localStorage.setItem("omarkie-theme-chosen", "true"); }, id);
   await page.reload(); await page.waitForFunction(id => document.documentElement.dataset.theme === id && performance.getEntriesByName("omarkie:first-document-painted").length > 0, id);
 }
 // Every Navigate and quick-action control is clickable at its centre, none overlaps another, and the bottom row shares one baseline.

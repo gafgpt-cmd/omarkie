@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, mkdir, symlink, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { fullSize, headlessArguments, isolatedEnvironment, menuCommand, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-features-"));
 const file = path.join(directory, "功能验收.md"), original = "# 功能验收\n\n普通文字。\n\n[toc]\n\n## 另一个标题\n\n脚注[^fn1]。\n\n[^fn1]: 注释内容\n\n==高亮== H~2~O X^2^ :smile: <u>下划线</u>\n";
 await writeFile(file, original);
@@ -48,7 +48,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(preferences).toBeHidden();
   passed.push("first run on Omarchy uses the live Omarchy theme and its font, leaving font preferences on theme default");
-  await setSettings(page, { "omarkie-theme-chosen": null, "omarkie-theme": "light" });
+  await page.evaluate(() => { localStorage.removeItem("omarkie-theme-chosen"); localStorage.setItem("omarkie-theme", "light"); });
   await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", "omarchy");
   passed.push("an install that only stored the old automatic default switches to the Omarchy theme");
   await expect(rich.locator(".markdown-toc a")).toHaveCount(2);

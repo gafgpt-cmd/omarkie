@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g19-"));
 const vault = path.join(home, "vault"), doc = "textbook.md", file = path.join(vault, doc);
@@ -30,8 +30,8 @@ async function open() {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
   await page.addInitScript(() => {
     localStorage.setItem("omarkie-glass-test", "1");
+    localStorage.setItem("omarkie-theme", "light");
   });
-  await setSettings(page, { "omarkie-theme": "light" });
   await page.reload();
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
   await expect(rich.getByRole("heading", { name: "Chapter 1", exact: true })).toBeVisible({ timeout: 60_000 });
@@ -45,7 +45,7 @@ async function open() {
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Chapter 1", exact: true })).toBeVisible({ timeout: 60_000 });
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0, undefined, { timeout: 60_000 });
-  await setSettings(page, { "omarkie-theme": "light" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on", { timeout: 20_000 });
   return { app, page, rich, errors };
 }

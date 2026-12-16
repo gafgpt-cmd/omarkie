@@ -12,7 +12,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
 // G7: the pencil. Pen, highlighter and eraser over a real page, split per element box,
@@ -394,7 +394,7 @@ try {
   await resize(app, page, 720);
   await capture(page, "ink-light-720");
   await resize(app, page, 1440);
-  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
   await page.reload();
   await ready(page);
   await learning(page, true);
@@ -422,7 +422,7 @@ try {
   await learning(page, true);
   await glassMenu(page, true);
   await expect.poll(async () => new Set(await inkIds(page)).size).toBe(strokesBefore);
-  await setSettings(page, { "omarkie-theme": "light" });
+  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
   await page.reload();
   await ready(page);
   await learning(page, true);

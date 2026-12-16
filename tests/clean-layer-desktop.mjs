@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { headlessArguments, isolatedEnvironment, menuCommand, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = await mkdtemp(path.join(os.tmpdir(), "omarkie-clean-ui-"));
@@ -28,7 +28,7 @@ try {
   const disk = () => readFile(file, "utf8");
   await expect(rich.getByText("publisher artifact", { exact: true })).toBeVisible();
   await expect.poll(() => readFile(path.join(profile, "session.json"), "utf8").catch(() => "")).toContain("sample.md");
-  await setSettings(page, { "omarkie-autosave": "false" });
+  await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
   const chunks = [];
   page.on("request", request => { if (/\/CleanLayer-[^/]+\.js$/.test(request.url())) chunks.push(request.url()); });
   await page.reload();

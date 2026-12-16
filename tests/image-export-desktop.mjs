@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { createTranslator } from "../shared/i18n.mjs";
-import { fullSize, headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 // Synthetic handout: accents, math, a remote image that must stay unloaded, and a local
 // 1200 px image of 2 px red/blue columns shown at 600 CSS px: only its original pixels keep pure columns at 2x.
@@ -104,7 +104,7 @@ async function run(language) {
     assert.deepEqual(await pngs(), before);
     pass(`${language}: cancel writes nothing`);
 
-    await setSettings(page, { "omarkie-theme": "dark" }); await page.reload();
+    await page.evaluate(() => localStorage.setItem("omarkie-theme", "dark")); await page.reload();
     await expect(rich.locator("img[alt='Stripes']")).toBeVisible({ timeout: 30_000 }); await fullSize(application, page);
 
     const dark = path.join(directory, "dark-1x.png");

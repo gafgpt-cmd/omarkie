@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const shots = process.env.OMARKIE_QA_DIR;
@@ -35,7 +35,7 @@ for (const language of ["en", "es"]) {
     await expect(rich.getByRole("heading", { name: "Review", exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async () => (await window.desktop.glass({ action: "concepts" })).value?.terms)).toEqual(["Energy transfer", "Kerma"]);
     for (const theme of ["light", "omarchy-dark"]) {
-      await setSettings(page, { "omarkie-theme": theme });
+      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
       await page.reload();
       if (await page.locator(".app-shell").evaluate(element => element.classList.contains("sidebar-hidden")))
         await page.getByRole("button", { name: t("切换侧栏"), exact: true }).click();
