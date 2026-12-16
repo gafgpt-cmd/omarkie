@@ -1,0 +1,12 @@
+
+> omarkie@0.4.0 lint
+> npm run lint:types && npm run lint:eslint && npm run lint:knip && npm run test:security && npm run test:spec-trace && node scripts/regression-proof.mjs --self-test && node scripts/regression-proof.mjs --check-refs && node scripts/mutation.mjs --self-test && node scripts/verify-touched.mjs --self-test
+
+
+> omarkie@0.4.0 lint:types
+> node scripts/locales.mjs && tsc -b
+
+
+> omarkie@0.4.0 lint:eslint
+> eslint --config scripts/eslint.config.mjs --suppressions-location scripts/eslint-suppressions.json --max-warnings=0 .
+
