@@ -4,7 +4,7 @@ Omarkie works with Typora-style CSS themes and runs a subset of the community pl
 
 ## Included community plugins
 
-Open **Display → Plugin Manager**, or use **Preferences → Manage plugins**. Plugins are off initially. Their enabled state and configuration persist locally. Enable a plugin to apply its default effect, use **Toggle effect** or its shortcut to change it, and disable it to unload it. Effect toggles are session state unless the upstream plugin explicitly saves its configuration.
+Open **Display → Plugin Manager**, or use **Preferences → Manage plugins**. Every bundled plugin is on initially. Enabled state and configuration persist locally. Page-changing modes (Read-only, No images, Paragraph focus, Static markers, Dark inversion) start armed: loaded, effect off until their shortcut or **Toggle effect**. Toggle effect or the shortcut changes any effect; disabling unloads the plugin. Effect toggles are session state unless the upstream plugin explicitly saves its configuration.
 
 Electron commits plugin settings before quitting. Existing browser-stored settings carry over.
 
@@ -34,13 +34,13 @@ The seven reading ports live in `src/plugins/reading`; provenance and MIT notice
 
 The eight upstream files are included unchanged under `third-party/typora-plugins`, pinned to commit `4a856129a9dbefaa963bfba4aacd3e5484bde60a`, with their MIT license and provenance. They are compiled as ordinary modules; the host does not use `eval` or enable `unsafe-eval`. Runtime adapters normalize a small set of DOM selectors and upstream CSS transition units.
 
-Disabled bundled plugins are never imported or evaluated. Enabling dynamically imports only that plugin; saved enabled plugins start after the first document paint, without blocking document startup. Heavy optional features must keep this boundary.
+Disabled bundled plugins are never imported or evaluated. Enabling dynamically imports only that plugin; enabled plugins start after the first document paint, without blocking document startup. Heavy optional features must keep this boundary.
 
-**Learning mode** is a bundled renderer feature, not a Typora compatibility plugin. The Plugin Manager and title bar share the same switch. Study data stays in the vault. For the optional local Tutor socket lifecycle, see [Tutor CLI](document-workflows.md#tutor-cli).
+**Learning mode** is a bundled renderer feature, not a Typora compatibility plugin. The Plugin Manager and title bar share the same switch; it starts off. Study data stays in the vault. For the optional local Tutor socket lifecycle, see [Tutor CLI](document-workflows.md#tutor-cli).
 
 ## Obsidian ports
 
-Two Obsidian plugins are rewritten as first-party Omarkie modules in `src/plugins/ports`. Obsidian is not installed or required. Both are off initially and load only when enabled, after first paint. Provenance and MIT notices: `third-party/obsidian-ports/NOTICE`.
+Two Obsidian plugins are rewritten as first-party Omarkie modules in `src/plugins/ports`. Obsidian is not installed or required. Both are on initially and load after first paint. Provenance and MIT notices: `third-party/obsidian-ports/NOTICE`.
 
 | Port | Does | Access | Default shortcut |
 | --- | --- | --- | --- |
