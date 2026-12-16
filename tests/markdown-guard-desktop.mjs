@@ -102,6 +102,15 @@ try {
     await longestStall(before);
     await expect(page.locator(`${editor} .rich-document`)).toContainText("A short note.");
     assert.equal(await banner.count(), 0, "a short note opens in the rich view");
+    // A large but harmless rewrite reloads straight into the rich view: the notice never shows, not even briefly.
+    await page.evaluate(scope => {
+      window.guardBannerSeen = false;
+      new MutationObserver(() => { if (document.querySelector(`${scope} .markdown-guard-banner`)) window.guardBannerSeen = true; }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+    }, editor);
+    await writeFile(file, `# Reloaded\n\n${wordy} cleanreload\n`);
+    await expect(page.locator(`${editor} .rich-document`)).toContainText("cleanreload", { timeout: 15_000 });
+    await expect(page.locator(`${editor} .rich-scroller`)).toBeVisible();
+    assert.equal(await page.evaluate(() => window.guardBannerSeen), false, "a large harmless reload never shows the freeze notice");
     await writeFile(file, inputs["emph openers then closers"]);
     await expect(banner).toContainText("could freeze the editor, so it opens as plain text", { timeout: 15_000 });
     await expect(page.locator(`${editor} .cm-content`)).toBeVisible();

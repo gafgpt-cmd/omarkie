@@ -214,7 +214,6 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     const sourceBehavior = useRef<Compartment | null>(null),
       sourceHighlight = useRef<Compartment | null>(null);
     const highlighting = () => guard.current ? [] : [codeMirror!.sourceLanguage, codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle)];
-    const guardProbe = useRef(0);
     function setGuard(on: boolean) {
       guard.current = on;
       setGuarded(on);
@@ -804,20 +803,23 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         isComposing()
       )
         return;
-      model.current.replaceExternal(record.content, record.lineEnding);
-      advanceEditRevision();
-      const doc = model.current, large = guard.current ? [] : guardBlocks(doc), probe = ++guardProbe.current;
-      if (!large || large.length) { applyGuard(true); applyMode(false); }
-      if (activeMode.current) { if (!guard.current) rich.current?.render(false); }
-      else syncSource();
-      historyState();
-      if (large?.length) void probeMarkdown(large).then(verdict => {
-        if (model.current === doc && probe === guardProbe.current && guard.current && verdict.rich && verdict.source) {
-          applyGuard(false);
-          if (activeMode.current) rich.current?.render(false);
-          else applyMode(requested.current);
-        }
-      });
+      const doc = model.current, content = record.content, lineEnding = record.lineEnding;
+      let stale = false;
+      const replace = (hostile: boolean) => {
+        if (stale || isComposing()) return;
+        doc.replaceExternal(content, lineEnding);
+        advanceEditRevision();
+        if (hostile) { applyGuard(true); applyMode(false); }
+        if (activeMode.current) { if (!guard.current) rich.current?.render(false); }
+        else syncSource();
+        historyState();
+      };
+      // The note on screen stays as it was until the probe has judged the incoming text.
+      const large = guard.current || content.length <= guardBlockSize ? [] : guardBlocks(new MarkdownDocument(content, lineEnding || "\n"));
+      if (!large) replace(true);
+      else if (!large.length) replace(false);
+      else void probeMarkdown(large).then(verdict => replace(!verdict.rich || !verdict.source));
+      return () => { stale = true; };
     }, [record.content, record.lineEnding]);
     useEffect(() => {
       historyState();
