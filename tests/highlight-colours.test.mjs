@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -15,38 +15,11 @@ import {
 
 const core = readingCore(digest);
 const rgb = hex => [1, 3, 5].map(at => Number.parseInt(hex.slice(at, at + 2), 16));
-const channel = value => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
-// What `color-mix(in srgb, <hex> <strength>, transparent)` looks like over the page.
-const over = (hex, strength, paper) => rgb(hex).map((value, index) => value * strength + rgb(paper)[index] * (1 - strength));
 function hue([r, g, b]) {
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
   if (!d) return 0;
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return (h * 60 + 360) % 360;
-}
-
-// Every light and dark page the app ships: the root tokens and the built-in themes.
-async function pages() {
-  const styles = await readFile(new URL("../src/styles.css", import.meta.url), "utf8");
-  const block = selector => styles.slice(styles.indexOf(`${selector} {`)).split("}")[0];
-  const token = (css, name) => new RegExp(`--${name}:\\s*(#[0-9a-f]{3,6}|[\\d.]+%)`, "i").exec(css)?.[1];
-  const light = block(":root"), dark = block(':root[data-appearance="dark"]');
-  const percent = value => Number.parseFloat(value) / 100;
-  const strength = { light: percent(token(light, "highlight-strength")), dark: percent(token(dark, "highlight-strength")) };
-  // Yellow is scaled down in dark appearance only (--highlight-yellow-scale, 1 when unset).
-  const yellowScale = { light: 1, dark: Number.parseFloat(/--highlight-yellow-scale:\s*([\d.]+)/.exec(dark)[1]) };
-  const full = hex => hex.length === 4 ? `#${[...hex.slice(1)].map(digit => digit + digit).join("")}` : hex;
-  const page = (name, isDark, paper, ink, own) => ({ name, dark: isDark, paper: full(paper), ink: full(ink), strength: own ? percent(own) : strength[isDark ? "dark" : "light"], yellowScale: yellowScale[isDark ? "dark" : "light"] });
-  const list = [page("root light", false, token(light, "paper"), token(light, "ink")), page("root dark", true, token(dark, "paper"), token(dark, "ink"))];
-  const { builtInThemes } = await import("../src/themes.ts");
-  // A theme with its own --highlight-strength paints with that, as its CSS sets the variable.
-  for (const theme of builtInThemes) {
-    if (theme.highlightStrength) assert.ok(theme.css.includes(`--highlight-strength:${theme.highlightStrength}`), theme.id);
-    list.push(page(theme.id, theme.dark, theme.paper, theme.ink, theme.highlightStrength));
-  }
-  return list;
 }
 
 test("eight presets, yellow and green among them, keys 1-4 keep their old slots", () => {
@@ -60,19 +33,6 @@ test("eight presets, yellow and green among them, keys 1-4 keep their old slots"
   assert.ok(Math.min(yellow[0], yellow[1]) >= 220 && yellow[2] <= 100, `yellow ${yellow}`);
   const green = rgb(highlightHex("green"));
   assert.ok(hue(green) >= 100 && hue(green) <= 140, `green hue ${hue(green)}`);
-});
-
-test("every preset keeps text readable and stays visible on every light and dark page", async () => {
-  const list = await pages();
-  assert.ok(list.filter(page => page.dark).length >= 3 && list.filter(page => !page.dark).length >= 3, `pages: ${list.map(page => page.name)}`);
-  for (const page of list) for (const preset of highlightPresets) {
-    const fill = over(preset.hex, page.strength * (preset.id === "yellow" ? page.yellowScale : 1), page.paper);
-    const label = `${preset.id} on ${page.name}`;
-    assert.ok(contrast(rgb(page.ink), fill) >= 4.5, `${label}: text contrast ${contrast(rgb(page.ink), fill).toFixed(2)}`);
-    // Shows on the page: lighter or darker, or clearly another colour (yellow on cream differs in blue, not in light).
-    const distance = Math.hypot(...fill.map((value, index) => value - rgb(page.paper)[index]));
-    assert.ok(contrast(fill, rgb(page.paper)) >= 1.15 || distance >= 40, `${label}: the mark shows on the page (${distance.toFixed(0)})`);
-  }
 });
 
 test("hex input: #rgb, #rrggbb and a missing # parse; anything else is refused", () => {

@@ -12,7 +12,7 @@ export function readingTheme(look: Look): Theme {
     + `${scope} :is(.rich-document,.print-document) :is(h1,h2,h3,h4,h5,h6){color:${look.heading}}${scope} .rich-document a{text-decoration:none}`
     + (look.headingFont ? `${scope} :is(.rich-document,.print-document,.cm-content) :is(h1,h2,h3,h4,h5,h6){font-family:${look.headingFont};font-weight:700;letter-spacing:-.01em}` : "")
     + (look.extra?.(scope) ?? "");
-  return { id: look.id, name: look.name, description: look.description, dark: look.dark, paper: look.paper, ink: look.ink, accent: look.accent, highlightStrength: look.highlightStrength, css };
+  return { id: look.id, name: look.name, description: look.description, dark: look.dark, paper: look.paper, ink: look.ink, accent: look.accent, css };
 }
 const classic = { id: "toypora", name: "Toypora", description: "", dark: false, paper: "#ffffff", sidebar: "#fafafa", ink: "#333333", muted: "#737373", border: "#eeeeee", accent: "#3675ad", code: "#f8f8f8", quote: "#dfe2e5", selection: "#b5d6fc", heading: "#333333", text: sans, mono: '"Lucida Console",Consolas,Courier,monospace', chrome: '"Open Sans","Helvetica Neue",Arial,"Noto Color Emoji",sans-serif' };
 // Classic colours with Omarchy's fonts: the live Omarchy monospace for chrome, headings and code, Liberation Sans for text.

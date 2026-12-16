@@ -67,7 +67,7 @@ export function omarchyTheme(palette: OmarchyPalette = omarchyDefault, id = "oma
     + `${scope} :is(.toast,.more-menu,.sidebar-switcher-menu,.table-tools,.table-size-picker,.about-dialog,.leave-focus,.focus-scope){border:2px solid ${c.accent};box-shadow:none}${scope} .toast{background:${c.background};color:${c.foreground}}`
     + `${scope} ::-webkit-scrollbar{width:8px;height:8px}${scope} ::-webkit-scrollbar-thumb{background:${mix(c.foreground, 18)}}${scope} ::-webkit-scrollbar-track{background:transparent}`
     + (palette.look ? lookCss(scope, palette.look, c.accent) : "");
-  return { id, name, description, dark, paper: c.background, ink: c.foreground, accent: c.accent, highlightStrength, css };
+  return { id, name, description, dark, paper: c.background, ink: c.foreground, accent: c.accent, css };
 }
 // Omarchy colours with the classic reading fonts: Open Sans, plain headings, default chrome and corners.
 export function toyporaOmarchyTheme(palette: OmarchyPalette = omarchyDefault): Theme {
