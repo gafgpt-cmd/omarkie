@@ -7,10 +7,12 @@ contextBridge.exposeInMainWorld("desktop", {
   viewState: (focus, typewriter, sidebar, checked, disabled, context) => call("viewState", focus, typewriter, sidebar, checked, disabled, context),
   language: () => ipcRenderer.sendSync("app:language"), setLanguage: choice => call("setLanguage", choice),
   loadPreferences: () => ipcRenderer.sendSync("app:preferences"),
-  // Hand off before the renderer can close. Main writes to disk asynchronously.
+  // Main has the change on disk before these return.
   savePreferences: value => ipcRenderer.sendSync("app:preferences", value),
   loadPluginPreferences: () => ipcRenderer.sendSync("app:plugin-preferences"),
   savePluginPreferences: value => ipcRenderer.sendSync("app:plugin-preferences", value),
+  loadSettings: () => ipcRenderer.sendSync("app:settings"),
+  saveSettings: value => ipcRenderer.sendSync("app:settings", value),
   payloadRequest: request => call("payloadRequest", request),
   payloadKey: (baseUrl, value) => call("payloadKey", baseUrl, value),
   readResource: (address, project) => call("readResource", address, project),

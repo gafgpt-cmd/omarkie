@@ -23,6 +23,7 @@ import { configureEmbeds, freezeEmbeds, openVaultNote, renderEmbeds, updateEmbed
 import { exportHtml, portableHtml, conversionMarkdown, imagePage, selectedLines } from "./editor/print";
 import { commandForKey, commandKey, commandsByAction } from "./commands";
 import { focusScopes, loadPreferences, type UiLevel } from "./preferences";
+import { getSetting, setSetting } from "./settings";
 import { useSentenceFocus } from "./focus-sentence";
 import { requestGlassTool, type GlassToolRequest } from "./glass/tool-request";
 import { stepLayer } from "./glass/layer-step";
@@ -273,7 +274,7 @@ export default function App() {
   }, []);
   const [selectedText, setSelectedText] = useState("");
   const [selection, setSelection] = useState("");
-  const [countUnit, setCountUnit] = useState<"characters" | "words">(() => localStorage.getItem("omarkie-count-unit") === "words" ? "words" : "characters");
+  const [countUnit, setCountUnit] = useState<"characters" | "words">(() => getSetting("omarkie-count-unit") === "words" ? "words" : "characters");
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
   const imageRange = useRef<{ from: number; to: number } | null>(null);
@@ -282,7 +283,7 @@ export default function App() {
     [focus, setFocus] = useState(false);
   const [tab, setTab] = useState<"files" | "outline" | "tree">("files"),
     [theme, setTheme] = useState(
-      () => localStorage.getItem("omarkie-theme") || "light",
+      () => getSetting("omarkie-theme") || "light",
     );
   const [cursor, setCursor] = useState({ line: 1, column: 1 }),
     [about, setAbout] = useState(false), aboutOpener = useRef<HTMLElement | null>(null);
@@ -829,7 +830,7 @@ export default function App() {
   const wholeStatistics = useMemo(() => countUnit === "words" || dialog === "statistics" ? documentStatistics(settledContent, undefined, preferences.readingSpeed) : null, [settledContent, preferences, countUnit, dialog]);
   const statistics = useMemo(() => dialog === "statistics" && selection ? documentStatistics(selection, selection, preferences.readingSpeed) : wholeStatistics, [dialog, selection, preferences.readingSpeed, wholeStatistics]);
   const selectionCharacters = useMemo(() => Array.from(selection.replace(/\s/g, "")).length, [selection]);
-  useEffect(() => { localStorage.setItem("omarkie-count-unit", countUnit); }, [countUnit]);
+  useEffect(() => { setSetting("omarkie-count-unit", countUnit); }, [countUnit]);
   useLayoutEffect(() => {
     if (window.desktop?.savePreferences) {
       if (preferences !== initialPreferences.current || localStorage.getItem("omarkie-preferences") !== null)
@@ -851,9 +852,9 @@ export default function App() {
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
   function refreshThemes() { return host.themes().then(items => { setThemes(items); return items; }); }
   useEffect(() => { if (painted) void refreshThemes().catch(error => notify(error.message)); }, [painted, notify]);
-  const [omarchy, setOmarchy] = useState<OmarchyPalette | null>(null), themeUnset = useRef(!localStorage.getItem("omarkie-theme-chosen"));
+  const [omarchy, setOmarchy] = useState<OmarchyPalette | null>(null), themeUnset = useRef(!getSetting("omarkie-theme-chosen"));
   // omarkie-theme also stores the automatic default; only a theme the user picked is kept over Omarchy.
-  function chooseTheme(next: string | ((value: string) => string)) { localStorage.setItem("omarkie-theme-chosen", "true"); themeUnset.current = false; setTheme(next); }
+  function chooseTheme(next: string | ((value: string) => string)) { setSetting("omarkie-theme-chosen", "true"); themeUnset.current = false; setTheme(next); }
   function refreshOmarchy() {
     return host.omarchyTheme().catch(() => null).then(palette => {
       setOmarchy(palette);
@@ -1039,7 +1040,7 @@ export default function App() {
   }
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("omarkie-theme", theme);
+    setSetting("omarkie-theme", theme);
   }, [theme]);
   // Glass panels portal to the body, outside the shell: the level rides on the root too.
   useEffect(() => { document.documentElement.dataset.level = preferences.level; }, [preferences.level]);
