@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { checkGrammar } from "../electron/grammar.mjs";
-import { grammarDefault, grammarEndpoint, grammarMatches } from "../shared/grammar.mjs";
+import { grammarDefault, grammarEndpoint, grammarLanguage, grammarMatches } from "../shared/grammar.mjs";
 
 test("only loopback may use HTTP; remote approval is exact scheme, host and port", async () => {
   assert.equal(grammarEndpoint(grammarDefault)?.local, true);
@@ -26,9 +26,35 @@ test("POST sends text exactly once without following a redirect", async () => {
   try {
     await once(server, "listening");
     const endpoint = `http://127.0.0.1:${server.address().port}/v2/check`;
-    await assert.rejects(checkGrammar(endpoint, "", "A😀 + &?"));
-    assert.deepEqual(called, [["POST", "/v2/check", "A😀 + &?", "auto"]]);
+    await assert.rejects(checkGrammar(endpoint, "", "A😀 + &?", "es"));
+    assert.deepEqual(called, [["POST", "/v2/check", "A😀 + &?", "es"]]);
   } finally { server.close(); }
+});
+
+test("out of the box: the default is a private localhost server that needs no approval", async () => {
+  assert.equal(grammarDefault, "http://localhost:8081/v2/check");
+  assert.deepEqual(grammarEndpoint(grammarDefault), { url: grammarDefault, origin: "http://localhost:8081", local: true });
+  const server = createServer((request, response) => response.writeHead(200, { "Content-Type": "application/json" }).end('{"matches":[]}'));
+  server.listen(0, "localhost");
+  try {
+    await once(server, "listening");
+    assert.deepEqual(await checkGrammar(`http://localhost:${server.address().port}/v2/check`, "", "Example.", "en"), { matches: [] });
+  } finally { server.close(); }
+});
+
+test("a local server that is not running says so; a remote failure stays generic", async () => {
+  const closed = createServer().listen(0, "127.0.0.1");
+  await once(closed, "listening");
+  const port = closed.address().port;
+  closed.close(); await once(closed, "close");
+  for (const host of ["127.0.0.1", "localhost"])
+    await assert.rejects(checkGrammar(`http://${host}:${port}/v2/check`, "", "Example.", "en"), error => error.code === "GRAMMAR_UNREACHABLE");
+  await assert.rejects(checkGrammar("https://language.invalid/v2/check", "https://language.invalid", "Example.", "en"), error => error.code !== "GRAMMAR_UNREACHABLE");
+});
+
+test("the language follows the app language", () => {
+  assert.deepEqual(["es", "ca", "en", "ro", "zh"].map(grammarLanguage), ["es", "ca-ES", "en-US", "ro-RO", "zh-CN"]);
+  for (const other of ["fr", "", undefined, "constructor", "toString"]) assert.equal(grammarLanguage(other), "auto");
 });
 
 test("invalid ranges cannot split UTF-16 pairs or escape the input", () => {
