@@ -274,7 +274,7 @@ async function glassOcrRegion(payload) {
   return runOcr(bytes);
 }
 
-let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+let glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
 let syncTokens;
 // Fold of the open vault: loads on first use and closes with the vault's Glass storage.
 let foldRuntime = null, readPreferences = () => null;
@@ -399,7 +399,7 @@ async function closeGlassRuntimeNow() {
   const current = glassRuntime, fold = foldRuntime;
   foldRuntime = null;
   await fold?.then(host => host.close()).catch(() => {});
-  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, started: Promise.resolve() };
+  glassRuntime = { folder: null, root: null, service: null, sync: null, syncEngine: null, driveEngine: null, close: null, error: null, bridgeState: null, priority: null, started: Promise.resolve() };
   current.driveEngine?.close();
   await current.started?.catch(() => {});
   await current.close?.().catch(() => {});
@@ -448,6 +448,7 @@ async function syncGlassNow(folder) {
       service.sync = sync;
       glassRuntime.sync = sync;
       await sync.start();
+      prioritizeGlass(glassRuntime.priority);
       debugLog("glass ready");
       readiness.update({ glass: "ready" });
     } catch (error) {
@@ -631,8 +632,10 @@ async function vaultBibliography(folder) {
   return bibliography ??= new VaultBibliography(store.dataDir, folder, () => send("bibliography-changed"));
 }
 function prioritizeGlass(file) {
+  if (!file) return;
+  glassRuntime.priority = file;
   const sync = glassRuntime.sync;
-  if (!file || !sync) return;
+  if (!sync) return;
   void sync.prioritize(file).catch(() => {});
 }
 // A screen capture laid on one landscape page, scaled to fit: the printed board is the board on screen.
