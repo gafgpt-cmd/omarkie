@@ -121,7 +121,7 @@ for (const [language] of languages) {
     await button(page, "Payload").click();
     await checkConsent(selectionNotice);
     await button(panel, "Close Payload").click();
-    await button(page, "Check grammar…").click();
+    await menuCommand(page, label("Check grammar…"));
     const grammar = page.getByRole("dialog", { name: label("Send to LanguageTool?"), exact: true });
     await expect(button(grammar, "Send note")).toBeVisible();
     await page.keyboard.press("Escape");

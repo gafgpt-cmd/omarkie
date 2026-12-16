@@ -40,7 +40,11 @@ try {
   const page = await application.firstWindow(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
-  const check = page.getByRole("button", { name: "Check grammar…" });
+  // Plain Markdown shows no grammar button; Edit > Check grammar… asks.
+  const check = { click: async () => {
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Check grammar…", exact: true }).click();
+  } };
   const confirm = page.getByRole("dialog", { name: "Send to LanguageTool?" });
   const fix = page.getByRole("dialog", { name: "Grammar quick fix" });
   const settings = page.getByRole("dialog", { name: "Preferences" });
@@ -54,7 +58,7 @@ try {
   await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Sample" })).toBeVisible();
-  await expect(check).toBeVisible();
+  await expect(page.getByRole("button", { name: "Check grammar…" })).toHaveCount(0);
   assert.deepEqual(requests, [], "on by default, yet nothing is sent on open");
 
   await openPreferences();
@@ -101,7 +105,7 @@ try {
     await page.keyboard.press("ControlOrMeta+z");
     await expect(source.locator(".cm-line").filter({ hasText: "are" })).not.toContainText("x");
   } finally { respond(); pendingResponse = undefined; }
-  await expect(check).toBeEnabled();
+  await expect(page.getByText("Checking grammar…")).toHaveCount(0);
   await expect(page.getByLabel("Grammar findings")).toHaveCount(0);
   await check.click(); await confirm.getByRole("button", { name: "Send note" }).click();
   await expect.poll(marks).toEqual(["are"]);
