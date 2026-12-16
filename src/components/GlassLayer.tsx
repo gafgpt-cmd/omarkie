@@ -37,7 +37,7 @@ import {
 import { displayNeeded, imageDefaults, imageTypeOf } from "../../shared/glass-images.mjs";
 import { imageFromMagnet, type GlassImage } from "../glass/image-model";
 import { imageCopy } from "../glass/glass-assets";
-import { cardAnchor, cardFieldsOf, cardFromMagnet, cardGap, cardMaxWidth, cardMinWidth, newCardId, pillPlacement, type GlassCard } from "../glass/card-model";
+import { aiCard, cardFieldsOf, cardFromMagnet, cardGap, cardMaxWidth, cardMinWidth, pillPlacement, type GlassCard } from "../glass/card-model";
 import { cardDefaults } from "../../shared/glass-cards.mjs";
 import GlassCardView, { NewCardDialog } from "./GlassCard";
 import GlassPrompt from "./GlassPrompt";
@@ -1480,12 +1480,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   // A bubble pins its answer as an AI card on the glass; the markdown note keeps only the comment.
   const pinCard = useCallback(async (reply: TutorReply) => {
     const question = reply.question.trim() || reply.anchor.quote || reply.anchor.block.slice(0, 240);
-    const card: GlassCard = {
-      id: newCardId(), card: "ai", title: question.split(/\r?\n/)[0]?.slice(0, 200) ?? "",
-      link: "", question, answer: reply.body, answerAt: new Date().toISOString(),
-      choices: [], formula: "", inputs: [], unit: "", citation: "", precision: 2, proposed: false,
-      anchor: cardAnchor(reply.anchor), x: 0, y: 0, w: 300, folded: false, marked: false,
-    };
+    const card = aiCard(question.split(/\r?\n/)[0]?.slice(0, 200) ?? "", question, reply.body, reply.anchor);
     return !!(await createCard(card))?.magnet;
   }, [createCard]);
 
@@ -2902,17 +2897,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setSummarizing(false);
     if (latest.current.note !== note) return;
     if (!reply?.body.trim()) { setNotice(t("The AI did not answer. Check the agent in the Tutor panel.")); return; }
-    const card: GlassCard = {
-      id: newCardId(), card: "ai", title, link: "", question, answer: reply.body, answerAt: new Date().toISOString(),
-      choices: [], formula: "", inputs: [], unit: "", citation: "", precision: 2, proposed: false,
-      anchor: cardAnchor(beside), x: 0, y: 0, w: 300, folded: false, marked: false,
-    };
-    if ((await createCard(card))?.magnet) setNotice(t("Added the summary as an AI card."));
+    if ((await createCard(aiCard(title, question, reply.body, beside)))?.magnet) setNotice(t("Added the summary as an AI card."));
   };
   const askAi = () => {
     // A second press while the agent works says so instead of doing nothing.
     if (summarizing) { setNotice(t("Asking {{agent}} for a summary…", { agent: live?.owner ?? "" })); return; }
     if (!live?.owner) { setNotice(aiSetup); setupAi?.(); return; }
+    if (lockedLayer("card")) { setNotice("AI cards layer is locked."); return; }
     const current = editor(), picked = current && readingSelection(current, root);
     if (picked) {
       const quote = noteHead(picked.target.quote);
