@@ -1,0 +1,18 @@
+{
+  "Connect a Google account": "Conectar una cuenta de Google",
+  "Drive folder": "Carpeta de Drive",
+  "Finish the Google login in your browser. Omarkie never sees your password or token.": "Termina el inicio de sesión de Google en tu navegador. Omarkie nunca ve tu contraseña ni tu token.",
+  "First sync": "Primera sincronización",
+  "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.": "La primera sincronización une esta carpeta con la carpeta de Drive: los archivos de un lado se copian al otro; si ambos tienen un archivo, gana el más reciente y el más antiguo se guarda como copia de seguridad.",
+  "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.": "La sincronización con Google Drive usa rclone, una herramienta gratuita que se instala aparte. Instala rclone 1.66 o posterior y vuelve a abrir Sincronizar.",
+  "Google account": "Cuenta de Google",
+  "Google account connected.": "Cuenta de Google conectada.",
+  "If no browser opened, visit:": "Si no se abrió el navegador, visita:",
+  "New account name": "Nombre de la cuenta nueva",
+  "No Google account is connected yet.": "Todavía no hay ninguna cuenta de Google conectada.",
+  "Reading Drive setup…": "Leyendo la configuración de Drive…",
+  "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.": "Los archivos sustituidos y eliminados se guardan en {{local}} y en la carpeta de Drive {{drive}}.",
+  "Sync Drive now": "Sincronizar Drive ahora",
+  "Sync anyway": "Sincronizar de todos modos",
+  "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer.": "rclone {{version}} es demasiado antiguo para una sincronización bidireccional segura. Instala rclone 1.66 o posterior."
+}

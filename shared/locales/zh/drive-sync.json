@@ -1,0 +1,18 @@
+{
+  "Connect a Google account": "连接 Google 账号",
+  "Drive folder": "Drive 文件夹",
+  "Finish the Google login in your browser. Omarkie never sees your password or token.": "请在浏览器中完成 Google 登录。Omarkie 不会看到你的密码或令牌。",
+  "First sync": "首次同步",
+  "First sync joins this folder with the Drive folder: files on one side are copied to the other; when both have a file, the newer one wins and the older is backed up.": "首次同步会把此文件夹与 Drive 文件夹合并：只在一侧的文件会复制到另一侧；两侧都有的文件以较新的为准，较旧的会备份。",
+  "Google Drive sync uses rclone, a free tool you install separately. Install rclone 1.66 or newer, then reopen Sync.": "Google Drive 同步使用 rclone，这是一个需单独安装的免费工具。请安装 rclone 1.66 或更新版本，然后重新打开同步。",
+  "Google account": "Google 账号",
+  "Google account connected.": "已连接 Google 账号。",
+  "If no browser opened, visit:": "如果浏览器没有打开，请访问：",
+  "New account name": "新账号名称",
+  "No Google account is connected yet.": "尚未连接 Google 账号。",
+  "Reading Drive setup…": "正在读取 Drive 设置…",
+  "Replaced and deleted files are kept in {{local}} and in the Drive folder {{drive}}.": "被替换和删除的文件保存在 {{local}} 和 Drive 文件夹 {{drive}} 中。",
+  "Sync Drive now": "立即同步 Drive",
+  "Sync anyway": "仍然同步",
+  "rclone {{version}} is too old for safe two-way sync. Install rclone 1.66 or newer.": "rclone {{version}} 版本过旧，无法安全地双向同步。请安装 rclone 1.66 或更新版本。"
+}

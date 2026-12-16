@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Cloud, Loader2 } from "lucide-react";
 import { Dialog } from "./Dialog";
+import DriveSync from "./DriveSync";
 import { host } from "../host";
 import { t } from "../i18n";
 import "./sync.css";
@@ -48,6 +49,8 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
       const failure = problem as Error & { conflicts?: { path: string; reason: string }[] };
       setError(failure.message);
       if (Array.isArray(failure.conflicts)) setResult({ state: "conflict", conflicts: failure.conflicts, message: failure.message });
+      // A failed sync records itself; the status line must not keep showing the previous success.
+      await refresh().catch(() => {});
       return null;
     } finally {
       setBusy("");
@@ -108,7 +111,9 @@ export default function SyncDialog({ close, notify }: { close(): void; notify(me
       <p className="sync-muted">{t("Resolve them in git, commit, then sync again. Journals merge by reader rules; notes and other files wait for a person.")}</p>
     </div>}
 
-    {error && <p className="sync-warning" role="alert">{error}</p>}
+    {error && error !== last?.message && <p className="sync-warning" role="alert">{error}</p>}
+
+    <DriveSync notify={notify} />
 
     <div className="dialog-actions sync-actions">
       <button type="button" className="primary-button" data-testid="sync-now" disabled={!!busy || !status?.repo || !status?.remote} onClick={() => void syncNow()}>
