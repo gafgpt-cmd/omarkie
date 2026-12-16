@@ -66,6 +66,15 @@ async function selectWords(phrase) {
 }
 // The pencil case sits at the bottom: a piece is dragged from mid-screen.
 const centre = async locator => { await locator.evaluate(node => node.scrollIntoView({ block: "center" })); await settle(page); };
+// Glass re-places its marks in a frame after the reflow, and a loaded runner can hold that frame past settle's
+// fallback timer: wait for Glass's own measure pass, then for the glide.
+async function reflow(change) {
+  const measures = () => page.evaluate(() => Number(document.querySelector(".glass-layer")?.dataset.glassMeasures ?? 0));
+  const before = await measures();
+  await change();
+  await expect.poll(measures).toBeGreaterThan(before);
+  await settle(page);
+}
 async function pinOf(phrase, skin) {
   const pin = page.locator(`.glass-pin[data-pin="${skin}"]`).filter({ hasText: phrase.split(" ")[0] });
   await expect(pin.first()).toBeVisible();
@@ -117,8 +126,7 @@ try {
   const rows = await wide.locator(".glass-pin-row").count();
   assert.ok(rows >= 2, `a wrapped phrase keeps its line breaks, got ${rows} rows`);
   near(await pinRect(wide), await wordsRect(top), "wrapped sticker");
-  await resize(app, page, 1440);
-  await settle(page);
+  await reflow(() => resize(app, page, 1440));
   near(await pinRect(wide), await wordsRect(top), "wrapped sticker after reflow");
 
   // 3. Drag off: hole + tether; reflow and zoom keep it; Snap home lands on the words.
@@ -134,22 +142,19 @@ try {
   const id = await target.getAttribute("data-magnet");
   await expect(page.locator(`[data-pin-tether="${id}"]`)).toBeVisible();
   await expect(page.locator(`[data-pin-home="${id}"] .glass-pin-hole`).first()).toBeAttached();
-  await resize(app, page, 900);
-  await settle(page);
+  await reflow(() => resize(app, page, 900));
   await expect(page.locator(`[data-pin-tether="${id}"]`)).toBeVisible();
   near((await page.locator(`[data-pin-home="${id}"]`).evaluate(node => { const r = node.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })),
     await wordsRect("hyponatremia correction"), "home follows the words after reflow");
-  await page.keyboard.press("Control+=");
-  await settle(page);
+  await reflow(() => page.keyboard.press("Control+="));
   await expect(page.locator(`[data-pin-tether="${id}"]`)).toBeVisible();
   await target.click();
   await page.locator(`[data-pin-snap="${id}"]`).click();
   await expect(target).not.toHaveAttribute("data-pin-moved", "true");
   await settle(page);
   near(await pinRect(target), await wordsRect("hyponatremia correction"), "snap home at 110 %");
-  await page.keyboard.press("Control+0");
-  await resize(app, page, 1440);
-  await settle(page);
+  await reflow(() => page.keyboard.press("Control+0"));
+  await reflow(() => resize(app, page, 1440));
 
   // Double-click flies home too; arrows nudge 1, Shift+arrows 10.
   await target.focus();
