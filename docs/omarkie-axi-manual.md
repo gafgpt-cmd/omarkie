@@ -113,7 +113,7 @@ Use these names when telling the user where to click. Same names as the menu bar
 | `fold show --stop <s>` | Fold bar stops: Full · Brief · Key · Takeaway · Topic · Estudio |
 | `export --mode fold\|slides` | Fold bar **Compare and export** → **Markdown** / **Marp** |
 | `srs due`, `srs review` | Bottom bar **Study** → **Study plan** → Review due cards |
-| `poll` asks | Toolbar **Tutor**, or comment bubbles (**Ask**, `Alt+?`) |
+| `poll` asks | Toolbar **Tutor**, or comment bubbles (**Ask here**, `Alt+?`) |
 | Vault sync | Bottom bar **Sync** |
 
 - Bottom bars: one job per button; dimmed = cannot run yet, tooltip says why. Full map: `docs/feature-coverage.md`.
