@@ -10,7 +10,7 @@ export type PayloadClass =
   | "attribution";
 
 export declare const PAYLOAD_CLASSES: readonly PayloadClass[];
-export declare const NUMBER_GAP: "—?";
+export { NUMBER_GAP } from "./fold-format.d.mts";
 
 export type NumberDirection = ">" | "<" | "≥" | "≤" | "↑" | "↓";
 

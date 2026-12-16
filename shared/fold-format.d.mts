@@ -1,5 +1,6 @@
 export declare const FOLD_FORMAT: "omarkie/fold";
 export declare const FOLD_VERSION: 1;
+export declare const NUMBER_GAP: "—?";
 
 export type LevelId = "full" | "brief" | "key" | "takeaway" | "topic" | "estudio";
 export type Slot = "ladder" | "estudio";

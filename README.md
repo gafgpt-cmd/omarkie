@@ -216,6 +216,19 @@ Local paired A/B for the budget gate: 12 alternating headless runs, fresh profil
 - Photos: cold JPEG body read once and sent in 1 MB slices; preview cache lookups run in parallel.
 - Stage timing fields: [architecture tests](docs/architecture.md#tests).
 
+Working in a note (`tests/perf-desktop.mjs`, 1.5 MB note, median of 5, local Xvfb):
+
+| Metric | Dev before | Dev after | Packaged before | Packaged after | Budget |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Switch between open notes | 106 | 60 | 107 | 55 | 150 |
+| Open a note from outside | 237 | 190 | 252 | 201 | 500 |
+| Main-thread blocking while typing | 374 | 0 | 435 | 0 | 150 |
+
+- Spell check scans the note in a worker; the main thread only asks about new words.
+- Character count reuses the last counts on switch back.
+- The fold checker no longer loads at startup.
+- Reported, not budgeted: cold and warm start to first paint and to an editable note, key-to-paint latency, scroll step, side list open.
+
 ## Current limitations
 
 - Documents are limited to 20 MB. Files over 12,000,000 characters, or with a single block over 256,000 characters, open in source mode.

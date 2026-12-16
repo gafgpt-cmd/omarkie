@@ -7,6 +7,8 @@ import { languages } from "./languages.mjs";
 
 export const FOLD_FORMAT = "omarkie/fold";
 export const FOLD_VERSION = 1;
+// Stands in for a number the evidence does not support.
+export const NUMBER_GAP = "—?";
 
 // Slider order. `words`: whose words the stop shows once a model wrote it. `local`: the deterministic fold fills it.
 // `nested`: in the size ladder, never longer than the stop before it. `slot`: the model slot that writes it.
