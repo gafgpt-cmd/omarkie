@@ -1,6 +1,5 @@
 import { markdownElements } from "../../../shared/element-model.mjs";
-import { NUMBER_GAP } from "../../../shared/fold-check.mjs";
-import type { EstudioSheet, Evidence } from "../../../shared/fold-format.mjs";
+import { NUMBER_GAP, type EstudioSheet, type Evidence } from "../../../shared/fold-format.mjs";
 import type { PersonalQuote } from "../../../shared/fold-personal.mjs";
 import { sha256 } from "../../../shared/fold-units.mjs";
 import cardLimits from "../../../shared/srs-card-limits.json" with { type: "json" };

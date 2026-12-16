@@ -121,7 +121,7 @@ Mode and screen switches are XState machines in `src/machines/`; React reads the
 - Budgets: [`tests/perf-budgets.json`](../tests/perf-budgets.json). Exceeded budgets fail; no report-only bypass. `npm run verify` runs the `test:perf` suites, so the CI checks job enforces them; CI uploads the report as artifact `perf-results`.
 - Glass: the 50,000-note unit test checks searchable results and heartbeat progress. Only `test:perf` enforces the 400 ms main-thread gap budget.
 - On a 60 Hz display, drawing ink and dragging arrows must miss no refreshes: no gap above 25 ms, and p95 at most 17.5 ms. The hover check measures handler CPU time, not display intervals.
-- `OMARKIE_PERF_RUNS` sets measured rounds (default 5); budgets judge the median.
+- `OMARKIE_PERF_RUNS` sets measured rounds (default 5; warm and work phases run in at most the first 3); budgets judge the median.
 - `OMARKIE_PERF_WARMUP` sets discarded warmup rounds first (default 1): first-run disk, font and shader caches stay out of the median.
 - `OMARKIE_EXECUTABLE`, with optional `OMARKIE_APP`, targets an installed executable/asar for the UI timings. Glass indexing measures the checked-out code.
 

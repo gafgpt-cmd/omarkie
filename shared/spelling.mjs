@@ -24,3 +24,14 @@ export function spellingWords(text) {
   }
   return words;
 }
+
+// The same words packed for a worker reply: each distinct word once, spans as [from, to, word index] triples.
+export function spellingScan(text) {
+  const found = spellingWords(text), index = new Map(), words = [], spans = new Int32Array(found.length * 3);
+  found.forEach((item, at) => {
+    let id = index.get(item.word);
+    if (id === undefined) { id = words.length; index.set(item.word, id); words.push(item.word); }
+    spans.set([item.from, item.to, id], at * 3);
+  });
+  return { words, spans };
+}

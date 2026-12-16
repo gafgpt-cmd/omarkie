@@ -9,7 +9,10 @@ import {
   isEvidence,
   isFoldLine,
   isRole,
+  NUMBER_GAP,
 } from "./fold-format.mjs";
+
+export { NUMBER_GAP };
 
 export const PAYLOAD_CLASSES = Object.freeze([
   "negation",
@@ -20,8 +23,6 @@ export const PAYLOAD_CLASSES = Object.freeze([
   "scope",
   "attribution",
 ]);
-
-export const NUMBER_GAP = "—?";
 
 const BOUND_L = "(?<![\\p{L}\\p{N}_])";
 const BOUND_R = "(?![\\p{L}\\p{N}_])";

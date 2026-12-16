@@ -199,8 +199,8 @@ Linux and Windows use Electron; the macOS release uses a native Swift/AppKit hos
 
 `npm run verify` runs the `test:perf` suites, so CI fails any exceeded [budget](tests/perf-budgets.json). No targets or fixtures relaxed.
 
-- Method: 1 discarded warmup round, then the median of 5 fresh-profile rounds per metric.
-- Headroom: the median ignores up to 2 slow rounds; warmup keeps first-run disk and font caches out.
+- Method: 1 discarded warmup round, then the median of 5 fresh-profile rounds per metric; warm start and working-in-a-note metrics run in the first 3 rounds only, median of 3.
+- Headroom: a median of 5 ignores up to 2 slow rounds, a median of 3 ignores 1; warmup keeps first-run disk and font caches out.
 - CI absolute numbers: artifact `perf-results` (`test-results/perf/perf-results.json`) on every checks run.
 - Last Xvfb CI before this budget gate: launch 1227, cold photo 181 (both over).
 
@@ -215,6 +215,20 @@ Local paired A/B for the budget gate: 12 alternating headless runs, fresh profil
 - Renderer: one preconfigured sanitizer per config; emoji codes found by a linear scan, not a 1,900-name regex; emoji views skip a render round trip; a refreshed theme list with unchanged CSS no longer restyles the note.
 - Photos: cold JPEG body read once and sent in 1 MB slices; preview cache lookups run in parallel.
 - Stage timing fields: [architecture tests](docs/architecture.md#tests).
+
+Working in a note (`tests/perf-desktop.mjs`, 1.5 MB note, local Xvfb; table numbers are medians of 5 rounds, the suite budgets a median of 3):
+
+| Metric | Dev before | Dev after | Packaged before | Packaged after | Budget |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Switch between open notes | 106 | 60 | 107 | 55 | 90 |
+| Open a note from outside | 237 | 190 | 252 | 201 | - |
+| Main-thread blocking while typing | 374 | 0 | 435 | 0 | 150 |
+
+- Spell check scans the note in a worker; the main thread only asks about new words.
+- Character count reuses the last counts on switch back.
+- The fold checker no longer loads at startup.
+- Open from outside: gain too small for a budget that fails the old code without flaking; reported only.
+- Reported, not budgeted: cold and warm start to first paint and to an editable note, key-to-paint latency, scroll step, side list open.
 
 ## Current limitations
 
