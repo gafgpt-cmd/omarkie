@@ -34,7 +34,6 @@
 }
 :is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 :is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible)::after { background: var(--accent); }
-.level-simple > .sidebar-edge { display: none; }
 @media (max-width: 760px) { .app-shell:not(.learning-mode) > .sidebar-edge { display: none; } }
 @media print { .sidebar-edge { display: none; } }
 .right-panel-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-inline-start: auto; }

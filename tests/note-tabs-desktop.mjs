@@ -1,5 +1,5 @@
 // Note tabs on the built app, with real keys and pointer: every way to close a tab, unsaved text on close, reopen,
-// the open-notes list behind the strip's list button, in every UI level and in Learning mode.
+// the open-notes list behind the strip's list button, in both sidebar views and in Learning mode.
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { rmSync } from "node:fs";
@@ -7,7 +7,6 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as launch, expect } from "playwright/test";
 import { fullSize, headlessArguments, isolatedEnvironment, menuCommand } from "./desktop-window.mjs";
-import { uiLevels } from "../src/preferences.ts";
 
 if (process.platform !== "linux") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-note-tabs-"));
@@ -62,10 +61,6 @@ async function key(code, shift = false) {
     contents.sendInputEvent({ type: "keyDown", keyCode: code, modifiers });
     contents.sendInputEvent({ type: "keyUp", keyCode: code, modifiers });
   }, { code, shift });
-}
-async function level(id) {
-  await page.locator(`.level-switch [data-level="${id}"]`).click();
-  await expect(page.locator(`.app-shell.level-${id}`)).toHaveCount(1);
 }
 async function restart(names) {
   await app.close();
@@ -183,41 +178,29 @@ try {
   await expect(rich).toContainText("Draft words stay.");
   passed.push("closing an unsaved draft asks; Cancel keeps the tab and its text");
 
-  // The list button, in every level and in Learning mode: it opens the open-notes list, and its x really closes.
+  // The list button, Learning off and on: it opens the open-notes list, and its x really closes.
   await restart(files);
-  for (const id of uiLevels) {
-    await level(id);
-    if (!await page.locator(".note-tabs").count()) {
-      // This level shows no strip and no list; Ctrl+W still closes the current note.
-      const before = await page.locator(".document-title").textContent();
-      await key("W");
-      await expect(page.locator(".document-title")).not.toHaveText(before);
-      passed.push(`level ${id}: no strip; Ctrl+W closes the note`);
-      continue;
-    }
-    for (const learning of [false, true]) {
-      const toggle = page.getByTestId("learning-mode-toggle");
-      if ((await toggle.getAttribute("aria-pressed") === "true") !== learning) await toggle.click();
-      await expect(page.locator(".app-shell.learning-mode")).toHaveCount(learning ? 1 : 0);
-      const list = page.getByRole("button", { name: "Show open notes", exact: true });
-      await expect(list).toHaveAttribute("title", "Show open notes");
-      await list.click();
-      await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeFocused();
-      const before = await openRows();
-      const name = before.at(-1);
-      await page.getByRole("button", { name: `Close ${name}`, exact: true }).click();
-      await expect.poll(openRows).toEqual(before.slice(0, -1));
-      await expect(tab(name)).toHaveCount(0);
-      if (await page.locator(".sidebar .file-row:not(:has(.file-close))").count())
-        await expect(page.locator(".sidebar [data-file-group='folder'] ~ .file-row", { hasText: name })).toHaveCount(1);
-      // A tab's x in this mode too.
-      const last = (await tabNames()).at(-1);
-      await tab(last).locator("xpath=..").hover();
-      await page.getByRole("button", { name: `Close tab ${last}`, exact: true }).click();
-      await expect(tab(last)).toHaveCount(0);
-      passed.push(`level ${id}${learning ? " + Learning" : ""}: the list button opens the open notes; a row's x and a tab's x close`);
-      if ((await tabNames()).length < 3) await restart(files), await level(id);
-    }
+  for (const learning of [false, true]) {
+    const toggle = page.getByTestId("learning-mode-toggle");
+    if ((await toggle.getAttribute("aria-pressed") === "true") !== learning) await toggle.click();
+    await expect(page.locator(".app-shell.learning-mode")).toHaveCount(learning ? 1 : 0);
+    const list = page.getByRole("button", { name: "Show open notes", exact: true });
+    await expect(list).toHaveAttribute("title", "Show open notes");
+    await list.click();
+    await expect(page.locator(".sidebar .file-row.selected .file-select")).toBeFocused();
+    const before = await openRows();
+    const name = before.at(-1);
+    await page.getByRole("button", { name: `Close ${name}`, exact: true }).click();
+    await expect.poll(openRows).toEqual(before.slice(0, -1));
+    await expect(tab(name)).toHaveCount(0);
+    if (await page.locator(".sidebar .file-row:not(:has(.file-close))").count())
+      await expect(page.locator(".sidebar [data-file-group='folder'] ~ .file-row", { hasText: name })).toHaveCount(1);
+    // A tab's x in this mode too.
+    const last = (await tabNames()).at(-1);
+    await tab(last).locator("xpath=..").hover();
+    await page.getByRole("button", { name: `Close tab ${last}`, exact: true }).click();
+    await expect(tab(last)).toHaveCount(0);
+    passed.push(`${learning ? "Learning" : "plain"}: the list button opens the open notes; a row's x and a tab's x close`);
   }
 
   // The File tree view keeps the open notes on top: each one, a subfolder note and a draft included, closes from its row.
@@ -226,10 +209,8 @@ try {
   const nested = { ...record("nested.md"), id: "nested", path: path.join(vault, "sub", "nested.md"), content: "# Nested\n", savedContent: "# Nested\n" };
   const draft = { id: "draft", path: null, name: "Untitled.md", content: "# Draft\n", savedContent: "# Draft\n", diskHash: null, lineEnding: "\n" };
   const treeNotes = ["alpha.md", "beta.md", nested, draft];
-  for (const id of uiLevels) for (const learning of [false, true]) {
+  for (const learning of [false, true]) {
     await restart(treeNotes);
-    await level(id);
-    if (!await page.locator(".note-tabs").count()) break;
     const toggle = page.getByTestId("learning-mode-toggle");
     if ((await toggle.getAttribute("aria-pressed") === "true") !== learning) await toggle.click();
     await expect(page.locator(".app-shell.learning-mode")).toHaveCount(learning ? 1 : 0);
@@ -244,7 +225,7 @@ try {
       await expect(tab(name)).toHaveCount(0);
     }
     await expect(tabs()).toHaveCount(0);
-    passed.push(`level ${id}${learning ? " + Learning" : ""}: in the File tree view every open note closes from its row`);
+    passed.push(`${learning ? "Learning" : "plain"}: in the File tree view every open note closes from its row`);
   }
 
   assert.deepEqual(errors, []);
