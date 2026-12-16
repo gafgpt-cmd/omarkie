@@ -60,7 +60,11 @@ export default function DriveSync({ notify }: { notify(message: string): void })
   const folder = folderDraft ?? status?.folder ?? "";
   const changed = !!status && (status.remote !== remote || status.folder !== folder.trim());
   const sync = async (options: { first?: boolean; force?: boolean }) => {
-    if (changed && !await act("save", { action: "drive-configure", remote, folder })) return;
+    if (changed) {
+      if (!await act("save", { action: "drive-configure", remote, folder })) return;
+      setRemote(null);
+      setFolder(null);
+    }
     const result = await act("sync", { action: "drive-now", ...options }) as { message?: string } | null;
     if (result) notify(result.message ?? t("Sync finished."));
   };
