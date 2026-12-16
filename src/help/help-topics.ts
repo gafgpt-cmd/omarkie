@@ -53,7 +53,7 @@ export function helpTopics(): readonly HelpTopic[] {
 
     { id: "learning", section: "learning", feature: t("Learning mode"), open: `${t("Top-right button")} · ${shortcutLabel("Mod-Shift-Y")}`, who: "you", detail: t("Opens the Read / Practice / Review study rail without editing your original Markdown."),
       needs: t("Needs a saved note in a folder.") },
-    { id: "selection", section: "learning", feature: t("选区操作"), open: `${t("Select text")} + Alt+Enter`, who: "you", detail: t("Turn highlighted text into a note (N), doubt (D), highlight (1-4), one-capture card, card (C), comment, or Tutor question (A)."),
+    { id: "selection", section: "learning", feature: t("选区操作"), open: `${t("Select text")} + Alt+Enter`, who: "you", detail: t("Turn highlighted text into a note (N), doubt (D), highlight (1-8), one-capture card, card (C), comment, or Tutor question (A)."),
       needs: t("Needs a text selection.") },
     { id: "capture", section: "learning", feature: t("Capture"), open: `${t("选区操作")} → ${t("Capture")}`, who: "you", detail: t("One click creates a highlight that is also a flashcard in your spaced-repetition queue."),
       needs: t("Needs a text selection.") },

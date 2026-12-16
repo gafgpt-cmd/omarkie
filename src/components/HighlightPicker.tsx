@@ -17,7 +17,7 @@ export default function HighlightPicker({ pick, close }: { pick: (colour: `#${st
     pick(value as `#${string}`);
   };
   return <div className="highlight-picker" role="dialog" aria-label={t("Custom highlight colour")}
-    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } else if (event.key === "Enter" && hex) { event.preventDefault(); event.stopPropagation(); apply(hex); } }}>
+    onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } else if (event.key === "Enter" && hex && event.target instanceof HTMLInputElement) { event.preventDefault(); event.stopPropagation(); apply(hex); } }}>
     <HexColorPicker color={shown} onChange={value => { setColour(value); setShown(value); }} />
     <label className="highlight-picker-hex">{t("Hex")}
       <input type="text" value={colour} maxLength={7} spellCheck={false} autoComplete="off" onChange={event => { setColour(event.target.value); const valid = parseHexColour(event.target.value); if (valid) setShown(valid); }} aria-invalid={!hex || undefined} />

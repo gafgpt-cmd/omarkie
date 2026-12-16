@@ -39,9 +39,8 @@ async function pages() {
     { name: "root light", dark: false, paper: full(token(light, "paper")), ink: full(token(light, "ink")) },
     { name: "root dark", dark: true, paper: full(token(dark, "paper")), ink: full(token(dark, "ink")) },
   ];
-  const themes = await readFile(new URL("../src/themes.ts", import.meta.url), "utf8");
-  for (const match of themes.matchAll(/make\("([\w-]+)", [^\n]*?, (true|false), \["(#[0-9a-f]{6})", "#[0-9a-f]{6}", "(#[0-9a-f]{6})"/gi))
-    list.push({ name: match[1], dark: match[2] === "true", paper: match[3], ink: match[4] });
+  const { builtInThemes } = await import("../src/themes.ts");
+  for (const theme of builtInThemes) list.push({ name: theme.id, dark: theme.dark, paper: full(theme.paper), ink: full(theme.ink) });
   return { strength, list };
 }
 
