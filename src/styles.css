@@ -470,6 +470,10 @@ svg {
 .source-mode .cm-content {
   padding-top: 30px !important;
 }
+/* Ligature shaping makes Chromium wrap one long unbroken run in quadratic time. */
+.markdown-guarded .cm-content {
+  font-variant-ligatures: none;
+}
 .source-mode .cm-activeLine {
   background: var(--code) !important;
 }
