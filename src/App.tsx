@@ -1607,6 +1607,8 @@ export default function App() {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
           requestAnimationFrame(() => {
+            // A slow frame can land after the next dialog opened (the board picker again): that dialog keeps its focus.
+            if (document.activeElement?.closest("[aria-modal='true']")) return;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });
