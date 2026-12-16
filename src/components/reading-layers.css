@@ -23,7 +23,7 @@
   grid-area: 3 / 2;
   display: flex;
   flex-direction: column;
-  width: min(var(--right-panel-width, clamp(252px, 23vw, 320px)), 60vw);
+  width: min(var(--right-panel-width, clamp(252px, 23vw, 320px)), var(--right-panel-max, 60vw));
   overflow: hidden;
   padding: 0;
   border-inline-start: 1px solid var(--border);

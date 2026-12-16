@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { t } from "../i18n";
 import "./right-panel.css";
@@ -9,10 +9,16 @@ export const rightPanelMin = 240;
 export const pageMin = 360;
 const sidebarMin = 180, sidebarMax = 560;
 type Side = "left" | "right";
-const limits = (side: Side) => side === "right"
-  ? { min: rightPanelMin, max: Math.max(rightPanelMin, Math.round(window.innerWidth * 0.6)) }
-  : { min: sidebarMin, max: Math.max(sidebarMin, Math.min(sidebarMax, window.innerWidth - pageMin - rightPanelMin)) };
-const clampWidth = (side: Side, width: number) => { const { min, max } = limits(side); return Math.round(Math.min(max, Math.max(min, width))); };
+const minFor = (side: Side) => side === "right" ? rightPanelMin : sidebarMin;
+// A right panel yields to the left column; the left column keeps room for at least a minimum right panel.
+const maxFor = (side: Side, beside: number) => side === "right"
+  ? Math.max(rightPanelMin, Math.min(Math.round(window.innerWidth * 0.6), Math.floor(window.innerWidth - beside - pageMin)))
+  : Math.max(sidebarMin, Math.min(sidebarMax, Math.floor(window.innerWidth - pageMin - Math.max(rightPanelMin, beside))));
+const laidOutMax = (side: Side) => maxFor(side, side === "right" ? leftRoom() : 0);
+const clampWidth = (side: Side, width: number) => {
+  const max = maxFor(side, side === "right" ? leftRoom() : rightRoom());
+  return Math.round(Math.min(max, Math.max(minFor(side), width)));
+};
 const storeKey = (side: Side, name: string) => `omarkie:${side}-panel:${name}`;
 
 function read(side: Side, name: string) {
@@ -28,22 +34,17 @@ const leftRoom = () => {
   const style = getComputedStyle(sidebar);
   return style.visibility === "hidden" || style.position === "absolute" || style.position === "fixed" ? 0 : sidebar.getBoundingClientRect().width;
 };
+// A panel the layout stacks under the page (--right-panel-stacked: 1) takes no width from it.
+const stacked = (panel: Element) => getComputedStyle(panel).getPropertyValue("--right-panel-stacked").trim() === "1";
+const rightRoom = () => [...document.querySelectorAll(".app-shell [data-right-panel]")]
+  .reduce((room, panel) => stacked(panel) ? room : room + panel.getBoundingClientRect().width, 0);
 const cramped = () => window.innerWidth - leftRoom() - rightPanelMin < pageMin;
 const onResize = (change: () => void) => { window.addEventListener("resize", change); return () => window.removeEventListener("resize", change); };
-function useWindowWidth() {
-  const [width, setWidth] = useState(() => window.innerWidth);
-  useEffect(() => {
-    const follow = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", follow);
-    return () => window.removeEventListener("resize", follow);
-  }, []);
-  return width;
-}
 
 function usePanelGrip(side: Side, name: string) {
   const [state, setState] = useState(() => read(side, name));
-  useWindowWidth();
-  const { min, max } = limits(side);
+  const min = minFor(side);
+  const max = useSyncExternalStore(onResize, () => laidOutMax(side));
   // No saved width: the separator still reports the panel's laid-out width.
   const [laidOut, setLaidOut] = useState<number>();
   const measure = (edge: HTMLDivElement | null) => {
@@ -85,12 +86,12 @@ function usePanelGrip(side: Side, name: string) {
   }
   function keys(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.shiftKey ? 64 : 16;
-    const current = state.width ?? laidOut ?? min;
+    const current = width ?? laidOut ?? min;
     const wider = side === "right" ? "ArrowLeft" : "ArrowRight", narrower = side === "right" ? "ArrowRight" : "ArrowLeft";
     if (event.key === wider) resize(current + step);
     else if (event.key === narrower) resize(current - step);
     else if (event.key === "Home") resize(min);
-    else if (event.key === "End") resize(max);
+    else if (event.key === "End") resize(Infinity);
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -99,16 +100,15 @@ function usePanelGrip(side: Side, name: string) {
   const grip = <div ref={measure} className={side === "right" ? "right-panel-edge" : "sidebar-edge"} role="separator" aria-orientation="vertical" tabIndex={0}
     aria-label={t("Resize panel")} title={t("Resize panel")} aria-valuemin={min} aria-valuemax={max} aria-valuenow={width ?? laidOut ?? min}
     onPointerDown={drag} onKeyDown={keys} onDoubleClick={() => save({ width: undefined, collapsed: state.collapsed })} />;
-  return { state, save, width, grip };
+  return { state, save, width, max, grip };
 }
 
 export function useRightPanel(name: string) {
-  const { state, save, width, grip } = usePanelGrip("right", name);
+  const { state, save, width, max, grip } = usePanelGrip("right", name);
   // Too narrow for the page and an open panel: the panel shows as its strip until the window grows again.
-  // A panel the layout stacks under the page (--right-panel-stacked: 1) takes no width from it.
   const squeezed = useSyncExternalStore(onResize, () => {
     const panel = document.querySelector(`[data-right-panel="${name}"]`);
-    return !(panel && getComputedStyle(panel).getPropertyValue("--right-panel-stacked").trim() === "1") && cramped();
+    return !(panel && stacked(panel)) && cramped();
   });
   const collapsed = state.collapsed || squeezed;
   const toggle = () => save({ ...state, collapsed: !state.collapsed });
@@ -117,7 +117,7 @@ export function useRightPanel(name: string) {
     attributes: {
       "data-right-panel": name,
       "data-collapsed": collapsed || undefined,
-      style: width ? { "--right-panel-width": `${width}px` } as CSSProperties : undefined,
+      style: { "--right-panel-max": `${max}px`, ...width ? { "--right-panel-width": `${width}px` } : {} } as CSSProperties,
     },
     edge: !collapsed && grip,
     toggle: <button type="button" className="icon-button right-panel-toggle" aria-expanded={!collapsed} disabled={squeezed}

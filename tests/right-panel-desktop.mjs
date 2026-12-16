@@ -164,6 +164,23 @@ try {
   await size(1440, 900);
   await expect(tutor.getByRole("button", { name: "Collapse panel", exact: true })).toBeEnabled();
   assert.ok((await box(tutor)).width >= 240, "the Tutor opens again once the window grows");
+  // Both sides at their widest still leave the page its readable width, whichever side grows last.
+  const tutorGrip = tutor.getByRole("separator", { name: "Resize panel", exact: true }), sideGrip = page.locator(".sidebar-edge");
+  await expect.poll(sideWidth).toBe(560);
+  await tutorGrip.focus();
+  await page.keyboard.press("End");
+  await expect.poll(async () => Math.round((await box(tutor)).width)).toBe(1440 - 560 - 360);
+  assert.ok((await pageBox()).width >= 360, `a wide Tutor beside a wide column keeps the page readable: ${JSON.stringify(await pageBox())}`);
+  await sideGrip.focus();
+  await page.keyboard.press("Home");
+  await expect.poll(sideWidth).toBe(180);
+  await tutorGrip.focus();
+  await page.keyboard.press("End");
+  await expect.poll(async () => Math.round((await box(tutor)).width)).toBe(Math.round(1440 * 0.6));
+  await sideGrip.focus();
+  await page.keyboard.press("End");
+  await expect.poll(sideWidth).toBe(1440 - 360 - Math.round(1440 * 0.6));
+  assert.ok((await pageBox()).width >= 360, `a wide column beside a wide Tutor keeps the page readable: ${JSON.stringify(await pageBox())}`);
   assert.deepEqual(errors, []);
   console.log("PASS: side panels reflow, resize, fold, close, keep their header on screen, and leave the page readable");
 } finally {
