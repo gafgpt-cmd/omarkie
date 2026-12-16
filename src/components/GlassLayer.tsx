@@ -2884,6 +2884,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const aiReady = !!live?.owner;
   const aiSetup = t(live ? "Connect an AI agent first: Ask opens the Tutor setup." : "Save the note inside the open folder to use AI.");
   const [summaryAsk, setSummaryAsk] = useState<string>();
+  const [summaryCut, setSummaryCut] = useState(false);
   const [summarizing, setSummarizing] = useState(false);
   const summaryBox = useRef<HTMLDivElement>(null);
   useDialogFocus(summaryBox, !!summaryAsk, () => setSummaryAsk(undefined), { modal: true, fallback: () => document.querySelector<HTMLElement>("[data-glass-ask]") });
@@ -2907,10 +2908,13 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     const current = editor(), picked = current && readingSelection(current, root);
     if (picked) {
       const quote = noteHead(picked.target.quote);
-      void summarize({ ...picked.target, quote }, picked.target, t("Summary of the selection"), `${t("Summarize")}: ${quote.slice(0, 240)}`);
+      const title = quote.length < picked.target.quote.length ? t("Summary of the start of the selection") : t("Summary of the selection");
+      void summarize({ ...picked.target, quote }, picked.target, title, `${t("Summarize")}: ${quote.slice(0, 240)}`);
       return;
     }
-    if (!editor()?.readingContext()?.text.trim() || !note) { setNotice(t("This note has no text to summarize yet.")); return; }
+    const text = editor()?.readingContext()?.text ?? "";
+    if (!text.trim() || !note) { setNotice(t("This note has no text to summarize yet.")); return; }
+    setSummaryCut(noteHead(text).length < text.length);
     setSummaryAsk(note);
   };
   const summarizeNote = () => {
@@ -2918,8 +2922,10 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     setSummaryAsk(undefined);
     if (!ask || ask !== latest.current.note || !top || !text.trim()) return;
     const name = ask.replace(/\.md$/i, "").split("/").at(-1) ?? ask;
+    const head = noteHead(text);
+    const title = head.length < text.length ? t("Summary of the start of the note") : t("Summary of the whole note");
     // The whole-note summary pins to the first block: it reads at the top of the page.
-    void summarize({ block: noteHead(text), headings: [], line: 1, quote: name }, top, t("Summary of the whole note"), `${t("Summarize")}: ${name}`);
+    void summarize({ block: head, headings: [], line: 1, quote: name }, top, title, `${t("Summarize")}: ${name}`);
   };
 
   const pageElements = useCallback(() => {
@@ -4519,7 +4525,8 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     </div>, document.body)}
     {summaryAsk && createPortal(<div className="glass-xray glass-study-find" ref={summaryBox} role="dialog" aria-modal="true" aria-label={t("Summarize the whole note?")} data-glass-summary-ask>
       <header role="none">
-        <div><strong>{t("Summarize the whole note?")}</strong><span>{t("Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.", { agent: live?.owner ?? "" })}</span></div>
+        <div><strong>{t("Summarize the whole note?")}</strong><span>{t("Nothing is selected. The note's text goes to {{agent}}, the AI agent you connected.", { agent: live?.owner ?? "" })}</span>
+          {summaryCut && <span data-glass-summary-cut>{t("The note is too long for one ask: only its start goes to the AI.")}</span>}</div>
       </header>
       <footer>
         <button type="button" data-glass-summary-go title={t("The summary lands as an AI card at the top of the note. One Undo removes it.")} onClick={summarizeNote}>{t("Summarize note")}</button>

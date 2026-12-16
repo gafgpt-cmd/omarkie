@@ -10,8 +10,11 @@
   "Summarize note": "Resumir nota",
   "Summarize the whole note?": "¿Resumir la nota entera?",
   "Summary of the selection": "Resumen de la selección",
+  "Summary of the start of the note": "Resumen del inicio de la nota",
+  "Summary of the start of the selection": "Resumen del inicio de la selección",
   "Summary of the whole note": "Resumen de la nota entera",
   "The AI did not answer. Check the agent in the Tutor panel.": "La IA no respondió. Revisa el agente en el panel del Tutor.",
+  "The note is too long for one ask: only its start goes to the AI.": "La nota es demasiado larga para una sola pregunta: solo su inicio va a la IA.",
   "The summary lands as an AI card at the top of the note. One Undo removes it.": "El resumen llega como tarjeta de IA arriba de la nota. Un Deshacer lo quita.",
   "This note has no text to summarize yet.": "Esta nota aún no tiene texto que resumir."
 }

@@ -10,8 +10,11 @@
   "Summarize note": "Resumeix la nota",
   "Summarize the whole note?": "Vols resumir la nota sencera?",
   "Summary of the selection": "Resum de la selecció",
+  "Summary of the start of the note": "Resum de l'inici de la nota",
+  "Summary of the start of the selection": "Resum de l'inici de la selecció",
   "Summary of the whole note": "Resum de la nota sencera",
   "The AI did not answer. Check the agent in the Tutor panel.": "La IA no ha respost. Revisa l'agent al tauler del Tutor.",
+  "The note is too long for one ask: only its start goes to the AI.": "La nota és massa llarga per a una sola pregunta: només n'hi va l'inici a la IA.",
   "The summary lands as an AI card at the top of the note. One Undo removes it.": "El resum arriba com a targeta d'IA a dalt de la nota. Un Desfés el treu.",
   "This note has no text to summarize yet.": "Aquesta nota encara no té text per resumir."
 }

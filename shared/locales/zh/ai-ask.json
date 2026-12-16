@@ -10,8 +10,11 @@
   "Summarize note": "总结笔记",
   "Summarize the whole note?": "总结整篇笔记？",
   "Summary of the selection": "所选内容摘要",
+  "Summary of the start of the note": "笔记开头部分摘要",
+  "Summary of the start of the selection": "所选内容开头部分摘要",
   "Summary of the whole note": "整篇笔记摘要",
   "The AI did not answer. Check the agent in the Tutor panel.": "AI 没有回答。请在导师面板中检查代理。",
+  "The note is too long for one ask: only its start goes to the AI.": "笔记太长，一次提问放不下：只有开头部分会发送给 AI。",
   "The summary lands as an AI card at the top of the note. One Undo removes it.": "摘要会作为 AI 卡片出现在笔记顶部。撤销一次即可移除。",
   "This note has no text to summarize yet.": "这篇笔记还没有可总结的文本。"
 }

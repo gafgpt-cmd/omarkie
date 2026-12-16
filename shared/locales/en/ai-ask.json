@@ -10,8 +10,11 @@
   "Summarize note": "Summarize note",
   "Summarize the whole note?": "Summarize the whole note?",
   "Summary of the selection": "Summary of the selection",
+  "Summary of the start of the note": "Summary of the start of the note",
+  "Summary of the start of the selection": "Summary of the start of the selection",
   "Summary of the whole note": "Summary of the whole note",
   "The AI did not answer. Check the agent in the Tutor panel.": "The AI did not answer. Check the agent in the Tutor panel.",
+  "The note is too long for one ask: only its start goes to the AI.": "The note is too long for one ask: only its start goes to the AI.",
   "The summary lands as an AI card at the top of the note. One Undo removes it.": "The summary lands as an AI card at the top of the note. One Undo removes it.",
   "This note has no text to summarize yet.": "This note has no text to summarize yet."
 }
