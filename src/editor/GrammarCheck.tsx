@@ -10,8 +10,8 @@ type Surface = { root: HTMLElement; range(from: number, to: number): Range | nul
 type Check = { revision: number; text: string };
 type Results = Check & { matches: GrammarMatch[] };
 
-export default function GrammarCheck({ url, approvedOrigin = "", content, mode, readOnly, request, revision, currentRevision, snapshot, surface, apply }: {
-  url?: string; approvedOrigin?: string; content: string; mode: "rich" | "source" | null; readOnly: boolean; request: number;
+export default function GrammarCheck({ url, approvedOrigin = "", mode, readOnly, request, revision, currentRevision, snapshot, surface, apply }: {
+  url?: string; approvedOrigin?: string; mode: "rich" | "source" | null; readOnly: boolean; request: number;
   snapshot(): string | null; surface(): Surface | null;
   revision: number; currentRevision(): number;
   apply(text: string, match: GrammarMatch, replacement: string): boolean;
@@ -96,7 +96,7 @@ export default function GrammarCheck({ url, approvedOrigin = "", content, mode, 
   const [asked, setAsked] = useState(request);
   if (asked !== request) {
     setAsked(request);
-    if (!busy && mode && content) prepare();
+    if (!busy && mode) prepare();
   }
 
   async function send() {

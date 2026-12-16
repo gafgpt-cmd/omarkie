@@ -838,7 +838,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           <Suspense fallback={null}>
             <GrammarCheck key={JSON.stringify([preferences.grammarUrl, preferences.grammarOrigin])}
               url={preferences.grammarUrl} approvedOrigin={preferences.grammarOrigin}
-              content={record.content} mode={readyMode} readOnly={readOnly} request={grammarRequest}
+              mode={readyMode} readOnly={readOnly} request={grammarRequest}
               revision={grammarRevision} currentRevision={() => editRevision.current}
               snapshot={textSnapshot} surface={textSurface}
               apply={(text, range, replacement) => replaceText(text, range, replacement, "grammar-fix")} />
