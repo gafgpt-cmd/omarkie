@@ -106,7 +106,7 @@ export async function goToStep(target?: HistoryStep) {
   for (; jump === jumps;) {
     const at = target ? past.lastIndexOf(target) : -1;
     if (target && at < 0 && !future.includes(target)) return false;
-    if (at === past.length - 1) return true;
+    if (target ? at >= 0 && at === past.length - 1 : past.length === 0) return true;
     const before = past.length, redo = at < 0 && !!target;
     if (!await (redo ? redoLast() : undoLast()) || past.length === before) return false;
   }

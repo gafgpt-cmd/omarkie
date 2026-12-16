@@ -45,6 +45,10 @@ test("20 steps are all listed by name, and going to step 7 shows the state after
     assert.equal(await goToStep(), true, "Start takes every step back");
     assert.deepEqual(owner.applied, []);
     assert.equal(historyList().at, 0);
+
+    assert.equal(await goToStep(steps[1]), true, "a greyed step can be gone to from Start");
+    assert.deepEqual(owner.applied, [1, 2]);
+    assert.equal(historyList().at, 2);
   } finally { owner.release(); }
 });
 
