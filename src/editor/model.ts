@@ -42,7 +42,7 @@ let sequence = 0;
 const openFrontMatter = /^\uFEFF?---[ \t]*(?:\n|$)/;
 const frontMatterCloser = /^(?:---|\.\.\.)[ \t]*$/m;
 // An unclosed $$ is rejected rather than extended, so a paragraph line can turn into a far opener's closer.
-const displayMath = /^\s*(?:[>*+-]\s*|\d+[.)]\s*)*\$\$/m;
+const displayMath = /^[^\S\n]*(?:[>*+-][^\S\n]*|\d+[.)][^\S\n]*)*\$\$/m;
 const newlines = (text: string) => {
   let count = 0;
   for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) count++;

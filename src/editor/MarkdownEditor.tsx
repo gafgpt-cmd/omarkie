@@ -30,6 +30,7 @@ import { didStep, redidStep, undidStep } from "../app-history";
 import type { Heading } from "./markdown.ts";
 import { localImageSources, numberedBlocks, rememberImageSizes, speechText } from "./markdown.ts";
 import { ttsTextLimit } from "../../shared/tts.mjs";
+import { guardBlockSize, probeMarkdown } from "./markdownGuard.ts";
 export interface ReadingContext {
   nodes: readonly DocumentNode[];
   headings: readonly Heading[];
@@ -120,6 +121,8 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     const [readyMode, setReadyMode] = useState<"rich" | "source" | null>(null);
     const [jump, setJump] = useState<{ line: number; range?: EditorRange } | null>(null);
     const oversizedNotice = useRef(false);
+    // Set when the probe finds Markdown that would freeze either view: plain source, no highlighting, until the person asks.
+    const guard = useRef(false), [guarded, setGuarded] = useState(false);
     const [editingImage, setEditingImage] = useState<ImageReference | null>(null);
     const imageQueue = useRef(Promise.resolve());
     const [searchOpen, setSearchOpen] = useState(false),
@@ -206,7 +209,15 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       callbacks.current.onCompositionEnd?.();
       setMode(requested.current);
     }
-    const sourceBehavior = useRef<Compartment | null>(null);
+    const sourceBehavior = useRef<Compartment | null>(null),
+      sourceHighlight = useRef<Compartment | null>(null);
+    const highlighting = () => guard.current ? [] : [codeMirror!.sourceLanguage, codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle)];
+    function tryRichView() {
+      guard.current = false;
+      setGuarded(false);
+      source.current?.dispatch({ effects: sourceHighlight.current!.reconfigure(highlighting()) });
+      setMode(requested.current);
+    }
     const sourceOptions = () => [...(viewOptions.current.preferences?.sourceLineNumbers ? [codeMirror!.lineNumbers()] : []), codeMirror!.EditorState.readOnly.of(viewOptions.current.readOnly), codeMirror!.EditorView.editable.of(!viewOptions.current.readOnly), codeMirror!.indentUnit.of(" ".repeat(viewOptions.current.preferences?.tabSize || 2)), ...(viewOptions.current.preferences?.autoPair ? [codeMirror!.closeBrackets(), codeMirror!.keymap.of(codeMirror!.closeBracketsKeymap)] : [])];
     const viewOptions = useRef({ preferences, remoteImages, typewriter, readOnly, locked });
     viewOptions.current = { preferences, remoteImages, typewriter, readOnly, locked };
@@ -255,6 +266,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     }
     // Beyond the rich-mode limits (12 MB, or one block over 256 KB) the source view takes over, with one notice per document.
     function richAllowed(doc: MarkdownDocument) {
+      if (guard.current) return false;
       if (!doc.oversized()) { oversizedNotice.current = false; return true; }
       if (!oversizedNotice.current) { oversizedNotice.current = true; callbacks.current.onError(t("文档过大，已切换到源码模式。")); }
       return false;
@@ -367,6 +379,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       if (source.current || !sourceParent.current || !model.current) return;
       const doc = model.current;
       sourceBehavior.current ??= new codeMirror!.Compartment();
+      sourceHighlight.current ??= new codeMirror!.Compartment();
       source.current = new codeMirror!.EditorView({
         parent: sourceParent.current,
         state: codeMirror!.EditorState.create({
@@ -392,8 +405,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
             codeMirror!.highlightSpecialChars(),
             codeMirror!.EditorView.lineWrapping,
             codeMirror!.highlightActiveLine(),
-            codeMirror!.sourceLanguage,
-            codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle),
+            sourceHighlight.current!.of(highlighting()),
             codeMirror!.bracketMatching(),
             sourceBehavior.current!.of(sourceOptions()),
             codeMirror!.search({ top: true }),
@@ -539,7 +551,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     function setMode(value: boolean, focusOwner?: Element | null) {
       const doc = model.current;
       if (!doc) return;
-      if (value && !richAllowed(doc)) { value = false; callbacks.current.onSourceFallback?.(); }
+      if (value && !richAllowed(doc)) { value = false; if (!guard.current) callbacks.current.onSourceFallback?.(); }
       if (!value && !codeMirror) { const owner = document.activeElement; setReadyMode(null); void loadCodeMirror().then(() => { if (model.current) setMode(requested.current, owner); }).catch(error => callbacks.current.onError(error.message)); return; }
       if (isComposing()) return;
       if (value === activeMode.current && (value ? rich.current : source.current)) { setReadyMode(value ? "rich" : "source"); return; }
@@ -741,16 +753,26 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
       };
       // Exact image boxes on the first paint: the host reads natural sizes from the file headers.
       // The first render waits for them briefly; late answers re-render the blocks they size.
-      const sources = host.native && requested.current && richAllowed(model.current!) ? localImageSources(original.content) : [];
-      if (!sources.length) start();
-      else {
-        const sizes = host.imageSizes(original.id, sources).then(result => {
-          if (cancelled) return;
-          rememberImageSizes(original.id, result);
-          if (started) rich.current?.render(false);
-        }).catch(() => {});
-        void Promise.race([sizes, new Promise(resolve => setTimeout(resolve, 400))]).then(start);
-      }
+      const open = () => {
+        const sources = host.native && requested.current && richAllowed(model.current!) ? localImageSources(original.content) : [];
+        if (!sources.length) start();
+        else {
+          const sizes = host.imageSizes(original.id, sources).then(result => {
+            if (cancelled) return;
+            rememberImageSizes(original.id, result);
+            if (started) rich.current?.render(false);
+          }).catch(() => {});
+          void Promise.race([sizes, new Promise(resolve => setTimeout(resolve, 400))]).then(start);
+        }
+      };
+      // Large blocks are probed off the main thread before either view parses them.
+      const large = model.current.nodes.filter(node => node.source.length > guardBlockSize).map(node => node.source);
+      if (!large.length) open();
+      else void probeMarkdown(large).then(verdict => {
+        if (cancelled) return;
+        if (!verdict.rich || !verdict.source) { guard.current = true; setGuarded(true); }
+        open();
+      });
       return () => {
         cancelled = true;
         starting.current = true;
@@ -822,7 +844,7 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     }, [jump, readyMode, visibleMode]);
     return (
       <div
-        className={`editor-surface ${visibleMode ? "rich-mode" : "source-mode"} ${preferences?.codeLineNumbers ? "code-line-numbers" : ""}`}
+        className={`editor-surface ${visibleMode ? "rich-mode" : "source-mode"} ${preferences?.codeLineNumbers ? "code-line-numbers" : ""} ${guarded ? "markdown-guarded" : ""}`}
         onKeyDownCapture={citationVault ? picker.keydown : undefined}
         onContextMenuCapture={citationVault ? picker.contextMenu : undefined}
         onBlur={citationVault ? event => { if (!event.currentTarget.contains(event.relatedTarget)) picker.close(); } : undefined}
@@ -909,6 +931,12 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
           const doc = model.current!; if (doc.text.slice(editingImage.from, editingImage.to) !== editingImage.source) { callbacks.current.onError(t("图片源码已变化，请重新选择图片。")); return; }
           doc.closeGroup(); doc.replace(editingImage.from, editingImage.to, value, "image-edit"); rich.current?.render(false); publish();
         }} />}
+        {guarded && (
+          <div className="conflict-banner sync-banner markdown-guard-banner" role="status">
+            <span>{t("This note has Markdown that could freeze the editor, so it opens as plain text.")}</span>
+            <button onClick={tryRichView}>{rendered && !model.current?.oversized() ? t("Try rich view anyway") : t("Try highlighting anyway")}</button>
+          </div>
+        )}
         <div className="rich-scroller" hidden={!visibleMode} onDoubleClick={event => {
           const image = (event.target as HTMLElement).closest("img"); if (!image || readOnly) return;
           const from = logicalImageOffset(image);
