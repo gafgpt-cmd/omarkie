@@ -30,6 +30,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Board eye on: drag a margin card onto another passage, or focus it + `Alt+↑/↓` | re-anchor: the card now links to that line; pill **Undo** puts it back |
 
 - Every Glass send shows **Undo** for 8 s: takes the card (and a note card it added) back off the board.
+- Opening a board: spinner; Esc or click outside cancels. No answer in 10 s: picker back with **Opening the board took too long. Try again.**
 
 - Storage: `<note>.canvas` beside the note. Loose notes (Downloads, home): app data `boards/`, never the folder.
 - Made on first send or first open (Spread, Open board, Explode). Showing the layer or counting never writes a file.
@@ -59,7 +60,7 @@ Each note has one paired board. It is a layer, on top of the Layers stack.
 | Ledger | lists contradictions + text cards with no source (no clip, link, `[@cite]`, `[[link]]` or URL) | nothing |
 
 - Picture cards are plain JSON Canvas file nodes: Obsidian shows them.
-- Level dial (toolbar **Level**): Simple = page + Pen, Sticker, Note, Undo; Student = no ledger / typed strings; Research = everything. Notes and boards never change.
+- Every board control shows for everyone: no levels, no hidden tools.
 
 ## Round-trip rules
 

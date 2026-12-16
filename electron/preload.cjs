@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld("desktop", {
   loadPreferences: () => ipcRenderer.sendSync("app:preferences"),
   // Main has the change on disk before these return.
   savePreferences: value => ipcRenderer.sendSync("app:preferences", value),
+  reportError: report => ipcRenderer.send("app:renderer-error", String(report)),
+  reloadWindow: () => ipcRenderer.send("app:reload-window"),
   loadPluginPreferences: () => ipcRenderer.sendSync("app:plugin-preferences"),
   savePluginPreferences: value => ipcRenderer.sendSync("app:plugin-preferences", value),
   loadSettings: () => ipcRenderer.sendSync("app:settings"),

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultPreferences, loadPreferences } from "../src/preferences.ts";
+import { defaultPreferences, loadPreferences, readPreferences } from "../src/preferences.ts";
 import { language } from "../src/i18n.ts";
 
 test("reading preferences round-trip and reject invalid types and unsafe ranges", () => {
@@ -69,15 +69,35 @@ test("every saved preference round-trips through its own check; invalid values a
     assert.deepEqual([preferences.backgroundOpacity, preferences.backgroundBlur, preferences.backgroundPosition, preferences.backgroundSize], [100, 0, "top", "repeat"]);
     assert.deepEqual([preferences.imageAutoUpload, preferences.imageUploader, preferences.imageFolder, preferences.pdfHeader, preferences.pdfFooter], [true, "http://127.0.0.1:1/upload", "pictures", "H", "F"]);
     assert.deepEqual([preferences.payloadModernLimit, preferences.grammarUrl, preferences.grammarOrigin, preferences.pdfPaper], [true, "http://127.0.0.1:8081/v2", "http://127.0.0.1:8081", "letter"]);
-    assert.deepEqual([preferences.smartPunctuation, preferences.level, preferences.focusScope, preferences.pdfMargin, preferences.readingSpeed, preferences.fontSize, preferences.tabSize], ["es", "simple", "sentence", 100, 50, 28, 4]);
+    assert.deepEqual([preferences.smartPunctuation, preferences.focusScope, preferences.pdfMargin, preferences.readingSpeed, preferences.fontSize, preferences.tabSize], ["es", "sentence", 100, 50, 28, 4]);
     assert.deepEqual([preferences.documentFont, preferences.interfaceFont, preferences.headingFont], ["pt-serif", "open-sans", "theme"]);
     saved = JSON.stringify({ backgroundOpacity: "18", backgroundPosition: "middle", backgroundSize: "fill", imageFolder: "x".repeat(501), pdfPaper: "a3",
-      smartPunctuation: "fr", level: "expert", focusScope: "word", tabSize: 3, grammarUrl: 7, payloadModernLimit: "yes", documentFont: "missing-font" });
+      smartPunctuation: "fr", focusScope: "word", tabSize: 3, grammarUrl: 7, payloadModernLimit: "yes", documentFont: "missing-font" });
     preferences = loadPreferences();
-    for (const key of ["backgroundOpacity", "backgroundPosition", "backgroundSize", "imageFolder", "pdfPaper", "smartPunctuation", "level", "focusScope", "tabSize", "payloadModernLimit", "documentFont"])
+    for (const key of ["backgroundOpacity", "backgroundPosition", "backgroundSize", "imageFolder", "pdfPaper", "smartPunctuation", "focusScope", "tabSize", "payloadModernLimit", "documentFont"])
       assert.deepEqual(preferences[key], defaultPreferences[key], key);
     assert.equal(preferences.grammarUrl, undefined);
     saved = "{not json";
     assert.deepEqual(loadPreferences(), defaultPreferences);
+  } finally { if (descriptor) Object.defineProperty(globalThis, "window", descriptor); else Reflect.deleteProperty(globalThis, "window"); }
+});
+
+test("a stored Simple / Student / Research choice is dropped: no level loads, every control shows, and the next save forgets it", () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window"); let saved = "{}";
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { desktop: { loadPreferences: () => saved } } });
+  try {
+    for (const level of ["simple", "student", "research"]) {
+      saved = JSON.stringify({ level, fontSize: 20 });
+      const { preferences, retired } = readPreferences();
+      assert.equal(Object.hasOwn(preferences, "level"), false, level);
+      assert.equal(preferences.fontSize, 20, level);
+      assert.equal(retired, true, level);
+      assert.deepEqual(loadPreferences(), preferences, level);
+      assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(preferences)), "level"), false, `${level}: the saved form drops it`);
+    }
+    saved = JSON.stringify({ fontSize: 20 });
+    assert.equal(readPreferences().retired, false);
+    saved = "{not json";
+    assert.deepEqual(readPreferences(), { preferences: defaultPreferences, retired: false });
   } finally { if (descriptor) Object.defineProperty(globalThis, "window", descriptor); else Reflect.deleteProperty(globalThis, "window"); }
 });

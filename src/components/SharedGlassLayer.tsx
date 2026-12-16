@@ -50,6 +50,9 @@ export default function SharedGlassLayer({ root, editor, note }: {
     return () => { if (frame) cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("scroll", schedule, true); };
   }, [magnets, root]);
   const shown = magnets.filter(magnet => sources[magnet.id]);
+  // The editor redraws the note and drops any node it did not make, so the panel lives in the scroller after it.
+  const scroller = root.parentElement;
+  if (!scroller) return null;
   return createPortal(<details className="shared-glass-layer" data-shared-glass="on" aria-label={t("Shared glass (read-only)")} open>
     <summary>{t("Shared glass (read-only)")}</summary>
     {error && <p role="alert">{error}</p>}
@@ -67,5 +70,5 @@ export default function SharedGlassLayer({ root, editor, note }: {
         <button type="button" onClick={() => sources[magnet.id]?.scrollIntoView({ block: "center" })}>{t("Jump to source")}</button>
       </article>;
     })}
-  </details>, root);
+  </details>, scroller);
 }

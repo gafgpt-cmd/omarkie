@@ -40,7 +40,6 @@ type Status = "loading" | "ready" | "saving" | "saved" | "error";
 export interface CanvasRequest { note?: string; file?: string; last?: boolean; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; trigger?: HTMLButtonElement; at: number }
 export interface CanvasViewProps {
   vault: string;
-  level?: BoardLevel;
   request: CanvasRequest;
   close(): void;
   // focus: the Glass element to select once the note is open.
@@ -52,8 +51,6 @@ const hiddenKey = (vault: string, file: string) => `omarkie-canvas-hidden:${vaul
 // The Corcho skin and follow mode are how this device shows boards; the files never change with them.
 const skinKey = "omarkie-canvas-skin", followKey = "omarkie-canvas-follow";
 const SketchCard = lazy(() => import("./SketchCard"));
-// simple: the few big tools a child needs; student: no claim ledger; research: every tool.
-export type BoardLevel = "simple" | "student" | "research";
 // Paper on cork sits a little crooked, the same way every time for the same card.
 const tilt = (id: string) => { let hash = 0; for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) | 0; return `${((Math.abs(hash) % 5) - 2) * 0.7}deg`; };
 interface Look { dim?: ReadonlySet<string> | null; playing?: string; corcho?: boolean }
@@ -362,6 +359,7 @@ function UnknownCard({ data }: NodeProps<Card>) {
 
 const nodeTypes = { text: TextCard, file: FileCard, picture: PictureCard, link: LinkCard, group: GroupCard, unknown: UnknownCard };
 
+const boardOpenDeadline = 10_000;
 function errorText(error: unknown) { return t((error as Error)?.message || "Not saved"); }
 
 function studyOpening(parsed: ParsedBoard, study?: StudySnapshot) {
@@ -421,7 +419,7 @@ function InkOverlay({ arrow, toFlow, done }: { arrow: boolean; toFlow(point: { x
   </div>;
 }
 
-function Board({board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor, level = "research" }: { level?: BoardLevel; board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
+function Board({board: initial, parsed, vault, clips, study, focusId, close, openNote, askTutor }: { board: CanvasBoard; parsed: ParsedBoard; vault: string; clips?: CanvasNode[]; study?: StudySnapshot; focusId?: string; close(): void; openNote(file: string, line: number, focus?: string): void; askTutor?(text: string): void }) {
   // A note board in the store home is read and saved there; a copy of it lands there too.
   const where = useMemo(() => initial.home ? { home: true } : {}, [initial.home]);
   const flow = useReactFlow(), backdrop = useRef<HTMLDivElement>(null), shell = useRef<HTMLElement>(null);
@@ -1036,7 +1034,6 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   const unsourced = useMemo<ReadonlySet<string>>(() => new Set(ledger.unsourced), [ledger]);
   const search = useRef<HTMLInputElement>(null);
   const flip = (key: string, on: boolean, set: (value: boolean) => void, value: string) => { set(on); localStorage.setItem(key, on ? value : "off"); };
-  const research = level === "research", simple = level === "simple";
   const cardName = (id: string) => { const node = canvasNodes(canvas).find(item => item.id === id); return node ? cardLabel(node).replace(/^[^:]+:\s*/, "") || id : id; };
 
   const cards = useMemo<CardContext>(() => ({
@@ -1122,10 +1119,10 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   const onKeyDown = (event: ReactKeyboardEvent) => {
     if (editable(event.target)) return;
     const mod = event.metaKey || event.ctrlKey, key = event.key.toLowerCase(), plain = !mod && !event.altKey;
-    if (mod && key === "f" && !simple) { event.preventDefault(); search.current?.focus(); search.current?.select(); }
+    if (mod && key === "f") { event.preventDefault(); search.current?.focus(); search.current?.select(); }
     else if (plain && key === "p" && !readOnly && selection.current.length) { event.preventDefault(); togglePin(); }
-    else if (plain && research && !readOnly && selectedEdges.length && (key === "s" || key === "c")) { event.preventDefault(); relate(key === "s" ? "supports" : "contradicts"); }
-    else if (plain && research && !readOnly && selectedEdges.length && key === "w") { event.preventDefault(); weigh(); }
+    else if (plain && !readOnly && selectedEdges.length && (key === "s" || key === "c")) { event.preventDefault(); relate(key === "s" ? "supports" : "contradicts"); }
+    else if (plain && !readOnly && selectedEdges.length && key === "w") { event.preventDefault(); weigh(); }
     else if (mod && key === "z") { event.preventDefault(); if (event.shiftKey) redo(); else undo(); }
     else if (mod && key === "y") { event.preventDefault(); redo(); }
     else if (mod && key === "a") {
@@ -1181,7 +1178,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
   }), []);
 
   return <div ref={backdrop} className="board-backdrop canvas-backdrop" role="dialog" aria-modal="true" aria-label={meta.name} onKeyDown={onKeyDown} onKeyDownCapture={onKeyDownCapture}>
-    <section ref={shell} className={`board-shell canvas-shell${corcho ? " canvas-corcho" : ""}${simple ? " canvas-simple" : ""}`} tabIndex={-1} data-focus-card={focusTarget}>
+    <section ref={shell} className={`board-shell canvas-shell${corcho ? " canvas-corcho" : ""}`} tabIndex={-1} data-focus-card={focusTarget}>
       <header className="board-heading">
         <div><span className="board-title-row"><strong>{initial.note && meta.file === initial.file ? t("Note board: {{note}}", { note: initial.note.split("/").pop()!.replace(noteFile, "") }) : meta.name.replace(/\.canvas$/i, "")}</strong><HelpButton topic={initial.note ? "note-board" : "canvas"} /></span>
           <span className="board-hint">{initial.home ? t("Kept with this note's layers in app data") : meta.file} · {t("JSON Canvas · opens in Obsidian")}</span></div>
@@ -1228,13 +1225,11 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
                 <button type="button" onClick={addSticky} title={t("Add a sticky note")} data-board-tool="sticky"><StickyNote size={15} className="canvas-sticky-icon" />{t("Sticky")}</button>
                 <button type="button" onClick={() => void addPicture()} title={t("Add a photo card from a picture file")} data-board-tool="photo"><ImageIcon size={15} />{t("Picture")}</button>
                 <button type="button" aria-pressed={drawing === "pen"} onClick={() => setDrawing(drawing === "pen" ? null : "pen")} title={t("Draw with the pen (Escape stops)")} data-board-tool="pen"><PenLine size={15} />{t("Pen")}</button>
-                {!simple && <>
-                  <button type="button" aria-pressed={drawing === "arrow"} onClick={() => setDrawing(drawing === "arrow" ? null : "arrow")} title={t("Draw a free arrow (Escape stops)")} data-board-tool="arrow"><ArrowUpRight size={15} />{t("Arrow")}</button>
-                  <button type="button" onClick={() => setSketch({})} title={t("Draw a sketch card")} data-board-tool="sketch"><Shapes size={15} />{t("Sketch")}</button>
-                  <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
-                  <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
-                  <button type="button" onClick={() => togglePin()} disabled={!selected.length} title={`${t("Pin or unpin the selected cards")} (P)`} aria-label={t("Pin")}><Pin size={15} /></button>
-                </>}
+                <button type="button" aria-pressed={drawing === "arrow"} onClick={() => setDrawing(drawing === "arrow" ? null : "arrow")} title={t("Draw a free arrow (Escape stops)")} data-board-tool="arrow"><ArrowUpRight size={15} />{t("Arrow")}</button>
+                <button type="button" onClick={() => setSketch({})} title={t("Draw a sketch card")} data-board-tool="sketch"><Shapes size={15} />{t("Sketch")}</button>
+                <button type="button" onClick={group} disabled={!selected.length} title={`${t("Group selected cards")} (Ctrl+G)`}><Group size={15} />{t("Group")}</button>
+                <button type="button" onClick={connect} disabled={selected.length < 2} title={`${t("Connect the first selected card to the second")} (Ctrl+L)`}><Link2 size={15} />{t("Connect")}</button>
+                <button type="button" onClick={() => togglePin()} disabled={!selected.length} title={`${t("Pin or unpin the selected cards")} (P)`} aria-label={t("Pin")}><Pin size={15} /></button>
                 <button type="button" onClick={() => remove(selection.current, selectedEdges)} disabled={!selected.length && !selectedEdges.length} title={`${t("Delete")} (Delete)`} aria-label={t("Delete")}><Trash2 size={15} /></button>
                 <button type="button" onClick={undo} disabled={!history.past.length} title={`${t("Undo")} (Ctrl+Z)`} aria-label={t("Undo")}><Undo2 size={15} /></button>
                 <button type="button" onClick={redo} disabled={!history.future.length} title={`${t("Redo")} (Ctrl+Shift+Z)`} aria-label={t("Redo")}><Redo2 size={15} /></button>
@@ -1248,7 +1243,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
                   onClick={() => toggleLayer(layer)}>{hidden.has(layer) ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}{layerName(layer)}<small>{count}</small></button>)}
               </span>}
             </Panel>
-            {!simple && nodes.length > 0 && <Panel position="bottom-center" className="canvas-toolbar canvas-powers" aria-label={t("Board powers")}>
+            {nodes.length > 0 && <Panel position="bottom-center" className="canvas-toolbar canvas-powers" aria-label={t("Board powers")}>
               <label className="canvas-search"><Search size={14} aria-hidden="true" />
                 <input ref={search} type="search" value={query} placeholder={t("Search the board")} aria-label={t("Search the board")}
                   onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />
@@ -1263,9 +1258,9 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
               <button type="button" onClick={play} disabled={!edges.length} title={t("Play the story along the strings, from the selected card")}><Play size={15} />{t("Play")}</button>
               <button type="button" onClick={() => void capture("png")} title={t("Save the board as on screen as a PNG")} aria-label={t("Export PNG")}><ImageIcon size={15} />PNG</button>
               <button type="button" onClick={() => void capture("print")} title={t("Print the board as on screen to PDF")} aria-label={t("Print board")}><Printer size={15} />{t("Print")}</button>
-              {research && <button type="button" aria-pressed={ledgerOpen} aria-controls={ledgerOpen ? "canvas-ledger" : undefined} onClick={() => setLedgerOpen(!ledgerOpen)}
+              {<button type="button" aria-pressed={ledgerOpen} aria-controls={ledgerOpen ? "canvas-ledger" : undefined} onClick={() => setLedgerOpen(!ledgerOpen)}
                 title={t("Claim ledger: contradictions and cards with no source")}><Scale size={15} />{t("Ledger")}<small>{ledger.contradictions.length + ledger.unsourced.length}</small></button>}
-              {research && !readOnly && selectedEdges.length > 0 && <span className="canvas-relations" role="group" aria-label={t("Connection type")}>
+              {!readOnly && selectedEdges.length > 0 && <span className="canvas-relations" role="group" aria-label={t("Connection type")}>
                 {(["supports", "contradicts"] as const).map(relation => <button type="button" key={relation} data-relation={relation}
                   aria-pressed={selectedEdges.every(id => edgeRelation(canvasEdges(canvas).find(edge => edge.id === id)) === relation)}
                   onClick={() => relate(relation)} title={`${relationName(relation)} (${relation === "supports" ? "S" : "C"})`}>{relationName(relation)}</button>)}
@@ -1305,7 +1300,7 @@ function Board({board: initial, parsed, vault, clips, study, focusId, close, ope
         <button type="button" className="canvas-primary" onClick={() => step(1)} disabled={playing.index === playing.order.length - 1}>{t("Next")}</button>
         <button type="button" onClick={stop}>{t("Stop")}</button>
       </div>}
-      {ledgerOpen && research && <aside id="canvas-ledger" className="canvas-ledger" aria-label={t("Claim ledger")}>
+      {ledgerOpen && <aside id="canvas-ledger" className="canvas-ledger" aria-label={t("Claim ledger")}>
         <header><h3>{t("Claim ledger")}</h3><button type="button" aria-label={t("Close ledger")} onClick={() => setLedgerOpen(false)}><X size={14} /></button></header>
         <h4>{t("Contradictions")} <small>{ledger.contradictions.length}</small></h4>
         {ledger.contradictions.length ? <ul>{ledger.contradictions.map(item => <li key={item.edge}><button type="button" data-ledger-contradiction={item.edge} onClick={() => visit(item.from)}>
@@ -1366,7 +1361,7 @@ function Picker({ vault, close, open, problem, study }: { vault: string; close()
   </div>;
 }
 
-export default function CanvasView({ vault, request, close, openNote, askTutor, level }: CanvasViewProps) {
+export default function CanvasView({ vault, request, close, openNote, askTutor }: CanvasViewProps) {
   // key: the file asked for, or the note whose own board is asked for (found or made by the host).
   const [opened, setOpened] = useState<{ key: string; board: CanvasBoard; parsed: ParsedBoard } | null>(null);
   const [error, setError] = useState("");
@@ -1394,16 +1389,30 @@ export default function CanvasView({ vault, request, close, openNote, askTutor, 
       if (!note) localStorage.removeItem(lastBoardKey(vault));
       setError(errorText(failure)); setFile(undefined);
     });
-    return () => { live = false; };
+    // The wait covers the whole window, so it may not outlive the request: a host that never answers gets a message and the picker back.
+    const deadline = setTimeout(() => {
+      if (!live) return;
+      live = false;
+      setError(t("Opening the board took too long. Try again.")); setFile(undefined);
+    }, boardOpenDeadline);
+    return () => { live = false; clearTimeout(deadline); };
   }, [file, opened?.key, vault]);
+  const waiting = !!file && opened?.key !== file;
+  useEffect(() => {
+    if (!waiting) return;
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); close(); } };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [waiting, close]);
   const open = (value: CanvasBoard) => {
     setOpened({ key: value.file, board: value, parsed: parseCanvas(value.text) });
     localStorage.setItem(lastBoardKey(vault), value.file); setError(""); setFile(value.file);
   };
   if (!file) return <Picker vault={vault} close={close} open={open} problem={error} study={request.study} />;
-  if (opened?.key !== file) return <div className="board-picker-backdrop" role="status"><Loader2 size={22} className="board-spin" /></div>;
+  if (opened?.key !== file) return <div className="board-picker-backdrop" role="status" aria-label={t("Opening the board… Esc closes")} data-board-opening
+    onClick={event => { if (event.target === event.currentTarget) close(); }}><Loader2 size={22} className="board-spin" /></div>;
   return <ReactFlowProvider>
     <Board key={`${opened.board.file}:${opened.board.hash}:${request.study ? request.at : ""}:${request.focusId ?? ""}`} board={opened.board} parsed={opened.parsed} vault={vault} clips={request.clips}
-      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} level={level} />
+      study={request.study} focusId={request.focusId} close={close} openNote={openNote} askTutor={askTutor} />
   </ReactFlowProvider>;
 }

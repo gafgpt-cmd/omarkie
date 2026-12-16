@@ -294,6 +294,8 @@ export type DesktopBridge = { [Name in keyof Omit<Host, "native" | HostListener>
   language(): { language: string; choice: string };
   loadPreferences(): string | null;
   savePreferences(value: string): void;
+  reportError?(report: string): void;
+  reloadWindow?(): void;
   loadPluginPreferences(): string | null;
   savePluginPreferences(value: string): void;
   loadSettings?(): string | null;

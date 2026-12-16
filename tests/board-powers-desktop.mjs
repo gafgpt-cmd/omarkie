@@ -349,14 +349,13 @@ await run(async ({ app, page, vault, boardPath, photo, home }) => {
 });
 console.log("PASS: board powers: corcho, ink, arrow, sketch, photo + caption, JSON Canvas, pan/zoom, follow, search, tidy + undo, PNG/print, typed edges, ledger, story play");
 
-// Phase I: level dial. Simple = page + 3 tools + undo, no file words; Research = every control; switching never changes data.
+// Phase I: one interface for everyone. No Simple / Student / Research dial; the full bar shows; looking never changes data.
 await run(async ({ page, rich, notePath }) => {
-  const toolbar = page.locator("header.toolbar");
-  const level = page.getByTestId("level-switch");
-  await expect(level.getByRole("radio", { name: "Research", exact: true })).toHaveAttribute("aria-checked", "true");
-  const controls = async () => page.locator("header.toolbar button:visible, header.toolbar select:visible").evaluateAll(items => items.map(item => item.getAttribute("aria-label") || item.textContent.trim()).sort());
-  const research = await controls();
-  assert.ok(research.includes("File"), "Research shows the menu bar");
+  await expect(page.getByTestId("level-switch")).toHaveCount(0);
+  for (const name of ["Simple", "Student", "Research"]) await expect(page.locator("header.toolbar").getByRole("radio", { name, exact: true })).toHaveCount(0);
+  const controls = await page.locator("header.toolbar button:visible, header.toolbar select:visible").evaluateAll(items => items.map(item => item.getAttribute("aria-label") || item.textContent.trim()));
+  assert.ok(controls.includes("File"), "everyone gets the menu bar");
+  await expect(page.locator(".menu-bar")).toHaveCount(1);
 
   // Mermaid mindmap fence renders offline.
   await expect(rich.locator(".mermaid-block svg")).toBeVisible({ timeout: 20_000 });
@@ -364,48 +363,10 @@ await run(async ({ page, rich, notePath }) => {
   assert.match(await rich.locator(".mermaid-block svg").getAttribute("aria-roledescription"), /mindmap/);
 
   const text = await rich.innerText(), disk = await readFile(notePath, "utf8");
-  await level.getByRole("radio", { name: "Simple", exact: true }).click();
-  await expect(page.locator(".app-shell.level-simple")).toHaveCount(1);
-  await expect(page.locator(".menu-bar")).toHaveCount(0);
-  const words = (await toolbar.innerText()).toLowerCase();
-  for (const word of ["file", "save", "open", "export", "folder"]) assert.ok(!words.includes(word), `Simple has no "${word}" in the bar`);
-  const kid = page.getByRole("navigation", { name: "Tools" });
-  assert.deepEqual(await kid.locator("[data-kid-tool]").evaluateAll(items => items.map(item => item.dataset.kidTool)), ["ink", "sticker", "sticky", "undo"]);
-  await expect(page.locator(".sidebar:visible")).toHaveCount(0);
-  await expect(rich).toBeVisible();
-  assert.equal(await rich.innerText(), text, "same note shows the same in Simple");
-
-  // Big kid tools reach Glass: pen first, then a sticker; the tray stays out of sight.
-  await kid.locator('[data-kid-tool="ink"]').click();
-  await expect(page.locator(".glass-layer[data-glass='on']")).toHaveCount(1, { timeout: 20_000 });
-  await expect(page.locator('[data-glass-tool="ink"]')).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".glass-tray")).toBeHidden();
-  if (qa) await page.screenshot({ path: path.join(qa, "level-simple.png") });
-  await kid.locator('[data-kid-tool="sticker"]').click();
-  await expect(page.locator('[data-glass-palette="sticker"]')).toBeVisible();
-  await kid.locator('[data-kid-tool="sticky"]').click();
-  await expect(page.locator('[data-glass-tool="sticky"]')).toHaveAttribute("aria-pressed", "true");
-
-  // Back to Research: every control of today is back; the note is untouched.
-  await level.getByRole("radio", { name: "Research", exact: true }).click();
-  await expect(page.locator(".app-shell.level-research")).toHaveCount(1);
-  await expect(page.locator(".menu-bar")).toHaveCount(1);
-  await expect(kid).toHaveCount(0);
-  const back = await controls();
-  for (const control of research) assert.ok(back.includes(control), `Research still has ${control}`);
-  // Keyboard: arrows move the level and focus follows; Research is the only Tab stop of the three.
-  const researchRadio = level.getByRole("radio", { name: "Research", exact: true });
-  await expect(level.locator('[tabindex="0"]')).toHaveCount(1);
-  await researchRadio.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(level.getByRole("radio", { name: "Student", exact: true })).toHaveAttribute("aria-checked", "true");
-  await expect(level.getByRole("radio", { name: "Student", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(researchRadio).toHaveAttribute("aria-checked", "true");
-  await expect(researchRadio).toBeFocused();
-  assert.equal(await readFile(notePath, "utf8"), disk, "switching level never changes the note");
+  if (qa) await page.screenshot({ path: path.join(qa, "one-interface.png") });
   await page.getByRole("button", { name: "Display", exact: true }).click();
   await page.keyboard.press("Escape");
+  assert.equal(await readFile(notePath, "utf8"), disk, "looking around never changes the note");
   assert.equal(await rich.innerText(), text, "same note opens the same");
 });
-console.log("PASS: level dial: Simple page + 3 tools + undo, Research full controls, no data change, Mermaid mindmap offline");
+console.log("PASS: one interface: no level dial, full menu bar for everyone, no data change, Mermaid mindmap offline");
