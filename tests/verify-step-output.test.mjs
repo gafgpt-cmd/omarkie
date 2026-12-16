@@ -191,7 +191,7 @@ test("--needs reports every tool a shard's suites reach, on whichever shard they
   assert.ok(shards.some(needs => needs.libreoffice === "false" && needs.chromium === "false" && needs.pandoc === "false"), "a shard with no converter suite installs none");
 });
 
-test("a step that prints PASS and then never exits fails with its process tree named instead of hanging verify", t => {
+test("a step that prints PASS and then never exits fails with its process tree named instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
   const started = Date.now();
   const { run, result } = verifyStep(t, `
     console.log("PASS: all good");
@@ -203,7 +203,7 @@ test("a step that prints PASS and then never exits fails with its process tree n
   assert.match(result.failed[0].notes[0], /^PASS, then still running 1 s later: \d+ .*step\.mjs/);
 });
 
-test("a step whose orphaned child still holds its output after PASS fails instead of hanging verify", t => {
+test("a step whose orphaned child still holds its output after PASS fails instead of hanging verify", { skip: process.platform !== "linux" && "verify names and ends the step tree from /proc" }, t => {
   const pidFile = path.join(tmpdir(), `verify-orphan-${process.pid}-${Date.now()}`);
   t.after(() => {
     if (!existsSync(pidFile)) return;

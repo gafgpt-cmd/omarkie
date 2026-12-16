@@ -174,8 +174,8 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
       clearTimeout(hang);
       hang = setTimeout(() => {
         hung = true;
-        const tree = descendants(child.pid);
-        notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.map(({ pid, args }) => `${pid} ${args}`).join("; ").slice(0, 600)}`);
+        const tree = child.exitCode === null && child.signalCode === null ? descendants(child.pid) : [];
+        notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.length ? tree.map(({ pid, args }) => `${pid} ${args}`).join("; ").slice(0, 600) : "the step exited, an orphan holds its output"}`);
         for (const { pid } of tree) try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ }
         setTimeout(() => {
           for (const { pid } of tree) try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }

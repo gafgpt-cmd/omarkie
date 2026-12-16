@@ -26,7 +26,9 @@ export async function closeElectron(application, grace = 10_000) {
 
 function processGroup(group) {
   const members = [];
-  for (const pid of readdirSync("/proc").filter(name => /^\d+$/.test(name))) {
+  let pids = [];
+  try { pids = readdirSync("/proc").filter(name => /^\d+$/.test(name)); } catch { /* no /proc */ }
+  for (const pid of pids) {
     try {
       if (Number(readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").at(-1).split(" ")[2]) !== group) continue;
       const type = /--type=([\w-]+)/.exec(readFileSync(`/proc/${pid}/cmdline`, "utf8"))?.[1];
