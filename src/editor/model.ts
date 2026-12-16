@@ -240,7 +240,7 @@ export class MarkdownDocument {
     return this.recordChange(0, this.text.length, source, kind, selection, source);
   }
   // Told of every move of the undo stack: a new step, one taken back, one put on again.
-  onHistory?: (step: "did" | "undid" | "redid") => void;
+  onHistory?: (step: "did" | "undid" | "redid", kind?: string, inserted?: boolean) => void;
   private readonly changeListeners = new Set<(from: number, to: number, insert: string, length: number) => void>();
   onChange(listener: (from: number, to: number, insert: string, length: number) => void) {
     this.changeListeners.add(listener);
@@ -308,7 +308,7 @@ export class MarkdownDocument {
     } else {
       this.undoStack.push({ from, removed: deleted, inserted: insert, before: before.selection, after: { ...this.selection }, kind, time: now, raw });
       if (this.undoStack.length > 100) this.undoStack.shift();
-      this.onHistory?.("did");
+      this.onHistory?.("did", kind, !!insert);
     }
     if (this.undoStack.at(-1) === previous && previous) {
       previous.after = { ...this.selection }; previous.time = now;

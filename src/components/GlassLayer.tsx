@@ -71,6 +71,7 @@ import { stickerIds, stickerAt, stickerFields, stickerFromMagnet, stickerName, t
 import { arrowDefaults, arrowFields, arrowFromMagnet, fractionIn, routeArrows, snapSpot, type ArrowEndContext, type ArrowMark, type ArrowRoute, type EndMark } from "../glass/arrow-model";
 import { glassLayerOf, layerCounts, layerMembers, manualLayerId, type GlassLayerId, type GlassStackEntry } from "../../shared/glass-layers.mjs";
 import { magnetsAt } from "../../shared/glass-scrub.mjs";
+import { glassStepName } from "../history-names";
 import { activeGlassLayer, glassScope, publishGlassLayers, queueGlassRead, queueGlassWrite, soloGlassLayer, useGlassLayerSnapshot, useGlassLayers } from "../glass/layers";
 import { useDialogFocus } from "../glass/dialog-focus";
 import { elementNode } from "../glass/element-node";
@@ -464,7 +465,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const chipGroup = useRef<string | undefined>(undefined);
   const [chip, setChip] = useState<MagicChip | null>(null);
   // `by` says what moved the journal: a write here, or an Undo/Redo replay. A plain read only syncs the depths.
-  const acceptHistory = useCallback((value?: GlassHistoryState, by?: "write" | "replay") => {
+  const acceptHistory = useCallback((value?: GlassHistoryState, by?: "write" | "replay", name?: string) => {
     if (typeof value?.canUndo !== "boolean" || typeof value.canRedo !== "boolean") return;
     const before = historyNow.current;
     const next = { canUndo: value.canUndo, canRedo: value.canRedo, undoDepth: value.undoDepth ?? 0, redoDepth: value.redoDepth ?? 0 };
@@ -472,7 +473,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
     if (before && by) {
       const grew = next.undoDepth - before.undoDepth;
       if (by === "replay") { if (grew < 0) undidStep("glass"); else if (grew > 0) redidStep("glass"); }
-      else if (grew > 0 || grew === 0 && before.redoDepth > 0 && next.redoDepth === 0) didStep("glass");
+      else if (grew > 0 || grew === 0 && before.redoDepth > 0 && next.redoDepth === 0) didStep("glass", name);
     }
     setHistoryState(current => current.canUndo === next.canUndo && current.canRedo === next.canRedo && current.undoDepth === next.undoDepth && current.redoDepth === next.redoDepth ? current : next);
   }, []);
@@ -650,7 +651,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const glassCall = useCallback(async (request: Record<string, unknown>, chipAtStart = chipGroup.current) => {
     const value = await requestGlass({ ...request, vault });
     if (value.undoState && owner.current === scope && request.note === latest.current.note) {
-      acceptHistory(value.undoState, request.action === "history" ? undefined : request.action === "undo" || request.action === "redo" ? "replay" : "write");
+      acceptHistory(value.undoState, request.action === "history" ? undefined : request.action === "undo" || request.action === "redo" ? "replay" : "write", glassStepName(request));
       if (request.action !== "undo" && request.action !== "redo") historyConflict.current = undefined;
       if (chipAtStart && chipGroup.current === chipAtStart && request.historyGroup !== chipAtStart) { chipGroup.current = undefined; setChip(null); }
     }
@@ -1242,7 +1243,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
       const detail = (event as CustomEvent).detail;
       if (detail?.note === latest.current.note && detail.vault === vault) {
         historyConflict.current = undefined;
-        if (detail.history) acceptHistory(detail.history, "write");
+        if (detail.history) acceptHistory(detail.history, "write", typeof detail.name === "string" ? detail.name : undefined);
         if (detail.reload) void load();
       }
     };

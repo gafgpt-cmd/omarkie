@@ -31,6 +31,7 @@ const PreferencesDialog = lazy(() => import("./components/PreferencesDialog").th
 import { InsertDialog } from "./components/InsertDialog";
 import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
+import { HistoryPanel } from "./components/HistoryPanel";
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
@@ -222,6 +223,7 @@ export default function App() {
   const [glassBusy, setGlassBusy] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
   const [cockpitVault, setCockpitVault] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const cockpitOpen = !!cockpitVault && cockpitVault === session.folder;
   if (!cockpitOpen && cockpitVault) setCockpitVault(null);
   // Bases (`.base`) in the file list open as read-only views; everything else opens as a document.
@@ -642,6 +644,14 @@ export default function App() {
   }
   // The Study plan docks in the same side slot and stays open while its items move the page; whatever else opens there takes the slot.
   if (cockpitOpen && (activePayload || tutorOpen || sideTile)) setCockpitVault(null);
+  // The History panel shares that slot the same way.
+  if (historyOpen && (activePayload || tutorOpen || sideTile || cockpitOpen)) setHistoryOpen(false);
+  function toggleHistory() {
+    if (historyOpen) { setHistoryOpen(false); editor()?.focus(); return; }
+    if (sideTile === "board") setCanvasRequest(null);
+    setSideTile(null); setPayload(null); setTutor(null); setCockpitVault(null);
+    setHistoryOpen(true);
+  }
   function openCockpit() {
     if (!session.folder) return;
     if (sideTile === "board") setCanvasRequest(null);
@@ -848,8 +858,8 @@ export default function App() {
     pluginRuntime.current?.event("displayChanged");
   }, [preferences]);
   const checked = useMemo(() => ({ autosave: session.autosave, source: !renderedView, focus, typewriter, sidebar: sidebarVisible, outline: filesVisible && tab === "outline", files: filesVisible && tab === "files", "file-tree": filesVisible && tab === "tree", "reading-layers": learningEnabled, fold: foldVisible, glass: glassOn, "shared-glass": sharedOn,
-    spellcheck: preferences.spellcheck }),
-    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn, preferences.spellcheck]);
+    spellcheck: preferences.spellcheck, "history-panel": historyOpen }),
+    [session.autosave, renderedView, focus, typewriter, sidebarVisible, filesVisible, tab, learningEnabled, foldVisible, glassOn, sharedOn, preferences.spellcheck, historyOpen]);
   const menuContext = editor()?.context() || "";
   const noDocument = !active;
   useEffect(() => { if (window.desktop?.viewState) void window.desktop.viewState(focus, typewriter, sidebarVisible, checked, noDocument, menuContext).catch(() => {}); }, [focus, typewriter, sidebarVisible, checked, noDocument, menuContext]);
@@ -1121,6 +1131,7 @@ export default function App() {
     else if (action === "layer-next" || action === "layer-previous") stepLayer(action, readingVisible);
     else if (action === "pane-next" || action === "pane-previous") stepPane(action === "pane-next" ? 1 : -1);
     else if (action === "side-tile") swapSideTile();
+    else if (action === "history-panel") toggleHistory();
     else if (action === "side-tile-wider" || action === "side-tile-narrower") sizeSideTile(action === "side-tile-wider" ? 1 : -1);
     else if (action === "tab-next" || action === "tab-previous") { const id = stepTab(session.documents, session.activeId, action === "tab-next" ? 1 : -1); if (id) session.setActiveId(id); }
     else if (action === "shared-glass") toggleSharedGlass();
@@ -1293,7 +1304,7 @@ export default function App() {
   /></Suspense>;
   return (
     <div
-      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
+      ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen || historyOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
       data-side-tile={sideTile ?? undefined}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
@@ -1312,6 +1323,7 @@ export default function App() {
         theme={theme}
         toggleTheme={() => chooseTheme(value => toggledTheme(value, omarchy?.mode !== "light"))}
         cockpit={window.desktop?.glass ? { open: cockpitOpen, docked: true, show: () => { if (cockpitOpen) closeCockpit(); else openCockpit(); }, reason: session.folder ? undefined : t("Open a folder first.") } : undefined}
+        history={{ open: historyOpen, docked: true, show: toggleHistory }}
         sync={window.desktop ? window.desktop.sync ? { open: syncOpen, show: () => setSyncOpen(true), reason: session.folder ? undefined : t("Open a folder first.") } : undefined : { open: syncOpen, show: () => setSyncOpen(true), companion: true }}
         tutor={tutorKey ? { open: tutorOpen, show: tutorOpen ? closeTutor : openTutor } : undefined}
         fold={foldVisible ? { stop: foldTooShort ? t("Too short to fold") : stopLabel(foldStop), close: toggleFold } : undefined}
@@ -1523,7 +1535,8 @@ export default function App() {
           </>
         )}
       </main>
-      {cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
+      {historyOpen ? <HistoryPanel close={toggleHistory} />
+        : cockpitOpen && cockpitVault ? <Suspense fallback={null}><StudyCockpit key={cockpitVault} vault={cockpitVault} note={readNote}
         close={closeCockpit} openSource={openCockpitSource} go={cockpitGo} /></Suspense>
         : sideTile && !activePayload && !tutorOpen ? <SideTile kind={sideTile} documents={session.documents} activeId={session.activeId}
         boardOpen={!!canvasRequest} openBoard={openSideBoard} close={() => { if (sideTile === "board") setCanvasRequest(null); setSideTile(null); editor()?.focus(); }} /> : payloadView}

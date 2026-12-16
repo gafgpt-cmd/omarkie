@@ -11,6 +11,7 @@ import { useLayerRows } from "../glass/layer-rows";
 import { onLayerStep } from "../glass/layer-step";
 import { commandForKey } from "../commands";
 import { takeLayerRestore } from "./workspaces";
+import { glassStepName, layerStepName } from "../history-names";
 import { t } from "../i18n";
 import type { DesktopReply } from "../types";
 import { HelpButton } from "./HelpButton";
@@ -102,7 +103,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
       }
       if (reloadLayers.current !== reload) return;
       await reload?.();
-      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true } }));
+      window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: lastHistory, reload: true, name: glassStepName({ action: "clear-layer" }) } }));
     } finally {
       if (reloadLayers.current === reload) setPulse(undefined);
     }
@@ -119,7 +120,7 @@ export default function GlassLayers({ note, vault, glassOn, onToggleGlass, openB
     setPulse(undefined);
     if (!reply?.ok) onNotice(reply?.error ?? t("Could not change the layer."));
     await reload?.();
-    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState } }));
+    if (reply?.ok) window.dispatchEvent(new CustomEvent("omarkie:glass-history", { detail: { note, vault, history: reply.value.undoState, name: layerStepName(patch, patch.name !== undefined && patch.order !== undefined && !stack.some(entry => entry.id === layer)) } }));
     return !!reply?.ok;
   };
 
