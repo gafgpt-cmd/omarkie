@@ -35,7 +35,7 @@ test("without a version tag, the commit count makes every newer build sort newer
   assert.match(version, new RegExp(`^99999\\.0\\.0\\.r${count}\\.g[0-9a-f]+$`));
   const vercmp = (a, b) => Number(execFileSync("vercmp", [a, b], { encoding: "utf8" }));
   try { vercmp("1", "1"); } catch { return t.skip("vercmp (pacman) not installed"); }
-  // The air7 case: a later commit with a lower-sorting hash must still upgrade.
+  // A later commit with a lower-sorting hash must still upgrade.
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-228-g9d622b4"), archPkgver("0.4.0", "v0.4.0-227-gfe5084b")), 1);
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-1000-gaaaaaaa"), archPkgver("0.4.0", "v0.4.0-999-gfffffff")), 1);
   assert.equal(vercmp(archPkgver("0.4.0", "v0.4.0-228-g9d622b4"), "0.4.0.r0.gfe5084b"), 1);
