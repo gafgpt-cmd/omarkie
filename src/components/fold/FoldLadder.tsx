@@ -6,7 +6,7 @@ import type { FoldRouteView, FoldState } from "../../types";
 import type { FoldStop } from "./stops";
 import type { LadderState } from "./useLadder";
 
-interface ModelLine { entry: Pick<WrittenUnit, "takeaway" | "topic"> & Partial<Pick<WrittenUnit, "key" | "checks">>; stale: boolean; meta: FoldMeta }
+interface ModelLine { entry: Pick<WrittenUnit, "takeaway" | "topic"> & Partial<Pick<WrittenUnit, "key" | "checks" | "role">>; stale: boolean; meta: FoldMeta }
 export type ModelLines = ReadonlyMap<string, ModelLine>;
 export const TopicModelLines = createContext<ModelLines | undefined>(undefined);
 

@@ -90,6 +90,10 @@ try {
   await expect(view).toHaveAttribute("data-stop", "key");
   await laidOut(page);
 
+  // NEW-1: the Layers hint names the share the slider shows for this note, never a fixed guess.
+  const share = await view.locator('.fold-stop[data-stop="key"] > small:not(.fold-ticks)').textContent();
+  await expect.poll(() => page.locator(".rail-fold-hint").textContent().then(text => text.match(/\d+\s?%/g)), { timeout: 3_000 }).toEqual([share]);
+
   // Peek: Enter opens the line's Full source under it; the stop and the line's y never change; Esc puts it back.
   const definitionUnit = unit(page, DEFINITION);
   await focusUnit(page, DEFINITION);

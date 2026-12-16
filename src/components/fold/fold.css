@@ -718,6 +718,8 @@
   overflow-wrap: break-word;
   text-align: start;
 }
+.fold-estudio-trigger[aria-expanded="false"]:not(.fold-estudio-value *) { display: flex; align-items: flex-end; }
+.fold-estudio-trigger[aria-expanded="false"]:not(.fold-estudio-value *) > :not(.fold-estudio-fact-text) { flex: none; }
 .fold-estudio-trigger[aria-expanded="false"]:not(.fold-estudio-value *) .fold-estudio-fact-text {
   display: -webkit-inline-box;
   max-inline-size: 100%;

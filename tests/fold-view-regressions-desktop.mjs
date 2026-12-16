@@ -615,12 +615,16 @@ const ringColour = shadow => /(rgba?\([^)]+\)|color\([^)]+\))/.exec(shadow)?.[1]
     try {
       const memory = page.getByRole("button", { name: t("Memory fold"), exact: true });
       await expect(memory).toBeVisible({ timeout: 3_000 });
-      await expect(memory).toHaveAttribute("title", `${t("Memory fold")} · Enter`, { timeout: 3_000 });
+      await expect(memory).toHaveAttribute("title", t("Memory fold · Q"), { timeout: 3_000 });
       await memory.press("Enter");
       await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(memory).toBeFocused();
-      gate(true, "T11 long: Memory fold names Enter, opens through it and returns focus after Escape");
+      await page.locator(".fold-document").focus();
+      await page.keyboard.press("q");
+      await expect(page.getByRole("dialog").getByRole("textbox", { name: t("Your answer"), exact: true })).toBeFocused();
+      await page.keyboard.press("Escape");
+      gate(true, "T11 long: Memory fold names its letter key Q, opens through Enter and Q and returns focus after Escape");
     } catch (error) {
       gate(false, `T11 long: ${error.message.split("\n")[0]}`);
     }

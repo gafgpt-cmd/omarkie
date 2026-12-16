@@ -87,7 +87,7 @@ function watchRowExtras(changed: () => void) {
 }
 
 // Fold replaces the rendered page with local author words or the grounded Estudio sheet.
-export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
+export default function FoldView({ id, title, name, memory, content, askNote, saved, stop, setStop, reportTooShort, reportPercents, close, start, leave, reveal, marks, note, vault, savedContent, canWrite, preferences, out, editions, recallJudge, openPalace, ladderModel, searchQuery }: {
   id: string;
   /** Note name, the Topic title when the note has no single leading H1. */
   title: string;
@@ -102,6 +102,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   stop: FoldStop;
   setStop(stop: FoldStop): void;
   reportTooShort(tooShort: boolean): void;
+  // The share of words each stop keeps, as the slider shows it; null when the view goes.
+  reportPercents?(percents: number[] | null): void;
   close(): void;
   start: FoldStart;
   leave(line: number, focused: boolean): void;
@@ -165,6 +167,8 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   const index = short && !edition ? 0 : stop === "estudio" ? localLast : STOPS.indexOf(stop);
   const percents = useMemo(() => STOPS.map(level => folded ? (folded.total ? Math.round(folded.shown[level] / folded.total * 100) : 0)
     : ladder.total ? Math.round(ladder.stops[level].shown / ladder.total * 100) : 100), [ladder, folded]);
+  useLayoutEffect(() => { reportPercents?.(percents); }, [percents, reportPercents]);
+  useLayoutEffect(() => () => reportPercents?.(null), [reportPercents]);
   // Brief that keeps every word of Full is one stop, not two.
   const merged = !folded && ladder.stops.brief.shown === ladder.stops.full.shown ? STOPS.indexOf("brief") : -1;
   useEffect(() => { if (stop === "brief" && merged >= 0 && !short) setStop("full"); }, [stop, merged, short, setStop]);
@@ -179,6 +183,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
   // The Fold row in the Layers panel carries Cut, Growth, Edition and the exports too.
   const rowExtras = useSyncExternalStore(watchRowExtras, findRowExtras);
   const openPatient = () => { player.current?.pause(); setPatient(true); };
+  const openRecall = () => { player.current?.pause(); setRecall({ ladder, content }); };
   // The strip rides inside the page, above the first fold line; it outlives rebuilds so its focus does too.
   const [strip] = useState(() => Object.assign(document.createElement("div"), { className: "fold-strip" }));
   const showStrip = !short && (groups.length > 0 || feed.uncarded > 0 || signals);
@@ -1144,6 +1149,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     else if ((key === "h" || key === "H") && unit?.kind === "words" && target === unit.root && !cut && !growth) selectLine(unit);
     else if ((key === "e" || key === "E") && editions && !estudioShown) toggleEdition();
     else if ((key === "p" || key === "P") && !edition && !choosing && !onButton && !target.closest("input,textarea,select")) openPatient();
+    else if ((key === "q" || key === "Q") && !edition && !choosing && !short && !onButton && !target.closest("input,textarea,select")) openRecall();
     else if (key === "?" && !edition && !estudioShown && !topicShown) { const asked = unit ?? engine.current?.unitAtLine(engine.current.topLine()); if (asked) togglePeek(asked, "ask"); }
     else if ((key === "c" || key === "C") && !edition && !estudioShown && !topicShown && !target.closest("button:not([data-compare-handle]):not(.fold-seam)")) toggleCut();
     else if ((key === "t" || key === "T") && !edition && !estudioShown && !topicShown && !onButton) void toggleGrowth();
@@ -1214,7 +1220,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
     {peek && engine.current && createPortal(peek.mode === "ask" && ask
       ? <FoldAsk key={`${ask.answer.elementId}:${ask.answer.stop}`} answer={ask.answer} shown={ask.shown} note={askNote} saved={saved}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} />
-      : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line} redFlag={flags.some(flag => flag.line === peek.unit.unit.line)}
+      : <FoldEvidence html={engine.current.source(peek.unit)} line={peek.unit.unit.line} redFlag={flags.some(flag => flag.line === peek.unit.unit.line)} role={modelLines.get(peek.unit.unit.elementId)?.entry.role}
           open={() => reveal(peek.unit.unit.line, peek.unit.root.getBoundingClientRect().top)} ask={() => togglePeek(peek.unit, "ask")} />, peek.host)}
     <svg className="fold-pen-trail" aria-hidden="true"><polyline ref={ink} /></svg>
     {lens && engine.current && section.current && showing(lens.unit) && <FoldLens frame={section.current} root={lens.unit.root} html={engine.current.source(lens.unit)} marks={lensMarks} x={lens.x} y={lens.y} />}
@@ -1276,7 +1282,7 @@ export default function FoldView({ id, title, name, memory, content, askNote, sa
         exportSlides={window.desktop?.exportGlass && (exportLevel === "key" || exportLevel === "estudio")
           ? { disabled: exportDisabled || short, reason: exportReason ?? (short ? t("Too short to fold") : undefined), run: () => void exportStop("slides") } : undefined}
         recall={!edition && !choosing && !short && <button type="button" className="fold-recall-toggle fold-recall-open" aria-haspopup="dialog"
-          aria-label={t("Memory fold")} title={`${t("Memory fold")} · Enter`} onClick={() => { player.current?.pause(); setRecall({ ladder, content }); }}>
+          aria-keyshortcuts="Q" aria-label={t("Memory fold")} title={t("Memory fold · Q")} onClick={openRecall}>
           <Brain size={15} aria-hidden="true" /><span>{t("Recall")}</span></button>}
         patient={!edition && !choosing && <button type="button" className="fold-recall-toggle fold-patient-open" aria-haspopup="dialog"
           aria-keyshortcuts="P" aria-label={t("Patient handout")} title={t("Patient handout · P")} onClick={openPatient}>
