@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g6-"));
@@ -69,7 +69,7 @@ async function openGlass(page) {
     await page.keyboard.press("Escape");
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await rich.click({ position: { x: 4, y: 4 } });
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -83,7 +83,7 @@ async function shoot(page, app, width, theme, name) {
 }
 
 async function reload(page, app, width, theme) {
-  await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+  await setSettings(page, { "omarkie-theme": theme });
   await page.reload();
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   const rich = page.locator(".document-editor:not([hidden]) .rich-document");
@@ -376,7 +376,7 @@ await writeFile(path.join(home, "session.json"), JSON.stringify(session(vault, d
   try {
     await page.locator(".document-editor:not([hidden]) .rich-document").getByRole("heading", { name: "Cells", exact: true }).waitFor({ timeout: 30_000 });
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     await page.locator(".document-editor:not([hidden]) .rich-document").click({ position: { x: 4, y: 4 } });
     await page.keyboard.press("g");
     await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");

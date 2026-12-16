@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
 const sourceModeLabel = createTranslator("en")("源码模式");
 
@@ -104,7 +104,7 @@ try {
   if (process.platform === "linux") await display("Learning mode", true);
   else if ((await key("Learning mode").getAttribute("aria-pressed")) !== "true") await key("Learning mode").click();
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await rich.click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("g");
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -163,7 +163,7 @@ try {
   const kinds = { heading: "heading", paragraph: "paragraph", item: "list-item", cell: "table-cell", image: "image", formula: "formula", code: "code", callout: "callout" };
   for (const [theme, width] of themes) {
     if (theme !== "light" || width !== 1440) {
-      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+      await setSettings(page, { "omarkie-theme": theme });
       await page.reload();
       await expect(rich.getByRole("heading", { name: "Element boxes", exact: true })).toBeVisible();
       await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -187,7 +187,7 @@ try {
     await expect(selectedBox).toBeHidden();
     await resize(1440);
   }
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await page.reload();
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
   await expect(page.locator(".element-halo")).toHaveAttribute("data-element-halo", "on");

@@ -11,7 +11,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 import { wavInfo } from "../shared/voice.mjs";
 import { speechWav } from "./lecture-audio.mjs";
 
@@ -229,14 +229,14 @@ try {
   await page.locator("[data-glass-undo]").click();
   await expect(lectureCard).toHaveCount(0);
   // Light and dark, wide and narrow.
-  await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
+  await setSettings(page, { "omarkie-theme": null });
   await page.reload();
   await ready(page);
   await glass(page);
   await resize(app, page, 1440);
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
   await capture(page, "voice-light-1440");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
   // The theme is read at startup, so reload to show it.
   await page.reload();
   await ready(page);
@@ -246,7 +246,7 @@ try {
   await resize(app, page, 720);
   await expect(page.locator('[data-voice-memo]').first()).toBeVisible();
   await capture(page, "voice-dark-720");
-  await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
+  await setSettings(page, { "omarkie-theme": null });
   await page.reload();
   await ready(page);
   await glass(page);

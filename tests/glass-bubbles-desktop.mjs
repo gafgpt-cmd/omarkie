@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-bubble-")));
 const vault = path.join(home, "vault"), doc = "review.md", file = path.join(vault, doc);
@@ -84,7 +84,7 @@ try {
   await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
   await resize(1440);
   await learning();
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await rich.click({ position: { x: 4, y: 4 } });
   await page.keyboard.press("g");
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -267,7 +267,7 @@ try {
 
   // Every state at both themes and widths: open, X-ray, thread, blocked identifiers.
   for (const [theme, width] of [["light", 720], ["omarchy-dark", 1440], ["omarchy-dark", 720]]) {
-    await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+    await setSettings(page, { "omarkie-theme": theme });
     await page.reload();
     await expect(rich.getByRole("heading", { name: "Bubble review", exact: true })).toBeVisible();
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
@@ -299,7 +299,7 @@ try {
     await shot(`blocked-${theme}-${width}`);
     await closeBubble();
   }
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
 
   // Restart: the bubble and its thread come back from the glass journal.
   await app.close();

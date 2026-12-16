@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
 import { GlassService } from "../electron/glass-service.mjs";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-review-budget-"));
@@ -52,7 +52,7 @@ for (const language of ["en", "es"]) {
     const open = page.locator("[data-srs-open]").first();
     await expect(open).toHaveAttribute("data-srs-count", "4");
     for (const theme of ["light", "omarchy-dark"]) {
-      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+      await setSettings(page, { "omarkie-theme": theme });
       await page.reload();
       await page.locator(".document-editor:not([hidden]) .rich-document").click({ position: { x: 4, y: 4 } });
       await openGlassFromSaved(page);

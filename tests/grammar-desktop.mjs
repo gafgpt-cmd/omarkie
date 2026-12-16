@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "playwright/test";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const directory = await mkdtemp(path.join(os.tmpdir(), "omarkie-grammar-"));
@@ -55,7 +55,7 @@ try {
     await expect(settings).toBeVisible();
   };
   await expect(rich.getByRole("heading", { name: "Sample" })).toBeVisible();
-  await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
+  await setSettings(page, { "omarkie-autosave": "false" });
   await page.reload();
   await expect(rich.getByRole("heading", { name: "Sample" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Check grammar…" })).toHaveCount(0);

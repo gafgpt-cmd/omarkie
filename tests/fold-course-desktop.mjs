@@ -3,6 +3,7 @@ import { mkdir, readFile, stat, truncate, writeFile } from "node:fs/promises";
 import path from "node:path";
 import axe from "axe-core";
 import { expect } from "playwright/test";
+import { setSettings } from "./desktop-window.mjs";
 import { launch, rich, theme } from "./fold-desktop.mjs";
 import { assertWorkBudget, readWork, watchWork } from "./frame-cadence.mjs";
 
@@ -49,8 +50,8 @@ for (const language of ["en", "es"]) {
     for (let n = 1; n <= 17; n++) await writeFile(path.join(folder, "Course", `${n}.md`), `# Chapter ${n}\n\nA gate separates two pools.\n`);
     await page.getByRole("button", { name: t("刷新文件夹"), exact: true }).click();
     await expect(page.getByRole("button", { name: OUTSIDE, exact: true })).toBeVisible();
+    await setSettings(page, { "omarkie-autosave": "false" });
     const seeded = await page.evaluate(async ({ index, lock, outside, fsrsCue, readingCue, warning }) => {
-      localStorage.setItem("omarkie-autosave", "false");
       const link = { action: "srs-answer", magnet: "card", front: fsrsCue, back: "Never both.", grade: "again" };
       const prepared = await window.desktop.glass({ action: "add", note: lock, magnet: "course-seed", fields: {
         kind: "sticker", sticker: "question", x: 4, y: 4, w: 32, h: 32,

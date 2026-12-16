@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 import { cardFields } from "../shared/glass-cards.mjs";
 import { stickerFields } from "../src/glass/sticker-model.ts";
@@ -240,7 +240,7 @@ try {
   await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
   await expect(page.locator(".document-editor:not([hidden]) .rich-document")).not.toContainText("Note Steep = close contours");
   for (const [theme, width] of [["light", 1440], ["omarchy-dark", 1440], ["light", 720], ["omarchy-dark", 720]]) {
-    await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+    await setSettings(page, { "omarkie-theme": theme });
     await page.reload();
     await expect(rich.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);

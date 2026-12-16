@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
 import sharp from "sharp";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-clips-live-"));
 const vault = path.join(home, "vault"), doc = "map.md", file = path.join(vault, doc);
@@ -260,7 +260,7 @@ try {
   await expect.poll(() => page.locator(".glass-cutout img").count()).toBe(2);
 
   // Light and dark at 1440 and 720.
-  await page.evaluate(() => localStorage.removeItem("omarkie-theme"));
+  await setSettings(page, { "omarkie-theme": null });
   await page.reload();
   await ready(page);
   await learning(page, true);
@@ -273,7 +273,7 @@ try {
   await expect(page.locator(".glass-clip[data-folded]")).toBeVisible();
   await expect(page.locator(".glass-extra-page[data-paper=grid]")).toBeVisible();
   await shot(page, "g13-light-720");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
   await page.reload();
   await ready(page);
   await learning(page, true);

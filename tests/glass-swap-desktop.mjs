@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g22-"));
@@ -76,7 +76,7 @@ try {
     await page.keyboard.press("Escape");
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await rich.click({ position: { x: 4, y: 4 } });
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -332,7 +332,7 @@ try {
   assert.ok(box && box.x >= 0 && box.x + box.width <= 720, `panel fits 720: ${JSON.stringify(box)}`);
   await page.screenshot({ path: path.join(shots, "g22-panel-light-720.png") });
   await close();
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "dark"));
+  await setSettings(page, { "omarkie-theme": "dark" });
   await page.reload();
   await rearm();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));
@@ -344,7 +344,7 @@ try {
   await expect.poll(() => page.evaluate(() => innerWidth)).toBe(720);
   await page.screenshot({ path: path.join(shots, "g22-panel-dark-720.png") });
   await close();
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await page.reload();
   await rearm();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1440, 900));

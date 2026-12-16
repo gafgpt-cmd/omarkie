@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 import { requestBridge } from "../electron/tutor-transport.mjs";
 
 const home = await realpath(await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-landmarks-")));
@@ -110,7 +110,7 @@ async function open() {
     if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
   }
   await expect(rich).toHaveAttribute("contenteditable", "false");
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+  await setSettings(page, { "omarkie-theme": "light" });
   await rich.click({ position: { x: 4, y: 4 } });
   await openGlassFromSaved(page);
   await expect(page.locator(".glass-layer")).toHaveAttribute("data-glass", "on");
@@ -183,7 +183,7 @@ try {
   await expect.poll(() => second.page.evaluate(() => innerWidth)).toBe(1440);
   const rich = second.page.locator(".document-editor:not([hidden]) .rich-document");
   async function reloadTheme(theme) {
-    await second.page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+    await setSettings(second.page, { "omarkie-theme": theme });
     await second.page.reload();
     await second.page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await expect(rich.getByRole("heading", { name: "Memory", exact: true })).toBeVisible();

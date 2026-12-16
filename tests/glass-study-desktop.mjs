@@ -10,7 +10,7 @@ import electron from "electron";
 import sharp from "sharp";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 if (process.platform === "win32") process.exit(0);
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g14-"));
@@ -192,7 +192,7 @@ async function waitDue(folder, env, count) {
     await expect(page.locator("[data-exam-toggle]")).toHaveAttribute("aria-pressed", "false");
 
     // 720 dark baseline, then restart: hidden labels stay hidden.
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+    await setSettings(page, { "omarkie-theme": "omarchy-dark" });
     await page.reload();
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await openGlass(page);

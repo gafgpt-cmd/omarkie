@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { fullSize, headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { fullSize, headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "bases-desktop-"))), vault = path.join(root, "vault"), profile = path.join(root, "profile");
@@ -36,11 +36,11 @@ async function launch(language) {
   page.on("pageerror", error => errors.push(error.message));
   page.on("request", request => { if (/^https?:/.test(request.url())) outbound.push(request.url()); });
   await fullSize(application, page);
-  await page.evaluate(() => localStorage.setItem("omarkie-autosave", "false"));
+  await setSettings(page, { "omarkie-autosave": "false" });
   return { application, page, errors, outbound };
 }
 async function theme(page, name) {
-  await page.evaluate(name => { localStorage.setItem("omarkie-theme", name); localStorage.setItem("omarkie-theme-chosen", "true"); }, name);
+  await setSettings(page, { "omarkie-theme": name, "omarkie-theme-chosen": "true" });
   await page.reload(); await page.locator(".app-shell").waitFor();
 }
 

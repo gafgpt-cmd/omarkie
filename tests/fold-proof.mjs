@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { _electron as electron, expect } from "playwright/test";
 import { createTranslator } from "../shared/i18n.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 import { resize } from "./fold-desktop.mjs";
 
 const scratch = mkdtempSync(path.join(os.tmpdir(), "omarkie-fold-proof-"));
@@ -196,7 +196,7 @@ export async function recordMoment(moment, variant, { notes, activeId, env = {},
     // The theme is a stored preference of the renderer profile: written once the app has stored its own default
     // (a write before that is overwritten), then the page loads with it from its first paint.
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
-    await page.evaluate(theme => { localStorage.setItem("omarkie-theme", theme); localStorage.setItem("omarkie-theme-chosen", "true"); }, variant.theme);
+    await setSettings(page, { "omarkie-theme": variant.theme, "omarkie-theme-chosen": "true" });
     await page.reload();
     await page.waitForFunction(() => performance.getEntriesByName("omarkie:first-document-painted").length > 0);
     await expect.poll(() => page.evaluate(() => document.documentElement.dataset.theme)).toBe(variant.theme);

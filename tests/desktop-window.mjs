@@ -62,6 +62,19 @@ export async function fullSize(application, page) {
 
 export { menuCommand } from "./menu-command.mjs";
 
+// App settings (theme, auto-save, ...) live in the desktop settings file; the renderer reads it on its next load.
+// A null value removes the setting, also from localStorage, which the app would otherwise adopt again.
+export function setSettings(page, entries) {
+  return page.evaluate(entries => {
+    const settings = JSON.parse(window.desktop.loadSettings() ?? "{}");
+    for (const [key, value] of Object.entries(entries)) {
+      if (value === null) { delete settings[key]; localStorage.removeItem(key); }
+      else settings[key] = value;
+    }
+    window.desktop.saveSettings(JSON.stringify(settings));
+  }, entries);
+}
+
 // Press G only when the saved glass state is off.  Checking .glass-layer.count() is racy after a
 // restart: the async glassState read may not have landed yet, so a G press could toggle glass off.
 export async function openGlassFromSaved(page) {

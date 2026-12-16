@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-merge-"));
@@ -241,7 +241,7 @@ try {
   await expect.poll(bytes).toEqual(beforePlain);
 
   // Dark mode at 1440 and 720 keeps the dialog readable.
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
   await ready(page);
   await resize(app, page, 1440);
   await expect(glassOf(page)).toHaveAttribute("data-glass", "on");

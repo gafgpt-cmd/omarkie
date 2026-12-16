@@ -10,7 +10,7 @@ import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { stableHost } from "./frame-cadence.mjs";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g9-"));
 const vault = path.join(home, "vault"), doc = "review.md";
@@ -127,7 +127,7 @@ async function foldState(page, kind, open) {
 {
   const { app, page, env, errors } = await boot();
   try {
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     const rich = await openGlass(page);
     await resize(app, page, 1440);
     // Put the caret in the first paragraph so new cards anchor there.
@@ -261,7 +261,7 @@ async function foldState(page, kind, open) {
 
     await page.keyboard.press("Escape");
     await resize(app, page, 1440);
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     await page.screenshot({ path: path.join(evidence, "g9-cards-light-1440.png") });
     assert.equal(errors.length, 0, errors.join("\n"));
   } finally { await app.close(); }
@@ -291,7 +291,7 @@ async function foldState(page, kind, open) {
     // Baselines capture the settled state, not an animation frame.
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["light", "dark"]) for (const width of [1440, 720]) {
-      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+      await setSettings(page, { "omarkie-theme": theme });
       await page.reload();
       const rich = await openGlass(page);
       await resize(app, page, width);
@@ -322,7 +322,7 @@ async function foldState(page, kind, open) {
   await writeFile(path.join(folder, benchDoc), bench, "utf8");
   const { app, page, env } = await boot(data, folder, benchDoc, bench);
   try {
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     const rich = await openGlass(page, "Bench");
     await resize(app, page, 1440);
     // Same proof as the sticky budget: toggle the glass off and time the mount to first committed layout.

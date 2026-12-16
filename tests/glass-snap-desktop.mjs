@@ -12,7 +12,7 @@ import { decode } from "@toon-format/toon";
 import sharp from "sharp";
 import { setTimeout as delay } from "node:timers/promises";
 import { assertFrameCadence, assertWorkBudget, readWork, stableHost, watchWork } from "./frame-cadence.mjs";
-import { headlessArguments, isolatedEnvironment } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, setSettings } from "./desktop-window.mjs";
 import { GlassService } from "../electron/glass-service.mjs";
 
 if (process.platform === "win32") process.exit(0);
@@ -371,7 +371,7 @@ try {
   await resize(app, page, 720);
   await capture(page, "snap-light-720");
   await resize(app, page, 1440);
-  await page.evaluate(() => localStorage.setItem("omarkie-theme", "omarchy-dark"));
+  await setSettings(page, { "omarkie-theme": "omarchy-dark" });
   await page.reload();
   await ready(page);
   await learning(page, true);

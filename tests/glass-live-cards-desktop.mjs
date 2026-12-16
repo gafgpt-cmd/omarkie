@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import electron from "electron";
 import { _electron as launch, expect } from "playwright/test";
 import { decode } from "@toon-format/toon";
-import { headlessArguments, isolatedEnvironment, openGlassFromSaved } from "./desktop-window.mjs";
+import { headlessArguments, isolatedEnvironment, openGlassFromSaved, setSettings } from "./desktop-window.mjs";
 
 // Synthetic dosing only; no real protocol, drug or dose table is involved.
 const home = await mkdtemp(path.join(os.tmpdir(), "omarkie-glass-g16-"));
@@ -113,7 +113,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
 {
   const { app, page, env, errors } = await boot();
   try {
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     const rich = await openGlass(page);
     await resize(app, page, 1440);
     await rich.locator("p[data-cid]", { hasText: firstLine }).click();
@@ -186,7 +186,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
 {
   const { app, page, env, errors } = await boot();
   try {
-    await page.evaluate(() => localStorage.setItem("omarkie-theme", "light"));
+    await setSettings(page, { "omarkie-theme": "light" });
     const rich = await openGlass(page);
     await resize(app, page, 1440);
     await rich.locator("p[data-cid]", { hasText: secondLine }).click();
@@ -291,7 +291,7 @@ const flowCard = page => page.locator('.glass-card[data-card-kind="flow"]');
   try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const theme of ["light", "dark"]) for (const width of [1440, 720]) {
-      await page.evaluate(theme => localStorage.setItem("omarkie-theme", theme), theme);
+      await setSettings(page, { "omarkie-theme": theme });
       await page.reload();
       await openGlass(page);
       await resize(app, page, width);
