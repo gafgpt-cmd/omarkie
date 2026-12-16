@@ -2376,7 +2376,7 @@ export default function GlassLayer({ documentId, editor, root, nodes, groups, no
   const setTimelineDuration = useCallback((id: string, duration: number) => {
     if (!(duration > 0)) return;
     setTimelines(current => current.map(item => item.id === id ? { ...item, duration } : item));
-    void send({ action: "set", magnet: id, historyGroup: id, fields: { duration } });
+    void send({ action: "set", magnet: id, historyGroup: id, historyFold: true, fields: { duration } });
   }, [send]);
 
   const removeTimeline = useCallback((id: string) => {
