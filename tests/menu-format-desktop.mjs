@@ -197,7 +197,8 @@ await runMenuAudit(async () => {
     for (const checked of [false, true]) {
       await field.setChecked(checked, { force: true });
       await expect.poll(async () => (await preferenceState())[key]).toBe(checked);
-      if (key === "spellcheck") await expect(rich()).toHaveAttribute("spellcheck", String(checked));
+      // The app underlines typos itself (spelling-desktop), so Chromium's own spellcheck stays off.
+      if (key === "spellcheck") await expect(rich()).toHaveAttribute("spellcheck", "false");
     }
     if (["imageAutoUpload", "remoteImages"].includes(key)) await field.uncheck({ force: true });
     pass(`Preferences: ${t(label)}`, "Both checkbox states save; remote access restored to off");
