@@ -5,10 +5,10 @@ commands:
   prepare: npm ci && node -e "require('electron')" && npx playwright install chromium
   # The host lock serializes Electron runs. No wait limit: a lock wait is a queue, never a test result.
   test: >-
-    flock /tmp/omarkie-electron.lock xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
+    flock -o /tmp/omarkie-electron.lock.gate flock -o /tmp/omarkie-electron.lock xvfb-run -d sh -c 'OMARKIE_TEST_DISPLAY="$DISPLAY" OMARKIE_TEST_HIDDEN=0 OMARKIE_VERIFY_PERF=report npm run verify -- --changed origin/main --targeted-only'
   # Lint takes the lock only to stay off a verify run's CPU. A long wait (exit 75) runs it unlocked: its result does not depend on the lock.
   lint: >-
-    sh -c 'flock -w 600 -E 75 /tmp/omarkie-electron.lock npm run lint; rc=$?; [ "$rc" -eq 75 ] || exit "$rc"; echo "electron lock busy 10m: lint runs unlocked" >&2; exec npm run lint'
+    sh -c 'flock -w 600 -E 75 -o /tmp/omarkie-electron.lock npm run lint; rc=$?; [ "$rc" -eq 75 ] || exit "$rc"; echo "electron lock busy 10m: lint runs unlocked" >&2; exec npm run lint'
 review:
   path_instructions:
     - path: "*"

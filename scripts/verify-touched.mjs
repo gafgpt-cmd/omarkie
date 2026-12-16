@@ -7,7 +7,8 @@
 // A locale fragment maps through the keys it changes: app files using a key climb as above, suites naming a key or value run.
 // package.json and the lockfile map through the packages they change: the app files and suites importing one, the steps
 // running its bin (a lockfile entry counts for every direct dependency pulling it in). `scripts` only feed the core chain:
-// suite commands live in scripts/verify-durations. Any other package.json field still runs the whole plan.
+// suite commands live in scripts/verify-durations. Any other package.json field, or a package the root build entry points
+// (vite*.config, index.html) import, still runs the whole plan.
 // A touched runtime file still unreached (App.tsx, electron/main.mjs) cannot be mapped: the whole plan runs,
 // or with `--targeted-only` (the local gate) only the reached steps: the CI shards run the whole plan.
 import assert from "node:assert/strict";
@@ -22,6 +23,8 @@ const CORE_OWNED = [/^(docs|design|skills|\.github|scripts|tests)\//, /\.md$/i, 
 const LOCALE_FRAGMENT = /^shared\/locales\/([^/]+)\/[^/]+\.json$/;
 // i18next plural keys (`{{count}} cards_one`) are looked up by their base key.
 const PLURAL = /_(?:zero|one|two|few|many|other)$/;
+// Root build entry points: every desktop suite loads the bundle they produce.
+const BUILD_ENTRY = /^(?:vite[^/]*\.config\.[cm]?[jt]s|index\.html)$/;
 const DEPENDENCY_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides"];
 
 const IMPORT = /\b(?:import|export)\b[^'"]*?\bfrom\s+['"](\.[^'"]+\.m?js)['"]|\bimport\s*\(?\s*['"](\.[^'"]+\.m?js)['"]/g;
@@ -80,7 +83,7 @@ const changedKeys = (head, base) => [...new Set([...Object.keys(head), ...Object
 // (app files to map, strings a suite's closure must contain, steps to add) or `{ unmapped: reason }`; undefined for other paths.
 // `read`/`readBase(file)`: text at HEAD / the merge base or undefined; `sources()`: [file, text] of app files;
 // `steps`: the full verify plan.
-function derivations({ read, readBase, sources, steps }) {
+function derivations({ read, readBase, sources, build = () => [], steps }) {
   const parse = file => [JSON.parse(read(file) ?? "{}"), JSON.parse(readBase(file) ?? "{}")];
   const locale = file => {
     const [head, base] = parse(file);
@@ -97,6 +100,8 @@ function derivations({ read, readBase, sources, steps }) {
   };
   const packages = names => {
     const forms = names.flatMap(specifiers);
+    const bundler = build().find(([, text]) => forms.some(form => text.includes(form)));
+    if (bundler) return { unmapped: `${bundler[0]} builds with it` };
     const files = sources().filter(([, text]) => forms.some(form => text.includes(form))).map(([source]) => source);
     const bins = new Set(names.flatMap(name => {
       const bin = JSON.parse(read(`node_modules/${name}/package.json`) ?? "{}").bin;
@@ -222,7 +227,8 @@ export function changedPlan(root, scripts, steps, ref, { targetedOnly = false } 
   const read = file => { const absolute = path.join(root, file); return existsSync(absolute) ? readFileSync(absolute, "utf8") : undefined; };
   const readBase = file => { try { return execFileSync("git", ["show", `${touched.base}:${file}`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 2 ** 20 }); } catch { return undefined; } };
   let texts;
-  const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), steps });
+  const build = () => readdirSync(root).filter(file => BUILD_ENTRY.test(file)).map(file => [file, read(file)]);
+  const derive = derivations({ read, readBase, sources: () => texts ??= sourceTexts(root), build, steps });
   const graph = sourceImporters(root);
   const plan = touchedPlan({ steps, core, files: touched.files, read, closure: files => importClosure(files, root), importers: file => graph.get(file) ?? [], derive, fallback: !targetedOnly });
   const head = `verify --changed ${ref} (base ${touched.base.slice(0, 12)}): ${touched.files.length} touched files`;
@@ -281,7 +287,7 @@ function selfTest() {
   const app = [["src/glass/Calc.tsx", 't("Calculate"); t("{{count}} cells", { count })'], ["src/menu/Menu.tsx", 'import "@fontsource/inter";']];
   const derived = (files, changed) => {
     const read = file => ({ ...heads, ...changed })[file];
-    const derive = derivations({ read, readBase: file => bases[file], sources: () => app, steps });
+    const derive = derivations({ read, readBase: file => bases[file], sources: () => app, build: () => [["vite.config.ts", 'import react from "@vitejs/plugin-react";']], steps });
     return touchedPlan({ steps, core, files, read, closure, derive });
   };
   assert.deepEqual(derived(["shared/locales/es/glass-calc.json"]).steps, [...core, "node tests/glass-sticky-desktop.mjs", "node tests/menu-file-desktop.mjs"],
@@ -292,6 +298,8 @@ function selfTest() {
   assert.deepEqual(derived(["package.json"], { "package.json": manifest({ devDependencies: { playwright: "2", eslint: "9" } }) }).steps, [...core, "node tests/glass-sticky-desktop.mjs"],
     "a dependency change reaches the suites importing it");
   assert.deepEqual(derived(["package.json"], { "package.json": manifest({ devDependencies: { playwright: "1", eslint: "10" } }) }).steps, core, "a tooling dependency runs only the core");
+  assert.deepEqual(derived(["package.json"], { "package.json": manifest({ devDependencies: { playwright: "1", eslint: "9", "@vitejs/plugin-react": "5" } }) }),
+    { steps, unmapped: ["package.json (vite.config.ts builds with it)"] }, "a dependency of the bundle build runs the full plan");
   assert.deepEqual(derived(["package.json"], { "package.json": manifest({ version: "1.1.0" }) }).unmapped, ["package.json (version changed)"], "other package.json fields run the full plan");
   assert.deepEqual(derived(["package-lock.json"], { "package-lock.json": lock("1.0.0", "8.1.0") }).steps, [...core, "node tests/glass-sticky-desktop.mjs"],
     "a transitive lockfile change reaches the suites of the direct dependency pulling it in");
