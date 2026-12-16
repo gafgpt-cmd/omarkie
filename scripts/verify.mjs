@@ -140,6 +140,7 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
     const notes = [];
     // node --test top-level failures, or a desktop suite's first error and where it was thrown.
     const note = line => {
+      if (!ended) armHang(line);
       if (/^not ok \d+ - /.test(line) || (/^(\w*Error\b|FAIL:|DRIFT )/.test(line.trim()) && notes.length < 3)
         || (/\btests\/[\w.-]+\.mjs:\d+/.test(line) && !notes.some(note => /\btests\/[\w.-]+\.mjs:\d+/.test(note)))) notes.push(line.trim());
     };
@@ -164,9 +165,46 @@ function run(command, { env = process.env, prefix = "", log } = {}) {
         note(pending);
       });
     };
+    // A suite that printed PASS and then stays silent and alive is stuck in teardown (an open handle, an app or
+    // helper process holding its pipes): fail the step and end its process tree instead of waiting on the job timeout.
+    let hang, hung = false, ended = false;
+    const finish = result => { if (ended) return; ended = true; clearTimeout(hang); resolve(result); };
+    const armHang = line => {
+      if (!hang && !/^PASS\b/.test(line.trim())) return;
+      clearTimeout(hang);
+      hang = setTimeout(() => {
+        hung = true;
+        const tree = descendants(child.pid);
+        notes.unshift(`PASS, then still running ${exitGrace} s later: ${tree.map(({ pid, args }) => `${pid} ${args}`).join("; ").slice(0, 600)}`);
+        for (const { pid } of tree) try { process.kill(pid, "SIGTERM"); } catch { /* already gone */ }
+        setTimeout(() => {
+          for (const { pid } of tree) try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
+          setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); finish({ code: 1, signal: "hung after PASS", notes }); }, 1000);
+        }, 5000);
+      }, exitGrace * 1000);
+    };
     relay(child.stdout, process.stdout);
     relay(child.stderr, process.stderr);
-    child.on("close", (code, signal) => resolve({ code: code ?? 1, signal, notes }));
+    child.on("close", (code, signal) => finish(hung ? { code: 1, signal: "hung after PASS", notes } : { code: code ?? 1, signal, notes }));
+  });
+}
+
+const exitGrace = Number(process.env.OMARKIE_VERIFY_EXIT_GRACE_SECONDS) || 300;
+
+// `pid` and every process below it, from /proc (Linux); empty elsewhere.
+function descendants(pid) {
+  const parent = new Map();
+  try {
+    for (const name of readdirSync("/proc").filter(name => /^\d+$/.test(name))) {
+      try { parent.set(Number(name), Number(readFileSync(`/proc/${name}/stat`, "utf8").split(") ").at(-1).split(" ")[1])); } catch { /* exited */ }
+    }
+  } catch { return [{ pid, args: "" }]; }
+  const tree = [pid];
+  for (let index = 0; index < tree.length; index++) for (const [child, of] of parent) if (of === tree[index]) tree.push(child);
+  return tree.map(pid => {
+    let args = "";
+    try { args = readFileSync(`/proc/${pid}/cmdline`, "utf8").replaceAll("\0", " ").trim(); } catch { /* exited */ }
+    return { pid, args: args.slice(0, 120) };
   });
 }
 
