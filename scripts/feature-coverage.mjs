@@ -16,6 +16,8 @@ export const ipc = {
   savePreferences: { command: "preferences" },
   loadPluginPreferences: { internal: "reads plugin settings at startup" },
   savePluginPreferences: { command: "plugins" },
+  loadSettings: { internal: "reads app settings at startup" },
+  saveSettings: { command: "autosave" },
   payloadRequest: { ui: "Bottom bar > Study > AI summary", anchor: 'label={t("Payload")}' },
   payloadKey: { command: "preferences" },
   readResource: { command: "pdf" },
