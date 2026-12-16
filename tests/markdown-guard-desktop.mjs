@@ -93,6 +93,24 @@ try {
     assert.ok(typed < latencyMs, `${name}: keystroke took ${typed} ms`);
     assert.deepEqual(errors.slice(failures), [], `${name}: renderer errors`);
   }
+  if (!only) {
+    // A clean note another app rewrites with hostile Markdown reloads from disk into the guarded plain source.
+    const file = path.join(directory, "reloaded.md"), banner = page.locator(`${editor} .markdown-guard-banner`);
+    await writeFile(file, "# Reloaded\n\nA short note.\n");
+    const before = await page.locator(".document-editor").count(), failures = errors.length;
+    await app.evaluate(({ app }, argv) => app.emit("second-instance", {}, argv, process.cwd()), [process.execPath, root, file]);
+    await longestStall(before);
+    await expect(page.locator(`${editor} .rich-document`)).toContainText("A short note.");
+    assert.equal(await banner.count(), 0, "a short note opens in the rich view");
+    await writeFile(file, inputs["emph openers then closers"]);
+    await expect(banner).toContainText("could freeze the editor, so it opens as plain text", { timeout: 15_000 });
+    await expect(page.locator(`${editor} .cm-content`)).toBeVisible();
+    assert.equal(await page.locator(`${editor} .cm-content [class^="ͼ"]`).count(), 0, "reloaded guarded source view has no highlighting");
+    const typed = await typingLatency();
+    console.log(JSON.stringify({ name: "reloaded from disk", typed }));
+    assert.ok(typed < latencyMs, `reloaded from disk: keystroke took ${typed} ms`);
+    assert.deepEqual(errors.slice(failures), [], "reloaded from disk: renderer errors");
+  }
 } catch (error) {
   await page.screenshot({ path: path.join(directory, "failure.png") });
   console.error("screenshot:", path.join(directory, "failure.png"));

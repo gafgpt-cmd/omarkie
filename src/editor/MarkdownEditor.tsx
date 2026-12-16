@@ -31,6 +31,8 @@ import type { Heading } from "./markdown.ts";
 import { localImageSources, numberedBlocks, rememberImageSizes, speechText } from "./markdown.ts";
 import { ttsTextLimit } from "../../shared/tts.mjs";
 import { guardBlockSize, probeMarkdown } from "./markdownGuard.ts";
+// Blocks the guard must probe; null when the text is past the rich limit and is never highlighted.
+const guardBlocks = (doc: MarkdownDocument) => doc.text.length > richTextLimit ? null : doc.nodes.filter(node => node.source.length > guardBlockSize).map(node => node.source);
 export interface ReadingContext {
   nodes: readonly DocumentNode[];
   headings: readonly Heading[];
@@ -212,10 +214,14 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
     const sourceBehavior = useRef<Compartment | null>(null),
       sourceHighlight = useRef<Compartment | null>(null);
     const highlighting = () => guard.current ? [] : [codeMirror!.sourceLanguage, codeMirror!.syntaxHighlighting(codeMirror!.editorHighlightStyle)];
-    function tryRichView() {
-      guard.current = false;
-      setGuarded(false);
+    const guardProbe = useRef(0);
+    function setGuard(on: boolean) {
+      guard.current = on;
+      setGuarded(on);
       source.current?.dispatch({ effects: sourceHighlight.current!.reconfigure(highlighting()) });
+    }
+    function tryRichView() {
+      setGuard(false);
       setMode(requested.current);
     }
     const sourceOptions = () => [...(viewOptions.current.preferences?.sourceLineNumbers ? [codeMirror!.lineNumbers()] : []), codeMirror!.EditorState.readOnly.of(viewOptions.current.readOnly), codeMirror!.EditorView.editable.of(!viewOptions.current.readOnly), codeMirror!.indentUnit.of(" ".repeat(viewOptions.current.preferences?.tabSize || 2)), ...(viewOptions.current.preferences?.autoPair ? [codeMirror!.closeBrackets(), codeMirror!.keymap.of(codeMirror!.closeBracketsKeymap)] : [])];
@@ -766,11 +772,12 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         }
       };
       // Large blocks are probed off the main thread before either view parses them.
-      const large = model.current.nodes.filter(node => node.source.length > guardBlockSize).map(node => node.source);
-      if (!large.length) open();
+      const large = guardBlocks(model.current);
+      if (!large) { setGuard(true); open(); }
+      else if (!large.length) open();
       else void probeMarkdown(large).then(verdict => {
         if (cancelled) return;
-        if (!verdict.rich || !verdict.source) { guard.current = true; setGuarded(true); }
+        if (!verdict.rich || !verdict.source) setGuard(true);
         open();
       });
       return () => {
@@ -798,9 +805,18 @@ export const MarkdownEditor = forwardRef<EditorHandle, Props>(
         return;
       model.current.replaceExternal(record.content, record.lineEnding);
       advanceEditRevision();
-      if (activeMode.current) rich.current?.render(false);
+      const doc = model.current, large = guard.current ? [] : guardBlocks(doc), probe = ++guardProbe.current;
+      if (!large || large.length) { setGuard(true); setMode(false); }
+      if (activeMode.current) { if (!guard.current) rich.current?.render(false); }
       else syncSource();
       historyState();
+      if (large?.length) void probeMarkdown(large).then(verdict => {
+        if (model.current === doc && probe === guardProbe.current && guard.current && verdict.rich && verdict.source) {
+          setGuard(false);
+          if (activeMode.current) rich.current?.render(false);
+          else setMode(requested.current);
+        }
+      });
     }, [record.content, record.lineEnding]);
     useEffect(() => {
       historyState();
