@@ -99,7 +99,7 @@ export async function command(action, route = "menu") {
     const advertised = panel.getByRole("menuitem", { name: translate(item.label), exact: true }).or(panel.getByRole("menuitemcheckbox", { name: translate(item.label), exact: true }));
     await expect(advertised.locator("kbd")).toHaveText(key.replaceAll("Mod-", "Ctrl+").replaceAll("Ctrl-", "Ctrl+").replaceAll("Shift-", "Shift+").replaceAll("Alt-", "Alt+"));
     await opener.press("Enter"); await previous.evaluate(element => element?.focus()); await previous.dispose();
-    if (["new", "open", "save", "saveAs", "close-window"].includes(action)) {
+    if (["new", "open", "save", "saveAs", "close", "close-window"].includes(action)) {
       await application.evaluate(({ BrowserWindow }, key) => {
         const contents = BrowserWindow.getAllWindows()[0].webContents;
         const modifiers = ["control", ...(key.includes("Shift-") ? ["shift"] : [])];

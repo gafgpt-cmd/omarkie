@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { List, X } from "lucide-react";
 import { renderMarkdown } from "../editor/markdown";
 import { setTimelineDock } from "../glass/side-tile";
 import { t } from "../i18n";
@@ -12,13 +13,77 @@ export type SideTileKind = "note" | "board" | "tutor" | "timeline";
 export const sideTileOrder: readonly SideTileKind[] = ["note", "board", "tutor", "timeline"];
 interface OpenNote { id: string; name: string; content: string }
 
+// Which tabs a context-menu choice closes, in strip order.
+export function tabsToClose(documents: readonly { id: string }[], anchor: string, choice: "close" | "others" | "right" | "all") {
+  const at = documents.findIndex(doc => doc.id === anchor);
+  if (at < 0) return [];
+  if (choice === "close") return [anchor];
+  if (choice === "others") return documents.filter(doc => doc.id !== anchor).map(doc => doc.id);
+  if (choice === "right") return documents.slice(at + 1).map(doc => doc.id);
+  return documents.map(doc => doc.id);
+}
+const tabChoices = [["close", "Close"], ["others", "Close others"], ["right", "Close to the right"], ["all", "Close all"]] as const;
+
 // Only the active tab carries text, so the toolbar title still reads as the active note; the others draw their name in CSS.
-export function NoteTabs({ documents, activeId, select }: { documents: readonly OpenNote[]; activeId: string | null; select(id: string): void }) {
+export function NoteTabs({ documents, activeId, select, close, showList }: {
+  documents: readonly OpenNote[]; activeId: string | null; select(id: string): void; close(ids: string[], keep?: string): void; showList(): void;
+}) {
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  const strip = useRef<HTMLDivElement>(null), menuRoot = useRef<HTMLDivElement>(null);
+  useEffect(() => { strip.current?.querySelector<HTMLElement>(`[data-note-tab="${CSS.escape(activeId ?? "")}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [activeId, documents.length]);
+  useEffect(() => {
+    if (!menu) return;
+    menuRoot.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    const away = (event: PointerEvent) => { if (!menuRoot.current?.contains(event.target as Node)) setMenu(null); };
+    const leave = () => setMenu(null);
+    document.addEventListener("pointerdown", away, true);
+    window.addEventListener("blur", leave);
+    return () => { document.removeEventListener("pointerdown", away, true); window.removeEventListener("blur", leave); };
+  }, [menu]);
   if (documents.length < 2) return null;
-  return <div className="note-tabs" role="tablist" aria-label={t("Open notes")}>
-    {documents.map(doc => <button key={doc.id} type="button" role="tab" data-note-tab={doc.id} aria-selected={doc.id === activeId}
-      title={doc.name} aria-label={doc.name} data-tab-label={doc.id === activeId ? undefined : doc.name} onClick={() => select(doc.id)}>{doc.id === activeId ? doc.name : null}</button>)}
-  </div>;
+  const tabFor = (id: string) => strip.current?.querySelector<HTMLElement>(`[data-note-tab="${CSS.escape(id)}"]`);
+  const dismiss = (id: string) => { setMenu(null); tabFor(id)?.focus(); };
+  const choose = (id: string, choice: (typeof tabChoices)[number][0]) => {
+    setMenu(null);
+    const ids = tabsToClose(documents, id, choice);
+    if (ids.length) close(ids, choice === "close" || choice === "all" ? undefined : id);
+  };
+  return <span className="note-tabs-bar">
+    <div ref={strip} className="note-tabs" role="tablist" aria-label={t("Open notes")}>
+      {documents.map(doc => <span key={doc.id} className="note-tab" role="presentation" data-active={doc.id === activeId || undefined}>
+        <button type="button" role="tab" data-note-tab={doc.id} aria-selected={doc.id === activeId}
+          title={doc.name} aria-label={doc.name} data-tab-label={doc.id === activeId ? undefined : doc.name} onClick={() => select(doc.id)}
+          onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
+          onAuxClick={event => { if (event.button === 1) { event.preventDefault(); close([doc.id]); } }}
+          onContextMenu={event => {
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect(), keyboard = event.clientX === 0 && event.clientY === 0;
+            setMenu({ id: doc.id, x: Math.min(keyboard ? box.left : event.clientX, window.innerWidth - 220), y: keyboard ? box.bottom : event.clientY });
+          }}
+          onKeyDown={event => {
+            if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+            event.preventDefault();
+            const box = event.currentTarget.getBoundingClientRect();
+            setMenu({ id: doc.id, x: Math.min(box.left, window.innerWidth - 220), y: box.bottom });
+          }}>{doc.id === activeId ? doc.name : null}</button>
+        {/* Mouse-only x: a tablist may hold only tabs; Ctrl+W and the tab menu close from the keyboard. */}
+        <button type="button" className="note-tab-close" tabIndex={-1} aria-hidden="true" aria-label={t("Close tab {{name}}", { name: doc.name })} title={t("Close tab {{name}}", { name: doc.name })}
+          onMouseDown={event => event.preventDefault()} onClick={() => close([doc.id])}><X size={12} aria-hidden="true" /></button>
+      </span>)}
+    </div>
+    <button type="button" className="note-tabs-list" aria-label={t("Show open notes")} title={t("Show open notes")} onClick={showList}><List size={14} aria-hidden="true" /></button>
+    {menu && createPortal(<div ref={menuRoot} className="file-context-menu note-tab-menu" role="menu" aria-label={t("Tab actions")} style={{ left: menu.x, top: menu.y }}
+      onKeyDown={event => {
+        const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)")], index = items.indexOf(document.activeElement as HTMLButtonElement);
+        if (event.key === "Escape" || event.key === "Tab") { event.preventDefault(); event.stopPropagation(); dismiss(menu.id); return; }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        items[event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
+      }}>
+      {tabChoices.map(([choice, label]) => <button key={choice} type="button" role="menuitem" data-tab-choice={choice}
+        disabled={!tabsToClose(documents, menu.id, choice).length} onClick={() => choose(menu.id, choice)}>{t(label)}</button>)}
+    </div>, document.body)}
+  </span>;
 }
 
 // Next / previous tab, wrapping.

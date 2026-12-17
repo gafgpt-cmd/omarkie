@@ -33,6 +33,7 @@ import type { InsertKind } from "./components/InsertDialog";
 import { QuickOpen } from "./components/QuickOpen";
 const HistoryPanel = lazy(() => import("./components/HistoryPanel").then(module => ({ default: module.HistoryPanel })));
 import { NoteTabs, SideTile, sideTileOrder, sizeSideTile, stepPane, stepTab, useFocusRing, type SideTileKind } from "./components/DeskManners";
+import { useSidebarGrip } from "./components/right-panel";
 import { Dialog } from "./components/Dialog";
 import { GlassExport } from "./components/GlassExport";
 import { ImageExport, type ImageChoice } from "./components/ImageExport";
@@ -621,6 +622,7 @@ export default function App() {
   const payloadAvailable = payloadSupported && !tutorOpen;
   const activePayload = payload && payload.id === active?.id && payloadAvailable ? payload : null;
   const sidebarVisible = readingVisible && halfTile ? drawer && !activePayload && !tutorOpen : sidebar;
+  const sidebarGrip = useSidebarGrip();
   const filesVisible = sidebarVisible && (!readingVisible || showFiles);
   const sidebarRequired = readingVisible && !halfTile;
   const [previousSidebarRequired, setPreviousSidebarRequired] = useState(sidebarRequired);
@@ -1319,13 +1321,17 @@ export default function App() {
   return (
     <div
       ref={shell} className={`app-shell ${sidebarVisible ? "" : "sidebar-hidden"} ${focus ? "focus-mode" : ""} ${typewriter ? "typewriter-mode" : ""}${readingVisible ? " learning-mode" : ""}${activePayload || tutorOpen || sideTile || cockpitOpen || historyOpen ? " payload-open" : ""}${tutorOpen ? " tutor-open" : ""}`}
-      data-side-tile={sideTile ?? undefined}
+      data-side-tile={sideTile ?? undefined} style={sidebarGrip.style}
       data-focus-scope={focus ? preferences.focusScope : undefined}
     >
       <Toolbar
         checked={checked}
         name={active?.name || ""}
-        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId} /> : undefined}
+        tabs={session.documents.length > 1 ? <NoteTabs documents={session.documents} activeId={session.activeId} select={session.setActiveId}
+          close={(ids, keep) => void session.closeMany(ids, keep)} showList={() => {
+            commands.current({ action: "files" });
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(".sidebar .file-row.selected .file-select")?.focus());
+          }} /> : undefined}
         edited={!!active && active.content !== active.savedContent}
         rendered={renderedView}
         setRendered={setRenderedView}
@@ -1375,6 +1381,7 @@ export default function App() {
       />
       </Toolbar>
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
+        {sidebarVisible && sidebarGrip.grip}
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (
           <div className="conflict-banner" role="alert">
@@ -1627,6 +1634,8 @@ export default function App() {
           setCanvasRequest(null);
           const trigger = canvasRequest.trigger;
           requestAnimationFrame(() => {
+            // A slow frame can land after the next dialog opened (the board picker again): that dialog keeps its focus.
+            if (document.activeElement?.closest("[aria-modal='true']")) return;
             if (trigger?.isConnected) trigger.focus({ preventScroll: true });
             if (document.activeElement !== trigger || trigger === document.body) editor()?.focus();
           });

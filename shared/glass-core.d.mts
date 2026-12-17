@@ -3,6 +3,7 @@ export const nameByteLimit: number;
 export const stickyColors: readonly ["yellow", "rose", "blue", "green", "violet", "slate"];
 export function truncateBytes(text: string, limit: number): string;
 export function sanitizeTitle(value: unknown): string;
+export function noteStem(value: unknown): string;
 export function glassFileName(title: string, id: string): string;
 export function newMagnetId(): string;
 export function parseClock(value: unknown): { t: number; c: number } | null;

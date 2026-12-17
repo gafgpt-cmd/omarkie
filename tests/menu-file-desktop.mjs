@@ -371,6 +371,18 @@ await runMenuAudit(async () => {
     await expect(page.locator(".document-editor")).toHaveCount(count);
     pass(`Reopen: ${route}`, "Closed document returns with its content");
   }
+  for (const route of ["menu", "native", "shortcut"]) {
+    const file = await fixture(`Close tab ${route}\n`), name = path.basename(file);
+    await command("files");
+    const open = await page.locator(".sidebar .file-row:has(.file-close)").count();
+    await command("close", route);
+    await expect(page.locator(".document-title")).not.toContainText(name);
+    // One press closes one note: the accelerator and the page key handler never both run.
+    await expect(page.locator(".sidebar .file-row:has(.file-close)")).toHaveCount(open - 1);
+    await expect(page.getByRole("button", { name: t("关闭 {{name}}", { name }), exact: true })).toHaveCount(0);
+    assert.equal((await application.windows()).length, 1);
+    pass(`Close Tab: ${route}`, "Ctrl+W closes the note, never the window");
+  }
   for (const route of ["menu", "toolbar", "native"]) {
     const file = await fixture(`Recent document ${route}\n`);
     await command("files");
