@@ -1,7 +1,7 @@
 // Glass cards: a static section embed, a cached AI answer, a menu of choices, a live
 // calculator or a decision flow. Pure functions only; electron/glass-service.mjs owns the disk.
 
-import { sanitizeTitle, validAnchor } from "./glass-core.mjs";
+import { noteStem, validAnchor } from "./glass-core.mjs";
 import { calcLimits, normalizeCalcInputs, normalizePrecision } from "./calc-model.mjs";
 import { flowOutline, normalizeFlow } from "./flow-model.mjs";
 import { headingSlug } from "./wiki-syntax.mjs";
@@ -287,5 +287,5 @@ export function cardPageMarkdown(card, { markdown = "" } = {}) {
 }
 
 export function cardPageStem(card) {
-  return sanitizeTitle(cardTitle(card)).replace(/\.(?:md|markdown|mdown)$/i, "").slice(0, 100) || "Card";
+  return noteStem(cardTitle(card)).replace(/\.(?:md|markdown|mdown)$/i, "").slice(0, 100) || "Card";
 }
