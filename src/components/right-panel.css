@@ -9,9 +9,9 @@
   cursor: col-resize;
   touch-action: none;
 }
-/* The left column's grip rides its edge, under the toolbar. */
+/* The left column's grip rides its edge, under the toolbar; it lives in the main landmark, placed against the window. */
 .sidebar-edge {
-  position: absolute;
+  position: fixed;
   z-index: 6;
   inset-block: 28px 0;
   inset-inline-start: calc(var(--sidebar-room) - 4px);
@@ -34,7 +34,7 @@
 }
 :is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 :is(.right-panel-edge, .sidebar-edge):is(:hover, :focus-visible)::after { background: var(--accent); }
-@media (max-width: 760px) { .app-shell:not(.learning-mode) > .sidebar-edge { display: none; } }
+@media (max-width: 760px) { .app-shell:not(.learning-mode) .sidebar-edge { display: none; } }
 @media print { .sidebar-edge { display: none; } }
 .right-panel-actions { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-inline-start: auto; }
 [data-right-panel][data-collapsed] { width: 40px !important; min-width: 40px; overflow: hidden; }

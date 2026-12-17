@@ -1378,8 +1378,8 @@ export default function App() {
         jump={(line) => editor()?.jump(line)}
       />
       </Toolbar>
-      {sidebarVisible && sidebarGrip.grip}
       <main className={`writing-area ${background ? "has-background" : ""}`} aria-label={t("写作空间")} inert={session.fileOperationBusy}>
+        {sidebarVisible && sidebarGrip.grip}
         {background && <div className="background-image editor-background" data-editor-background="true" aria-hidden="true" style={backgroundStyle(background,preferences)} />}
         {active?.conflict && (
           <div className="conflict-banner" role="alert">

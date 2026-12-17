@@ -82,11 +82,11 @@ try {
 
   // x on an inactive tab: shown on hover, closes that tab only, the active one stays.
   const beta = tab("beta.md").locator("xpath=..");
-  const betaClose = page.getByRole("button", { name: "Close tab beta.md", exact: true });
+  const betaClose = page.getByTitle("Close tab beta.md", { exact: true });
   await expect(betaClose).toBeHidden();
   await beta.hover();
   await expect(betaClose).toBeVisible();
-  await expect(page.getByRole("button", { name: "Close tab alpha.md", exact: true })).toBeVisible();
+  await expect(page.getByTitle("Close tab alpha.md", { exact: true })).toBeVisible();
   await betaClose.click();
   await expect(tab("beta.md")).toHaveCount(0);
   await expect(tab("alpha.md")).toHaveAttribute("aria-selected", "true");
@@ -198,12 +198,12 @@ try {
     // A tab's x in this mode too.
     const last = (await tabNames()).at(-1);
     await tab(last).locator("xpath=..").hover();
-    await page.getByRole("button", { name: `Close tab ${last}`, exact: true }).click();
+    await page.getByTitle(`Close tab ${last}`, { exact: true }).click();
     await expect(tab(last)).toHaveCount(0);
     passed.push(`${learning ? "Learning" : "plain"}: the list button opens the open notes; a row's x and a tab's x close`);
   }
 
-  // The File tree view keeps the open notes on top: each one, a subfolder note and a draft included, closes from its row.
+  // The File tree view: a draft closes from the open group, each in-folder note (a subfolder one included) from its tree entry, never listed twice.
   await mkdir(path.join(vault, "sub"));
   await writeFile(path.join(vault, "sub", "nested.md"), "# Nested\n", "utf8");
   const nested = { ...record("nested.md"), id: "nested", path: path.join(vault, "sub", "nested.md"), content: "# Nested\n", savedContent: "# Nested\n" };
@@ -218,7 +218,8 @@ try {
     await page.locator(".sidebar-switcher").click();
     await page.locator(".sidebar-switcher-menu").getByRole("menuitemradio", { name: "File tree", exact: true }).click();
     await expect(page.locator(".sidebar .tree-entry").first()).toBeVisible();
-    await expect.poll(openRows).toEqual(["alpha.md", "beta.md", "nested.md", "Untitled.md"]);
+    await expect.poll(openRows).toEqual(["Untitled.md", "nested.md", "alpha.md", "beta.md"]);
+    await expect(page.locator(".sidebar").getByRole("button", { name: "alpha.md", exact: true })).toHaveCount(1);
     for (const name of ["beta.md", "nested.md", "Untitled.md", "alpha.md"]) {
       await page.getByRole("button", { name: `Close ${name}`, exact: true }).click();
       await expect.poll(openRows).not.toContain(name);

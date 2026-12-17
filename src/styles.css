@@ -378,6 +378,10 @@ svg {
   justify-content: center;
   color: var(--muted);
 }
+/* An open note's tree entry keeps its full width; its close button rides over the right end. */
+.tree-row { position: relative; }
+.tree-row > .tree-entry { padding-right: 32px; }
+.tree-row > .file-close { position: absolute; right: 0; top: 2px; }
 .file-row:hover .file-close,
 .file-row.selected .file-close,
 .file-close:focus-visible {

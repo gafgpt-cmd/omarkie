@@ -66,7 +66,8 @@ export function NoteTabs({ documents, activeId, select, close, showList }: {
             const box = event.currentTarget.getBoundingClientRect();
             setMenu({ id: doc.id, x: Math.min(box.left, window.innerWidth - 220), y: box.bottom });
           }}>{doc.id === activeId ? doc.name : null}</button>
-        <button type="button" className="note-tab-close" tabIndex={-1} aria-label={t("Close tab {{name}}", { name: doc.name })} title={t("Close tab {{name}}", { name: doc.name })}
+        {/* Mouse-only x: a tablist may hold only tabs; Ctrl+W and the tab menu close from the keyboard. */}
+        <button type="button" className="note-tab-close" tabIndex={-1} aria-hidden="true" aria-label={t("Close tab {{name}}", { name: doc.name })} title={t("Close tab {{name}}", { name: doc.name })}
           onMouseDown={event => event.preventDefault()} onClick={() => close([doc.id])}><X size={12} aria-hidden="true" /></button>
       </span>)}
     </div>

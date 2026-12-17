@@ -48,7 +48,7 @@ function usePanelGrip(side: Side, name: string) {
   // No saved width: the separator still reports the panel's laid-out width.
   const [laidOut, setLaidOut] = useState<number>();
   const measure = (edge: HTMLDivElement | null) => {
-    const panel = side === "right" ? edge?.parentElement : edge?.parentElement?.querySelector(":scope > .sidebar");
+    const panel = side === "right" ? edge?.parentElement : edge?.closest(".app-shell")?.querySelector(":scope > .sidebar");
     const width = panel ? Math.round(panel.getBoundingClientRect().width) : 0;
     if (width && width !== laidOut) setLaidOut(width);
   };
@@ -61,8 +61,8 @@ function usePanelGrip(side: Side, name: string) {
   const grows = (from: number, to: number, rtl: boolean) => (side === "right") !== rtl ? from - to : to - from;
   function drag(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return;
-    const panel = side === "right" ? event.currentTarget.parentElement : event.currentTarget.parentElement?.querySelector<HTMLElement>(":scope > .sidebar");
-    const holder = side === "right" ? panel : event.currentTarget.parentElement;
+    const panel = side === "right" ? event.currentTarget.parentElement : event.currentTarget.closest<HTMLElement>(".app-shell")?.querySelector<HTMLElement>(":scope > .sidebar");
+    const holder = side === "right" ? panel : event.currentTarget.closest<HTMLElement>(".app-shell");
     if (!panel || !holder) return;
     event.preventDefault();
     const handle = event.currentTarget, startX = event.clientX, start = panel.getBoundingClientRect().width;

@@ -49,8 +49,9 @@ export function Sidebar(props: Props) {
   const sorted = sortFiles(props.files.filter(file => file.isDirectory !== "true"), sort, descending, foldersFirst);
   // Open notes and the folder's other files are two groups: a closed note visibly leaves the open group.
   const unopened = sorted.filter(file => !props.documents.some(record => record.path === file.path));
-  // The tree view keeps the open group too: every open note needs its close button.
-  const grouped = props.documents.length > 0 && (props.tab === "tree" ? props.files.length > 0 : unopened.length > 0);
+  // The tree view closes an in-folder note from its tree entry; the open group keeps only notes the tree lacks.
+  const listed = props.tab === "tree" ? props.documents.filter(record => !props.files.some(file => file.path === record.path)) : props.documents;
+  const grouped = listed.length > 0 && (props.tab === "tree" ? props.files.length > 0 : unopened.length > 0);
   useEffect(() => { setSetting("omarkie-file-sort", sort); setSetting("omarkie-file-desc", String(descending)); setSetting("omarkie-folders-first", String(foldersFirst)); }, [sort, descending, foldersFirst]);
   useEffect(() => {
     if (!menu) return;
@@ -173,7 +174,7 @@ export function Sidebar(props: Props) {
             </div>
             <nav aria-label={t("文件列表")}>
               {grouped && <p className="file-group" data-file-group="open">{t("Open notes")}</p>}
-              {props.documents.map((record) => (
+              {listed.map((record) => (
                 <div
                   className={`file-row ${props.activeId === record.id ? "selected" : ""}`}
                   key={record.id}
@@ -203,7 +204,7 @@ export function Sidebar(props: Props) {
                   </button>
                 </div>
               ))}
-              {props.tab === "tree" ? <>{grouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}<FileTree files={props.files} folder={props.folder} activePath={props.documents.find(record => record.id === props.activeId)?.path} open={props.openToken} context={context} move={(path, target) => props.operation({ action: "move", path, target })} sort={sort} descending={descending} foldersFirst={foldersFirst} /></> : <>
+              {props.tab === "tree" ? <>{grouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}<FileTree files={props.files} folder={props.folder} activePath={props.documents.find(record => record.id === props.activeId)?.path} open={props.openToken} context={context} move={(path, target) => props.operation({ action: "move", path, target })} openNotes={props.documents} close={props.close} sort={sort} descending={descending} foldersFirst={foldersFirst} /></> : <>
                 {grouped && <p className="file-group" data-file-group="folder">{t("In this folder")}</p>}
                 {unopened.map((file) => (
                   <div className="file-row" key={file.token} onContextMenu={event => context(event, file)}>

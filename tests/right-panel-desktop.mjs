@@ -157,6 +157,8 @@ try {
   await expect(tutor.getByRole("button", { name: "Close Tutor", exact: true })).toBeVisible();
   await tutor.getByRole("button", { name: "Expand panel", exact: true }).click();
   await expect.poll(async () => Math.round((await box(tutor)).width)).toBeGreaterThanOrEqual(240);
+  // Below the window's 660 px minimum (page zoom reaches such widths): lift the minimum so every window manager honours it.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setMinimumSize(400, 400));
   await size(560, 600);
   await expect.poll(async () => Math.round((await box(tutor)).width)).toBe(40);
   await expect(tutor.getByRole("button", { name: "Expand panel", exact: true })).toBeDisabled();
